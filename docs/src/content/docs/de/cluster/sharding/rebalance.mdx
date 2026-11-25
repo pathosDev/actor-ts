@@ -348,10 +348,20 @@ nie länger als `handOffTimeoutMs`, auch wenn sich jedes Mitglied, das er
 kennt, schon registriert hat: Ein gerade beigetretener Node, allen
 voran die neu gestartete niedrigste Adresse, hat womöglich noch nicht
 von jedem Mitglied gehört.  Eine neue Platzierung kostet bei einem
-Leader-Wechsel also höchstens dieses Fenster.
+Leader-Wechsel also höchstens dieses Fenster — es sei denn, der
+Coordinator hört während des Wartens von einem weiteren `up`-Mitglied.
+Ein solches Mitglied hatte kein Fenster, um vom Leader-Wechsel zu
+erfahren und sich zu registrieren, und bekommt deshalb ein eigenes;
+die Verlängerungen bleiben zusammen innerhalb von `handOffTimeoutMs`
+(#1882). Mitglieder, die er zu Beginn des Wartens schon kannte,
+verlängern es nie, sodass ein Typ, der nur auf einigen Nodes läuft,
+das Fenster weiterhin einmal bezahlt.
 
 Läuft das Fenster ab, platziert der Coordinator trotzdem und
-protokolliert, von welchen Mitgliedern keine Registrierung kam.
+protokolliert jedes Mitglied, von dem keine Registrierung kam —
+gelesen aus seiner Sicht auf den Cluster in diesem Moment, sodass auch
+ein Mitglied genannt wird, von dem er erst während des Wartens gehört
+hat.
 Betreibt eines davon den Typ doch — seine Ansprüche kommen spät, oder
 es ist unreachable —, kann ein Shard, den es noch hostet, ein zweites
 Mal gestartet werden, bis seine Registrierung eintrifft und die

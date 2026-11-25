@@ -50,6 +50,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A sharding coordinator that has just become leader accounts for
+  members it hears of while it holds placement** (#1882, refs #1880,
+  #1272). Its registration barrier fixed the members it waited for when
+  the term began. A member it learned was `up` during the window was
+  never waited for, and when the window ran out with that member still
+  unregistered the coordinator placed the held shards and logged
+  nothing — although its own view listed the member as up. The
+  window's end now reads the current view: a member the barrier had not
+  considered yet gets one more registration window of its own (all
+  extensions together capped at `handOffTimeoutMs`), and the log line
+  names every role-matching `up` member without a registration. Members
+  known at term start never extend the wait, so a type started on only
+  some nodes still pays the window once per leader change.
 - **The chat and voice example backends always say why they did not start**
   (#1881). They printed only `err.stack`, and once in CI Bun's stack header
   held the bare name `Error` without the message, so a missing

@@ -27,8 +27,9 @@ import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import { InMemoryTransport } from '../../../../src/cluster/Transport.js';
 import type { GetShardHome, RegisterRegion } from '../../../../src/cluster/sharding/ShardingProtocol.js';
 import { StartShardingOptions } from '../../../../src/cluster/sharding/StartShardingOptions.js';
-import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
+import { LogLevel, NoopLogger, type Logger } from '../../../../src/Logger.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
+import { RecordingLogger } from '../../../util/RecordingLogger.js';
 import { coordinatorSegments } from '../../../util/SystemPaths.js';
 
 type WorkCommand = { id: string; kind: 'work' };
@@ -60,6 +61,7 @@ interface CoordinatorInternals {
   readonly pending: Map<number, unknown[]>;
   readonly registrationBarrier: { readonly awaiting: Set<string> } | null;
   onLeaderChanged(): void;
+  onRegistrationBarrierTimeout(): void;
   onRegister(message: RegisterRegion): void;
   onGetShardHome(message: GetShardHome): void;
 }
@@ -83,12 +85,12 @@ afterEach(async () => {
   }
 });
 
-async function startHarness(systemName: string): Promise<Harness> {
+async function startHarness(systemName: string, logger: Logger = new NoopLogger()): Promise<Harness> {
   const port = nextPort++;
-  const system = ActorSystem.create(
-    systemName,
-    ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
-  );
+  const systemOptions = ActorSystemOptions.create()
+    .withLogger(logger)
+    .withLogLevel(logger instanceof RecordingLogger ? LogLevel.Info : LogLevel.Off);
+  const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
     .withPort(port)
@@ -292,6 +294,138 @@ describe('a new leader places no shard before the other regions have claimed the
     startTerm(harness);
 
     expect(harness.coordinator.registrationBarrier).toBeNull();
+  });
+});
+
+/** The window-end lines that name members the coordinator had no registration from. */
+function windowEndLines(logger: RecordingLogger): string[] {
+  return logger.records
+    .filter((record) => record.message.includes('places shards without a registration from'))
+    .map((record) => record.message);
+}
+
+describe('a member the new leader learns is up during the window is accounted for (#1882)', () => {
+  // The window ends are driven by hand — `onRegistrationBarrierTimeout` is the
+  // handler the window timer's event reaches — so no case depends on how long
+  // the harness's 590 ms window takes to pass.
+
+  test('it extends the wait once, and the window-end line names it from the current view', async () => {
+    const logger = new RecordingLogger();
+    const harness = await startHarness('barrier-late-silent', logger);
+    const known = peer(harness, 'known');
+    stageUp(harness, known);
+    startTerm(harness);
+    register(harness, known, 'known', []);
+    askLocally(harness);
+
+    // Heard of only now: the term-start snapshot does not hold it.
+    const late = peer(harness, 'late');
+    stageUp(harness, late);
+
+    // The window the term began with runs out.  The view grew meanwhile, and the
+    // newcomer has had no window of its own to register in.
+    harness.coordinator.onRegistrationBarrierTimeout();
+    expect(harness.coordinator.registrationBarrier?.awaiting).toEqual(new Set([late.toString()]));
+    expect(harness.coordinator.shardHome.has(SHARD)).toBe(false);
+    expect(windowEndLines(logger)).toEqual([]);
+
+    // Its window runs out too: shards are placed, and the line names it.
+    harness.coordinator.onRegistrationBarrierTimeout();
+    expect(harness.coordinator.registrationBarrier).toBeNull();
+    expect(harness.coordinator.shardHome.has(SHARD)).toBe(true);
+    const lines = windowEndLines(logger);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(late.toString());
+    expect(lines[0]).not.toContain(known.toString());
+  });
+
+  test('a newcomer that registers during the extension is not named, and placement waits for the window', async () => {
+    const logger = new RecordingLogger();
+    const harness = await startHarness('barrier-late-registers', logger);
+    const known = peer(harness, 'known');
+    stageUp(harness, known);
+    startTerm(harness);
+    register(harness, known, 'known', []);
+    askLocally(harness);
+
+    const late = peer(harness, 'late');
+    stageUp(harness, late);
+    harness.coordinator.onRegistrationBarrierTimeout();
+
+    register(harness, late, 'late', [SHARD]);
+    // Its claim homes the shard at once; the barrier still holds new placements.
+    expect(harness.coordinator.shardHome.get(SHARD)).toBe(keyOf(late, 'late'));
+    expect(harness.coordinator.registrationBarrier).not.toBeNull();
+
+    harness.coordinator.onRegistrationBarrierTimeout();
+    expect(harness.coordinator.registrationBarrier).toBeNull();
+    expect(harness.coordinator.shardHome.get(SHARD)).toBe(keyOf(late, 'late'));
+    expect(windowEndLines(logger)).toEqual([]);
+  });
+
+  test('a member known at term start that never registers does not extend the wait', async () => {
+    const logger = new RecordingLogger();
+    const harness = await startHarness('barrier-known-silent', logger);
+    const silent = peer(harness, 'silent');
+    stageUp(harness, silent);
+    startTerm(harness);
+    askLocally(harness);
+
+    harness.coordinator.onRegistrationBarrierTimeout();
+    expect(harness.coordinator.registrationBarrier).toBeNull();
+    expect(harness.coordinator.shardHome.has(SHARD)).toBe(true);
+    expect(windowEndLines(logger)).toHaveLength(1);
+    expect(windowEndLines(logger)[0]).toContain(silent.toString());
+  });
+
+  test('a newcomer seen during the extension extends it again', async () => {
+    const logger = new RecordingLogger();
+    const harness = await startHarness('barrier-late-twice', logger);
+    const known = peer(harness, 'known');
+    stageUp(harness, known);
+    startTerm(harness);
+    register(harness, known, 'known', []);
+    askLocally(harness);
+
+    const newer = peer(harness, 'newer');
+    stageUp(harness, newer);
+    harness.coordinator.onRegistrationBarrierTimeout();
+    const newest = peer(harness, 'newest');
+    stageUp(harness, newest);
+    harness.coordinator.onRegistrationBarrierTimeout();
+
+    // Both still waited for: `newest` has had no window yet.
+    expect(harness.coordinator.registrationBarrier?.awaiting).toEqual(new Set([newer.toString(), newest.toString()]));
+    expect(harness.coordinator.shardHome.has(SHARD)).toBe(false);
+
+    harness.coordinator.onRegistrationBarrierTimeout();
+    expect(harness.coordinator.shardHome.has(SHARD)).toBe(true);
+    expect(windowEndLines(logger)).toHaveLength(1);
+    expect(windowEndLines(logger)[0]).toContain(newer.toString());
+    expect(windowEndLines(logger)[0]).toContain(newest.toString());
+  });
+});
+
+describe('the extensions are bounded by handOffTimeoutMs (#1882)', () => {
+  test('a newcomer seen once the budget is spent is named but not waited for', async () => {
+    const logger = new RecordingLogger();
+    const harness = await startHarness('barrier-late-budget', logger);
+    // Leave room for the first window and nothing more.
+    (harness.coordinator as unknown as { options: { handOffTimeoutMs: number } }).options.handOffTimeoutMs = 590;
+    const known = peer(harness, 'known');
+    stageUp(harness, known);
+    startTerm(harness);
+    register(harness, known, 'known', []);
+    askLocally(harness);
+
+    const late = peer(harness, 'late');
+    stageUp(harness, late);
+    harness.coordinator.onRegistrationBarrierTimeout();
+
+    expect(harness.coordinator.registrationBarrier).toBeNull();
+    expect(harness.coordinator.shardHome.has(SHARD)).toBe(true);
+    expect(windowEndLines(logger)).toHaveLength(1);
+    expect(windowEndLines(logger)[0]).toContain(late.toString());
   });
 });
 

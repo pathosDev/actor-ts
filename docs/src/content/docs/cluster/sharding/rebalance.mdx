@@ -305,10 +305,18 @@ waits — for three gossip rounds plus one register retry, never longer
 than `handOffTimeoutMs`, even once every member it knows of has
 registered: a node that has just joined, the restarted lowest address
 above all, may not have heard of every member yet.  A new placement
-therefore costs at most that window on a leader change.
+therefore costs at most that window on a leader change — unless the
+coordinator hears of a further `up` member while it waits.  Such a
+member has had no window to learn of the leader change and register
+in, so it gets one of its own; the extensions together stay within
+`handOffTimeoutMs` (#1882).  Members it knew of when the wait began
+never extend it, so a type started on only some nodes still pays the
+window once.
 
 When the window runs out the coordinator places shards anyway and
-logs which members it had no registration from.  If one of them does
+logs every member it had no registration from — read from its view
+of the cluster at that moment, so a member it heard of only while
+waiting is named too.  If one of them does
 run the type — its claims are late, or it is unreachable — a shard it
 still hosts can be started a second time until its registration
 arrives and releases the stale copy.  A
