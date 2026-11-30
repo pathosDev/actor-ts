@@ -24,4 +24,5 @@ export {
 } from './IdempotencyOptions.js';
 export type { IdempotencyHandlerErrorPolicy, IdempotencyOptionsType } from './IdempotencyOptions.js';
 export { cached } from './ResponseCache.js';
-export type { ResponseCacheOptions } from './ResponseCache.js';
+export { ResponseCacheOptionsValidator } from './ResponseCacheOptions.js';
+export type { ResponseCacheOptions } from './ResponseCacheOptions.js';

@@ -8,6 +8,7 @@
 import { describe, expect, test } from 'bun:test';
 import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
+import { InMemoryCache } from '../../../src/cache/InMemoryCache.js';
 import type { HttpServerBackend, RouteRegistration, ServerBinding } from '../../../src/http/backend/HttpServerBackend.js';
 import { Config } from '../../../src/config/Config.js';
 import { REFERENCE_CONF } from '../../../src/config/Reference.js';
@@ -143,7 +144,9 @@ describe('streamedBody() — types', () => {
     // @ts-expect-error — entity() reads bytes, and a streamed request has none
     put(streamedBody(async (request) => complete(200, await entity<unknown>(request))));
     // @ts-expect-error — idempotent() fingerprints the body, so it wraps buffered handlers only
-    put(idempotent({ cache: undefined as never })(streamedBody(accepted)));
+    // A real cache: since #1269 a missing one is refused at run time, before
+    // the line could reach the type mismatch it exists to assert.
+    put(idempotent({ cache: new InMemoryCache() })(streamedBody(accepted)));
     // @ts-expect-error — GET has no body to stream
     get(streamedBody(accepted));
     expect(true).toBe(true);

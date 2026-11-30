@@ -10,6 +10,7 @@ import type { Cache } from '../../cache/Cache.js';
 import type { Logger } from '../../Logger.js';
 import type { MetricsRegistry } from '../../metrics/Metrics.js';
 import type { HttpRequest, HttpResponse } from '../Types.js';
+import { missingCacheMethod } from './CacheShape.js';
 
 /** Context handed to a custom {@link RateLimitOptionsType.onLimit} builder. */
 export type RateLimitContext = {
@@ -169,14 +170,32 @@ export class RateLimitOptionsBuilder extends OptionsBuilder<RateLimitOptionsType
  * Validates resolved {@link RateLimitOptionsType} settings: the rolling
  * window (`windowMs`) must be a positive finite number of milliseconds and
  * the per-window cap (`max`) a positive integer, and `failureMode` one of
- * its two literals.  (Presence of `cache` /
- * `key` is a required-field concern, not a domain-validity one.)
+ * its two literals.
+ *
+ * **All four of `cache`, `key`, `windowMs` and `max` are required, and this
+ * is where that is enforced** (#1269) — `rateLimit` has no other guard, and
+ * the accepted-input union is `Partial`, so an omission compiles.  None of
+ * the four has a default to fall back on, and each omission disables the
+ * limiter rather than breaking it: without `cache` the `TypeError` lands in
+ * the fail-open `catch` and every request passes; without `max`,
+ * `count > undefined` is never true; without `windowMs` the counter gets no
+ * TTL and a client that once hit the cap stays refused for good; without
+ * `key` every request answers 500.  A cache is also asked for the one
+ * method the limiter calls, so a wrong object fails here and not in the
+ * `catch`.
  */
 export class RateLimitOptionsValidator extends OptionsValidator<RateLimitOptionsType> {
   constructor() {
     super('RateLimitOptions');
   }
-  protected rules(_s: Partial<RateLimitOptionsType>): void {
+  protected rules(s: Partial<RateLimitOptionsType>): void {
+    if (s.cache === undefined) this.fail('cache', 'is required');
+    const missing = missingCacheMethod(s.cache, ['incr']);
+    if (missing !== undefined) this.fail('cache', `must be a Cache (it has no ${missing} method)`);
+    if (s.key === undefined) this.fail('key', 'is required');
+    if (typeof s.key !== 'function') this.fail('key', 'must be a function of the request', s.key);
+    if (s.windowMs === undefined) this.fail('windowMs', 'is required');
+    if (s.max === undefined) this.fail('max', 'is required');
     this.positiveNumber('windowMs');
     this.positiveInt('max');
     this.oneOf('failureMode', ['open', 'closed']);

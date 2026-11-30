@@ -8,6 +8,7 @@ import { OptionsBuilder } from '../../util/OptionsBuilder.js';
 import { OptionsValidator } from '../../util/OptionsValidator.js';
 import type { Cache } from '../../cache/Cache.js';
 import type { HttpRequest } from '../Types.js';
+import { missingCacheMethod } from './CacheShape.js';
 
 /**
  * Longest `Idempotency-Key` header value accepted before the request is
@@ -261,14 +262,22 @@ export class IdempotencyOptionsBuilder extends OptionsBuilder<IdempotencyOptions
  * `maxScopeLength` positive integers, `missingHeader` and `onHandlerError`
  * one of their allowed literals, and `cacheStatuses` a non-empty list of
  * HTTP status codes — an empty one would record nothing and silently turn
- * the middleware into a pass-through.  (Presence of `cache` is a
- * required-field concern, not a validity one.)
+ * the middleware into a pass-through.
+ *
+ * **`cache` is required, and this is where that is enforced** (#1269):
+ * `idempotent` has no other guard and the accepted-input union is
+ * `Partial`, so an omission compiles and used to fail on the first request
+ * that carried a key.  The cache is also asked for the four methods the
+ * middleware and its claim lock call.
  */
 export class IdempotencyOptionsValidator extends OptionsValidator<IdempotencyOptionsType> {
   constructor() {
     super('IdempotencyOptions');
   }
   protected rules(s: Partial<IdempotencyOptionsType>): void {
+    if (s.cache === undefined) this.fail('cache', 'is required');
+    const missing = missingCacheMethod(s.cache, ['get', 'set', 'setIfAbsent', 'delete']);
+    if (missing !== undefined) this.fail('cache', `must be a Cache (it has no ${missing} method)`);
     this.positiveNumber('ttlMs');
     this.positiveNumber('lockTtlMs');
     this.oneOf('onHandlerError', ['retain', 'release']);
