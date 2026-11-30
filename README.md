@@ -102,6 +102,10 @@ A short tour of what's in the box:
   HKDF).
 - **HTTP** — directive-style routing DSL with Fastify default, Express + Hono
   backends, response caching, rate-limiting, idempotency-key dedup.
+  **Validated request input**: `await entity(request, schema)` checks the body
+  against any Standard Schema value (zod, valibot, arktype — no dependency on
+  any of them) and answers 400 with the rejected fields; `queryParam` and
+  `pathParam` take a schema the same way.
   **Streamed request bodies**: `put(streamedBody(handler))` runs the handler
   before any body byte is read and hands it the body as a pull-driven stream
   with a per-route byte limit, so an upload route can authenticate first and

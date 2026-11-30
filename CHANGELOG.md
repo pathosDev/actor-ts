@@ -11,6 +11,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **Standard Schema validation for request bodies and parameters** (#693) —
+  `entity(request, schema)` validates the decoded body against any
+  [Standard Schema v1](https://standardschema.dev) value — a zod, valibot or
+  arktype schema — and answers with the schema's output, typed from it,
+  instead of casting.  A rejected body is a 400 whose `issues` list each
+  field's path and message, capped at `MAX_VALIDATION_ISSUES` (50) with the
+  rest counted in `issuesOmitted`.  `queryParam(request, name, schema)` and
+  `pathParam(request, name, schema)` validate and coerce a parameter the
+  same way.  The schema forms are async, because a schema may validate
+  asynchronously; the forms without a schema are unchanged.  No new runtime
+  dependency: the interface is written out structurally as
+  `StandardSchemaV1`.  `examples/http/rest-service.ts` validates its bodies
+  this way and no longer asserts path parameters with `!`.
 - **`RouteTestKit` in the testkit** (#668) — exercise an HTTP route tree
   without binding a socket: `await RouteTestKit.of(routes, system)`, then
   `kit.get('/users/7')`, `kit.post(path, { body })` and so on.  The tree goes

@@ -203,7 +203,9 @@
     "publint": "^0.3.25",
     "hono": "^4.13.16",
     "typescript": "^7.0.2",
-    "ws": "^8.22.1"
+    "valibot": "^1.5.0",
+    "ws": "^8.22.1",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@aws-sdk/client-dynamodb": "^3.1095.0",

@@ -156,33 +156,63 @@ Typen.  Ein wiederholtes Feld weitet sich zu einem Array, genau wie
 Verschachtelung ist in diesem Format nicht ausdrückbar; nimm JSON,
 wenn du sie brauchst.
 
-### Type-Checking
+### Mit einem Schema validieren
 
-Der Cast ist **vertrauensbasiert**.  `entity<NewOrder>(req)`
-*validiert* nicht, dass der dekodierte Wert zu `NewOrder` passt
-— er castet das Ergebnis einfach.  Für Laufzeit-Validierung leg
-einen Validator obendrauf:
+Ohne Schema ist `entity<NewOrder>(req)` ein **Cast**: Es prüft nicht, ob
+der dekodierte Wert ein `NewOrder` ist.  Mit einem Schema wird der Body
+stattdessen validiert:
 
 ```ts
 import { z } from 'zod';
+import { entity, pathParam, post, queryParam } from 'actor-ts/http';
 
 const NewOrderSchema = z.object({
-  sku:      z.string(),
+  sku:      z.string().min(1),
   quantity: z.number().int().positive(),
 });
 
 post(async (req) => {
-  const raw = entity<unknown>(req);
-  const parsed = NewOrderSchema.safeParse(raw);
-  if (!parsed.success) reject(Status.BadRequest, 'invalid order shape');
-  const order = parsed.data;   // typisiert + validiert
+  const order = await entity(req, NewOrderSchema);              // { sku: string; quantity: number }
+  const page = await queryParam(req, 'page', z.coerce.number().int().min(1).default(1));
   // ...
 });
 ```
 
-Das ist das Standard-TS-Muster — das Framework bundelt keinen
-Validator, aber jeder gängige (zod, valibot, io-ts usw.) lässt
-sich sauber einbauen.
+Jeder [Standard-Schema](https://standardschema.dev)-Wert funktioniert —
+zod, valibot, arktype und die übrigen implementieren dieselbe kleine
+Schnittstelle —, und actor-ts hängt von keiner davon ab: Die Schnittstelle
+ist im Framework ausgeschrieben (`StandardSchemaV1`), die Schema-Bibliothek
+wählst du.  Die Antwort ist die **Ausgabe** des Schemas, daraus typisiert,
+ohne Cast, und Coercions und Defaults, die das Schema deklariert, greifen.
+
+Ein Body, den das Schema ablehnt, ist ein **400**, der jedes abgelehnte
+Feld auflistet — seinen Pfad von der Wurzel des Bodys und die Meldung der
+Bibliothek:
+
+```json
+{
+  "error": "Invalid request body",
+  "issues": [
+    { "path": ["quantity"], "message": "Too small: expected number to be >0" }
+  ]
+}
+```
+
+Höchstens 50 Issues werden aufgelistet (`MAX_VALIDATION_ISSUES`); der Rest
+wird in `issuesOmitted` gezählt, sodass ein Body mit tausend falschen
+Array-Elementen die Fehlerantwort nicht tausend Einträge lang machen kann.
+Ein Schema, das wirft, statt Issues zu melden, ist ein Fehler der Route
+selbst und bleibt ein 500.
+
+Die Schema-Form ist **asynchron**, weil ein Schema asynchron validieren
+darf, und sie lehnt bei fehlendem oder nicht dekodierbarem Body ab, wo die
+einfache Form wirft.  `queryParam(req, name, schema)` und
+`pathParam(req, name, schema)` funktionieren genauso: Das Schema sieht den
+rohen String — bei einem Query-Parameter den ersten Wert, oder
+`undefined`, wenn er fehlt, sodass Optionalität Sache des Schemas ist —,
+und ein abgelehnter Parameter ist ein 400, dessen Issue-Pfade mit dem
+Namen des Parameters beginnen.  Ein Pfad-Parameter, den das Muster nie
+gebunden hat, bleibt ein 500.
 
 ## Den Response-Body encoden
 

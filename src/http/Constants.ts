@@ -267,3 +267,12 @@ export const STREAMED_BODY_LINGER_MS = 2_000;
 
 /** How often a lingering close checks its bounds — fine enough that neither is overshot by much. */
 export const STREAMED_BODY_LINGER_POLL_MS = 25;
+
+/**
+ * Most validation issues a 400 from a Standard Schema check lists; the rest
+ * are counted in `issuesOmitted`.  A schema over an array reports one issue
+ * per bad element, so without a cap the request a client sends would decide
+ * how large the error response grows — 50 is more than any form shows and
+ * keeps that response small whatever the body held.
+ */
+export const MAX_VALIDATION_ISSUES = 50;

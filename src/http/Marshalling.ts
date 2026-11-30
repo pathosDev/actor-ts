@@ -6,6 +6,7 @@ import {
 import type { JsonTreeTagOptions } from '../serialization/JsonTree.js';
 import { EntityOptionsValidator, type EntityOptions, type EntityOptionsType } from './EntityOptions.js';
 import { FormUrlEncodedSerializer } from './FormUrlEncodedSerializer.js';
+import { isStandardSchema, validateAgainstSchema, type InferSchemaOutput, type StandardSchemaV1 } from './StandardSchema.js';
 import { HttpError, type HttpRequest, Status } from './Types.js';
 
 /**
@@ -138,7 +139,8 @@ export function pickResponseSerializer(request: HttpRequest): {
  * as a `RegExp` it wrote, `{"__bigint__": "1"}` as a `bigint` that passes
  * `amount > 0` and then throws out of the response encoder.  With an opt-in,
  * a tag outside the list is a 400 naming it — never a value of a class the
- * route did not ask for.  `as T` stays a cast either way; it checks nothing.
+ * route did not ask for.  Without a schema, `as T` stays a cast either way;
+ * it checks nothing.
  *
  * The body check runs first, so an empty body is a 400 whatever type it
  * claims: "you sent nothing" is the more actionable of the two answers.
@@ -146,8 +148,34 @@ export function pickResponseSerializer(request: HttpRequest): {
  * `pickRequestSerializer` is called OUTSIDE the try on purpose — inside it,
  * the catch below would relabel its 415 as a 400 and put the framework right
  * back where #669 found it.
+ *
+ * **Given a schema, the body is validated, not cast** (#693): any [Standard
+ * Schema v1](https://standardschema.dev) value — a zod, valibot or arktype
+ * schema — checks the decoded body, and the answer is the schema's output,
+ * typed from it.  What it rejects is a 400 whose `issues` list each field and
+ * the library's message.  The schema form is async, because a schema may
+ * validate asynchronously: `const order = await entity(request, OrderSchema)`.
  */
-export function entity<T = unknown>(request: HttpRequest, options: EntityOptions = {}): T {
+export function entity<S extends StandardSchemaV1>(
+  request: HttpRequest,
+  schema: S,
+  options?: EntityOptions,
+): Promise<InferSchemaOutput<S>>;
+export function entity<T = unknown>(request: HttpRequest, options?: EntityOptions): T;
+export function entity(
+  request: HttpRequest,
+  schemaOrOptions: StandardSchemaV1 | EntityOptions = {},
+  options: EntityOptions = {},
+): unknown {
+  if (!isStandardSchema(schemaOrOptions)) return decodeEntity(request, schemaOrOptions);
+  // Decoded inside the async function, so a missing or undecodable body
+  // rejects the promise like a failed validation does, rather than throwing
+  // past an `await` the caller wrote for the schema form.
+  const schema = schemaOrOptions;
+  return (async () => validateAgainstSchema(schema, decodeEntity(request, options), 'request body'))();
+}
+
+function decodeEntity(request: HttpRequest, options: EntityOptions): unknown {
   // Ahead of everything else and outside the try: an unknown tag name is the
   // route's own bug, and the catch below would turn it into the client's 400.
   const settings = options as EntityOptionsType;
@@ -157,7 +185,7 @@ export function entity<T = unknown>(request: HttpRequest, options: EntityOptions
   }
   const serializer = pickRequestSerializer(request, { tags: settings.tags ?? [] });
   try {
-    return serializer.fromBinary(request.body, '') as T;
+    return serializer.fromBinary(request.body, '');
   } catch (e) {
     throw new HttpError(Status.BadRequest, `Cannot decode body: ${(e as Error).message}`);
   }
