@@ -124,6 +124,39 @@ export abstract class DroppingMailbox<T = unknown> extends Mailbox<T> implements
    */
   protected reportDrop(reason: MailboxDropReason, envelope: Envelope<T>): void {
     this.droppedCount++;
-    for (const observer of this.dropObservers) observer(reason, envelope);
+    // Each observer runs contained (#1292).  This is called from `enqueue`,
+    // on the *sender's* stack, so a throwing caller-supplied `onDrop` failed
+    // the sender — an actor restarted because a metrics callback on another
+    // actor's mailbox threw — skipped the observers after it, the
+    // framework's own among them, and in drop-head landed between evicting
+    // the head and admitting the arrival.  The `try` costs nothing on the
+    // path that matters: this runs only when a message is being discarded.
+    for (const observer of this.dropObservers) {
+      try {
+        observer(reason, envelope);
+      } catch (error) {
+        this.reportObserverFailure(observer, error);
+      }
+    }
+  }
+
+  /** Observers that have thrown once already — see {@link reportObserverFailure}. */
+  private failedObservers: Set<MailboxDropObserver<T>> | null = null;
+
+  /**
+   * Say once per observer that it threw.  A mailbox has no logger of its own,
+   * so this is the console — the last resort the scheduler uses too, and
+   * better than the failure reaching nobody.  Once, because a throwing
+   * observer throws on every drop, and drops come in bursts.
+   */
+  private reportObserverFailure(observer: MailboxDropObserver<T>, error: unknown): void {
+    this.failedObservers ??= new Set();
+    if (this.failedObservers.has(observer)) return;
+    this.failedObservers.add(observer);
+    console.error(
+      'actor-ts: a mailbox drop observer threw; the drop still happened and the sender was not failed.  '
+      + 'Later throws from the same observer are not reported again.',
+      error,
+    );
   }
 }
