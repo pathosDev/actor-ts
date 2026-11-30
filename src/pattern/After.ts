@@ -8,6 +8,14 @@ import { MAX_TIMER_DELAY_MS } from '../util/Constants.js';
  *
  * `factory` is called once after the delay; if you need to re-evaluate on
  * each retry, pass a function that returns a fresh Promise each time.
+ *
+ *     const delayed = after(5_000, () => refresh());
+ *     // …later, the result is no longer wanted:
+ *     delayed.cancel();   // the factory never runs; nothing needs a .catch
+ *
+ * A caller that is awaiting the promise learns of the cancellation: it
+ * rejects with `Error('after: cancelled')`.  One that is not gets no
+ * unhandled rejection from it (#927).
  */
 export interface CancellablePromise<T> extends Promise<T> {
   cancel(): void;
@@ -60,6 +68,13 @@ export function after<T>(
     if (cancelled) return;
     cancelled = true;
     disarm();
+    // A caller cancels because they no longer want the result, so usually
+    // nothing is attached to this promise — and an unhandled rejection ends a
+    // Node process by default (#927).  A no-op handler on the promise itself
+    // marks the cancellation handled; every `then` or `await` a caller did
+    // attach is a promise of its own and still sees the rejection.  Only the
+    // cancellation is marked: a rejecting factory stays the caller's to handle.
+    wrapped.catch(() => {});
     rejectOuter?.(new Error('after: cancelled'));
   };
   return wrapped;
