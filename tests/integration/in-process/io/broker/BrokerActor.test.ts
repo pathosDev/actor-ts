@@ -61,6 +61,11 @@ class FakeBroker extends BrokerActor<FakeOptions, FakeCommand, string, string> {
   connectAttempts = 0;
   disconnects = 0;
   dispatched: string[] = [];
+  /** Every dispatch that began, in the order it began — `dispatched` records the order they finished (#987). */
+  started: string[] = [];
+  /** Payloads whose dispatch parks until the test releases or fails it through {@link heldDispatches}. */
+  readonly holdPayloads = new Set<string>();
+  readonly heldDispatches = new Map<string, { readonly release: () => void; readonly fail: (cause: Error) => void }>();
   failNextConnects = 0;
   failNextDispatches = 0;
   /** When set, a simulated connect failure names the endpoint verbatim (#1388). */
@@ -198,6 +203,12 @@ class FakeBroker extends BrokerActor<FakeOptions, FakeCommand, string, string> {
     this.appliedSubscriptions = this.appliedSubscriptions.filter((s) => !s.startsWith(`${key}=`));
   }
   protected async dispatchOutgoing(env: OutboundEnvelope<string>): Promise<void> {
+    this.started.push(env.payload);
+    if (this.holdPayloads.has(env.payload)) {
+      await new Promise<void>((release, fail) => {
+        this.heldDispatches.set(env.payload, { release, fail });
+      });
+    }
     if (this.failNextDispatches > 0) {
       this.failNextDispatches--;
       throw new Error('simulated dispatch failure');
@@ -2307,6 +2318,58 @@ describe('a broker actor that gives up or stops leaves nothing behind (#988, #98
     await awaitStopped(broker);
     await awaitCondition(() => letters.length >= 2, { timeoutMs: 2_000, label: 'the buffered messages were dead-lettered' });
     expect(letters.map((letter) => letter.message)).toEqual(['first', 'second']);
+    await sys.terminate();
+  });
+});
+
+describe('outbound order while dispatches overlap (#987)', () => {
+  const quickReconnect = { initialDelayMs: 50, maxDelayMs: 50, randomFactor: 0 };
+
+  test('a failed dispatch re-parks every unconfirmed one, oldest first', async () => {
+    const sys = makeSystem('987-repark');
+    const { brokerReady } = spawnFake(sys, { endpoint: 'host:1', reconnect: quickReconnect });
+    const broker = await brokerReady;
+    await awaitFirstConnect(broker);
+    broker.holdPayloads.add('a');
+    broker.holdPayloads.add('b');
+
+    broker.publicEnqueue('a');
+    broker.publicEnqueue('b');
+    broker.publicEnqueue('c');
+    await awaitCondition(() => broker.heldDispatches.has('b') && broker.dispatched.includes('c'), {
+      timeoutMs: 2_000, label: 'a and b are in flight, c went through',
+    });
+
+    // 'b' fails while 'a' is still unconfirmed.  Both go back, in the order
+    // they were sent; 'a' is never confirmed by the first connection.
+    broker.holdPayloads.clear();
+    broker.heldDispatches.get('b')!.fail(new Error('write failed'));
+    await awaitCondition(() => broker.dispatched.length === 3, {
+      timeoutMs: 4_000, label: 'the re-parked messages were sent after the reconnect',
+    });
+    expect(broker.dispatched).toEqual(['c', 'a', 'b']);
+    await sys.terminate();
+  });
+
+  test('a publish that arrives while the buffer drains queues behind it', async () => {
+    const sys = makeSystem('987-drain-order');
+    const { brokerReady } = spawnFake(sys, { endpoint: 'host:1', reconnect: quickReconnect }, (broker) => {
+      broker.failNextConnects = 1;
+    });
+    const broker = await brokerReady;
+    await awaitFirstConnect(broker);
+    broker.publicEnqueue('x');
+    broker.publicEnqueue('y');
+    broker.holdPayloads.add('y');
+
+    // The drain has taken 'y', the last buffered message, and is waiting on it.
+    await awaitCondition(() => broker.heldDispatches.has('y'), {
+      timeoutMs: 4_000, label: 'the drain reached the last buffered message',
+    });
+    broker.publicEnqueue('z');
+    broker.heldDispatches.get('y')!.release();
+    await awaitCondition(() => broker.dispatched.length === 3, { timeoutMs: 2_000, label: 'all three were sent' });
+    expect(broker.dispatched).toEqual(['x', 'y', 'z']);
     await sys.terminate();
   });
 });
