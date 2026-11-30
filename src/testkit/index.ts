@@ -5,6 +5,11 @@ export { TestProbe } from './TestProbe.js';
 export { TestProbeOptions, TestProbeOptionsBuilder, TestProbeOptionsValidator } from './TestProbeOptions.js';
 export type { TestProbeOptionsType } from './TestProbeOptions.js';
 export { ManualScheduler } from './ManualScheduler.js';
+export { awaitAssert, awaitCondition } from './AwaitCondition.js';
+export type { AwaitConditionOptions } from './AwaitCondition.js';
+export { AWAIT_CONDITION_DEFAULT_INTERVAL_MS, AWAIT_CONDITION_DEFAULT_TIMEOUT_MS } from './Constants.js';
+export { RecordingLogger } from './RecordingLogger.js';
+export type { LogMessageMatcher, RecordedLog, RecordedLogLevel } from './RecordingLogger.js';
 export {
   DEFAULT_TEST_TIME_FACTOR,
   TEST_TIME_FACTOR_VARIABLE,

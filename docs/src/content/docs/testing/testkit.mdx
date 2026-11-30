@@ -240,6 +240,57 @@ whose acknowledgement was lost.  A read that fails during recovery
 goes to `onRecoveryFailure`, and so does a history with a gap, as a
 `JournalIntegrityError`.  `persist` has no failure hook of its own.
 
+## Waiting for a condition
+
+```ts
+import { awaitAssert, awaitCondition } from 'actor-ts/testkit';
+
+counter.tell({ kind: 'increment' });
+await awaitCondition(() => seen.length === 1, { label: 'the increment was handled' });
+
+await awaitAssert(() => {
+  expect(store.read('order-1')).toEqual({ status: 'shipped' });
+}, { label: 'the order projection caught up' });
+```
+
+An actor does its work on its own turn, so a test that asserts straight
+after a `tell` reads state that is not written yet.  A fixed delay hides
+that on an idle machine and fails under load.  `awaitCondition` polls the
+observable state instead and returns as soon as it holds, so the
+`timeoutMs` (2 s by default, scaled by `ACTOR_TS_TEST_TIME_FACTOR`) is a
+failure budget rather than the expected duration, and the message names the
+`label` when it runs out.  A predicate that throws fails at once: a broken
+check is a test bug, not a pending condition.  `awaitAssert` is the sibling
+for checks written as assertions: it retries until the block stops
+throwing, and on a timeout the last assertion failure is the message.
+
+Wait on the strongest thing the test can observe — a probe reply, a
+recovery callback, a recorded value — not a proxy that a half-finished step
+already satisfies.  The testkit ships no `sleep` on purpose.
+
+## Asserting on logs
+
+```ts
+import { RecordingLogger } from 'actor-ts/testkit';
+
+const logger = new RecordingLogger();
+const systemOptions = ActorSystemOptions.create().withLogger(logger);
+const system = ActorSystem.create('app', systemOptions);
+
+await logger.expectLogged('warn', /no seeds configured/, async () => {
+  await Cluster.join(system, clusterOptions);
+});
+await logger.expectNotLogged('error');
+```
+
+`RecordingLogger` keeps every call it is given, including those of the
+child loggers the system hands each actor and subsystem.  `records` lists
+them, `find(level, message)` filters, and `expectLogged` /
+`expectNotLogged` assert — over everything so far, or, given a block, only
+over what that block logged.  A message matcher is a substring or a regular
+expression, and a failed `expectLogged` lists what was logged at that
+level, so a near miss in the wording is visible.
+
 ## What TestKit doesn't do
 
 import { Aside } from '@astrojs/starlight/components';
