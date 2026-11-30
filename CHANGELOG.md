@@ -259,6 +259,15 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   settings was rejected, because a wrapper a handler returns with default
   settings would then merge into the active scope instead of nesting inside
   it (#928). Two wrappers nested in one behavior stay two scopes.
+- **A node that left the cluster no longer serves its last shard map**
+  (#1251). `ClusterSharding` cached each type's map from `ShardMapChanged`
+  and never dropped it. So a node that had left, been downed or been removed
+  kept answering `/cluster/shards` with a 200 and the allocation of a
+  cluster it was no longer part of. `shardMap()` now answers `null`, and the
+  endpoint answers 404, once this node is `leaving`, `down` or `removed`. The
+  cache is dropped when this node is downed or removed. A node cut off from
+  the coordinator still serves the last map it heard, and `takenAt` and
+  `leader` say how old it is.
 - **An `ask` through a ref to the node's own address is answered through
   `replyTo` too** (#1582). Such a message travels the transport loopback.
   Its sender was rebuilt and answered, but a `replyTo` marker in the body

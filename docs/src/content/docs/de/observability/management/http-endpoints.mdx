@@ -234,7 +234,13 @@ Den Body lesen:
   ist unverändert“ zu unterscheiden.
 - `takenAt` und `leader` stempelt der antwortende Node beim Eintreffen
   der Karte, zwei Nodes können also dieselbe `version` mit leicht
-  verschiedenen Zeitstempeln melden.
+  verschiedenen Zeitstempeln melden.  Sie sind auch die Grenze der
+  Veraltung: Die Karte ist so aktuell wie der letzte Broadcast, der
+  diesen Node erreicht hat, ein vom Coordinator abgeschnittener Node
+  liefert also weiter, was er zuletzt gehört hat, und diese beiden
+  Felder sagen, wie alt das ist.  Ein Node, der den Cluster verlässt,
+  gedownt oder entfernt ist, antwortet stattdessen mit **404** — er
+  gehört nicht mehr zu dem Cluster, dessen Karte er melden würde.
 - `regions[].key` ist `<Adresse>|<Region-Pfad>`, derselbe Key, den
   `shardHome[].regionKey` verwendet.  Eine Region, die nichts hostet,
   steht trotzdem in der Liste, mit leerem `shards` — „registriert und

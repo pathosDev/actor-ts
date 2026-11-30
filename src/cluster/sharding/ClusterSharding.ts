@@ -19,6 +19,9 @@ import {
 } from '../../internal/SystemPaths.js';
 import type { Cluster } from '../Cluster.js';
 import {
+  MemberDown,
+  MemberRemoved,
+  SelfRemoved,
   ShardMapChanged,
   ShardRegionRegistered,
   ShardRegionRegistrationRefused,
@@ -604,9 +607,34 @@ export class ClusterSharding {
    * coordinator to allocate one before an entity is addressed — while
    * `regions` is populated from the first registration. Read `regions` to
    * answer "who is participating", `shardHome` to answer "what is placed".
+   *
+   * **How stale it can be.**  As current as the last broadcast that reached
+   * this node, and no more: a node partitioned from the coordinator keeps the
+   * map it last heard, with its `takenAt` and `leader` saying when and from
+   * whom.  What it cannot outlive is this node's membership (#1251).  Once
+   * this node is leaving, downed or removed — a leave, a force-down, a downing
+   * provider — this answers `null`, so `/cluster/shards` is a
+   * 404 rather than a 200 carrying the allocation of a cluster the node is no
+   * longer part of.
    */
   shardMap(typeName: string): ShardMapView | null {
+    // Checked here as well as on the event that drops the maps: a region's
+    // late republish can still land after this node was removed, and it must
+    // not refill what that event emptied.
+    if (this.selfIsGone()) return null;
     return this.shardMapsByType.get(typeName) ?? null;
+  }
+
+  /**
+   * Whether this node is on its way out of the cluster or already out of it
+   * (#1251).  `leaving` counts: a leave moves self there only
+   * after the sharding on this node has shut down, and a leaving node never
+   * sees its own `SelfRemoved` — that is a peer's gossip, and its gossip has
+   * stopped by then.
+   */
+  private selfIsGone(): boolean {
+    const status = this.cluster.selfMember()?.status;
+    return status === 'leaving' || status === 'down' || status === 'removed';
   }
 
   /**
@@ -842,6 +870,10 @@ export class ClusterSharding {
   private onClusterEvent(event: ClusterEvent): void {
     match(event)
       .with(P.instanceOf(ShardMapChanged), (e) => this.onShardMapChanged(e))
+      // One arm for both member events, ahead of SelfRemoved: the three classes
+      // have the same shape, so any earlier arm narrows the others away.
+      .with(P.union(P.instanceOf(MemberDown), P.instanceOf(MemberRemoved)), (e) => this.onMemberDownOrRemoved(e))
+      .with(P.instanceOf(SelfRemoved), () => this.onSelfRemoved())
       .with(P.instanceOf(ShardRegionRegistered), (e) => this.onShardRegionRegistered(e))
       .with(
         P.instanceOf(ShardRegionRegistrationRefused),
@@ -901,10 +933,29 @@ export class ClusterSharding {
     this.shardMapsByType.set(event.type, shardMapViewOf(event, leader, Date.now()));
   }
 
+  /** This node left the cluster: its maps describe a cluster it is not in (#1251). */
+  private onSelfRemoved(): void {
+    this.dropShardMaps();
+  }
+
   /**
-   * Membership, leadership, a replayed snapshot.  All of them can move the
-   * shard map, and none of them says how — the coordinator recomputes and
-   * publishes `ShardMapChanged`, which is the only event that can.
+   * Downed — by a provider, the detector or an operator — or removed without
+   * the `SelfRemoved` of a leave, when it is this node (#1251).
+   */
+  private onMemberDownOrRemoved(event: MemberDown | MemberRemoved): void {
+    if (event.member.address.equals(this.cluster.selfAddress)) this.dropShardMaps();
+  }
+
+  private dropShardMaps(): void {
+    this.shardMapsByType.clear();
+  }
+
+  /**
+   * Leadership, a replayed snapshot, and membership changes of other nodes.
+   * All of them can move the shard map, and none of them says how — the
+   * coordinator recomputes and publishes `ShardMapChanged`, which is the only
+   * event that can.  This node's own removal is the exception, handled above:
+   * no map is current for a node outside the cluster.
    */
   private onOtherClusterEvent(): void {}
 
