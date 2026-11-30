@@ -247,6 +247,14 @@ Deployment beim Öffnen trotzdem, über den geteilten Client — sein Ping nimmt
 diesen Weg —, und keiner von ihnen nimmt `ca-file` daneben an: Konfiguriere
 das TLS des Clients dort, wo du ihn baust.
 
+Scheitert ein Öffnen über einen übergebenen Client — das Deployment war
+nicht erreichbar —, ruft das nächste Öffnen über diesen Client vor seinem Ping
+`client.connect()` auf, egal welcher Store es ist.  Der Treiber behält nach
+einem gescheiterten impliziten Connect eine geschlossene Topologie am Client,
+und nur ein expliziter `connect()` baut eine neue; ohne das blieben die Stores
+für den Rest des Prozesses unerreichbar.  Einen Client, dessen Öffnen gelingt,
+verbindet nie ein Store.
+
 ## Wann du es einsetzt
 
 - **MongoDB ist schon deine Datenbank.** Der größte Treiber im Ökosystem und

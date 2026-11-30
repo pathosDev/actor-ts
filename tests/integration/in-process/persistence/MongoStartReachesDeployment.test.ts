@@ -202,7 +202,9 @@ describe('a MongoDB store reaches its deployment when it opens (#1473)', () => {
       deployment.refusal = null;
       await store.start();
 
-      expect(deployment.calls).toEqual([PING, PING]);
+      // The `connect` is #1755: a handed-over client keeps a closed topology
+      // after a failed implicit connect, and only an explicit one rebuilds it.
+      expect(deployment.calls).toEqual([PING, 'connect', PING]);
       await store.close();
     },
   );

@@ -232,6 +232,13 @@ closes it on `close()`.  Each store still reaches the deployment when it opens,
 through the shared client — its ping goes that way — and none of them takes
 `ca-file` beside it: configure the client's TLS where you build it.
 
+If an open over a handed-over client fails — the deployment was down — the
+next open over that client calls `client.connect()` before its ping, whichever
+store makes it.  The driver keeps a closed topology on a client whose implicit
+connect failed, and only an explicit `connect()` builds a new one, so without
+this the stores stayed unreachable for the rest of the process.  A client
+whose opens succeed is never connected by a store.
+
 ## When to use it
 
 - **MongoDB is already your database.** The largest driver in the ecosystem, and
