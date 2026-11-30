@@ -406,6 +406,13 @@ new KeepReferee(
 A designated **referee node** is the deciding member.  The side
 containing the referee wins; the other side downs itself.
 
+The address is written exactly as a member's address prints —
+`system@host:port` — because that is what it is compared with.  The
+actor-path form `actor-ts://my-app@10.0.0.1:2552` and the bare
+`10.0.0.1:2552` that `seeds` accepts are both refused at startup with
+an `OptionsError` naming `refereeAddress`: they match no member, and
+before 0.20 they were accepted and left the strategy unable to decide.
+
 **Picks:**
 
 - Most predictable strategy — there's no ambiguity about which

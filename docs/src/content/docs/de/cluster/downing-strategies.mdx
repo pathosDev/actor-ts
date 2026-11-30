@@ -432,6 +432,14 @@ Ein bestimmter **Schiedsrichter-Node** ist das entscheidende
 Mitglied. Die Seite mit dem Schiedsrichter gewinnt; die andere
 Seite downt sich selbst.
 
+Die Adresse wird genau so geschrieben, wie die Adresse eines
+Mitglieds ausgegeben wird — `system@host:port` —, denn damit wird sie
+verglichen. Die Actor-Pfad-Form `actor-ts://my-app@10.0.0.1:2552` und
+das blanke `10.0.0.1:2552`, das `seeds` akzeptiert, werden beide beim
+Start mit einem `OptionsError` abgewiesen, der `refereeAddress` nennt:
+Sie passen auf kein Mitglied, und vor 0.20 wurden sie angenommen und
+ließen die Strategie nie entscheiden.
+
 **Macht gut:**
 
 - Die vorhersagbarste Strategie — keine Mehrdeutigkeit darüber,

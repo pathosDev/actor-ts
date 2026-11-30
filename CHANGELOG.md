@@ -39,6 +39,21 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Changed
 
+- **BREAKING — `KeepReferee` refuses a referee address no member can have**
+  (#1758). The strategy finds its referee by comparing the configured string
+  with each member's `address.toString()`, but the validator only checked
+  that the string was not empty. So `actor-ts://my-app@10.0.0.1:2552` (the
+  form an older docs sample showed) and the bare `10.0.0.1:2552` that
+  `seeds` accepts were taken at startup, matched nobody, and the strategy
+  answered "unknown referee, wait" for good. An unreachable member stayed
+  parked until an operator downed it. `refereeAddress` must now parse as a
+  node address and print back to itself, from the builder and from
+  `split-brain-resolver.keep-referee.referee-address` alike. Anything else
+  is an `OptionsError` naming the field.
+  *Migration:* write the referee as `system@host:port`, exactly as the
+  member's address prints. Drop an `actor-ts://` prefix, and put the system
+  name in front of a bare `host:port`.
+
 - **BREAKING — `deleteHistory(toSeq)` refuses a compaction no snapshot
   covers** (#1180). It used to delete the events up to `toSeq` without
   checking, and an actor that had no snapshot at or above `toSeq` lost its

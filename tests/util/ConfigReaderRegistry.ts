@@ -471,6 +471,11 @@ const clusterUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]
   [ConfigKeys.cluster.splitBrainResolver.keepReferee.refereeAddress, {
     value: 'sys@h:3',
     reason: 'comment-only in reference.conf: the referee is one node\'s address, and no default could stand for one',
+    override: {
+      value: 'sys@h:4',
+      reason: 'the reader refuses anything that is not a member address as it prints (#1758), and a refusal '
+        + 'alone is not a read, so only another address gives an answer to compare',
+    },
   }],
   [ConfigKeys.cluster.splitBrainResolver.keepReferee.downAllIfBelowQuorum, { value: 2, reason: COMMENT_ONLY }],
   [ConfigKeys.cluster.splitBrainResolver.staticQuorum.quorumSize, {
