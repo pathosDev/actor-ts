@@ -242,7 +242,13 @@ umschreiben würde, und **verweigert den Start**, wenn die
 Key-Version eines Payloads im Keyring fehlt — das fängt den
 „Operator hat den retired-Key zu früh entfernt"-Fallstrick ab,
 *bevor* ein Mid-Sweep-Decrypt-Fehler den Korpus halb umgeschrieben
-zurücklässt.  Derselbe Durchgang beantwortet die Integritätsfrage:
+zurücklässt.  Eine vorhandene Version wird außerdem geprüft: pro
+Version wird ein gesampeltes Objekt so entschlüsselt, wie der Sweep
+es entschlüsseln wird.  Eine Version, unter der der falsche Key
+liegt — eine Nummer, die nach dem Entfernen ihres retired-Eintrags
+wiederverwendet wurde —, wird abgelehnt, bevor irgendetwas
+umgeschrieben ist, und nicht erst nach den Objekten davor.
+Derselbe Durchgang beantwortet die Integritätsfrage:
 Ein gesampeltes Objekt mit Tag, für das `integrity` keinen
 Schlüssel auflöst, stoppt den Sweep hier statt mitten im Korpus.
 Mit `verifyKeyringCompleteness: false` abschalten — nur, wenn du

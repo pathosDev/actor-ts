@@ -170,6 +170,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   majority-committed. The cost is that these reads are not spread over
   secondaries. `MongoDatabaseLike.collection` takes the options as a new
   optional second parameter.
+- **`reEncryptObjectStorage` refuses a keyring version held by the wrong key
+  before it writes** (#1050). The completeness pre-check only asked whether
+  each version a sampled body names is present in the ring. A version
+  number reused after its retired entry was removed is present, so the
+  sweep started, rewrote every body it could read, and aborted on the first
+  one under that version. The corpus was left half-rewritten, which the
+  pre-check exists to prevent. The pre-check now decrypts one sampled body
+  per version, the way the rewrite loop will (both share one decode path),
+  and refuses the sweep with the version, an object and the remedy: put the
+  original key back and give a new key the next free version. Nothing is
+  written. The sharper keyring message and the contextual decrypt error from
+  the same issue shipped in 0.19.0. `verifyKeyringCompleteness: false` skips
+  the probe as it skips the presence check.
 
 ## [0.19.1] — 2026-11-24
 

@@ -482,6 +482,77 @@ export async function reEncryptObjectStorage(
     return resolved.mode === 'hmac-sha256' ? resolved.integrityKey : undefined;
   };
 
+  /**
+   * Decode the body at `key` exactly as the rewrite loop needs it: with
+   * whatever active or retired key matches the body's version, under the
+   * corpus's current `info`, verifying its integrity tag.  Shared with the
+   * pre-check's probe (#1050), so a body the probe accepts is one the loop
+   * accepts, and a body it refuses is one the loop would abort on.
+   * `alreadyAtNewInfo` is set when only the rotation target decodes it.
+   */
+  const decodeForSweep = async (
+    key: string,
+    framed: Uint8Array,
+  ): Promise<{ decoded: DecodedBody; alreadyAtNewInfo: boolean }> => {
+    const persistenceId = persistenceIdFromKey(key, options.keyPrefix);
+    const integrityKey = integrityKeyFor(key);
+    // Supplying the key is the assertion "this corpus is protected", so
+    // the codec then demands a tag on every body — see
+    // `allowUntaggedBodies` for the migration window that re-admits one.
+    const decodeIntegrity = integrityKey !== undefined
+      ? {
+          integrity: {
+            integrityKey,
+            allowUntaggedBodies: options.allowUntaggedBodies === true,
+          },
+        }
+      : {};
+    const subKeyResolverFor = (hkdfInfo: string): SubKeyResolver =>
+      async (keyVersion: number): Promise<Uint8Array | null> => {
+        if (options.keyring.active.version === keyVersion) {
+          return deriveSubkey(options.keyring.active.key, persistenceId, hkdfInfo);
+        }
+        const retired = options.keyring.retired?.find((r) => r.version === keyVersion);
+        return retired ? deriveSubkey(retired.key, persistenceId, hkdfInfo) : null;
+      };
+
+    // Decrypt with whatever retired/active key matches the body's version.
+    //
+    // `allowUnencryptedBodies` because the only unencrypted bodies that get
+    // this far are the tagged ones `willDecodeBody` admits for their #612
+    // binding, already verified against the integrity key above, and they
+    // are re-framed unencrypted below rather than promoted — the sweep keeps
+    // a body's encryption state and leaves the decision about a plaintext
+    // body to the store that reads it (#965).
+    try {
+      const decoded = await decodeBody(framed, {
+        encryption: { subKeyFor: subKeyResolverFor(decryptInfo), allowUnencryptedBodies: true },
+        ...decodeIntegrity,
+        context: key,
+      });
+      return { decoded, alreadyAtNewInfo: false };
+    } catch (decryptError) {
+      // An `info` rotation is the one situation where a well-formed body
+      // legitimately fails to decrypt under the configured context: it
+      // may have been rewritten by an earlier run of this same sweep.
+      // Probe the target context before giving up, so that re-running an
+      // interrupted info rotation stays idempotent instead of aborting on
+      // the first already-converted object.  Anything else re-throws
+      // unchanged.
+      if (!rotatingInfo) throw decryptError;
+      try {
+        const decoded = await decodeBody(framed, {
+          encryption: { subKeyFor: subKeyResolverFor(encryptInfo), allowUnencryptedBodies: true },
+          ...decodeIntegrity,
+          context: key,
+        });
+        return { decoded, alreadyAtNewInfo: true };
+      } catch {
+        throw decryptError;
+      }
+    }
+  };
+
   // Pre-sweep keyring-completeness check (#109).  Sample some bodies,
   // gather their key versions, fail fast if any version isn't in the
   // keyring.  Better to refuse before touching the corpus than to
@@ -494,6 +565,8 @@ export async function reEncryptObjectStorage(
       ...(options.keyring.retired?.map((r) => r.version) ?? []),
     ]);
     const missing = new Set<number>();
+    const probed = new Set<number>();
+    let undecryptable: { version: number; key: string; error: unknown } | undefined;
     // One example is enough here, unlike the malformed-key sample: the
     // remedy is the same for every offender — supply the key — so a list
     // would only restate it.
@@ -519,7 +592,25 @@ export async function reEncryptObjectStorage(
         unverifiableKey = item.key;
       }
       if (!manifest.encrypted) continue;
-      if (!haveVersions.has(manifest.keyVersion)) missing.add(manifest.keyVersion);
+      if (!haveVersions.has(manifest.keyVersion)) {
+        missing.add(manifest.keyVersion);
+        continue;
+      }
+      // Presence is not enough (#1050): a version number reused after its
+      // retired entry was deleted is present and holds the wrong key, and
+      // the loop would rewrite every body it can read before it reached one
+      // under that version and aborted.  One decrypt per version, of a body
+      // the loop will decode, settles it before anything is written.
+      // A tagged body with no integrity key is the refusal below, with its
+      // own remedy; probing it would blame the master key for that.
+      if (probed.has(manifest.keyVersion) || !willDecodeBody(manifest, activeVersion, rotatingInfo)) continue;
+      if (manifest.integrityTagged && integrityKeyFor(item.key) === undefined) continue;
+      probed.add(manifest.keyVersion);
+      try {
+        await decodeForSweep(item.key, framed);
+      } catch (error) {
+        undecryptable ??= { version: manifest.keyVersion, key: item.key, error };
+      }
     }
     if (missing.size > 0) {
       throw new Error(
@@ -527,6 +618,16 @@ export async function reEncryptObjectStorage(
         + `reference master-key version(s) [${[...missing].sort((a, b) => a - b).join(', ')}] `
         + `which are absent from the keyring's 'active' and 'retired' lists.  `
         + `Restore those keys before sweeping, or the sweep will fail mid-corpus.`,
+      );
+    }
+    if (undecryptable !== undefined) {
+      throw new Error(
+        `reEncryptObjectStorage: the keyring holds a key under version ${undecryptable.version} that does not `
+        + `decrypt the bodies written under it — e.g. ${JSON.stringify(undecryptable.key)}: `
+        + `${(undecryptable.error as Error).message}  The usual cause is a version number reused after its `
+        + `retired entry was removed.  Put the original key back under version ${undecryptable.version}, and give `
+        + `a new key the next free version instead.  Nothing was rewritten.`,
+        { cause: undecryptable.error },
       );
     }
     if (unverifiableKey !== undefined) {
@@ -609,62 +710,7 @@ export async function reEncryptObjectStorage(
 
     const persistenceId = persistenceIdFromKey(item.key, options.keyPrefix);
     const integrityKey = integrityKeyFor(item.key);
-    // Supplying the key is the assertion "this corpus is protected", so
-    // the codec then demands a tag on every body — see
-    // `allowUntaggedBodies` for the migration window that re-admits one.
-    const decodeIntegrity = integrityKey !== undefined
-      ? {
-          integrity: {
-            integrityKey,
-            allowUntaggedBodies: options.allowUntaggedBodies === true,
-          },
-        }
-      : {};
-    const subKeyResolverFor = (hkdfInfo: string): SubKeyResolver =>
-      async (keyVersion: number): Promise<Uint8Array | null> => {
-        if (options.keyring.active.version === keyVersion) {
-          return deriveSubkey(options.keyring.active.key, persistenceId, hkdfInfo);
-        }
-        const retired = options.keyring.retired?.find((r) => r.version === keyVersion);
-        return retired ? deriveSubkey(retired.key, persistenceId, hkdfInfo) : null;
-      };
-
-    // Decrypt with whatever retired/active key matches the body's version.
-    //
-    // `allowUnencryptedBodies` because the only unencrypted bodies that get
-    // this far are the tagged ones `willDecodeBody` admits for their #612
-    // binding, already verified against the integrity key above, and they
-    // are re-framed unencrypted below rather than promoted — the sweep keeps
-    // a body's encryption state and leaves the decision about a plaintext
-    // body to the store that reads it (#965).
-    let decoded: DecodedBody;
-    let alreadyAtNewInfo = false;
-    try {
-      decoded = await decodeBody(framed, {
-        encryption: { subKeyFor: subKeyResolverFor(decryptInfo), allowUnencryptedBodies: true },
-        ...decodeIntegrity,
-        context: item.key,
-      });
-    } catch (decryptError) {
-      // An `info` rotation is the one situation where a well-formed body
-      // legitimately fails to decrypt under the configured context: it
-      // may have been rewritten by an earlier run of this same sweep.
-      // Probe the target context before giving up, so that re-running an
-      // interrupted info rotation stays idempotent instead of aborting on
-      // the first already-converted object.  Anything else re-throws
-      // unchanged.
-      if (!rotatingInfo) throw decryptError;
-      try {
-        decoded = await decodeBody(framed, {
-          encryption: { subKeyFor: subKeyResolverFor(encryptInfo), allowUnencryptedBodies: true },
-          ...decodeIntegrity,
-          context: item.key,
-        });
-      } catch {
-        throw decryptError;
-      }
-      alreadyAtNewInfo = true;
-    }
+    const { decoded, alreadyAtNewInfo } = await decodeForSweep(item.key, framed);
     if (alreadyAtNewInfo && atActiveVersion && manifest.contextBound) {
       // Converged on both axes — the previous run already did this one.
       result.skippedCurrent += 1;

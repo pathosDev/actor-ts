@@ -155,7 +155,7 @@ Useful options:
   large sweeps.
 - **`verifyKeyringCompleteness`** — on by default: samples some
   blobs and refuses to start if any references a version missing
-  from the ring.
+  from the ring, or one whose key in the ring does not decrypt it.
 - **`newInfo`** — rotates the HKDF context instead of (or
   alongside) the key; see
   [rotating the HKDF context](/persistence/object-storage/key-rotation/#rotating-the-hkdf-context).
