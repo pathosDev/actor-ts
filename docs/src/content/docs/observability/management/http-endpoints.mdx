@@ -224,7 +224,12 @@ Reading the body:
   is the same".
 - `takenAt` and `leader` are stamped by the answering node when the
   map arrived, so two nodes can report the same `version` with
-  slightly different timestamps.
+  slightly different timestamps.  They are also the staleness bound:
+  the map is as current as the last broadcast that reached this node,
+  so a node cut off from the coordinator keeps serving what it last
+  heard, and these two fields say how old that is.  A node that is
+  leaving, downed or removed answers **404** instead — it is no longer
+  part of the cluster whose map it would be reporting.
 - `regions[].key` is `<address>|<region path>`, the same key
   `shardHome[].regionKey` uses.  A region that hosts nothing is still
   listed, with an empty `shards` — "registered and given no shards" is

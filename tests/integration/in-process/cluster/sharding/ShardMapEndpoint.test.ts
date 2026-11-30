@@ -23,6 +23,7 @@ import { ActorSystem } from '../../../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../../src/cluster/ClusterOptions.js';
+import { MemberDown, ShardMapChanged } from '../../../../../src/cluster/ClusterEvents.js';
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
 import { StartShardingOptions } from '../../../../../src/cluster/sharding/StartShardingOptions.js';
@@ -293,4 +294,62 @@ describe('GET /cluster/shards on a default-configured cluster (#682)', () => {
       await stopAll([seed]);
     }
   }, 30_000);
+
+  /** A node past its own membership has no current map to serve (#1251). */
+  describe('after this node leaves the cluster', () => {
+    async function nodeWithMap(port: number): Promise<Node> {
+      const node = await startNode(port, []);
+      expect(await node.region.ask<string>({ id: ENTITY_IDS[0]!, kind: 'ping' }, 4_000)).toBe('pong');
+      await awaitCondition(
+        () => node.cluster.sharding.shardMap(TYPE_NAME) !== null,
+        { timeoutMs: 4_000, label: 'the coordinator published a shard map for the type' },
+      );
+      expect((await fetchShardMap(node)).status).toBe(200);
+      return node;
+    }
+
+    async function teardown(node: Node): Promise<void> {
+      await node.binding.unbind();
+      await node.system.terminate();
+    }
+
+    test('a node that left answers the route 404, not its last map', async () => {
+      const node = await nodeWithMap(45_876);
+      try {
+        await node.cluster.leave();
+
+        expect(node.cluster.sharding.shardMap(TYPE_NAME)).toBeNull();
+        expect((await fetchShardMap(node)).status).toBe(404);
+      } finally {
+        await teardown(node);
+      }
+    }, 30_000);
+
+    test('a late republish after the leave does not bring the map back', async () => {
+      const node = await nodeWithMap(45_878);
+      try {
+        await node.cluster.leave();
+        node.cluster._publishClusterEvent(new ShardMapChanged(TYPE_NAME, new Map([[0, 'late']]), 99));
+
+        expect(node.cluster.sharding.shardMap(TYPE_NAME)).toBeNull();
+      } finally {
+        await teardown(node);
+      }
+    }, 30_000);
+
+    test('this node being downed drops the maps, while its own record still reads up', async () => {
+      const node = await nodeWithMap(45_880);
+      try {
+        const self = node.cluster.selfMember()!;
+        node.cluster._publishClusterEvent(new MemberDown(self.withStatus('down')));
+
+        expect(node.cluster.selfMember()?.status).toBe('up');
+        expect(node.cluster.sharding.shardMap(TYPE_NAME)).toBeNull();
+      } finally {
+        await node.binding.unbind();
+        await node.cluster.leave();
+        await node.system.terminate();
+      }
+    }, 30_000);
+  });
 });
