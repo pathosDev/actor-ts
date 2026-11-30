@@ -179,6 +179,14 @@ export class ActorSystem {
    */
   readonly _virtualScheduler: Scheduler | null;
   readonly eventStream: EventStream;
+  /**
+   * Buses beside {@link eventStream} that hold subscriptions by `ActorRef` —
+   * the cluster event stream's local half (#1731).  A stopping actor is
+   * released from every one of them at the moment it is released from the
+   * node-local bus, so no bus has to watch its own subscribers; see
+   * {@link _releaseSubscriptionsOf}.
+   */
+  private readonly subscriberRegistries: SubscriberRegistry[] = [];
   readonly log: Logger;
   /** How long `terminate()` waits for the logger to flush and close. */
   private readonly loggerCloseTimeoutMs: number;
@@ -1310,6 +1318,29 @@ export class ActorSystem {
   }
 
   /**
+   * @internal Have a stopping actor released from `registry` as well as from
+   * {@link eventStream} (#1731).  For a bus that keeps subscriptions by
+   * `ActorRef` and lives as long as the system — an extension's — so there is
+   * no deregistration: the registry goes when the system does.
+   */
+  _registerSubscriberRegistry(registry: SubscriberRegistry): void {
+    this.subscriberRegistries.push(registry);
+  }
+
+  /**
+   * @internal Drop every subscription `subscriber` holds — on the node-local
+   * bus and on each registered one.  The actor cell's stop path calls it, so a
+   * subscriber that stops is gone from every bus at once and nothing has to
+   * unsubscribe in `postStop`.  Before #1731 only the node-local bus was
+   * released here: a cluster-bus subscriber stayed on the list for the life of
+   * the node, and every matching publish dead-lettered to it.
+   */
+  _releaseSubscriptionsOf(subscriber: ActorRef): void {
+    this.eventStream.unsubscribe(subscriber);
+    for (const registry of this.subscriberRegistries) registry.unsubscribe(subscriber);
+  }
+
+  /**
    * Wait until nothing under `/user` — or in a `/system` group the drain
    * covers — has work left it can dispatch, or until
    * `timeoutMs` elapses.  Resolves `true` if the tree went quiet, `false` if
@@ -1815,6 +1846,15 @@ function sleep(ms: number): Promise<void> {
 }
 
 /** Is `cell` and every cell below it out of work? */
+/**
+ * A bus that holds subscriptions by `ActorRef` and releases them on request —
+ * what {@link ActorSystem._registerSubscriberRegistry} takes.  `EventStream`
+ * is one.
+ */
+interface SubscriberRegistry {
+  unsubscribe(subscriber: ActorRef): unknown;
+}
+
 function isSubtreeQuiescent(cell: ActorCell<unknown>, skipped?: ReadonlySet<ActorCell<unknown>>): boolean {
   if (skipped?.has(cell)) return true;
   if (!cell._isQuiescent()) return false;

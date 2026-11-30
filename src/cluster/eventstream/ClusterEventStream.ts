@@ -102,7 +102,13 @@ export class ClusterEventStream implements Extension {
   private receiver: ActorRef<PubSubEnvelope> | null = null;
   private bridgeRef: ActorRef<object> | null = null;
 
-  constructor(private readonly system: ActorSystem) {}
+  constructor(private readonly system: ActorSystem) {
+    // Released with the node-local bus when a subscriber stops (#1731): this
+    // bus keeps its subscriptions in an `EventStream` of its own, which the
+    // stop path did not know about, so a departed subscriber stayed on it and
+    // turned every matching publish into a dead letter.
+    system._registerSubscriberRegistry(this.local);
+  }
 
   /**
    * The stream for `cluster`, bound on first access.  The explicit form of

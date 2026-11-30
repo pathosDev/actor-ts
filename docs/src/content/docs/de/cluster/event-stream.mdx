@@ -175,6 +175,13 @@ Reihenfolge hält, statt sie gegeneinander laufen zu lassen.
 Ein Test wartet deshalb auf die Zustellung, statt direkt nach dem Publish
 zu prüfen.
 
+Ein Subscriber, der stoppt, wird von diesem Bus genauso freigegeben wie von
+`system.eventStream`, im selben Schritt seiner Terminierung; ein
+kurzlebiger Subscriber braucht also auch hier kein `unsubscribe` in
+`postStop`. Vor v0.20.0 war das nicht so: Ein gestoppter Subscriber blieb
+für die Lebensdauer der Node auf dem Cluster-Bus, und jeder passende
+Publish wurde zu einem an ihn adressierten Dead Letter.
+
 ## Welcher Bus, und welches subscribe
 
 Drei Dinge auf dieser Seite sehen sich ähnlich und sind es nicht:

@@ -259,6 +259,14 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   settings was rejected, because a wrapper a handler returns with default
   settings would then merge into the active scope instead of nesting inside
   it (#928). Two wrappers nested in one behavior stay two scopes.
+- **A subscriber that stops is released from `cluster.eventStream` too**
+  (#1731). The cluster bus keeps its subscriptions in an `EventStream` of
+  its own, and an actor's stop path released only `system.eventStream`. So
+  a stopped subscriber stayed on the cluster bus for the life of the node,
+  and every matching publish turned into a dead letter addressed to it, the
+  shape #645 fixed for the node-local bus. Stopping now releases the
+  subscriber from both buses in one step, so a short-lived subscriber needs
+  no `unsubscribe` in `postStop` on either.
 - **A singleton host move no longer loses the messages sent across it**
   (#1265, #1285, #1211). Three paths around a change of host dead-lettered
   messages they could have delivered:

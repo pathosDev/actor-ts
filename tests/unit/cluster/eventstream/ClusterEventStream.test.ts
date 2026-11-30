@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { Actor } from '../../../../src/Actor.js';
+import { gracefulStop } from '../../../../src/pattern/GracefulStop.js';
+import { awaitCondition } from '../../../util/AwaitCondition.js';
 import { Cluster } from '../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
@@ -280,6 +283,28 @@ describe('ClusterEventStream', () => {
       expect(await clusterProbe.receiveOne(2_000))
         .toEqual({ kind: 'order-placed', sku: 'CLUSTER-ONLY' });
       await localProbe.expectNoMessage(300);
+    });
+  });
+  describe('a subscriber that stops (#1731)', () => {
+    class Listener extends Actor<OrderPlacedEvent> {
+      constructor(private readonly node: Node) { super(); }
+      override preStart(): void { this.node.cluster.eventStream.subscribe(this.self, OrderPlacedKey); }
+      override onReceive(): void { /* the subscription is what is under test */ }
+    }
+
+    test('is released from the cluster bus with the node-local one', async () => {
+      const node = await startNode('ces-stopped', 42_117);
+      const listener = node.kit.system.spawn(() => new Listener(node), 'listener');
+      await awaitCondition(() => node.cluster.eventStream.hasSubscribers, {
+        timeoutMs: 3_000, label: 'the listener subscribed',
+      });
+
+      expect(await gracefulStop(listener, 3_000)).toBe(true);
+
+      // Nothing left to walk on a publish, so no departed subscriber can turn
+      // one into a dead letter; and a cleanup in postStop would find nothing.
+      expect(node.cluster.eventStream.hasSubscribers).toBe(false);
+      expect(node.cluster.eventStream.unsubscribe(listener)).toBe(false);
     });
   });
 });
