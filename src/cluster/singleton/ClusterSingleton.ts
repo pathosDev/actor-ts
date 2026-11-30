@@ -12,6 +12,7 @@ import { DeadLetter } from '../../SystemMessages.js';
 import type { Cluster } from '../Cluster.js';
 import type { NodeAddress } from '../NodeAddress.js';
 import type { EnvelopeMessage } from '../Protocol.js';
+import { RemoteActorRef } from '../RemoteActorRef.js';
 import { fromNullable, type Option } from '../../util/Option.js';
 import { mergeOptions } from '../../util/OptionsMerge.js';
 import {
@@ -472,13 +473,23 @@ export class ClusterSingleton implements Extension {
       this.answerNoManagerHere(typeName, from, envelope.body);
       return;
     }
+    // The sender, rebuilt as a ref back to the node that sent the frame — the
+    // same reading `Cluster.dispatchEnvelope` gives a frame for a user path
+    // (#1561), so a singleton sees `context.sender` and a dead letter names
+    // who lost the message (#1211).
+    const sender = envelope.from === null
+      ? null
+      : new RemoteActorRef(from, envelope.from, this.clusterOrThrow());
     if (manager) {
       // Through the manager's own mailbox so it is processed on the manager's
-      // dispatcher rather than on the transport's callback.
-      manager.tell({ kind: 'singleton-deliver', body: envelope.body } as SingletonDeliver as never);
+      // dispatcher rather than on the transport's callback.  `from` is the
+      // authenticated peer, which a stood-down host must not forward back to
+      // (#1265).
+      const deliver: SingletonDeliver = { kind: 'singleton-deliver', body: envelope.body, from };
+      manager.tell(deliver as never, sender);
       return;
     }
-    this.deadLetterWithoutManager(typeName, envelope.body);
+    this.deadLetterWithoutManager(typeName, envelope.body, sender);
   }
 
   /**
@@ -519,7 +530,7 @@ export class ClusterSingleton implements Extension {
    * something a test can assert.  The warning is latched per `typeName`,
    * because the condition lasts as long as the deployment mistake does.
    */
-  private deadLetterWithoutManager(typeName: string, body: unknown): void {
+  private deadLetterWithoutManager(typeName: string, body: unknown, sender: ActorRef | null): void {
     if (!this.warnedNoManager.has(typeName)) {
       this.warnedNoManager.add(typeName);
       this.log.warn(
@@ -534,7 +545,7 @@ export class ClusterSingleton implements Extension {
     // which node.  It always exists here — the only way to claim this path
     // without a manager is through `proxyFor`.
     const recipient = this.proxies.get(typeName) ?? this.system.deadLetters;
-    this.system.deadLetters.tell(new DeadLetter(body, null, recipient));
+    this.system.deadLetters.tell(new DeadLetter(body, sender, recipient));
   }
 
   /**

@@ -124,6 +124,8 @@ import type {
 } from './Protocol.js';
 import { decodeRefs, encodeRefs } from './RefCodec.js';
 import { RemoteActorRef } from './RemoteActorRef.js';
+import { DeadLetter } from '../SystemMessages.js';
+import { isSingletonManagerPath } from '../internal/SystemPaths.js';
 import { RemoteWatcher } from './RemoteWatcher.js';
 import { sanitizeNodeAddressForLog, sanitizeWireKindForLog, sanitizeWireLogContext } from './WireValidation.js';
 import { holdsConnectionTo, InMemoryTransport, TcpTransport, type Transport } from './Transport.js';
@@ -548,6 +550,9 @@ export class Cluster {
    * cluster, then merged with another" is still a formation.
    */
   private _selfElected = false;
+
+  /** Latch for {@link deadLetterUnclaimedSingleton}'s warning. */
+  private warnedUnclaimedSingleton = false;
   private currentLeader: Option<Member> = none;
   private readonly weaklyUpAfterMs: number;
   private readonly publishStatsIntervalMs: number;
@@ -1135,6 +1140,17 @@ export class Cluster {
    */
   get selfElected(): boolean {
     return this._selfElected;
+  }
+
+  /**
+   * @internal Whether seed addresses other than our own are configured — the
+   * half of {@link expectsRemotePeers} that does not move with membership.  The
+   * singleton manager reads it with {@link selfElected}: a node that formed its
+   * own cluster although seeds exist may sit beside a cluster it never reached
+   * (#1264).
+   */
+  get _hasSeeds(): boolean {
+    return this.seedAddrs.length > 0;
   }
 
   /**
@@ -3886,6 +3902,16 @@ export class Cluster {
     //    path returns rather than falling through to the catch-all below —
     //    otherwise step 3 is the bypass.
     const segs = parsePathSegments(decoded.to);
+    // A singleton manager's path that nothing here claims: a peer elected this
+    // node to host a singleton it never started, or started under another
+    // name.  That is a lost message, not an intrusion — so it goes to dead
+    // letters, where a metric and a test can see it, rather than to the trust
+    // policy's `/system` refusal counter (#1211).  No actor is resolved, so the
+    // trust boundary below loses nothing: the body is only published.
+    if (isSingletonManagerPath(segs)) {
+      this.deadLetterUnclaimedSingleton(decoded, from);
+      return;
+    }
     if (segs.length > 0) {
       const refusal = this._envelopeTrust.refusalFor(segs);
       if (refusal !== null) {
@@ -3912,6 +3938,29 @@ export class Cluster {
     } else {
       this.log.warn(`no envelope handler registered, dropping message to ${message.to}`);
     }
+  }
+
+  /**
+   * A singleton message for a manager this node does not run (#1211).  The
+   * `ClusterSingleton` extension claims its managers' paths as soon as it
+   * starts or hands out a proxy, and dead-letters on its own from then on; this
+   * is the node that never touched it.
+   *
+   * The warning is latched once per incarnation, and names neither the path
+   * nor the singleton: both are strings the peer chose, and a per-message
+   * warning would be a log line a peer can write at line rate.
+   */
+  private deadLetterUnclaimedSingleton(envelope: EnvelopeMessage, from: NodeAddress): void {
+    if (!this.warnedUnclaimedSingleton) {
+      this.warnedUnclaimedSingleton = true;
+      this.log.warn(
+        `${from} routed a singleton message here, but this node never started the cluster `
+        + 'singleton extension — the message is going to dead letters.  Call '
+        + '`cluster.singleton.start(...)` on every node that may become the elected host.',
+      );
+    }
+    const sender = envelope.from === null ? null : new RemoteActorRef(from, envelope.from, this);
+    this.system.deadLetters.tell(new DeadLetter(envelope.body, sender, this.system.deadLetters));
   }
 
   /**

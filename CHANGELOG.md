@@ -259,6 +259,37 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   settings was rejected, because a wrapper a handler returns with default
   settings would then merge into the active scope instead of nesting inside
   it (#928). Two wrappers nested in one behavior stay two scopes.
+- **A singleton host move no longer loses the messages sent across it**
+  (#1265, #1285, #1211). Three paths around a change of host dead-lettered
+  messages they could have delivered:
+  - **The outgoing host.** A message that reached a host after it stood
+    down, sent from a view one gossip round behind, was held for a spawn
+    that never came and then dead-lettered with the reason "its own view
+    never agreed", although its view had agreed and then moved. The
+    stood-down host now forwards it, once, to the successor its view names.
+    It never sends one back to the peer it came from.
+  - **A slow gossip.** The hold for a node that a peer already treats as
+    host was a fixed two seconds, which is less than one round on a cluster
+    gossiping every two seconds or slower. It now lasts two rounds of the
+    configured gossip, and never less than two seconds, so the default
+    cluster is unchanged.
+  - **A node that never started the singleton.** A message routed there was
+    refused by the trust policy as a `/system` path, counted, and never
+    dead-lettered. It now reaches `system.deadLetters` with a single latched
+    warning.
+
+  The sender now crosses the wire with a singleton message and reaches the
+  instance through every hold. So `context.sender` works in a remotely
+  routed singleton, and each of these dead letters names who sent the
+  message.
+- **A singleton that hosts with nobody to ask says when its view cannot
+  vouch for uniqueness** (#1264). With no other eligible member reachably
+  `up`, the manager spawned without any hand-over and without a word, even
+  when the node had formed its own cluster because no seed answered, or
+  when an eligible member was on file but joining, leaving or unreachable.
+  It now logs the same warning as a hand-over timeout in those two states:
+  uniqueness was not proven, configure a lease. A standalone node with no
+  seeds and nobody else on file stays silent.
 - **`terminate()` drains the framework actors on a message path, not just
   `/user`** (#1235). The drain used to inspect `/user` only, so the first
   turn in which every busy cell sat under `/system` ended the wait: work

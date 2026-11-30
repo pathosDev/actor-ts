@@ -379,6 +379,18 @@ Wo die Invariante das überleben muss, nimm eine
 Seiten erreichen können, ist der einzige Schiedsrichter, der bleibt, wenn
 die beiden einander nicht erreichen können.
 
+Dieselbe Warnung erscheint, wenn es **niemanden zu fragen** gibt und die
+Sicht dieses Nodes das nicht verbürgen kann. Ist kein anderes wählbares
+Mitglied erreichbar `up`, spawnt der Manager sofort — warnt aber vorher,
+wenn dieser Node einen eigenen Cluster gebildet hat, obwohl Seeds
+konfiguriert sind (ein bestehender Cluster hinter diesen Seeds könnte
+hosten), oder wenn ein wählbares Mitglied bekannt ist, ohne erreichbar
+`up` zu sein (joining, leaving, unerreichbar). Ein alleinstehender Node
+ohne Seeds und ohne weitere bekannte Mitglieder spawnt ohne Warnung: Seine
+Sicht ist per Konstruktion vollständig. Der Gründer eines Clusters mit
+Seeds sieht die Warnung ebenfalls, weil auch er die Gründung eines
+Clusters nicht von der Gründung eines rivalisierenden unterscheiden kann.
+
 Eine Konfiguration bezahlt den Timeout unnötig: ein Node, der `up`-Mitglied
 ist, Host werden könnte und den Singleton nie erwähnt — weder `start(...)`
 noch `ref(...)`. Er hat nichts registriert, womit er antworten könnte, ist
@@ -486,11 +498,27 @@ das Hosten ganz abgewählt hat — `restartOnTermination: false`, nachdem
 seine Instanz gestoppt ist —, und der schickt sofort in Dead Letters
 statt zu halten.
 
-Das Halten ist auf 1000 Nachrichten begrenzt und läuft nach zwei
-Sekunden ab; danach gehen die Nachrichten wie unten beschrieben in Dead
-Letters. Den Ablauf zu erreichen heißt, dass dieser Node als Host
+Das Halten ist auf 1000 Nachrichten begrenzt und läuft nach zwei Runden
+des konfigurierten Gossips ab — zwei Sekunden beim Standardtakt von einer
+Sekunde, und nie weniger —; danach gehen die Nachrichten wie unten
+beschrieben in Dead Letters. Es wächst mit dem Gossip, weil das Fenster,
+das es abdeckt, aus Gossip-Runden besteht: Feste zwei Sekunden waren auf
+einem Cluster, der alle zwei Sekunden oder seltener gossipt, kürzer als
+eine Runde. Den Ablauf zu erreichen heißt, dass dieser Node als Host
 adressiert wurde und seine eigene Sicht dem nie zugestimmt hat — das ist
 ein Mitgliedschaftsproblem, kein Timing-Problem.
+
+Die andere Seite eines Host-Wechsels ist der scheidende Host. Hat er
+abgegeben — die Wahl hat sich verschoben, oder ein Nachfolger hat den
+Hand-over verlangt —, kommt eine Nachricht, die ihn noch erreicht, aus
+einer Sicht, die eine Gossip-Runde zurückliegt, und seine eigene Sicht
+nennt den Nachfolger. Er **leitet** die Nachricht einmal dorthin **weiter**,
+statt sie für einen Spawn zu halten, der hier nicht mehr kommt. An den
+Peer, von dem sie kam, schickt er sie nie zurück, sodass zwei Nodes, die
+beide abgegeben haben, keine Nachricht zwischen sich hin und her spielen
+können; eine solche Nachricht, und eine, für die sich kein anderer Host
+benennen lässt, wird wie oben gehalten und in Dead Letters geschickt, mit
+einem Grund, der sagt, dass der Node gehostet und abgegeben hat.
 
 Eine Nachricht, die bei einem Manager ankommt, der nicht hostet **und
 auch keine Aussicht darauf hat**, geht in `system.deadLetters`, mit einer
@@ -509,7 +537,16 @@ Zwei benachbarte Fälle enden bewusst genauso. Der Proxy puffert,
 solange *gar kein* Node das Singleton hostet, und schickt jenseits von
 `bufferSize` in die Dead Letters; und er schickt sofort dorthin, wenn
 dieser Node der gewählte Host ist, aber nie `start(...)` aufgerufen hat
-— ein Deployment-Fehler, der von allein nicht heilt.
+— ein Deployment-Fehler, der von allein nicht heilt. Das andere Ende
+dieses Fehlers schickt ebenfalls in Dead Letters: Ein Node, der als Host
+adressiert wird und das Singleton nie gestartet hat — weder `start(...)`
+noch `ref(...)` —, legt die Nachricht mit einer einmaligen Warnung auf
+seinen eigenen Dead-Letter-Stream.
+
+Der Absender reist mit der Nachricht über die Leitung, sodass ein
+Singleton `context.sender` für eine von einem anderen Node geroutete
+Nachricht genauso liest wie für eine lokale, und jeder Dead Letter oben
+nennt, wer das Verlorene geschickt hat.
 
 **Vor v0.17.0 loggte der Manager pro Nachricht eine Warnung und verwarf
 sie.** Nichts erreichte den Dead-Letter-Stream, der Verlust war also für
