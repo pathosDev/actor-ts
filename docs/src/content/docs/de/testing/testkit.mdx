@@ -303,6 +303,55 @@ hat.  Ein Message-Matcher ist ein Teilstring oder ein regulärer Ausdruck,
 und ein gescheitertes `expectLogged` listet, was auf dieser Ebene geloggt
 wurde, sodass eine knapp verfehlte Formulierung sichtbar ist.
 
+## Einen Route-Baum testen
+
+```ts
+import { RouteTestKit } from 'actor-ts/testkit';
+
+const kit = await RouteTestKit.of(routes, system);
+
+const user = await kit.get('/users/7', { headers: { authorization: 'Bearer token' } });
+expect(user.status).toBe(200);
+expect(user.json()).toEqual({ id: '7' });
+
+const created = await kit.post('/users', { body: { name: 'Ada' } });
+expect(created.status).toBe(201);
+
+const upgrade = await kit.upgrade('/ws');
+expect(upgrade.accepted).toBe(false);
+
+await kit.close();
+```
+
+`RouteTestKit` beantwortet Requests mit einem Route-Baum, ohne einen
+Socket zu binden.  Der Baum geht durch das echte `bind()` —
+Route-Konfliktprüfung, Middleware, `handleErrors`, `fallback()`, die
+Sperre gegen Redirects auf fremde Origins — auf das Fastify-Backend, das
+ein Server standardmäßig bekommt, dessen `listen()` durch ein
+In-Process-Gegenstück ersetzt ist.  Eine Antwort ist also das, was ein
+Client eines gebundenen Servers erhält, Status und Header eingeschlossen:
+Ein unbekannter Pfad bekommt die 404 des Backends, ein Body über
+`max-content-length` bekommt 413.
+
+`of` ist asynchron, weil das Binden es ist, und lehnt einen Baum mit
+Konflikten oder ein zweites `fallback()` so ab wie `bind()`.  Ein drittes
+Argument konfiguriert den Server wie `newServerAt(...)`:
+
+```ts
+const kit = await RouteTestKit.of(routes, system, (server) => server
+  .withErrorHandler(onError)
+  .withAllowedRedirectOrigins(['https://payments.example']));
+```
+
+Ein Request nimmt `headers`, `query`, `body` (ein String oder Bytes
+unverändert, alles andere als JSON), `contentType` und `remoteAddress`.
+Eine Antwort hat `status`, kleingeschriebene `headers`, den rohen
+`body` und `text()` / `json()`.  `upgrade(path)` führt das `authorize`
+einer `websocket()`-Route aus — die Middleware darüber — und meldet, ob es
+das Upgrade durchgelassen hat oder mit welcher Antwort es es abgelehnt hat.
+Eine Verbindung folgt nicht: Frames brauchen einen Socket, und ein Test von
+ihnen auch.
+
 ## Was TestKit nicht macht
 
 import { Aside } from '@astrojs/starlight/components';

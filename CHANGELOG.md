@@ -11,6 +11,16 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **`RouteTestKit` in the testkit** (#668) — exercise an HTTP route tree
+  without binding a socket: `await RouteTestKit.of(routes, system)`, then
+  `kit.get('/users/7')`, `kit.post(path, { body })` and so on.  The tree goes
+  through the real `bind()` onto the default Fastify backend, with `listen()`
+  replaced by Fastify's in-process `inject`, so middleware, `handleErrors`,
+  `fallback()`, `withErrorHandler`, the off-origin redirect guard and the
+  configured body cap all apply, and a response is what a client of a bound
+  server would receive.  `kit.upgrade(path)` runs a `websocket()` route's
+  `authorize` and reports the refusal, so upgrade-rejection tests no longer
+  need a socket either.
 - **`awaitCondition`, `awaitAssert` and `RecordingLogger` in the testkit**
   (#1374). The two helpers this repository's own suite leans on most were
   internal, so a user testing an actor had no way to wait for a condition

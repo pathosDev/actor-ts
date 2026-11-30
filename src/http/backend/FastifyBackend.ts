@@ -1,4 +1,10 @@
-import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+  type InjectOptions,
+  type LightMyRequestResponse,
+} from 'fastify';
 import { ConfigKeys } from '../../config/ConfigKeys.js';
 import { requestIdHeadersOfError } from '../middleware/RequestId.js';
 import { withStreamedBody } from '../StreamedRequestBody.js';
@@ -68,6 +74,14 @@ const fastifyWebsocketLazy: Lazy<Promise<unknown>> = Lazy.of(async () => {
 // Fastify's generic type parameters have drifted between majors — treat the
 // instance as opaque here.  The DSL never leaks this type to users.
 type FastifyLike = ReturnType<typeof Fastify>;
+
+/**
+ * @internal — what {@link FastifyBackend.listenInProcess} hands back: a
+ * binding without a socket, plus the door requests come in through.
+ */
+export interface InProcessListener extends ServerBinding {
+  inject(request: InjectOptions): Promise<LightMyRequestResponse>;
+}
 
 /**
  * True for the error Fastify raises when a body outgrows `bodyLimit`.
@@ -613,6 +627,50 @@ export class FastifyBackend implements HttpServerBackend {
 
   /** @internal — used by tests that inspect Fastify state. */
   get fastify(): FastifyLike { return this.app; }
+
+  /**
+   * @internal — `RouteTestKit`'s `listen()` (#668): everything {@link listen}
+   * puts in place before the socket, and then no socket.  Requests reach the
+   * routes through Fastify's `inject`, so the route tree a test drives is
+   * answered by the same router, body parser, response writer and error
+   * mapping a bound server uses — not by a second dispatcher that could
+   * drift from them.
+   *
+   * A WebSocket route is registered as a plain `GET` at its pattern that runs
+   * only the route's `authorize` and answers 101 when it lets the upgrade
+   * through.  Nothing in-process can carry the frames after that, so the
+   * route's connection handler is never called; what this gives a test is
+   * the part a socket made expensive — the upgrade refusals.
+   */
+  async listenInProcess(host: string, port: number): Promise<InProcessListener> {
+    for (const reg of this.wsRegistered) this.attachAuthorizeOnlyRoute(reg);
+    if (!this.notFoundSet) this.setNotFound(() => NOT_FOUND_RESPONSE);
+    await this.app.ready();
+    return {
+      host,
+      port,
+      inject: (request) => this.app.inject(request),
+      unbind: async () => { await this.app.close(); },
+    };
+  }
+
+  private attachAuthorizeOnlyRoute(reg: WebsocketRouteRegistration): void {
+    this.app.route({
+      method: 'GET',
+      url: reg.pattern,
+      handler: async (req: FastifyRequest, reply: FastifyReply) => {
+        const adapted = this.adaptRequest(req);
+        try {
+          const refusal = await reg.authorize(adapted);
+          if (refusal === null) reply.code(101).send();
+          else this.writeResponse(reply, refusal, adapted);
+        } catch (err) {
+          await this.emitError(reply, adapted, err);
+        }
+        return reply;
+      },
+    });
+  }
 
   private attachWebsocketRoute(reg: WebsocketRouteRegistration): void {
     // Use the `.get(url, { websocket: true }, handler)` shorthand: it is

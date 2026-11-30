@@ -291,6 +291,52 @@ over what that block logged.  A message matcher is a substring or a regular
 expression, and a failed `expectLogged` lists what was logged at that
 level, so a near miss in the wording is visible.
 
+## Testing a route tree
+
+```ts
+import { RouteTestKit } from 'actor-ts/testkit';
+
+const kit = await RouteTestKit.of(routes, system);
+
+const user = await kit.get('/users/7', { headers: { authorization: 'Bearer token' } });
+expect(user.status).toBe(200);
+expect(user.json()).toEqual({ id: '7' });
+
+const created = await kit.post('/users', { body: { name: 'Ada' } });
+expect(created.status).toBe(201);
+
+const upgrade = await kit.upgrade('/ws');
+expect(upgrade.accepted).toBe(false);
+
+await kit.close();
+```
+
+`RouteTestKit` answers requests with a route tree without binding a
+socket.  The tree goes through the real `bind()` — route conflict checks,
+middleware, `handleErrors`, `fallback()`, the off-origin redirect guard —
+onto the Fastify backend a server gets by default, whose `listen()` is
+replaced by an in-process one.  So a response is what a client of a bound
+server receives, status and headers included: an unmatched path gets the
+backend's 404, a body over `max-content-length` gets 413.
+
+`of` is async because binding is, and it refuses a conflicting tree or a
+second `fallback()` the way `bind()` does.  A third argument configures
+the server as `newServerAt(...)` would:
+
+```ts
+const kit = await RouteTestKit.of(routes, system, (server) => server
+  .withErrorHandler(onError)
+  .withAllowedRedirectOrigins(['https://payments.example']));
+```
+
+A request takes `headers`, `query`, `body` (a string or bytes as they
+are, anything else as JSON), `contentType` and `remoteAddress`.  A
+response has `status`, lower-case `headers`, the raw `body`, and
+`text()` / `json()`.  `upgrade(path)` runs a `websocket()` route's
+`authorize` — the middleware over it — and reports whether it let the
+upgrade through or the response it refused it with.  No connection follows:
+frames need a socket, and so does a test of them.
+
 ## What TestKit doesn't do
 
 import { Aside } from '@astrojs/starlight/components';
