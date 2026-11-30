@@ -220,11 +220,23 @@ export class ClusterSingletonProxy<TCommand> extends ActorRef<TCommand> {
     // say: the file lost to code, which is the precedence working.
   }
 
-  /** @internal Stop forwarding and unsubscribe from cluster events. */
+  /**
+   * @internal Stop forwarding and unsubscribe from cluster events.
+   *
+   * What the no-host buffer still holds is dead-lettered here rather than
+   * dropped with the proxy (#1298), the same answer `ShardRegion.postStop`
+   * gives its routing buffer: nothing will drain it once the proxy stops
+   * listening for a host.  With a `null` sender, because the buffer never
+   * held one.
+   */
   _stopForwarding(): void {
     this.forwarding = false;
     this.unsubscribe?.();
     this.unsubscribe = null;
+    const held = this.buffer.splice(0, this.buffer.length);
+    for (const message of held) {
+      this.cluster.system.deadLetters.tell(new DeadLetter(message, null, this));
+    }
   }
 
   /** True if at least one message is currently buffered. */

@@ -365,3 +365,27 @@ describe('ShardRegion.settingsToConfig — the buffer bound and the register ret
     expect(resolve({ registerRetryIntervalMs: 2_000 }).registerRetryIntervalMs).toBe(2_000);
   });
 });
+
+describe('a stopping region dead-letters what it still buffers (#1298)', () => {
+  test('one dead letter per buffered message, with its original sender', async () => {
+    const harness = await startRegion('1298-stop', 45_466, 3);
+
+    // The fourth overflows a buffer of three and is dead-lettered at once,
+    // so once it is back the region has processed — and buffered — 1..3.
+    harness.send(ID_A, 1, 4);
+    await harness.settle();
+    expect(dropped().map((m) => m.sequence)).toEqual([4]);
+
+    harness.system.stop(harness.region);
+    await awaitCondition(() => dropped().length === 4, {
+      timeoutMs: 4_000,
+      label: 'the three buffered messages were dead-lettered on stop',
+    });
+
+    expect(dropped().map((m) => m.sequence)).toEqual([4, 1, 2, 3]);
+    for (const letter of letters.filter((l) => l.message !== FENCE)) {
+      expect(letter.sender?.path.toString()).toBe(harness.bystander.path.toString());
+    }
+    expect(delivered).toEqual([]);
+  });
+});

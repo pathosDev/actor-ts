@@ -987,6 +987,13 @@ export class ShardRegion<TMessage = unknown>
     // records go with it, since a restart builds a fresh region anyway.
     for (const record of this.shardFailures.values()) record.timer?.cancel();
     this.shardFailures.clear();
+    // What still waits for a shard home is dead-lettered with its sender
+    // (#1298).  It used to go with the map: on every graceful stop — the
+    // `cluster-leave` phase of a rolling deploy — messages the region had
+    // accepted vanished with no dead letter, metric or log, and an `ask`
+    // timed out instead of failing.  Before telling the coordinator, so the
+    // letters exist by the time anyone can observe the region gone.
+    this.deadLetterBuffered();
     this.tellCoordinatorTerminated();
     // A stopped region routes and hosts nothing, whatever a coordinator last
     // acknowledged — so `isRegistered` must not keep the node in rotation
@@ -3260,6 +3267,17 @@ export class ShardRegion<TMessage = unknown>
       + 'a long rebalance, check why the coordinator is not placing shards, or look for a shard '
       + 'this region keeps reporting as stopped unexpectedly.',
     );
+  }
+
+  /** Hand every buffered message to dead letters, in arrival order per shard — see `postStop`. */
+  private deadLetterBuffered(): void {
+    for (const queue of this.buffer.values()) {
+      for (const { message, sender } of queue) {
+        this.system.deadLetters.tell(new DeadLetter(message, sender, this.self));
+      }
+    }
+    this.buffer.clear();
+    this.bufferedCount = 0;
   }
 
   private flushBuffer(shardId: number): void {

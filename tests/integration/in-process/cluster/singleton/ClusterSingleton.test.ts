@@ -11,6 +11,7 @@ import {
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
 import { LogLevel, NoopLogger } from '../../../../../src/Logger.js';
+import { DeadLetter } from '../../../../../src/SystemMessages.js';
 import { TestKit } from '../../../../../src/testkit/TestKit.js';
 import { TestKitOptions } from '../../../../../src/testkit/TestKitOptions.js';
 import { awaitCondition, sleep } from '../../../../util/AwaitCondition.js';
@@ -540,3 +541,35 @@ async function startNodeWithRole(systemName: string, host: string, port: number,
   const cluster = await Cluster.join(kit.system, clusterOptions);
   return { system: kit.system, cluster, kit };
 }
+
+describe('ClusterSingleton — stopping a proxy with a buffer (#1298)', () => {
+  test('what the no-host buffer still holds is dead-lettered, not dropped with the proxy', async () => {
+    const node = await startNodeWithRole('sng-buffer-stop', 'h', 52421, [], []);
+    try {
+      class Never extends Actor<string> {
+        override onReceive(): void {}
+      }
+      const probe = node.kit.createTestProbe();
+      node.system.eventStream.subscribe(probe, DeadLetter);
+
+      const singletonOptions = StartSingletonOptions.create<string>()
+        .withTypeName('unhostable-stop')
+        .withRole('role-nobody-carries')
+        .withBufferSize(5)
+        .withActor(Never);
+      const proxy = node.cluster.singleton.start(singletonOptions) as ClusterSingletonProxy<string>;
+      proxy.tell('first');
+      proxy.tell('second');
+      expect(proxy.hasPending()).toBe(true);
+
+      node.cluster.singleton.stop('unhostable-stop');
+
+      const first = await probe.expectMessageType(DeadLetter);
+      const second = await probe.expectMessageType(DeadLetter);
+      expect([first.message, second.message]).toEqual(['first', 'second']);
+      expect(proxy.hasPending()).toBe(false);
+    } finally {
+      await stop(node);
+    }
+  });
+});
