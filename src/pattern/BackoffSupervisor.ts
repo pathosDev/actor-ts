@@ -578,9 +578,11 @@ export class BackoffSupervisor<T> extends Actor<unknown> {
    *
    * The check is what keeps this silent on the happy path: the predecessor is
    * already terminated by then, so nothing is sent and no dead letter is
-   * produced.  Distinct from the orphan #926 describes — that one comes from
-   * the *supervisor's* own restart resetting the incarnation counter, and the
-   * ref this field holds does not survive that restart either.
+   * produced.  Unrelated to the supervisor's *own* restart, which #926 once
+   * feared would orphan the child: a restart now stops the actor's children
+   * (`Actor.stopChildrenOnRestart` defaults to `true`), so the child goes with
+   * the old instance, and the ref this field holds does not survive that
+   * restart either.
    */
   private stopPreviousChild(): void {
     const previous = this.previousChild;
