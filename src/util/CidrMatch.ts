@@ -176,7 +176,37 @@ export function addressPinRejection(entry: string): string | null {
   }
   if (trimmed.includes(':')) return 'host-suffix entries must not contain ":"';
   if (trimmed.replace(/\./g, '').length === 0) return 'host-suffix entries must name at least one label';
+  // A wildcard used to pass as an ordinary suffix and then match nothing:
+  // suffix matching is a plain string comparison, and no SRV target ends in
+  // the literal `*.svc.cluster.local` (#1108).  The suffix already covers
+  // every name below it, so the fix is to drop the `*.`.
+  if (trimmed.includes('*')) {
+    const meant = trimmed.replace(/^[*.]+/, '');
+    return `must not contain "*" — a host suffix is matched on a label boundary, so "${meant}" `
+      + 'already matches every name under it';
+  }
+  // Anything else no hostname can hold would never match either.  The
+  // underscore stays: SRV owner names (`_cluster._tcp.…`) carry it.
+  if (!HOST_SUFFIX_CHARACTERS.test(trimmed)) {
+    return 'host-suffix entries may hold only letters, digits, "-", "_" and "."';
+  }
   return null;
+}
+
+/** The characters a host-suffix pin may hold — see {@link addressPinRejection}. */
+const HOST_SUFFIX_CHARACTERS = /^[A-Za-z0-9._-]+$/;
+
+/**
+ * True when `entry` is a valid IPv4 CIDR.  For the family rule in A-record
+ * mode, where the default resolver only ever returns IPv4 (#1108).
+ */
+export function isIpv4CidrEntry(entry: string): boolean {
+  if (typeof entry !== 'string' || !isCidrEntry(entry.trim())) return false;
+  try {
+    return !parseCidr(entry.trim(), 'pin').ipv6;
+  } catch {
+    return false;
+  }
 }
 
 /**

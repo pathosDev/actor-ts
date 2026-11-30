@@ -1,4 +1,4 @@
-import { addressPinRejection, isCidrEntry } from '../util/CidrMatch.js';
+import { addressPinRejection, isCidrEntry, isIpv4CidrEntry } from '../util/CidrMatch.js';
 import { OptionsBuilder } from '../util/OptionsBuilder.js';
 import { OptionsValidator } from '../util/OptionsValidator.js';
 
@@ -187,6 +187,18 @@ export class DnsSeedProviderOptionsValidator extends OptionsValidator<DnsSeedPro
         'pinnedAddresses',
         'needs at least one CIDR entry in A-record mode — A records resolve to IPs, '
         + 'so a suffix-only list discards every record',
+        s.pinnedAddresses,
+      );
+    }
+    // The family axis of the same rule (#1108).  The default resolver is
+    // `dns.resolve4`, so an IPv6-only list matches nothing it can return.
+    // Only under that resolver: a caller's own `resolve` may well return
+    // IPv6 literals, and refusing it here would be wrong.
+    if (!s.useSrv && s.resolve === undefined && !s.pinnedAddresses.some(isIpv4CidrEntry)) {
+      this.fail(
+        'pinnedAddresses',
+        'needs at least one IPv4 CIDR in A-record mode — the default resolver asks for A records, '
+        + 'which are IPv4, so an IPv6-only list discards every record (pass `resolve` to resolve IPv6)',
         s.pinnedAddresses,
       );
     }

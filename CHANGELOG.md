@@ -93,6 +93,22 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   `RepeatedFaultEpisodes.test.ts` caught this once on Windows CI. It
   reproduced in about 1 run in 1000 and failed every time with gossip's
   `Math.random` pinned to seeds 507 and 530.
+- **BREAKING — two seed-pin lists that matched nothing are refused at
+  construction** (#1108). An empty seed list reads as "nobody here yet", so
+  a pin list that discards every answer makes the node form a single-node
+  cluster of its own, and `log` is a no-op by default. The validator already
+  refused such a list on the shape axis and missed two cases the DNS page
+  presented as valid. An IPv6-only list in A-record mode passed, though the
+  default resolver is `dns.resolve4` and an IPv6 CIDR never matches an IPv4
+  address; such a list now needs at least one IPv4 CIDR, unless the caller
+  passes a `resolve` of their own, which may return IPv6. A wildcard suffix
+  such as `'*.svc.cluster.local'` passed as a literal suffix no SRV target
+  ends in; a suffix now holds only letters, digits, `-`, `_` and `.`, and
+  the refusal for `*` names the suffix that already covers every name under
+  it. The Kubernetes provider refuses every suffix already, and its
+  Endpoints may carry either family, so it gets no family rule.
+  *Migration:* add an IPv4 CIDR to the list, or pass `resolve`; write
+  `'svc.cluster.local'` for `'*.svc.cluster.local'`.
 
 ### Security
 
