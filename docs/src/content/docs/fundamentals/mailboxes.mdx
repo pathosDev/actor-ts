@@ -847,20 +847,16 @@ is a DistributedData change notification — the replicator stopped
 overwriting it the moment the actor was first handed it, so it replays
 with the value it had then.
 
-<Aside type="caution" title="The typed stash does not carry the marker yet">
+<Aside type="note" title="The typed stash carries the marker too">
   That exception covers `context.stash()` — the untyped stash, which
-  parks the envelope the actor is handling and replays the same object.
-  The typed DSL's `Behaviors.withStash` cannot: `stash.stash(message)`
-  takes any value, so its buffer holds bare messages and the replay
-  rebuilds envelopes from them.  Everything the envelope carried is
-  gone by then, `undroppable` included.
-
-  So a **typed** actor with both a `withStash` behavior and a bounded
-  mailbox can still lose a stashed `Terminated` to its own bound.  Until
-  that is closed, give such an actor an unbounded mailbox, or unstash
-  before the queue can fill.  Nothing about the untyped path changes,
-  and neither path is affected while the mailbox is unbounded — which is
-  the default.
+  parks the envelope the actor is handling and replays the same object —
+  and the typed DSL's `Behaviors.withStash` as well.  Its buffer holds
+  bare messages, because `stash.stash(message)` takes any value, so it
+  remembers at stash time whether the envelope being handled carried the
+  marker and gives it back on replay.  That covers a `watchWith` death
+  notification, which the behavior receives as your own message.  A
+  stashed death notification therefore survives a bounded mailbox on
+  either path.
 </Aside>
 
 See [Become and stash](/fundamentals/become-and-stash/) for

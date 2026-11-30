@@ -926,22 +926,17 @@ DistributedData — der Replicator hat aufgehört, sie zu überschreiben,
 als der Actor sie zum ersten Mal übergeben bekam, sie wird also mit dem
 Wert von damals erneut abgespielt.
 
-<Aside type="caution" title="Der typisierte Stash trägt die Markierung noch nicht">
+<Aside type="note" title="Auch der typisierte Stash trägt die Markierung">
   Diese Ausnahme gilt für `context.stash()` — den untypisierten Stash,
   der das Envelope parkt, das der Actor gerade bearbeitet, und dasselbe
-  Objekt wieder abspielt.  `Behaviors.withStash` aus der typisierten DSL
-  kann das nicht: `stash.stash(message)` nimmt einen beliebigen Wert
-  entgegen, der Buffer hält also blanke Nachrichten, und das Replay baut
-  daraus neue Envelopes.  Alles, was das Envelope getragen hat, ist dann
-  weg — `undroppable` eingeschlossen.
-
-  Ein **typisierter** Actor mit einem `withStash`-Behavior und einer
-  begrenzten Mailbox kann ein gestashtes `Terminated` also weiterhin an
-  die eigene Schranke verlieren.  Bis das behoben ist: gib so einem
-  Actor eine unbegrenzte Mailbox, oder unstashe, bevor die Queue
-  volllaufen kann.  Am untypisierten Pfad ändert das nichts, und solange
-  die Mailbox unbegrenzt ist — der Default — ist keiner der beiden Pfade
-  betroffen.
+  Objekt wieder abspielt — und ebenso für `Behaviors.withStash` aus der
+  typisierten DSL.  Dessen Buffer hält blanke Nachrichten, weil
+  `stash.stash(message)` einen beliebigen Wert entgegennimmt; er merkt sich
+  deshalb beim Stashen, ob das gerade bearbeitete Envelope die Markierung
+  trug, und gibt sie beim Replay zurück.  Das deckt auch eine
+  `watchWith`-Todesnachricht ab, die das Behavior als deine eigene
+  Nachricht erhält.  Eine gestashte Todesnachricht übersteht eine begrenzte
+  Mailbox also auf beiden Pfaden.
 </Aside>
 
 Siehe [Become und Stash](/de/fundamentals/become-and-stash/) für die

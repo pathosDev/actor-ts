@@ -199,6 +199,18 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   whichever store, calls `client.connect()` before its ping, which builds a
   new topology. A client whose opens succeed is still never connected by a
   store.
+- **A death notification parked in a typed stash keeps its protection**
+  (#1319). #729 marks a framework-generated `Terminated` `undroppable` so no
+  load-shedding policy can evict it, and the untyped stash keeps the mark,
+  because it parks the envelope itself. `Behaviors.withStash` parks bare
+  messages, and its replay rebuilt envelopes without the mark. A replayed
+  notification sat at the head of the queue, the first entry a `drop-head`
+  overflow evicts and one `throttle({ onExcess: 'drop' })` could consume, so
+  a watcher could be blinded for good. `watchWith` is the case that reaches
+  this, because the behavior receives the watcher's own message. The typed
+  buffer now asks the cell at stash time whether the envelope being handled
+  is marked, and the replay re-stamps it. A typed `self` the framework did
+  not create replays through `tell` and carries no mark.
 
 ### Security
 
