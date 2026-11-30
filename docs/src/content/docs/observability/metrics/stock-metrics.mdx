@@ -583,6 +583,24 @@ each fan-out ended and how long the caller waited:
 no scatter ran.  Neither family carries a router path, so several
 routers in one system aggregate.
 
+## HTTP server metrics
+
+| Metric | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `http_server_requests_total` | counter | `method`, `route`, `status` | Requests a route or the fallback answered. |
+| `http_server_request_duration_seconds` | histogram | `method`, `route` | Time a route took to answer. |
+
+The RED pair of every server `bind()` starts: rate and errors from the
+counter, duration from the histogram.  `route` is the **compiled
+pattern** — `/users/:id`, never `/users/42` — so the series are bounded
+by the routes you declare, and the fallback is one route, `(fallback)`.
+`method` is one of the nine standard methods, or `_OTHER` for any other
+a client sends to the fallback.  `status` is what the route answered: the
+response's status, or for a throw the `HttpError`'s status and 500 for
+anything else — before a server-wide `withErrorHandler` may remap it.
+A request no route and no fallback answered (the backend's own 404, a
+413 for an oversized body) is not counted.
+
 ## HTTP middleware metrics
 
 | Metric | Type | Labels | Meaning |

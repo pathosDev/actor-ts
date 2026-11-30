@@ -165,7 +165,9 @@ A short tour of what's in the box:
   be retried into an ever-growing queue.
 - **Observability** — Prometheus exporter, OTel tracing, management
   HTTP endpoints (`/health`, `/ready`, plus opt-in `/cluster/members`, `/cluster/shards`),
-  out-of-the-box stock metrics.
+  out-of-the-box stock metrics, RED metrics per HTTP route, and a server span
+  per request that continues an inbound W3C `traceparent` and parents the
+  actor spans the handler causes.
 - **Multi-sink logging** — one record to several destinations at once, each
   with its own minimum level, with bounded queues, batched delivery and a
   flush on shutdown.  Console (text or NDJSON), rotating log files, and
