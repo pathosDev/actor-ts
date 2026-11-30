@@ -156,22 +156,36 @@ describe('HTTP middleware option validators', () => {
 
 describe('rateLimit / idempotent option builders + validators', () => {
   test('RateLimitOptions builder feeds the same fields as a plain object', () => {
-    const built = RateLimitOptions.create().withWindowMs(60_000).withMax(100).withKeyPrefix('rl:');
-    expect({ ...built }).toMatchObject({ windowMs: 60_000, max: 100, keyPrefix: 'rl:' });
+    const cache = new InMemoryCache();
+    const key = () => 'k';
+    const built = RateLimitOptions.create()
+      .withCache(cache)
+      .withKey(key)
+      .withWindowMs(60_000)
+      .withMax(100)
+      .withKeyPrefix('rl:');
+    expect({ ...built }).toMatchObject({ cache, key, windowMs: 60_000, max: 100, keyPrefix: 'rl:' });
     const validator = new RateLimitOptionsValidator();
     expect(() => validator.validate({ ...built })).not.toThrow();
-    expect(() => validator.validate({ windowMs: 0, max: 100 })).toThrow(/windowMs/);
-    expect(() => validator.validate({ windowMs: 60_000, max: 0 })).toThrow(OptionsError);
-    expect(() => validator.validate({ windowMs: 60_000, max: -1 })).toThrow(/max/);
+    // The four required fields are present in every case below (#1269), so
+    // each refusal is the range rule under test and not a missing field.
+    const required = { cache, key };
+    expect(() => validator.validate({ ...required, windowMs: 0, max: 100 })).toThrow(/windowMs/);
+    expect(() => validator.validate({ ...required, windowMs: 60_000, max: 0 })).toThrow(OptionsError);
+    expect(() => validator.validate({ ...required, windowMs: 60_000, max: -1 })).toThrow(/max/);
   });
 
   test('IdempotencyOptions builder + validator', () => {
-    const built = IdempotencyOptions.create().withTtlMs(3_600_000).withMissingHeader('pass-through');
-    expect({ ...built }).toMatchObject({ ttlMs: 3_600_000, missingHeader: 'pass-through' });
+    const cache = new InMemoryCache();
+    const built = IdempotencyOptions.create()
+      .withCache(cache)
+      .withTtlMs(3_600_000)
+      .withMissingHeader('pass-through');
+    expect({ ...built }).toMatchObject({ cache, ttlMs: 3_600_000, missingHeader: 'pass-through' });
     const validator = new IdempotencyOptionsValidator();
     expect(() => validator.validate({ ...built })).not.toThrow();
-    expect(() => validator.validate({ ttlMs: 0 })).toThrow(/ttlMs/);
-    expect(() => validator.validate({ missingHeader: 'bogus' as never })).toThrow(/missingHeader/);
+    expect(() => validator.validate({ cache, ttlMs: 0 })).toThrow(/ttlMs/);
+    expect(() => validator.validate({ cache, missingHeader: 'bogus' as never })).toThrow(/missingHeader/);
   });
 
   test('RateLimitOptions builder: withOnBackendError / withLogger / withMetrics chain and set their fields', () => {

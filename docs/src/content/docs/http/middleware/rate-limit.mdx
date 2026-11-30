@@ -87,9 +87,9 @@ type RateLimitContext = {
 
 | Field | Purpose |
 | --- | --- |
-| `cache` | Backing store (in-memory or Redis). |
-| `windowMs` | Fixed-window size. |
-| `max` | Max requests per key per window. |
+| `cache` | Backing store (in-memory or Redis).  **Required.** |
+| `windowMs` | Fixed-window size.  **Required.** |
+| `max` | Max requests per key per window.  **Required.** |
 | `key(request)` | Derive the rate-limit key — typically client IP, user ID, or API key. **Required.** |
 | `keyPrefix` | Cache-key namespace.  Default `'rl:'` so multiple limiters in the same Redis don't collide. |
 | `onLimit(context)` | Override the 429 response — full control over status / body / headers. |
@@ -97,6 +97,8 @@ type RateLimitContext = {
 | `onBackendError(error, context)` | Called on every cache failure with the user `key`, the `failureMode` and whether the failure is `permanent`. |
 | `logger` | Where cache failures are logged — one line per `windowMs` while they continue. |
 | `metrics` | Registry for `http_rate_limit_backend_errors_total`. |
+
+A missing required field is refused when `rateLimit(...)` is called, with an `OptionsError` naming it — not on the first request.  None of the four has a default, and each omission used to switch the limiter off rather than break it: without `cache` every request passed through the fail-open path, without `max` nothing was ever over the limit.
 
 ## When the cache fails
 

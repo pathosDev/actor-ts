@@ -1,5 +1,8 @@
 import type { Cache } from '../../cache/Cache.js';
 import type { HttpRequest, HttpResponse } from '../Types.js';
+import { ResponseCacheOptionsValidator, type ResponseCacheOptions } from './ResponseCacheOptions.js';
+
+export type { ResponseCacheOptions } from './ResponseCacheOptions.js';
 
 /**
  * HTTP response-cache directive.  Wraps a handler with a read-through
@@ -83,46 +86,6 @@ import type { HttpRequest, HttpResponse } from '../Types.js';
  * to that share whatever else the map is holding.
  */
 
-export type ResponseCacheOptions = {
-  /** Backing cache. */
-  readonly cache: Cache;
-  /** TTL on stored responses (milliseconds).  Required — no TTL invites unbounded growth. */
-  readonly ttlMs: number;
-  /** Identity function — derives the cache key from the request. */
-  readonly key: (request: HttpRequest) => string | Promise<string>;
-  /**
-   * Cache-key namespace prepended to the user key.  Default `'rsp:'` so
-   * multiple response-caches in one Redis don't collide.
-   */
-  readonly keyPrefix?: string;
-  /**
-   * Status codes whose responses are cacheable.  Default `[200]` — only
-   * 2xx are cached.  Pass `[200, 404]` if you want to cache "not found"
-   * responses (saves repeat lookups when callers query unknown ids).
-   *
-   * This decides what is stored, not what is shared: concurrent misses on
-   * one key collapse onto a single handler run whatever status it answers.
-   */
-  readonly cacheStatuses?: ReadonlyArray<number>;
-  /**
-   * Per-caller scope folded into the cache key, so a cached response is
-   * only ever replayed to the caller it was produced for — the counterpart
-   * of `idempotent()`'s option of the same name.
-   *
-   * Configuring it is also the opt-in for caching requests that carry
-   * credentials (`Authorization`, `Proxy-Authorization`, `Cookie`): without
-   * it they bypass the cache, because nothing else in the key says whose
-   * response it is.  Derive the scope from what a middleware **verified**
-   * (`jwtClaimsOf(request)?.sub`), never from a raw header the client could
-   * set to someone else's id.  For an endpoint whose response genuinely does
-   * not depend on the caller, `() => 'public'` says exactly that.
-   *
-   * The scope is URI-encoded into the key (`<keyPrefix><scope>:<key>`), so a
-   * scope containing `:` cannot collide with a differently split one.
-   */
-  readonly identity?: (request: HttpRequest) => string | Promise<string>;
-};
-
 type CachedResponse = {
   readonly status: number;
   readonly headers?: Record<string, string>;
@@ -170,9 +133,7 @@ const CREDENTIAL_HEADERS: ReadonlyArray<string> = ['authorization', 'proxy-autho
 const UNSHAREABLE_DIRECTIVES: ReadonlySet<string> = new Set(['no-store', 'no-cache', 'private']);
 
 export function cached(options: ResponseCacheOptions) {
-  if (!Number.isFinite(options.ttlMs) || options.ttlMs <= 0) {
-    throw new Error(`cached: ttlMs must be a positive finite number, got ${options.ttlMs}`);
-  }
+  new ResponseCacheOptionsValidator().validate(options);
   const prefix = options.keyPrefix ?? 'rsp:';
   const cacheStatuses = new Set(options.cacheStatuses ?? [200]);
   const identity = options.identity;

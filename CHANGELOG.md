@@ -94,6 +94,27 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   reproduced in about 1 run in 1000 and failed every time with gossip's
   `Math.random` pinned to seeds 507 and 530.
 
+### Security
+
+- **BREAKING — `rateLimit`, `idempotent` and `cached` refuse a missing
+  required field when they are called** (#1269). Their options accept a
+  `Partial` object, and nothing checked the fields that have no default, so
+  an omission compiled and reached production. The sharp case was
+  `rateLimit` without `cache`: the `TypeError` landed in the fail-open
+  `catch`, every request passed, and the limiter was absent with nothing
+  anywhere to say so. Without `max` it never limited, without `windowMs` a
+  client that once hit the cap stayed refused, and without `key` every
+  request answered 500. Each call now throws an `OptionsError` naming the
+  field: `cache`, `key`, `windowMs` and `max` for `rateLimit`, `cache` for
+  `idempotent`, and `cache`, `key` and `ttlMs` for `cached`. A `cache`
+  without the methods the middleware calls, or a `key` that is not a
+  function, is refused too. `cached` gets the `ResponseCacheOptionsValidator`
+  it lacked, so a bad `ttlMs` is now an `OptionsError` like in the other two.
+  The German cluster recipe on the rate-limit page, which had no `key`, is
+  fixed.
+  *Migration:* pass every field the error names. A limiter that threw here
+  was not limiting anything before.
+
 ## [0.19.1] — 2026-11-24
 
 ### Added

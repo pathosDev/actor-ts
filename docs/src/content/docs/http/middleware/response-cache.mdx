@@ -44,8 +44,8 @@ type ResponseCacheOptions = {
 
 | Field | Purpose |
 | --- | --- |
-| `cache` | The [Cache](/cache/overview/) backend.  `InMemoryCache` for single-node; Redis for shared. |
-| `ttlMs` | How long each cached response stays valid. |
+| `cache` | The [Cache](/cache/overview/) backend.  `InMemoryCache` for single-node; Redis for shared.  **Required.** |
+| `ttlMs` | How long each cached response stays valid.  **Required.** |
 | `key(req)` | Derive the cache key from the request — typically includes URL params, tenant ID, accept header etc.  **Required.** |
 | `keyPrefix` | Cache-key namespace.  Default `'rsp:'` so multiple response-caches in the same Redis don't collide. |
 | `cacheStatuses` | Which status codes are cacheable.  Default `[200]` — only 2xx responses get cached. |

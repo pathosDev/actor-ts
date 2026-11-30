@@ -71,7 +71,7 @@ type IdempotencyOptions = {
 
 | Feld | Zweck |
 | --- | --- |
-| `cache` | Backing-Store.  Redis ist für Multi-Pod nötig.  **Gib ihm eine eigene Instanz** — siehe die Warnung unten. |
+| `cache` | Backing-Store.  **Erforderlich.**  Redis ist für Multi-Pod nötig.  **Gib ihm eine eigene Instanz** — siehe die Warnung unten. |
 | `ttlMs` | Wie lange die Response eines abgeschlossenen Requests gemerkt wird.  Default 24 Stunden. |
 | `lockTtlMs` | Wie lange der Anspruch auf einen Key in flight lebt.  Default 60 Sekunden.  Zugleich die längste Laufzeit, die ein Handler exklusiv bleibt — siehe [In-Flight-Behandlung](#in-flight-behandlung). |
 | `onHandlerError` | Was ein **werfender** Handler hinterlässt: `'retain'` (Default) zeichnet den Fehler auf, `'release'` gibt den Key für einen Retry frei.  Siehe [was gecacht wird](#was-gecacht-wird). |

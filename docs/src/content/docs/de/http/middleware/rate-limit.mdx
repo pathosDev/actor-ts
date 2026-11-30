@@ -90,9 +90,9 @@ type RateLimitContext = {
 
 | Feld | Zweck |
 | --- | --- |
-| `cache` | Backing-Store (In-Memory oder Redis). |
-| `windowMs` | Größe des Fixed-Windows. |
-| `max` | Maximale Requests pro Key pro Fenster. |
+| `cache` | Backing-Store (In-Memory oder Redis).  **Erforderlich.** |
+| `windowMs` | Größe des Fixed-Windows.  **Erforderlich.** |
+| `max` | Maximale Requests pro Key pro Fenster.  **Erforderlich.** |
 | `key(request)` | Leitet den Rate-Limit-Key her — typischerweise Client-IP, User-ID oder API-Key. **Erforderlich.** |
 | `keyPrefix` | Cache-Key-Namespace.  Default `'rl:'`, damit mehrere Limiter im selben Redis nicht kollidieren. |
 | `onLimit(context)` | Überschreibt die 429-Response — volle Kontrolle über Status / Body / Header. |
@@ -100,6 +100,8 @@ type RateLimitContext = {
 | `onBackendError(error, context)` | Wird bei jedem Cache-Fehler aufgerufen, mit dem User-`key`, dem `failureMode` und der Angabe, ob der Fehler `permanent` ist. |
 | `logger` | Wohin Cache-Fehler geloggt werden — eine Zeile pro `windowMs`, solange sie anhalten. |
 | `metrics` | Registry für `http_rate_limit_backend_errors_total`. |
+
+Fehlt ein Pflichtfeld, lehnt schon der Aufruf von `rateLimit(...)` ab, mit einem `OptionsError`, der das Feld nennt — nicht erst der erste Request.  Keines der vier hat einen Default, und jede Lücke hat den Limiter früher abgeschaltet statt ihn zu brechen: ohne `cache` ging jeder Request über den Fail-open-Pfad durch, ohne `max` lag nie etwas über dem Limit.
 
 ## Wenn der Cache ausfällt
 
@@ -211,9 +213,10 @@ import { RedisCache, RedisCacheOptions } from 'actor-ts/cache';
 
 const redisCacheOptions = RedisCacheOptions.create().withUrl('redis://...');
 rateLimit({
-  cache:       new RedisCache(redisCacheOptions),
-  windowMs:    60_000,
-  max: 100,
+  cache:    new RedisCache(redisCacheOptions),
+  windowMs: 60_000,
+  max:      100,
+  key:      (request) => request.remoteAddress ?? 'unknown',   // Socket-Peer — kein fälschbarer Header
 });
 ```
 

@@ -241,6 +241,7 @@ export {
   IdempotencyOptionsBuilder,
   IdempotencyOptionsValidator,
   cached,
+  ResponseCacheOptionsValidator,
 } from './cache/index.js';
 export type {
   RateLimitOptionsType,
