@@ -188,9 +188,13 @@ Both timer flavors propagate errors slightly differently:
   terminates — which matters for the `ManualScheduler` you lend a
   system in a test and keep driving afterwards.
 - **`system.scheduler.scheduleOnce(...)` / `scheduleAtFixedRate(...)`**
-  delivers via `target.tell(...)`.  Errors handled by the *target's*
-  supervisor — these two never publish a `SchedulerError`, because a
-  throw inside the target's handler is the parent's business.
+  delivers via `target.tell(...)`.  A throw inside the target's
+  handler is handled by the *target's* supervisor, because it is the
+  parent's business, and publishes no `SchedulerError`.  The `tell`
+  itself runs in the timer callback, though, and a ref whose `tell`
+  throws — a custom ref, a test double — is reported like a failed
+  function task above: an `error` record and a `SchedulerError`, and a
+  repeating schedule keeps ticking past it.
 
 import { Aside } from '@astrojs/starlight/components';
 
