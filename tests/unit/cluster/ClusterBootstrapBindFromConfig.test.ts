@@ -644,3 +644,103 @@ describe('the environment sits below the config on the bootstrap path (#1435)', 
     expect(listeningLines(log)).toEqual([`cluster transport listening on 127.0.0.1:${port}`]);
   });
 });
+
+describe('pin lists set on ClusterBootstrapOptions (#1107)', () => {
+  /** What stable observation reports when the pins discarded the whole answer. */
+  const DISCARDED_EVERYTHING = /Last observation: \[<none>\]/;
+
+  /**
+   * The DNS answer is 10.0.0.9.  Whether the bootstrap dials it says which pin
+   * list reached the provider: one that admits 10.0.0.0/8 lets it through,
+   * one confined to 192.168.0.0/16 discards it.
+   */
+  async function dialledUnder(
+    name: string,
+    configText: string,
+    explicit: (options: ClusterBootstrapOptionsBuilder) => ClusterBootstrapOptionsBuilder,
+  ): Promise<string[]> {
+    const config = Config.parseString(`
+      actor-ts.cluster.bootstrap.discovery.service-name = "nodes.actor-ts.test"
+      ${configText}
+    `);
+    const transport = new DiallingTransport(new InMemoryTransport(new NodeAddress(name, '127.0.0.1', 3000)));
+    let dialled: string[] = [];
+    await withDnsAnswering([10, 0, 0, 9], async () => {
+      const bootstrapOptions = explicit(ClusterBootstrapOptions.create(name)
+        .withHost('127.0.0.1')
+        .withPort(3000)
+        .withDiscovery('dns')
+        .withConfig(config)
+        .withStableObservation(FAST_OBSERVATION)
+        .withAwaitReady(false)
+        .withTransport(transport)
+        .withReceptionist(false)
+        .withShutdownOnSignals(false)
+        .withLogger(new NoopLogger()));
+      const bootstrapped = await bootstrapCluster(bootstrapOptions);
+      started.push(bootstrapped.system);
+      dialled = [...transport.dialled];
+    });
+    return dialled;
+  }
+
+  test('the option reaches the DNS provider the shorthand builds', async () => {
+    // The answer is discarded, so the observation never sees a contact point.
+    const name = 'pins-option-reaches-provider';
+    await expect(dialledUnder(name, '', (options) => options.withDnsPinnedAddresses(['192.168.0.0/16'])))
+      .rejects.toThrow(DISCARDED_EVERYTHING);
+  }, 15_000);
+
+  test('the option outranks actor-ts.discovery.dns.pinned-addresses', async () => {
+    const name = 'pins-option-over-config';
+    const dialled = await dialledUnder(
+      name,
+      'actor-ts.discovery.dns.pinned-addresses = ["192.168.0.0/16"]',
+      (options) => options.withDnsPinnedAddresses(['10.0.0.0/8']),
+    );
+    expect(dialled).toContain(`${name}@10.0.0.9:3000`);
+  }, 15_000);
+
+  test('unset, the config layer still applies', async () => {
+    const name = 'pins-config-only';
+    await expect(dialledUnder(name, 'actor-ts.discovery.dns.pinned-addresses = ["192.168.0.0/16"]', (options) => options))
+      .rejects.toThrow(DISCARDED_EVERYTHING);
+  }, 15_000);
+
+  test('an option that could only discard everything is refused before the join, as on the provider', async () => {
+    const name = 'pins-option-refused';
+    await expect(dialledUnder(name, '', (options) => options.withDnsPinnedAddresses(['2001:db8::/32'])))
+      .rejects.toThrow(/at least one IPv4 CIDR/);
+  }, 15_000);
+
+  test('the Kubernetes pin reaches the provider the shorthand builds, whose own rules then apply', async () => {
+    // A host suffix is refused by the Kubernetes provider alone — Endpoints
+    // resolve to IPs — so the refusal proves the list got there.
+    const config = Config.parseString('actor-ts.cluster.bootstrap.discovery.service-name = "nodes"');
+    const bootstrapOptions = ClusterBootstrapOptions.create('pins-kubernetes')
+      .withHost('127.0.0.1')
+      .withPort(3000)
+      .withDiscovery('kubernetes')
+      .withConfig(config)
+      .withKubernetesPinnedAddresses(['svc.cluster.local'])
+      .withAwaitReady(false)
+      .withTransport(new InMemoryTransport(new NodeAddress('pins-kubernetes', '127.0.0.1', 3000)))
+      .withReceptionist(false)
+      .withShutdownOnSignals(false)
+      .withLogger(new NoopLogger());
+    await expect(bootstrapCluster(bootstrapOptions)).rejects.toThrow(/CIDRs only/);
+  });
+
+  test('a pin with an explicit seeds list, or with a SeedProvider of the caller\'s own, is refused', async () => {
+    const withSeeds = ClusterBootstrapOptions.create('pins-with-seeds')
+      .withSeeds(['10.0.0.1:2552'])
+      .withDnsPinnedAddresses(['10.0.0.0/8']);
+    await expect(bootstrapCluster(withSeeds)).rejects.toThrow(OptionsError);
+    await expect(bootstrapCluster(withSeeds)).rejects.toThrow(/explicit seeds list/);
+
+    const ownProvider = ClusterBootstrapOptions.create('pins-with-provider')
+      .withDiscovery({ lookup: async () => [] })
+      .withKubernetesPinnedAddresses(['10.0.0.0/8']);
+    await expect(bootstrapCluster(ownProvider)).rejects.toThrow(/set pinnedAddresses on the SeedProvider/);
+  });
+});

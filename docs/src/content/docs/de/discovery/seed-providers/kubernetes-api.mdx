@@ -150,13 +150,27 @@ const kubernetesApiSeedProviderOptions = KubernetesApiSeedProviderOptions.create
 
 Mit `Cluster.bootstrap({ discovery: 'kubernetes' })` — oder `'auto'`,
 das denselben Provider baut — gibt es keinen Provider, dem man
-Optionen übergeben könnte.  Der Pin wird dann in der Konfiguration
-gesetzt und erreicht den Provider, den die Kurzform baut, samt dem
-Log, das meldet, was er verwirft (#1107):
+Optionen übergeben könnte.  Der Pin kommt dann in die
+Bootstrap-Optionen und erreicht den Provider, den die Kurzform baut,
+samt dem Log, das meldet, was er verwirft (#1107):
+
+```ts
+import { Cluster, ClusterBootstrapOptions } from 'actor-ts/cluster';
+
+const bootstrapOptions = ClusterBootstrapOptions.create('my-app')
+  .withDiscovery('kubernetes')
+  .withKubernetesPinnedAddresses(['10.244.0.0/16']);
+await Cluster.bootstrap(bootstrapOptions);
+```
+
+Oder in der Konfiguration; sind beide gesetzt, gewinnt die Option:
 
 ```hocon
 actor-ts.discovery.kubernetes.pinned-addresses = ["10.244.0.0/16"]
 ```
+
+Die Option wird zusammen mit einer expliziten `seeds`-Liste oder einem
+eigenen `SeedProvider` abgelehnt, weil keins von beiden diesen Provider baut.
 
 Einträge sind hier **ausschließlich CIDRs** — Endpoints lösen immer
 zu IPs auf, ein Host-Suffix könnte also nie greifen und wird bei

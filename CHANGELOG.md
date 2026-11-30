@@ -24,6 +24,18 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   the reconnects such a target causes. A target that has acknowledged before
   counts as slow, not silent, and a negative reply is not silence. The
   per-delivery lines stay unchanged.
+- **`ClusterBootstrapOptions.withDnsPinnedAddresses` and
+  `withKubernetesPinnedAddresses`** (#1107). The seed-pin lists, the
+  DNS-hijack mitigation (#145), can now be set in code on the
+  `Cluster.bootstrap` shorthands `'auto'`, `'dns'` and `'kubernetes'`, which
+  build the provider themselves. Before, those paths reached the pins only
+  through `actor-ts.discovery.dns.pinned-addresses` and
+  `actor-ts.discovery.kubernetes.pinned-addresses`. Those keys stay as the
+  layer below, and the option outranks them. A pin set together with an
+  explicit `seeds` list or a `SeedProvider` of the caller's own is refused
+  with an `OptionsError`, because neither builds the provider it would apply
+  to. The entries are checked by the provider's own rules when the bootstrap
+  builds it.
 
 ### Changed
 

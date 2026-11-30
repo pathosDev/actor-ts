@@ -257,6 +257,30 @@ export type ClusterBootstrapOptionsType = {
     | { readonly providers: ReadonlyArray<SeedProvider> };
 
   /**
+   * Addresses the DNS seed provider may hand back (#1107) — CIDRs in A-record
+   * mode, host suffixes in SRV mode; see `DnsSeedProviderOptionsType.pinnedAddresses`
+   * for the entry rules.  Anything outside the list is discarded instead of
+   * being offered to the cluster as a seed, which is the DNS-hijack mitigation
+   * (#145).
+   *
+   * For the `'auto'` and `'dns'` shorthands of {@link discovery}, which build
+   * the provider themselves.  Unset falls through to
+   * `actor-ts.discovery.dns.pinned-addresses`, and unset there means no
+   * pinning.  Refused together with {@link seeds} or a `SeedProvider` /
+   * `{ providers }` {@link discovery}: neither builds a DNS provider, so the
+   * pin would apply to nothing.
+   */
+  readonly dnsPinnedAddresses?: ReadonlyArray<string>;
+
+  /**
+   * Addresses the Kubernetes seed provider may hand back (#1107) — CIDRs only,
+   * since Endpoints resolve to pod IPs.  The `'auto'` and `'kubernetes'`
+   * counterpart of {@link dnsPinnedAddresses}, with the same fall-through to
+   * `actor-ts.discovery.kubernetes.pinned-addresses` and the same refusals.
+   */
+  readonly kubernetesPinnedAddresses?: ReadonlyArray<string>;
+
+  /**
    * Run the **stable-observation** phase before joining (#148).
    *
    *   - unset / `false` (default) — resolve the seeds once and join, the
@@ -530,6 +554,22 @@ export class ClusterBootstrapOptionsBuilder extends OptionsBuilder<ClusterBootst
   }
 
   /**
+   * Pin what the DNS seed provider may return — see
+   * {@link ClusterBootstrapOptionsType.dnsPinnedAddresses}.
+   */
+  withDnsPinnedAddresses(dnsPinnedAddresses: ReadonlyArray<string>): this {
+    return this.set('dnsPinnedAddresses', dnsPinnedAddresses);
+  }
+
+  /**
+   * Pin what the Kubernetes seed provider may return — see
+   * {@link ClusterBootstrapOptionsType.kubernetesPinnedAddresses}.
+   */
+  withKubernetesPinnedAddresses(kubernetesPinnedAddresses: ReadonlyArray<string>): this {
+    return this.set('kubernetesPinnedAddresses', kubernetesPinnedAddresses);
+  }
+
+  /**
    * Run the stable-observation phase before joining — `true` for the
    * defaults, or an options object to override the timings.  Default: off.
    */
@@ -651,6 +691,21 @@ export class ClusterBootstrapOptionsValidator extends OptionsValidator<ClusterBo
     }
     if (typeof s.awaitReady === 'object' && s.awaitReady !== null) {
       new ClusterReadinessOptionsValidator().validate(s.awaitReady);
+    }
+    // A pin only reaches a provider the bootstrap builds itself (#1107).  The
+    // entries are checked by that provider's own validator, when it is built.
+    for (const field of ['dnsPinnedAddresses', 'kubernetesPinnedAddresses'] as const) {
+      if (s[field] === undefined) continue;
+      if (s.seeds !== undefined) {
+        this.fail(field, 'does nothing with an explicit seeds list, which skips discovery — drop one of the two');
+      }
+      if (s.discovery !== undefined && typeof s.discovery !== 'string') {
+        this.fail(
+          field,
+          'applies only to a provider the bootstrap builds from a discovery shorthand — '
+          + 'set pinnedAddresses on the SeedProvider you pass instead',
+        );
+      }
     }
   }
 }

@@ -11,7 +11,7 @@ import type { AutoDiscoveryOptionsType } from '../discovery/AutoDiscoveryOptions
 import { AggregateSeedProvider } from '../discovery/AggregateSeedProvider.js';
 import { ConfigSeedProvider } from '../discovery/ConfigSeedProvider.js';
 import { ConfigSeedProviderOptions } from '../discovery/ConfigSeedProviderOptions.js';
-import { mergeOptions } from '../util/OptionsMerge.js';
+import { mergeOptions, stripUndefined } from '../util/OptionsMerge.js';
 import { OptionsError } from '../util/OptionsValidator.js';
 import { ConfigKeys } from '../config/ConfigKeys.js';
 import {
@@ -156,6 +156,10 @@ export async function bootstrapCluster(
       method: resolvedOptions.discovery ?? discoveryDefaults.method ?? DEFAULT_DISCOVERY_METHOD,
       fromConfig: readAutoDiscoveryOptionsFromConfig(system.config),
       serviceName: discoveryDefaults.serviceName,
+      explicit: {
+        dnsPinnedAddresses: resolvedOptions.dnsPinnedAddresses,
+        kubernetesPinnedAddresses: resolvedOptions.kubernetesPinnedAddresses,
+      },
     };
     joinPlan = resolvedOptions.stableObservation
       ? await observeStableSeeds({
@@ -581,6 +585,12 @@ type DiscoverySettings = {
   readonly fromConfig: Partial<AutoDiscoveryOptionsType>;
   /** `actor-ts.cluster.bootstrap.discovery.service-name`, absent when unset or `""`. */
   readonly serviceName?: string;
+  /**
+   * Provider settings the caller passed on `ClusterBootstrapOptions` — the
+   * two pin lists (#1107).  Layered above {@link fromConfig}; an `undefined`
+   * entry means "not set" and leaves the config value in place.
+   */
+  readonly explicit: Partial<AutoDiscoveryOptionsType>;
 };
 
 async function resolveSeeds(args: {
@@ -757,6 +767,9 @@ function buildSeedProvider(
     ? { ...discoverySettings.fromConfig, serviceName: discoverySettings.serviceName }
     : discoverySettings.fromConfig;
   const discoveryOptions = mergeOptions<AutoDiscoveryOptionsType>({}, fromConfig, {
+    // The caller's own provider settings (the pins, #1107) outrank the
+    // config; `stripUndefined` keeps an unset one from shadowing it.
+    ...stripUndefined(discoverySettings.explicit),
     systemName: base.systemName,
     port: base.port,
     log: base.log,
