@@ -127,7 +127,7 @@ to different things:
 
 | Mode | Resolves to | Pin with |
 | --- | --- | --- |
-| A records | IP addresses | CIDRs — `'10.0.0.0/8'`, `'2001:db8::/32'` |
+| A records | IPv4 addresses | IPv4 CIDRs — `'10.0.0.0/8'` |
 | SRV records | Target **hostnames** | Host suffixes — `'svc.cluster.local'` |
 
 A suffix matches on a label boundary, so `svc.cluster.local`
@@ -136,6 +136,13 @@ admits `pod-1.svc.cluster.local` and the apex itself, but not
 hostname and a suffix is never consulted for an IP, so mixing
 both shapes in one list is fine — useful when the same config
 serves both modes.
+
+The default resolver asks for A records, which are IPv4, so in
+A-record mode the list needs at least one IPv4 CIDR. An IPv6 CIDR
+can only match when you pass a `resolve` of your own that returns
+IPv6 addresses. A suffix takes no wildcard: write
+`'svc.cluster.local'`, not `'*.svc.cluster.local'`, which would
+match nothing and is refused.
 
 A list that cannot match anything in the configured mode is
 **rejected at construction** rather than silently discarding every

@@ -43,6 +43,7 @@ export {
   parseCidr,
   cidrMatches,
   isCidrEntry,
+  isIpv4CidrEntry,
   parseAddressPin,
   addressMatchesPins,
   addressPinRejection,

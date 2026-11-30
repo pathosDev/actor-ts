@@ -128,7 +128,7 @@ zu Unterschiedlichem auflösen:
 
 | Modus | Löst auf zu | Pinnen mit |
 | --- | --- | --- |
-| A-Records | IP-Adressen | CIDRs — `'10.0.0.0/8'`, `'2001:db8::/32'` |
+| A-Records | IPv4-Adressen | IPv4-CIDRs — `'10.0.0.0/8'` |
 | SRV-Records | Ziel-**Hostnames** | Host-Suffixe — `'svc.cluster.local'` |
 
 Ein Suffix greift auf einer Label-Grenze, also lässt
@@ -137,6 +137,14 @@ zu, aber nicht `evilsvc.cluster.local`.  Ein CIDR wird nie für
 einen Hostname herangezogen und ein Suffix nie für eine IP —
 beide Formen in einer Liste zu mischen ist deshalb unproblematisch
 und praktisch, wenn dieselbe Konfiguration beide Modi bedient.
+
+Der Standard-Resolver fragt nach A-Records, und die sind IPv4; im
+A-Record-Modus braucht die Liste deshalb mindestens einen IPv4-CIDR.
+Ein IPv6-CIDR kann nur greifen, wenn du einen eigenen `resolve`
+übergibst, der IPv6-Adressen liefert. Ein Suffix nimmt keine
+Wildcard: schreib `'svc.cluster.local'`, nicht
+`'*.svc.cluster.local'` — das würde nichts treffen und wird
+abgelehnt.
 
 Eine Liste, die im konfigurierten Modus nichts treffen kann, wird
 **bei der Konstruktion abgelehnt**, statt still jeden Record zu
