@@ -365,13 +365,21 @@ await system.terminate();
 
 `terminate` führt einen geordneten Shutdown durch:
 
-1. **`/user` leeren** — warten, bis dort kein Actor mehr einen Turn
+1. **Leeren** — warten, bis kein Actor unter `/user` mehr einen Turn
    laufen oder eine Nachricht in der Queue hat, sodass
    `ref.tell(x); await system.terminate()` das `x` noch verarbeitet.
    Das Warten ist transitiv: eine Zelle gilt in dem Moment als
    beschäftigt, in dem ihr jemand etwas sendet, also halten Antworten,
    Router-Fan-outs und Restarts den Drain am Laufen, statt jede Mailbox
-   nur einmal durchzuspülen.
+   nur einmal durchzuspülen.  Es umfasst auch die Framework-Actors unter
+   `/system`, die auf deinem Nachrichtenweg liegen — den
+   PubSub-Mediator, Shard-Regionen, den Singleton-Manager,
+   DistributedData, Reliable Delivery, den Receptionist, Projektionen —,
+   sodass `mediator.tell(new Publish(topic, x))` direkt vor einem
+   Terminate das `x` zustellt wie ein einfaches `tell`, egal wie oft
+   die Arbeit zwischen `/user` und `/system` wechselt.  Einzig DevTools
+   bleibt außen vor: es beobachtet das System und ist deshalb genau dann
+   beschäftigt, wenn alles andere es ist.
 2. `/user` rekursiv stoppen — deine Actors bekommen `postStop`,
    Kinder zuerst.  Actors mit laufenden async `onReceive`s beenden
    ihre aktuelle Nachricht, bevor sie stoppen.

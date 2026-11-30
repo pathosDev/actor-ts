@@ -1310,7 +1310,8 @@ export class ActorSystem {
   }
 
   /**
-   * Wait until nothing under `/user` has work left it can dispatch, or until
+   * Wait until nothing under `/user` — or in a `/system` group the drain
+   * covers — has work left it can dispatch, or until
    * `timeoutMs` elapses.  Resolves `true` if the tree went quiet, `false` if
    * the budget ran out first.
    *
@@ -1326,9 +1327,15 @@ export class ActorSystem {
    * decides. Both are treated as quiet, and whatever is still queued in them
    * is dead-lettered by the ordinary teardown.
    *
-   * Only `/user` is inspected.  Framework actors under `/system` — cluster
-   * heartbeats, failure detectors, broker reconnect loops — are never quiet by
-   * design, so including them would spend the whole budget on every shutdown.
+   * `/system` is inspected too, every group but the ones whose policy opts
+   * out (#1235; see `SystemGroupPolicy.drainOnTerminate`).  It used to be
+   * left out on the grounds that framework actors are never quiet, but most
+   * of them sit on a user's message path — the pub-sub mediator, shard
+   * regions, reliable delivery, projections — and a terminate right after a
+   * publish lost the publish; examples carried a sleep in front of their
+   * terminate to cover for it.  Their timers leave them quiet between ticks,
+   * and DevTools, the one group that is busy whenever anything else is, is
+   * excluded.
    *
    * Work that is not in a mailbox yet is not waited for either: a scheduled
    * tick, or a `tell` from a promise the handler did not await, can still
@@ -1344,15 +1351,15 @@ export class ActorSystem {
     // synchronously by the sender: `ref.tell(x)` has already scheduled the
     // receiving cell by the time this runs, so the message queued a line
     // earlier cannot read as quiet.
-    if (this.isUserTreeQuiescent()) return true;
+    if (this.isDrainedTreeQuiescent()) return true;
     const deadline = Date.now() + timeoutMs;
     let intervalMs = QUIESCENCE_POLL_INTERVAL_MS;
     while (Date.now() < deadline) {
       await sleep(intervalMs);
-      if (this.isUserTreeQuiescent()) return true;
+      if (this.isDrainedTreeQuiescent()) return true;
       intervalMs = Math.min(intervalMs * 2, QUIESCENCE_POLL_MAX_INTERVAL_MS);
     }
-    return this.isUserTreeQuiescent();
+    return this.isDrainedTreeQuiescent();
   }
 
   /**
@@ -1418,9 +1425,18 @@ export class ActorSystem {
     return scope === 'user' || isSubtreeQuiescent(this.systemGuardianCell);
   }
 
-  /** Is every cell under `/user` — the guardian included — out of work? */
-  private isUserTreeQuiescent(): boolean {
-    return isSubtreeQuiescent(this.userGuardianCell);
+  /**
+   * Is every cell `terminate()` drains out of work — all of `/user`, and
+   * `/system` except the groups whose policy opts out?  See
+   * {@link awaitQuiescence}.
+   */
+  private isDrainedTreeQuiescent(): boolean {
+    if (!isSubtreeQuiescent(this.userGuardianCell)) return false;
+    const skipped = new Set<ActorCell<unknown>>();
+    for (const [groupPath, cell] of this.systemGroupCells) {
+      if (!systemGroupPolicy(groupPath).drainOnTerminate) skipped.add(cell);
+    }
+    return isSubtreeQuiescent(this.systemGuardianCell, skipped);
   }
 
   /**
@@ -1799,10 +1815,11 @@ function sleep(ms: number): Promise<void> {
 }
 
 /** Is `cell` and every cell below it out of work? */
-function isSubtreeQuiescent(cell: ActorCell<unknown>): boolean {
+function isSubtreeQuiescent(cell: ActorCell<unknown>, skipped?: ReadonlySet<ActorCell<unknown>>): boolean {
+  if (skipped?.has(cell)) return true;
   if (!cell._isQuiescent()) return false;
   let quiet = true;
-  cell._eachChildCell((child) => { quiet &&= isSubtreeQuiescent(child); });
+  cell._eachChildCell((child) => { quiet &&= isSubtreeQuiescent(child, skipped); });
   return quiet;
 }
 

@@ -73,9 +73,10 @@ async function main(): Promise<void> {
   const client = nodeA.sys.spawn(StreamClient, 'client');
   aReceptionist.tell(new Subscribe(key, client));
 
-  // Not a drain sleep: the receptionist gossips its registry every 80 ms, and
-  // that is a `/system` actor on three separate systems — nothing terminate()
-  // drains.  This is the several rounds it takes for A to see all three.
+  // Not a drain sleep: the receptionist gossips its registry every 80 ms
+  // across three separate systems, and a gossip round that has not fired yet
+  // is nothing a drain can wait for.  This is the several rounds it takes for
+  // A to see all three.
   await Bun.sleep(500);
   console.log('--- node C leaves ---');
   await nodeC.cluster.leave();

@@ -351,11 +351,19 @@ await system.terminate();
 
 `terminate` performs an ordered shutdown:
 
-1. **Drain `/user`** — wait until no actor there has a turn in flight or
-   a message queued, so `ref.tell(x); await system.terminate()` handles
-   `x`.  The wait is transitive: a cell is marked busy the moment
-   something tells it, so replies, router fan-outs and restarts keep the
-   drain going instead of flushing each mailbox once.
+1. **Drain** — wait until no actor under `/user` has a turn in flight
+   or a message queued, so `ref.tell(x); await system.terminate()`
+   handles `x`.  The wait is transitive: a cell is marked busy the
+   moment something tells it, so replies, router fan-outs and restarts
+   keep the drain going instead of flushing each mailbox once.  It
+   covers the framework actors under `/system` that sit on your message
+   path too — the pub-sub mediator, shard regions, the singleton
+   manager, DistributedData, reliable delivery, the receptionist,
+   projections — so `mediator.tell(new Publish(topic, x))` right
+   before a terminate delivers `x` like a plain `tell` does, however
+   often the work crosses between `/user` and `/system`.  DevTools is
+   the one group left out: it observes the system, so it is busy exactly
+   while everything else is.
 2. Stop `/user` recursively — your actors get `postStop`, children
    first.  Actors with in-flight async `onReceive`s finish their
    current message before stopping.
