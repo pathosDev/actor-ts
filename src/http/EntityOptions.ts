@@ -1,6 +1,7 @@
 import { OptionsBuilder } from '../util/OptionsBuilder.js';
 import { OptionsValidator } from '../util/OptionsValidator.js';
 import { JSON_TREE_TAG_NAMES, type JsonTreeTagName } from '../serialization/Constants.js';
+import type { MultipartOptions } from './MultipartOptions.js';
 
 /**
  * How `entity()` decodes one request body — the shape behind its second
@@ -31,6 +32,12 @@ export type EntityOptionsType = {
    * has no untagged reading to pass through.  Form bodies ignore it.
    */
   readonly tags?: readonly JsonTreeTagName[];
+  /**
+   * The caps a `multipart/form-data` body is decoded under (#807) — part
+   * count, field and file sizes, part header size.  Unset, the defaults of
+   * `MultipartOptions` apply.  Other bodies ignore it.
+   */
+  readonly multipart?: MultipartOptions;
 };
 
 /**
@@ -48,6 +55,11 @@ export class EntityOptionsBuilder extends OptionsBuilder<EntityOptionsType> {
   /** The `JsonTree` tags a JSON body may use.  Empty (the default) is plain JSON. */
   withTags(tags: readonly JsonTreeTagName[]): this {
     return this.set('tags', tags);
+  }
+
+  /** The caps a `multipart/form-data` body is decoded under. */
+  withMultipart(multipart: MultipartOptions): this {
+    return this.set('multipart', multipart);
   }
 }
 

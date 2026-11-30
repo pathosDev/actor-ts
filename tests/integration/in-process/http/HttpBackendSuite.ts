@@ -26,6 +26,8 @@ import { completeHtml, html } from '../../../../src/http/Html.js';
 import { HttpExtensionId, type ServerBuilder } from '../../../../src/http/HttpExtension.js';
 import { HttpServerOptions } from '../../../../src/http/HttpServerOptions.js';
 import { entity } from '../../../../src/http/Marshalling.js';
+import { multipartParts, type UploadedFile } from '../../../../src/http/Multipart.js';
+import { streamedBody } from '../../../../src/http/StreamedBody.js';
 import {
   PAYLOAD_TOO_LARGE_RESPONSE,
   type HttpServerBackend,
@@ -589,6 +591,45 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
         const response = await fetch(`${url}/decode`, { method: 'POST', headers: { 'content-type': 'application/x-unknown' }, body: 'x' });
         expect(response.status).toBe(415);
         await response.text();
+      });
+
+      test('a multipart form decodes to its fields and files (#807)', async () => {
+        const formRoute = path('form', post((request) => {
+          const form = entity<Record<string, unknown>>(request);
+          const file = form.upload as UploadedFile;
+          return completeJson(Status.OK, { title: form.title, tags: form.tag, file: [file.filename, file.contentType, file.text()] });
+        }));
+        const url = await urlOf(formRoute);
+        const formData = new FormData();
+        formData.append('title', 'Grüße');
+        formData.append('tag', 'a');
+        formData.append('tag', 'b');
+        formData.append('upload', new Blob(['file body\r\n--not-a-boundary'], { type: 'application/x-notes' }), 'notes.txt');
+        const response = await fetch(`${url}/form`, { method: 'POST', body: formData });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({
+          title: 'Grüße',
+          tags: ['a', 'b'],
+          file: ['notes.txt', 'application/x-notes', 'file body\r\n--not-a-boundary'],
+        });
+      });
+
+      test('a streamed multipart upload is read part by part (#807)', async () => {
+        const uploadRoute = path('upload', post(streamedBody(async (request) => {
+          const seen: unknown[] = [];
+          for await (const part of multipartParts(request)) {
+            if (part.kind === 'field') seen.push([part.name, part.value]);
+            else seen.push([part.name, part.filename, await new Response(part.body).text()]);
+          }
+          return completeJson(Status.OK, seen);
+        })));
+        const url = await urlOf(uploadRoute);
+        const formData = new FormData();
+        formData.append('owner', 'ada');
+        formData.append('data', new Blob(['x'.repeat(200_000)]), 'big.bin');
+        const response = await fetch(`${url}/upload`, { method: 'POST', body: formData });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual([['owner', 'ada'], ['data', 'big.bin', 'x'.repeat(200_000)]]);
       });
     });
 

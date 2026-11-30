@@ -11,6 +11,20 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **`multipart/form-data` and streamed file uploads** (#807) — `entity()`
+  now decodes a multipart body into a record of fields and files: text
+  fields as strings, files as `UploadedFile` (`filename`, `contentType`,
+  `bytes`, `size`, `text()`), repeated names as arrays.  On a
+  `streamedBody()` route, `multipartParts(request)` yields the parts one at a
+  time, each file as a `ReadableStream` pulled from the request as the
+  handler reads it, so an upload of any size moves in constant memory.  Caps
+  for the part count, a text field, a file and a part's header block answer
+  413 (`MultipartOptions`, also as `EntityOptions.withMultipart`); a
+  malformed body answers 400.  File names arrive without directory parts or
+  control characters, and `.` / `..` are refused as names.  A 415 from
+  `entity()` now lists `multipart/form-data` among the accepted types.  The
+  parser works on the bytes the backend hands over, so Fastify, Express and
+  Hono behave alike.  New example: `examples/http/file-upload.ts`.
 - **Standard Schema validation for request bodies and parameters** (#693) —
   `entity(request, schema)` validates the decoded body against any
   [Standard Schema v1](https://standardschema.dev) value — a zod, valibot or

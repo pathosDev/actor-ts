@@ -148,6 +148,72 @@ repeated field widens to an array, matching how `req.query`
 already treats a repeated query parameter.  Nesting is not
 expressible in this format; use JSON when you need it.
 
+### Multipart forms and file uploads
+
+A `multipart/form-data` body — an HTML form with a file input, a
+`FormData` posted by `fetch` — decodes too.  On an ordinary route
+`entity()` reads it into a record of **fields and files**: a text field
+is a string, a file an `UploadedFile`, and a repeated name an array, as
+for form-urlencoded bodies:
+
+```ts
+import { entity, post, UploadedFile } from 'actor-ts/http';
+
+post(async (req) => {
+  const form = entity<{ title: string; avatar: UploadedFile }>(req);
+  // form.title  → 'Holiday'
+  // form.avatar → UploadedFile { filename: 'beach.jpg', contentType: 'image/jpeg', bytes, size }
+});
+```
+
+The whole body is in memory there already, under the server's body cap
+(1 MiB by default), so that suits forms and small files.  For uploads,
+put the route on [`streamedBody()`](/http/streamed-bodies/) and read the
+parts with `multipartParts`: each arrives as the handler asks for it, a
+file as a stream pulled straight from the request, so a file of any size
+moves in constant memory:
+
+```ts
+import { multipartParts, post, streamedBody } from 'actor-ts/http';
+
+post(streamedBody(async (req) => {
+  for await (const part of multipartParts(req)) {
+    if (part.kind === 'field') console.log(part.name, part.value);
+    else await saveToDisk(part.filename, part.body);   // a ReadableStream<Uint8Array>
+  }
+  return complete(Status.Created);
+}));
+```
+
+A file's stream must be read or cancelled before the next part is asked
+for — the parts share one request stream, so moving on skips the rest of
+the file, and a later read of it fails.  Breaking out of the loop cancels
+the request.
+
+**Caps** bound each way such a body can grow, each answered **413**: the
+number of parts (100), a text field's size (64 KiB), a file's size
+(64 MiB) and a part's header block (8 KiB).  The total is the route's own
+cap.  A malformed body — no boundary, no closing boundary, a part without
+a name — is a **400**.  Change the caps with `MultipartOptions`:
+
+```ts
+const multipartOptions = MultipartOptions.create()
+  .withMaxParts(20)
+  .withMaxFileBytes(256 * 1024 * 1024);
+const entityOptions = EntityOptions.create().withMultipart(multipartOptions);
+
+entity(req, entityOptions);               // buffered
+multipartParts(req, multipartOptions);    // streamed
+```
+
+**File names are sanitized.**  `filename` is what the client sent with any
+directory part removed (`../../etc/passwd` → `passwd`,
+`C:\fakepath\photo.jpg` → `photo.jpg`), control characters dropped, and
+`.` / `..` refused as names, so it is safe to use as a name — though it
+may be empty, and two uploads may share one.  A UTF-8 `filename*` is
+decoded.  A schema validates a decoded form like any other value:
+`await entity(req, z.object({ title: z.string(), avatar: z.instanceof(UploadedFile) }))`.
+
 ### Validating with a schema
 
 Without a schema, `entity<NewOrder>(req)` is a **cast**: it does not check
