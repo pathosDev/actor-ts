@@ -184,7 +184,8 @@ A short tour of what's in the box:
 - **TestKit** — `TestProbe`, `ManualScheduler`, `MultiNodeSpec` for
   deterministic tests including cluster scenarios, `awaitCondition` /
   `awaitAssert` to wait on state instead of sleeping, and a `RecordingLogger`
-  to assert on what was logged; the message-boundary check
+  to assert on what was logged, and a `RouteTestKit` that answers requests
+  with an HTTP route tree without binding a socket; the message-boundary check
   is on by default there, so a message that would lose its prototype on a
   worker hop fails the test that sends it instead of the first deployment
   with `workers = auto`.

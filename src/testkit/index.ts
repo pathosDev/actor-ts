@@ -7,7 +7,9 @@ export type { TestProbeOptionsType } from './TestProbeOptions.js';
 export { ManualScheduler } from './ManualScheduler.js';
 export { awaitAssert, awaitCondition } from './AwaitCondition.js';
 export type { AwaitConditionOptions } from './AwaitCondition.js';
-export { AWAIT_CONDITION_DEFAULT_INTERVAL_MS, AWAIT_CONDITION_DEFAULT_TIMEOUT_MS } from './Constants.js';
+export { AWAIT_CONDITION_DEFAULT_INTERVAL_MS, AWAIT_CONDITION_DEFAULT_TIMEOUT_MS, ROUTE_TESTKIT_HOST } from './Constants.js';
+export { RouteTestKit } from './RouteTestKit.js';
+export type { RouteTestKitConfigure, RouteTestRequest, RouteTestResponse, RouteTestUpgrade } from './RouteTestKit.js';
 export { RecordingLogger } from './RecordingLogger.js';
 export type { LogMessageMatcher, RecordedLog, RecordedLogLevel } from './RecordingLogger.js';
 export {
