@@ -57,7 +57,7 @@ import {
   ReceiveTimeout,
   Terminated,
 } from '../SystemMessages.js';
-import { Envelope, Mailbox, reportsDrops, type MailboxDropReason } from './Mailbox.js';
+import { Envelope, Mailbox, reportsDrops, type MailboxDropReason, type TimerTick } from './Mailbox.js';
 import {
   describeMessagePayload,
   describeMessageType,
@@ -2428,6 +2428,11 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * and an empty attribution there is the truth rather than an omission.
    */
   private _onMailboxDrop(reason: MailboxDropReason, envelope: Envelope<TMessage>): void {
+    // A dropped tick counts as handled, or its fixed-delay timer would wait
+    // for it forever (#921).  Optional: a mailbox of the application's own may
+    // report a drop without the envelope, as its observer contract allows.
+    const timerTick = (envelope as Envelope<TMessage> | undefined)?.timerTick;
+    if (timerTick !== undefined) this._timers?._onTickDone(timerTick);
     if (this._deadLetterMailboxDrops) {
       this.system.deadLetters.tell(new DeadLetter(
         envelope.message,
@@ -2870,6 +2875,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     failure: Error | null,
   ): void {
     if (span) span.end();
+    // The next tick of a fixed-delay timer is armed from here, once this one is
+    // done — handled or failed — and not when it fired (#921).
+    if (env.timerTick !== undefined) this._timers?._onTickDone(env.timerTick);
     // The second clock read, and the one that can be skipped: its three
     // consumers below are each null-gated, so with metrics, the explain
     // recorder and the dispatch observer all off, this was a `performance.now()`
@@ -3216,8 +3224,19 @@ function countMailboxDrops(
 
 /* ============================= Timer scheduler ============================ */
 
+/** A running fixed-delay timer — see `CellTimerScheduler.startTimerWithFixedDelay`. */
+type FixedDelayTimer<TMessage> = {
+  readonly message: TMessage;
+  readonly intervalMs: number;
+  readonly generation: number;
+};
+
 class CellTimerScheduler<TMessage> implements TimerScheduler<TMessage> {
   private readonly handles = new Map<string, Cancellable>();
+  /** Fixed-delay timers by key, whose next tick waits on the previous one (#921). */
+  private readonly fixedDelay = new Map<string, FixedDelayTimer<TMessage>>();
+  /** Distinguishes one start of a key from the next, so a stale tick re-arms nothing. */
+  private generationCounter = 0;
 
   constructor(private readonly cell: ActorCell<TMessage>) {}
 
@@ -3229,7 +3248,27 @@ class CellTimerScheduler<TMessage> implements TimerScheduler<TMessage> {
     this.handles.set(key, handle);
   }
 
+  /**
+   * One tick at a time (#921).  This was `scheduleAtFixedRate` — a free-running
+   * interval — so a handler slower than the interval accumulated ticks, and
+   * under the default `drop-head` bound those ticks evicted the actor's real
+   * work.  Now each tick is a one-shot that carries its timer's key and
+   * generation on the envelope; {@link _onTickDone} arms the next one when the
+   * cell has handled that tick, or a bound has dropped it.
+   */
   startTimerWithFixedDelay(
+    key: string,
+    message: TMessage,
+    intervalMs: number,
+    initialDelayMs: number = intervalMs,
+  ): void {
+    this.cancel(key);
+    const generation = ++this.generationCounter;
+    this.fixedDelay.set(key, { message, intervalMs, generation });
+    this.armFixedDelayTick(key, message, generation, initialDelayMs);
+  }
+
+  startTimerAtFixedRate(
     key: string,
     message: TMessage,
     intervalMs: number,
@@ -3242,10 +3281,43 @@ class CellTimerScheduler<TMessage> implements TimerScheduler<TMessage> {
     this.handles.set(key, handle);
   }
 
+  /**
+   * @internal The cell is done with a fixed-delay tick — handled, or dropped by
+   * a bound — so the next one may be armed, `intervalMs` from now.  Ignored
+   * for a timer that was cancelled or restarted since, and while a tick is
+   * already armed: a tick the actor stashed comes back through here a second
+   * time when it is replayed.
+   */
+  _onTickDone(tick: TimerTick): void {
+    const timer = this.fixedDelay.get(tick.key);
+    if (timer === undefined || timer.generation !== tick.generation) return;
+    const armed = this.handles.get(tick.key);
+    if (armed !== undefined && !armed.isCancelled) return;
+    this.armFixedDelayTick(tick.key, timer.message, timer.generation, timer.intervalMs);
+  }
+
+  private armFixedDelayTick(key: string, message: TMessage, generation: number, delayMs: number): void {
+    const handle = this.cell.system.scheduler.scheduleOnceFunction(delayMs, () => {
+      // Off the table before the tick is posted: a bound can drop it inside
+      // this very call, and {@link _onTickDone} must then see no armed tick,
+      // or it would leave the timer waiting on one that has already fired.
+      if (this.handles.get(key) === handle) this.handles.delete(key);
+      this.cell.postUserEnvelope({ message, sender: null, timerTick: { key, generation } });
+    });
+    this.handles.set(key, handle);
+  }
+
   cancel(key: string): boolean {
+    const stoppedFixedDelay = this.fixedDelay.delete(key);
     const handle = this.handles.get(key);
-    if (!handle) return false;
+    // A fixed-delay timer between two ticks has a fired one-shot here and its
+    // tick still queued; dropping the entry above is what stops it.
+    if (!handle) return stoppedFixedDelay;
     this.handles.delete(key);
+    if (stoppedFixedDelay) {
+      handle.cancel();
+      return true;
+    }
     // The handle's own answer, not `true` unconditionally: a one-shot that
     // already fired has nothing left to cancel, and reporting otherwise made
     // "did I get there in time?" unanswerable (#642).
@@ -3255,16 +3327,17 @@ class CellTimerScheduler<TMessage> implements TimerScheduler<TMessage> {
   cancelAll(): void {
     for (const handle of this.handles.values()) handle.cancel();
     this.handles.clear();
+    this.fixedDelay.clear();
   }
 
   isTimerActive(key: string): boolean {
     this.pruneSettled();
-    return this.handles.has(key);
+    return this.handles.has(key) || this.fixedDelay.has(key);
   }
 
   activeKeys(): string[] {
     this.pruneSettled();
-    return Array.from(this.handles.keys());
+    return Array.from(new Set([...this.handles.keys(), ...this.fixedDelay.keys()]));
   }
 
   /**

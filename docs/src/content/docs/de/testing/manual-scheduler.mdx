@@ -150,6 +150,15 @@ Eine `scheduleAtFixedRate`-Aufgabe feuert in jedem Intervall,
 während virtuelle Zeit jedes Vielfache überquert. `advance(3500)`
 ab `t=0` feuert die Aufgabe dreimal.
 
+Das `startTimerWithFixedDelay` eines Actors tut das nicht: Sein
+nächster Tick wird erst armiert, wenn der Actor den vorigen
+behandelt hat, und das geschieht in einem eigenen Turn des Actors,
+nachdem `advance` zurückgekehrt ist. Ein `advance`-Aufruf ergibt
+also einen Tick, egal wie viele Intervalle er überquert; rücke ein
+Intervall vor, lass den Actor den Tick behandeln, und rücke erneut
+vor. `startTimerAtFixedRate` verhält sich wie `scheduleAtFixedRate`
+oben.
+
 ### Reihenfolge zählt
 
 Innerhalb eines `advance` feuern Aufgaben in ihrer *geplanten*

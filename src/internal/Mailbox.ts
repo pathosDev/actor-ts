@@ -170,6 +170,20 @@ export type Envelope<T = unknown> = {
    * envelope it dequeued, so the marker rides along.
    */
   readonly undroppable?: boolean;
+  /**
+   * Set on a tick of a fixed-delay timer (#921): which timer, and which start
+   * of it.  The cell hands it back to its timer scheduler once the tick has
+   * been handled — or dropped by a bound — and only then is the next tick
+   * armed, so a handler slower than the interval leaves one tick pending, not
+   * a backlog.
+   */
+  readonly timerTick?: TimerTick;
+};
+
+/** Identifies one tick of a fixed-delay timer — see {@link Envelope.timerTick}. */
+export type TimerTick = {
+  readonly key: string;
+  readonly generation: number;
 };
 
 /**

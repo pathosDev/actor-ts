@@ -73,6 +73,9 @@ interface TimerScheduler<TMessage = unknown> {
   startTimerWithFixedDelay(
     key: string, message: TMessage, intervalMs: number, initialDelayMs?: number,
   ): void;
+  startTimerAtFixedRate(
+    key: string, message: TMessage, intervalMs: number, initialDelayMs?: number,
+  ): void;
   cancel(key: string): boolean;
   cancelAll(): void;
   isTimerActive(key: string): boolean;
@@ -254,21 +257,31 @@ for the full list of deliveries this applies to, and for the half that
 is still yours to close — a raw `setTimeout` or an un-awaited promise
 inherits the turn's context exactly as it always did.
 
-## Fixed-rate semantics
+## Fixed delay and fixed rate
 
-`scheduleAtFixedRate` does **not** chase missed firings.  If the
-target's mailbox backs up and a `tick` is still queued when the
-next interval elapses, you get *two* ticks in the mailbox rather
-than the framework skipping the missed one — but the framework
-also doesn't compress them.  Same goes for `startTimerWithFixedDelay`.
+`startTimerWithFixedDelay` measures each interval from the end of
+the previous tick's handling: the next tick is armed once the actor
+has handled this one, or a bounded mailbox has dropped it.  A handler
+slower than the interval therefore has one tick pending at most,
+never a backlog, and a slow tick does not crowd out the actor's real
+work.  Before 0.20 it was a free-running interval, the fixed-rate
+behaviour below under the wrong name.
+
+`startTimerAtFixedRate` — and the system-level `scheduleAtFixedRate`
+— keep a wall-clock cadence instead.  They do **not** chase missed
+firings: if the target's mailbox backs up and a `tick` is still
+queued when the next interval elapses, you get *two* ticks in the
+mailbox rather than the framework skipping the missed one — but the
+framework also doesn't compress them.  Choose them only when the
+cadence matters more than that backlog.
 
 If you need missed-firing-detection (e.g., "if more than 30 s
 elapsed since the last tick, fire a catch-up event"), record the
 last-fire timestamp in the actor and inspect it on each tick.
 There's no built-in mode for that.
 
-<Aside type="caution" title="High-frequency timers are mailbox pressure">
-  A 10-ms-interval timer on an actor that takes 50 ms to handle
+<Aside type="caution" title="High-frequency fixed-rate timers are mailbox pressure">
+  A 10-ms fixed-rate timer on an actor that takes 50 ms to handle
   each tick produces an ever-growing mailbox, and mailboxes are
   unbounded — so it grows until the heap does.  Pick an interval
   slower than the *worst-case* handler latency, or bound the mailbox

@@ -147,6 +147,14 @@ A `scheduleAtFixedRate` task fires every interval as virtual
 time crosses each multiple.  `advance(3500)` from `t=0` fires the
 task three times.
 
+An actor's `startTimerWithFixedDelay` does not: its next tick is
+armed only once the actor has handled the previous one, and that
+happens on the actor's own turn, after `advance` has returned.  So
+one `advance` call gives one tick however many intervals it
+crosses; advance an interval, let the actor handle the tick, and
+advance again.  `startTimerAtFixedRate` behaves like
+`scheduleAtFixedRate` above.
+
 ### Order matters
 
 Inside one `advance`, tasks fire in their *scheduled* order

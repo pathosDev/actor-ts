@@ -333,8 +333,31 @@ export interface TimerScheduler<TMessage = unknown> {
   /** Fire `message` once after `delayMs`. */
   startSingleTimer(key: string, message: TMessage, delayMs: number): void;
 
-  /** Fire `message` every `intervalMs`, optionally preceded by `initialDelayMs`. */
+  /**
+   * Fire `message` repeatedly, `intervalMs` after the previous one was
+   * handled, the first after `initialDelayMs` (default `intervalMs`).
+   *
+   * The interval is measured from the end of the previous tick's handling, so
+   * a handler slower than the interval never has more than one tick pending —
+   * the backlog this variant exists to rule out (#921).  A tick a bounded
+   * mailbox drops counts as handled, so the timer carries on.  Use
+   * {@link startTimerAtFixedRate} for a wall-clock cadence instead.
+   */
   startTimerWithFixedDelay(
+    key: string,
+    message: TMessage,
+    intervalMs: number,
+    initialDelayMs?: number,
+  ): void;
+
+  /**
+   * Fire `message` every `intervalMs` of wall-clock time, the first after
+   * `initialDelayMs` (default `intervalMs`), whether or not the previous tick
+   * has been handled.  A handler slower than the interval accumulates ticks
+   * in the mailbox; choose this only when the cadence matters more than that.
+   * Until 0.20 this was what `startTimerWithFixedDelay` did.
+   */
+  startTimerAtFixedRate(
     key: string,
     message: TMessage,
     intervalMs: number,

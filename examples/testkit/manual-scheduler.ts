@@ -30,8 +30,14 @@ async function main(): Promise<void> {
   scheduler.advance(100);  // one interval → second tick
   console.log('after second tick received:', await probe.receiveOne(50));
 
-  scheduler.advance(200);  // two more intervals → two more ticks
-  console.log('after 200 ms advance  :', await probe.receiveN(2, 50));
+  // Fixed delay: the next tick is armed once the actor has handled this one,
+  // so two intervals in a single step still give one tick — the next interval
+  // starts when the actor finished, not when the clock was moved.
+  scheduler.advance(200);
+  console.log('after 200 ms advance  :', await probe.receiveOne(50));
+
+  scheduler.advance(100);  // the interval counted from that tick → the next one
+  console.log('after one more interval:', await probe.receiveOne(50));
 
   await kit.shutdown();
 }

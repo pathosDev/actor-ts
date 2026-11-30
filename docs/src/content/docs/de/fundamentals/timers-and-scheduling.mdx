@@ -75,6 +75,9 @@ interface TimerScheduler<TMessage = unknown> {
   startTimerWithFixedDelay(
     key: string, message: TMessage, intervalMs: number, initialDelayMs?: number,
   ): void;
+  startTimerAtFixedRate(
+    key: string, message: TMessage, intervalMs: number, initialDelayMs?: number,
+  ): void;
   cancel(key: string): boolean;
   cancelAll(): void;
   isTimerActive(key: string): boolean;
@@ -264,22 +267,32 @@ für die vollständige Liste der betroffenen Auslieferungen — und für die
 Hälfte, die weiterhin du schließen musst: ein rohes `setTimeout` oder ein
 nicht awaitetes Promise erbt den Kontext der Runde genau wie bisher.
 
-## Fixed-Rate-Semantik
+## Fixed Delay und Fixed Rate
 
-`scheduleAtFixedRate` jagt **keine** verpassten Feuerungen.  Wenn
-sich die Mailbox des Targets staut und ein `tick` noch in der Queue
-ist, wenn das nächste Intervall verstreicht, bekommst du *zwei*
-Ticks in der Mailbox, statt dass das Framework den verpassten
-überspringt — aber das Framework komprimiert sie auch nicht.
-Dasselbe gilt für `startTimerWithFixedDelay`.
+`startTimerWithFixedDelay` misst jedes Intervall ab dem Ende der
+Behandlung des vorigen Ticks: Der nächste Tick wird armiert, sobald
+der Actor diesen behandelt hat oder eine begrenzte Mailbox ihn
+verworfen hat.  Ein Handler, der langsamer als das Intervall ist, hat
+also höchstens einen Tick offen, nie einen Rückstau, und ein langsamer
+Tick verdrängt nicht die eigentliche Arbeit des Actors.  Vor 0.20 war
+es ein frei laufendes Intervall — das Fixed-Rate-Verhalten unten unter
+falschem Namen.
+
+`startTimerAtFixedRate` — und das systemweite `scheduleAtFixedRate` —
+halten stattdessen einen Wanduhr-Takt.  Sie jagen **keine** verpassten
+Feuerungen: Wenn sich die Mailbox des Targets staut und ein `tick`
+noch in der Queue ist, wenn das nächste Intervall verstreicht, bekommst
+du *zwei* Ticks in der Mailbox, statt dass das Framework den verpassten
+überspringt — aber das Framework komprimiert sie auch nicht.  Wähle
+sie nur, wenn der Takt wichtiger ist als dieser Rückstau.
 
 Wenn du Missed-Firing-Detection brauchst (z.B. "wenn mehr als 30 s
 seit dem letzten Tick verstrichen sind, feuere ein Catch-Up-Event"),
 zeichne den Last-Fire-Timestamp im Actor auf und inspiziere ihn bei
 jedem Tick.  Es gibt keinen eingebauten Modus dafür.
 
-<Aside type="caution" title="Hochfrequente Timer sind Mailbox-Druck">
-  Ein 10-ms-Intervall-Timer auf einem Actor, der 50 ms braucht, um
+<Aside type="caution" title="Hochfrequente Fixed-Rate-Timer sind Mailbox-Druck">
+  Ein 10-ms-Fixed-Rate-Timer auf einem Actor, der 50 ms braucht, um
   jeden Tick zu behandeln, produziert eine ständig wachsende
   Mailbox — und Mailboxes sind unbounded, sie wächst also, bis der
   Heap es tut.  Wähle ein Intervall langsamer als die
