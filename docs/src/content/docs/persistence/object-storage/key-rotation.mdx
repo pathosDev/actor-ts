@@ -229,7 +229,12 @@ By default the sweep samples the first objects it would rewrite and
 **refuses to start** if any payload's key version is missing from
 the keyring — catching the "operator dropped the retired key too
 soon" footgun *before* a mid-sweep decrypt failure leaves the
-corpus half-rewritten.  The same pass answers the integrity
+corpus half-rewritten.  A version that is present is also
+probed: one sampled body per version is decrypted the way the
+sweep will decrypt it, so a version held by the wrong key — a
+number reused after its retired entry was removed — is refused
+before anything is rewritten, not after the bodies ahead of it
+were.  The same pass answers the integrity
 question: a sampled body carrying a tag that `integrity` resolves
 no key for stops the sweep here rather than in the middle of the
 corpus.  Disable with `verifyKeyringCompleteness: false` only if
