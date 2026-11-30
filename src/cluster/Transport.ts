@@ -22,6 +22,7 @@ import {
   encodeFrame,
   FrameDecoder,
   DEFAULT_MAX_FRAME_BYTES,
+  HEADER_SIZE,
   type HelloMessage,
   type HelloAcknowledgmentMessage,
   type HelloRefusedMessage,
@@ -571,10 +572,29 @@ export class TcpTransport implements Transport {
     connection.outboxDropped = 0;
   }
 
-  /** {@link encodeFrame}, or `null` after logging why the frame for `target` is dropped — see {@link writeFrame}. */
+  /**
+   * {@link encodeFrame}, or `null` after logging why the frame for `target` is
+   * dropped — see {@link writeFrame}.
+   *
+   * **A frame over {@link maxFrameBytes} is dropped here, where it was
+   * produced** (#1306).  The cap used to be checked on the receiving side
+   * only: the peer's decoder refuses the length prefix and drops the whole
+   * connection — heartbeats, gossip and every `tell` batched with it — and
+   * `send` is fire-and-forget, so the producer never learned and generated
+   * the same frame again on its next tick.  Against `unreachable-after`, a
+   * link torn down once per gossip interval is a link that never comes up.
+   * Every outbound frame passes through this method, so this is the floor
+   * under every producer; it is not a substitute for a producer-side budget
+   * such as `DistributedData`'s, which keeps the data flowing instead of
+   * losing it.  The comparison is the receiver's — payload bytes against the
+   * cap, inclusive — so a frame this side writes is one the peer accepts.
+   * The line says "not sending" where the receiver says "claims length", so
+   * the two incidents read differently in a log.
+   */
   private encodeOrReport(message: WireMessage, target: string): Uint8Array | null {
+    let frame: Uint8Array;
     try {
-      return encodeFrame(message);
+      frame = encodeFrame(message);
     } catch (err) {
       this.log.error(
         `dropping a '${message.kind}' frame for ${target}: its payload cannot be serialised`,
@@ -582,6 +602,16 @@ export class TcpTransport implements Transport {
       );
       return null;
     }
+    const payloadBytes = frame.byteLength - HEADER_SIZE;
+    if (payloadBytes > this.maxFrameBytes) {
+      this.log.error(
+        `not sending an '${message.kind}' frame to ${target}: its ${payloadBytes}-byte payload exceeds `
+        + `max-frame-bytes ${this.maxFrameBytes}, and the peer would drop the whole connection on it — `
+        + `the frame is dropped here instead and the connection stays up`,
+      );
+      return null;
+    }
+    return frame;
   }
 
   /**

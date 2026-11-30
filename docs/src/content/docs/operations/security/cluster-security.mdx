@@ -708,10 +708,12 @@ a security fix's clothes.
 
 The ceiling worth knowing is not the heap. Gossip carries the
 whole member list, so at roughly 110 000 entries a node's own
-frame outgrows `remote.max-frame-bytes` and every peer terminates
-the connection on the length prefix — the node evicts itself from
-the cluster while still running, long before anything runs out of
-memory.
+frame outgrows `remote.max-frame-bytes`. Its transport refuses to
+send that frame and logs it at `error`, so the connections survive,
+but the node's gossip no longer reaches anyone and the membership
+view stops converging — long before anything runs out of memory.
+(Before #1306 the frame was sent, and every peer terminated the
+connection on the length prefix.)
 
 The failure detector is held to the same bound. It keeps state per
 peer, and it used to create that state for every connection identity

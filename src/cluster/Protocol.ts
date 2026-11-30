@@ -439,7 +439,8 @@ export type WatchTerminatedMessage = {
 
 /* -------------------------------- Framing -------------------------------- */
 
-const HEADER_SIZE = 4;
+/** The big-endian length prefix in front of every frame's payload, in bytes. */
+export const HEADER_SIZE = 4;
 
 /**
  * Encode a WireMessage as a length-prefixed **tagged-JSON** frame — the same
