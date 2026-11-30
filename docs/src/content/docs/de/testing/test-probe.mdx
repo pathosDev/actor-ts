@@ -71,6 +71,19 @@ Wartet auf die nächste Nachricht, vergleicht sie deep-equal mit
 abläuft. Gibt die Nachricht zurück, sodass du Assertions ketten
 kannst.
 
+Ein Timeout sagt, worauf gewartet wurde, welche Probe gewartet hat
+und welchen Absender sie zuletzt gesehen hat:
+
+```text
+expectMessage: TestProbe(a-probe) timeout after 3000ms waiting for {"kind":"reply","value":42}; last sender <none>
+```
+
+Jede Erwartung meldet sich so: `expectMessageType` nennt die Klasse,
+`receiveN` sagt, bei welcher der `n` es war, und `fishForMessage`, wie
+viele Nachrichten ankamen, ohne zu passen — „nichts kam“ und „das
+Falsche kam“ lesen sich also verschieden.  Benenne deine Probes
+(`withName`), wenn ein Test mehrere hat.
+
 ### `expectMessageType(Class)`
 
 ```ts

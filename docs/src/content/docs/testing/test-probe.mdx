@@ -67,6 +67,19 @@ Wait for the next message, deep-equal it against `expected`.
 Throws if the shape doesn't match or the timeout expires.  Returns
 the message so you can chain assertions.
 
+A timeout says what was awaited, which probe waited, and the last
+sender it saw:
+
+```text
+expectMessage: TestProbe(a-probe) timeout after 3000ms waiting for {"kind":"reply","value":42}; last sender <none>
+```
+
+Every expectation reports the same way: `expectMessageType` names
+the class, `receiveN` says which of the `n` it was on, and
+`fishForMessage` how many messages arrived without matching — so
+"nothing came" and "the wrong things came" read differently.  Name
+your probes (`withName`) when a test has several.
+
 ### `expectMessageType(Class)`
 
 ```ts
