@@ -569,6 +569,12 @@ export class Cluster {
 
   private envelopeHandler: EnvelopeHandler | null = null;
   private readonly _envelopeHandlersByPath = new Map<string, EnvelopeHandler>();
+
+  /**
+   * Ask-response refs that have left this node inside a message body, by their
+   * full path — see {@link _registerOutboundAskRef} (#1582).
+   */
+  private readonly outboundAskRefs = new Map<string, ActorRef>();
   private readonly wireHandlers = new Map<string, (message: WireMessage, from: NodeAddress) => void>();
   /**
    * Wire kinds this node has already named in a log line — see
@@ -1773,6 +1779,32 @@ export class Cluster {
   _registerEnvelopeHandler(path: string, handler: EnvelopeHandler): () => void {
     this._envelopeHandlersByPath.set(path, handler);
     return () => this._envelopeHandlersByPath.delete(path);
+  }
+
+  /**
+   * @internal Make an outstanding ask's reply ref resolvable from a marker in
+   * a body that comes back to this node (#1582).  Returns unregister.
+   *
+   * The per-path envelope handler makes an ask ref reachable as an envelope's
+   * `to` (#517).  A marker *inside* a body takes the other road — the ref
+   * decoder, which resolves a same-node marker against the actor tree, where
+   * an ask ref does not live.  So a message sent through a `RemoteActorRef`
+   * to this node's own address, which travels the transport loopback, arrived
+   * with its `replyTo` decoded to `Nobody` and the ask timed out.
+   *
+   * Its own map rather than a lookup in the envelope handlers: those include
+   * framework endpoints — the singleton manager's hand-over path, the pub-sub
+   * mediator — which a marker a peer wrote into a body must not be able to
+   * name.  This one holds only refs this node encoded itself.
+   */
+  _registerOutboundAskRef(path: string, ref: ActorRef): () => void {
+    this.outboundAskRefs.set(path, ref);
+    return () => { this.outboundAskRefs.delete(path); };
+  }
+
+  /** @internal The outstanding ask ref encoded at `path`, if there is one (#1582). */
+  _outboundAskRef(path: string): ActorRef | undefined {
+    return this.outboundAskRefs.get(path);
   }
 
   /**

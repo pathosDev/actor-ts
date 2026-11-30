@@ -369,6 +369,12 @@ auch den Loopback nicht. Vor 0.19 wählte er stattdessen seinen
 eigenen Listener an, der einen Peer mit der eigenen Adresse des
 Nodes abweist, und der Anteil des Nodes ging verloren.
 
+Ein `ask`, das beim eigenen Routee des Nodes landet, wird beantwortet,
+egal auf welchem Weg der Routee antwortet — über `this.sender` oder über
+das `replyTo` der Nachricht. Vor 0.20 funktionierte auf diesem Pfad nur
+der erste: Das `replyTo` kam aus dem Loopback als niemand dekodiert
+zurück, und der Anteil des Nodes an den Asks lief in den Timeout (#1582).
+
 Das bedeutet, dass die Lastverteilung des Routers symmetrisch ist
 — keine Bevorzugung lokaler Routees, kein Penalty. Round-Robin
 nimmt dich wie jeden anderen Node in den Zyklus auf.

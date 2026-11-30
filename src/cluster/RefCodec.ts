@@ -121,11 +121,18 @@ function encodeSingleRef(ref: ActorRef, cluster: Cluster): WireActorRef {
  * once per key.
  */
 function registerAskResponseRef(ref: AskResponseRef, cluster: Cluster): void {
-  const unregister = cluster._registerEnvelopeHandler(
-    ref.path.toString(),
+  const path = ref.path.toString();
+  const unregisterHandler = cluster._registerEnvelopeHandler(
+    path,
     (envelope) => ref.tell(envelope.body),
   );
-  ref._onSettled(unregister);
+  // The other road back: a marker in a body that returns to this node —
+  // a loopback `RemoteActorRef` — is decoded, not dispatched (#1582).
+  const unregisterRef = cluster._registerOutboundAskRef(path, ref);
+  ref._onSettled(() => {
+    unregisterHandler();
+    unregisterRef();
+  });
 }
 
 /**
@@ -183,6 +190,11 @@ function decodeSingleRef(wire: WireActorRef, context: DecodeContext): ActorRef {
  * rather than to a dangling `RemoteActorRef` back to this node.
  */
 function resolveSameNodeMarker(path: string, context: DecodeContext): ActorRef {
+  // An ask this node is waiting on, whose reply ref travelled out in a body and
+  // came back in one: it is not in the actor tree, and the path is one this
+  // node minted itself, so neither guard below has anything to decide (#1582).
+  const outboundAsk = context.cluster._outboundAskRef(path);
+  if (outboundAsk !== undefined) return outboundAsk;
   const segments = parsePathSegments(path);
   if (segments.length === 0) return Nobody;
   const trust = context.cluster._envelopeTrust;
