@@ -168,7 +168,11 @@ Abschiedsnachricht eines stoppenden Actors ist also noch im Batch, der
 geleert wird.  Er deckt außerdem beide Shutdown-Pfade ab — ein direktes
 `terminate()` und den
 [koordinierten Shutdown](/de/fundamentals/coordinated-shutdown/), dessen
-letzte Phase ohnehin `terminate()` aufruft.
+letzte Phase ohnehin `terminate()` aufruft.  Ein System, das nicht
+startet — `ActorSystem.create` wirft bei einer ungültigen Einstellung,
+die erst nach dem Anhängen der Sinks gelesen wird —, schließt sie
+ebenfalls, bevor der Fehler bei dir ankommt; der Flush-Timer eines
+batchenden Sinks hält den Prozess also nicht am Leben.
 
 Mit `actor-ts.coordinated-shutdown.exit-process` endet eine Pipeline,
 die das System nicht abbaut — ein Lauf, den eine Phase abgebrochen hat,

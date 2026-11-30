@@ -163,7 +163,10 @@ The flush runs after every actor's `postStop`, so a parting message
 from a stopping actor is still in the batch being drained.  It also
 covers both shutdown paths — a direct `terminate()` and a
 [coordinated shutdown](/fundamentals/coordinated-shutdown/), whose last
-phase calls `terminate()` anyway.
+phase calls `terminate()` anyway.  A system that fails to start —
+`ActorSystem.create` throwing on an invalid setting read after the
+sinks were attached — closes them too before the error reaches you, so
+a batching sink's flush timer does not keep the process alive.
 
 With `actor-ts.coordinated-shutdown.exit-process` on, a pipeline that ends
 without tearing the system down — a run a phase halted, or one with
