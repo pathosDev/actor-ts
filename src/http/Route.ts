@@ -826,7 +826,15 @@ function compileNode(route: Route, prefix: string[], config: Config | undefined,
             // sentinel used to be a *rejection*.
             return isWebsocketAccept(response) ? null : response;
           } catch (err) {
-            return defaultErrorResponse(err);
+            // A deliberate HttpError is the middleware refusing the upgrade
+            // with its own status — answered here, as it always was.  Any
+            // other throw is a failure, and it is rethrown so that
+            // `HttpExtension` logs it before answering the redacted 500:
+            // there is no logger in scope here, and answering it here left
+            // the error text nowhere at all (#1065), the hole #130 closed
+            // for `fallback()`.
+            if (err instanceof HttpError) return defaultErrorResponse(err);
+            throw err;
           }
         };
         return { ...c, ...deadline(c), authorize };
