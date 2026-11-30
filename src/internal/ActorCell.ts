@@ -79,6 +79,7 @@ import { DisplayNameLogger } from './DisplayNameLogger.js';
 import type {
   ChildTerminatedCommand,
   FailureCommand,
+  ReceiveTimeoutCommand,
   RecreateCommand,
   SystemCommand,
   WatchNotifyCommand,
@@ -272,6 +273,8 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
 
   private _receiveTimeoutMs = 0;
   private _receiveTimeoutHandle: Cancellable | null = null;
+  /** Bumped by every clear of the receive timer — see {@link onReceiveTimeout} (#922). */
+  private _receiveTimeoutGeneration = 0;
 
   /** Envelope currently being handed to the user — drives `context.stash()`. */
   private _currentEnvelope: Envelope<TMessage> | null = null;
@@ -1741,7 +1744,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       case 'failure': return this.onFailure(command);
       case 'childTerminated': return this.onChildTerminated(command);
       case 'watchNotify': return this.onWatchNotify(command);
-      case 'receiveTimeout': return this.onReceiveTimeout();
+      case 'receiveTimeout': return this.onReceiveTimeout(command);
       default: {
         const _exhaustive: never = command;
         void _exhaustive;
@@ -1809,8 +1812,19 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     });
   }
 
-  private onReceiveTimeout(): void | Promise<void> {
+  /**
+   * The idle timer fired.  Dropped when it is stale (#922): a timer that fired
+   * while a handler was running queued this command behind the handler, and
+   * the handler's success tail re-armed the timer — bumping the generation —
+   * so the command describes an idle window the actor never had.  A handler
+   * that throws re-arms nothing, so after a failure the command stands, as
+   * the timer did before: the actor is idle while its supervisor decides.  Without the
+   * check, an actor busy for longer than its timeout got `ReceiveTimeout` the
+   * moment it finished, and a slow restart tripped it the same way.
+   */
+  private onReceiveTimeout(command: ReceiveTimeoutCommand): void | Promise<void> {
     if (this.state !== 'running') return;
+    if (command.generation !== this._receiveTimeoutGeneration) return;
     return this.handleUserMessage({ message: ReceiveTimeout.instance as unknown as TMessage, sender: null });
   }
 
@@ -1830,6 +1844,8 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       this.behaviorStack = [(m: TMessage) => actor.onReceive(m)];
       this.state = 'running';
       await actor.preStart();
+      // As after a restart: a slow `preStart` is not an idle period (#922).
+      if (this._receiveTimeoutMs > 0) this._resetReceiveTimer();
       // Stock metric: count actor creations.  Read off the system rather than
       // through `metricsOf`, which walks the extension chain — its own JSDoc
       // reserves it for once-per-event sites, and an actor's creation is
@@ -2072,6 +2088,10 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       this._displayNameFailed = false;
       this.behaviorStack = [(m: TMessage) => next.onReceive(m)];
       await next.postRestart(cause);
+      // The restart was work, not idleness: a timer that ran out while
+      // `postRestart` (and the `preStart` it calls) was awaiting starts over
+      // from here rather than delivering at once (#922).
+      if (this._receiveTimeoutMs > 0) this._resetReceiveTimer();
       this.mailbox.resume();
       // `failToParent` suspended this cell's children along with it.  On the
       // stop-children path they are gone by now and this is a no-op; on the
@@ -3131,13 +3151,19 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // `ManualScheduler` fires it: a receive timeout is a duration a test wants
     // to cross deliberately, and on the wall clock the only way to cross a
     // realistic one is to wait for it (#1424).
+    const generation = this._receiveTimeoutGeneration;
     this._receiveTimeoutHandle = this.system.scheduler.scheduleOnceFunction(
       this._receiveTimeoutMs,
-      () => { this.enqueueSystem({ kind: 'receiveTimeout' }); },
+      () => { this.enqueueSystem({ kind: 'receiveTimeout', generation }); },
     );
   }
 
+  /**
+   * Cancel the timer and retire its generation, so a command it already
+   * queued is recognised as stale when it is dispatched (#922).
+   */
   private _clearReceiveTimer(): void {
+    this._receiveTimeoutGeneration++;
     if (this._receiveTimeoutHandle) {
       this._receiveTimeoutHandle.cancel();
       this._receiveTimeoutHandle = null;

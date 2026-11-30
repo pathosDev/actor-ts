@@ -77,6 +77,17 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **`ReceiveTimeout` no longer fires right after a handler that ran longer
+  than the timeout** (#922). The timer ran on through the handler and was
+  re-armed only after it returned. A timeout command the timer had queued
+  meanwhile was delivered the moment the handler finished, so an actor
+  busy for 300 ms with `setReceiveTimeout(100)` was told it had been idle,
+  and the delivery repeated on every interval after. Each arming of the
+  timer now has a generation, and a command queued by an earlier one is
+  dropped as stale. So a timeout that fell due while a handler ran is
+  discarded when the handler succeeds, and the clock starts over. A slow
+  `preStart` or restart counts as work in the same way. A handler that
+  throws leaves the timer as it was.
 - **A sharding coordinator that has just become leader accounts for
   members it hears of while it holds placement** (#1882, refs #1880,
   #1272). Its registration barrier fixed the members it waited for when

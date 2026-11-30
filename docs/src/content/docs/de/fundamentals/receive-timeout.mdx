@@ -36,8 +36,17 @@ Drei Dinge, die auffallen:
 1. **`setReceiveTimeout(ms)`** armiert den Timer.  Nach `ms` ohne
    User-Nachrichten landet `ReceiveTimeout.instance` in der Mailbox.
 2. **Jede User-Nachricht setzt den Timer zurück.**  Die Uhr beginnt
-   bei jedem `onReceive`-Aufruf von vorne.  Aktivität = der Actor
-   ist lebendig; Stille = der Timer zählt herunter.
+   von vorne, wenn ein Handler endet: Ein Timeout, der fällig wurde,
+   während er lief, wird verworfen; auf einen Handler, der länger
+   als `ms` läuft, folgt also kein `ReceiveTimeout`, und ein
+   langsames `preStart` oder ein langsamer Restart zählt ebenso als
+   Arbeit.  Ein Handler, der wirft, lässt den Timer, wie er war, denn
+   der Actor ist untätig, während sein Supervisor entscheidet.
+   Aktivität = der Actor ist
+   lebendig; Stille = der Timer zählt herunter.  Vor 0.20 lief die
+   Uhr während des Handlers weiter, und ein Actor, der länger als
+   sein Timeout beschäftigt war, bekam beim Fertigwerden gemeldet,
+   er sei untätig gewesen.
 3. **Der Timeout feuert wiederholt** — sobald geliefert, wird der
    Timer neu armiert.  Ein Actor, der den `ReceiveTimeout` nicht
    verarbeitet, bekommt sie weiter alle `ms`.  Verwende
