@@ -136,6 +136,9 @@ export async function bootstrapCluster(
   // from reading `0`, the status of a clean stop.
   let joinPlan: JoinPlan;
   let cluster: Cluster;
+  // The discovery a node without static seeds formed through, kept so the
+  // cluster can look again once it is alone (#1853).
+  let rediscovery: SeedProvider | null = null;
   try {
     const clusterDefaults = readClusterOptionsFromConfig(system.config);
     const address = resolveAddress(resolvedOptions, clusterDefaults);
@@ -161,6 +164,13 @@ export async function bootstrapCluster(
         kubernetesPinnedAddresses: resolvedOptions.kubernetesPinnedAddresses,
       },
     };
+    if (resolvedOptions.seeds === undefined) {
+      rediscovery = buildSeedProvider(discoverySettings, {
+        systemName: resolvedOptions.name,
+        port: address.advertisedPort,
+        log,
+      });
+    }
     joinPlan = resolvedOptions.stableObservation
       ? await observeStableSeeds({
         tuning: resolvedOptions.stableObservation === true ? {} : resolvedOptions.stableObservation,
@@ -197,6 +207,8 @@ export async function bootstrapCluster(
       joinPlan,
     );
     cluster = await Cluster.join(system, joinOptionsFor(resolvedOptions, address, joinPlan));
+    const provider = rediscovery;
+    if (provider !== null) cluster._setRediscovery(() => provider.lookup());
   } catch (err) {
     reportFailedStart(system, err, 'shutting the system down');
     await system._terminateFor(ClusterJoinUnsuccessfulReason.instance);

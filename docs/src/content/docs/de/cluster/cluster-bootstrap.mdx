@@ -418,6 +418,30 @@ eine Phase einstellen, die der Code gewählt hat.  Was ein Deployment aus einer
 Datei heraus sagen muss, ist, ob ein Knoten überhaupt einen Cluster gründen
 darf — und das ist dieser Schlüssel.
 
+## Ein allein gelassener Knoten sucht erneut
+
+Was die Discovery beim Bootstrap gefunden hat, wird zu den Seeds des
+Knotens, und diese Liste ist ein Schnappschuss.  Ein Knoten, der seitdem
+jeden Peer verloren hat — die anderen sind neu gestartet und unter neuen
+Adressen zurückgekommen, wie Pods es tun —, würde nur diese veralteten Seeds
+erneut anwählen.  Deshalb behält ein Knoten, der ohne statische Seeds
+gebootstrappt wurde, seine Discovery: Solange er `up` ist und keinen
+lebenden Peer hat, führt das langsame erneute Anwählen der Seeds (zehn
+Seed-Retry-Intervalle, dreißig Sekunden bei den Defaults) ein frisches
+`lookup()` aus und sondiert jede zurückgegebene Adresse, von der der Knoten
+keinen Eintrag hat.
+
+Was antwortet, ist nicht mehr der Cluster dieses Knotens.  actor-ts führt
+nie zwei Cluster zusammen, also endet die Begegnung wie jede Begegnung
+zweier Inseln: ein ERROR auf beiden Seiten, der die andere nennt, und mit
+`actor-ts.cluster.down-smaller-island = on` downt sich der allein gelassene
+Knoten selbst, sodass sein Orchestrator ihn neu startet und der Neustart dem
+gefundenen Cluster beitritt.  Ohne diesen Schlüssel protokolliert der Knoten
+die Begegnung und bleibt allein; sein Readiness-Check muss das bemerken.
+Eine Adresse, von der er einen Tombstone hält, wird nicht sondiert — warum
+die beiden Hälften eines Downings getrennt bleiben, steht beim
+[Failure Detector](/de/cluster/failure-detector/).
+
 ## Was die Phase verweigert
 
 <Aside type="caution" title="Sie wirft, statt trotzdem zu joinen">

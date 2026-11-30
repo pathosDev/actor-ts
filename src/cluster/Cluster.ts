@@ -518,6 +518,15 @@ export class Cluster {
   private seedTimer: Cancellable | null = null;
   /** Dials the seeds this node has not met, once it is up — see {@link redialUnmetSeeds}. */
   private seedRedialTimer: Cancellable | null = null;
+
+  /**
+   * A fresh discovery round, for a node that formed through discovery — see
+   * {@link _setRediscovery} (#1853).  `null` for a node joined with static
+   * seeds or none.
+   */
+  private rediscovery: (() => Promise<readonly NodeAddress[]>) | null = null;
+  /** A rediscovery lookup is outstanding; the redial tick does not start a second. */
+  private rediscoveryInFlight = false;
   /** Whether the smaller of two same-name clusters downs itself when they meet (#1176). */
   private readonly downSmallerIsland: boolean;
   /** Foreign clusters already reported, by the lowest address of each — one error line per island. */
@@ -2239,12 +2248,7 @@ export class Cluster {
     this.gossipTimer = this.system.scheduler.scheduleAtFixedRateFunction(
       this.gossipIntervalMs, this.gossipIntervalMs, () => this.gossipTick(),
     );
-    if (this.seedAddrs.length > 0) {
-      const redialMs = this.seedRetryIntervalMs * SEED_REDIAL_AFTER_UP_FACTOR;
-      this.seedRedialTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-        redialMs, redialMs, () => this.redialUnmetSeeds(),
-      );
-    }
+    if (this.seedAddrs.length > 0 || this.rediscovery !== null) this.armSeedRedial();
     this.heartbeatTimer = this.system.scheduler.scheduleAtFixedRateFunction(
       this.failureDetector.interval, this.failureDetector.interval, () => this.heartbeatTick(),
     );
@@ -3309,6 +3313,32 @@ export class Cluster {
     this.leaderActionsTick();
   }
 
+  /** The slow re-dial of {@link redialUnmetSeeds}, at ten seed-retry intervals. */
+  private armSeedRedial(): void {
+    if (this.seedRedialTimer !== null) return;
+    const redialMs = this.seedRetryIntervalMs * SEED_REDIAL_AFTER_UP_FACTOR;
+    this.seedRedialTimer = this.system.scheduler.scheduleAtFixedRateFunction(
+      redialMs, redialMs, () => this.redialUnmetSeeds(),
+    );
+  }
+
+  /**
+   * @internal Give a node that formed through discovery a way to look again
+   * (#1853).  `ClusterBootstrap` installs it after the join when no static
+   * seeds were given.
+   *
+   * Discovery ran once, at bootstrap, and what it found became this node's
+   * seeds: a snapshot.  A node that has since lost every peer — the others
+   * restarted under new addresses, as pods do — re-dialled only those stale
+   * seeds and stayed a cluster of one until it was restarted itself.  With
+   * this, the redial tick runs a fresh lookup while the node is alone and
+   * probes what it finds; see {@link rediscoverWhileAlone}.
+   */
+  _setRediscovery(lookup: () => Promise<readonly NodeAddress[]>): void {
+    this.rediscovery = lookup;
+    if (this.started) this.armSeedRedial();
+  }
+
   /**
    * Dial, once more, every seed this node is up without having met (#1176).
    *
@@ -3322,11 +3352,19 @@ export class Cluster {
    */
   private redialUnmetSeeds(): void {
     if (this.members.get(this.selfAddress.toString())?.status !== 'up') return;
-    const unmet = this.seedAddrs.filter((seed) => {
-      const known = this.members.get(seed.toString());
-      return known === undefined;
-    });
-    if (unmet.length === 0) return;
+    // Only a seed this node holds no record of — not a tombstoned one (#1853).
+    // A tombstone means the two sides downed each other, and the far side
+    // holds one of this node in turn, so it refuses the probe as the record of
+    // a removed member rather than reading it as another island; probing would
+    // only put frames on the wire.  The halves stay apart until one side
+    // restarts or the tombstones are pruned — see the downing docs.
+    const unmet = this.seedAddrs.filter((seed) => this.members.get(seed.toString()) === undefined);
+    if (unmet.length > 0) this.sendIslandProbe(unmet);
+    this.rediscoverWhileAlone();
+  }
+
+  /** A gossip frame carrying this island's whole membership, marked as a probe (#1176). */
+  private sendIslandProbe(targets: readonly NodeAddress[]): void {
     const gossip: GossipMessage = {
       kind: 'gossip',
       from: this.selfAddress.toJSON(),
@@ -3334,7 +3372,61 @@ export class Cluster {
       members: Array.from(this.members.values()).map((member) => this.memberDataForGossip(member)),
       islandProbe: true,
     };
-    for (const seed of unmet) this.transport.send(seed, gossip);
+    for (const target of targets) this.transport.send(target, gossip);
+  }
+
+  /**
+   * Look for the cluster again while this node is alone in it (#1853).
+   *
+   * Alone means up with no live peer — every other record down or removed.
+   * The addresses discovery returns that this node holds no record of are
+   * probed like an unmet seed.  What answers is not this node's cluster any
+   * more: actor-ts never merges two (see {@link onForeignCluster}), so the
+   * meeting ends in the island resolution — an ERROR naming the other
+   * cluster, and with `down-smaller-island = on` this one-node island downs
+   * itself, so its orchestrator restarts it into the cluster it found.
+   * Addresses this node holds a tombstone of are skipped, for the reason
+   * {@link redialUnmetSeeds} gives; so are the configured seeds, which that
+   * method has just probed.
+   *
+   * At most one lookup at a time: a slow provider (a Kubernetes API call)
+   * must not stack a second round behind the first.  A failed lookup is a
+   * debug line — the next tick tries again.
+   */
+  private rediscoverWhileAlone(): void {
+    const lookup = this.rediscovery;
+    if (lookup === null || this.rediscoveryInFlight) return;
+    if (this.hasLivePeer()) return;
+    this.rediscoveryInFlight = true;
+    void lookup()
+      .then((found) => this.probeDiscovered(found), (error: unknown) => {
+        this.log.debug(`rediscovery: the lookup failed, trying again on the next redial (${String(error)})`);
+      })
+      .finally(() => { this.rediscoveryInFlight = false; });
+  }
+
+  /** Whether any member other than this node is neither down nor removed. */
+  private hasLivePeer(): boolean {
+    for (const member of this.members.values()) {
+      if (member.address.equals(this.selfAddress)) continue;
+      if (member.status !== 'down' && member.status !== 'removed') return true;
+    }
+    return false;
+  }
+
+  private probeDiscovered(found: readonly NodeAddress[]): void {
+    if (!this.started) return;
+    if (this.members.get(this.selfAddress.toString())?.status !== 'up') return;
+    const targets = found.filter((address) =>
+      !address.equals(this.selfAddress)
+      && this.members.get(address.toString()) === undefined
+      && !this.seedAddrs.some((seed) => seed.equals(address)));
+    if (targets.length === 0) return;
+    this.log.info(
+      `alone in the cluster; discovery found ${targets.length} address(es) this node has no record of — `
+      + 'probing them for the cluster it lost',
+    );
+    this.sendIslandProbe(targets);
   }
 
   /**
