@@ -3,6 +3,13 @@ import { LazyStore, type LazyStoreConfig } from '../LazyStore.js';
 import type { StorageLocality } from '../StorageLocality.js';
 import { MONGO_STORE_COLLECTION_OPTIONS, type MongoDatabaseLike, type MongoResource } from './MongoClient.js';
 
+/**
+ * Handed-over clients an open has failed over, until a store reconnects one —
+ * see `MongoStore.reconnectAfterFailedOpen`.  Weak, so a client the
+ * application drops is not kept alive by having once failed.
+ */
+const clientsWithAFailedOpen = new WeakSet<MongoResource['client']>();
+
 /** Wiring every MongoDB store needs, independent of which contract it implements. */
 export interface MongoStoreConfig extends Omit<LazyStoreConfig<MongoResource>, 'ownsResource' | 'openResource'> {
   /** Create this store's indexes on first use.  Default `true`. */
@@ -67,7 +74,11 @@ export abstract class MongoStore extends LazyStore<MongoResource> {
       openResource: () => config.openClient(),
     });
     this.autoCreateIndexes = config.autoCreateIndexes ?? DEFAULT_MONGO_AUTO_CREATE_INDEXES;
+    this.ownsClient = config.ownsClient;
   }
+
+  /** See {@link MongoStoreConfig.ownsClient}. */
+  private readonly ownsClient: boolean;
 
   /** Create this store's indexes.  `createIndex` is idempotent, so re-running is free. */
   protected abstract createIndexes(database: MongoDatabaseLike): Promise<void>;
@@ -89,19 +100,48 @@ export abstract class MongoStore extends LazyStore<MongoResource> {
    * after a failed attempt.
    */
   protected async prepare(resource: MongoResource): Promise<void> {
-    await this.ping(resource.database);
+    await this.reconnectAfterFailedOpen(resource);
+    await this.ping(resource.database, resource);
     if (!this.autoCreateIndexes) return;
     await this.createIndexes(resource.database);
   }
 
   /** See {@link MongoStore.prepare}.  A database handle without `command` — a stand-in, never the driver's — is not pinged. */
-  private async ping(database: MongoDatabaseLike): Promise<void> {
+  private async ping(database: MongoDatabaseLike, resource: MongoResource): Promise<void> {
     if (database.command === undefined) return;
     try {
       await database.command({ ping: 1 });
     } catch (e) {
+      if (!this.ownsClient) clientsWithAFailedOpen.add(resource.client);
       this.fail('open', e);
     }
+  }
+
+  /**
+   * Give a handed-over client a new topology after an open over it failed
+   * (#1755).  The ping makes the driver connect a client handed over
+   * unconnected; when that implicit connect fails, the driver keeps the
+   * closed topology on the client, and every later command fails at once with
+   * "Topology is closed" without reaching the server — so a deployment that
+   * was down at the first open stayed unreachable for the life of the
+   * process, for this store and every sibling sharing the client.  Only an
+   * explicit `connect()` builds a new topology.
+   *
+   * Only after a failed open, and only for a client this store does not own:
+   * a client this store built is rebuilt on every open anyway, and a client
+   * whose opens succeed is the caller's to manage — one the application
+   * closed on purpose is not reopened here.  The mark is per client, not per
+   * store, because `registerMongoPlugins` shares one client across three
+   * stores and the next open after the failure may well be a sibling's.
+   */
+  private async reconnectAfterFailedOpen(resource: MongoResource): Promise<void> {
+    if (this.ownsClient || !clientsWithAFailedOpen.has(resource.client)) return;
+    try {
+      await resource.client.connect();
+    } catch (e) {
+      this.fail('open', e);
+    }
+    clientsWithAFailedOpen.delete(resource.client);
   }
 
   protected async release(resource: MongoResource): Promise<void> {

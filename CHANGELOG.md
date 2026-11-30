@@ -187,6 +187,18 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   retry is answered 500 with a body saying the response was a stream and
   cannot be replayed. The handler does not run again, since its side
   effects already happened.
+- **A MongoDB store over a handed-over client recovers from a failed first
+  open** (#1755). The open's `{ ping: 1 }` makes the driver connect a client
+  handed over unconnected. When that implicit connect failed, the driver kept
+  the closed topology on the client, and every later open failed at once
+  with "Topology is closed" without reaching the server, for this store and
+  every sibling sharing the client. A deployment that was down at the first
+  open therefore stayed unreachable for the life of the process, against
+  `LazyStore`'s promise that a failed open is not remembered. A handed-over
+  client an open failed over is now marked, and the next open over it, by
+  whichever store, calls `client.connect()` before its ping, which builds a
+  new topology. A client whose opens succeed is still never connected by a
+  store.
 
 ### Security
 
