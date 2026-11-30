@@ -18,7 +18,7 @@
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.10",
     "@astrojs/mdx": "^8.1.6",
-    "@astrojs/starlight": "^0.43.1",
+    "@astrojs/starlight": "^0.43.2",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "astro": "^7.4.13",
@@ -29,7 +29,7 @@
     "typedoc-plugin-markdown": "^4.14.1"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "playwright": "^1.65.1",
     "rehype-mermaid": "^3.0.0"
   }
