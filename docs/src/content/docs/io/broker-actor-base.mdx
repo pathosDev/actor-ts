@@ -187,7 +187,9 @@ On overflow the base always evicts the **oldest** buffered
 envelope (FIFO) and publishes a `BrokerBufferOverflow` event on
 the event stream — it is never thrown.  With `outboundBuffer: 0`
 buffering is disabled: the message is dropped and a
-`BrokerNotConnected` event is published.
+`BrokerNotConnected` event is published.  When the actor stops with
+messages still buffered, each goes to dead letters rather than
+vanishing with the actor.
 
 ### Subscriber tracking
 
@@ -396,7 +398,9 @@ below.
 Each attempt fires `BrokerReconnectAttempt` on the event stream (its
 `delayMs` is the jittered value actually scheduled); after `maxAttempts`
 exhausted (if finite), `BrokerReconnectFailed` fires and the actor stays
-disconnected.
+disconnected.  Giving up — this way or with `reconnect: false` — also
+closes the failed attempt's driver connection, so the client underneath
+stops retrying on its own.
 
 For a deterministic test, inject the randomness source — `random: () =>
 0.5` pins every delay to its un-jittered value:

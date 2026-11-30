@@ -23,7 +23,7 @@ import { ConfigError, type Config } from '../../../../../src/config/Config.js';
 import type { RetiredLeaves } from '../../../../../src/config/RetiredKeys.js';
 import type { ActorRef } from '../../../../../src/ActorRef.js';
 import { Actor } from '../../../../../src/Actor.js';
-import { Terminated } from '../../../../../src/SystemMessages.js';
+import { DeadLetter, Terminated } from '../../../../../src/SystemMessages.js';
 import { LogLevel, type Logger } from '../../../../../src/Logger.js';
 import { Scheduler, type Cancellable } from '../../../../../src/Scheduler.js';
 import { ManualScheduler } from '../../../../../src/testkit/ManualScheduler.js';
@@ -2246,6 +2246,67 @@ describe('BrokerActor — the published cause carries no credential (#1388)', ()
     expect(seen[0]!.cause.message).toContain('amqp://***@rabbit:5672');
     expect(seen[0]!.cause.message).not.toContain('hunter2');
     expect(seen[0]!.endpoint).not.toContain('hunter2');
+    await sys.terminate();
+  });
+});
+
+describe('a broker actor that gives up or stops leaves nothing behind (#988, #989)', () => {
+  test('#988 reconnect: false — the failed attempt\'s transport is torn down when the actor gives up', async () => {
+    const sys = makeSystem('988-no-reconnect');
+    const { brokerReady } = spawnFake(sys, { endpoint: 'host:1', reconnect: false });
+    const broker = await brokerReady;
+    broker.failNextConnects = 1;
+    await awaitFirstConnect(broker);
+    // The driver handle the failed attempt opened is closed, not left running
+    // its own retry loop for the rest of the actor's life.
+    await awaitCondition(() => broker.disconnects >= 1, { timeoutMs: 2_000, label: 'the transport was closed on giving up' });
+    expect(broker.disconnects).toBe(1);
+    await sys.terminate();
+  });
+
+  test('#988 budget spent — the last attempt\'s transport is torn down with BrokerReconnectFailed', async () => {
+    const sys = makeSystem('988-budget', { 'actor-ts': { io: { broker: { fake: {
+      endpoint: 'host:1',
+      reconnect: { 'initial-delay': 5, 'max-delay': 5, 'random-factor': 0, 'max-attempts': 1 },
+    } } } } });
+    const failures: BrokerReconnectFailed[] = [];
+    sys.eventStream.subscribe(
+      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
+        override onReceive(event: unknown): void { failures.push(event as BrokerReconnectFailed); }
+      })()),
+      BrokerReconnectFailed,
+    );
+    const { brokerReady } = spawnFake(sys, {}, (broker) => { broker.failNextConnects = 1_000; });
+    const broker = await brokerReady;
+    await awaitCondition(() => failures.length >= 1, { timeoutMs: 4_000, label: 'BrokerReconnectFailed' });
+    // Two attempts, each torn down: the first by the second's own cleanup, the
+    // last one by giving up.
+    await awaitCondition(() => broker.disconnects >= 2, { timeoutMs: 2_000, label: 'the last attempt was torn down' });
+    expect(broker.disconnects).toBe(2);
+    await sys.terminate();
+  });
+
+  test('#989 a graceful stop dead-letters what the outbound buffer still holds', async () => {
+    const sys = makeSystem('989-stop-buffer');
+    const letters: DeadLetter[] = [];
+    sys.eventStream.subscribe(
+      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
+        override onReceive(event: unknown): void { letters.push(event as DeadLetter); }
+      })()),
+      DeadLetter,
+    );
+    const { ref, brokerReady } = spawnFake(sys, { endpoint: 'host:1', reconnect: false });
+    const broker = await brokerReady;
+    broker.failNextConnects = 1;
+    await awaitFirstConnect(broker);
+    expect(broker.publicEnqueue('first')).toBe(true);
+    expect(broker.publicEnqueue('second')).toBe(true);
+    expect(broker.publicBufferSize()).toBe(2);
+
+    sys.stop(ref);
+    await awaitStopped(broker);
+    await awaitCondition(() => letters.length >= 2, { timeoutMs: 2_000, label: 'the buffered messages were dead-lettered' });
+    expect(letters.map((letter) => letter.message)).toEqual(['first', 'second']);
     await sys.terminate();
   });
 });

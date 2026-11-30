@@ -194,7 +194,9 @@ Bei Überlauf verwirft die Basisklasse immer das **älteste**
 gepufferte Envelope (FIFO) und publisht ein `BrokerBufferOverflow`-
 Event auf dem Event-Stream — es wird nie geworfen.  Mit
 `outboundBuffer: 0` ist das Puffern deaktiviert: die Nachricht wird
-verworfen und ein `BrokerNotConnected`-Event publisht.
+verworfen und ein `BrokerNotConnected`-Event publisht.  Stoppt der
+Actor, während noch Nachrichten gepuffert sind, geht jede davon an die
+Dead Letters, statt mit dem Actor zu verschwinden.
 
 ### Subscriber-Tracking
 
@@ -412,7 +414,10 @@ einseitig — ein Breaker wird nie zu früh erneut versucht.  Siehe
 Jeder Versuch löst `BrokerReconnectAttempt` auf dem Event-Stream
 aus (dessen `delayMs` ist der tatsächlich eingeplante, gejitterte Wert);
 nachdem `maxAttempts` erschöpft sind (sofern endlich), löst
-`BrokerReconnectFailed` aus und der Actor bleibt getrennt.
+`BrokerReconnectFailed` aus und der Actor bleibt getrennt.  Das Aufgeben —
+auf diesem Weg oder mit `reconnect: false` — schließt auch die
+Treiber-Verbindung des gescheiterten Versuchs, sodass der Client darunter
+nicht auf eigene Faust weiterversucht.
 
 Für einen deterministischen Test lässt sich die Zufallsquelle injizieren —
 `random: () => 0.5` fixiert jede Verzögerung auf ihren ungejitterten Wert:
