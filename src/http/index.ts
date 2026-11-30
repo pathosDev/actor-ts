@@ -139,6 +139,18 @@ export type { EntityOptionsType } from './EntityOptions.js';
 // media type that is not also a cluster-wire codec, hence its home here.
 export { FormUrlEncodedSerializer } from './FormUrlEncodedSerializer.js';
 export type { FormFields } from './FormUrlEncodedSerializer.js';
+export { decodeMultipartForm, isMultipartRequest, multipartParts, sanitizeFileName, UploadedFile } from './Multipart.js';
+export type { FieldPart, FilePart, MultipartForm, MultipartPart, MultipartValue } from './Multipart.js';
+export {
+  DEFAULT_MULTIPART_MAX_FIELD_BYTES,
+  DEFAULT_MULTIPART_MAX_FILE_BYTES,
+  DEFAULT_MULTIPART_MAX_PART_HEADER_BYTES,
+  DEFAULT_MULTIPART_MAX_PARTS,
+  MultipartOptions,
+  MultipartOptionsBuilder,
+  MultipartOptionsValidator,
+} from './MultipartOptions.js';
+export type { MultipartOptionsType } from './MultipartOptions.js';
 
 // MIME-type registry — extension → content-type for static-file responses.
 export { contentTypeFor, DEFAULT_MIME_TYPES } from './MimeTypes.js';

@@ -276,3 +276,11 @@ export const STREAMED_BODY_LINGER_POLL_MS = 25;
  * keeps that response small whatever the body held.
  */
 export const MAX_VALIDATION_ISSUES = 50;
+
+/**
+ * Longest line a multipart parser accepts between a boundary and its line
+ * break before the body counts as malformed.  RFC 2046 allows only transport
+ * padding there — spaces and tabs — so a real client sends none; the bound
+ * keeps a body that never breaks that line from being buffered whole.
+ */
+export const MULTIPART_MAX_DELIMITER_LINE_BYTES = 256;

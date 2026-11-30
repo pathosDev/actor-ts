@@ -156,6 +156,76 @@ Typen.  Ein wiederholtes Feld weitet sich zu einem Array, genau wie
 Verschachtelung ist in diesem Format nicht ausdrückbar; nimm JSON,
 wenn du sie brauchst.
 
+### Multipart-Formulare und Datei-Uploads
+
+Ein `multipart/form-data`-Body — ein HTML-Formular mit Datei-Input, ein
+per `fetch` gesendetes `FormData` — wird ebenfalls dekodiert.  Auf einer
+gewöhnlichen Route liest `entity()` ihn in einen Record aus **Feldern und
+Dateien**: Ein Textfeld ist ein String, eine Datei ein `UploadedFile`, ein
+wiederholter Name ein Array, wie bei form-urlencoded-Bodies:
+
+```ts
+import { entity, post, UploadedFile } from 'actor-ts/http';
+
+post(async (req) => {
+  const form = entity<{ title: string; avatar: UploadedFile }>(req);
+  // form.title  → 'Holiday'
+  // form.avatar → UploadedFile { filename: 'beach.jpg', contentType: 'image/jpeg', bytes, size }
+});
+```
+
+Der ganze Body liegt dort schon im Speicher, unter dem Body-Limit des
+Servers (standardmäßig 1 MiB), das passt also für Formulare und kleine
+Dateien.  Für Uploads legst du die Route auf
+[`streamedBody()`](/de/http/streamed-bodies/) und liest die Teile mit
+`multipartParts`: Jeder kommt, wenn der Handler danach fragt, eine Datei
+als Stream, der direkt aus dem Request gezogen wird — eine Datei beliebiger
+Größe bewegt sich in konstantem Speicher:
+
+```ts
+import { multipartParts, post, streamedBody } from 'actor-ts/http';
+
+post(streamedBody(async (req) => {
+  for await (const part of multipartParts(req)) {
+    if (part.kind === 'field') console.log(part.name, part.value);
+    else await saveToDisk(part.filename, part.body);   // a ReadableStream<Uint8Array>
+  }
+  return complete(Status.Created);
+}));
+```
+
+Der Stream einer Datei muss gelesen oder abgebrochen sein, bevor nach dem
+nächsten Teil gefragt wird — die Teile teilen sich einen Request-Stream,
+weiterzugehen überspringt also den Rest der Datei, und ein späteres Lesen
+schlägt fehl.  Ein Abbruch der Schleife bricht den Request ab.
+
+**Limits** begrenzen jeden Weg, auf dem ein solcher Body wachsen kann, jedes
+mit **413** beantwortet: die Anzahl der Teile (100), die Größe eines
+Textfelds (64 KiB), die Größe einer Datei (64 MiB) und den Header-Block
+eines Teils (8 KiB).  Die Gesamtgröße ist das eigene Limit der Route.  Ein
+fehlerhafter Body — keine Boundary, keine schließende Boundary, ein Teil
+ohne Namen — ist ein **400**.  Die Limits änderst du mit
+`MultipartOptions`:
+
+```ts
+const multipartOptions = MultipartOptions.create()
+  .withMaxParts(20)
+  .withMaxFileBytes(256 * 1024 * 1024);
+const entityOptions = EntityOptions.create().withMultipart(multipartOptions);
+
+entity(req, entityOptions);               // buffered
+multipartParts(req, multipartOptions);    // streamed
+```
+
+**Dateinamen werden bereinigt.**  `filename` ist, was der Client gesendet
+hat, ohne Verzeichnisanteil (`../../etc/passwd` → `passwd`,
+`C:\fakepath\photo.jpg` → `photo.jpg`), ohne Steuerzeichen, und `.` /
+`..` werden als Namen abgelehnt — er ist also als Name sicher, kann aber
+leer sein, und zwei Uploads können denselben haben.  Ein UTF-8-`filename*`
+wird dekodiert.  Ein Schema validiert ein dekodiertes Formular wie jeden
+anderen Wert:
+`await entity(req, z.object({ title: z.string(), avatar: z.instanceof(UploadedFile) }))`.
+
 ### Mit einem Schema validieren
 
 Ohne Schema ist `entity<NewOrder>(req)` ein **Cast**: Es prüft nicht, ob

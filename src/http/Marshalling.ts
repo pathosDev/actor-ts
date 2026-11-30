@@ -6,6 +6,7 @@ import {
 import type { JsonTreeTagOptions } from '../serialization/JsonTree.js';
 import { EntityOptionsValidator, type EntityOptions, type EntityOptionsType } from './EntityOptions.js';
 import { FormUrlEncodedSerializer } from './FormUrlEncodedSerializer.js';
+import { decodeMultipartForm, isMultipartRequest } from './Multipart.js';
 import { isStandardSchema, validateAgainstSchema, type InferSchemaOutput, type StandardSchemaV1 } from './StandardSchema.js';
 import { HttpError, type HttpRequest, Status } from './Types.js';
 
@@ -35,11 +36,20 @@ const MEDIA_TYPE_TO_SERIALIZER: ReadonlyMap<string, SerializerFactory> = new Map
 ]);
 
 /**
- * The media types `entity()` will decode, in the order they are advertised on
- * a 415.  Derived from the table above so the two can never disagree — a list
+ * The media types a serializer decodes, in the order they are advertised on a
+ * 415.  Derived from the table above so the two can never disagree — a list
  * written out by hand is one edit away from promising a type nothing decodes.
  */
 const ACCEPTED_REQUEST_MEDIA_TYPES: readonly string[] = [...MEDIA_TYPE_TO_SERIALIZER.keys()];
+
+/**
+ * What `entity()` advertises on its 415: the serializers' types plus
+ * `multipart/form-data`, which it decodes itself ahead of the table (#807) —
+ * a form is fields and files, not one serializer's value.  Kept apart from
+ * {@link ACCEPTED_REQUEST_MEDIA_TYPES} because `pickRequestSerializer`,
+ * called on its own, decodes no multipart body and must not promise one.
+ */
+const ENTITY_MEDIA_TYPES: readonly string[] = [...ACCEPTED_REQUEST_MEDIA_TYPES, 'multipart/form-data'];
 
 /**
  * Reduce a `Content-Type` header to its bare media type: `application/json;
@@ -97,6 +107,11 @@ export function pickRequestSerializer(
   request: HttpRequest,
   tagOptions: JsonTreeTagOptions = PLAIN_JSON,
 ): Serializer {
+  return serializerOrRefusal(request, tagOptions, ACCEPTED_REQUEST_MEDIA_TYPES);
+}
+
+/** The serializer for `request`, or a 415 advertising `accepted`. */
+function serializerOrRefusal(request: HttpRequest, tagOptions: JsonTreeTagOptions, accepted: readonly string[]): Serializer {
   const mediaType = requestMediaType(request);
   if (mediaType === '') return new JsonSerializer({}, tagOptions);
   const factory = serializerFactoryFor(mediaType);
@@ -104,8 +119,8 @@ export function pickRequestSerializer(
   throw new HttpError(
     Status.UnsupportedMediaType,
     `Unsupported Content-Type: ${mediaType}`,
-    { accepted: ACCEPTED_REQUEST_MEDIA_TYPES },
-    { accept: ACCEPTED_REQUEST_MEDIA_TYPES.join(', ') },
+    { accepted },
+    { accept: accepted.join(', ') },
   );
 }
 
@@ -145,7 +160,7 @@ export function pickResponseSerializer(request: HttpRequest): {
  * The body check runs first, so an empty body is a 400 whatever type it
  * claims: "you sent nothing" is the more actionable of the two answers.
  *
- * `pickRequestSerializer` is called OUTSIDE the try on purpose — inside it,
+ * The serializer is picked OUTSIDE the try on purpose — inside it,
  * the catch below would relabel its 415 as a 400 and put the framework right
  * back where #669 found it.
  *
@@ -183,7 +198,8 @@ function decodeEntity(request: HttpRequest, options: EntityOptions): unknown {
   if (!request.body || request.body.byteLength === 0) {
     throw new HttpError(Status.BadRequest, 'Missing request body');
   }
-  const serializer = pickRequestSerializer(request, { tags: settings.tags ?? [] });
+  if (isMultipartRequest(request)) return decodeMultipartForm(request, settings.multipart);
+  const serializer = serializerOrRefusal(request, { tags: settings.tags ?? [] }, ENTITY_MEDIA_TYPES);
   try {
     return serializer.fromBinary(request.body, '');
   } catch (e) {

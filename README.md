@@ -109,7 +109,10 @@ A short tour of what's in the box:
   **Streamed request bodies**: `put(streamedBody(handler))` runs the handler
   before any body byte is read and hands it the body as a pull-driven stream
   with a per-route byte limit, so an upload route can authenticate first and
-  pipe gigabytes on in constant memory.  Typed
+  pipe gigabytes on in constant memory.  **Multipart forms and uploads**:
+  `entity()` decodes `multipart/form-data` into fields and files, and
+  `multipartParts(request)` reads a streamed form part by part with files as
+  streams — per-part caps, sanitized file names, on all three backends.  Typed
   **WebSocket** routes: `websocket(path, actorRef)` binds a
   `WebsocketServerActor` (typed messages, `reply` / `broadcast`,
   connect/disconnect hooks, a server heartbeat that reaps half-open
