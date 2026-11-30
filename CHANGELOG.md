@@ -246,6 +246,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   Dispatches still run concurrently, so a broker that confirms each message
   is not held to one per round trip. Delivery after a failure is at least
   once: a message whose confirmation was outstanding may be sent twice.
+- **A rebuilt typed `supervise` wrapper keeps its restart budget** (#1241).
+  `Behaviors.supervise(child).onFailure(strategy)` builds a new node on every
+  call, and a scope was keyed on that node. A behavior that returns a fresh
+  wrapper for each state got a full restart allowance per message, so an
+  alternation of work and crashes never escalated, and it pushed one scope
+  per message onto a stack nothing pops (51 after 50 messages). A rebuilt
+  wrapper that carries the same strategy object as a scope already on the
+  stack is now that scope and keeps its tally, and the stack stays as deep as
+  the nesting. Define the strategy once: one built inline on every call is a
+  new object each time and keeps the old behavior. Keying on the strategy's
+  settings was rejected, because a wrapper a handler returns with default
+  settings would then merge into the active scope instead of nesting inside
+  it (#928). Two wrappers nested in one behavior stay two scopes.
 
 ### Security
 

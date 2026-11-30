@@ -68,7 +68,11 @@ type ResolvedBehavior<T> = ConcreteBehavior<T> | SameBehavior;
  * on (#638, #928).
  */
 type SupervisionScope<T> = {
-  readonly node: SuperviseBehavior<T>;
+  /**
+   * The wrapper that installed this scope — replaced, budget kept, when a
+   * rebuilt wrapper with the same strategy object takes the scope over (#1241).
+   */
+  node: SuperviseBehavior<T>;
   /**
    * Restart allowance for this scope's strategy.
    *
@@ -116,6 +120,13 @@ export class TypedActor<T> extends Actor<T> {
    * below the scope that decided it.
    */
   private readonly supervisionScopes: SupervisionScope<T>[] = [];
+  /**
+   * Scopes entered during the resolve in progress, so two wrappers nested in
+   * one behavior never take over the same scope (#1241).  Cleared when an
+   * outermost resolve starts; {@link resolveNesting} tells which one is.
+   */
+  private readonly scopesEnteredThisResolve = new Set<SupervisionScope<T>>();
+  private resolveNesting = 0;
   /**
    * Every `withStash` buffer the actor has resolved, with how many supervision
    * scopes were open when it was created — which tells a restart whether the
@@ -447,7 +458,10 @@ export class TypedActor<T> extends Actor<T> {
     // outside it belongs to a behavior the restart leaves running, and keeps
     // what it holds (#1244).
     this.deadLetterStashBuffersInside(index);
-    const resolved = this.resolve(scope.node.child, outerLayers);
+    // The restarting scope counts as entered: its child is nested inside it,
+    // and a wrapper there carrying the same strategy object is a scope of its
+    // own, not this one again.
+    const resolved = this.resolveInside(scope, scope.node.child, outerLayers);
     const restarted: ConcreteBehavior<T> = resolved.kind === 'same' ? { kind: 'empty' } : resolved;
     // Interceptors installed *outside* the supervise wrapper are not part
     // of what restarts — they keep observing the fresh behavior.  The ones
@@ -466,6 +480,28 @@ export class TypedActor<T> extends Actor<T> {
    * `superviseInterceptorDepth`.
    */
   private resolve(b: Behavior<T>, interceptorDepth = 0): ResolvedBehavior<T> {
+    if (this.resolveNesting === 0) this.scopesEnteredThisResolve.clear();
+    this.resolveNesting++;
+    try {
+      return this.resolveWalk(b, interceptorDepth);
+    } finally {
+      this.resolveNesting--;
+    }
+  }
+
+  /** A restart's re-resolve of `scope`'s child — see {@link onRestart}. */
+  private resolveInside(scope: SupervisionScope<T>, b: Behavior<T>, interceptorDepth: number): ResolvedBehavior<T> {
+    this.scopesEnteredThisResolve.clear();
+    this.scopesEnteredThisResolve.add(scope);
+    this.resolveNesting++;
+    try {
+      return this.resolveWalk(b, interceptorDepth);
+    } finally {
+      this.resolveNesting--;
+    }
+  }
+
+  private resolveWalk(b: Behavior<T>, interceptorDepth: number): ResolvedBehavior<T> {
     // Resolve chained deferred wrappers (setup inside withTimers inside supervise…).
     // Each wrapper contributes its side-effect (capturing timers, installing
     // supervise, …) exactly once; leaf behaviors end the loop.  We thread the
@@ -530,13 +566,12 @@ export class TypedActor<T> extends Actor<T> {
    * Record that the resolve walk passed through `node`, so a failure reaching
    * {@link handleSupervise} can find its strategy.
    *
-   * Keyed on the node's identity, not on the strategy: a *different* `supervise`
-   * node is a different supervision scope and starts with a full allowance,
-   * while the same node arriving again keeps the tally it has built up.  That
-   * distinction is what makes the budget bite at all — a restart re-resolves
-   * `supervise.child`, never the wrapper, so the node reaching here twice means
-   * user code really did install a scope again rather than the supervisor merely
-   * doing its job.
+   * Keyed first on the node's identity, then on its strategy *object*: the same
+   * node arriving again keeps the tally it has built up, and so does a rebuilt
+   * node carrying the strategy object of a scope already on the stack, unless
+   * that scope was already entered in this resolve (two wrappers nested in one
+   * behavior stay two scopes).  Anything else is a different scope and starts
+   * with a full allowance.  The strategy-object half is #1241 — see the body.
    *
    * A node not yet on the stack goes on *top*, because a wrapper reached by the
    * walk is nested inside everything the walk passed on the way — including a
@@ -544,12 +579,30 @@ export class TypedActor<T> extends Actor<T> {
    * to destroy outright.
    */
   private enterSupervisionScope(node: SuperviseBehavior<T>, interceptorDepth: number): void {
-    const active = this.supervisionScopes.find((scope) => scope.node === node);
+    const active = this.supervisionScopes.find((scope) => scope.node === node)
+      ?? this.supervisionScopes.find((scope) => scope.node.strategy === node.strategy
+        && !this.scopesEnteredThisResolve.has(scope));
     if (active !== undefined) {
+      // A rebuilt wrapper carrying the strategy object of a scope already on
+      // the stack is that scope again (#1241): it takes the scope over and
+      // keeps its tally.  `Behaviors.supervise(child).onFailure(strategy)`
+      // builds a new node on every call, so a behavior that returns a fresh
+      // wrapper per state used to get a full allowance per message — a
+      // work/crash alternation never exhausted anything — and a new scope per
+      // message on a stack nothing pops.  Keyed on the strategy *object*, not
+      // its settings: a wrapper a running behavior returns with a strategy of
+      // its own still nests inside the active scope, as #928 pins, and that
+      // nesting is indistinguishable from a rebuild by settings alone (both
+      // are usually the default).  A strategy built inline per call is a new
+      // object every time and keeps the old behavior; define it once.
+      active.node = node;
       active.interceptorDepth = interceptorDepth;
+      this.scopesEnteredThisResolve.add(active);
       return;
     }
-    this.supervisionScopes.push({ node, budget: new RestartBudget(node.strategy), interceptorDepth });
+    const scope: SupervisionScope<T> = { node, budget: new RestartBudget(node.strategy), interceptorDepth };
+    this.supervisionScopes.push(scope);
+    this.scopesEnteredThisResolve.add(scope);
   }
 
   private maybeHandleTerminalSentinel(): void {
