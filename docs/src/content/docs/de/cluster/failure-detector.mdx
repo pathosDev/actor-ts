@@ -189,6 +189,17 @@ stattdessen, und ein abgestürzter Node bleibt Mitglied, bis ein
 Operator oder eine Strategie ihn entfernt oder er auf derselben
 Adresse neu startet.
 
+Die beiden Hälften einer solchen Partition suchen einander auch nicht,
+wenn sie heilt.  Jede hält einen Tombstone der anderen, und das langsame
+erneute Anwählen der Seeds sondiert nur einen Seed, von dem es keinen
+Eintrag hat — eine Sonde an einen Seed mit Tombstone würde die Gegenseite
+abweisen, die ihrerseits einen Tombstone des Absenders hält
+([Issue #1853](https://github.com/pathosDev/actor-ts/issues/1853)).  Die
+Hälften bleiben getrennt, bis eine Seite neu startet, deren neuer Lauf
+sofort wieder aufgenommen wird, oder bis die Tombstones bereinigt sind.
+Eine Downing-Strategie verhindert es; die kleinere Hälfte neu zu starten
+beendet es.
+
 `auto-down` legt für das Mitglied einen Tombstone an, wie das
 Entfernen durch eine Strategie, also kann ein Peer, dessen Sicht es
 noch führt, es nicht wieder einführen: Sein Eintrag ist derselbe Lauf

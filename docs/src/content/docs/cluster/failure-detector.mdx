@@ -175,6 +175,16 @@ for production, configure `lease-majority` or another
 instead, and a crashed node stays a member until an operator or a
 strategy removes it, or it restarts on the same address.
 
+Nor do the two halves of such a partition look for each other once it
+heals.  Each holds a tombstone of the other, and the slow seed re-dial
+only probes a seed it holds no record of — a probe to a tombstoned one
+would be refused by the far side, which holds a tombstone of the
+sender in turn ([issue #1853](https://github.com/pathosDev/actor-ts/issues/1853)).
+The halves stay apart until one side restarts, whose new run is
+readmitted at once, or until the tombstones are pruned.  A downing
+strategy keeps it from happening; restarting the smaller half is how
+to end it.
+
 `auto-down` tombstones the member, as a strategy's removal does, so
 a peer whose view still carries it cannot re-introduce it: its
 record is the same run at a lower version, and the tombstone

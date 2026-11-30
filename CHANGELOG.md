@@ -287,6 +287,20 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   settings was rejected, because a wrapper a handler returns with default
   settings would then merge into the active scope instead of nesting inside
   it (#928). Two wrappers nested in one behavior stay two scopes.
+- **A node formed through discovery looks for its cluster again once it is
+  alone** (#1853). Discovery ran once, at bootstrap, and what it found
+  became the node's seeds, a snapshot. A node that later lost every peer
+  (the others restarted under new addresses, as pods do) only re-dialled
+  those stale seeds and stayed a cluster of one until it was restarted.
+  While such a node is `up` with no live peer, the slow seed re-dial now
+  runs a fresh `lookup()` and probes every address it returns that the node
+  holds no record of. actor-ts never merges two clusters, so the meeting
+  ends in the island resolution of #1176: an ERROR on both sides, and with
+  `down-smaller-island = on` the lone node downs itself into a restart that
+  joins the cluster it found. A tombstoned seed is still not re-dialled. A
+  probe to it would be refused, since the far side holds a tombstone of the
+  sender, so the two halves of an auto-down partition stay apart until one
+  side restarts. The failure-detector page (EN + DE) now says so.
 - **A node that left the cluster no longer serves its last shard map**
   (#1251). `ClusterSharding` cached each type's map from `ShardMapChanged`
   and never dropped it. So a node that had left, been downed or been removed

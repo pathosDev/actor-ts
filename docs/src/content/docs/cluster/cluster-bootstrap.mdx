@@ -397,6 +397,28 @@ configuration because they tune a phase the code has chosen.  What a
 deployment does need to say from a file is whether a node may found a
 cluster at all — which is this key.
 
+## A node left alone looks again
+
+What discovery found at bootstrap becomes the node's seeds, and that list
+is a snapshot.  A node that has since lost every peer — the others
+restarted, and came back under new addresses, as pods do — would only
+re-dial those stale seeds.  So a node bootstrapped without static seeds
+keeps its discovery: while it is `up` with no live peer, the slow seed
+re-dial (ten seed-retry intervals, thirty seconds at the defaults) runs
+a fresh `lookup()` and probes every address it returns that the node
+holds no record of.
+
+What answers is not this node's cluster any more.  actor-ts never merges
+two clusters, so the meeting ends as any meeting of two islands does: an
+ERROR on both sides naming the other, and with
+`actor-ts.cluster.down-smaller-island = on` the lone node downs itself,
+so its orchestrator restarts it and the restart joins the cluster it
+found.  Without that key the node logs the meeting and stays alone; its
+readiness check is what has to notice.  An address it holds a tombstone
+of is not probed — see
+[the failure detector](/cluster/failure-detector/) for why the two halves
+of a downing stay apart.
+
 ## What it refuses to do
 
 <Aside type="caution" title="It throws rather than joining anyway">
