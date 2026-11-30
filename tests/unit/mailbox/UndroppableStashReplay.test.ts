@@ -243,7 +243,7 @@ describe('the undroppable marker across the two stash replays — #729, #1319', 
     await system.terminate();
   });
 
-  test('the typed stash replay rebuilds the envelope and loses the marker — #1319', async () => {
+  test('the typed stash replay rebuilds the envelope and gives the marker back — #1319', async () => {
     probe = newProbe();
     const system = newSystem('1319-typed-stash-replay');
     const mailbox = new ReplayRecordingMailbox<WatcherMessage>();
@@ -255,18 +255,15 @@ describe('the undroppable marker across the two stash replays — #729, #1319', 
 
     await stashAndReplayADeath(system, watcher);
 
-    // The gap, executed.  `StashBuffer` holds bare messages, so
-    // `prependUserMessages` rebuilds the envelope from scratch: same message,
-    // no sender, and none of the envelope-level state — `undroppable` among it.
-    //
-    // Asserting the defect rather than the fix is deliberate, and it is a pin
-    // in both directions.  Closing #1319 turns this red, which is where the
-    // qualification in the JSDoc and on both mailboxes pages has to come out.
+    // `StashBuffer` holds bare messages, so `prependUserMessages` rebuilds the
+    // envelope from scratch: same message, no sender.  The marker is the one
+    // piece of envelope state it restores — the buffer recorded at stash time
+    // that the envelope being handled carried it (#1319).
     expect(mailbox.replayedEnvelopes.length).toBe(1);
     const replayed = mailbox.replayedEnvelopes[0]!;
     expect(replayed.message).toBeInstanceOf(Terminated);
     expect(replayed.sender).toBeNull();
-    expect(replayed.undroppable).toBeUndefined();
+    expect(replayed.undroppable).toBe(true);
 
     await system.terminate();
   });

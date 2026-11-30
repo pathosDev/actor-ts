@@ -954,6 +954,13 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * {@link unstashAll}: a replayed message is not re-stamped, so an explain
    * plan reports its mailbox wait as unknown rather than as a fresh arrival.
    *
+   * `undroppable[i]` re-stamps the i-th envelope with the marker the exempt
+   * door gave the one it was stashed from (#1319).  The typed buffer keeps
+   * bare messages, so without it a lifecycle notification parked through
+   * `Behaviors.withStash` came back droppable — at the head of the queue,
+   * the first entry a `drop-head` overflow evicts.  See
+   * {@link _handlingUndroppable} for how the buffer learns it.
+   *
    * A bounded mailbox may refuse the batch (#772), and this path answers that
    * differently from {@link unstashAll} because it owns nothing: the typed
    * `StashBuffer` has already emptied itself by the time it calls here, and
@@ -962,14 +969,33 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * does for a terminated cell — the caller still learns from the throw, and
    * the messages are visible instead of gone.
    */
-  prependUserMessages(messages: ReadonlyArray<TMessage>): void {
+  /**
+   * @internal Whether the envelope being handled right now carries the
+   * undroppable marker — for the typed `StashBuffer`, which parks bare
+   * messages and has to remember the marker itself (#1319).
+   *
+   * Asked of the envelope, not the message, on purpose: under `watchWith` the
+   * behavior is handed the watcher's own protocol message while the envelope
+   * still holds the `Terminated` the door marked, so no test of the message
+   * could tell a death notification from ordinary traffic — "the door, not
+   * the message".  A behavior that stashes some other value while handling a
+   * lifecycle notification marks that value too; the cost of that is one more
+   * message no policy can shed, the cost of the alternative a blinded watcher.
+   */
+  _handlingUndroppable(): boolean {
+    return this._currentEnvelope?.undroppable === true;
+  }
+
+  prependUserMessages(messages: ReadonlyArray<TMessage>, undroppable?: ReadonlyArray<boolean>): void {
     if (messages.length === 0) return;
     if (this.state === 'terminated') {
       this.deadLetterMessages(messages);
       return;
     }
     try {
-      this.mailbox.prependUser(messages.map((message) => ({ message, sender: null })));
+      this.mailbox.prependUser(messages.map((message, index) => (undroppable?.[index] === true
+        ? { message, sender: null, undroppable: true }
+        : { message, sender: null })));
     } catch (cause) {
       this.deadLetterMessages(messages);
       throw cause;

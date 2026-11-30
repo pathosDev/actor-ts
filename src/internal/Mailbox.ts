@@ -152,18 +152,22 @@ export type Envelope<T = unknown> = {
    * takes then meets a bound that would otherwise get a second chance to shed
    * it.
    *
-   * **The typed stash is the exception, and it is an open gap (#1319).**
-   * `Behaviors.withStash` cannot park an envelope — `StashBuffer.stash(message)`
+   * **Every replay path has to carry it, and there are two.**  The untyped one
+   * is the one above: `ActorContext.stash()` parks the envelope itself.  The
+   * typed one cannot — `Behaviors.withStash`'s `StashBuffer.stash(message)`
    * takes an arbitrary value where the cell can only park what it is currently
    * handling — so the buffer keeps bare messages, and its replay half,
-   * `ActorCell.prependUserMessages`, rebuilds them as message-plus-null-sender.
-   * Nothing envelope-level survives that trip: no `context`, no `trace`, no
-   * {@link enqueuedAtMs}, and no marker.  So a typed actor that stashes its own
-   * `Terminated` hands a droppable envelope back to its own bound, and the
-   * guarantee the paragraph above states does not reach it.  The fix belongs on
-   * the typed side rather than here — a buffer that parks envelopes, or a replay
-   * door told which of them were exempt — because every reader of this field
-   * already does the right thing with an envelope that still carries it.
+   * `ActorCell.prependUserMessages`, rebuilds them as message-plus-null-sender:
+   * no `context`, no `trace`, no {@link enqueuedAtMs}.  The marker is the one
+   * thing it does not lose (#1319).  The buffer asks the cell at stash time
+   * whether the envelope being handled carries it
+   * (`ActorCell._handlingUndroppable`), and hands that answer back to the
+   * replay, which re-stamps the envelope.  Asked of the envelope, because
+   * under `watchWith` the behavior stashes the watcher's own protocol message
+   * and nothing about that message says it is a death notification.  A typed
+   * `self` the framework did not mint replays through `tell` and carries no
+   * marker.  The throttle re-park is not a third path: it re-inserts the very
+   * envelope it dequeued, so the marker rides along.
    */
   readonly undroppable?: boolean;
 };

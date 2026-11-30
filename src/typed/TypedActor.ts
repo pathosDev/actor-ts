@@ -634,6 +634,13 @@ class TypedActorContextImplementation<T> implements TypedActorContext<T> {
 class StashBufferImplementation<T> implements StashBuffer<T> {
   private readonly buffer: T[] = [];
   /**
+   * Per entry of {@link buffer}: whether it was stashed while the actor
+   * handled an undroppable envelope, so the replay can give the marker back
+   * (#1319).  A parallel array rather than wrapped entries, so `drain` keeps
+   * answering the bare messages its dead-letter callers want.
+   */
+  private readonly undroppable: boolean[] = [];
+  /**
    * Re-checks the capacity `Behaviors.withStash` already checked, because this
    * is not the only way to get here: `WithStashBehavior` is exported from
    * `src/index.ts`, so a caller may write `{ kind: 'with-stash', capacity,
@@ -680,9 +687,11 @@ class StashBufferImplementation<T> implements StashBuffer<T> {
   stash(message: T): void {
     if (this.buffer.length >= this.capacity) throw new StashOverflowError(this.capacity);
     this.buffer.push(message);
+    this.undroppable.push(this.self instanceof LocalActorRef && this.self.getCell()._handlingUndroppable());
   }
 
   unstashAll(): void {
+    const undroppable = this.undroppable.slice();
     const drained = this.drain();
     if (drained.length === 0) return;
     // A `TypedActor`'s `self` is minted by its own cell, so this is the branch
@@ -690,9 +699,12 @@ class StashBufferImplementation<T> implements StashBuffer<T> {
     // framework did not produce, where appending is at least better than
     // dropping the replay on the floor.
     if (this.self instanceof LocalActorRef) {
-      this.self.getCell().prependUserMessages(drained);
+      this.self.getCell().prependUserMessages(drained, undroppable);
       return;
     }
+    // No marker on this path: an `ActorRef` the framework did not mint has no
+    // cell to ask or to hand a marker to, so a replayed lifecycle notification
+    // is ordinary traffic here (#1319).
     for (const message of drained) this.self.tell(message);
   }
 
@@ -704,6 +716,7 @@ class StashBufferImplementation<T> implements StashBuffer<T> {
    * dead-letter them, and for `unstashAll` itself.
    */
   drain(): T[] {
+    this.undroppable.length = 0;
     return this.buffer.splice(0, this.buffer.length);
   }
 
