@@ -194,7 +194,10 @@ and nothing more, which is what `BoundedMailbox` does unless you ask
 otherwise.
 
 Registration is additive, so a `BoundedMailboxOptions.onDrop` of your own
-keeps firing alongside the stock counter.  What you cannot do is combine
+keeps firing alongside the stock counter.  It runs on the sender's stack,
+inside `tell`, so a throw from it is contained: the drop still happens,
+the sender is not failed, the other observers still run, and the first
+throw per observer is printed to the console.  What you cannot do is combine
 `withMailbox` with `withMailboxCapacity` — that is a configuration error
 rather than a silent precedence rule.
 

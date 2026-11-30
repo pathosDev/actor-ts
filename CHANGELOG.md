@@ -154,6 +154,17 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   promise itself: a caller that awaits or chains it still sees
   `Error('after: cancelled')`, and one that does not sees nothing. A factory
   that rejects is unchanged and stays the caller's to handle.
+- **A throwing `onDrop` no longer fails the sender, or loses a second
+  message** (#1292). Drop observers run inside `enqueue`, on the sender's
+  stack, with nothing around them. A throwing caller-supplied `onDrop`
+  failed the sender, so an actor was restarted because a metrics callback on
+  another actor's mailbox threw, and the observers after it, the
+  framework's own counter among them, never ran. In `BoundedMailbox`'s
+  drop-head the throw landed after the head was evicted and before the
+  arrival was admitted, so two messages were lost for one counted drop.
+  Each observer now runs contained: the drop happens, the arrival is
+  admitted, the later observers run, and the first throw per observer is
+  printed to the console, since a mailbox has no logger.
 
 ### Security
 

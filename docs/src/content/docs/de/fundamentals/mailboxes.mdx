@@ -206,7 +206,11 @@ nichts — genau das, was `BoundedMailbox` tut, solange du nichts anderes
 verlangst.
 
 Das Registrieren ist additiv, ein eigenes `BoundedMailboxOptions.onDrop`
-feuert also weiter neben dem Standard-Counter.  Was nicht geht, ist
+feuert also weiter neben dem Standard-Counter.  Es läuft auf dem Stack des
+Senders, innerhalb von `tell`, deshalb wird ein Throw daraus abgefangen:
+der Drop passiert trotzdem, der Sender scheitert nicht, die anderen
+Observer laufen weiter, und der erste Throw je Observer wird auf der
+Konsole ausgegeben.  Was nicht geht, ist
 `withMailbox` mit `withMailboxCapacity` zu kombinieren — das ist ein
 Konfigurationsfehler, keine stille Vorrangregel.
 
