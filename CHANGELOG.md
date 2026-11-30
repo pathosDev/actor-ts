@@ -211,6 +211,15 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   buffer now asks the cell at stash time whether the envelope being handled
   is marked, and the replay re-stamps it. A typed `self` the framework did
   not create replays through `tell` and carries no mark.
+- **A typed `supervise` restart no longer empties stash buffers declared
+  outside it** (#1244). The restart re-resolves only what the `supervise`
+  wraps and leaves the outer behavior running, but its stash drain went to
+  every buffer on the actor. For `withStash(buffer => supervise(inner))`, a
+  restart of `inner` sent the outer buffer's messages to dead letters,
+  though the behavior holding that buffer was still running. Each buffer
+  now records how many supervision scopes were open when it was created,
+  and a restart drains only the buffers created inside the restarting
+  scope. A stop or a restart of the whole actor still drains everything.
 
 ### Security
 
