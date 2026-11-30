@@ -108,6 +108,10 @@ die der Handler gewählt hat (ein `404`, ein `401`), und bleibt daher auf der
 `debug`-Zeile pro Request, statt falschen Alarm zu schlagen. Dasselbe gilt
 für einen Wurf in einer `fallback`-Route, der zu einem 500 gemappt und nicht
 erneut geworfen wird: ohne die Logzeile bliebe davon nirgends eine Spur.
+Und es gilt für einen Wurf in der Middleware um eine `websocket()`-Route,
+der den Upgrade-Request mit diesem 500 beantwortet: er bekommt dieselbe
+Zeile, während ein `HttpError` dort das Upgrade weiterhin mit seinem eigenen
+Status ablehnt.
 
 Jede solche Zeile endet mit einem Zusatz `[header=id]`, und die generische 500
 trägt dieselbe Id in diesem Header, sodass der Aufrufer immer den Schlüssel zur

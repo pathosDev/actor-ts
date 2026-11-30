@@ -114,6 +114,16 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   fixed.
   *Migration:* pass every field the error names. A limiter that threw here
   was not limiting anything before.
+- **A throw in the middleware around a `websocket()` route is logged**
+  (#1065). The upgrade was answered with the redacted 500, and the error
+  was logged nowhere: the compiled `authorize` fold had no logger in scope.
+  That left the error text with no trace at all, the hole #130 closed for
+  `fallback()`, and contradicted the error-handling page, which says every
+  throw escaping `handleErrors` is logged at `error`. Such a throw now gets
+  the same `[http] GET /path → 500 … [x-request-id=…]` line as an HTTP
+  route, with the error value, and the 500 carries the request id the line
+  names. A thrown `HttpError` still refuses the upgrade with its own status
+  and logs no error.
 
 ## [0.19.1] — 2026-11-24
 

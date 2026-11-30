@@ -354,7 +354,20 @@ export class HttpExtension implements Extension {
               maxFrames: policy.maxPreAttachFrames,
               maxBytes: policy.maxPreAttachBytes,
             },
-            authorize: route.authorize,
+            // A throw out of the upgrade's middleware gets the line an HTTP
+            // route's throw gets, and the 500 names its request id (#1065).
+            // The compiled fold answers a deliberate HttpError itself and
+            // rethrows the rest to here, the one place holding the logger;
+            // the backend never sees a rejection.
+            authorize: async (request: HttpRequest): Promise<HttpResponse | null> => {
+              const start = system.clock.now();
+              try {
+                return await route.authorize(request);
+              } catch (err) {
+                const correlation = logRouteFailure(system.log, request, err, system.clock.now() - start);
+                return correlation === undefined ? defaultErrorResponse(err) : internalServerErrorWith(correlation);
+              }
+            },
             onConnection: (request, socket) => {
               system.log.debug(`[ws] upgrade ${request.path}`);
               route.connect(system, request, trackSocket(tracker, socket));

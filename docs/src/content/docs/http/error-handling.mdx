@@ -107,7 +107,10 @@ A thrown `HttpError` is not in that log — it is a response the handler chose
 (a `404`, a `401`), so it stays on the per-request `debug` line rather than
 crying wolf. The same applies to a throw inside a `fallback` route, which is
 mapped to a 500 without being re-thrown: without the log line it would leave
-no trace anywhere.
+no trace anywhere. And it applies to a throw in the middleware around a
+`websocket()` route, which answers the upgrade request with that 500: it gets
+the same line, while an `HttpError` there still refuses the upgrade with its
+own status.
 
 Every such line ends in a `[header=id]` suffix, and the generic 500 carries
 the same id in that header, so the caller always holds the key to the line.
