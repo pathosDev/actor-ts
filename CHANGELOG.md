@@ -121,6 +121,14 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   Endpoints may carry either family, so it gets no family rule.
   *Migration:* add an IPv4 CIDR to the list, or pass `resolve`; write
   `'svc.cluster.local'` for `'*.svc.cluster.local'`.
+- **`GCounter.increment` and `PNCounter` refuse a fractional delta** (#1232).
+  The decoder holds every counter slot to a non-negative safe integer, but
+  `increment(replica, 0.5)` was accepted. Such a counter was legal in memory
+  and refused by every peer it gossiped to and by this replica's own durable
+  record on reload, so it diverged with a warning line as its only symptom.
+  The overflow half of the same rule was closed earlier by
+  `MAX_COUNTER_SLOT`; an integer check now closes the rest. `PNCounter`
+  inherits it on both `increment` and `decrement`.
 
 ### Security
 
