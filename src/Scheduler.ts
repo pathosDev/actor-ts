@@ -281,14 +281,18 @@ export class Scheduler implements Clock {
    */
   private readonly live = new Set<SimpleCancellable>();
 
-  /** Deliver a message once after a delay. */
+  /**
+   * Deliver a message once after a delay.  The `tell` runs guarded, like a
+   * function task: a ref whose `tell` throws is reported through {@link onError},
+   * not thrown out of the timer callback (#1212).
+   */
   scheduleOnce<T>(
     delayMs: number,
     target: ActorRef<T>,
     message: T,
     sender: ActorRef | null = null,
   ): Cancellable {
-    return this.oneShot(delayMs, () => target.tell(message, sender));
+    return this.oneShot(delayMs, () => this.runGuarded(() => target.tell(message, sender)));
   }
 
   /** Run a user-supplied function once after a delay. */
@@ -296,7 +300,11 @@ export class Scheduler implements Clock {
     return this.oneShot(delayMs, () => this.runGuarded(task));
   }
 
-  /** Deliver a message repeatedly at a fixed interval, after an initial delay. */
+  /**
+   * Deliver a message repeatedly at a fixed interval, after an initial delay.
+   * Guarded as {@link scheduleOnce} is, so a throwing `tell` is reported and the
+   * schedule keeps firing.
+   */
   scheduleAtFixedRate<T>(
     initialDelayMs: number,
     intervalMs: number,
@@ -304,7 +312,7 @@ export class Scheduler implements Clock {
     message: T,
     sender: ActorRef | null = null,
   ): Cancellable {
-    return this.fixedRate(initialDelayMs, intervalMs, () => target.tell(message, sender));
+    return this.fixedRate(initialDelayMs, intervalMs, () => this.runGuarded(() => target.tell(message, sender)));
   }
 
   scheduleAtFixedRateFunction(

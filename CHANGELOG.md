@@ -137,6 +137,15 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   alternate now answers `unresolved-recipient` and the entry stays in the
   queue. An alternate under `/system` is still accepted, because many letters
   were addressed to a `/system` actor in the first place.
+- **A scheduled message whose `tell` throws is reported, not thrown from the
+  timer** (#1212). #678 routed a scheduled function's throw to the system
+  logger and a `SchedulerError` on the event stream, but `scheduleOnce` and
+  `scheduleAtFixedRate` handed `target.tell` to the timer unguarded. A ref
+  whose `tell` throws, such as a custom ref or a test double, escaped as an
+  uncaught exception from a timer callback, which ends a Node process by
+  default. Both variants now run the `tell` through the same guard, and a
+  repeating schedule keeps firing past it. A throw inside the target's
+  handler is unchanged: it is still the target's supervisor's business.
 
 ### Security
 

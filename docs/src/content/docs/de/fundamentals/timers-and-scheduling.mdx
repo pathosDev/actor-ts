@@ -196,10 +196,13 @@ Beide Timer-Spielarten propagieren Fehler etwas anders:
   `ManualScheduler` zählt, den du einem System im Test leihst und
   danach weiter antreibst.
 - **`system.scheduler.scheduleOnce(...)` / `scheduleAtFixedRate(...)`**
-  liefert via `target.tell(...)`.  Fehler werden vom Supervisor des
-  *Targets* behandelt — diese beiden publizieren nie einen
-  `SchedulerError`, denn ein Throw im Handler des Targets ist Sache des
-  Parents.
+  liefert via `target.tell(...)`.  Ein Throw im Handler des Targets
+  wird vom Supervisor des *Targets* behandelt, denn er ist Sache des
+  Parents, und publiziert keinen `SchedulerError`.  Das `tell` selbst
+  läuft aber im Timer-Callback, und ein Ref, dessen `tell` wirft — ein
+  eigener Ref, ein Test-Double —, wird gemeldet wie ein fehlgeschlagener
+  Funktions-Task oben: ein `error`-Eintrag und ein `SchedulerError`, und
+  ein wiederholter Schedule tickt danach weiter.
 
 import { Aside } from '@astrojs/starlight/components';
 
