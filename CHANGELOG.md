@@ -129,6 +129,14 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   The overflow half of the same rule was closed earlier by
   `MAX_COUNTER_SLOT`; an integer check now closes the rest. `PNCounter`
   inherits it on both `increment` and `decrement`.
+- **`deadLetterQueue.replay(id, '')` no longer swallows the letter** (#1249).
+  An alternate of `''` or `'/'` parses to no path segments, which resolve to
+  the root guardian. The letter was removed from the queue, told to the root,
+  counted as replayed and lost, and `replay` returned `replayed`. `''` is the
+  classic accidental value, an empty field in an operator form. Such an
+  alternate now answers `unresolved-recipient` and the entry stays in the
+  queue. An alternate under `/system` is still accepted, because many letters
+  were addressed to a `/system` actor in the first place.
 
 ### Security
 

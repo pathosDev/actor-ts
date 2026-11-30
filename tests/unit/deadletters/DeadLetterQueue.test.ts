@@ -533,3 +533,35 @@ describe('DeadLetterQueue — replay', () => {
     }
   });
 });
+
+describe('replay to the root is refused (#1249)', () => {
+  // `''` and `'/'` both parse to no segments, which resolves to the root
+  // guardian: the letter was spliced out, told to the root, counted as
+  // replayed — and swallowed.  The one API whose purpose is not losing the
+  // letter lost it and reported success.
+  for (const alternate of ['', '/']) {
+    test(`replay(id, ${JSON.stringify(alternate)}) keeps the letter and says it could not resolve`, async () => {
+      const sys = newSystem(`dlq-replay-root-${alternate === '' ? 'empty' : 'slash'}`, { store: 'memory' });
+      try {
+        await deadLetterTo(sys, 'worker', 'work');
+        await awaitCondition(async () => (await sys.deadLetterQueue.list()).length === 1, {
+          timeoutMs: 4_000,
+          label: 'the letter reached the queue',
+        });
+        const [entry] = await sys.deadLetterQueue.list();
+        // The recorded recipient is resolvable, so a refusal can only come
+        // from the alternate.
+        sys.spawn(Nothing, 'worker');
+
+        const result = await sys.deadLetterQueue.replay(entry!.id, alternate);
+
+        expect(result).toEqual({ kind: 'unresolved-recipient', recipientPath: alternate });
+        const remaining = await sys.deadLetterQueue.list();
+        expect(remaining.map((letter) => letter.id)).toEqual([entry!.id]);
+        expect(remaining[0]!.replayCount).toBe(0);
+      } finally {
+        await sys.terminate();
+      }
+    });
+  }
+});
