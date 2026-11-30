@@ -512,7 +512,8 @@ See [Dead letters](/operations/dead-letters/).
 **Work that was queued when `terminate()` was called never ran, and
 turns up in the dead-letter stream instead.**
 
-`terminate()` drains the actors under `/user` first, so a plain
+`terminate()` drains the actors under `/user` first, along with the
+framework actors on your message path, so a plain
 backlog is handled.  Four things it will not wait for:
 
 - **The drain budget ran out.**  It is
@@ -530,8 +531,9 @@ backlog is handled.  Four things it will not wait for:
   had not fired, or a `tell` from a promise a handler started without
   `await`ing it, arrives after the tree looks quiet.  Await it, or fire
   it as a message instead.
-- **It was addressed to `/system`.**  Framework actors are never
-  quiet by design, so they are not part of the drain.
+- **It was in flight to another node.**  The drain looks at one
+  system's mailboxes; a message on the wire to a peer, or a gossip round
+  that has not fired yet, is nothing it can see.
 
 To confirm which, subscribe to `DeadLetter` on the event stream before
 shutting down — the dead letter names the message and the recipient.

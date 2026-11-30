@@ -539,7 +539,8 @@ Siehe [Dead Letters](/de/operations/dead-letters/).
 **Arbeit, die beim Aufruf von `terminate()` in der Queue stand, lief
 nie und taucht stattdessen im Dead-Letter-Stream auf.**
 
-`terminate()` leert zuerst die Actors unter `/user`, ein einfacher
+`terminate()` leert zuerst die Actors unter `/user` und mit ihnen die
+Framework-Actors auf deinem Nachrichtenweg, ein einfacher
 Rückstau wird also verarbeitet.  Auf vier Dinge wartet es nicht:
 
 - **Das Drain-Budget ist abgelaufen.**  Es ist
@@ -558,8 +559,9 @@ Rückstau wird also verarbeitet.  Auf vier Dinge wartet es nicht:
   `context.timers`-Tick oder ein `tell` aus einem Promise, das ein
   Handler ohne `await` gestartet hat, kommt an, nachdem der Baum ruhig
   aussieht.  Awaite es oder schicke es stattdessen als Nachricht.
-- **Sie war an `/system` adressiert.**  Framework-Actors sind
-  konstruktionsbedingt nie ruhig und daher nicht Teil des Drains.
+- **Sie war unterwegs zu einem anderen Knoten.**  Der Drain sieht die
+  Mailboxen eines Systems; eine Nachricht auf dem Draht zu einem Peer
+  oder eine noch nicht gefeuerte Gossip-Runde sieht er nicht.
 
 Um herauszufinden, welcher Fall vorliegt, abonniere vor dem
 Herunterfahren `DeadLetter` auf dem Event-Stream — der Dead Letter

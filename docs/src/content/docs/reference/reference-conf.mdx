@@ -31,8 +31,9 @@ actor-ts {
   system {
     name = "default"
 
-    # How long terminate() lets the actors under /user finish the work they
-    # already have before the stop cascade starts.  The wait ends as soon as
+    # How long terminate() lets the actors under /user, and the framework
+    # actors on their message path, finish the work they already have before
+    # the stop cascade starts.  The wait ends as soon as
     # the tree goes quiet, so an idle system pays a tick rather than the
     # budget; what is still queued when the budget runs out is dead-lettered
     # exactly as it was before.  Keep it under the budget of the

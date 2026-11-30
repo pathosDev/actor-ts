@@ -57,11 +57,31 @@ export type SystemGroupPolicy = {
    * from the parent, so one flag covers everything the subsystem spawns.
    */
   readonly internal: boolean;
+  /**
+   * Whether `terminate()` waits for this group to go quiet before it tears
+   * the system down, as it waits for `/user` (#1235).
+   *
+   * On for every group a user's messages pass through — the pub-sub
+   * mediator, shard regions and their entities, the singleton manager,
+   * DistributedData, reliable delivery, the receptionist, projections — so
+   * `mediator.publish(message); await system.terminate()` delivers
+   * `message`, exactly as `ref.tell(message)` before a terminate does.
+   * Their timers (gossip, polling, registration retries) leave them quiet
+   * between ticks, so the drain finds them idle as soon as the work in their
+   * mailboxes is done.  Off for DevTools: its probes observe the system, so
+   * they are busy exactly while everything else is, and waiting on an
+   * observer would only stretch every shutdown.
+   *
+   * Read for every group cell, so a group that opts out is skipped however
+   * deeply it sits.
+   */
+  readonly drainOnTerminate: boolean;
 };
 
 const DEFAULT_POLICY: SystemGroupPolicy = {
   strategy: defaultStrategy,
   internal: false,
+  drainOnTerminate: true,
 };
 
 /**
@@ -72,7 +92,7 @@ const DEFAULT_POLICY: SystemGroupPolicy = {
  * itself.
  */
 const GROUP_POLICIES: ReadonlyMap<string, SystemGroupPolicy> = new Map([
-  [SystemGroups.devtools, { strategy: stoppingStrategy, internal: true }],
+  [SystemGroups.devtools, { strategy: stoppingStrategy, internal: true, drainOnTerminate: false }],
 ]);
 
 /**

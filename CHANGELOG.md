@@ -259,6 +259,20 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   settings was rejected, because a wrapper a handler returns with default
   settings would then merge into the active scope instead of nesting inside
   it (#928). Two wrappers nested in one behavior stay two scopes.
+- **`terminate()` drains the framework actors on a message path, not just
+  `/user`** (#1235). The drain used to inspect `/user` only, so the first
+  turn in which every busy cell sat under `/system` ended the wait: work
+  that alternated between an application actor and the receptionist, the
+  pub-sub mediator, a shard region, reliable delivery or a projection was
+  cut off mid-chain and dead-lettered (a relay through the receptionist got
+  through 63 of 200 rounds). Every `/system` group is now drained, still
+  bounded by `actor-ts.system.shutdown-drain-timeout`, except DevTools,
+  which observes the system and is busy whenever anything else is. The split
+  is a `drainOnTerminate` flag on each group's policy. The
+  `receptionist-hello` and `chat-mediator` examples no longer sleep before
+  their terminate; the other examples' sleeps wait on a remote node, a
+  timer or an explicit `stop()`, which no drain can see, and their comments
+  now say so.
 - **A system that fails to start no longer hangs the process** (#1256). The
   `ActorSystem` constructor attaches the logger early and validates later
   subsystems after it. A batching sink (file, OTLP, Graylog, Loki) arms a

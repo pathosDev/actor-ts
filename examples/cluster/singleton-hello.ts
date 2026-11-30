@@ -76,9 +76,9 @@ async function main(): Promise<void> {
   nodeB.cluster.singleton.ref(Echo).tell('tell from b');
   nodeC.cluster.singleton.ref(Echo).tell('tell from c');
 
-  // Not a drain sleep: each tell crosses the proxy — a `/system` actor — and
-  // then the wire to the leader's node.  terminate() drains only `/user`, on
-  // one system at a time, so none of that is something it waits for.
+  // Not a drain sleep: each tell crosses the proxy and then the wire to the
+  // leader's node.  terminate() drains one system at a time and cannot see a
+  // message in flight to another, so none of that is something it waits for.
   await Bun.sleep(150);
   for (const { sys, cluster } of [nodeA, nodeB, nodeC]) {
     await cluster.leave();

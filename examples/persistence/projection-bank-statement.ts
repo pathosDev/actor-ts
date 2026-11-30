@@ -177,10 +177,11 @@ async function main(): Promise<void> {
   await bob.ask({ kind: 'withdraw', amount: 25 }, 500);
 
   // "Drain" here is the projection's own polling batch, not a mailbox — do not
-  // mistake it for the wait terminate() now does.  The projection is a
-  // `/system` actor reading the journal on a timer, so neither half is
-  // something the `/user` drain covers, and it has to finish before the stop
-  // on the next line.  Without this the ledger prints empty.
+  // mistake it for the wait terminate() now does.  The projection reads
+  // the journal on a timer, and a poll that has not fired yet is nothing a
+  // drain can wait for; it also has to finish before the explicit stop on the
+  // next line, which comes before any terminate.  Without this the ledger
+  // prints empty.
   await Bun.sleep(250);
   projectionRef.stop();
   ledger.print();
