@@ -176,6 +176,17 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   singleton proxy's no-host buffer had the same gap on
   `cluster.singleton.stop(...)` and is drained the same way, with no sender,
   since that buffer never held one.
+- **An idempotent replay of a streamed response no longer answers 200 with
+  a wrong body** (#1308). `idempotent()` stored a `ReadableStream` body as
+  itself. A serialising cache such as Redis kept `{}`, and `InMemoryCache`
+  kept a stream the first response had already drained. A retry with the
+  same `Idempotency-Key`, the case the middleware exists for, got 200 with
+  the original content type and a wrong body, and the client acted on it.
+  A streamed response is now recorded the way a handler that threw is under
+  `onHandlerError: 'retain'`: the first caller gets the stream, and every
+  retry is answered 500 with a body saying the response was a stream and
+  cannot be replayed. The handler does not run again, since its side
+  effects already happened.
 
 ### Security
 

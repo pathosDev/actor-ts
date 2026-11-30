@@ -198,6 +198,17 @@ the handler again.  Use it only for a handler that is
 **all-or-nothing** — one database transaction that either commits or
 rolls back — where a throw guarantees nothing was applied.
 
+A handler that answers with a **stream** (a `ReadableStream` body) is
+recorded the same way.  A stream is one-shot: it cannot be stored, and
+the first response has drained it.  The first caller gets the stream;
+a retry with the key is answered **500** without the handler running —
+
+```json
+{ "error": "an earlier request with this idempotency-key succeeded, but its response was a stream, which cannot be replayed; it is not run again — fetch the result another way, or retry with a new key" }
+```
+
+— rather than the 200 with an empty or `{}` body it used to replay.
+
 ## Per-tenant scoping
 
 For per-tenant key isolation, build a separate `idempotent`
