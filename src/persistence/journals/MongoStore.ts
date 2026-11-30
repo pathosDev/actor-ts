@@ -1,7 +1,7 @@
 import { DEFAULT_MONGO_AUTO_CREATE_INDEXES, STORAGE_IDENTITY_TABLE } from '../Constants.js';
 import { LazyStore, type LazyStoreConfig } from '../LazyStore.js';
 import type { StorageLocality } from '../StorageLocality.js';
-import type { MongoDatabaseLike, MongoResource } from './MongoClient.js';
+import { MONGO_STORE_COLLECTION_OPTIONS, type MongoDatabaseLike, type MongoResource } from './MongoClient.js';
 
 /** Wiring every MongoDB store needs, independent of which contract it implements. */
 export interface MongoStoreConfig extends Omit<LazyStoreConfig<MongoResource>, 'ownsResource' | 'openResource'> {
@@ -45,7 +45,7 @@ export abstract class MongoStore extends LazyStore<MongoResource> {
   async storageIdentity(): Promise<string> {
     if (this.mintedStorageIdentity !== null) return this.mintedStorageIdentity;
     const resource = await this.ensureOpen();
-    const collection = resource.database.collection(STORAGE_IDENTITY_TABLE);
+    const collection = resource.database.collection(STORAGE_IDENTITY_TABLE, MONGO_STORE_COLLECTION_OPTIONS);
     await collection.updateOne(
       { _id: 'storage-identity' },
       { $setOnInsert: { identity: crypto.randomUUID() } },

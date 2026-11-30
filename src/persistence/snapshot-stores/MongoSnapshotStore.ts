@@ -5,6 +5,7 @@ import type { SnapshotStore } from '../SnapshotStore.js';
 import { none, some, type Option } from '../../util/Option.js';
 import {
   buildMongoResource,
+  MONGO_STORE_COLLECTION_OPTIONS,
   type MongoCollectionLike,
   type MongoDatabaseLike,
 } from '../journals/MongoClient.js';
@@ -131,7 +132,7 @@ export class MongoSnapshotStore extends MongoStore implements SnapshotStore {
   /* --------------------------- internals -------------------------------- */
 
   private snapshots(database: MongoDatabaseLike): MongoCollectionLike<SnapshotDocument> {
-    return database.collection<SnapshotDocument>(this.collectionName);
+    return database.collection<SnapshotDocument>(this.collectionName, MONGO_STORE_COLLECTION_OPTIONS);
   }
 
   /**

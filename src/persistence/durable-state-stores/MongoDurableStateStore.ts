@@ -10,6 +10,7 @@ import { none, some, type Option } from '../../util/Option.js';
 import {
   buildMongoResource,
   isMongoDuplicateKeyError,
+  MONGO_STORE_COLLECTION_OPTIONS,
   type MongoCollectionLike,
   type MongoDatabaseLike,
 } from '../journals/MongoClient.js';
@@ -156,7 +157,7 @@ export class MongoDurableStateStore extends MongoStore implements DurableStateSt
   /* --------------------------- internals -------------------------------- */
 
   private states(database: MongoDatabaseLike): MongoCollectionLike<StateDocument> {
-    return database.collection<StateDocument>(this.collectionName);
+    return database.collection<StateDocument>(this.collectionName, MONGO_STORE_COLLECTION_OPTIONS);
   }
 
   /** Read the stored revision for conflict reporting; 0 when the document is gone. */
