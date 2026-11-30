@@ -118,6 +118,14 @@ describe('FsmResult helpers — pure shape assertions', () => {
     }
     const result = (new Test()).run();
     expect(result.kind).toBe('stay');
-    expect(result.data).toBe(7);
+    expect((result as { data: number }).data).toBe(7);
+  });
+
+  test('notHandled returns the unhandled shape (#640)', () => {
+    class Test extends FSM<'s1', number, string> {
+      constructor() { super('s1', 0); }
+      run(): FsmResult<'s1', number> { return this.notHandled(); }
+    }
+    expect((new Test()).run()).toEqual({ kind: 'unhandled' });
   });
 });

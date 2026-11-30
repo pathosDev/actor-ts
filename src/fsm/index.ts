@@ -3,6 +3,8 @@ export type {
   Transition,
   StayTransition,
   FsmResult,
+  StateTimeoutHandler,
+  UnhandledResult,
   StateHandler,
   TransitionCallback,
 } from './FSM.js';

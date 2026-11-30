@@ -48,10 +48,13 @@ class FSM<SName, SData, Message> extends Actor<Message> {
   protected onEnter(state: SName, hook: (data: SData) => void | Promise<void>): void;
   protected onExitState(state: SName, hook: (data: SData) => void | Promise<void>): void;
   protected onTransition(listener: TransitionCallback<SName, SData>): void;
+  protected forMax(state: SName, afterMs: number, handler: StateTimeoutHandler<SName, SData>): void;
+  protected whenUnhandled(handler: StateHandler<SName, SData, Message>): void;
 
   // In Handlern:
   protected goto(state: SName, data: SData): Transition<SName, SData>;
   protected stay(data: SData): StayTransition<SData>;
+  protected notHandled(): UnhandledResult;
 
   // Read-only:
   protected get state(): SName;
@@ -126,6 +129,42 @@ geloggt** (eine Warnung via `this.log.warn`) — sie erreichen den
 Supervisor des Actors **nicht**, und der Übergang wird trotzdem
 abgeschlossen.
 
+Auch der **Anfangszustand wird betreten**: Sein `onEnter` läuft in
+`preStart`, vor der ersten Nachricht, sodass sich ein Zustand gleich
+verhält, ob die FSM in ihm gestartet oder in ihn zurückgekehrt ist.
+Eine Subklasse, die `preStart` überschreibt, ruft `super.preStart()`
+auf.  Vor 0.20 lief der Hook nur bei einem Übergang.
+
+## `forMax` — Zustands-Timeouts
+
+```ts
+this.forMax('open', 30_000, (data) => this.goto('closed', data));
+```
+
+Verlässt einen Zustand, der `afterMs` lang keine Nachricht bekommen
+hat.  Das Fenster beginnt, wenn der Zustand betreten wird — der
+Anfangszustand eingeschlossen —, und beginnt nach jeder Nachricht, die
+der Zustand behandelt, von vorne, auch nach einem `stay`; den Zustand
+zu verlassen bricht es ab.  Der Handler gibt wie ein `when`-Handler
+ein `goto` oder ein `stay` zurück, und ein `stay` startet das Fenster
+erneut.  Der Timeout läuft über `context.timers`, ein
+`ManualScheduler` steuert ihn also im Test.
+
+## `whenUnhandled`
+
+```ts
+this.whenUnhandled((data, message) => {
+  this.log.debug(`ignored ${String(message)} in ${this.state}`);
+  return this.stay(data);
+});
+```
+
+Bekommt, was ein Zustand nicht behandelt: eine Nachricht in einem
+Zustand ohne `when`-Handler, oder eine, für die dessen Handler
+`this.notHandled()` zurückgegeben hat.  Er antwortet wie ein
+`when`-Handler.  Ohne ihn wird eine solche Nachricht mit einer Warnung
+geloggt und verworfen.
+
 ## `onTransition`
 
 ```ts
@@ -139,7 +178,9 @@ neuen Daten.  Verwende es für globale Instrumentierung (jeder
 Übergang wird gemessen), ohne Per-State-Callbacks aufzulisten.
 
 Mehrere Listener werden unterstützt — `onTransition` hängt jeden
-an.
+an.  Ein Listener, der wirft, wird mit einer Warnung geloggt, und die
+anderen laufen trotzdem; vor 0.20 wurde sein Fehler spurlos
+geschluckt.
 
 ## Den aktuellen Zustand lesen
 
