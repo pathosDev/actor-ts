@@ -354,6 +354,15 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    * `postStop` and released its resources.
    */
   private pendingStop: ActorRef<T> | null = null;
+
+  /**
+   * The instance the current child — or, once it is stopping, `pendingStop` —
+   * runs, kept by the factory that built it (see {@link trackedFactory}).
+   * {@link captureWarmState} reads it once the instance has stopped: a
+   * terminated cell lets go of its instance (#1171), so the cell is no longer
+   * where that read can happen.
+   */
+  private childInstance: Actor<T> | null = null;
   private unsubscribeCluster: (() => void) | null = null;
   private unsubscribeLeaseLost: (() => void) | null = null;
   private retryTimer: Cancellable | null = null;
@@ -1595,15 +1604,16 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    * before the remaining mailbox was drained — state that silently disagrees
    * with what the outgoing instance actually did.
    *
-   * The instance is reached the way the DevTools replay panel reaches a live
-   * `PersistentActor` (`ReplayRegistry.actorAt`): a singleton child is always
-   * spawned locally, so its ref is a `LocalActorRef` and its cell still holds
-   * the instance at this point.  Nothing is retained — the value read out is a
-   * byte array, and the reference is dropped with this stack frame.
+   * The instance is the one {@link trackedFactory} recorded: a terminated cell
+   * lets go of its instance (#1171), so the manager keeps the reference it
+   * made itself and drops it here, once read — the value that leaves is a byte
+   * array.
    */
   private captureWarmState(stopped: ActorRef<T>): Uint8Array | null {
     if (!(stopped instanceof LocalActorRef)) return null;
-    const warm = asWarmHandOverActor(stopped.getCell()._actorForInspection());
+    const instance = this.childInstance;
+    this.childInstance = null;
+    const warm = asWarmHandOverActor(instance);
     if (warm === null) return null;
     let state: Uint8Array | null;
     try {
@@ -1707,6 +1717,20 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    * names — the class form cannot express a constructor-time side effect, and
    * this is not per-call-site configuration dressed up as a closure.
    */
+  /**
+   * `factory`, recording every instance it builds in {@link childInstance} —
+   * the first one and each one a supervised restart builds — so the instance
+   * that stopped is still readable when its `Terminated` arrives (#1171).
+   */
+  private trackedFactory(factory: ActorClassOrFactory<T>): ActorClassOrFactory<T> {
+    const construct = actorFactoryOf(factory);
+    return () => {
+      const actor = construct();
+      this.childInstance = actor;
+      return actor;
+    };
+  }
+
   private warmedActorFactory(state: Uint8Array): ActorClassOrFactory<T> {
     const construct = actorFactoryOf(this.options.singletonActor);
     const typeName = this.options.typeName;
@@ -1797,9 +1821,11 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     // once `pendingStop` clears.
     if (this.pendingStop) return;
     this.child = this.context.spawn(
-      warmState === null
-        ? this.options.singletonActor
-        : this.warmedActorFactory(warmState),
+      this.trackedFactory(
+        warmState === null
+          ? this.options.singletonActor
+          : this.warmedActorFactory(warmState),
+      ),
       this.options.typeName,
       // `applicationOwned` last, so a caller's own options cannot shadow it.
       // This manager is the framework's actor and the class it is spawning is

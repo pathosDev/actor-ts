@@ -673,7 +673,10 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
   _inspect(): CellInspection {
     return {
       path: this.path.toString(),
-      parentPath: this._parent?.path.toString() ?? null,
+      // From the path, not `_parent`: a terminated cell lets go of its parent
+      // (#1171) while it can still sit in that parent's name table, and
+      // DevTools' free-name check reads exactly that table through here.
+      parentPath: this.path.parent?.toString() ?? null,
       name: this.path.name,
       className: this.actor?.constructor.name ?? '?',
       displayName: this._customDisplayName(),
@@ -2024,6 +2027,20 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     } else {
       this.system._rootTerminated(this);
     }
+
+    // Let go of the object graph (#1171).  A `LocalActorRef` holds its cell
+    // for as long as the ref lives, and refs to stopped actors are kept
+    // routinely — in an ask's closure, a router's routee list, a stored
+    // sender — so a cell that kept its instance pinned the actor's whole user
+    // state, the behaviour closures over it, and through `_parent` every
+    // ancestor's cell and instance up the tree.  Last, after the parent has
+    // been told: `childTerminated` needs only `this.self`, and every reader of
+    // these fields gates on the state, which is `terminated` from here on.
+    // The child map needs nothing: termination waits for every child, so it
+    // is already empty here.
+    this.actor = null;
+    this.behaviorStack = [];
+    this._parent = null;
   }
 
   private async onRecreate(signal: RecreateCommand): Promise<void> {
