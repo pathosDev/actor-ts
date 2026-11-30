@@ -1458,6 +1458,22 @@ describe('downing-strategy validators', () => {
     expect(() => check({ refereeAddress: 'sys@h:2551' })).not.toThrow();
   });
 
+  test('KeepReferee: refereeAddress must be a member address as it prints (#1758)', () => {
+    // The strategy finds its referee by comparing this string with each
+    // member's address.toString(), so any other form matches nobody and the
+    // strategy never decides.
+    const check = (refereeAddress: string): void =>
+      new KeepRefereeOptionsValidator().validate({ refereeAddress });
+    // The actor-path form an older docs sample showed.
+    expect(() => check('actor-ts://my-app@10.0.0.1:2552')).toThrow(OptionsError);
+    expect(() => check('actor-ts://my-app@10.0.0.1:2552')).toThrow(/refereeAddress.*system@host:port/);
+    // The bare form seeds accept; refused rather than guessed.
+    expect(() => check('10.0.0.1:2552')).toThrow(/refereeAddress.*system@host:port/);
+    // Parses, but prints differently, so it would match no member either.
+    expect(() => check('my-app@10.0.0.1:02552')).toThrow(/my-app@10.0.0.1:2552/);
+    expect(() => check('my-app@10.0.0.1:2552')).not.toThrow();
+  });
+
   test('LeaseMajority: positive acquireTimeoutMs', () => {
     const check = (s: Partial<LeaseMajorityOptionsType>): void =>
       new LeaseMajorityOptionsValidator().validate(s);

@@ -252,6 +252,20 @@ describe('readDowningFromConfig', () => {
       .toEqual(new Set(['sys@h:1', 'sys@h:3']));
   });
 
+  test('keep-referee refuses a referee address no member can have, naming the key (#1758)', () => {
+    for (const refereeAddress of ['actor-ts://sys@h:2', 'h:2']) {
+      const configured = Config.parseString(`
+        actor-ts.cluster.split-brain-resolver {
+          active-strategy              = keep-referee
+          keep-referee.referee-address = "${refereeAddress}"
+        }
+      `);
+
+      expect(() => readDowningFromConfig(configured))
+        .toThrow(/keep-referee.referee-address.*system@host:port/);
+    }
+  });
+
   test('keep-referee reads the optional extra quorum too', () => {
     const configured = Config.parseString(`
       actor-ts.cluster.split-brain-resolver {
