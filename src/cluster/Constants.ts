@@ -289,6 +289,11 @@ export const MAX_NODE_INCARNATION_LENGTH = 128;
  * That is why it is kept short and not the hand-off timeout's ten seconds:
  * a type started on some of the nodes of a cluster would sit for that long on
  * every leader change.
+ *
+ * A member the new leader hears of only *during* the window is the exception
+ * (#1882): it gets one window of its own, the extensions together capped by
+ * the hand-off timeout.  That costs nothing where the view stayed put, so the
+ * partly-deployed type above still pays the window once.
  */
 export const COORDINATOR_REGISTRATION_GOSSIP_ROUNDS = 3;
 

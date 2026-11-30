@@ -226,8 +226,16 @@ type CoordinatorInbox = ShardingMessage | AuthenticatedShardingMessage | Coordin
 type RegistrationBarrier = {
   /** Members whose region has not registered yet, by `NodeAddress.toString()`. */
   readonly awaiting: Set<string>;
+  /**
+   * Every member the barrier has given a window of its own, by
+   * `NodeAddress.toString()`: the term start's, and those an extension added
+   * (#1882).  A missing member outside it at the window's end is a newcomer.
+   */
+  readonly considered: Set<string>;
+  /** How long the windows armed so far add up to — the extensions' budget is `handOffTimeoutMs`. */
+  waitedMs: number;
   /** Ends the wait for registrations; `null` when there were none to wait for. */
-  readonly windowTimer: Cancellable | null;
+  windowTimer: Cancellable | null;
   /** The registration window has run out. */
   windowElapsed: boolean;
   /** The coordinator-state load has not finished yet (#1188). */
@@ -1557,21 +1565,20 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
    * gave up on and that uniqueness was not proven for them, as the singleton's
    * hand-over does; the lease stays the hard guarantee.
    *
+   * The set is this node's view when the term began, and the node this exists
+   * for — one that has just joined — may hear of a member only later.  So the
+   * window's end reads the view again: a member it had not considered yet gets
+   * a window of its own, and the log names every member missing *then* (#1882,
+   * see {@link onRegistrationBarrierTimeout}).
+   *
    * Only at a leader *change* with other members already up: a cluster's first
    * leader founds it alone, and the members that join it afterwards do not move
    * the leader, so a forming cluster places shards without waiting.
    */
   private beginRegistrationBarrier(): void {
     this.endRegistrationBarrierQuietly();
-    const self = this.options.cluster.selfAddress;
-    const role = this.options.role;
-    const awaiting = new Set<string>();
-    for (const member of this.options.cluster.upMembers()) {
-      if (member.address.equals(self)) continue;
-      if (role && !member.hasRole(role)) continue;
-      awaiting.add(member.address.toString());
-    }
-    for (const info of this.regions.values()) awaiting.delete(info.node.toString());
+    const considered = this.peersThatMayHostShards();
+    const awaiting = this.unregistered(considered);
     const loading = this.options.coordinatorStateStore !== undefined;
     if (awaiting.size === 0 && !loading) return;
     const timeoutMs = this.registrationWindowMs();
@@ -1582,7 +1589,15 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     const loadTimer = !loading ? null : this.system.scheduler.scheduleOnceFunction(this.coordinatorStateLoadTimeoutMs(), () => {
       this.self.tell(new CoordinatorStateLoadTimeoutEvent(term));
     });
-    this.registrationBarrier = { awaiting, windowTimer, windowElapsed: windowTimer === null, loading, loadTimer };
+    this.registrationBarrier = {
+      awaiting,
+      considered,
+      waitedMs: windowTimer === null ? 0 : timeoutMs,
+      windowTimer,
+      windowElapsed: windowTimer === null,
+      loading,
+      loadTimer,
+    };
     this.log.debug(
       `[sharding] coordinator '${this.options.typeName}' became leader; holding shard placement until `
       + `${awaiting.size} member(s) have registered (at most ${timeoutMs} ms)`
@@ -1644,26 +1659,84 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
    * same trade the singleton's hand-over timeout makes — availability over
    * uniqueness — and the same remedy for a deployment that will not make it:
    * a lease on the coordinator.
+   *
+   * Unless the view grew meanwhile (#1882).  The missing members are read from
+   * the view as it is now, not from the term start's snapshot, which held
+   * neither a member this node has only just heard of nor its absence from the
+   * log line.  A member missing now that the barrier never considered gets a
+   * window of its own — it has had none to hear of the leader change in and
+   * register — and the extensions together stay inside `handOffTimeoutMs`.
+   * Members known at term start never extend the wait: a type started on only
+   * some nodes pays the window once per leader change, as
+   * {@link COORDINATOR_REGISTRATION_GOSSIP_ROUNDS} intends.
    */
   private onRegistrationBarrierTimeout(): void {
     const barrier = this.registrationBarrier;
     if (barrier === null) return;
+    const missingNow = this.unregistered(this.peersThatMayHostShards());
+    const newcomers = Array.from(missingNow).filter((key) => !barrier.considered.has(key));
+    const budgetMs = (this.options.handOffTimeoutMs ?? DEFAULT_HAND_OFF_TIMEOUT_MS) - barrier.waitedMs;
+    if (newcomers.length > 0 && budgetMs > 0) {
+      this.extendRegistrationBarrier(barrier, newcomers, Math.min(this.registrationWindowMs(), budgetMs));
+      return;
+    }
     barrier.windowElapsed = true;
-    if (barrier.awaiting.size === 0) {
+    if (missingNow.size === 0) {
       this.endRegistrationBarrierIfDone();
       return;
     }
-    const missing = Array.from(barrier.awaiting).sort();
+    const missing = Array.from(missingNow).sort();
     // At info, not warn: the common reason is a member that does not run this
     // type at all, which is a legitimate deployment and would otherwise warn on
     // every leader change.
     this.log.info(
       `[sharding] coordinator '${this.options.typeName}' places shards without a registration from `
-      + `${missing.join(', ')}, ${this.registrationWindowMs()} ms after becoming leader. If one of them runs `
+      + `${missing.join(', ')}, ${barrier.waitedMs} ms after becoming leader. If one of them runs `
       + 'the type, a shard it still hosts may be started a second time until its registration releases it; '
       + 'a lease on the coordinator is what rules that out.',
     );
     this.endRegistrationBarrierIfDone();
+  }
+
+  /** Wait another `windowMs` for `newcomers`, members the view gained during the window (#1882). */
+  private extendRegistrationBarrier(barrier: RegistrationBarrier, newcomers: readonly string[], windowMs: number): void {
+    for (const key of newcomers) {
+      barrier.considered.add(key);
+      barrier.awaiting.add(key);
+    }
+    barrier.waitedMs += windowMs;
+    barrier.windowTimer?.cancel();
+    barrier.windowTimer = this.system.scheduler.scheduleOnceFunction(windowMs, () => {
+      this.self.tell(new RegistrationBarrierTimeoutEvent());
+    });
+    this.log.debug(
+      `[sharding] coordinator '${this.options.typeName}' heard of ${newcomers.slice().sort().join(', ')} during `
+      + `its registration window; holding shard placement ${windowMs} ms longer`,
+    );
+  }
+
+  /**
+   * Every `up` member but this one that may host this type's shards: all of
+   * them, narrowed to the type's role when it has one.  Keyed by
+   * `NodeAddress.toString()`.
+   */
+  private peersThatMayHostShards(): Set<string> {
+    const self = this.options.cluster.selfAddress;
+    const role = this.options.role;
+    const peers = new Set<string>();
+    for (const member of this.options.cluster.upMembers()) {
+      if (member.address.equals(self)) continue;
+      if (role && !member.hasRole(role)) continue;
+      peers.add(member.address.toString());
+    }
+    return peers;
+  }
+
+  /** The members of `peers` no region has registered from yet. */
+  private unregistered(peers: ReadonlySet<string>): Set<string> {
+    const missing = new Set(peers);
+    for (const info of this.regions.values()) missing.delete(info.node.toString());
+    return missing;
   }
 
   /** Lift the barrier and serve what it held: answer what has a home, place the rest. */
