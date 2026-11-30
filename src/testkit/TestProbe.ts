@@ -13,6 +13,15 @@ type Pending = {
 
 let probeCounter = 0;
 
+/** What a waiting call was waiting for — the context of its timeout (#1011). */
+type TimeoutContext = {
+  /** The public method that waited, so the error reads as that method's. */
+  readonly operation: string;
+  readonly waitingFor: string;
+  /** The window to report where it is not this wait's own (`fishForMessage` waits in pieces). */
+  readonly windowMs?: number;
+};
+
 /**
  * A lightweight ActorRef that captures every `tell` for inspection by tests.
  * Unlike an ordinary actor it is synchronous and not driven by the dispatcher —
@@ -110,19 +119,23 @@ export class TestProbe extends ActorRef<unknown> {
 
   /** Wait for the next message and return it.  Throws on timeout. */
   async receiveOne(timeoutMs?: number): Promise<unknown> {
-    return (await this._next(timeoutMs)).message;
+    return (await this._next(timeoutMs, { operation: 'receiveOne', waitingFor: 'a message' })).message;
   }
 
-  /** Receive the next `n` messages. */
+  /** Receive the next `n` messages.  A timeout names which of the `n` it was waiting for. */
   async receiveN(count: number, timeoutMs?: number): Promise<unknown[]> {
     const out: unknown[] = [];
-    for (let i = 0; i < count; i++) out.push(await this.receiveOne(timeoutMs));
+    for (let i = 0; i < count; i++) {
+      const waiting: TimeoutContext = { operation: 'receiveN', waitingFor: `message ${i + 1} of ${count}` };
+      out.push((await this._next(timeoutMs, waiting)).message);
+    }
     return out;
   }
 
   /** Assert the next message deep-equals `expected`. */
   async expectMessage<T>(expected: T, timeoutMs?: number): Promise<T> {
-    const got = await this.receiveOne(timeoutMs);
+    const waiting: TimeoutContext = { operation: 'expectMessage', waitingFor: stringify(expected) };
+    const got = (await this._next(timeoutMs, waiting)).message;
     if (!deepEqual(got, expected)) {
       throw new Error(`expectMessage: expected ${stringify(expected)} but got ${stringify(got)}`);
     }
@@ -134,7 +147,8 @@ export class TestProbe extends ActorRef<unknown> {
     Class: new (...args: any[]) => T,
     timeoutMs?: number,
   ): Promise<T> {
-    const got = await this.receiveOne(timeoutMs);
+    const waiting: TimeoutContext = { operation: 'expectMessageType', waitingFor: `an instance of ${Class.name}` };
+    const got = (await this._next(timeoutMs, waiting)).message;
     if (!(got instanceof Class)) {
       throw new Error(`expectMessageType: expected instance of ${Class.name} but got ${stringify(got)}`);
     }
@@ -174,16 +188,32 @@ export class TestProbe extends ActorRef<unknown> {
     timeoutMs: number = this.defaultTimeoutMs,
   ): Promise<T> {
     const deadline = Date.now() + timeoutMs;
+    // Counted, so a timeout says whether nothing arrived or nothing matched —
+    // the two failures look alike and have opposite causes.
+    let discarded = 0;
     while (true) {
       const remaining = Math.max(0, deadline - Date.now());
-      const message = await this.receiveOne(remaining || 1);
+      const waiting: TimeoutContext = {
+        operation: 'fishForMessage',
+        waitingFor: `a message matching the predicate (${discarded} received and discarded so far)`,
+        windowMs: timeoutMs,
+      };
+      const message = (await this._next(remaining || 1, waiting)).message;
       if (predicate(message)) return message as T;
+      discarded++;
     }
   }
 
   /* ------------------------------ Internal ------------------------------- */
 
-  private _next(timeoutMs?: number): Promise<Pending> {
+  /**
+   * The next message, buffered or arriving.  `waiting` is what the caller was
+   * waiting for, so a timeout says it (#1011): a timed-out `expectMessage`
+   * reported only `TestProbe timeout after 3000ms` — not the value it
+   * expected, not which of several probes it was, and not what that probe had
+   * seen — although the wrong-message path of the same call named both sides.
+   */
+  private _next(timeoutMs: number | undefined, waiting: TimeoutContext): Promise<Pending> {
     const timeout = timeoutMs ?? this.defaultTimeoutMs;
     // Use already-buffered message if any.
     const buffered = this.queue.shift();
@@ -202,11 +232,22 @@ export class TestProbe extends ActorRef<unknown> {
         entry.timer = setTimeout(() => {
           const index = this.waiters.indexOf(entry);
           if (index >= 0) this.waiters.splice(index, 1);
-          reject(new Error(`TestProbe timeout after ${timeout}ms${describeTimeFactor()}`));
+          reject(new Error(this.describeTimeout(waiting, waiting.windowMs ?? timeout)));
         }, timeout);
       }
       this.waiters.push(entry);
     });
+  }
+
+  /**
+   * `expectMessage: TestProbe(test-probe-3) timeout after 3000ms waiting for
+   * {"kind":"pong"}; last sender <none>` — the operation first, so it reads
+   * as the same family as that operation's wrong-message error.
+   */
+  private describeTimeout(waiting: TimeoutContext, timeoutMs: number): string {
+    const lastSender = this._lastSender === null ? '<none>' : this._lastSender.path.toString();
+    return `${waiting.operation}: TestProbe(${this.path.name}) timeout after ${timeoutMs}ms`
+      + `${describeTimeFactor()} waiting for ${waiting.waitingFor}; last sender ${lastSender}`;
   }
 
   /** @internal — used by TestKit for diagnostics. */

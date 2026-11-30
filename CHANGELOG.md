@@ -108,6 +108,16 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A timed-out probe expectation says what it was waiting for** (#1011).
+  On a timeout, `expectMessage` rejected from the generic wait before its
+  comparison ran, so the error read only `TestProbe timeout after 3000ms`.
+  It named no expected value and no probe, which is the common failure of a
+  dropped `tell` or a mis-wired router, while the wrong-message path of the
+  same call named both sides. A timeout now names the operation, the probe,
+  what was awaited and the last sender. `expectMessageType` names the
+  class, `receiveN` says which of the `n`, and `fishForMessage` says how
+  many messages arrived without matching. The wrong-message errors are
+  unchanged.
 - **A retained ref to a stopped actor no longer pins its state and its
   ancestors** (#1171). A `LocalActorRef` holds its cell for as long as the
   ref lives, and refs to stopped actors are kept routinely: in an ask's
