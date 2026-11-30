@@ -13,7 +13,7 @@
  * the bytes below: those also vary with the platform and the Bun release
  * that produced them.
  *
- * source-hash: c67d10ce3f4179e4
+ * source-hash: 979fbdd2d88f843a
  */
 import type { UiAsset } from '../UiAssetRoutes.js';
 
