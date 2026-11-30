@@ -106,6 +106,17 @@ export abstract class BrokerActor<
 
   private _state: ConnectionState = 'disconnected';
   private _outboundBuffer: OutboundEnvelope<P>[] = [];
+  /**
+   * Dispatches that have started and not yet settled, in the order they
+   * started (#987).  Several may be in flight at once — a broker that confirms
+   * each message would otherwise publish one per round trip — so when one
+   * fails, every unconfirmed one goes back to the buffer, oldest first.
+   * Re-parking only the one that failed put it ahead of an older message
+   * still in flight, and lost that one if its own call never settled.
+   */
+  private readonly _inFlight: InFlightDispatch<P>[] = [];
+  /** True while {@link _drainBuffer} runs, so a publish arriving then queues behind it (#987). */
+  private _draining = false;
 
   /**
    * Which subscribers each topic has, and which topics each subscriber holds
@@ -757,17 +768,21 @@ export abstract class BrokerActor<
   }
 
   /**
-   * Connected path: dispatch the envelope now, or — if an earlier flush is
-   * still draining the buffer — append at the tail to preserve order.
+   * Connected path: dispatch the envelope now, or — while a drain is running
+   * or anything is still buffered — append at the tail, so it starts after
+   * everything ahead of it.
+   *
+   * The test is the drain flag, not the buffer's length (#987).  The drain
+   * takes each envelope off the buffer before awaiting it, so while it waits
+   * on the last one the buffer is empty, and a publish arriving then used to
+   * start at once, beside that last one, and could reach the wire first.
    */
   private dispatchWhenConnected(env: OutboundEnvelope<P>): boolean {
-    // Dispatch directly.  If an earlier flush is still draining the
-    // buffer, append at the tail to preserve order.
-    if (this._outboundBuffer.length > 0) {
+    if (this._draining || this._outboundBuffer.length > 0) {
       this._outboundBuffer.push(env);
       return true;
     }
-    void this._dispatchOne(env);
+    void this._dispatchTracked(env);
     return true;
   }
 
@@ -1453,28 +1468,61 @@ export abstract class BrokerActor<
   }
 
   private async _drainBuffer(): Promise<void> {
-    while (this._outboundBuffer.length > 0 && this._state === 'connected') {
-      const env = this._outboundBuffer.shift()!;
-      try {
-        await this.dispatchOutgoing(env);
-      } catch (e) {
-        // Push back at the head so the message isn't lost across reconnect.
-        this._outboundBuffer.unshift(env);
-        this.handleConnectionLost(e instanceof Error ? e : new Error(String(e)));
-        return;
+    if (this._draining) return;
+    this._draining = true;
+    try {
+      while (this._outboundBuffer.length > 0 && this._state === 'connected') {
+        const env = this._outboundBuffer.shift()!;
+        if (!await this._dispatchTracked(env)) return;
       }
+    } finally {
+      this._draining = false;
     }
   }
 
-  private async _dispatchOne(env: OutboundEnvelope<P>): Promise<void> {
+  /**
+   * Start one dispatch and track it until it settles; `false` when it failed.
+   *
+   * Started synchronously, so dispatches reach the driver in the order they
+   * were started — the guarantee a caller gets (#987).  A failure re-parks
+   * every dispatch still unconfirmed, the failed one among them, at the head
+   * of the buffer in the order they started, and reports the connection lost.
+   * One that settles after it was re-parked is ignored: the buffer owns it
+   * now, and a success it reports late means it is sent again after the
+   * reconnect — the same at-least-once the re-park of the failed one always
+   * meant.
+   */
+  private async _dispatchTracked(env: OutboundEnvelope<P>): Promise<boolean> {
+    const entry: InFlightDispatch<P> = { env, reparked: false };
+    this._inFlight.push(entry);
     try {
       await this.dispatchOutgoing(env);
     } catch (e) {
-      this._outboundBuffer.unshift(env);
+      if (entry.reparked) return false;
+      this._reparkInFlight();
       this.handleConnectionLost(e instanceof Error ? e : new Error(String(e)));
+      return false;
+    } finally {
+      const index = this._inFlight.indexOf(entry);
+      if (index >= 0) this._inFlight.splice(index, 1);
     }
+    return !entry.reparked;
+  }
+
+  /** Put every unconfirmed dispatch back at the head of the buffer, oldest first — see {@link _dispatchTracked}. */
+  private _reparkInFlight(): void {
+    const pending = this._inFlight.splice(0, this._inFlight.length);
+    for (const entry of pending) entry.reparked = true;
+    this._outboundBuffer.unshift(...pending.map((entry) => entry.env));
   }
 }
+
+/** One dispatch in flight — see `BrokerActor._inFlight`. */
+type InFlightDispatch<P> = {
+  readonly env: OutboundEnvelope<P>;
+  /** Set once the dispatch went back to the buffer; its own settling is then ignored. */
+  reparked: boolean;
+};
 
 /** The `Config` members that take a path first: `hasPath` and every getter. */
 const PATH_ACCESSOR = /^(hasPath|get[A-Z]\w*)$/;

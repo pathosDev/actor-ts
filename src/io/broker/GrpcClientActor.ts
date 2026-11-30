@@ -369,7 +369,7 @@ export class GrpcClientActor
    * handle arriving as `null` all reach this read.
    *
    * Before the guard the bare `command.handle.token` threw inside
-   * `dispatchOutgoing`, and `BrokerActor._dispatchOne` reads *any* throw
+   * `dispatchOutgoing`, and `BrokerActor._dispatchTracked` reads *any* throw
    * from there as a dropped connection: it unshifts the offending
    * envelope back at the head of the outbound buffer and calls
    * `handleConnectionLost`, after which `_drainBuffer` re-dispatches the

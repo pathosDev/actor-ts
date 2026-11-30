@@ -183,6 +183,15 @@ was dropped.  The base class:
   `outboundBuffer` envelopes (default `1000`).  On reconnect,
   drains the buffer in order.
 
+Calls to `dispatchOutgoing` start in the order messages were enqueued,
+and several may be in flight at once, so a broker that confirms each
+message is not held to one per round trip.  A publish that arrives while
+the buffer is still draining waits behind it.  When a dispatch fails,
+every one still unconfirmed goes back to the head of the buffer in the
+order it started, and is sent again after the reconnect — at least once,
+not exactly once: a message whose confirmation was still outstanding may
+arrive twice.
+
 On overflow the base always evicts the **oldest** buffered
 envelope (FIFO) and publishes a `BrokerBufferOverflow` event on
 the event stream — it is never thrown.  With `outboundBuffer: 0`

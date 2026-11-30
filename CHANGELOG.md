@@ -233,6 +233,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   the broker was unreachable and acknowledged to the caller with `true`,
   were discarded on a graceful stop with no dead letter, event or log. Each
   now goes to dead letters.
+- **Broker actors keep their outbound order when dispatches overlap**
+  (#987). A publish that arrived while the base class drained its buffer
+  could start next to the last buffered message and reach the wire first,
+  because "a drain is running" was tested as "the buffer is not empty", and
+  the drain empties the buffer before it awaits the last message. A failed
+  dispatch was put back at the head on its own, ahead of an older message
+  still in flight, and that older message was lost if its call never
+  settled. A publish now waits behind a running drain. The base class
+  tracks every dispatch in flight, and a failure puts all the unconfirmed
+  ones back at the head of the buffer in the order they started.
+  Dispatches still run concurrently, so a broker that confirms each message
+  is not held to one per round trip. Delivery after a failure is at least
+  once: a message whose confirmation was outstanding may be sent twice.
 
 ### Security
 
