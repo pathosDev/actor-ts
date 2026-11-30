@@ -165,6 +165,17 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   Each observer now runs contained: the drop happens, the arrival is
   admitted, the later observers run, and the first throw per observer is
   printed to the console, since a mailbox has no logger.
+- **A stopping shard region dead-letters the messages it still buffers**
+  (#1298). `ShardRegion.postStop` dropped its routing buffer with the map,
+  although every entry carried its sender. The buffer is normally non-empty
+  exactly while a node joins, rebalances or leaves, so on every graceful
+  stop (the `cluster-leave` phase of a rolling deploy) messages the region
+  had accepted disappeared with no dead letter, metric or log line, and an
+  `ask` timed out instead of failing. They now go to dead letters with their
+  original sender, before the region tells its coordinator it is gone. The
+  singleton proxy's no-host buffer had the same gap on
+  `cluster.singleton.stop(...)` and is drained the same way, with no sender,
+  since that buffer never held one.
 
 ### Security
 

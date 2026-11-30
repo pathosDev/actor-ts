@@ -776,7 +776,9 @@ anyone it is going, and waits for that:
    entities.  Each entity finishes the message it is handling — a
    persistent entity's write lands — and runs `postStop`; then the
    region tells the coordinator it is gone, which re-homes its
-   shards.
+   shards.  A message still waiting in the region buffer for a shard
+   home goes to dead letters first, with its sender, so an `ask`
+   fails rather than timing out.
 2. The node's coordinators stop after its regions, so a coordinator
    still active on a leaving leader hears its own regions go and
    re-homes their shards at once — remembered entities restart on

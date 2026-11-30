@@ -164,7 +164,9 @@ cluster.singleton.start(JobScheduler, singletonOptions);
 Host hat — normalerweise eine Gossip-Runde, in einem Ausfall aber
 unbegrenzt.  Jenseits des Limits (Default 1000) gehen Nachrichten mit
 einer Warnung in die Dead Letters, statt den Puffer ewig wachsen zu
-lassen.
+lassen.  Wird der Singleton gestoppt (`cluster.singleton.stop(...)`),
+geht auch das, was der Puffer noch hält, an die Dead Letters, statt
+mit dem Proxy verworfen zu werden.
 
 Auf einer Node, die nur `ref` aufruft, gibt es kein `withBufferSize`,
 das man erreichen könnte — dafür gibt es

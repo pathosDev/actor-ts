@@ -821,6 +821,9 @@ irgendwem sagt, dass der Node geht, und wartet darauf:
    bearbeitet — der Schreibvorgang einer persistenten Entity landet —
    und durchläuft `postStop`; danach meldet die Region dem
    Koordinator, dass sie weg ist, und der verteilt ihre Shards neu.
+   Eine Nachricht, die noch im Puffer der Region auf ein Shard-Zuhause
+   wartet, geht vorher mit ihrem Sender an die Dead Letters, sodass ein
+   `ask` scheitert, statt in den Timeout zu laufen.
 2. Die Koordinatoren des Nodes stoppen nach seinen Regionen, sodass
    ein Koordinator, der auf einem gehenden Leader noch aktiv ist, das
    Ende seiner eigenen Regionen mitbekommt und ihre Shards sofort neu

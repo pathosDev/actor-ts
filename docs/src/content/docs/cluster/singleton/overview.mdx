@@ -158,7 +158,9 @@ cluster.singleton.start(JobScheduler, singletonOptions);
 `bufferSize` bounds what the proxy holds while the cluster has no host
 — normally a gossip round, but nothing bounds it in an outage.  Past
 the cap (default 1000) messages go to dead letters with a warning
-rather than growing the buffer forever.
+rather than growing the buffer forever.  Stopping the singleton
+(`cluster.singleton.stop(...)`) dead-letters what the buffer still
+holds as well, instead of dropping it with the proxy.
 
 On a node that only calls `ref` there is no `withBufferSize` to reach —
 which is why `actor-ts.cluster.singleton.buffer-size` exists:
