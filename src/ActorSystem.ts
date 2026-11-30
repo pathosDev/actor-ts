@@ -470,6 +470,14 @@ export class ActorSystem {
     // as its service identity — has to reach them here.  Structural, so a
     // third-party logger that grew an `attach` benefits too.
     attachLogger(this.log, { scheduler: this.scheduler, systemName: this.name });
+    // From here on a throw leaves something armed that only this system could
+    // release — see `create`.  Cleared at the end of the constructor.
+    ActorSystem.halfBuilt = {
+      scheduler: this.scheduler,
+      ownsScheduler: this.ownsScheduler,
+      log: this.log,
+      closeTimeoutMs: this.loggerCloseTimeoutMs,
+    };
     // Needs a logger, so it cannot ride along with the read above.
     warnIfAskTimeoutUndercutsScatterGather(this.log, this._defaultAskTimeoutMs);
     // Wire the system logger into the bus so a throwing subscriber
@@ -692,7 +700,17 @@ export class ActorSystem {
       (reason, error) => this.onStartupFailed(reason, error),
       () => this.coordinatedShutdownHasBegun(),
     );
+    ActorSystem.halfBuilt = null;
   }
+
+  /**
+   * What a constructor in progress has armed and a throw would strand — set
+   * once the logger is attached, cleared when the constructor completes.  A
+   * static slot rather than an instance field because a throwing constructor
+   * returns no instance to read it from; construction is synchronous, so one
+   * slot is enough.  See {@link create}.
+   */
+  private static halfBuilt: HalfBuiltSystem | null = null;
 
   /**
    * Create a new actor system.  Omitting `name` falls back to
@@ -703,7 +721,23 @@ export class ActorSystem {
     name?: string,
     options: ActorSystemOptions = {},
   ): ActorSystem {
-    return new ActorSystem(name, (options as Partial<ActorSystemOptionsType>));
+    ActorSystem.halfBuilt = null;
+    try {
+      return new ActorSystem(name, (options as Partial<ActorSystemOptionsType>));
+    } catch (error) {
+      // The constructor attaches the logger early and validates later
+      // subsystems after it, so an invalid value — a dead-letter option from
+      // the builder or from HOCON — threw with the sinks live (#1256).  A
+      // `BatchingSink` arms a fixed-rate ticker on attach and opens its
+      // transport, and with no instance nothing could reach them: the
+      // process printed the error and then hung instead of exiting, and a
+      // retry loop around `create` gained a ticker and a transport per
+      // attempt.  Released here, before the error goes on.
+      const halfBuilt = ActorSystem.halfBuilt;
+      ActorSystem.halfBuilt = null;
+      if (halfBuilt !== null) releaseHalfBuilt(halfBuilt);
+      throw error;
+    }
   }
 
   /**
@@ -1875,6 +1909,32 @@ function attachLogger(log: Logger, context: { scheduler: Scheduler; systemName: 
 }
 
 /** A logger's `close`, bound, if it has one. */
+/** See `ActorSystem.halfBuilt`. */
+type HalfBuiltSystem = {
+  readonly scheduler: Scheduler;
+  readonly ownsScheduler: boolean;
+  readonly log: Logger;
+  readonly closeTimeoutMs: number;
+};
+
+/**
+ * Undo what a failed construction armed: shut down the scheduler it built —
+ * which clears every ticker a sink armed on it — and close the logger, which
+ * stops its own ticker and releases its transport.  A borrowed scheduler is
+ * the caller's and stays up; closing the logger is what stops a sink's ticker
+ * on it.  The close runs under the same budget `terminate()` gives it, and is
+ * not awaited: `create` is synchronous, and the error is what the caller is
+ * waiting for.
+ */
+function releaseHalfBuilt(halfBuilt: HalfBuiltSystem): void {
+  if (halfBuilt.ownsScheduler) halfBuilt.scheduler.shutdown();
+  const close = closeOf(halfBuilt.log);
+  if (close === undefined) return;
+  void withinBudget(close, halfBuilt.closeTimeoutMs, 'logger close').catch((closeError: unknown) => {
+    console.error('[actor-ts] closing the logger of a system that failed to start failed:', closeError);
+  });
+}
+
 function closeOf(log: Logger): (() => Promise<void>) | undefined {
   const close = (log as Partial<MultiSinkLogger>).close;
   return typeof close === 'function' ? () => close.call(log) : undefined;

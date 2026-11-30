@@ -259,6 +259,17 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   settings was rejected, because a wrapper a handler returns with default
   settings would then merge into the active scope instead of nesting inside
   it (#928). Two wrappers nested in one behavior stay two scopes.
+- **A system that fails to start no longer hangs the process** (#1256). The
+  `ActorSystem` constructor attaches the logger early and validates later
+  subsystems after it. A batching sink (file, OTLP, Graylog, Loki) arms a
+  fixed-rate flush ticker when it is attached and opens its transport, so an
+  invalid setting read later, such as a dead-letter option from
+  `withDeadLetters` or from HOCON, threw out of `ActorSystem.create` with
+  both still live. The process printed the error and then hung instead of
+  exiting, and a retry loop around `create` gained a ticker and a transport
+  per attempt. `create` now shuts down the scheduler the system built and
+  closes the logger before the error propagates. A scheduler the caller
+  passed in stays up; closing the logger stops the sink's ticker on it.
 
 ### Security
 
