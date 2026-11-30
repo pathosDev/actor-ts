@@ -38,6 +38,7 @@ import {
   redirectTargetOrigin,
   type Route,
 } from './Route.js';
+import { FALLBACK_ROUTE_LABEL, instrumentRequest } from './HttpInstrumentation.js';
 import { HttpError, Status, type HttpRequest, type HttpResponse } from './Types.js';
 import { ConnectionTracker, trackSocket } from './websocket/ConnectionWiring.js';
 
@@ -311,16 +312,17 @@ export class HttpExtension implements Extension {
               const start = Date.now();
               system.log.debug(`[http] ${request.method} ${request.path}`);
               try {
-                const out = await route.handler(request);
-                if (refusesRedirect(system.log, request, out, redirectPolicy)) return redirectRefusedResponse();
+                // A refused redirect is the answer the client gets, so it is
+                // decided inside the instrumented call and is what the
+                // route's metrics and span record (#656).
+                const out = await instrumentRequest(system, request, route.pattern, () => answerGuarded(
+                  system.log, request, redirectPolicy, () => route.handler(request),
+                ));
                 system.log.debug(
                   `[http] ${request.method} ${request.path} → ${out.status} (${Date.now() - start} ms)`,
                 );
                 return out;
               } catch (err) {
-                if (err instanceof HttpError && refusesRedirect(system.log, request, err, redirectPolicy)) {
-                  return redirectRefusedResponse();
-                }
                 // Records the id against `err` too: rethrown untouched, so an
                 // error handler gets the value the handler threw, and the
                 // backend's generic 500 writes the id its line names (#1064).
@@ -394,12 +396,10 @@ export class HttpExtension implements Extension {
             const start = Date.now();
             system.log.debug(`[http] (fallback) ${request.method} ${request.path}`);
             try {
-              const out = await fb.handler(request);
-              return refusesRedirect(system.log, request, out, redirectPolicy) ? redirectRefusedResponse() : out;
+              return await instrumentRequest(system, request, FALLBACK_ROUTE_LABEL, () => answerGuarded(
+                system.log, request, redirectPolicy, async () => fb.handler(request),
+              ));
             } catch (err) {
-              if (err instanceof HttpError && refusesRedirect(system.log, request, err, redirectPolicy)) {
-                return redirectRefusedResponse();
-              }
               // This branch answers with `defaultErrorResponse` instead of
               // re-throwing, so nothing downstream ever sees the error — the
               // log below is the only place it can survive at all.
@@ -626,6 +626,26 @@ function redirectPolicyOf(origins: ReadonlyArray<string>): RedirectPolicy {
     normalised.add(parsed.origin);
   }
   return { allowAny: false, origins: normalised };
+}
+
+/**
+ * `handle`'s answer, with an off-origin redirect — returned or thrown as an
+ * `HttpError` — replaced by the generic 500 {@link refusesRedirect} logs.
+ * Any other throw propagates unchanged.
+ */
+async function answerGuarded(
+  log: Logger,
+  request: HttpRequest,
+  policy: RedirectPolicy,
+  handle: () => Promise<HttpResponse> | HttpResponse,
+): Promise<HttpResponse> {
+  try {
+    const answer = await handle();
+    return refusesRedirect(log, request, answer, policy) ? redirectRefusedResponse() : answer;
+  } catch (err) {
+    if (err instanceof HttpError && refusesRedirect(log, request, err, policy)) return redirectRefusedResponse();
+    throw err;
+  }
 }
 
 /**

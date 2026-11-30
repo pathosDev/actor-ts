@@ -62,6 +62,20 @@ Across cluster nodes, the same `traceparent` rides on the wire
 envelope.  The receiving node extracts it; its
 `actor.receive` span links back to the sender's.
 
+### From an HTTP request
+
+Every request a bound server answers runs inside a **server span**,
+`GET /users/:id`, that continues the caller's W3C `traceparent` when
+the request carries one (and starts a new trace when it does not).  The
+span is the active one for the whole handler, so a `tell` or `ask` the
+handler makes carries it, and the actor spans that follow are its
+children: the request that caused an actor span tree is its root.
+
+The span carries `http.request.method`, `http.route` (the compiled
+pattern) and `http.response.status_code`, and is marked failed for a 5xx
+only — a 4xx is the client's mistake, answered correctly.  A malformed
+`traceparent` is ignored, never refused.
+
 ## Span attributes
 
 ```ts

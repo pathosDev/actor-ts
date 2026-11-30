@@ -418,6 +418,8 @@ describe('Stock cluster metrics', () => {
  */
 const STOCK_LABELS: Readonly<Record<string, ReadonlyArray<string>>> = {
   actor_created_total: [],
+  http_server_requests_total: ['method', 'route', 'status'],
+  http_server_request_duration_seconds: ['method', 'route'],
   actor_terminated_total: [],
   actor_restarted_total: ['class'],
   actor_messages_delivered_total: [],
@@ -502,6 +504,16 @@ const PER_INSTANCE_LABELS: Readonly<Record<string, string>> = {
     + 'bounded by worker-mesh.workers, and the label the metric exists to carry, since '
     + 'which worker went silent is the whole of the alert; the series is removed when '
     + 'the slot leaves the mesh (#1570)',
+  'http_server_requests_total.method': 'a closed set: the nine standard methods, and _OTHER '
+    + 'for any method a client sends to the fallback beyond them — normalised in the recorder, '
+    + 'so no runtime\'s request parser has to be trusted to bound it (#656)',
+  'http_server_requests_total.route': 'the compiled route pattern (/users/:id), never the '
+    + 'request path, so bounded by the routes the application declares, plus one value for the '
+    + 'fallback — the label RED metrics exist to carry (#656)',
+  'http_server_requests_total.status': 'the status the route answered: chosen by route code, '
+    + 'never taken from the request, and a three-digit code at most (#656)',
+  'http_server_request_duration_seconds.method': 'as http_server_requests_total.method',
+  'http_server_request_duration_seconds.route': 'as http_server_requests_total.route',
   'http_rate_limit_backend_errors_total.prefix': 'the keyPrefix of a rateLimit the '
     + 'application constructs in code — never the per-request key, which is client-derived — '
     + 'so bounded by the limiters the deployment declares, and the label that tells which '

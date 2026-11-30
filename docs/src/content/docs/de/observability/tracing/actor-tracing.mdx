@@ -63,6 +63,21 @@ Framework `tracer.withActiveSpan(span, ...)` aus, damit das
 Envelope. Der empfangende Node extrahiert ihn; sein
 `actor.receive`-Span verlinkt zurück zum Sender.
 
+### Aus einem HTTP-Request
+
+Jeder Request, den ein gebundener Server beantwortet, läuft in einem
+**Server-Span**, `GET /users/:id`, der den W3C-`traceparent` des
+Aufrufers fortsetzt, wenn der Request einen trägt (und einen neuen Trace
+beginnt, wenn nicht).  Der Span ist für den ganzen Handler der aktive, ein
+`tell` oder `ask` des Handlers trägt ihn also, und die folgenden
+Actor-Spans sind seine Kinder: Der Request, der einen Actor-Span-Baum
+ausgelöst hat, ist dessen Wurzel.
+
+Der Span trägt `http.request.method`, `http.route` (das kompilierte
+Muster) und `http.response.status_code` und gilt nur bei einem 5xx als
+fehlgeschlagen — ein 4xx ist der Fehler des Clients, korrekt beantwortet.
+Ein fehlerhafter `traceparent` wird ignoriert, nie abgelehnt.
+
 ## Span-Attribute
 
 ```ts

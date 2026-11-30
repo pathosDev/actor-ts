@@ -11,6 +11,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **RED metrics and W3C trace continuation at the HTTP edge** (#656) — every
+  server `bind()` starts now counts its requests in
+  `http_server_requests_total{method,route,status}` and times them in
+  `http_server_request_duration_seconds{method,route}`, keyed on the
+  compiled route pattern (`/users/:id`) rather than the path, the fallback
+  as `(fallback)` and any non-standard method as `_OTHER`, so the series
+  stay bounded by what the application declares.  While tracing is on, each
+  request runs in a server span that continues an inbound `traceparent`
+  (a malformed one is ignored) and is the active span for the handler, so
+  the actor spans a `tell` or `ask` from the handler causes are its
+  children.  An off-origin redirect the server refuses is recorded as the
+  500 the client gets.  Both halves cost two null checks while metrics and
+  tracing are off.
 - **`multipart/form-data` and streamed file uploads** (#807) — `entity()`
   now decodes a multipart body into a record of fields and files: text
   fields as strings, files as `UploadedFile` (`filename`, `contentType`,

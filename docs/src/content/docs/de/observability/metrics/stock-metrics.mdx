@@ -628,6 +628,25 @@ erfasst, wie jeder Fan-out endete und wie lange der Aufrufer wartete:
 keine Latenz beobachtet. Keine der beiden Familien trägt einen
 Router-Pfad, mehrere Router in einem System aggregieren also.
 
+## HTTP-Server-Metriken
+
+| Metrik | Typ | Labels | Bedeutung |
+| --- | --- | --- | --- |
+| `http_server_requests_total` | counter | `method`, `route`, `status` | Requests, die eine Route oder der Fallback beantwortet hat. |
+| `http_server_request_duration_seconds` | histogram | `method`, `route` | Zeit, die eine Route zum Antworten brauchte. |
+
+Das RED-Paar jedes Servers, den `bind()` startet: Rate und Fehler aus dem
+Counter, Dauer aus dem Histogramm.  `route` ist das **kompilierte
+Muster** — `/users/:id`, nie `/users/42` —, die Serien sind also durch
+die deklarierten Routen begrenzt, und der Fallback ist eine Route,
+`(fallback)`.  `method` ist eine der neun Standard-Methoden, oder
+`_OTHER` für jede andere, die ein Client an den Fallback schickt.
+`status` ist, was die Route geantwortet hat: der Status der Antwort, bei
+einem Throw der Status des `HttpError` und 500 für alles andere — bevor
+ein serverweiter `withErrorHandler` ihn umbilden kann.  Ein Request, den
+weder eine Route noch der Fallback beantwortet hat (die eigene 404 des
+Backends, ein 413 für einen zu großen Body), wird nicht gezählt.
+
 ## HTTP-Middleware-Metriken
 
 | Metrik | Typ | Labels | Bedeutung |
