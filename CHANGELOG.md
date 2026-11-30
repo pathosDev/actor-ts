@@ -77,6 +77,16 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A retained ref to a stopped actor no longer pins its state and its
+  ancestors** (#1171). A `LocalActorRef` holds its cell for as long as the
+  ref lives, and refs to stopped actors are kept routinely: in an ask's
+  closure, a router's routee list, a stored sender. The terminated cell
+  kept its actor instance, the behaviour closures over it and its parent
+  cell, so one such ref held the actor's user state and every ancestor's
+  cell and instance up the tree. A terminated cell now lets go of all
+  three. The singleton manager's warm hand-over, which read the stopped
+  instance from the cell, now keeps the instance it built itself until the
+  hand-over has read it.
 - **`ReceiveTimeout` no longer fires right after a handler that ran longer
   than the timeout** (#922). The timer ran on through the handler and was
   re-armed only after it returned. A timeout command the timer had queued
