@@ -268,10 +268,20 @@ strategy decides.  `maxRetries: -1`, what a hand-built
 never restarts at all.
 
 The tally belongs to the `supervise` wrapper rather than to the
-strategy, so one strategy value handed to several behaviors gives
+strategy, so one strategy value handed to several actors gives
 each of them its own allowance.  It accumulates across the restarts
 it counts; only installing a *new* `supervise` wrapper starts a
 fresh one.
+
+A wrapper the behavior rebuilds is not new if it carries the **same
+strategy object**: a behavior that returns a fresh
+`Behaviors.supervise(…).onFailure(strategy)` for every state keeps one
+scope and one tally, so a state that keeps crashing still escalates
+after `maxRetries`.  Define the strategy once for that — one built
+inline on every call is a new object each time, and each rebuild then
+starts a fresh allowance.  Two wrappers nested in one behavior stay two
+scopes even when they share a strategy object, and a wrapper a handler
+returns with a strategy of its own nests inside the active scope.
 
 Escalating past the bound layers the two supervisors instead of
 duplicating them.  A restart the parent grants builds a brand-new

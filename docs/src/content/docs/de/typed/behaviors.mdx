@@ -274,10 +274,22 @@ weitergeworfen, wo die Strategie des Parents entscheidet.
 nicht erst.
 
 Die Zählung gehört zum `supervise`-Wrapper, nicht zur Strategie —
-ein Strategie-Wert, den du mehreren Behaviors gibst, verschafft
+ein Strategie-Wert, den du mehreren Actors gibst, verschafft
 also jedem sein eigenes Kontingent.  Sie summiert sich über die
 Restarts, die sie zählt; nur ein *neuer* `supervise`-Wrapper
 beginnt von vorn.
+
+Ein Wrapper, den das Behavior neu baut, ist nicht neu, wenn er
+**dasselbe Strategie-Objekt** trägt: Ein Behavior, das für jeden
+Zustand ein frisches `Behaviors.supervise(…).onFailure(strategy)`
+zurückgibt, behält einen Scope und eine Zählung, und ein Zustand, der
+immer wieder abstürzt, eskaliert nach `maxRetries`.  Definiere die
+Strategie dafür einmal — eine, die bei jedem Aufruf inline gebaut wird,
+ist jedes Mal ein neues Objekt, und jeder Neubau beginnt dann ein
+frisches Kontingent.  Zwei in einem Behavior verschachtelte Wrapper
+bleiben zwei Scopes, auch mit demselben Strategie-Objekt, und ein
+Wrapper, den ein Handler mit eigener Strategie zurückgibt, wird in den
+aktiven Scope verschachtelt.
 
 Die Eskalation jenseits der Grenze schichtet die beiden
 Supervisoren, statt sie zu duplizieren.  Ein Restart, den der
