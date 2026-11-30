@@ -202,7 +202,7 @@ Every outcome is named, so nothing fails quietly:
 | --- | --- |
 | `replayed` | Handed back; the entry left the queue. `recipientPath` is where it actually went. |
 | `unknown-entry` | No such id — already replayed, or aged out. |
-| `unresolved-recipient` | Nothing at the destination path; the entry stays. |
+| `unresolved-recipient` | Nothing at the destination path, or an alternate of `''` or `'/'`, which would name the root guardian; the entry stays. |
 | `degraded-payload` | Provenance only; there is nothing to redeliver. |
 | `quarantined` | Already replayed `max-replays` times. |
 

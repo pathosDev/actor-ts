@@ -222,6 +222,14 @@ export class DeadLetterQueue {
    * entry, now recording the alternate as its `recipientPath`: that is where
    * the message actually failed this time, and it is what the next person
    * reading the queue needs to see.
+   *
+   * **An alternate that names the root is refused** (#1249): `''` and `'/'`
+   * both resolve to the root guardian, which swallowed the letter while this
+   * reported `replayed`.  The answer is `unresolved-recipient`, and the entry
+   * stays in the queue.  A path under `/system` is still accepted, on purpose:
+   * many letters were addressed to a `/system` actor in the first place — the
+   * pub-sub mediator, a delivery controller — and replaying them there is
+   * the ordinary case.
    */
   async replay(id: string, alternateRecipientPath?: string): Promise<DeadLetterReplayResult> {
     await this._restore();
@@ -403,7 +411,10 @@ export class DeadLetterQueue {
   private resolve(path: string | null): ActorRef | null {
     if (path === null) return null;
     const segments = parseSelectionPath(this.system, path);
-    if (segments === null) return null;
+    // No segments is the root guardian — what `''` and `'/'` parse to.  It is
+    // never a letter's recipient, and telling it one swallows the letter
+    // while `replay` reports success (#1249).
+    if (segments === null || segments.length === 0) return null;
     const refOption = this.system._resolvePath(segments);
     return refOption.isSome() ? refOption.value : null;
   }

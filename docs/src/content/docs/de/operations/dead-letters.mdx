@@ -214,7 +214,7 @@ Jeder Ausgang hat einen Namen, damit nichts still scheitert:
 | --- | --- |
 | `replayed` | Zurückgegeben; der Eintrag hat die Queue verlassen. `recipientPath` ist, wohin es tatsächlich ging. |
 | `unknown-entry` | Keine solche id — bereits zugestellt oder gealtert. |
-| `unresolved-recipient` | Unter dem Zielpfad ist nichts; der Eintrag bleibt. |
+| `unresolved-recipient` | Unter dem Zielpfad ist nichts, oder die Alternative ist `''` oder `'/'`, die den Root-Guardian bezeichnen würde; der Eintrag bleibt. |
 | `degraded-payload` | Nur Herkunft; es gibt nichts erneut zuzustellen. |
 | `quarantined` | Bereits `max-replays`-mal erneut zugestellt. |
 
