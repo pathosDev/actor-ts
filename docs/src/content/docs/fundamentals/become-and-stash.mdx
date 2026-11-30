@@ -323,7 +323,10 @@ dropped during the initialization window.
 
   The same holds for the typed DSL's
   [`Behaviors.withStash`](/typed/behaviors/) buffer, including the
-  restart a `Behaviors.supervise` strategy performs on its own.
+  restart a `Behaviors.supervise` strategy performs on its own.  That
+  restart replaces only what the `supervise` wraps, so it drains only
+  the buffers declared inside it: a `withStash` around the `supervise`
+  belongs to a behavior that keeps running, and keeps its messages.
 </Aside>
 
 ## When to reach for which

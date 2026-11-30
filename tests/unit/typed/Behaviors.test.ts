@@ -788,6 +788,38 @@ describe('Behaviors.withStash — messages that never get unstashed', () => {
     expect(mine().map((l) => l.message)).toEqual(['a', 'b']);
     await sys.terminate();
   });
+
+  test('a typed restart keeps a stash buffer declared outside its scope (#1244)', async () => {
+    const sys = newSys('typed-stash-outer-survives-restart');
+    const letters = await listenForDeadLetters(sys);
+    const handled: string[] = [];
+    let outerSize = -1;
+
+    // Stash outside, supervise inside: the restart re-resolves only the inner
+    // behavior, so the outer buffer belongs to something still running.
+    const behavior = Behaviors.withStash<string>(4, (outer) =>
+      Behaviors.supervise(Behaviors.receive<string>((_context, message) => {
+        if (message === 'park') outer.stash('kept');
+        else if (message === 'boom') throw new Error('inner failure');
+        else if (message === 'measure') outerSize = outer.size;
+        else if (message === 'release') outer.unstashAll();
+        else handled.push(message);
+        return Behaviors.same;
+      })).onFailure(new OneForOneStrategy(() => Directive.Restart, { maxRetries: 5, withinTimeRangeMs: 1_000 })),
+    );
+    const ref = sys.spawnTypedAnonymous(behavior);
+
+    ref.tell('park');
+    ref.tell('boom');
+    ref.tell('measure');
+    await awaitCondition(() => outerSize !== -1, { label: 'the outer buffer was measured after the restart' });
+    expect(outerSize).toBe(1);
+
+    ref.tell('release');
+    await awaitCondition(() => handled.includes('kept'), { label: 'the kept message was replayed and handled' });
+    expect(letters.filter((l) => l.recipient.equals(ref)).map((l) => l.message)).toEqual([]);
+    await sys.terminate();
+  });
 });
 
 describe('Behaviors.supervise', () => {

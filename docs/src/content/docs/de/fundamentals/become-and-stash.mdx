@@ -334,6 +334,10 @@ Initialisierungs-Fensters kein Traffic verloren geht.
   Dasselbe gilt für den Puffer von
   [`Behaviors.withStash`](/de/typed/behaviors/) im typed-DSL — auch für
   den Restart, den eine `Behaviors.supervise`-Strategie selbst ausführt.
+  Dieser Restart ersetzt nur, was das `supervise` umschließt, und leert
+  deshalb nur die Puffer, die darin deklariert sind: ein `withStash` um
+  das `supervise` herum gehört zu einem Behavior, das weiterläuft, und
+  behält seine Nachrichten.
 </Aside>
 
 ## Wann zu welchem greifen

@@ -116,7 +116,12 @@ export class TypedActor<T> extends Actor<T> {
    * below the scope that decided it.
    */
   private readonly supervisionScopes: SupervisionScope<T>[] = [];
-  private readonly stashBuffers: StashBufferImplementation<T>[] = [];
+  /**
+   * Every `withStash` buffer the actor has resolved, with how many supervision
+   * scopes were open when it was created — which tells a restart whether the
+   * buffer is inside the restarting scope or outside it (#1244).
+   */
+  private stashBuffers: Array<{ readonly buffer: StashBufferImplementation<T>; readonly scopeDepth: number }> = [];
   private typedContext!: TypedActorContext<T>;
   private signalHandler: ((context: TypedActorContext<T>, signal: Signal) => Behavior<T>) | null = null;
 
@@ -214,8 +219,27 @@ export class TypedActor<T> extends Actor<T> {
    * `StashBuffer.stash(message)` takes any value, not necessarily the one
    * being handled, so there is no one sender to attribute it to.
    */
+  /**
+   * The restart half of {@link deadLetterStashBuffers}: only the buffers
+   * created inside the scope at `index` — those resolved while more than
+   * `index` scopes were open — and they leave the list, since the re-resolve
+   * creates their replacements (#1244).  A buffer created before the scope
+   * at `index` was entered wraps the restarting behavior from outside and
+   * stays.
+   */
+  private deadLetterStashBuffersInside(index: number): void {
+    const inside = this.stashBuffers.filter((entry) => entry.scopeDepth > index);
+    if (inside.length === 0) return;
+    this.stashBuffers = this.stashBuffers.filter((entry) => entry.scopeDepth <= index);
+    for (const { buffer } of inside) {
+      for (const message of buffer.drain()) {
+        this.system.deadLetters.tell(new DeadLetter(message, null, this.self));
+      }
+    }
+  }
+
   private deadLetterStashBuffers(): void {
-    for (const buffer of this.stashBuffers) {
+    for (const { buffer } of this.stashBuffers) {
       for (const message of buffer.drain()) {
         this.system.deadLetters.tell(new DeadLetter(message, null, this.self));
       }
@@ -416,11 +440,13 @@ export class TypedActor<T> extends Actor<T> {
     // scope out to decide on.
     this.supervisionScopes.length = index + 1;
     // A typed restart re-resolves `supervise.child` in place — the cell
-    // never sees it, so `onRecreate`'s drain does not run.  The stash
-    // still cannot carry over (the re-resolved behavior has none of the
-    // state that made those messages un-handleable), so it goes to dead
-    // letters here for exactly the reason it does there.
-    this.deadLetterStashBuffers();
+    // never sees it, so `onRecreate`'s drain does not run.  A stash created
+    // inside this scope cannot carry over (the re-resolved behavior has none
+    // of the state that made those messages un-handleable), so it goes to
+    // dead letters here for exactly the reason it does there.  One declared
+    // outside it belongs to a behavior the restart leaves running, and keeps
+    // what it holds (#1244).
+    this.deadLetterStashBuffersInside(index);
     const resolved = this.resolve(scope.node.child, outerLayers);
     const restarted: ConcreteBehavior<T> = resolved.kind === 'same' ? { kind: 'empty' } : resolved;
     // Interceptors installed *outside* the supervise wrapper are not part
@@ -459,7 +485,7 @@ export class TypedActor<T> extends Actor<T> {
         }))
         .with({ kind: 'with-stash' }, (n): ResolveStep => {
           const buffer = new StashBufferImplementation<T>(n.capacity, this.self);
-          this.stashBuffers.push(buffer);
+          this.stashBuffers.push({ buffer, scopeDepth: this.supervisionScopes.length });
           return { step: 'continue', next: n.factory(buffer) };
         })
         .with({ kind: 'supervise' }, (n): ResolveStep => {
