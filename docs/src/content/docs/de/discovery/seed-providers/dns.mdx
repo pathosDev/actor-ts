@@ -115,13 +115,27 @@ const dnsSeedProviderOptions = DnsSeedProviderOptions.create()
 
 Mit `Cluster.bootstrap({ discovery: 'dns' })` — oder `'auto'`, das
 denselben Provider baut — gibt es keinen Provider, dem man Optionen
-übergeben könnte.  Der Pin wird dann in der Konfiguration gesetzt
-und erreicht den Provider, den die Kurzform baut, samt dem Log, das
+übergeben könnte.  Der Pin kommt dann in die Bootstrap-Optionen und
+erreicht den Provider, den die Kurzform baut, samt dem Log, das
 meldet, was er verwirft (#1107):
+
+```ts
+import { Cluster, ClusterBootstrapOptions } from 'actor-ts/cluster';
+
+const bootstrapOptions = ClusterBootstrapOptions.create('my-app')
+  .withDiscovery('dns')
+  .withDnsPinnedAddresses(['10.0.0.0/8']);
+await Cluster.bootstrap(bootstrapOptions);
+```
+
+Oder in der Konfiguration; sind beide gesetzt, gewinnt die Option:
 
 ```hocon
 actor-ts.discovery.dns.pinned-addresses = ["10.0.0.0/8"]
 ```
+
+Die Option wird zusammen mit einer expliziten `seeds`-Liste oder einem
+eigenen `SeedProvider` abgelehnt, weil keins von beiden diesen Provider baut.
 
 **Die Form der Einträge hängt vom Modus ab**, weil die beiden Modi
 zu Unterschiedlichem auflösen:
