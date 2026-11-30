@@ -11,6 +11,14 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **FSM state timeouts and an unhandled-message handler** (#640).
+  `forMax(state, ms, handler)` leaves a state that has gone `ms` without a
+  message. The window starts on entry and again after every handled
+  message, and leaving the state cancels it. `whenUnhandled(handler)`
+  receives a message in a state with no `when` handler, or one whose
+  handler returned `this.notHandled()`; such messages used to be logged and
+  dropped. A throwing `onTransition` listener is now logged at warn instead
+  of swallowed.
 - **`UncoveredCompactionError`** (`actor-ts/persistence`), thrown by
   `deleteHistory` when no snapshot covers the compaction (#1180).
 - **`KafkaActor`, `AmqpActor` and `MqttActor` name a target that never
@@ -38,6 +46,16 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   builds it.
 
 ### Changed
+
+- **BREAKING — an FSM enters its initial state, running its `onEnter`**
+  (#640). The entry hook ran only on a transition, so the same state behaved
+  differently depending on whether the FSM started in it or came back to
+  it. The initial state is now entered in `FSM.preStart`, which also starts
+  its `forMax` window. `FsmResult` gains a third variant, `UnhandledResult`.
+  *Migration:* an `FSM` subclass that overrides `preStart` calls
+  `super.preStart()`. An `onEnter` for the initial state that must not run
+  at start moves its work into the transition that leaves the state. Code
+  matching `FsmResult` exhaustively handles `{ kind: 'unhandled' }`.
 
 - **BREAKING — `startTimerWithFixedDelay` is a real fixed delay now, and
   `startTimerAtFixedRate` is new** (#921). The fixed-delay timer was built

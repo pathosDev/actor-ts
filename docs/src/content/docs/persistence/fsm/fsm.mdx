@@ -46,10 +46,13 @@ class FSM<SName, SData, Message> extends Actor<Message> {
   protected onEnter(state: SName, hook: (data: SData) => void | Promise<void>): void;
   protected onExitState(state: SName, hook: (data: SData) => void | Promise<void>): void;
   protected onTransition(listener: TransitionCallback<SName, SData>): void;
+  protected forMax(state: SName, afterMs: number, handler: StateTimeoutHandler<SName, SData>): void;
+  protected whenUnhandled(handler: StateHandler<SName, SData, Message>): void;
 
   // In handlers:
   protected goto(state: SName, data: SData): Transition<SName, SData>;
   protected stay(data: SData): StayTransition<SData>;
+  protected notHandled(): UnhandledResult;
 
   // Read-only:
   protected get state(): SName;
@@ -122,6 +125,40 @@ Errors thrown in these callbacks are **caught and logged** (a
 warning via `this.log.warn`) — they do **not** reach the actor's
 supervisor, and the transition completes regardless.
 
+The **initial state is entered too**: its `onEnter` runs in
+`preStart`, before the first message, so a state behaves the same
+whether the FSM started in it or came back to it.  A subclass that
+overrides `preStart` calls `super.preStart()`.  Before 0.20 the
+hook ran only on a transition.
+
+## `forMax` — state timeouts
+
+```ts
+this.forMax('open', 30_000, (data) => this.goto('closed', data));
+```
+
+Leave a state that has gone `afterMs` without a message.  The
+window starts when the state is entered — the initial state
+included — and starts over after every message the state handles,
+a `stay` included; leaving the state cancels it.  The handler
+returns a `goto` or a `stay` like a `when` handler, and a `stay`
+starts the window again.  The timeout runs on `context.timers`, so
+a `ManualScheduler` drives it in a test.
+
+## `whenUnhandled`
+
+```ts
+this.whenUnhandled((data, message) => {
+  this.log.debug(`ignored ${String(message)} in ${this.state}`);
+  return this.stay(data);
+});
+```
+
+Receives what a state does not handle: a message in a state that
+has no `when` handler, or one whose handler returned
+`this.notHandled()`.  It answers like a `when` handler.  Without
+it, such a message is logged at warn and dropped.
+
 ## `onTransition`
 
 ```ts
@@ -135,6 +172,8 @@ new data.  Use for global instrumentation (every transition gets
 metric'd) without listing per-state callbacks.
 
 Multiple listeners are supported — `onTransition` appends each.
+A listener that throws is logged at warn and the others still run;
+before 0.20 its error was swallowed without a trace.
 
 ## Reading the current state
 
