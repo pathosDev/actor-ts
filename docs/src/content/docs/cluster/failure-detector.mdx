@@ -499,18 +499,30 @@ wrong signal for two questions it looks like it answers:
 either caveat:
 
 ```ts
-import { ReachabilityChanged } from 'actor-ts/cluster';
+import { MemberRemoved, MemberUp, ReachabilityChanged } from 'actor-ts/cluster';
 
 cluster.subscribe((evt) => {
   if (evt instanceof ReachabilityChanged) {
     peerHealth.gauge({ peer: evt.address.toString() }).set(evt.reachable ? 1 : 0);
+  } else if (evt instanceof MemberRemoved) {
+    // The run is gone; its reachability ends here.
+    peerHealth.gauge({ peer: evt.member.address.toString() }).set(0);
+  } else if (evt instanceof MemberUp) {
+    // A new run at that address starts healthy, with no event of its own.
+    peerHealth.gauge({ peer: evt.member.address.toString() }).set(1);
   }
 });
 ```
 
 It fires **on transition only** — once when the detector stops seeing
 a peer, once when it sees it again — and never for a peer that has been
-healthy since this node first met it.  The verdict is recomputed once
+healthy since this node first met it.  The edges belong to **one run of
+the peer**: a peer the detector downs is removed, its verdict goes with
+it, and when the address comes back — as a new run, since a downed run
+cannot rejoin — that run starts healthy and announces nothing until it
+falls silent itself.  That is why the gauge above also listens for
+`MemberRemoved` and `MemberUp`: without them it would stay at 0 for a
+peer that came back as a new run.  The verdict is recomputed once
 per `heartbeatIntervalMs` and turns negative at `unreachableAfterMs`
 under the simple detector, or where φ crosses `unreachable-threshold`
 under φ-accrual — about 4.06 s of silence at the shipped settings — so

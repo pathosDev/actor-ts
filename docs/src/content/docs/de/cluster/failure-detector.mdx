@@ -540,18 +540,31 @@ zum falschen Signal für zwei Fragen, die es zu beantworten scheint:
 beide Einschränkungen:
 
 ```ts
-import { ReachabilityChanged } from 'actor-ts/cluster';
+import { MemberRemoved, MemberUp, ReachabilityChanged } from 'actor-ts/cluster';
 
 cluster.subscribe((evt) => {
   if (evt instanceof ReachabilityChanged) {
     peerHealth.gauge({ peer: evt.address.toString() }).set(evt.reachable ? 1 : 0);
+  } else if (evt instanceof MemberRemoved) {
+    // Der Lauf ist weg; seine Erreichbarkeit endet hier.
+    peerHealth.gauge({ peer: evt.member.address.toString() }).set(0);
+  } else if (evt instanceof MemberUp) {
+    // Ein neuer Lauf unter der Adresse beginnt gesund, ohne eigenes Event.
+    peerHealth.gauge({ peer: evt.member.address.toString() }).set(1);
   }
 });
 ```
 
 Es feuert **nur bei Übergängen** — einmal, wenn der Detector einen Peer
 aus den Augen verliert, einmal, wenn er ihn wiedersieht — und nie für
-einen Peer, der seit dem ersten Kontakt gesund war. Das Urteil wird
+einen Peer, der seit dem ersten Kontakt gesund war. Die Übergänge gehören
+zu **einem Lauf des Peers**: Ein Peer, den der Detector downt, wird
+entfernt, sein Urteil geht mit ihm, und wenn die Adresse wiederkommt —
+als neuer Lauf, denn ein gedownter Lauf kann nicht wieder beitreten —,
+beginnt dieser Lauf gesund und meldet nichts, bis er selbst verstummt.
+Deshalb hört das Gauge oben auch auf `MemberRemoved` und `MemberUp`:
+Ohne sie bliebe es für einen Peer, der als neuer Lauf zurückkam, auf 0.
+Das Urteil wird
 einmal pro `heartbeatIntervalMs` neu berechnet und kippt beim einfachen
 Detector bei `unreachableAfterMs`, bei φ-Accrual dort, wo φ den
 `unreachable-threshold` überschreitet — bei den ausgelieferten
