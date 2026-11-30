@@ -14,6 +14,7 @@ import { assertValidEntryTags } from '../storage/TagValidator.js';
 import {
   buildMongoResource,
   isMongoDuplicateKeyError,
+  MONGO_STORE_COLLECTION_OPTIONS,
   type MongoCollectionLike,
   type MongoDatabaseLike,
 } from './MongoClient.js';
@@ -73,6 +74,16 @@ type MetaDocument = {
  * keys, and would quietly change how `undefined` and dates come back.  The
  * other backends store JSON text too, so an event stream means the same thing
  * everywhere.
+ *
+ * **Every read that feeds recovery or a sequence-number decision goes to the
+ * primary** (#1242), whatever the connection's read preference: the replay,
+ * the head, the compaction mark.  A secondary that has not applied the newest
+ * writes would hand back a truncated replay or a stale head under a newer
+ * snapshot — #736's failure modes, which `DynamoDbJournal` answers with strong
+ * reads.  The pin is per collection (`MONGO_STORE_COLLECTION_OPTIONS`), read
+ * concern `'local'` so a `w: 1` write the actor just made is seen; its cost is
+ * that these reads are not spread over secondaries.  The snapshot and
+ * durable-state stores carry the same pin.
  *
  * Being a cross-process store, it exposes no in-process event bus, so the query
  * layer polls — same as Postgres and Cassandra.  Tag queries do use an index:
@@ -251,11 +262,11 @@ export class MongoJournal extends MongoStore implements Journal {
    * `events?: JournalEventBus` field, and a method of that name would shadow it.
    */
   private eventDocuments(database: MongoDatabaseLike): MongoCollectionLike<EventDocument> {
-    return database.collection<EventDocument>(this.eventsName);
+    return database.collection<EventDocument>(this.eventsName, MONGO_STORE_COLLECTION_OPTIONS);
   }
 
   private meta(database: MongoDatabaseLike): MongoCollectionLike<MetaDocument> {
-    return database.collection<MetaDocument>(this.metaName);
+    return database.collection<MetaDocument>(this.metaName, MONGO_STORE_COLLECTION_OPTIONS);
   }
 
   /** Highest sequence number ever written — the events head or the compaction mark. */

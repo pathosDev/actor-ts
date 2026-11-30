@@ -154,6 +154,22 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   connection stays up. This is a floor, not a budget: `DistributedData`'s
   gossip budget stays, and the `Receptionist` and `DistributedPubSub` gossip
   producers are still unbounded (#1305, #1261).
+- **The MongoDB stores read recovery state from the primary** (#1242). They
+  read through whatever the connection said, and `readPreference=secondary`
+  is a legal and common thing to put in a MongoDB URI. The replay, the
+  head, the compaction mark, the newest snapshot, the durable state and the
+  storage identity were then served by a member that might not have applied
+  the newest writes. A truncated replay recovered the actor events behind; a
+  stale head under a newer snapshot raised `SnapshotIntegrityError` on every
+  restart. These are #736's two failure modes, reached with no attacker.
+  The three stores now open their collections with read preference
+  `primary` and read concern `local`, per collection, so this holds whatever
+  the URL, `clientOptions` or a handed-over client say, and nothing on the
+  connection has to be refused. `local` rather than `majority`: on the
+  primary it returns every acknowledged write, and a `w: 1` write is not yet
+  majority-committed. The cost is that these reads are not spread over
+  secondaries. `MongoDatabaseLike.collection` takes the options as a new
+  optional second parameter.
 
 ## [0.19.1] — 2026-11-24
 

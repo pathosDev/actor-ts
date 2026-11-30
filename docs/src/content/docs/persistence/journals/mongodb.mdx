@@ -335,6 +335,27 @@ through contention — which is the only thing a transaction would have bought.
   prefix risk — see [pluggable backends](/persistence/overview/#pluggable-backends).
 </Aside>
 
+## Read consistency
+
+Every read that feeds recovery or a sequence-number decision goes to the
+**primary**, with read concern `local`: the journal's replay, its head and
+its compaction mark, the newest snapshot, the durable state and the
+storage identity. The three stores set this per collection, so it holds
+whatever the connection says. A URI with `readPreference=secondary`, or a
+client handed over with one, still reads from secondaries for everything
+else.
+
+Without the pin, a secondary that had not applied the newest writes would
+answer those reads. A replay would come back truncated, and the actor would
+recover events behind. A stale head under a newer snapshot would fail the
+snapshot check with `SnapshotIntegrityError`, on every restart. The read
+concern is `local` and not `majority` because, on the primary, it returns
+every acknowledged write: an event written with `w: 1` is not yet
+majority-committed, and a majority read could miss the event the actor just
+persisted. How durable a write is stays your connection's write concern.
+
+The cost: these reads are never spread over secondaries.
+
 ## Tag queries
 
 `MongoQuery` gives `currentEventsByTag` an indexed path.  Because `tags` is an

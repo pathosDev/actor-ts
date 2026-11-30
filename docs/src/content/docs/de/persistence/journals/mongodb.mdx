@@ -354,6 +354,29 @@ das Einzige gewesen, was eine Transaktion gebracht hätte.
   Präfix-Risiko in Kauf; siehe [austauschbare Backends](/de/persistence/overview/#austauschbare-backends).
 </Aside>
 
+## Lesekonsistenz
+
+Jeder Read, der in eine Recovery oder eine Entscheidung über
+Sequenznummern eingeht, geht an den **Primary**, mit Read Concern
+`local`: der Replay des Journals, sein Head und seine Compaction-Marke,
+der neueste Snapshot, der Durable State und die Storage-Identität. Die
+drei Stores setzen das pro Collection, also gilt es unabhängig davon, was
+die Verbindung sagt. Eine URI mit `readPreference=secondary` oder ein so
+übergebener Client liest für alles andere weiterhin von Secondaries.
+
+Ohne diese Festlegung würde ein Secondary antworten, der die neuesten
+Writes noch nicht angewendet hat. Ein Replay käme dann verkürzt zurück,
+und der Actor würde mit Events im Rückstand recovern. Ein veralteter Head
+unter einem neueren Snapshot ließe die Snapshot-Prüfung mit
+`SnapshotIntegrityError` scheitern, bei jedem Neustart. Der Read Concern
+ist `local` und nicht `majority`, weil er auf dem Primary jeden
+bestätigten Write liefert: ein mit `w: 1` geschriebenes Event ist noch
+nicht majority-committed, und ein Majority-Read könnte genau das Event
+verpassen, das der Actor gerade persistiert hat. Wie dauerhaft ein Write
+ist, bleibt der Write Concern deiner Verbindung.
+
+Der Preis: diese Reads werden nie auf Secondaries verteilt.
+
 ## Tag-Queries
 
 `MongoQuery` gibt `currentEventsByTag` einen indizierten Pfad.  Weil `tags` ein

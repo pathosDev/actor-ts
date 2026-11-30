@@ -69,9 +69,47 @@ export interface MongoCollectionLike<TDocument extends MongoDocument = MongoDocu
   createIndex(spec: MongoSortSpec, options?: { unique?: boolean; name?: string }): Promise<string>;
 }
 
+/**
+ * The per-collection options a store opens its collections with — the subset
+ * of the driver's `CollectionOptions` this layer sets.  See
+ * {@link MONGO_STORE_COLLECTION_OPTIONS}.
+ */
+export type MongoCollectionOptions = {
+  readonly readPreference?: 'primary';
+  readonly readConcern?: { readonly level: 'local' };
+};
+
+/**
+ * **Every read that feeds recovery or a sequence-number decision goes to the
+ * primary** (#1242).  The three stores used to read through whatever the
+ * connection said, and `readPreference=secondary` is a legal, documented and
+ * common thing to put in a MongoDB URI: the replay, the head, the newest
+ * snapshot and the durable state were then served by a member that had not
+ * applied the newest writes.  A truncated replay recovers the actor events
+ * behind; a stale head under a newer snapshot makes
+ * `assertTrustworthySnapshot` throw `SnapshotIntegrityError` on every
+ * restart.  Those are #736's two failure modes, which `DynamoDbJournal`
+ * answers by making every such read strong.
+ *
+ * The pin is per collection, so it holds whatever the URL, `clientOptions` or
+ * a handed-over client say, and nothing on the connection has to be refused:
+ * a connection that reads from secondaries still does for everything else.
+ * `'local'` and not `'majority'`: on the primary it returns every
+ * acknowledged write, and a write acknowledged with `w: 1` is not yet
+ * majority-committed, so a majority read could miss the event the actor just
+ * persisted — the very truncation this prevents.  How durable a write is stays
+ * the connection's write concern.  The cost is that these reads cannot be
+ * spread over secondaries, which is the trade `DynamoDbJournal` makes too.
+ */
+export const MONGO_STORE_COLLECTION_OPTIONS: MongoCollectionOptions = Object.freeze({
+  readPreference: 'primary',
+  readConcern: Object.freeze({ level: 'local' }),
+} as const);
+
 export interface MongoDatabaseLike {
   collection<TDocument extends MongoDocument = MongoDocument>(
     name: string,
+    options?: MongoCollectionOptions,
   ): MongoCollectionLike<TDocument>;
   /**
    * Run a database command — the driver's `Db.command`.  A store sends
