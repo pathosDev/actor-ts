@@ -39,6 +39,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Changed
 
+- **BREAKING — `startTimerWithFixedDelay` is a real fixed delay now, and
+  `startTimerAtFixedRate` is new** (#921). The fixed-delay timer was built
+  on `scheduleAtFixedRate`, a free-running interval, so a handler slower
+  than the interval accumulated ticks. Under the default `drop-head` bound
+  those ticks then evicted the actor's real work. Each interval is now
+  measured from the end of the previous tick's handling: the next tick is
+  armed once the actor has handled this one, or a bounded mailbox has
+  dropped it, so a slow handler has at most one tick pending. The
+  wall-clock behaviour is still available as `startTimerAtFixedRate` on
+  `context.timers`.
+  *Migration:* code that relied on ticks keeping a wall-clock cadence
+  under load calls `startTimerAtFixedRate` instead.
+
 - **BREAKING — `KeepReferee` refuses a referee address no member can have**
   (#1758). The strategy finds its referee by comparing the configured string
   with each member's `address.toString()`, but the validator only checked
