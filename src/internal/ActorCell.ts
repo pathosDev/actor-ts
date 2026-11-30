@@ -1958,7 +1958,10 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // without bound and every publish paid an O(N) walk that ended in a
     // dead letter per departed subscriber (#645).  Before the ActorStopped
     // publish below, so a stopping actor is not handed its own stop event.
-    this.system.eventStream.unsubscribe(this.self);
+    // Every bus that keeps subscriptions by ref, not only the node-local one:
+    // the cluster event stream held a stopped subscriber for the life of the
+    // node, the same failure one layer out (#1731).
+    this.system._releaseSubscriptionsOf(this.self);
 
     // Stock metric: count terminations (clean stop OR post-failure path).
     // Gated like its counterpart in `onCreate`, and for the same reason.

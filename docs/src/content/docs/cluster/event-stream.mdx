@@ -168,6 +168,13 @@ keeps local and remote delivery in one order rather than racing each other.
 A test therefore waits for the delivery instead of asserting straight after
 the publish.
 
+A subscriber that stops is released from this bus as it is from
+`system.eventStream`, in the same step of its termination, so a
+short-lived subscriber needs no `unsubscribe` in `postStop` here either.
+Before v0.20.0 it was not: a stopped subscriber stayed on the cluster bus
+for the life of the node, and every matching publish turned into a dead
+letter addressed to it.
+
 ## Which bus, and which subscribe
 
 Three things on this page look alike and are not:
