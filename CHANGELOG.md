@@ -259,6 +259,17 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   settings was rejected, because a wrapper a handler returns with default
   settings would then merge into the active scope instead of nesting inside
   it (#928). Two wrappers nested in one behavior stay two scopes.
+- **A restarted member no longer inherits its previous run's storage
+  identities or configuration facts** (#1752). A peer that had not heard of
+  a restart kept gossiping the previous run's record, either its tombstone
+  or the live record of a run that crashed, and the two fields that ride
+  beside the record filled an empty slot from it. Storage identities are
+  fill-only, so the new run's own statement never landed afterwards, and
+  the agreement check compared against a database the node no longer used.
+  Stale configuration facts could bar the member from placement under an
+  enforcing compatibility check. Both fields now apply the rule the app
+  version already had: a record naming another incarnation says nothing
+  about the held run. Records without an incarnation fill as before.
 - **A subscriber that stops is released from `cluster.eventStream` too**
   (#1731). The cluster bus keeps its subscriptions in an `EventStream` of
   its own, and an actor's stop path released only `system.eventStream`. So
