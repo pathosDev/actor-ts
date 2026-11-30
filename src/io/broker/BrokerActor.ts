@@ -13,7 +13,7 @@ import {
   type CircuitState,
 } from '../../pattern/CircuitBreaker.js';
 import { CircuitBreakerExtensionId } from '../../pattern/CircuitBreakerExtension.js';
-import { Terminated } from '../../SystemMessages.js';
+import { DeadLetter, Terminated } from '../../SystemMessages.js';
 import { BidirectionalMultiMap } from '../../util/BidirectionalMultiMap.js';
 import type { OptionsBuilder } from '../../util/OptionsBuilder.js';
 import type { OptionsValidator } from '../../util/OptionsValidator.js';
@@ -839,6 +839,13 @@ export abstract class BrokerActor<
     if (this._transportOpened) this._state = 'disconnecting';
     await this._closeTransport();
     this._state = 'disconnected';
+    // What is still buffered was accepted while the broker was unreachable,
+    // and the caller was told `true`.  It goes to dead letters rather than
+    // with the array (#989): every other loss path in the framework produces
+    // one, and an operator asking what an outage cost can then see it.
+    for (const env of this._outboundBuffer) {
+      this.system.deadLetters.tell(new DeadLetter(env.payload, null, this.self));
+    }
     this._outboundBuffer = [];
     this._subscriptions.clear();
     // Cleared alongside the relation.  The old pair left its reverse leg
@@ -1309,7 +1316,10 @@ export abstract class BrokerActor<
   private _handleReconnect(cause: Error): void {
     if (this._stopped) return;
     const policy = this.options.reconnect;
-    if (policy === false) return;
+    if (policy === false) {
+      this._giveUp();
+      return;
+    }
     const initial = policy?.initialDelayMs ?? DEFAULT_RECONNECT.initialDelayMs;
     const maxDelay = policy?.maxDelayMs ?? DEFAULT_RECONNECT.maxDelayMs;
     const factor = policy?.factor ?? DEFAULT_RECONNECT.factor;
@@ -1322,6 +1332,7 @@ export abstract class BrokerActor<
         this.self.path.toString(), this.redactedEndpointLabel(), this._reconnectAttempt - 1,
         redactErrorCredentials(cause),
       ));
+      this._giveUp();
       return;
     }
     const backoff = Math.min(initial * Math.pow(factor, this._reconnectAttempt - 1), maxDelay);
@@ -1425,6 +1436,21 @@ export abstract class BrokerActor<
   }
 
   private _scheduledReconnectCancel: (() => void) | null = null;
+
+  /**
+   * The base class stops reconnecting: tell the driver too (#988).  Both
+   * terminal exits of {@link _handleReconnect} used to return with the failed
+   * attempt's transport still open — `_closeTransport` ran only at the top of
+   * the next attempt and in `postStop` — so an ioredis client kept its own
+   * reconnect timer, an amqplib connection its sockets and listeners, an
+   * mqtt.js client its own retry loop, for the rest of the actor's life.  One
+   * leak per terminal failure, in a system that spawns a broker actor per
+   * tenant.  Not awaited: the caller is a synchronous failure path, and
+   * `_closeTransport` catches and logs what the subclass throws.
+   */
+  private _giveUp(): void {
+    void this._closeTransport();
+  }
 
   private async _drainBuffer(): Promise<void> {
     while (this._outboundBuffer.length > 0 && this._state === 'connected') {

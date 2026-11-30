@@ -220,6 +220,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   now records how many supervision scopes were open when it was created,
   and a restart drains only the buffers created inside the restarting
   scope. A stop or a restart of the whole actor still drains everything.
+- **A broker actor that gives up reconnecting closes its driver connection**
+  (#988). Both terminal exits of the reconnect loop, `reconnect: false` and
+  a spent `max-attempts` budget, returned with the failed attempt's
+  transport still open. An ioredis client went on with its own reconnect
+  timer, an amqplib connection kept its sockets and listeners, and an
+  mqtt.js client its own retry loop, all for the rest of the actor's life:
+  one leak per terminal failure. Giving up now runs the same teardown a
+  stop does.
+- **A stopping broker actor dead-letters its unsent outbound buffer**
+  (#989). Up to `outbound-buffer` messages (default 1000), accepted while
+  the broker was unreachable and acknowledged to the caller with `true`,
+  were discarded on a graceful stop with no dead letter, event or log. Each
+  now goes to dead letters.
 
 ### Security
 
