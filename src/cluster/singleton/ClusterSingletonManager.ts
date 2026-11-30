@@ -10,6 +10,7 @@ import { LocalActorRef } from '../../internal/LocalActorRef.js';
 import { SystemGroups, singletonManagerName, systemActorPath } from '../../internal/SystemPaths.js';
 import { fromNullable, type Option } from '../../util/Option.js';
 import type { Cluster } from '../Cluster.js';
+import { RemoteActorRef } from '../RemoteActorRef.js';
 import type { Member } from '../Member.js';
 import type { NodeAddress } from '../NodeAddress.js';
 import { ClusterSingletonManagerOptionsValidator } from './ClusterSingletonManagerOptions.js';
@@ -38,6 +39,7 @@ import {
   SINGLETON_HAND_OVER_BUFFER_SIZE,
   SINGLETON_HAND_OVER_RETRY_INTERVAL_MS,
   SINGLETON_HAND_OVER_STATE_RETENTION_MS,
+  SINGLETON_HOST_DISAGREEMENT_HOLD_GOSSIP_ROUNDS,
   SINGLETON_HOST_DISAGREEMENT_HOLD_MS,
   SINGLETON_RESTART_BACKOFF_MS,
 } from '../Constants.js';
@@ -176,6 +178,34 @@ export function changesSingletonHost(event: ClusterEvent): boolean {
 export type SingletonDeliver = {
   readonly kind: 'singleton-deliver';
   readonly body: unknown;
+  /**
+   * The peer whose connection carried the message here, when it came over the
+   * wire — the address the transport authenticated, never a payload field.
+   * A host that stood down forwards a late message to its successor, and
+   * never back to the node it came from (#1265); this is what it checks.
+   */
+  readonly from?: NodeAddress;
+};
+
+/**
+ * The `from` of an envelope that carries a singleton message on behalf of
+ * `sender`, so the receiving node can rebuild the sender and the instance — or
+ * a dead letter — can name it (#1211).
+ *
+ * Only a sender on *this* node is named.  The receiving cluster turns the path
+ * into a ref addressed to whichever node sent the frame, so the path of a
+ * remote sender, relayed by a stood-down host, would rebuild a ref to the
+ * relay rather than to the actor; `null` is the honest answer there.
+ */
+export function envelopeSenderPath(sender: ActorRef | null): string | null {
+  if (sender === null || sender instanceof RemoteActorRef) return null;
+  return sender.path.toString();
+}
+
+/** A routed message waiting for an instance, with whoever sent it. */
+type HeldMessage = {
+  readonly body: unknown;
+  readonly sender: ActorRef | null;
 };
 
 /* --------------------- internal mailbox events --------------------- */
@@ -261,7 +291,7 @@ type PendingHandOver = {
   /** Re-sends the request to whoever is still on {@link awaiting}. */
   readonly retryTimer: Cancellable;
   /** Messages routed here while the wait is on; flushed into the child on spawn. */
-  readonly held: unknown[];
+  readonly held: HeldMessage[];
   /**
    * A predecessor's warm state, if one arrived on an acknowledgment (#194).
    *
@@ -352,7 +382,19 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    * host — see {@link holdWhileHostingIsUndecided}.  Flushed by {@link spawn},
    * dead-lettered by {@link dropHostDisagreementHold}.
    */
-  private readonly hostDisagreementHold: unknown[] = [];
+  private readonly hostDisagreementHold: HeldMessage[] = [];
+
+  /**
+   * Set when this node stopped its instance because another node now hosts —
+   * the election moved, or a successor asked for the hand-over — and cleared
+   * by the next {@link spawn}.  A lease loss does not set it: that is this
+   * node losing the right to host, not handing the singleton to anyone.
+   *
+   * While it is set, a message that still arrives here is one sent from a
+   * view one gossip round behind ours, and our own view can name where it
+   * should have gone — see {@link forwardToSuccessor} (#1265).
+   */
+  private stoodDownForSuccessor = false;
 
   /** Backstop that ends {@link hostDisagreementHold} if no reconcile does. */
   private hostDisagreementHoldTimer: Cancellable | null = null;
@@ -726,31 +768,72 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    */
   private onSingletonDeliver(message: SingletonDeliver): void {
     if (message.kind !== 'singleton-deliver') return;
+    // The sender rides through every path below — into the instance, into a
+    // hold, onto a forward, into a dead letter — so `context.sender` works in
+    // a remotely routed singleton and a lost message names who sent it (#1211).
+    const sender = this.sender.toNullable();
     if (!this.child) {
       // This node *is* the elected host and the child is merely not spawned
       // yet, because a peer has not finished standing down.  Holding is not a
       // nicety here: the hand-over wait is a window this manager opened
       // itself, so dead-lettering through it would pay for "at most one
       // instance" with message loss on every host move (#949).
-      if (this.handOver !== null && this.holdUntilHandOverCompletes(message.body)) return;
+      if (this.handOver !== null && this.holdUntilHandOverCompletes(message.body, sender)) return;
+      // The outgoing side of a host move (#1265): this node hosted, stood down
+      // for a successor, and the message comes from a view that has not caught
+      // up.  Our own view names the successor, so send it on rather than park
+      // it for a spawn that is not coming here.
+      if (this.forwardToSuccessor(message, sender)) return;
       // The same window one step earlier, and the half #949 left open (#637):
       // this node has not concluded it is the host *yet*, so there is no
       // hand-over to hold against — but a peer routed here, which is that peer
       // saying it is.  Hold rather than dead-letter while the two views
       // disagree; see {@link holdWhileHostingIsUndecided}.
-      if (this.holdWhileHostingIsUndecided(message.body)) return;
+      if (this.holdWhileHostingIsUndecided(message.body, sender)) return;
       this.warnNotHostedOnce();
       // The manager, not `/deadLetters`, is the recipient: this node was
       // addressed as the singleton's host and could not deliver, and the
       // manager's path is what identifies *which* singleton and *which*
       // node that was.  The body is unwrapped so the letter carries what
       // the application sent, not the transport frame around it.
-      this.system.deadLetters.tell(
-        new DeadLetter(message.body, this.sender.toNullable(), this.self),
-      );
+      this.system.deadLetters.tell(new DeadLetter(message.body, sender, this.self));
       return;
     }
-    this.child.tell(message.body as never);
+    this.child.tell(message.body as never, sender);
+  }
+
+  /**
+   * Send a late message on to the node that took the singleton over from this
+   * one, once (#1265).  `false` when this node did not stand down for a
+   * successor, when its view names no other host, or when that host is the
+   * very peer the message came from — the caller then holds or dead-letters
+   * it as before.
+   *
+   * The last check is the loop guard.  Two nodes that both stood down, each
+   * with a view naming the other, would otherwise bounce a message between
+   * them at network speed until their views converged.  Refusing to send a
+   * message back where it came from breaks every two-node cycle, and a longer
+   * one needs three nodes that all stood down with rotating views — which
+   * gossip ends within a round.
+   *
+   * The plain body goes, not a frame of its own: the receiving node treats it
+   * exactly like a message its own proxies routed, which is what it is, and a
+   * node still on a version without this forward receives nothing it does not
+   * already understand.
+   */
+  private forwardToSuccessor(message: SingletonDeliver, sender: ActorRef | null): boolean {
+    if (!this.stoodDownForSuccessor) return false;
+    const cluster = this.options.cluster;
+    const host = singletonHost(cluster, this.options.role).toNullable();
+    if (host === null || host.address.equals(cluster.selfAddress)) return false;
+    if (message.from !== undefined && host.address.equals(message.from)) return false;
+    cluster._sendEnvelope(host.address, {
+      kind: 'envelope',
+      to: singletonManagerPath(host.address.systemName, this.options.typeName),
+      from: envelopeSenderPath(sender),
+      body: message.body,
+    });
+    return true;
   }
 
   /**
@@ -780,6 +863,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
       this.takeOverHosting();
     } else if (!want && this.child) {
       this.stopChild('leader moved away or role lost');
+      this.stoodDownForSuccessor = true;
     }
   }
 
@@ -810,6 +894,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     } else {
       if (this.leaseState === 'held') {
         this.stopChild('leader moved away or role lost');
+        this.stoodDownForSuccessor = true;
         // The release is deferred until the child's `Terminated` arrives —
         // releasing now is handing a follower permission to spawn against an
         // instance that is still draining, which is the whole failure the
@@ -916,8 +1001,19 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     if (this.handOver !== null) return;
     const peers = this.handOverPeers();
     if (peers.length === 0) {
-      // Single eligible node — nobody to ask, so the v1 timing guarantee is
-      // untouched: the child exists the moment gossip says this node hosts.
+      // Nobody reachable to ask, so the v1 timing guarantee is untouched: the
+      // child exists the moment gossip says this node hosts.  Whether nobody
+      // is *running* an instance is a separate question this node's view
+      // cannot always answer — see {@link soleHostDoubt} (#1264).
+      const doubt = this.soleHostDoubt();
+      if (doubt !== null) {
+        this.log.warn(
+          `singleton '${this.options.typeName}': hosting without asking any peer to stand down, `
+          + `because none is reachably up in this node's view — but ${doubt}.  Uniqueness was `
+          + 'not proven: a second live instance is possible until membership converges.  '
+          + 'Configure a lease if "at most one" has to hold through this.',
+        );
+      }
       this.spawn();
       return;
     }
@@ -1007,6 +1103,43 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    * asked to stand down, and pretending otherwise is what
    * {@link changesSingletonHost} refuses to do for the same reason.
    */
+  /**
+   * Why an empty {@link handOverPeers} does not prove this node is alone, or
+   * `null` when it does (#1264).
+   *
+   * The peer set is this node's own view of who is reachably `up`, and an empty
+   * one means "nobody I can ask", not "nobody is hosting".  The two diverge in
+   * two states, and both are visible from here:
+   *
+   * - **This node formed its own cluster although seeds were configured.**  It
+   *   self-elected because no seed promoted it in time, so an existing cluster
+   *   behind those seeds may be running its own instance.  This is also the
+   *   ordinary founding of a seeded cluster, which is why it is a warning and
+   *   not a refusal: the founder cannot tell the two apart either.
+   * - **An eligible member is on file but not reachably `up`** — joining,
+   *   leaving, or unreachable.  A converged view of a genuinely single host has
+   *   no such member; a member this node cannot reach may be hosting right now.
+   *
+   * A standalone node, with no seeds and nobody else on file, gets `null`:
+   * its view is complete by construction, and warning there would put a line
+   * in every single-node run.
+   */
+  private soleHostDoubt(): string | null {
+    const cluster = this.options.cluster;
+    if (cluster.selfElected && cluster._hasSeeds) {
+      return 'this node formed a new cluster after no seed promoted it, so an existing cluster '
+        + 'behind those seeds may be hosting its own instance';
+    }
+    const role = this.options.role;
+    const unconfirmed = cluster.getMembers().filter((member) =>
+      !member.address.equals(cluster.selfAddress)
+      && member.status !== 'down'
+      && (role === undefined || member.hasRole(role)));
+    if (unconfirmed.length === 0) return null;
+    return `${unconfirmed.length} eligible member(s) are on file without being reachably up `
+      + `(${unconfirmed.map((member) => `${member.address.toString()} ${member.status}`).join(', ')})`;
+  }
+
   private handOverPeers(): NodeAddress[] {
     const cluster = this.options.cluster;
     const eligible = this.options.role === undefined
@@ -1090,7 +1223,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
       this.dropHeld(pending.held, "this node's own previous instance is still stopping");
       return;
     }
-    for (const body of pending.held) this.child.tell(body as never);
+    for (const { body, sender } of pending.held) this.child.tell(body as never, sender);
   }
 
   /**
@@ -1116,11 +1249,11 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    * same reason: the buffer exists to preserve the order the caller sent in,
    * and dropping from the front hands the singleton a torn prefix of it.
    */
-  private holdUntilHandOverCompletes(body: unknown): boolean {
+  private holdUntilHandOverCompletes(body: unknown, sender: ActorRef | null): boolean {
     const pending = this.handOver;
     if (pending === null) return false;
     if (pending.held.length >= SINGLETON_HAND_OVER_BUFFER_SIZE) return false;
-    pending.held.push(body);
+    pending.held.push({ body, sender });
     return true;
   }
 
@@ -1164,16 +1297,16 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    * is also what keeps the neighbouring "routed here but not hosting"
    * assertion honest rather than merely slower.
    */
-  private holdWhileHostingIsUndecided(body: unknown): boolean {
+  private holdWhileHostingIsUndecided(body: unknown, sender: ActorRef | null): boolean {
     if (this.terminallyStopped) return false;
     if (this.hostDisagreementHold.length >= SINGLETON_HAND_OVER_BUFFER_SIZE) return false;
-    this.hostDisagreementHold.push(body);
+    this.hostDisagreementHold.push({ body, sender });
     // Armed once, on the transition out of empty: re-arming per message would
     // let a steady sender extend the hold indefinitely, which is the unbounded
     // buffer the cap exists to prevent wearing a different hat.
     if (this.hostDisagreementHoldTimer === null) {
       this.hostDisagreementHoldTimer = this.system.scheduler.scheduleOnceFunction(
-        SINGLETON_HOST_DISAGREEMENT_HOLD_MS,
+        this.hostDisagreementHoldMs(),
         () => {
           // Through the mailbox: a scheduler tick fires outside a message turn,
           // and every other transition in this manager arrives as a message.
@@ -1185,13 +1318,35 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
   }
 
   /**
-   * The backstop fired: no reconcile has taken over hosting and none has
-   * concluded this node is not the host either.  Two gossip intervals is long
-   * enough that our view is not merely lagging.
+   * How long {@link holdWhileHostingIsUndecided} waits for this node's view to
+   * catch up: {@link SINGLETON_HOST_DISAGREEMENT_HOLD_GOSSIP_ROUNDS} rounds of
+   * *this* cluster's gossip, and never less than
+   * {@link SINGLETON_HOST_DISAGREEMENT_HOLD_MS} (#1285).
+   *
+   * The timer is the hold's only discharge short of a spawn, so it has to
+   * outlast the window it covers, and that window is made of gossip rounds.
+   * A fixed two seconds was two rounds at the default cadence and less than
+   * one on a cluster gossiping every two seconds or slower — which
+   * dead-lettered the very take-over messages the hold exists to keep.
+   */
+  private hostDisagreementHoldMs(): number {
+    return Math.max(
+      SINGLETON_HOST_DISAGREEMENT_HOLD_MS,
+      SINGLETON_HOST_DISAGREEMENT_HOLD_GOSSIP_ROUNDS * this.options.cluster._gossipIntervalMs,
+    );
+  }
+
+  /**
+   * The backstop fired: no spawn has taken the held messages.  The reason says
+   * which side of a host move this node was on (#1265): a node that never
+   * agreed it hosts, or one that did and stood down without a successor it
+   * could forward to.
    */
   private onHostDisagreementHoldExpired(): void {
     this.dropHostDisagreementHold(
-      'this node was routed to as the host but its own view never agreed',
+      this.stoodDownForSuccessor
+        ? 'this node hosted, stood down, and its view names no other host to forward them to'
+        : 'this node was routed to as the host but its own view never agreed',
     );
   }
 
@@ -1206,7 +1361,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     this.hostDisagreementHoldTimer = null;
     if (this.hostDisagreementHold.length === 0) return;
     const held = this.hostDisagreementHold.splice(0, this.hostDisagreementHold.length);
-    for (const body of held) this.child?.tell(body as never);
+    for (const { body, sender } of held) this.child?.tell(body as never, sender);
   }
 
   /** Give up on the hold and dead-letter it, with the reason in the log. */
@@ -1220,14 +1375,14 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
   }
 
   /** Everything a wait was holding, to dead letters, with the reason in the log. */
-  private dropHeld(held: readonly unknown[], reason: string): void {
+  private dropHeld(held: readonly HeldMessage[], reason: string): void {
     if (held.length === 0) return;
     this.log.warn(
       `singleton '${this.options.typeName}': ${held.length} message(s) held for the hand-over `
       + `are going to dead letters — ${reason}`,
     );
-    for (const body of held) {
-      this.system.deadLetters.tell(new DeadLetter(body, null, this.self));
+    for (const { body, sender } of held) {
+      this.system.deadLetters.tell(new DeadLetter(body, sender, this.self));
     }
   }
 
@@ -1257,6 +1412,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
       }
       this.handOverRequesters.set(peer.toString(), peer);
       this.stopChild(`hand-over requested by ${peer}`);
+      this.stoodDownForSuccessor = true;
       return;
     }
     if (this.pendingStop) {
@@ -1663,6 +1819,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     // Before the log line and before `completeHandOver` flushes its own buffer:
     // these were routed here first, so they enter the mailbox first (#637).
     this.flushHostDisagreementHold();
+    this.stoodDownForSuccessor = false;
     // The "routed here but not hosting" condition has just cleared; unlatch so
     // a later episode is reported rather than passing silently.
     this.warnedNotHosted = false;

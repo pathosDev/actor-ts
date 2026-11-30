@@ -8,6 +8,7 @@ import { DeadLetter } from '../../SystemMessages.js';
 import { singletonProxyName } from '../../internal/SystemPaths.js';
 import {
   changesSingletonHost,
+  envelopeSenderPath,
   singletonHost,
   singletonManagerPath,
   type SingletonDeliver,
@@ -256,7 +257,9 @@ export class ClusterSingletonProxy<TCommand> extends ActorRef<TCommand> {
         // manager logs it as unrecognised and drops it, with nothing on the
         // dead-letter stream to say a message was lost (#949).
         to: singletonManagerPath(hostAddress.systemName, this.key.typeName),
-        from: null,
+        // The sender crosses the wire, so the instance sees it as
+        // `context.sender` and a dead letter on the far side names it (#1211).
+        from: envelopeSenderPath(sender),
         body: message,
       });
       return;
@@ -264,7 +267,7 @@ export class ClusterSingletonProxy<TCommand> extends ActorRef<TCommand> {
     const manager = this.localManager();
     if (manager) {
       const payload: SingletonDeliver = { kind: 'singleton-deliver', body: message };
-      manager.tell(payload as never);
+      manager.tell(payload as never, sender);
       return;
     }
     this.onMissingHost(message, sender);

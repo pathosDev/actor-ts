@@ -136,6 +136,22 @@ export const shardCoordinatorName = (typeName: string): string => `coordinator-$
 export const singletonManagerName = (typeName: string): string => `manager-${typeName}`;
 
 /**
+ * Whether guardian-rooted `segments` (`['system', 'cluster', 'singleton', 'manager-x']`,
+ * as `parsePathSegments` returns them) name a singleton manager — the path a
+ * peer addresses when it elects this node to host.  The cluster reads it to
+ * dead-letter a frame for a manager it does not run (#1211) without importing
+ * the singleton module.
+ */
+export function isSingletonManagerPath(segments: readonly string[]): boolean {
+  const group = SystemGroups.clusterSingleton.split('/');
+  if (segments.length !== group.length + 2 || segments[0] !== 'system') return false;
+  if (!group.every((segment, i) => segments[i + 1] === segment)) return false;
+  const name = segments[group.length + 1] ?? '';
+  const prefix = singletonManagerName('');
+  return name.length > prefix.length && name.startsWith(prefix);
+}
+
+/**
  * Singleton proxy for `typeName`.  Synthetic — no actor is ever spawned here;
  * `ClusterSingletonProxy` is a bare `ActorRef` that needs a plausible path to
  * report in logs and dead letters.

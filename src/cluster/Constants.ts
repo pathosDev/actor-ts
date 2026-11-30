@@ -557,20 +557,22 @@ export const SINGLETON_HAND_OVER_STATE_RETENTION_MS = 2_000;
  * message against.  Those messages were dead-lettered, which is
  * "zero dropped messages" failing on the very transition #637 is about.
  *
- * The buffer is normally discharged by an *event* rather than by this timer —
- * the next reconcile either takes over hosting (the messages flush into the
- * new instance) or concludes this node is not the host (they dead-letter at
- * once, so a node that genuinely will not host is no slower to report than it
- * was).  This number only bounds the case where no further cluster event
- * arrives at all.
+ * The hold ends in one of two ways: a spawn on this node, which flushes it
+ * into the new instance, or this timer, which dead-letters it.  Nothing else
+ * discharges it — a reconcile that concludes "not the host" deliberately does
+ * not, because a joining node's view answers `false` several times before it
+ * can see that it hosts (see `ClusterSingletonManager.holdWhileHostingIsUndecided`).
+ * So the timer is not a rare backstop, and a node that genuinely will not host
+ * reports its dead letters this much later than it did before #637 — the
+ * CHANGELOG's migration note for that change says so.
  *
- * Two seconds — two gossip intervals at the default cadence
- * (`DEFAULT_GOSSIP_INTERVAL_MS` in `src/util/Constants.ts`), because that is
- * the quantity the window is made of.  Written as a literal rather than
- * derived from it, because this module imports nothing by design (see the
- * header) and a cluster configured with a slower gossip has the reconcile
- * discharge above to fall back on, which does not depend on this number at
- * all.
+ * This is the **floor**; the hold actually used is
+ * {@link SINGLETON_HOST_DISAGREEMENT_HOLD_GOSSIP_ROUNDS} rounds of the cluster's
+ * configured gossip, when that is longer (#1285).  Two seconds is two rounds at
+ * the default cadence (`DEFAULT_GOSSIP_INTERVAL_MS` in `src/util/Constants.ts`),
+ * so the default cluster holds exactly as long as before.  The derivation lives
+ * in the manager, which can see the cluster, because this module imports
+ * nothing from its own subsystem (see the header).
  *
  * Deliberately far below {@link DEFAULT_SINGLETON_HAND_OVER_TIMEOUT_MS}: that
  * one waits on another node's cooperation, this one waits on our own view
@@ -578,6 +580,16 @@ export const SINGLETON_HAND_OVER_STATE_RETENTION_MS = 2_000;
  * longer is holding a message for a host that is not coming.
  */
 export const SINGLETON_HOST_DISAGREEMENT_HOLD_MS = 2_000;
+
+/**
+ * How many rounds of the cluster's configured gossip the host-disagreement
+ * hold lasts at least (#1285) — see {@link SINGLETON_HOST_DISAGREEMENT_HOLD_MS}.
+ *
+ * Two, because the window is one round (a joining node is `up` in its peers'
+ * views a round before its own) and the second is margin for the round that was
+ * already in flight when the message arrived.
+ */
+export const SINGLETON_HOST_DISAGREEMENT_HOLD_GOSSIP_ROUNDS = 2;
 
 /**
  * How often an outstanding {@link SingletonHandOverRequest} is re-sent while

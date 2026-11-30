@@ -351,6 +351,17 @@ Where the invariant has to survive it, use a
 [lease](/cluster/singleton/with-lease/).  A third party both sides can
 reach is the only arbiter available when the two cannot reach each other.
 
+The same warning appears when there is **nobody to ask at all** and this
+node's view cannot vouch for that.  With no other eligible member
+reachably `up`, the manager spawns at once — but it warns first if this
+node formed its own cluster although seeds were configured (an existing
+cluster behind those seeds may be hosting), or if an eligible member is
+on file without being reachably `up` (joining, leaving, unreachable).  A
+standalone node with no seeds and nobody else on file spawns silently:
+its view is complete by construction.  The founder of a seeded cluster
+sees the warning too, because it cannot tell founding a cluster from
+founding a rival one either.
+
 One configuration pays the timeout needlessly: a node that is an `up`
 member, is eligible to host, and never mentions the singleton at all —
 neither `start(...)` nor `ref(...)`.  It has nothing registered to answer
@@ -450,10 +461,25 @@ has opted out of hosting altogether — `restartOnTermination: false` after
 its instance stopped — is the one case that *is* evidence, and it
 dead-letters immediately rather than holding.
 
-The hold is capped at 1000 messages and expires after two seconds, after
-which the messages dead-letter as below.  Reaching the expiry means this
-node was routed to as the host and its own view never agreed, which is a
-membership problem rather than a timing one.
+The hold is capped at 1000 messages and expires after two rounds of the
+cluster's configured gossip — two seconds at the default one-second
+cadence, and never less than that — after which the messages dead-letter
+as below.  It scales with the gossip because the window it covers is
+made of gossip rounds: a fixed two seconds was shorter than one round on
+a cluster gossiping every two seconds or slower.  Reaching the expiry
+means this node was routed to as the host and its own view never agreed,
+which is a membership problem rather than a timing one.
+
+The other side of a host move is the outgoing host.  Once it has stood
+down — the election moved, or a successor asked for the hand-over — a
+message that still arrives there comes from a view one gossip round
+behind, and its own view names the successor.  It **forwards** the
+message there, once, instead of holding it for a spawn that is not
+coming.  It never sends a message back to the peer it came from, so two
+nodes that both stood down cannot bounce one between them; such a
+message, and one arriving when no other host can be named, is held and
+dead-lettered as above, with a reason that says the node hosted and stood
+down.
 
 A message that arrives at a manager which is not hosting **and has no
 prospect of hosting** goes to `system.deadLetters`, with a single latched
@@ -471,7 +497,15 @@ Two neighbouring cases end the same way, deliberately.  The proxy
 buffers while *no* node hosts the singleton at all and dead-letters
 past `bufferSize`; and it dead-letters immediately when this node is
 the elected host but never called `start(...)`, which is a deployment
-mistake that will not heal on its own.
+mistake that will not heal on its own.  The far end of that mistake
+dead-letters too: a node routed to as the host that never started the
+singleton at all — neither `start(...)` nor `ref(...)` — puts the
+message on its own dead-letter stream with one latched warning.
+
+The sender travels with the message across the wire, so a singleton reads
+`context.sender` for a message routed from another node just as it does
+for a local one, and every dead letter above names who sent what was
+lost.
 
 **Before v0.17.0 the manager logged a warning per message and dropped
 it.** Nothing reached the dead-letter stream, so the loss was invisible
