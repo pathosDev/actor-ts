@@ -307,7 +307,9 @@ import { Aside } from '@astrojs/starlight/components';
   16 MiB — änderbar über `actor-ts.remote.max-frame-bytes` oder
   `ClusterOptions.withMaxFrameBytes(…)` (ein selbst konstruierter
   Transport nimmt es als `TcpTransport`-Konstruktorargument).
-  Größere Frames scheitern; die Nachricht landet in Dead Letters. Für große Payloads nutze einen separaten
+  Ein größerer Frame wird nicht gesendet: der sendende Knoten loggt
+  ihn auf `error` und verwirft ihn, und die Verbindung zum Peer
+  bleibt bestehen. Für große Payloads nutze einen separaten
   Nebenkanal (HTTP-Upload, S3 Presigned URL) und übergib eine
   Referenz in der Actor-Nachricht.
 </Aside>

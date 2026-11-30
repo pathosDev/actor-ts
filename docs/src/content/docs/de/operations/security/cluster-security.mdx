@@ -765,10 +765,13 @@ Kostüm eines Security-Fixes.
 Die Decke, die man kennen sollte, ist nicht der Heap. Gossip
 trägt die vollständige Mitgliederliste, also überschreitet der
 eigene Frame eines Knotens bei rund 110 000 Einträgen
-`remote.max-frame-bytes`, und jeder Peer beendet die Verbindung
-schon am Längen-Präfix — der Knoten wirft sich selbst aus dem
-Cluster, während er noch läuft, lange bevor irgendwo der
-Speicher ausgeht.
+`remote.max-frame-bytes`. Sein Transport weigert sich, diesen
+Frame zu senden, und loggt das auf `error`; die Verbindungen
+bleiben also bestehen, aber das Gossip des Knotens erreicht
+niemanden mehr und die Mitgliedersicht konvergiert nicht mehr —
+lange bevor irgendwo der Speicher ausgeht. (Vor #1306 wurde der
+Frame gesendet, und jeder Peer beendete die Verbindung schon am
+Längen-Präfix.)
 
 Der Failure Detector unterliegt derselben Grenze. Er hält Zustand pro
 Peer und legte diesen früher für jede Verbindungsidentität an, unter

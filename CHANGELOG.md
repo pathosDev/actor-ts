@@ -124,6 +124,20 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   route, with the error value, and the 500 carries the request id the line
   names. A thrown `HttpError` still refuses the upgrade with its own status
   and logs no error.
+- **The cluster transport no longer writes a frame its peer must refuse**
+  (#1306). `max-frame-bytes` was checked on the receiving side only. A
+  sender that produced one oversized frame wrote it anyway, and the peer
+  dropped the whole connection on the length prefix, taking heartbeats,
+  gossip and every `tell` batched with it. `send` is fire-and-forget, so the
+  producer never learned and sent the same frame again on its next tick:
+  any subsystem, or any user `tell` with a large payload, could keep a link
+  down for good. `TcpTransport` now compares each encoded payload with its
+  own cap before writing, as the receiver does, drops a frame over it, and
+  logs one `error` line naming the frame kind, the peer and both sizes. The
+  line reads "not sending", so it is told apart from a peer sending one. The
+  connection stays up. This is a floor, not a budget: `DistributedData`'s
+  gossip budget stays, and the `Receptionist` and `DistributedPubSub` gossip
+  producers are still unbounded (#1305, #1261).
 
 ## [0.19.1] — 2026-11-24
 

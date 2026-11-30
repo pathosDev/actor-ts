@@ -292,8 +292,9 @@ import { Aside } from '@astrojs/starlight/components';
   `actor-ts.remote.max-frame-bytes`, or
   `ClusterOptions.withMaxFrameBytes(…)`, to change it (a transport you
   construct yourself takes it as a `TcpTransport` constructor
-  argument).  Frames larger than the cap fail; the message
-  dead-letters.  For large payloads, use a separate side-channel
+  argument).  A frame larger than the cap is not sent: the sending
+  node logs it at `error` and drops it, and the connection to the
+  peer stays up.  For large payloads, use a separate side-channel
   (HTTP upload, S3 presigned URL) and pass a reference in the
   actor message.
 </Aside>

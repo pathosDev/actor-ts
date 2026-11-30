@@ -137,7 +137,9 @@ describe('TcpTransport delivers a frame addressed to its own node (#1813)', () =
 
     expect(uncaught).toEqual([]);
     expect(delivered).toEqual([]);
-    expect(log.records.filter((record) => record.level === 'warn' && record.message.startsWith('frame-decoder error')))
+    // Refused where it is produced, as on a real connection (#1306) — before
+    // that it reached the decoder and was refused there with a warn.
+    expect(log.records.filter((record) => record.level === 'error' && record.message.startsWith("not sending an 'envelope' frame")))
       .toHaveLength(1);
   });
 
