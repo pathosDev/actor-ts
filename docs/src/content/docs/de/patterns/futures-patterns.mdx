@@ -193,7 +193,9 @@ p.cancel();
 
 Das zurückgegebene `CancellablePromise<T>` hat eine
 `.cancel()`-Methode, die den Timer cleared und das Promise rejected.
-Nützlich zum Bauen Timeout-artiger Abort-Logik:
+Wer darauf wartet, sieht die Ablehnung; wer nicht wartet, braucht kein
+`.catch`, denn die Cancellation wird nie als unbehandelte Ablehnung
+gemeldet.  Nützlich zum Bauen Timeout-artiger Abort-Logik:
 
 ```ts
 const work = expensiveOperation();

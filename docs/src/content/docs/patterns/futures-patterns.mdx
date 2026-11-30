@@ -186,8 +186,10 @@ p.cancel();
 ```
 
 The returned `CancellablePromise<T>` has a `.cancel()` method that
-clears the timer and rejects the promise.  Useful for building
-timeout-style abort logic:
+clears the timer and rejects the promise.  A caller that is awaiting
+it sees the rejection; one that is not needs no `.catch`, because the
+cancellation is never reported as an unhandled rejection.  Useful for
+building timeout-style abort logic:
 
 ```ts
 const work = expensiveOperation();

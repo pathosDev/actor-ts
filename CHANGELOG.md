@@ -146,6 +146,14 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   default. Both variants now run the `tell` through the same guard, and a
   repeating schedule keeps firing past it. A throw inside the target's
   handler is unchanged: it is still the target's supervisor's business.
+- **`after(...).cancel()` no longer raises an unhandled rejection** (#927).
+  `cancel()` rejected the promise, and a caller cancels because they no
+  longer want the result, so usually nothing was attached to it. On Node an
+  unhandled rejection ends the process by default, so the idiom the JSDoc
+  taught could kill it. The cancellation is now marked handled on the
+  promise itself: a caller that awaits or chains it still sees
+  `Error('after: cancelled')`, and one that does not sees nothing. A factory
+  that rejects is unchanged and stays the caller's to handle.
 
 ### Security
 
