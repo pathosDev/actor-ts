@@ -249,6 +249,60 @@ Wiederherstellung fehlschlägt, geht an `onRecoveryFailure`, ebenso
 eine Historie mit Lücke, als `JournalIntegrityError`.  `persist`
 selbst hat keinen eigenen Fehler-Hook.
 
+## Auf eine Bedingung warten
+
+```ts
+import { awaitAssert, awaitCondition } from 'actor-ts/testkit';
+
+counter.tell({ kind: 'increment' });
+await awaitCondition(() => seen.length === 1, { label: 'the increment was handled' });
+
+await awaitAssert(() => {
+  expect(store.read('order-1')).toEqual({ status: 'shipped' });
+}, { label: 'the order projection caught up' });
+```
+
+Ein Actor erledigt seine Arbeit in einem eigenen Turn, ein Test, der direkt
+nach einem `tell` prüft, liest also Zustand, der noch nicht geschrieben ist.
+Eine feste Verzögerung verdeckt das auf einer ruhigen Maschine und scheitert
+unter Last.  `awaitCondition` fragt stattdessen den beobachtbaren Zustand ab
+und kehrt zurück, sobald er gilt; das `timeoutMs` (Standard 2 s, skaliert
+mit `ACTOR_TS_TEST_TIME_FACTOR`) ist also ein Fehlerbudget und nicht die
+erwartete Dauer, und die Meldung nennt das `label`, wenn es abläuft.  Ein
+Prädikat, das wirft, scheitert sofort: Eine kaputte Prüfung ist ein
+Testfehler, keine ausstehende Bedingung.  `awaitAssert` ist das Gegenstück
+für Prüfungen, die als Assertions geschrieben sind: Es wiederholt, bis der
+Block nicht mehr wirft, und bei einem Timeout ist die letzte
+Assertion-Meldung die Meldung.
+
+Warte auf das Stärkste, was der Test beobachten kann — eine Probe-Antwort,
+einen Recovery-Callback, einen aufgezeichneten Wert —, nicht auf einen
+Stellvertreter, den ein halb fertiger Schritt schon erfüllt.  Das Testkit
+liefert bewusst kein `sleep`.
+
+## Auf Logs prüfen
+
+```ts
+import { RecordingLogger } from 'actor-ts/testkit';
+
+const logger = new RecordingLogger();
+const systemOptions = ActorSystemOptions.create().withLogger(logger);
+const system = ActorSystem.create('app', systemOptions);
+
+await logger.expectLogged('warn', /no seeds configured/, async () => {
+  await Cluster.join(system, clusterOptions);
+});
+await logger.expectNotLogged('error');
+```
+
+`RecordingLogger` behält jeden Aufruf, auch die der Kind-Logger, die das
+System jedem Actor und Subsystem gibt.  `records` listet sie, `find(level,
+message)` filtert, und `expectLogged` / `expectNotLogged` prüfen — über
+alles bisher, oder, mit einem Block, nur über das, was dieser Block geloggt
+hat.  Ein Message-Matcher ist ein Teilstring oder ein regulärer Ausdruck,
+und ein gescheitertes `expectLogged` listet, was auf dieser Ebene geloggt
+wurde, sodass eine knapp verfehlte Formulierung sichtbar ist.
+
 ## Was TestKit nicht macht
 
 import { Aside } from '@astrojs/starlight/components';

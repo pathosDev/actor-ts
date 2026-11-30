@@ -15,7 +15,7 @@ import {
 import type { JwtAlgorithm, JwtPublicJwk } from '../../../../src/http/middleware/JwtAuthOptions.js';
 import type { Clock } from '../../../../src/Clock.js';
 import { NoopLogger } from '../../../../src/Logger.js';
-import { RecordingLogger } from '../../../util/RecordingLogger.js';
+import { RecordingLogger, type RecordedLog } from '../../../util/RecordingLogger.js';
 
 const subtle = globalThis.crypto.subtle;
 const encoder = new TextEncoder();
@@ -372,7 +372,7 @@ describe('JwksKeySet — caching, refresh and failure', () => {
     });
     const keys = new JwksKeySet(settings({ url: 'https://issuer:s3cret@issuer.example/jwks', logger: log }), clock, fetcher);
     const outage = 'JwtAuth: the JWK set at https://***@issuer.example/jwks could not be fetched: connect ECONNREFUSED https://***@issuer.example/jwks';
-    const warning = { level: 'warn', message: `${outage} — an RS256 or ES256 token that needs it is answered 503 until a fetch succeeds` };
+    const warning: RecordedLog = { level: 'warn', message: `${outage} — an RS256 or ES256 token that needs it is answered 503 until a fetch succeeds` };
 
     // One failed fetch and twenty refused requests: one line.
     for (let i = 0; i < 20; i += 1) expect(await rejection(keys.keysFor('rsa-1', 'RS256'))).toBeInstanceOf(JwksUnavailableError);

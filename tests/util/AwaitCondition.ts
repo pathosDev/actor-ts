@@ -20,79 +20,11 @@
  * reply, a recovery callback, a spy array — not a proxy that a partially
  * completed step could already satisfy.
  */
-import { describeTimeFactor, scaledMs } from '../../src/testkit/TimeFactor.js';
-
-/** Options for {@link awaitCondition}; every field has a usable default. */
-export type AwaitConditionOptions = {
-  /**
-   * Failure budget, not an expected duration — a passing test returns as
-   * soon as the predicate holds, so this only bounds the *broken* case.
-   * Keep it comfortably above the worst plausible loaded latency, and
-   * below Bun's per-test timeout (5 s) so the diagnostic message wins the
-   * race against the runner's uninformative one.
-   */
-  timeoutMs?: number;
-  /** Poll cadence.  Also the floor on a passing wait's cost. */
-  intervalMs?: number;
-  /** Named in the timeout message — describe the awaited state, not the call. */
-  label?: string;
-};
-
-const DEFAULT_TIMEOUT_MS = 2_000;
-const DEFAULT_INTERVAL_MS = 5;
-
-/**
- * Poll `predicate` until it returns true, then resolve.  Throws a
- * descriptive `Error` naming `label` if the timeout elapses first.
- *
- *   ref.tell({ kind: 'increment' });
- *   await awaitCondition(() => recoveredState !== null, {
- *     label: 'actor recovered from the encrypted snapshot',
- *   });
- *   expect(recoveredState).toEqual({ count: 2 });
- *
- * The predicate may be async (e.g. a backend `list()`); it is awaited and
- * never run concurrently with itself.  A predicate that *throws* fails the
- * wait immediately — a broken check is a test bug, not a slow condition,
- * so it should not be retried until the timeout buries the cause.
- */
-export async function awaitCondition(
-  predicate: () => boolean | Promise<boolean>,
-  options: AwaitConditionOptions = {},
-): Promise<void> {
-  // Scaled, because this is a failure budget in exactly the sense #1376
-  // is about: nothing is asserted on it, it exists to turn a hang into a
-  // message, and on a slower machine it should be longer.  The per-test cap
-  // it has to fit inside does NOT scale — see `TimeFactor` — so
-  // `AwaitConditionBudgets` measures the scaled value against the literal cap
-  // and fails loudly for any pair that stops fitting.
-  const timeoutMs = scaledMs(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-  const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
-  const label = options.label ?? 'condition';
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    throw new Error(`awaitCondition: timeoutMs must be a positive finite number, got ${timeoutMs}`);
-  }
-  if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
-    throw new Error(`awaitCondition: intervalMs must be a positive finite number, got ${intervalMs}`);
-  }
-
-  const start = performance.now();
-  let polls = 0;
-  // Check before the first sleep: a condition that already holds must not
-  // pay an interval, which is what makes a generous timeout free.
-  for (;;) {
-    polls++;
-    if (await predicate()) return;
-    if (performance.now() - start >= timeoutMs) {
-      throw new Error(
-        `awaitCondition: ${label} did not become true within ${timeoutMs}ms` +
-        `${describeTimeFactor()} ` +
-        `(waited ${(performance.now() - start).toFixed(0)}ms, ${polls} polls)`,
-      );
-    }
-    await sleep(intervalMs);
-  }
-}
+// The polling helpers are the testkit's own since #1374 — one copy, re-exported
+// here so the suite's 400-odd imports keep their path.  `sleep` stays in this
+// file on purpose: the testkit does not ship one.
+export { awaitAssert, awaitCondition } from '../../src/testkit/AwaitCondition.js';
+export type { AwaitConditionOptions } from '../../src/testkit/AwaitCondition.js';
 
 /**
  * Portable `sleep` — `Bun.sleep` is re-declared per test file and does not

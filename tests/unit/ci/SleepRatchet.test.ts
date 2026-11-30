@@ -634,7 +634,12 @@ describe('the sleep ratchet is still reading the tree', () => {
     expect(waits.map((wait) => wait.file)).not.toContain(CANONICAL_WAIT_HELPER);
     const source = readFileSync(join(REPOSITORY_ROOT, CANONICAL_WAIT_HELPER), 'utf8');
     expect(source).toContain('export function sleep(');
-    expect(source).toContain('export async function awaitCondition(');
+    // The polling helper itself ships in the testkit since #1374; the
+    // canonical module re-exports it, so the suite's imports keep one copy.
+    expect(source).toContain("export { awaitAssert, awaitCondition } from '../../src/testkit/AwaitCondition.js';");
+    const shipped = readFileSync(join(REPOSITORY_ROOT, 'src/testkit/AwaitCondition.ts'), 'utf8');
+    expect(shipped).toContain('export async function awaitCondition(');
+    expect(shipped).not.toContain('export function sleep(');
   });
 
   /**

@@ -11,6 +11,17 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **`awaitCondition`, `awaitAssert` and `RecordingLogger` in the testkit**
+  (#1374). The two helpers this repository's own suite leans on most were
+  internal, so a user testing an actor had no way to wait for a condition
+  and no way to assert on logging. `awaitCondition` polls a predicate until
+  it holds, under a scaled failure budget with a labelled timeout message.
+  `awaitAssert` retries an assertion block until it stops throwing and
+  reports the last failure. `RecordingLogger` captures what a system logs,
+  through every child logger, and asserts with `expectLogged` /
+  `expectNotLogged`, optionally only over what a block logged. All three
+  are exported from `actor-ts/testkit`; the suite now imports the shipped
+  versions. `sleep` is deliberately not exported.
 - **FSM state timeouts and an unhandled-message handler** (#640).
   `forMax(state, ms, handler)` leaves a state that has gone `ms` without a
   message. The window starts on entry and again after every handled
