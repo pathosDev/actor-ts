@@ -259,6 +259,16 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   settings was rejected, because a wrapper a handler returns with default
   settings would then merge into the active scope instead of nesting inside
   it (#928). Two wrappers nested in one behavior stay two scopes.
+- **An `ask` through a ref to the node's own address is answered through
+  `replyTo` too** (#1582). Such a message travels the transport loopback.
+  Its sender was rebuilt and answered, but a `replyTo` marker in the body
+  went through the ref decoder. The decoder resolves a same-node path
+  against the actor tree, where an ask's reply ref does not live, so it
+  decoded to nobody and the ask timed out. A role-less `ClusterRouter` on a
+  node that also hosts the routee path lost its own share of the asks
+  whenever the routee replied through `replyTo`. An ask whose reply ref
+  leaves the node in a body is now resolvable from a marker that comes back
+  to it, until the ask settles.
 - **A restarted member no longer inherits its previous run's storage
   identities or configuration facts** (#1752). A peer that had not heard of
   a restart kept gossiping the previous run's record, either its tombstone

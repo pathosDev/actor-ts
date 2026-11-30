@@ -355,6 +355,12 @@ not survive the loopback either.  Before 0.19 it dialled its own
 listener instead, which refuses a peer claiming the node's own
 address, and the node's share was lost.
 
+An `ask` that lands on the node's own routee is answered whichever
+way the routee replies — through `this.sender` or through the
+message's `replyTo`.  Before 0.20 only the first worked on this path:
+the `replyTo` came back from the loopback decoded to nobody, and the
+node's share of the asks timed out (#1582).
+
 This means the router's load distribution is symmetric — no
 preference for local routees, no penalty either.  Round-robin
 puts you in the cycle like every other node.
