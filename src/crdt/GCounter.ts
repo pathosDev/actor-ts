@@ -37,8 +37,9 @@ export class GCounter implements Crdt<GCounter> {
 
   /**
    * Bump the count for `replica` by `delta` (default `1`).  `delta`
-   * must be `>= 0` — increments are the only allowed operation — and the
-   * resulting slot must stay under {@link MAX_COUNTER_SLOT}.
+   * must be a non-negative integer — increments are the only allowed
+   * operation, and a slot is a whole count — and the resulting slot must
+   * stay under {@link MAX_COUNTER_SLOT}.
    *
    * The ceiling is checked here as well as in the decoder because it has to be
    * a property of the *type*, not of one direction of travel.  A slot built
@@ -50,6 +51,9 @@ export class GCounter implements Crdt<GCounter> {
   increment(replica: ReplicaId, delta: number = 1): GCounter {
     if (delta < 0) throw new Error(`GCounter.increment requires delta >= 0, got ${delta}`);
     if (!Number.isFinite(delta)) throw new Error(`GCounter.increment requires a finite delta`);
+    // The decoder holds every slot to a safe integer, so a fractional delta
+    // would build a counter no peer and no reload accepts (#1232).
+    if (!Number.isInteger(delta)) throw new Error(`GCounter.increment requires an integer delta, got ${delta}`);
     const next = new Map(this.state);
     const count = (next.get(replica) ?? 0) + delta;
     if (count > MAX_COUNTER_SLOT) {
