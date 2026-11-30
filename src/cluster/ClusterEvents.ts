@@ -97,6 +97,12 @@ export class MemberReachable { constructor(public readonly member: Member) {} }
  * (`heartbeatIntervalMs`) and turns negative at `unreachableAfterMs`, so this
  * fires well ahead of any downing decision.
  *
+ * The edges belong to one run of the peer (#1100).  A peer that is downed and
+ * removed takes its verdict with it, and the run that comes back at its address
+ * starts healthy and is silent until it falls silent itself — a re-incarnation
+ * is not a recovery.  A per-peer gauge driven by this event therefore also
+ * needs `MemberRemoved` and `MemberUp`; the failure-detector page shows how.
+ *
  * It carries no observer set.  *"Which other nodes also cannot reach X"* would
  * need an observer→subject table on the wire, and gossip carries a flat member
  * list — see #161 for the follow-up that would have to add one.
