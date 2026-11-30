@@ -9,6 +9,7 @@
  *        -d '{"id":"alice","name":"Alice","email":"alice@example.com"}'
  */
 import { match } from 'ts-pattern';
+import { z } from 'zod';
 import {
   Actor,
   ActorSystem,
@@ -28,12 +29,19 @@ import {
   entity,
   get,
   path,
+  pathParam,
   post,
   put,
 } from '../../src/http/index.js';
 import { attachDevTools } from '../devtools.js';
 
-type User = { readonly id: string; readonly name: string; readonly email: string; };
+// The body is validated, not cast: `entity(request, schema)` takes any
+// Standard Schema value (zod here; valibot or arktype work the same way) and
+// answers 400 with the rejected fields when the body does not fit.
+const UserFieldsSchema = z.object({ name: z.string().min(1), email: z.email() });
+const UserSchema = UserFieldsSchema.extend({ id: z.string().min(1) });
+
+type User = z.infer<typeof UserSchema>;
 
 type SetCommand = { kind: 'set'; user: User };
 type GetCommand = { kind: 'get'; id: string };
@@ -88,25 +96,26 @@ async function main(): Promise<void> {
   const routes = path('users', concat(
     path(':id', concat(
       get(async request => {
-        const user = await askUser({ kind: 'get', id: request.params.id! });
-        if (!user) throw new HttpError(Status.NotFound, `user ${request.params.id} not found`);
+        const id = pathParam(request, 'id');
+        const user = await askUser({ kind: 'get', id });
+        if (!user) throw new HttpError(Status.NotFound, `user ${id} not found`);
         return completeJson(Status.OK, user);
       }),
       del(async request => {
-        await askUser({ kind: 'delete', id: request.params.id! });
+        await askUser({ kind: 'delete', id: pathParam(request, 'id') });
         return complete(Status.NoContent);
       }),
       put(async request => {
-        const body = entity<Omit<User, 'id'>>(request);
+        const fields = await entity(request, UserFieldsSchema);
         const saved = await askUser({
           kind: 'set',
-          user: { id: request.params.id!, ...body },
+          user: { id: pathParam(request, 'id'), ...fields },
         });
         return completeJson(Status.OK, saved as User);
       }),
     )),
     post(async request => {
-      const user = entity<User>(request);
+      const user = await entity(request, UserSchema);
       const saved = await askUser({ kind: 'set', user });
       return completeJson(Status.Created, saved as User);
     }),

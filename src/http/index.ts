@@ -119,6 +119,19 @@ export type {
 } from './middleware/index.js';
 
 export { entity, marshal, pickRequestSerializer, pickResponseSerializer } from './Marshalling.js';
+export { isStandardSchema, validateAgainstSchema } from './StandardSchema.js';
+export type {
+  InferSchemaOutput,
+  StandardSchemaV1,
+  StandardSchemaV1Failure,
+  StandardSchemaV1Issue,
+  StandardSchemaV1PathSegment,
+  StandardSchemaV1Properties,
+  StandardSchemaV1Result,
+  StandardSchemaV1Success,
+  StandardSchemaV1Types,
+  ValidationIssue,
+} from './StandardSchema.js';
 export { EntityOptions, EntityOptionsBuilder, EntityOptionsValidator } from './EntityOptions.js';
 export type { EntityOptionsType } from './EntityOptions.js';
 
@@ -173,7 +186,7 @@ export type { ExpressBackendOptionsType } from './backend/ExpressBackendOptions.
 export { HonoBackend } from './backend/HonoBackend.js';
 export { HonoBackendOptions, HonoBackendOptionsBuilder, HonoBackendOptionsValidator } from './backend/HonoBackendOptions.js';
 export type { HonoBackendOptionsType } from './backend/HonoBackendOptions.js';
-export { DEFAULT_HTTP_MAX_BODY_BYTES } from './Constants.js';
+export { DEFAULT_HTTP_MAX_BODY_BYTES, MAX_VALIDATION_ISSUES } from './Constants.js';
 export {
   DEFAULT_HTTP_SERVER_HEADER_TIMEOUT_MS,
   DEFAULT_HTTP_SERVER_HTTP2,

@@ -148,33 +148,60 @@ repeated field widens to an array, matching how `req.query`
 already treats a repeated query parameter.  Nesting is not
 expressible in this format; use JSON when you need it.
 
-### Type checking
+### Validating with a schema
 
-The cast is **trust-based**.  `entity<NewOrder>(req)` doesn't
-*validate* that the decoded value matches `NewOrder` — it just
-casts the result.  For runtime validation, layer a validator on
-top:
+Without a schema, `entity<NewOrder>(req)` is a **cast**: it does not check
+that the decoded value is a `NewOrder`.  Pass a schema and the body is
+validated instead:
 
 ```ts
 import { z } from 'zod';
+import { entity, pathParam, post, queryParam } from 'actor-ts/http';
 
 const NewOrderSchema = z.object({
-  sku:      z.string(),
+  sku:      z.string().min(1),
   quantity: z.number().int().positive(),
 });
 
 post(async (req) => {
-  const raw = entity<unknown>(req);
-  const parsed = NewOrderSchema.safeParse(raw);
-  if (!parsed.success) reject(Status.BadRequest, 'invalid order shape');
-  const order = parsed.data;   // typed + validated
+  const order = await entity(req, NewOrderSchema);              // { sku: string; quantity: number }
+  const page = await queryParam(req, 'page', z.coerce.number().int().min(1).default(1));
   // ...
 });
 ```
 
-This is the standard TS pattern — the framework doesn't bundle a
-validator, but every common one (zod, valibot, io-ts, etc.) drops
-in cleanly.
+Any [Standard Schema](https://standardschema.dev) value works — zod,
+valibot, arktype and the rest implement the same small interface — and
+actor-ts depends on none of them: the interface is written out in the
+framework (`StandardSchemaV1`), so the schema library is yours to choose.
+The answer is the schema's **output**, typed from it, with no cast, and
+coercions and defaults the schema declares apply.
+
+A body the schema rejects is a **400** listing each rejected field — its
+path from the root of the body, and the library's message:
+
+```json
+{
+  "error": "Invalid request body",
+  "issues": [
+    { "path": ["quantity"], "message": "Too small: expected number to be >0" }
+  ]
+}
+```
+
+At most 50 issues are listed (`MAX_VALIDATION_ISSUES`); the rest are
+counted in `issuesOmitted`, so a body of a thousand bad array elements
+cannot make the error response a thousand entries long.  A schema that
+throws instead of reporting issues is the route's own bug and stays a 500.
+
+The schema form is **async**, because a schema may validate asynchronously,
+and it rejects for a missing or undecodable body as the plain form throws.
+`queryParam(req, name, schema)` and `pathParam(req, name, schema)` work
+the same way: the schema sees the raw string — for a query parameter the
+first value, or `undefined` when it is absent, so optionality is the
+schema's to state — and a rejected parameter is a 400 whose issue paths
+start with the parameter's name.  A path parameter the pattern never bound
+stays a 500.
 
 ## Encoding the response body
 

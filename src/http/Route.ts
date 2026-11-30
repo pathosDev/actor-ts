@@ -2,6 +2,7 @@ import { match } from 'ts-pattern';
 import type { ActorSystem } from '../ActorSystem.js';
 import { Config, isPlainObject, type ConfigObject } from '../config/Config.js';
 import { ConfigKeys } from '../config/ConfigKeys.js';
+import { validateAgainstSchema, type InferSchemaOutput, type StandardSchemaV1 } from './StandardSchema.js';
 import { HttpError, type HttpMethod, type HttpRequest, type HttpResponse, Status } from './Types.js';
 import type { WebsocketSocketAdapter } from './websocket/SocketAdapter.js';
 import type { ResolvedWebsocketPolicy } from './websocket/WebsocketPolicy.js';
@@ -887,8 +888,22 @@ function buildPattern(segments: string[]): string {
  * Only the request's own parameters answer.  The query is a record of the
  * names the client sent, so a name it did not send is absent, never a member
  * the record inherits, such as `constructor` or `toString`.
+ *
+ * **Given a schema, the value is validated and coerced** (#693): the schema
+ * sees what the one-argument form returns — the first value, or `undefined`
+ * when the parameter is absent, so optionality is the schema's to state — and
+ * the answer is its output, e.g. a number from `z.coerce.number().int()`.  A
+ * rejection is a 400 whose issues start with the parameter's name.
  */
-export function queryParam(request: HttpRequest, name: string): string | undefined {
+export function queryParam<S extends StandardSchemaV1>(request: HttpRequest, name: string, schema: S): Promise<InferSchemaOutput<S>>;
+export function queryParam(request: HttpRequest, name: string): string | undefined;
+export function queryParam(request: HttpRequest, name: string, schema?: StandardSchemaV1): unknown {
+  const raw = rawQueryParam(request, name);
+  if (schema === undefined) return raw;
+  return validateAgainstSchema(schema, raw, `query parameter "${name}"`, [name]);
+}
+
+function rawQueryParam(request: HttpRequest, name: string): string | undefined {
   if (!Object.hasOwn(request.query, name)) return undefined;
   const value = request.query[name];
   if (value === undefined) return undefined;
@@ -900,8 +915,22 @@ export function queryParam(request: HttpRequest, name: string): string | undefin
  * Extract a path parameter (guaranteed present by the pattern).  Only the
  * request's own parameters answer, as for {@link queryParam}: a name the
  * pattern never bound is missing, whatever the record inherits.
+ *
+ * **Given a schema, the value is validated and coerced** (#693), as for
+ * {@link queryParam}: `await pathParam(request, 'id', z.uuid())`.  A missing
+ * parameter is still the route's bug — a 500, before any schema runs — and a
+ * rejected one is the client's 400.
  */
-export function pathParam(request: HttpRequest, name: string): string {
+export function pathParam<S extends StandardSchemaV1>(request: HttpRequest, name: string, schema: S): Promise<InferSchemaOutput<S>>;
+export function pathParam(request: HttpRequest, name: string): string;
+export function pathParam(request: HttpRequest, name: string, schema?: StandardSchemaV1): unknown {
+  if (schema === undefined) return requiredPathParam(request, name);
+  // Inside the async function, so the schema form rejects on a missing
+  // parameter too, instead of throwing past the caller's `await`.
+  return (async () => validateAgainstSchema(schema, requiredPathParam(request, name), `path parameter "${name}"`, [name]))();
+}
+
+function requiredPathParam(request: HttpRequest, name: string): string {
   const value = Object.hasOwn(request.params, name) ? request.params[name] : undefined;
   if (value === undefined) throw new HttpError(500, `Missing path parameter "${name}"`);
   return value;
