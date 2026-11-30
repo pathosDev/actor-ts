@@ -205,6 +205,18 @@ der **ganz oder gar nicht** wirkt — eine einzige Datenbanktransaktion,
 die committet oder zurückrollt —, bei dem ein Wurf garantiert, dass
 nichts angewendet wurde.
 
+Ein Handler, der mit einem **Stream** antwortet (einem
+`ReadableStream`-Body), wird genauso aufgezeichnet.  Ein Stream ist
+einmalig: Er lässt sich nicht speichern, und die erste Antwort hat ihn
+geleert.  Der erste Aufrufer bekommt den Stream; ein Retry mit dem Key
+bekommt **500**, ohne dass der Handler läuft —
+
+```json
+{ "error": "an earlier request with this idempotency-key succeeded, but its response was a stream, which cannot be replayed; it is not run again — fetch the result another way, or retry with a new key" }
+```
+
+— statt der 200 mit leerem oder `{}`-Body, die früher wiedergegeben wurde.
+
 ## Scoping pro Mandant
 
 Für Key-Isolation pro Mandant baue einen separaten

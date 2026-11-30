@@ -143,6 +143,12 @@ const HANDLER_FAILED_BODY = {
     + 'it is not run again — reconcile, then retry with a new key',
 } as const;
 
+/** The body a retry gets when the original response was a stream (#1308). */
+const STREAMED_RESPONSE_BODY = {
+  error: 'an earlier request with this idempotency-key succeeded, but its response was a stream, '
+    + 'which cannot be replayed; it is not run again — fetch the result another way, or retry with a new key',
+} as const;
+
 export function idempotent(options: IdempotencyOptions) {
   const resolvedOptions = options as IdempotencyOptionsType;
   new IdempotencyOptionsValidator().validate(resolvedOptions);
@@ -239,7 +245,16 @@ export function idempotent(options: IdempotencyOptions) {
         else await replaceIfStillHeld(cache, lock, failedRecord(fingerprint), ttlMs);
         throw e;
       }
-      if (recordable(response.status)) {
+      if (response.body instanceof ReadableStream && recordable(response.status)) {
+        // A stream is one-shot: it cannot be stored, and by the time a
+        // replay came it would have been drained by this response (#1308).
+        // Stored as itself it became `{}` in a serialising cache and a spent
+        // stream in memory, and a retry answered 200 with the original
+        // content type and a wrong body, which the client then acted on.
+        // The handler's side effects did happen, so a retry must not run it
+        // again either — the same answer `retain` gives a handler that threw.
+        await replaceIfStillHeld(cache, lock, streamedRecord(fingerprint), ttlMs);
+      } else if (recordable(response.status)) {
         // Replace our claim with the response, remembering the request
         // fingerprint so a replay can verify it is the same request.  When
         // the claim has lapsed and a retry holds the key, this response is
@@ -274,6 +289,11 @@ async function replaceIfStillHeld(cache: Cache, lock: CacheLock, value: CachedRe
 /** The record a thrown handler leaves under `onHandlerError: 'retain'`. */
 function failedRecord(requestFingerprint: string): CachedResponse {
   return encodeResponse(complete(Status.InternalServerError, HANDLER_FAILED_BODY), requestFingerprint);
+}
+
+/** What a retry is answered after the original response was a stream — see `idempotent`. */
+function streamedRecord(requestFingerprint: string): CachedResponse {
+  return encodeResponse(complete(Status.InternalServerError, STREAMED_RESPONSE_BODY), requestFingerprint);
 }
 
 /**
