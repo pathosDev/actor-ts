@@ -36,8 +36,16 @@ Three things to notice:
 1. **`setReceiveTimeout(ms)`** arms the timer.  After `ms` of no
    user messages, `ReceiveTimeout.instance` lands in the mailbox.
 2. **Every user message resets the timer.**  The clock starts over
-   from each `onReceive` invocation.  Activity = the actor is
-   alive; silence = the timer counts down.
+   when a handler finishes: a timeout that fell due while it ran is
+   discarded, so a handler that runs longer than `ms` is not
+   followed by a `ReceiveTimeout`, and a slow `preStart` or restart
+   counts as work in the same way.  A handler that throws keeps the
+   timer as it was, since the actor is idle while its supervisor
+   decides.
+   Activity = the actor is alive; silence = the timer counts down.
+   Before 0.20 the clock ran on through the handler, and an actor
+   busy for longer than its timeout was told it had been idle the
+   moment it finished.
 3. **The timeout fires repeatedly** — once delivered, the timer
    re-arms.  An actor that doesn't process the `ReceiveTimeout`
    keeps receiving them every `ms`.  Use `cancelReceiveTimeout()`

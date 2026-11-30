@@ -50,6 +50,14 @@ export type WatchNotifyCommand = {
 
 export type ReceiveTimeoutCommand = {
   readonly kind: 'receiveTimeout';
+  /**
+   * Which arming of the timer queued this command (#922).  A timer that fired
+   * while a handler was still running queued its command behind that handler;
+   * by the time it is dispatched the handler has finished and re-armed, so a
+   * command from an older generation describes an idle period that never
+   * happened and is dropped.
+   */
+  readonly generation: number;
 };
 
 /**

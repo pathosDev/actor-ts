@@ -196,8 +196,10 @@ export interface ActorContext<TMessage = unknown> {
   unbecome(): void;
 
   /**
-   * Fire a ReceiveTimeout message when no user message has been received in
-   * `ms`.  Pass 0 to disable.
+   * Fire a ReceiveTimeout message when the actor has been idle for `ms` — no
+   * user message received, and none being handled.  A timeout that falls due
+   * while a handler, `preStart` or a restart runs is discarded when that work
+   * succeeds, and the clock starts over (#922).  Pass 0 to disable.
    */
   setReceiveTimeout(ms: number): void;
 
