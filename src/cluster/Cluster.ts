@@ -1231,9 +1231,15 @@ export class Cluster {
    */
   private adoptStorageIdentities(existing: Member, incoming: Member): void {
     if (incoming.storageIdentities === undefined) return;
-    if (existing.storageIdentities !== undefined) return;
     if (incoming.address.equals(this.selfAddress)) return;
-    this.setMember(existing.withStorageIdentities(incoming.storageIdentities));
+    const current = this.members.get(incoming.address.toString()) ?? existing;
+    // A previous run's record, relayed after a restart, would fill the new
+    // run's empty slot — and the slot is fill-only, so the new run's own
+    // statement could never replace it, and the agreement check would compare
+    // against a database the node no longer uses (#1752).
+    if (namesAnotherRun(current, incoming)) return;
+    if (current.storageIdentities !== undefined) return;
+    this.setMember(current.withStorageIdentities(incoming.storageIdentities));
     this.checkStorageIdentityAgreement(incoming);
   }
 
@@ -1416,6 +1422,10 @@ export class Cluster {
     if (incoming.configurationFacts === undefined) return;
     if (incoming.address.equals(this.selfAddress)) return;
     const current = this.members.get(incoming.address.toString()) ?? existing;
+    // The previous run's facts are not this run's, whoever relays them: they
+    // could bar the member from placement under an enforcing compatibility
+    // check until the new run happened to restate its own (#1752).
+    if (namesAnotherRun(current, incoming)) return;
     const held = current.configurationFacts;
     if (held !== undefined) {
       if (!incoming.address.equals(from)) return;
@@ -1491,16 +1501,14 @@ export class Cluster {
   private adoptAppVersion(from: NodeAddress, existing: Member, incoming: Member): void {
     if (incoming.address.equals(this.selfAddress)) return;
     const current = this.members.get(incoming.address.toString()) ?? existing;
-    const heldRun = current.address.incarnation;
-    const statedRun = incoming.address.incarnation;
-    if (heldRun !== undefined && statedRun !== undefined && heldRun !== statedRun) return;
+    if (namesAnotherRun(current, incoming)) return;
     if (incoming.address.equals(from)) {
       if (current.appVersion === incoming.appVersion) return;
       this.setMember(current.withAppVersion(incoming.appVersion));
       return;
     }
     if (incoming.appVersion === undefined || current.appVersion !== undefined) return;
-    if (heldRun === undefined || statedRun === undefined) return;
+    if (current.address.incarnation === undefined || incoming.address.incarnation === undefined) return;
     this.setMember(current.withAppVersion(incoming.appVersion));
   }
 
@@ -5457,6 +5465,25 @@ function sameConfigurationFacts(
     if (!Object.hasOwn(incoming, name) || incoming[name] !== held[name]) return false;
   }
   return true;
+}
+
+/**
+ * Whether `incoming` describes a different run of its address than the record
+ * held for it: both name an incarnation, and the two differ (#843, #1752).
+ *
+ * A restart is a new incarnation at the same `host:port`, so both runs'
+ * records share one key in the member map and `NodeAddress.equals` cannot
+ * tell them apart.  A peer that has not heard of the restart keeps gossiping
+ * the previous run's record — its tombstone, or the live record of a run that
+ * crashed — and `mergeMember` hands it to the overlays beside the record.
+ * Such a record says nothing about the held run, whoever relays it, so none
+ * of the three overlays takes anything from it.  A record without an
+ * incarnation, from a peer that predates the field, is not judged.
+ */
+function namesAnotherRun(held: Member, incoming: Member): boolean {
+  const heldRun = held.address.incarnation;
+  const statedRun = incoming.address.incarnation;
+  return heldRun !== undefined && statedRun !== undefined && heldRun !== statedRun;
 }
 
 /** Whether two role sets hold the same names — order-blind, as roles are. */
