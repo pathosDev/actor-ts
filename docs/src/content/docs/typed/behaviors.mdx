@@ -46,6 +46,22 @@ children, logging, watching) and the message.  Returns the next
 behavior — `Behaviors.same` keeps the closure; a fresh
 `counter(n + 1)` adopts a new closure with updated state.
 
+A handler may be `async` and return a promise of the next behavior
+(#660):
+
+```ts
+const repository = (database: Database): Behavior<Query> => Behaviors.receive<Query>(async (context, query) => {
+  const rows = await database.select(query.sql);
+  query.replyTo.tell(rows);
+  return Behaviors.same;
+});
+```
+
+The actor awaits it before it takes the next message, so messages are
+still handled one at a time, in order, and a rejection reaches the
+`supervise` scopes exactly like a synchronous throw.  The same holds for
+an `async` `onSignal`.
+
 ### `receiveMessage` — handler without context
 
 ```ts

@@ -12,6 +12,7 @@ import {
 import { assertStashCapacity, Behaviors } from './Behaviors.js';
 import type {
   Behavior,
+  BehaviorResult,
   BehaviorInterceptor,
   ReceiveBehavior,
   SameBehavior,
@@ -134,7 +135,7 @@ export class TypedActor<T> extends Actor<T> {
    */
   private stashBuffers: Array<{ readonly buffer: StashBufferImplementation<T>; readonly scopeDepth: number }> = [];
   private typedContext!: TypedActorContext<T>;
-  private signalHandler: ((context: TypedActorContext<T>, signal: Signal) => Behavior<T>) | null = null;
+  private signalHandler: ((context: TypedActorContext<T>, signal: Signal) => BehaviorResult<T>) | null = null;
 
   constructor(private readonly initial: Behavior<T>) { super(); }
 
@@ -147,7 +148,7 @@ export class TypedActor<T> extends Actor<T> {
     this.maybeHandleTerminalSentinel();
   }
 
-  override onReceive(message: T): void {
+  override onReceive(message: T): void | Promise<void> {
     // A watched actor's death no longer arrives here — see `onTerminated`
     // (#662).
 
@@ -156,14 +157,30 @@ export class TypedActor<T> extends Actor<T> {
     // `current`, so hold on to it first.
     const active = this.current;
 
-    let next: Behavior<T>;
+    let next: BehaviorResult<T>;
     try {
       next = this.deliver(active, this.typedContext, message);
     } catch (err) {
       if (this.handleSupervise(err as Error)) return;
       throw err;
     }
+    // An async handler (#660): returning the promise makes the cell await it
+    // before the next message, so handling stays strictly in order, and a
+    // rejection takes the same supervision route as a synchronous throw.
+    if (isPromise(next)) {
+      return next.then(
+        (resolved) => this.afterReceive(active, resolved, message),
+        (err: unknown) => {
+          if (this.handleSupervise(err instanceof Error ? err : new Error(String(err)))) return;
+          throw err;
+        },
+      );
+    }
+    this.afterReceive(active, next, message);
+  }
 
+  /** The transition a handled message leads to — shared by both paths of {@link onReceive}. */
+  private afterReceive(active: ConcreteBehavior<T>, next: Behavior<T>, message: T): void {
     if (next.kind === 'same') return;
     if (next.kind === 'unhandled') { this.forwardToDeadLetters(message); return; }
 
@@ -201,8 +218,11 @@ export class TypedActor<T> extends Actor<T> {
    */
   private notifySignalHandler(signal: Signal): void {
     if (!this.signalHandler) return;
-    try { this.signalHandler(this.typedContext, signal); }
-    catch { /* swallow — see above */ }
+    try {
+      const result = this.signalHandler(this.typedContext, signal);
+      // An async handler's rejection is swallowed the same way (#660).
+      if (isPromise(result)) result.catch(() => { /* swallow — see above */ });
+    } catch { /* swallow — see above */ }
   }
 
   /**
@@ -264,7 +284,7 @@ export class TypedActor<T> extends Actor<T> {
    * `unhandled` because a message that arrives after the actor decided to stop
    * belongs in dead letters, and the caller already routes `unhandled` there.
    */
-  private deliver(behavior: ConcreteBehavior<T>, context: TypedActorContext<T>, message: T): Behavior<T> {
+  private deliver(behavior: ConcreteBehavior<T>, context: TypedActorContext<T>, message: T): BehaviorResult<T> {
     return match(behavior)
       .with({ kind: 'receive' }, (b) => b.handler(context, message))
       .with({ kind: 'intercept' }, (b) => b.interceptor(
@@ -321,9 +341,9 @@ export class TypedActor<T> extends Actor<T> {
    * `Behaviors.stopped()` to a child's death has to be honoured.  Hence the
    * same resolve-and-transition tail as `onReceive`.
    *
-   * Only reached when a signal handler is registered; without one the message
-   * keeps flowing to the receive handler exactly as before, which keeps this
-   * change additive for existing code.  `ActorCell` delivers a `Terminated`
+   * Only reached when a signal handler is registered; without one
+   * {@link onTerminated} falls through to the death pact (#662).  `ActorCell`
+   * delivers a `Terminated`
    * only to an actor that is actually watching the subject, so this cannot
    * fire for an unrelated actor's death.
    */
@@ -334,23 +354,34 @@ export class TypedActor<T> extends Actor<T> {
    * to the behavior instead, which is the point of the registration.
    */
   override onTerminated(message: Terminated): void | Promise<void> {
-    if (this.signalHandler) {
-      this.onTerminatedSignal(message);
-      return;
-    }
+    if (this.signalHandler) return this.onTerminatedSignal(message);
     return super.onTerminated(message);
   }
 
-  private onTerminatedSignal(message: Terminated): void {
+  private onTerminatedSignal(message: Terminated): void | Promise<void> {
     const active = this.current;
-    let next: Behavior<T>;
+    let next: BehaviorResult<T>;
     try {
       next = this.signalHandler!(this.typedContext, { kind: 'terminated', ref: message.actor });
     } catch (err) {
       if (this.handleSupervise(err as Error)) return;
       throw err;
     }
+    // An async `onSignal` is awaited like an async handler (#660).
+    if (isPromise(next)) {
+      return next.then(
+        (resolved) => this.afterSignal(active, resolved),
+        (err: unknown) => {
+          if (this.handleSupervise(err instanceof Error ? err : new Error(String(err)))) return;
+          throw err;
+        },
+      );
+    }
+    this.afterSignal(active, next);
+  }
 
+  /** The transition a handled `terminated` signal leads to. */
+  private afterSignal(active: ConcreteBehavior<T>, next: Behavior<T>): void {
     if (next.kind === 'same' || next.kind === 'unhandled') return;
     const resolved = this.resolve(next, interceptorDepthOf(active));
     if (resolved.kind === 'same') return;
@@ -646,6 +677,11 @@ export class TypedActor<T> extends Actor<T> {
  * reading `preStart` gives a `same` initial behavior: the actor exists and
  * drops messages, so the mistake surfaces as silence rather than as a crash.
  */
+/** Whether a handler returned a promise rather than a behavior (#660). */
+function isPromise<V>(value: V | Promise<V>): value is Promise<V> {
+  return typeof (value as { then?: unknown } | null)?.then === 'function';
+}
+
 function wrapIntercepted<T>(
   interceptor: BehaviorInterceptor<T>,
   inner: ResolvedBehavior<T>,
