@@ -204,6 +204,14 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   quorum read. Such a read now rejects, naming `maxQuorumTimeout` and both
   deadlines. A read that runs out its own deadline still resolves
   best-effort.
+- **A reply to a cross-node `ask` to a sharded entity is delivered inside
+  the ask's own timeout** (#1760). The asking region kept the caller for its
+  caller lifetime — a minute, or the configured ask or query timeout — and
+  never saw the `timeoutMs` passed to `ask`, so a reply after that lifetime
+  was dropped with no log or dead letter, and the ask then timed out. An
+  `ask` caller is now kept until its ask settles, and forgotten as soon as it
+  does; other senders keep the age-based sweep. `shards()` and
+  `shardRefFor()` keep their documented lifetime.
 - **A broker subscriber re-spawned under the same name keeps its
   subscription** (#1238). The registry is keyed by the subscriber's path,
   which a successor shares with its predecessor. When the successor's

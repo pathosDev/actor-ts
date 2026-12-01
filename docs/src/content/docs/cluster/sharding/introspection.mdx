@@ -96,6 +96,10 @@ coordinator's partial answer, which comes after 0.6 × `timeoutMs` when a
 region is slow.  To wait longer than a minute, raise the type's query
 timeout rather than the argument; the lifetime rises with it.
 
+An `ask` to an entity is not bound by this lifetime.  The region keeps such
+a caller until its ask settles, so a reply that arrives inside the
+`timeoutMs` you passed reaches you however long that is (#1760).
+
 ## A ref to one shard
 
 ```ts

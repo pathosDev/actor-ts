@@ -2,7 +2,7 @@ import type { ActorClassOrFactory } from '../../Actor.js';
 import type { ActorOptions, ActorOptionsType } from '../../ActorOptions.js';
 import { match, P } from 'ts-pattern';
 import { Actor } from '../../Actor.js';
-import { ActorRef } from '../../ActorRef.js';
+import { ActorRef, AskResponseRef } from '../../ActorRef.js';
 import { ActorPath } from '../../ActorPath.js';
 import {
   DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_FREQUENCY_MS,
@@ -257,6 +257,16 @@ class AsksSweepTick {}
 const ASKS_SWEEP_TICK = new AsksSweepTick();
 
 /**
+ * "The ask behind this correlation has settled" — sent by an
+ * {@link AskResponseRef}'s settle callback, which runs outside the region's
+ * turn and so must not touch the table itself (#1760).  A class, like the
+ * ticks, so nothing off the wire can be one.
+ */
+class AskSettled {
+  constructor(readonly correlationId: number) {}
+}
+
+/**
  * A cluster event, handed to the region by its own `cluster.subscribe`
  * callback (#1750).
  *
@@ -460,6 +470,7 @@ export class ShardRegion<TMessage = unknown>
     | EntityRecoveryTick
     | PassivationSweepTick
     | AsksSweepTick
+    | AskSettled
     | ShardRespawnTick
     | ClusterEventReceived
     | RegisterRetryTick
@@ -1078,6 +1089,10 @@ export class ShardRegion<TMessage = unknown>
       this.onAsksSweepTick();
       return;
     }
+    if (message instanceof AskSettled) {
+      this.onAskSettled(message);
+      return;
+    }
     if (message instanceof ClusterEventReceived) {
       this.onClusterEventReceived(message);
       return;
@@ -1306,10 +1321,35 @@ export class ShardRegion<TMessage = unknown>
     new RemoteActorRef<ShardingMessage>(node, path, this.config.cluster).tell(envelope);
   }
 
+  /**
+   * Keep `sender` until its reply arrives or it can no longer be answered.
+   *
+   * An `ask` caller is kept until its ask settles, not for the region's
+   * caller lifetime: the region never sees the `timeoutMs` the caller passed,
+   * so an `ask(message, 300_000)` answered after 150 s found its entry already
+   * swept, and the reply was dropped inside the caller's own deadline (#1760).
+   * The settle callback runs outside the region's turn, so it only sends
+   * {@link AskSettled}; it sends nothing once the entry is gone, which is the
+   * common case of a reply that settled the ask itself.  Any other sender — an
+   * actor, a `ShardSenderRef` forwarding for an upstream asker — never
+   * settles, and keeps the age-based sweep.
+   */
   private registerPendingAsk(sender: ActorRef, node: NodeAddress): number {
     const correlationId = randomCorrelationId((candidate) => this.pendingAsks.has(candidate));
+    if (sender instanceof AskResponseRef) {
+      this.pendingAsks.set(correlationId, { sender, expireAt: Number.POSITIVE_INFINITY, node });
+      sender._onSettled(() => {
+        if (this.pendingAsks.has(correlationId)) this.self.tell(new AskSettled(correlationId));
+      });
+      return correlationId;
+    }
     this.pendingAsks.set(correlationId, { sender, expireAt: this.system.clock.now() + this.asksTtlMs, node });
     return correlationId;
+  }
+
+  /** The ask behind a correlation settled without its reply: forget the caller. */
+  private onAskSettled(message: AskSettled): void {
+    this.pendingAsks.delete(message.correlationId);
   }
 
   /**
