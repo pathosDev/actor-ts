@@ -125,3 +125,37 @@ describe('cluster_members_up follows a deleted member', () => {
     expect(membersUp(node)).toBe(1);
   });
 });
+
+/** Every `cluster_members` series, by its `status` label. */
+const membersByStatus = (node: NodeHandle): Record<string, number> => Object.fromEntries(
+  node.registry.collect()
+    .filter((sample) => sample.name === 'cluster_members')
+    .map((sample) => [sample.labels.status!, sample.value!]),
+);
+
+describe('cluster_members{status} (#1855)', () => {
+  test('one series per status, moved by an unreachable round trip and by a removal', async () => {
+    const node = await startNode(19_721);
+    const peer = new NodeAddress(SYSTEM, PEER_HOST, 19_722);
+    const subject = new NodeAddress(SYSTEM, SUBJECT_HOST, 19_723);
+    const version = Date.now();
+    gossip(node, peer, peer, 'up', version);
+    gossip(node, peer, subject, 'up', version);
+    // Every status is present, at zero where nobody is in it.
+    expect(membersByStatus(node)).toEqual({
+      joining: 0, 'weakly-up': 0, up: 3, leaving: 0, unreachable: 0, down: 0, removed: 0,
+    });
+
+    gossip(node, peer, subject, 'unreachable', version + 1);
+    expect(membersByStatus(node)).toMatchObject({ up: 2, unreachable: 1 });
+
+    gossip(node, peer, subject, 'up', version + 2);
+    expect(membersByStatus(node)).toMatchObject({ up: 3, unreachable: 0 });
+
+    gossip(node, peer, subject, 'removed', version + 3);
+    expect(membersByStatus(node)).toMatchObject({ up: 2, unreachable: 0, removed: 1 });
+
+    internals(node.cluster).deleteMember(subject.toString());
+    expect(membersByStatus(node)).toMatchObject({ up: 2, removed: 0 });
+  });
+});

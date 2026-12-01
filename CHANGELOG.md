@@ -17,6 +17,11 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   `actor:<path>`, `ask:<path>`, `singleton:<typeName>` or the name an
   aggregate is given — so `/ready` says which check fails, and an aggregate
   keeps the failing parts' names in its detail.
+- **`cluster_members{status}` gauge** (#1855). One series per member
+  status, every status always present, set from the same write paths as
+  `cluster_members_up`, so an alert can tell a partition (members in
+  `unreachable`) from a rolling restart (members through `leaving`). No
+  address label.
 - **Bootstrap formation memory: a former member does not found a second
   cluster** (#1549) — `ClusterBootstrapOptions.withFormationMemory(store)`
   gives a bootstrapped node a `DurableStateStore` of its own.  The first time
@@ -129,6 +134,13 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Changed
 
+- **`actor_message_handler_seconds` has a `class` label and microsecond
+  buckets** (#998, #999). The histogram used the default buckets, which start
+  at 5 ms, so every handler observation landed in the first one and the p99
+  read a constant ~5 ms whatever the handlers did. It now uses a 10 µs to
+  10 s ladder, and a `class` label so one slow handler is not averaged away
+  among the rest. Queries that sum the family are unaffected; dashboards
+  reading its buckets see new `le` values.
 - **BREAKING — an injected cluster transport must be built for this node's
   address, and takes no TLS settings beside it** (#1854). `Cluster.join` now
   refuses, with an `OptionsError` naming both addresses, a

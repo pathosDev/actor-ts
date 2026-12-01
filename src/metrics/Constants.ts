@@ -163,6 +163,23 @@ export const DISPATCHER_QUEUE_DELAY_BUCKETS_SECONDS: ReadonlyArray<number> = Obj
   0.00001, 0.00005, 0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10,
 ]);
 
+/**
+ * Buckets of `actor_message_handler_seconds` — the same 10 µs to 10 s ladder
+ * as {@link DISPATCHER_QUEUE_DELAY_BUCKETS_SECONDS} (#998).
+ *
+ * The histogram used the library default, which starts at 5 ms.  Handlers run
+ * in microseconds — 1.34 µs on average over 10 000 trivial ones, measured — so
+ * every observation sat in the first bucket and `histogram_quantile` returned
+ * a constant interpolated inside it, about 5 ms at p99, whatever the handlers
+ * did, until they were three orders of magnitude slower.  The ladder's
+ * reasoning carries over: its floor is a hundred clock-resolution steps above
+ * noise and below a healthy turn, and its top matches the two queue families,
+ * so a turn's whole life reads on one axis.  Half-decade steps, because the
+ * family carries a `class` label (#999) and its bucket count multiplies by the
+ * number of actor classes.
+ */
+export const ACTOR_MESSAGE_HANDLER_BUCKETS_SECONDS: ReadonlyArray<number> = DISPATCHER_QUEUE_DELAY_BUCKETS_SECONDS;
+
 /* ----------------------- Exposition-name grammar ---------------------- */
 
 /**

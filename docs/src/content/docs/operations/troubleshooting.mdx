@@ -93,6 +93,15 @@ changes(cluster_members_up[15m]) > 4
 # to it when it is heard from again, so each flap moves this gauge twice.
 ```
 
+`cluster_members{status}` says *why* the count dropped.  A partition
+moves members into `unreachable`; a rolling restart takes them through
+`leaving` and out, with `unreachable` at zero throughout (#1855):
+
+```promql
+# Fires on a partition, not on a rolling restart.
+cluster_members{status="unreachable"} > 0
+```
+
 The gauge is sampled at each scrape, so a flap shorter than the scrape
 interval does not show in it.  The event stream sees every one —
 `MemberUnreachable` when the detector gives up on a member,
