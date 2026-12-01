@@ -360,6 +360,35 @@ describe('Stock actor metrics', () => {
       await sys.terminate();
     }
   });
+
+  test('actor_message_handler_seconds is labelled by class and resolves microseconds (#998, #999)', async () => {
+    const sysOptions = ActorSystemOptions.create()
+      .withLogger(new NoopLogger())
+      .withLogLevel(LogLevel.Off);
+    const sys = ActorSystem.create('m-hist-class', sysOptions);
+    const reg = sys.extension(MetricsExtensionId).enable();
+    try {
+      const actorRef = sys.spawn(Echo, 'a');
+      actorRef.tell('1');
+      const handlerSample = () => reg.collect().find(
+        (s) => s.name === 'actor_message_handler_seconds' && s.sum !== undefined,
+      );
+      await awaitCondition(() => (handlerSample()?.count ?? 0) >= 1, {
+        timeoutMs: 4_000,
+        label: 'the handler run was observed',
+      });
+      const sample = handlerSample()!;
+      expect(sample.labels).toEqual({ class: 'Echo' });
+      // The ladder starts at 10 µs, not at the library default's 5 ms, so a
+      // trivial handler is told apart from a 4 ms one.
+      const bounds = reg.collect()
+        .filter((s) => s.name === 'actor_message_handler_seconds' && s.bucket !== undefined)
+        .map((s) => s.bucket!);
+      expect(Math.min(...bounds)).toBe(0.00001);
+    } finally {
+      await sys.terminate();
+    }
+  });
 });
 
 describe('Stock cluster metrics', () => {
@@ -423,7 +452,7 @@ const STOCK_LABELS: Readonly<Record<string, ReadonlyArray<string>>> = {
   actor_terminated_total: [],
   actor_restarted_total: ['class'],
   actor_messages_delivered_total: [],
-  actor_message_handler_seconds: [],
+  actor_message_handler_seconds: ['class'],
   actor_mailbox_size: ['class', 'path'],
   actor_mailbox_depth: [],
   actor_mailbox_wait_seconds: [],
@@ -432,6 +461,7 @@ const STOCK_LABELS: Readonly<Record<string, ReadonlyArray<string>>> = {
   actor_dead_letters_total: ['outcome'],
   actor_unhandled_total: ['class'],
   cluster_members_up: [],
+  cluster_members: ['status'],
   cluster_gossip_rounds_total: [],
   cluster_gossip_records_refused_total: ['reason'],
   cluster_sharding_registrations_refused_total: ['reason', 'type'],
@@ -468,6 +498,8 @@ const STOCK_LABELS: Readonly<Record<string, ReadonlyArray<string>>> = {
  */
 const PROGRAM_BOUNDED_LABELS: ReadonlySet<string> = new Set([
   'class', 'reason', 'outcome', 'operation', 'frame', 'dispatcher',
+  // `MEMBER_STATUSES`, seven values (#1855).
+  'status',
 ]);
 
 /**

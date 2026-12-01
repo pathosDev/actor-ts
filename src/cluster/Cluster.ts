@@ -409,6 +409,8 @@ export class Cluster {
    * scan of the map per merged record.
    */
   private upCount = 0;
+  /** Members per status, for the `cluster_members{status}` gauge (#1855); kept beside {@link upCount}. */
+  private readonly statusCounts = new Map<MemberStatus, number>();
 
   /**
    * What this node's failure detector last said about each peer, keyed exactly
@@ -5316,6 +5318,8 @@ export class Cluster {
     if (member.status === 'removed') this.tombstoneCount++;
     if (previous?.status === 'up') this.upCount--;
     if (member.status === 'up') this.upCount++;
+    if (previous !== undefined) this.countStatus(previous.status, -1);
+    this.countStatus(member.status, 1);
     this.members.set(key, member);
     if (member.status !== 'unreachable') this.unreachableOnPeerWordSince.delete(key);
     this.publishMembersUp();
@@ -5337,6 +5341,7 @@ export class Cluster {
     if (previous === undefined) return;
     if (previous.status === 'removed') this.tombstoneCount--;
     if (previous.status === 'up') this.upCount--;
+    this.countStatus(previous.status, -1);
     this.members.delete(key);
     this.publishMembersUp();
     // Same key space, same lifetime.  A verdict left behind here would make the
@@ -5381,10 +5386,25 @@ export class Cluster {
    * always the local view's snapshot.
    */
   private publishMembersUp(): void {
-    metricsOf(this.system).gauge(
+    const metrics = metricsOf(this.system);
+    metrics.gauge(
       'cluster_members_up', {},
       { help: 'Number of cluster members currently in `up` state.' },
     ).set(this.upCount);
+    // One series per status, every status always present, so a member that
+    // moved from `up` to `unreachable` shows as one down here and one up
+    // there — which a partition does and a rolling restart does not (#1855).
+    // No address label: that is unbounded over a cluster's life (#658).
+    for (const status of MEMBER_STATUSES) {
+      metrics.gauge(
+        'cluster_members', { status },
+        { help: 'Number of cluster members in each status, as this node sees them.' },
+      ).set(this.statusCounts.get(status) ?? 0);
+    }
+  }
+
+  private countStatus(status: MemberStatus, delta: number): void {
+    this.statusCounts.set(status, (this.statusCounts.get(status) ?? 0) + delta);
   }
 
   /**

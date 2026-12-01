@@ -20,6 +20,7 @@ import type { EntityContext } from '../EntityContext.js';
 import { LogContext } from '../LogContext.js';
 import type { Logger } from '../Logger.js';
 import {
+  ACTOR_MESSAGE_HANDLER_BUCKETS_SECONDS,
   DISPATCHER_QUEUE_DELAY_BUCKETS_SECONDS,
   MAILBOX_DEPTH_BUCKETS_MESSAGES,
   MAILBOX_WAIT_BUCKETS_SECONDS,
@@ -2892,9 +2893,15 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // entirely, not sent to a noop, so the two literals are not built for
     // a call that discards them (#411).
     if (metrics !== null) {
+      // Labelled by class, like the restart counter, so one slow handler among
+      // a hundred healthy ones has a series of its own (#999).  Not by path:
+      // under sharding that is one series per entity (#658).
       metrics.histogram(
-        'actor_message_handler_seconds', {},
-        { help: 'Time spent inside actor onReceive handlers, seconds.' },
+        'actor_message_handler_seconds', { class: this.actor?.constructor.name ?? 'unknown' },
+        {
+          help: 'Time spent inside actor onReceive handlers, seconds.',
+          buckets: ACTOR_MESSAGE_HANDLER_BUCKETS_SECONDS,
+        },
       ).observe(elapsedMs / 1000);
     }
     // One null check on the hot path; the recorder only exists

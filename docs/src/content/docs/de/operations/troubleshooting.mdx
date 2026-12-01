@@ -98,6 +98,16 @@ changes(cluster_members_up[15m]) > 4
 # zurück, sobald es wieder gehört wird — jedes Flappen bewegt den Gauge zweimal.
 ```
 
+`cluster_members{status}` sagt, *warum* die Zahl gesunken ist.  Eine
+Partition schiebt Mitglieder nach `unreachable`; ein Rolling Restart
+führt sie über `leaving` hinaus, und `unreachable` bleibt dabei auf null
+(#1855):
+
+```promql
+# Feuert bei einer Partition, nicht bei einem Rolling Restart.
+cluster_members{status="unreachable"} > 0
+```
+
 Der Gauge wird bei jedem Scrape abgetastet, ein Flappen, das kürzer
 ist als das Scrape-Intervall, taucht darin also nicht auf. Der
 Event-Stream sieht jedes — `MemberUnreachable`, wenn der Detektor ein

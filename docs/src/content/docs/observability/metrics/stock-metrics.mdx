@@ -30,10 +30,13 @@ counter, which carries the actor class:
 | `actor_terminated_total` | counter | — | Actors stopped (clean stop or post-failure). |
 | `actor_restarted_total` | counter | `class` | Supervisor-driven restarts, by actor class. |
 | `actor_messages_delivered_total` | counter | — | User messages delivered to `onReceive`. |
-| `actor_message_handler_seconds` | histogram | — | Time spent inside `onReceive` handlers, in seconds. |
+| `actor_message_handler_seconds` | histogram | `class` | Time spent inside `onReceive` handlers, in seconds, by actor class. |
 
-`actor_message_handler_seconds` uses the default seconds-scale
-buckets; its p99 is your "how slow is a handler" signal.
+`actor_message_handler_seconds` buckets run from 10 µs to 10 s in
+half-decade steps, because handlers take microseconds: on the default
+seconds-scale buckets every observation landed in the first one and the
+p99 read a constant 5 ms whatever the handlers did (#998).  Its p99 by
+`class` is your "which handler is slow" signal (#999).
 
 ## Mailbox metrics
 
@@ -301,6 +304,7 @@ rate on those classes is drift rather than load.
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
 | `cluster_members_up` | gauge | — | Members currently in the `up` state (this node's view). |
+| `cluster_members` | gauge | `status` | Members in each status, this node's view — one series per status, always present. |
 | `cluster_gossip_rounds_total` | counter | — | Gossip-push rounds initiated by this node. |
 | `cluster_gossip_records_refused_total` | counter | `reason` | Gossiped member records a merge-path guard refused. |
 | `cluster_envelope_from_mismatch_total` | counter | `frame` | Envelopes whose payload named a sender other than the connection they arrived on. |
@@ -312,6 +316,11 @@ For monitoring cluster health:
 
 - `cluster_members_up` should equal your configured replica count;
   a persistent shortfall means members are down or unreachable.
+- `cluster_members` says which.  A partition moves members to
+  `status="unreachable"`; a rolling restart moves them through
+  `leaving` and out, and `unreachable` stays at zero (#1855).  An alert
+  on `cluster_members{status="unreachable"} > 0 for 1m` fires on the
+  first and not on the second.
 - `cluster_gossip_rounds_total` rate confirms gossip is flowing — a
   flat line means this node has stopped gossiping.
 - `cluster_gossip_records_refused_total` should sit at zero. Movement
