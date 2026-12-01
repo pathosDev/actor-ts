@@ -278,6 +278,14 @@ import { Aside } from '@astrojs/starlight/components';
 `unsubscribeRef` vergleicht über den Pfad der Ref statt über das Ref-Objekt —
 eine andere Ref auf denselben Actor unsubscribed also trotzdem.
 
+Ein Subscriber, der stoppt und unter demselben Namen neu gespawnt wird, ist
+eine neue Inkarnation: gleicher Pfad, neue uid. Subscribed der Nachfolger,
+bevor der Broker das `Terminated` des Vorgängers verarbeitet hat — eine
+Priority-Mailbox, die Commands vor das Signal stellt, kann sie so ordnen —,
+verwirft `subscribeRef` die Topics des Vorgängers und registriert nur den
+Nachfolger, und `pruneTerminatedSubscriber` mit der Ref des Vorgängers
+entfernt nichts (#1238).
+
 Wenn das Protokoll eine eingehende Nachricht pusht, ruft die
 Subklasse auf:
 

@@ -268,6 +268,14 @@ import { Aside } from '@astrojs/starlight/components';
 `unsubscribeRef` matches on the ref's path rather than the ref object, so
 holding a different ref for the same actor still unsubscribes.
 
+A subscriber that stops and is spawned again under the same name is a new
+incarnation: same path, new uid. If the successor subscribes before the
+broker has handled the predecessor's `Terminated` — a priority mailbox that
+ranks commands ahead of the signal can order them that way — `subscribeRef`
+drops the predecessor's topics and registers the successor alone, and
+`pruneTerminatedSubscriber` called with the predecessor's ref removes
+nothing (#1238).
+
 When the protocol pushes an inbound message, the subclass calls:
 
 ```ts
