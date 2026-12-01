@@ -196,6 +196,31 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A size or duration string that does not parse names its key** (#1761).
+  `Config.getDuration` and `Config.getBytes` passed the parser's plain `Error`
+  through, so `ActorSystem.create` failed with `Unknown duration unit "x" in
+  5x` and nothing said which key held `5x`. The refusal is now a
+  `ConfigError` — `Config at "<key>" is not a valid duration: <the parser's
+  text>` — with the parser's error as its `cause`.
+- **CBOR failures are `SerializationError`s** (#1766). `CborEncodeError` and
+  `CborDecodeError` extended `Error`, so a `catch` testing for
+  `SerializationError` handled every JSON, Avro and Protobuf failure and
+  missed almost every CBOR one. Both now extend `SerializationError` and keep
+  their own names.
+- **A `DurableStateActor` without a `persistenceId` is refused at
+  construction** (#1069). The validator let an unset id through, so every
+  such actor wrote under the key `undefined` and the second one failed with
+  a concurrency conflict. It is now an `OptionsError` on `persistenceId`.
+- **A `PersistentFSM` state-timeout fire armed before a restart no longer
+  expires the restarted instance** (#1083). The generation a fire is checked
+  against was counted per instance and restarted at 0, while the fire
+  survived in the mailbox, so the new instance's first arm matched it and
+  the promised fresh window after recovery expired at once. Generations now
+  come from one counter for the process.
+- **`DistributedDataHandle` is exported from `actor-ts/crdt`** (#1307). It is
+  what `DistributedData.start()` and `.get()` return, and no entry point
+  named it, so a consumer could not type a field over it. The chat and voice
+  examples import it from the barrel now.
 - **After a partition heals, a node clears its own `unreachable` marks at once**
   (#1898). A heartbeat cleared a mark immediately only if this node's detector
   held the member unreachable at that moment; a mark whose record had first

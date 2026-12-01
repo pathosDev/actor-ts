@@ -61,7 +61,7 @@
  */
 import * as crypto from 'node:crypto';
 import { LWWMap } from '../../../../src/crdt/index.js';
-import type { DistributedDataHandle } from '../../../../src/crdt/DistributedData.js';
+import type { DistributedDataHandle } from '../../../../src/crdt/index.js';
 
 const REVOCATION_KEY = 'chat.session-revocations';
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours

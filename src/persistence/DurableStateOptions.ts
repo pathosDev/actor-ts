@@ -67,16 +67,20 @@ export class DurableStateOptionsBuilder<S> extends OptionsBuilder<DurableStateOp
  * violation is an `OptionsError` reported against the `persistenceId`
  * field, consistent with every other `XOptionsValidator`.
  *
- * An unset `persistenceId` passes, as every check helper does on
- * `undefined` — required-ness is not this validator's job.  There is no
- * separate `nonEmptyString` call: the shared rule already rejects `''`
- * with the same wording, and stating it twice invites the two to drift.
+ * An unset `persistenceId` is refused too (#1069).  Elsewhere a check
+ * passes on `undefined` and leaves required-ness to the consumer, but a
+ * `DurableStateActor` has no other place that asks: every actor built
+ * without an id wrote under the same key, `undefined`, and the second one
+ * failed with a concurrency conflict instead of the first with a missing
+ * option.  There is no separate `nonEmptyString` call: the shared rule
+ * already rejects `''` with the same wording, and stating it twice invites
+ * the two to drift.
  */
 export class DurableStateOptionsValidator<S> extends OptionsValidator<DurableStateOptionsType<S>> {
   constructor() { super('DurableStateOptions'); }
 
   protected rules(s: Partial<DurableStateOptionsType<S>>): void {
-    if (s.persistenceId === undefined) return;
+    if (s.persistenceId === undefined) this.fail('persistenceId', 'is required (call withPersistenceId())');
     const reason = persistenceIdRejection(s.persistenceId);
     if (reason !== null) this.fail('persistenceId', reason, s.persistenceId);
   }

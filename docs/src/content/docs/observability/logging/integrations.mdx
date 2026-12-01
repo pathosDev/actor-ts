@@ -154,7 +154,7 @@ encapsulated.  It is a byte size like every other size leaf — `8K` and
 `8192` mean the same — and has to come to a whole number of bytes between
 512 and 65467.  A size that is not whole is refused rather than rounded,
 whether it is written with a unit or bare: `1420.5B` fails as
-`Invalid size: 1420.5B is not a whole number of bytes`, and `1420.5` with
+`Config at "actor-ts.logger.sinks.gelf.max-chunk-bytes" is not a valid size: Invalid size: 1420.5B is not a whole number of bytes`, and `1420.5` with
 an error that names the key.
 
 ### Field-name safety

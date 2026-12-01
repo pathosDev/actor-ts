@@ -35,7 +35,7 @@
 import { match } from 'ts-pattern';
 import { Actor, type ActorRef } from '../../../../src/index.js';
 import { DistributedDataId, type DistributedDataChanged } from '../../../../src/crdt/index.js';
-import type { DistributedDataHandle } from '../../../../src/crdt/DistributedData.js';
+import type { DistributedDataHandle } from '../../../../src/crdt/index.js';
 import { LWWMap } from '../../../../src/crdt/LWWMap.js';
 
 /* --------------------------- public messages --------------------------- */

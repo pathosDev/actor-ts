@@ -399,7 +399,9 @@ describe('a configured supervisor behaves as configured', () => {
 
   test.each([
     ['a negative drain-grace', { 'drain-grace': '-5ms' }, OptionsError, /^BackoffSupervisorOptions: drainGraceMs /],
-    ['a drain-grace that is no duration', { 'drain-grace': 'soon' }, Error, /^Invalid duration: soon$/],
+    // Names its key since #1761, and keeps the parser's text.
+    ['a drain-grace that is no duration', { 'drain-grace': 'soon' }, ConfigError,
+      /^Config at "actor-ts\.backoff-supervisor\.drain-grace" is not a valid duration: Invalid duration: soon$/],
     ['a forward-during-grace that is no boolean', { 'forward-during-grace': 'maybe' }, ConfigError,
       /"actor-ts\.backoff-supervisor\.forward-during-grace" is not a boolean/],
   ] as const)('%s fails the supervisor at start', async (_case, block, errorClass, message) => {

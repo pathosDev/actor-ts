@@ -429,14 +429,17 @@ describe('when a bad persistence client leaf fails (#1490)', () => {
     (settings) => new MsSqlJournalOptionsValidator().validate(settings),
   );
 
-  test('the wrong kind fails the read, naming the leaf — a duration that does not parse names only the value', () => {
+  test('the wrong kind fails the read, naming the leaf — a duration that does not parse too (#1761)', () => {
     const word = postgres('max-pool-size = lots');
     expect(word.at).toBe('read');
     expect(word.error).toBeInstanceOf(ConfigError);
     expect(word.error?.message).toContain('actor-ts.persistence.journal.postgres.max-pool-size');
     const duration = postgres('connect-timeout = soon');
     expect(duration.at).toBe('read');
-    expect(duration.error?.message).toBe('Invalid duration: soon');
+    expect(duration.error).toBeInstanceOf(ConfigError);
+    expect(duration.error?.message).toBe(
+      'Config at "actor-ts.persistence.journal.postgres.connect-timeout" is not a valid duration: Invalid duration: soon',
+    );
   });
 
   test('a value of the right kind out of range is the store\'s OptionsError, and so is an mssql:// url', () => {

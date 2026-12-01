@@ -255,6 +255,17 @@ describe('DurableStateActor — the id arrives as an option', () => {
   test('accepts an ordinary id', () => {
     expect(() => new Setting(settingOptions('cart-user-42'))).not.toThrow();
   });
+
+  test('rejects an id that was never set, rather than sharing the key undefined (#1069)', () => {
+    const withoutId = DurableStateOptions.create<{ value: string }>()
+      .withStore(new InMemoryDurableStateStore())
+      .withEmptyState(() => ({ value: '' }));
+    let caught: unknown = null;
+    try { new Setting(withoutId); } catch (e) { caught = e; }
+    expect(caught).toBeInstanceOf(OptionsError);
+    expect((caught as OptionsError).field).toBe('persistenceId');
+    expect((caught as Error).message).toContain('withPersistenceId()');
+  });
 });
 
 /* --------------------- snapshot and durable-state stores ------------------ */

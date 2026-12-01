@@ -25,7 +25,7 @@
  * a DD lookup.
  */
 import { LWWMap } from '../../../../src/crdt/index.js';
-import type { DistributedDataHandle } from '../../../../src/crdt/DistributedData.js';
+import type { DistributedDataHandle } from '../../../../src/crdt/index.js';
 
 const TOKENS_KEY = 'voice.sessions';
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours

@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { CborSerializer } from '../../../src/serialization/CborSerializer.js';
+import { CborDecodeError, CborEncodeError } from '../../../src/serialization/CborCodec.js';
+import { SerializationError } from '../../../src/serialization/Serializer.js';
 import { JsonSerializer } from '../../../src/serialization/JsonSerializer.js';
 
 const cbor = new CborSerializer();
@@ -48,5 +50,21 @@ describe('CborSerializer', () => {
 
   test('manifest returns empty string', () => {
     expect(cbor.manifest({})).toBe('');
+  });
+});
+
+describe('CborSerializer — its failures are SerializationErrors (#1766)', () => {
+  test('a document that does not decode is a CborDecodeError and a SerializationError', () => {
+    let caught: unknown = null;
+    try { new CborSerializer().fromBinary(new Uint8Array([0x82, 0x01]), ''); } catch (e) { caught = e; }
+    expect(caught).toBeInstanceOf(CborDecodeError);
+    expect(caught).toBeInstanceOf(SerializationError);
+  });
+
+  test('a value that does not encode is a CborEncodeError and a SerializationError', () => {
+    let caught: unknown = null;
+    try { new CborSerializer().toBinary({ f: () => 1 }); } catch (e) { caught = e; }
+    expect(caught).toBeInstanceOf(CborEncodeError);
+    expect(caught).toBeInstanceOf(SerializationError);
   });
 });
