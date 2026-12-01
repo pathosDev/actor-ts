@@ -29,10 +29,18 @@ export type Behavior<T> =
   | EmptyBehavior
   | IgnoreBehavior;
 
+/**
+ * What a handler returns: the next behavior, or a promise of it (#660).  An
+ * `async` handler is awaited before the next message is taken, so messages
+ * are still handled strictly one at a time, and a rejection reaches the
+ * `supervise` scopes like a synchronous throw.
+ */
+export type BehaviorResult<T> = Behavior<T> | Promise<Behavior<T>>;
+
 export type ReceiveBehavior<T> = {
   readonly kind: 'receive';
-  readonly handler: (context: TypedActorContext<T>, message: T) => Behavior<T>;
-  readonly onSignal?: (context: TypedActorContext<T>, signal: Signal) => Behavior<T>;
+  readonly handler: (context: TypedActorContext<T>, message: T) => BehaviorResult<T>;
+  readonly onSignal?: (context: TypedActorContext<T>, signal: Signal) => BehaviorResult<T>;
 };
 
 export type SetupBehavior<T> = {
@@ -70,7 +78,7 @@ export type SuperviseBehavior<T> = {
 export type BehaviorInterceptorTarget<T> = (
   context: TypedActorContext<T>,
   message: T,
-) => Behavior<T>;
+) => BehaviorResult<T>;
 
 /**
  * Runs on every message before the wrapped behavior does.  Whatever it returns
@@ -85,7 +93,7 @@ export type BehaviorInterceptor<T> = (
   context: TypedActorContext<T>,
   message: T,
   next: BehaviorInterceptorTarget<T>,
-) => Behavior<T>;
+) => BehaviorResult<T>;
 
 /**
  * A behavior wrapped in an interceptor.  Unlike the other wrappers this one is

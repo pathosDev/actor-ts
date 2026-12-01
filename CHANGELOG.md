@@ -11,6 +11,12 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **Async handlers in the typed Behavior DSL** (#660). A `Behaviors.receive`,
+  `receiveMessage` or `receiveWithSignal` handler, and an `onSignal`, may
+  return a promise of the next behavior (`BehaviorResult<T>`). The actor
+  awaits it before the next message, so handling stays one at a time and in
+  order, and a rejection reaches the `supervise` scopes like a synchronous
+  throw. Interceptors pass such a result through unchanged.
 - **Bootstrap formation memory: a former member does not found a second
   cluster** (#1549) — `ClusterBootstrapOptions.withFormationMemory(store)`
   gives a bootstrapped node a `DurableStateStore` of its own.  The first time

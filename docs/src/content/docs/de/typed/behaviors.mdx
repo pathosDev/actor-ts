@@ -47,6 +47,22 @@ Gibt das nächste Behavior zurück — `Behaviors.same` behält den
 Closure; ein frisches `counter(n + 1)` nimmt einen neuen Closure mit
 aktualisiertem Zustand an.
 
+Ein Handler darf `async` sein und ein Promise des nächsten Behaviors
+zurückgeben (#660):
+
+```ts
+const repository = (database: Database): Behavior<Query> => Behaviors.receive<Query>(async (context, query) => {
+  const rows = await database.select(query.sql);
+  query.replyTo.tell(rows);
+  return Behaviors.same;
+});
+```
+
+Der Aktor wartet darauf, bevor er die nächste Nachricht nimmt;
+Nachrichten werden also weiterhin einzeln und in Reihenfolge
+behandelt, und eine Rejection erreicht die `supervise`-Scopes genau wie
+ein synchrones `throw`.  Dasselbe gilt für ein `async` `onSignal`.
+
 ### `receiveMessage` — Handler ohne Context
 
 ```ts

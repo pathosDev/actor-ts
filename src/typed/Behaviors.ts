@@ -6,6 +6,7 @@ import type { TimerScheduler } from '../ActorContext.js';
 import type {
   Behavior,
   BehaviorInterceptor,
+  BehaviorResult,
   ReceiveBehavior,
   SameBehavior,
   StashBuffer,
@@ -175,7 +176,7 @@ export const Behaviors = {
 
   /** Standard receive — gets both context and message. */
   receive<T>(
-    handler: (context: TypedActorContext<T>, message: T) => Behavior<T>,
+    handler: (context: TypedActorContext<T>, message: T) => BehaviorResult<T>,
   ): ReceiveBehavior<T> {
     return { kind: 'receive', handler };
   },
@@ -192,14 +193,14 @@ export const Behaviors = {
    * stopped itself would be useless.
    */
   receiveWithSignal<T>(
-    handler: (context: TypedActorContext<T>, message: T) => Behavior<T>,
-    onSignal: (context: TypedActorContext<T>, signal: Signal) => Behavior<T>,
+    handler: (context: TypedActorContext<T>, message: T) => BehaviorResult<T>,
+    onSignal: (context: TypedActorContext<T>, signal: Signal) => BehaviorResult<T>,
   ): ReceiveBehavior<T> {
     return { kind: 'receive', handler, onSignal };
   },
 
   /** Receive when you don't need the context — message-only shortcut. */
-  receiveMessage<T>(handler: (message: T) => Behavior<T>): ReceiveBehavior<T> {
+  receiveMessage<T>(handler: (message: T) => BehaviorResult<T>): ReceiveBehavior<T> {
     return { kind: 'receive', handler: (_context, message) => handler(message) };
   },
 

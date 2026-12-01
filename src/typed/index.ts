@@ -4,6 +4,7 @@ export type {
   Behavior,
   BehaviorInterceptor,
   BehaviorInterceptorTarget,
+  BehaviorResult,
   Signal,
   StashBuffer,
   ReceiveBehavior,
