@@ -130,6 +130,11 @@ export abstract class BrokerActor<
    * `self` ref, which need not be the object that subscribed.  Nor was it
    * weak in any useful sense — its keys were the same refs `_subscribers`
    * held strongly, so nothing was ever collectable while it mattered.
+   *
+   * A path is shared by every incarnation spawned under one name, so the two
+   * entry points that can see a successor — {@link subscribeRef} and
+   * {@link pruneTerminatedSubscriber} — compare the uid of the ref they hold
+   * (#1238).
    */
   private readonly _subscriptions = new BidirectionalMultiMap<string, string>(); // topic ↔ subscriber path
   /** The ref behind each subscriber path — the fan-out target and the unwatch handle. */
@@ -690,6 +695,16 @@ export abstract class BrokerActor<
    */
   protected subscribeRef(topic: string, ref: ActorRef<unknown>): void {
     const path = ref.path.toString();
+    const known = this._subscriberRefs.get(path);
+    if (known !== undefined && !isSameIncarnation(known, ref)) {
+      // A successor at the predecessor's address, ahead of the predecessor's
+      // `Terminated` — a priority mailbox can order them that way (#1238).
+      // The dead incarnation's topics are not the successor's: drop them, and
+      // let the late signal find nothing it may remove.
+      this._subscriptions.deleteRight(path);
+      this._subscriberRefs.delete(path);
+      this.context.unwatch(known);
+    }
     if (!this._subscriptions.hasRight(path)) {
       this._subscriberRefs.set(path, ref);
       // First subscription for this ref → start watching.
@@ -729,6 +744,10 @@ export abstract class BrokerActor<
    */
   protected pruneTerminatedSubscriber(ref: ActorRef<unknown>): boolean {
     const path = ref.path.toString();
+    const known = this._subscriberRefs.get(path);
+    // A `Terminated` for an incarnation the registry no longer holds — its
+    // successor already subscribed at the same address (#1238).
+    if (known !== undefined && !isSameIncarnation(known, ref)) return false;
     if (!this._subscriptions.deleteRight(path)) return false;
     this._subscriberRefs.delete(path);
     return true;
@@ -1523,6 +1542,19 @@ type InFlightDispatch<P> = {
   /** Set once the dispatch went back to the buffer; its own settling is then ignored. */
   reparked: boolean;
 };
+
+/**
+ * Whether two refs to one address name the same incarnation.
+ *
+ * The subscriber registry is keyed by address so that unsubscribing with
+ * another ref object to the same actor works.  The uid tells a re-spawned
+ * successor from its predecessor (#1238).  A uid of 0 is a ref that never
+ * learned one — built from a path, or carried across the wire — and is taken
+ * as the incarnation already registered rather than as a new one.
+ */
+function isSameIncarnation(a: ActorRef<unknown>, b: ActorRef<unknown>): boolean {
+  return a.path.uid === b.path.uid || a.path.uid === 0 || b.path.uid === 0;
+}
 
 /** The `Config` members that take a path first: `hasPath` and every getter. */
 const PATH_ACCESSOR = /^(hasPath|get[A-Z]\w*)$/;

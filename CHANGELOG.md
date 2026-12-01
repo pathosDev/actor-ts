@@ -196,6 +196,17 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A broker subscriber re-spawned under the same name keeps its
+  subscription** (#1238). The registry is keyed by the subscriber's path,
+  which a successor shares with its predecessor. When the successor's
+  subscribe was handled before the predecessor's `Terminated` — a priority
+  mailbox ranking commands ahead of the signal orders them that way — the
+  successor was never watched, its subscribe kept the dead ref, and the late
+  signal then removed it from every topic. `subscribeRef` now tells the two
+  incarnations apart by uid and drops the predecessor's topics, and
+  `pruneTerminatedSubscriber` removes nothing for an incarnation the registry
+  no longer holds. With the default FIFO mailbox the signal is always queued
+  first, so the defect needed a priority mailbox to show.
 - **After a partition heals, a node clears its own `unreachable` marks at once**
   (#1898). A heartbeat cleared a mark immediately only if this node's detector
   held the member unreachable at that moment; a mark whose record had first
