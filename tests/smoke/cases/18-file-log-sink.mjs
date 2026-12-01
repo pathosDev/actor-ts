@@ -63,9 +63,13 @@ export async function run({ actorTs, loadEntry }) {
       }
     }
 
+    // The system's startup record (#996) is the first line, then the two above.
     const lines = body.split('\n').filter(Boolean);
-    if (lines.length !== 2) {
-      throw new Error(`expected 2 whole lines, got ${lines.length}: ${JSON.stringify(body)}`);
+    if (lines.length !== 3) {
+      throw new Error(`expected 3 whole lines, got ${lines.length}: ${JSON.stringify(body)}`);
+    }
+    if (!lines[0].includes("actor-ts system 'smoke-file-sink' starting")) {
+      throw new Error(`the first line is not the startup record: ${JSON.stringify(lines[0])}`);
     }
     for (const line of lines) {
       // A partial write would leave a line without its timestamp head.
