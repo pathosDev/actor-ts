@@ -481,6 +481,10 @@ function joinOptionsFor(
   }
   if (selfElection !== undefined) clusterOptions.withSelfElection(selfElection);
   if (resolvedOptions.roles) clusterOptions.withRoles([...resolvedOptions.roles]);
+  // Only when set, for the rule above: an explicit option outranks the
+  // file's actor-ts.remote.tls, so forwarding an unset one would shadow it.
+  if (resolvedOptions.tls !== undefined) clusterOptions.withTls(resolvedOptions.tls);
+  if (resolvedOptions.requirePeerIdentity !== undefined) clusterOptions.withRequirePeerIdentity(resolvedOptions.requirePeerIdentity);
   if (resolvedOptions.transport) clusterOptions.withTransport(resolvedOptions.transport);
   if (resolvedOptions.failureDetector) clusterOptions.withFailureDetector(resolvedOptions.failureDetector);
   if (resolvedOptions.gossipIntervalMs !== undefined) clusterOptions.withGossipIntervalMs(resolvedOptions.gossipIntervalMs);

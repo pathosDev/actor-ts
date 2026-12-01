@@ -28,6 +28,7 @@ import {
   ClusterOptions,
   ClusterOptionsValidator,
   resolveAdvertisedPort,
+  withClusterConfigDefaults,
 } from '../../../src/cluster/ClusterOptions.js';
 import type { ClusterOptionsType } from '../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
@@ -182,9 +183,16 @@ async function joinOn(
   const clusterOptions = ClusterOptions.create()
     .withHost('127.0.0.1')
     .withPort(port)
-    .withSeeds([])
-    .withTransport(new InMemoryTransport(new NodeAddress(name, 'transport-is-irrelevant', port)));
-  return Cluster.join(newSystem(name), { ...clusterOptions, ...options } as ClusterOptionsType);
+    .withSeeds([]);
+  const joinOptions = { ...clusterOptions, ...options } as ClusterOptionsType;
+  const system = newSystem(name);
+  // Built for the address the join resolves — it refuses a transport that
+  // announces another (#1854).  A nonsense port resolves to one no address
+  // takes; the join refuses it before the transport matters.
+  const merged = withClusterConfigDefaults(system.config, joinOptions);
+  const advertisedPort = resolveAdvertisedPort(merged);
+  const transportAddress = new NodeAddress(name, '127.0.0.1', advertisedPort > 0 ? advertisedPort : port);
+  return Cluster.join(system, { ...joinOptions, transport: new InMemoryTransport(transportAddress) });
 }
 
 describe('Cluster.join gossips the advertised port, not the bound one', () => {
@@ -225,7 +233,8 @@ describe('Cluster.join gossips the advertised port, not the bound one', () => {
       .withPort(57305)
       .withSeeds([])
       .withTransport(
-        new InMemoryTransport(new NodeAddress('advertised-port-hocon', 'irrelevant', 57305)),
+        // The address the join will resolve: the file's advertised port (#1854).
+        new InMemoryTransport(new NodeAddress('advertised-port-hocon', '127.0.0.1', 3100)),
       );
 
     const cluster = await Cluster.join(system, clusterOptions);

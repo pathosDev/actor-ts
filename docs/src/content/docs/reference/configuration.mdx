@@ -1401,30 +1401,30 @@ These reach the transport the cluster builds for itself. A `TcpTransport` you
 construct and pass via `withTransport(…)` carries its own — set them in its
 `TcpTransportOptions`.
 
-:::caution[`remote.tls.enabled` does not encrypt anything]
-The key is read, but not honoured.  Setting it to `true` does **not** enable
-TLS — it makes the node log a `WARN` at startup that names the key and says
-the cluster wire is plaintext, so a security setting the framework ignores
-shows up in your logs and not only on this page
-([issue #591](https://github.com/pathosDev/actor-ts/issues/591)).  Encrypting
-the transport is tracked separately as
-[issue #1854](https://github.com/pathosDev/actor-ts/issues/1854); until that
-lands, treat the cluster network as something you have to secure by other
-means.
+:::note[`remote.tls` encrypts the cluster transport]
+`enabled = on` puts TLS on the transport the cluster builds for itself
+([issue #1854](https://github.com/pathosDev/actor-ts/issues/1854)).  On, it
+needs `cert-file` and `key-file` — the files are read as PEM when the block
+is read, and a missing or unreadable one stops the node from starting rather
+than letting it gossip in plaintext.  `ca-file` is what peers are verified
+against, `server-name` the name a dialled peer's certificate must carry,
+`request-client-cert` whether the listener asks dialling peers for a
+certificate, and `require-peer-identity` refuses a peer whose connection proves
+no name at all (not available on Deno).  `ClusterOptions.withTls(…)` and
+`ClusterBootstrapOptions.withTls(…)` in code win over the block.
 
-The value is type-checked, like every other key on this page.  `true`, `on`
-and `yes` all ask for TLS and all produce the warning; `false`, `no` and `off`
-all decline and stay silent.  Anything else — `maybe`, or a bare `1` — throws
-a `ConfigError` out of `Cluster.join` and the node does not start.  A security
-toggle is the wrong place to guess at what a typo meant: the forgiving reading
-is "not enabled", which would leave the node on plaintext while your config
-says TLS — exactly the state this warning exists to rule out.
+Certificate files named while `enabled` is off are ignored, and the node logs
+a `WARN` saying the wire is plaintext — a half-applied TLS bundle shows up in
+your logs, not only on this page
+([issue #591](https://github.com/pathosDev/actor-ts/issues/591)).  The switch is
+type-checked like every key: anything but HOCON's boolean spellings throws a
+`ConfigError` and the node does not start.
 
-The warning is about the transport the cluster builds for itself.  Pass your
-own via `ClusterOptions.withTransport(…)` and the node stays quiet about this
-key: what that transport does with TLS is yours to decide, and the framework
-cannot tell from the outside whether it is encrypted.  The key is then not
-read at all, so a malformed value does not stop that node either.
+The block describes the transport the cluster builds.  Pass your own via
+`ClusterOptions.withTransport(…)` and it does not apply — that transport
+carries whatever TLS you built it with.  Setting `withTls` beside it is
+refused, and so is a transport built for another address than the one the
+cluster resolves.
 :::
 
 ### `actor-ts.http`

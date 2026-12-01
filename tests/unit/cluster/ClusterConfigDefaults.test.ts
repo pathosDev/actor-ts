@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Config, ConfigError } from '../../../src/config/Config.js';
 import {
   DEFAULT_BIND_HOST,
@@ -18,7 +20,6 @@ import {
   DEFAULT_TOMBSTONE_PRUNE_INTERVAL_MS,
   DEFAULT_TOMBSTONE_TTL_MS,
   DEFAULT_UNTRUSTED_MODE,
-  isRemoteTlsRequested,
   readClusterOptionsFromConfig,
   withClusterConfigDefaults,
 } from '../../../src/cluster/ClusterOptions.js';
@@ -853,77 +854,70 @@ describe('withClusterConfigDefaults', () => {
 });
 
 /**
- * #591 — the predicate behind the startup warning.  It is the whole reason
- * `actor-ts.remote.tls.enabled` stopped being a dead key: nothing honours the
- * flag yet (#1854), so reading it is all there is, and what the read is worth
- * lies entirely in when it answers `true`.
+ * #1854 — `actor-ts.remote.tls` is the cluster transport's TLS.  `enabled` is
+ * the switch; on, the `*-file` leaves are read as PEM, and without a
+ * certificate and its key the read refuses rather than fall back to
+ * plaintext.  Off with files named, the answer is an explicit plaintext
+ * (`null`), which `Cluster.join` warns about.
  */
-describe('isRemoteTlsRequested', () => {
-  test('an explicit true asks for TLS', () => {
-    expect(isRemoteTlsRequested(Config.parseString('actor-ts.remote.tls.enabled = true'))).toBe(true);
+describe('actor-ts.remote.tls (#1854)', () => {
+  const fixture = (name: string): string => fileURLToPath(new URL(`../../fixtures/tls/${name}`, import.meta.url));
+  const CERT = fixture('localhost-cert.pem');
+  const KEY = fixture('localhost-key.pem');
+  const CA = fixture('test-ca.pem');
+  const hocon = (body: string): Config => Config.parseString(`actor-ts.remote.tls { ${body} }`);
+
+  test('on, the files are read as PEM and every leaf lands', () => {
+    const configured = hocon(`
+      enabled = on
+      cert-file = ${JSON.stringify(CERT)}
+      key-file = ${JSON.stringify(KEY)}
+      ca-file = ${JSON.stringify(CA)}
+      server-name = "localhost"
+      request-client-cert = true
+      reject-unauthorized = true
+      require-peer-identity = true
+    `);
+    expectExactOptions(readClusterOptionsFromConfig(configured), {
+      tls: {
+        cert: readFileSync(CERT, 'utf8'),
+        key: readFileSync(KEY, 'utf8'),
+        ca: readFileSync(CA, 'utf8'),
+        serverName: 'localhost',
+        requestClientCert: true,
+        rejectUnauthorized: true,
+      },
+      requirePeerIdentity: true,
+    });
   });
 
-  test('an explicit false does not — it is what the shipped default says', () => {
-    // The noise rule: a config file that spells the default out must behave
-    // exactly like one that omits it, or every deployment that copied
-    // reference.conf wholesale would warn.
-    expect(isRemoteTlsRequested(Config.parseString('actor-ts.remote.tls.enabled = false'))).toBe(false);
+  test('on without a certificate and its key refuses — no fallback to plaintext', () => {
+    expect(() => readClusterOptionsFromConfig(hocon('enabled = on'))).toThrow(ConfigError);
+    expect(() => readClusterOptionsFromConfig(hocon('enabled = on'))).toThrow(/refuses to fall back to plaintext/);
+    expect(() => readClusterOptionsFromConfig(hocon(`enabled = on, cert-file = ${JSON.stringify(CERT)}`)))
+      .toThrow(/key-file/);
   });
 
-  test('the bundled reference defaults do not', () => {
-    // The path is always present once the reference layer is loaded, so
-    // presence cannot be the test — the value has to be.
-    expect(Config.loadReference().hasPath('actor-ts.remote.tls.enabled')).toBe(true);
-    expect(isRemoteTlsRequested(Config.loadReference())).toBe(false);
+  test('a file that cannot be read is a ConfigError naming it', () => {
+    const configured = hocon(`enabled = on, cert-file = "/no/such/cert.pem", key-file = ${JSON.stringify(KEY)}`);
+    expect(() => readClusterOptionsFromConfig(configured)).toThrow(/actor-ts\.remote\.tls\.cert-file/);
   });
 
-  test('an absent key does not, and does not throw', () => {
-    // `getBoolean` throws on a missing path, so the presence check in front of
-    // it is load-bearing rather than decorative.
-    expect(isRemoteTlsRequested(Config.empty())).toBe(false);
+  test('off with files named is an explicit plaintext', () => {
+    expectExactOptions(readClusterOptionsFromConfig(hocon(`enabled = off, cert-file = ${JSON.stringify(CERT)}`)), { tls: null });
   });
 
-  test('HOCON booleans spelled as words are honoured', () => {
-    // `on` / `off` are HOCON's own boolean spellings; an operator who writes
-    // `on` asked for TLS just as clearly as one who wrote `true`.
-    expect(isRemoteTlsRequested(Config.parseString('actor-ts.remote.tls.enabled = on'))).toBe(true);
-    expect(isRemoteTlsRequested(Config.parseString('actor-ts.remote.tls.enabled = off'))).toBe(false);
-    expect(isRemoteTlsRequested(Config.parseString('actor-ts.remote.tls.enabled = yes'))).toBe(true);
-    expect(isRemoteTlsRequested(Config.parseString('actor-ts.remote.tls.enabled = no'))).toBe(false);
+  test('off with nothing named — the shipped block — says nothing', () => {
+    expectExactOptions(readClusterOptionsFromConfig(hocon('enabled = off')), {});
+    expect(readClusterOptionsFromConfig(Config.loadReference()).tls).toBeUndefined();
   });
 
-  test.each([
-    ['a word that is not a boolean', 'maybe'],
-    ['a numeric truthy', '1'],
-    ['a quoted numeric', '"0"'],
-  ])('%s is rejected rather than guessed at', (_case, value) => {
-    // The decision behind the throw, pinned so it cannot be softened by
-    // accident: reading a *security* toggle tolerantly means picking one of
-    // two defensible guesses, and the "not the literal true" guess silently
-    // returns the node to plaintext-while-configured-for-TLS — the state #591
-    // exists to make impossible.  Refusing is also just what every other typed
-    // key does, so an operator who mistypes this one is not surprised twice.
-    const configured = Config.parseString(`actor-ts.remote.tls.enabled = ${value}`);
-
-    expect(() => isRemoteTlsRequested(configured)).toThrow(ConfigError);
-    // The message has to be actionable on its own — it is the whole benefit
-    // of failing over guessing.
-    expect(() => isRemoteTlsRequested(configured)).toThrow(/actor-ts\.remote\.tls\.enabled/);
+  test.each([['maybe'], ['1']])('a switch spelled %s is refused rather than guessed at', (value) => {
+    expect(() => readClusterOptionsFromConfig(hocon(`enabled = ${value}`))).toThrow(/actor-ts\.remote\.tls\.enabled/);
   });
 
-  test('it stays out of the merged cluster options', () => {
-    // There is no `ClusterOptionsType` field for it to land in, and there must
-    // not be one until something honours it: an option that reads back the
-    // value it was given while changing nothing is worse than none at all.
-    const configured = Config.parseString('actor-ts.remote.tls.enabled = true');
-
-    expectExactOptions(readClusterOptionsFromConfig(configured), {});
-    // Keys rather than the whole object: the merge returns a
-    // `ClusterOptionsType`, and comparing it against a bare `{}` is a type
-    // error even when the value is right.  The bind pair is the merge's own
-    // bottom layer (#1435) and the only thing in it, so it is all that may
-    // appear.
-    expect(Object.keys(withClusterConfigDefaults(configured, {} as ClusterOptionsType)).sort())
-      .toEqual(['host', 'port']);
+  test('an explicit option outranks the block', () => {
+    const configured = hocon(`enabled = on, cert-file = ${JSON.stringify(CERT)}, key-file = ${JSON.stringify(KEY)}`);
+    expect(withClusterConfigDefaults(configured, { tls: null } as ClusterOptionsType).tls).toBeNull();
   });
 });

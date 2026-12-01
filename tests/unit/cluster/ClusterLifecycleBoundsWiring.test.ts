@@ -367,8 +367,11 @@ describe('the association-lifecycle bounds reach the transport Cluster builds (#
     // The other side of the same seam, and the reason the four lines are in
     // `Cluster`'s constructor rather than inside `TcpTransport`: re-capping
     // someone else's transport from this node's config would be a surprise.
+    // One port for both: the join refuses a transport built for another
+    // address than the one it resolves (#1854).
+    const port = await freePort();
     const injected = new TcpTransport(
-      new NodeAddress('lifecycle-bounds-injected', '127.0.0.1', await freePort()),
+      new NodeAddress('lifecycle-bounds-injected', '127.0.0.1', port),
       new CapturingLogger(),
       { maxInboundConnections: 7, bindHost: '127.0.0.1', bindPort: 0 },
     );
@@ -381,7 +384,7 @@ describe('the association-lifecycle bounds reach the transport Cluster builds (#
     started.push(system);
     const clusterOptions = ClusterOptions.create()
       .withHost('127.0.0.1')
-      .withPort(await freePort())
+      .withPort(port)
       .withSeeds([])
       .withTransport(injected);
 

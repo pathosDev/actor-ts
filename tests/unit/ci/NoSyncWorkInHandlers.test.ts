@@ -147,6 +147,14 @@ const LEDGER: Ledger = {
         + 'one asset decoded once per process and cached, never per request. Stays sync by decision (#1540).',
     },
   },
+  'src/cluster/ClusterOptions.ts': {
+    readFileSync: {
+      mentions: 2,
+      reason: 'The cluster transport\'s TLS PEM material (actor-ts.remote.tls) is read once when the '
+        + 'cluster block is read, before the join, the HTTP listener\'s shape (#1854). Stays sync by '
+        + 'the same decision (#1540).',
+    },
+  },
   'src/http/HttpExtension.ts': {
     readFileSync: {
       mentions: 2,

@@ -659,6 +659,10 @@ describe('the bootstrap forwards exactly the fields it shares with its targets (
       downing: new KeepMajority(),
       splitBrainResolver: { downAllWhenUnstable: false },
       shutdownAfterUnsuccessfulJoinMs: 0,
+      // Mocked join: the refusal of TLS beside an injected transport (#1854)
+      // is the real join's, and does not run here.
+      tls: { cert: 'cert', key: 'key', serverName: 'cluster.internal' },
+      requirePeerIdentity: false,
     } satisfies { readonly [K in SharedWithClusterOptions]-?: NonNullable<ClusterBootstrapOptionsType[K]> };
 
     const handed = await joinOptionsHandedOver({

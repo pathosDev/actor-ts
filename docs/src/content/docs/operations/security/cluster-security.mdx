@@ -27,29 +27,42 @@ external-facing cluster — it addresses both.
 ## Enabling TLS
 
 ```ts
-import { TcpTransport, NodeAddress, Cluster, ClusterOptions } from 'actor-ts/cluster';
+import { Cluster, ClusterOptions } from 'actor-ts/cluster';
 import fs from 'node:fs';
-
-const transport = new TcpTransport(
-  NodeAddress.parse('my-app@10.0.0.5:2552'),
-  system.log,
-  {
-    tls: {
-      cert: fs.readFileSync('./tls/cluster.crt'),
-      key:  fs.readFileSync('./tls/cluster.key'),
-      ca:   fs.readFileSync('./tls/ca.crt'),
-      rejectUnauthorized: true,   // verify peer certs
-    },
-  },
-);
 
 const clusterOptions = ClusterOptions.create()
   .withHost('10.0.0.5')
   .withPort(2552)
   .withSeeds([...])
-  .withTransport(transport);
+  .withTls({
+    cert: fs.readFileSync('./tls/cluster.crt', 'utf8'),
+    key:  fs.readFileSync('./tls/cluster.key', 'utf8'),
+    ca:   fs.readFileSync('./tls/ca.crt', 'utf8'),
+    rejectUnauthorized: true,   // verify peer certs
+  });
 await Cluster.join(system, clusterOptions);
 ```
+
+Or from the deployment's config, which needs no code at all — the same
+settings, with the files named instead of read (`Cluster.bootstrap` takes
+`withTls(...)` too):
+
+```hocon
+actor-ts.remote.tls {
+  enabled   = on
+  cert-file = "/etc/actor-ts/tls/cluster.crt"
+  key-file  = "/etc/actor-ts/tls/cluster.key"
+  ca-file   = "/etc/actor-ts/tls/ca.crt"
+}
+```
+
+Switched on without `cert-file` and `key-file`, the node refuses to start
+rather than fall back to plaintext; files named while `enabled` is off are
+ignored with a warning.  A `TcpTransport` built by hand and passed with
+`withTransport(...)` still works for what the options cannot say — but it
+must be built for the address the cluster resolves (the join refuses one that
+announces another), and `withTls` beside it is refused, since that transport
+carries its own TLS (#1854).
 
 The TLS settings:
 
