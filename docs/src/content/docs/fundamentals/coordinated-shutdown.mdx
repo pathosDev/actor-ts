@@ -642,9 +642,12 @@ process exits because nothing is keeping the loop alive.
   await system.terminate({ runCoordinatedShutdown: true });   // every phase first, then the teardown
   await system.terminate({ runCoordinatedShutdown: false });  // the bare teardown, whatever the config says
   ```
-  A plain `terminate()` skips every task you registered — the HTTP
-  server isn't unbound, the cluster isn't told, the journal isn't
-  flushed — and it is still the default.  With
+  A plain `terminate()` skips every task you registered — the cluster
+  isn't told, the journal isn't flushed — and it is still the default.
+  The HTTP servers the system bound are the exception: they close with
+  the system either way, in-flight requests drained within the grace
+  period, because a listener that outlived its system would go on
+  answering with actors that are gone (#1897).  With
   `runCoordinatedShutdown: true` the same call runs the whole pipeline
   first, with `ActorSystemTerminateReason`, and then the teardown: it
   resolves once the pipeline has finished *and* the system is down —

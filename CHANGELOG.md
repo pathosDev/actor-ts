@@ -196,6 +196,15 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **`terminate()` closes the HTTP servers the system bound** (#1897). The
+  unbind was registered only as a coordinated-shutdown task, and a plain
+  `terminate()` runs no pipeline unless `run-by-actor-system-terminate` is
+  on — so the listener outlived its system, went on answering requests with
+  handlers whose actors were gone, and held the process open (found as a Bun
+  process that never exited; every runtime and backend was affected).  `bind()`
+  now also registers the unbind as a termination prelude, which runs after a
+  bare `terminate()` and at the end of the pipeline alike, before the actors
+  stop; under the pipeline it joins the unbind its tasks started.
 - **A timed-out probe expectation says what it was waiting for** (#1011).
   On a timeout, `expectMessage` rejected from the generic wait before its
   comparison ran, so the error read only `TestProbe timeout after 3000ms`.

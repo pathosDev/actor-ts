@@ -505,6 +505,17 @@ export class HttpExtension implements Extension {
           binding.unbind().catch(() => { /* reported in service-requests-done */ });
         });
         shutdown.addFrameworkTask(Phases.ServiceRequestsDone, drainTaskName, () => binding.unbind());
+        // And with the system, whatever form its end takes (#1897).  The two
+        // tasks above run only inside the pipeline, which a plain
+        // `terminate()` does not start unless run-by-actor-system-terminate
+        // says so — and then the listener outlived its system: it went on
+        // answering with handlers whose actors were gone, and its socket held
+        // the process open.  A termination prelude runs after a bare
+        // `terminate()` and at the end of the pipeline alike, before the
+        // actors stop, so an in-flight request still finds them inside the
+        // grace period.  `unbind` is idempotent: under the pipeline this
+        // joins the unbind its tasks already started.
+        system._beforeTerminate(() => binding.unbind());
         system.log.info(`HTTP server bound on ${binding.host}:${binding.port} (${active.name})`);
         system.log.debug(
           `[http] ${httpRoutes.length} route(s) + ${wsRoutes.length} websocket route(s) registered`,
