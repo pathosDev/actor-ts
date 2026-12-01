@@ -1,0 +1,7 @@
+# Review routing for the whole tree (#1009).
+#
+# One maintainer owns everything today. Listing that explicitly gives branch
+# protection a reviewer to require, and states the bus factor instead of
+# leaving it implicit. Narrow entries below this line when a second person
+# takes over an area.
+* @pathosDev

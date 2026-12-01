@@ -3,6 +3,10 @@
 blank_issues_enabled: false
 
 contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/pathosDev/actor-ts/security/advisories/new
+    about: Anything exploitable against a deployed system — not a public issue. See SECURITY.md.
+
   - name: Read the README first
     url: https://github.com/pathosDev/actor-ts#readme
     about: Architecture overview, runtime compatibility matrix, feature scope.

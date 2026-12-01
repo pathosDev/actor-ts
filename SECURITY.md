@@ -32,9 +32,11 @@ Use GitHub's private vulnerability reporting: the repository's
 advisory visible only to you and the maintainer, and it is the channel
 that produces a CVE and a published advisory at the end.
 
-> **If that button is not there**, private reporting has not been
-> enabled on the repository yet. In that case open a normal issue with
-> the `[Security] ` prefix that says only *"I have a finding in
+Private reporting is enabled on the repository, and the issue chooser
+links straight to it.
+
+> **If that button is ever missing**, open a normal issue with the
+> `[Security] ` prefix that says only *"I have a finding in
 > `<subsystem>` and need a private channel"* — **no reproduction, no
 > payload, no affected version** — and wait for a reply before sending
 > details. An empty placeholder issue discloses nothing.
