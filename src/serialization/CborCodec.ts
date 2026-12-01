@@ -38,6 +38,7 @@ import {
 } from './ReadConstraintsOptions.js';
 import { BidirectionalMap } from '../util/BidirectionalMap.js';
 import { BidirectionalMultiMap } from '../util/BidirectionalMultiMap.js';
+import { SerializationError } from './Serializer.js';
 import {
   binaryBytesOf,
   binaryKindOf,
@@ -46,10 +47,16 @@ import {
   rebuildError,
 } from './RichTypes.js';
 
-export class CborEncodeError extends Error {
+/**
+ * A value CBOR cannot encode.  A `SerializationError`, as every other
+ * built-in serializer's failure is, so one `instanceof` handles them all;
+ * still its own class, so a caller can tell CBOR's apart (#1766).
+ */
+export class CborEncodeError extends SerializationError {
   constructor(message: string) { super(message); this.name = 'CborEncodeError'; }
 }
-export class CborDecodeError extends Error {
+/** Input that is not a CBOR document — a `SerializationError` too (#1766). */
+export class CborDecodeError extends SerializationError {
   constructor(message: string) { super(message); this.name = 'CborDecodeError'; }
 }
 

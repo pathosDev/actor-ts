@@ -33,6 +33,9 @@ export type { DistributedDataOptionsType } from './DistributedDataOptions.js';
 export type {
   CrdtFactory,
   CrdtJson,
+  // What `DistributedData.start()` and `.get()` return, named so a consumer
+  // can type a field or a parameter over it (#1307).
+  DistributedDataHandle,
   WriteConsistency,
   ReadConsistency,
 } from './DistributedData.js';

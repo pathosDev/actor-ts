@@ -3,6 +3,16 @@ import type { Cancellable } from '../Scheduler.js';
 import { PersistentActor } from '../persistence/PersistentActor.js';
 
 /**
+ * The last state-timeout generation handed out, by any `PersistentFSM` in the
+ * process.  Per instance it restarted at 0 with every restart, while the
+ * mailbox — and a fire sitting in it — survives a restart: the new instance
+ * armed its first timer under generation 1, and the old instance's fire,
+ * armed under 1 too, matched and expired the fresh window (#1083).  Drawn
+ * from one counter, no two arms anywhere share a generation.
+ */
+let lastTimeoutGeneration = 0;
+
+/**
  * Persistent finite-state machine (#52) — the durable counterpart to
  * {@link FSM}.  Combines:
  *
@@ -286,6 +296,10 @@ export abstract class PersistentFSM<
    * under; anything below the current one was superseded while it sat in
    * the mailbox and must be dropped (#143).
    *
+   * Drawn from {@link lastTimeoutGeneration} rather than counted per
+   * instance, so a restarted instance never reuses a generation its
+   * predecessor armed a fire under (#1083).
+   *
    * Deliberately **not** reset by the timer callback: the callback nulls
    * `_timeoutTimer` because that handle is spent, but the generation it
    * armed under is exactly what the fire it is about to enqueue still has
@@ -439,7 +453,7 @@ export abstract class PersistentFSM<
     // invalidating: the fire is in the mailbox, past the reach of
     // `cancel()`, and the generation is the only thing that can still stop
     // it (#143).
-    this._timeoutGeneration++;
+    this._timeoutGeneration = ++lastTimeoutGeneration;
     if (this._timeoutTimer) {
       this._timeoutTimer.cancel();
       this._timeoutTimer = null;

@@ -1117,3 +1117,75 @@ describe('PersistentFSM — a state-timeout fire superseded by a re-arm (#143)',
     }
   });
 });
+
+/* ============================================================== */
+/* State-timeout fire that outlives a restart (#1083)             */
+/* ============================================================== */
+
+/**
+ * A session that crashes on command, after waiting for the test to let it.
+ * The wait is what puts the timer's fire in the mailbox behind the crashing
+ * command, and the crash is what replaces the instance — and with it, before
+ * #1083, the generation counter the fire is checked against.
+ */
+class CrashingSessionFsm extends SessionFsm {
+  static gate: Promise<void> = Promise.resolve();
+  static parked = false;
+
+  override async onCommand(curr: FsmStateData<SessionState, SessionData>, command: SessionCommand): Promise<void> {
+    if ((command as { kind: string }).kind === 'crash') {
+      CrashingSessionFsm.parked = true;
+      await CrashingSessionFsm.gate;
+      throw new Error('crash after the timer fired');
+    }
+    return super.onCommand(curr, command);
+  }
+}
+
+describe('PersistentFSM — a state-timeout fire armed by the instance before a restart (#1083)', () => {
+  test('is dropped by the restarted instance, which gets a fresh window', async () => {
+    const scheduler = new ManualScheduler();
+    const sysOptions = ActorSystemOptions.create()
+      .withLogger(new NoopLogger())
+      .withLogLevel(LogLevel.Off)
+      .withScheduler(scheduler);
+    const sys = ActorSystem.create('fsm-timeout-restart', sysOptions);
+    const journal = new InMemoryJournal();
+    sys.extension(PersistenceExtensionId).setJournal(journal);
+    sys.extension(PersistenceExtensionId).setSnapshotStore(new InMemorySnapshotStore());
+    let open!: () => void;
+    CrashingSessionFsm.gate = new Promise<void>((resolve) => { open = resolve; });
+    CrashingSessionFsm.parked = false;
+
+    try {
+      const ref = sys.spawn(() => new CrashingSessionFsm('session-restart', 1_000), 'session');
+      const initial = await ref.ask<FsmStateData<SessionState, SessionData>>({ kind: 'getState' }, 2_000);
+      expect(initial.state).toBe('active');
+
+      // Park a command that will throw, so the fire lands behind it.
+      ref.tell({ kind: 'crash' } as unknown as SessionCommand);
+      await awaitCondition(() => CrashingSessionFsm.parked, { label: 'the crashing command parked' });
+      scheduler.advance(1_000);
+
+      // The command throws → restart → a new instance recovers and arms a
+      // fresh 1 000 ms window.  The fire from the old instance is dequeued
+      // after that, and must not expire the session.
+      open();
+
+      // Queued behind the fire, so an answer proves the fire was handled.
+      const after = await ref.ask<FsmStateData<SessionState, SessionData>>({ kind: 'getState' }, 2_000);
+      expect(after.state).toBe('active');
+      const events = await journal.read('session-restart', 0);
+      expect(events.map((e) => (e.event as { kind: string }).kind)).toEqual([]);
+
+      // The fresh window still works: crossing it expires the session.
+      scheduler.advance(1_000);
+      await awaitCondition(async () => (await journal.read('session-restart', 0)).length === 1, {
+        label: 'the fresh window expired the session',
+      });
+    } finally {
+      open();
+      await sys.terminate();
+    }
+  });
+});

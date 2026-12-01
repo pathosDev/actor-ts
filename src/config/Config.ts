@@ -515,7 +515,7 @@ export class Config {
   getDuration(path: string): number {
     const value = this.requireValue(path);
     if (typeof value === 'number') return requireFinite(path, 'duration', value);
-    if (typeof value === 'string') return parseDuration(value);
+    if (typeof value === 'string') return parsedAt(path, 'duration', () => parseDuration(value));
     throw typeError(path, 'duration', value);
   }
 
@@ -537,7 +537,7 @@ export class Config {
       }
       return bytes;
     }
-    if (typeof value === 'string') return parseSize(value);
+    if (typeof value === 'string') return parsedAt(path, 'size', () => parseSize(value));
     throw typeError(path, 'size', value);
   }
 
@@ -707,6 +707,23 @@ export type LoadOptions = {
 };
 
 /** Thrown on type mismatches or missing paths. */
+/**
+ * Run a string parser for the value at `path`, and name the key when it
+ * refuses (#1761).  The parsers never see the key — they are shared with
+ * callers that have none — so their `Error` said what was wrong with `5x`
+ * and not where `5x` was, which in a merged configuration of a few hundred
+ * keys is the half that matters.  The parser's text is kept, and its error
+ * is the `cause`.
+ */
+function parsedAt(path: string, what: 'duration' | 'size', parse: () => number): number {
+  try {
+    return parse();
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    throw new ConfigError(`Config at "${path}" is not a valid ${what}: ${reason}`, { cause });
+  }
+}
+
 export class ConfigError extends Error {
   /**
    * @param options  `cause` keeps the error this one explains — the parser's,

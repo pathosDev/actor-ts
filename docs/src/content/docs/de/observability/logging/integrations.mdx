@@ -158,7 +158,7 @@ wie jeder andere Größen-Key — `8K` und `8192` meinen dasselbe — und muss
 eine ganze Zahl von Bytes zwischen 512 und 65467 ergeben.  Eine Größe, die
 nicht ganz ist, wird abgelehnt statt gerundet, ob mit Einheit oder ohne:
 `1420.5B` scheitert als
-`Invalid size: 1420.5B is not a whole number of bytes`, und `1420.5` mit
+`Config at "actor-ts.logger.sinks.gelf.max-chunk-bytes" is not a valid size: Invalid size: 1420.5B is not a whole number of bytes`, und `1420.5` mit
 einem Fehler, der den Key nennt.
 
 ### Sicherheit der Feldnamen

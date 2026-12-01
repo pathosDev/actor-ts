@@ -386,6 +386,18 @@ describe('Config refuses a non-finite number, duration or size (#1513)', () => {
     expect(Config.parseString('a = 1420.0').getBytes('a')).toBe(1_420);
   });
 
+  test('a string that does not parse is a ConfigError naming its key, and keeps the text of the parser (#1761)', () => {
+    const config = Config.parseString(['a.duration = 5x', 'a.size = 1.1K'].join('\n'));
+    let duration: unknown = null;
+    try { config.getDuration('a.duration'); } catch (e) { duration = e; }
+    expect(duration).toBeInstanceOf(ConfigError);
+    expect((duration as Error).message).toBe('Config at "a.duration" is not a valid duration: Unknown duration unit "x" in 5x');
+    expect((duration as Error).cause).toBeInstanceOf(Error);
+    expect(() => config.getBytes('a.size')).toThrow(
+      'Config at "a.size" is not a valid size: Invalid size: 1.1K is not a whole number of bytes',
+    );
+  });
+
   test('the string branches keep the messages #785 gave them', () => {
     // A fix applied to the wrong layer — hardening `requireValue`, say — would
     // change what a bad *string* reports, and these two messages are what
