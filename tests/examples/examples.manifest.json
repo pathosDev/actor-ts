@@ -102,12 +102,7 @@
     { "file": "examples/hello-world.ts", "expect": "Hello, actor-ts!" },
 
     { "file": "examples/http/express-backend.ts", "mode": "serve", "expect": "Express server listening on" },
-    {
-      "file": "examples/http/file-upload.ts",
-      "mode": "serve",
-      "expect": "stored payload.bin (3145728 bytes, 3145728 on disk)",
-      "note": "Finishes its work - an upload to itself - and terminates the system, but on Bun a process that bound an HTTP server does not exit after terminate() (#1897). Back to exit mode once that is fixed."
-    },
+    { "file": "examples/http/file-upload.ts", "expect": "stored payload.bin (3145728 bytes, 3145728 on disk)" },
     { "file": "examples/http/hono-backend.ts", "mode": "serve", "expect": "Hono server listening on" },
     { "file": "examples/http/rest-service.ts", "mode": "serve", "expect": "REST service listening on" },
     { "file": "examples/http/secure-service.ts", "mode": "serve", "expect": "secure-service on http" },

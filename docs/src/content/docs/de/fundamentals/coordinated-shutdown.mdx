@@ -686,9 +686,12 @@ Prozess beendet sich, weil nichts mehr die Loop am Leben hält.
   await system.terminate({ runCoordinatedShutdown: false });  // the bare teardown, whatever the config says
   ```
   Ein einfaches `terminate()` überspringt jeden Task, den du registriert
-  hast — der HTTP-Server wird nicht abgebunden, der Cluster nicht
-  benachrichtigt, das Journal nicht geflusht —, und es ist weiterhin der
-  Default.  Mit `runCoordinatedShutdown: true` führt derselbe Aufruf
+  hast — der Cluster wird nicht benachrichtigt, das Journal nicht
+  geflusht —, und es ist weiterhin der Default.  Die HTTP-Server, die das
+  System gebunden hat, sind die Ausnahme: Sie schließen in jedem Fall mit
+  dem System, laufende Requests innerhalb der Grace-Periode abgewickelt,
+  denn ein Listener, der sein System überlebt, würde weiter mit Actors
+  antworten, die es nicht mehr gibt (#1897).  Mit `runCoordinatedShutdown: true` führt derselbe Aufruf
   zuerst die ganze Pipeline aus, mit `ActorSystemTerminateReason`, und
   danach den Teardown: er resolved, sobald die Pipeline fertig *und* das
   System unten ist — auch dann, wenn `terminate-actor-system = false` den
