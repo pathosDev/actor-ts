@@ -397,6 +397,47 @@ configuration because they tune a phase the code has chosen.  What a
 deployment does need to say from a file is whether a node may found a
 cluster at all — which is this key.
 
+### A node that remembers its cluster
+
+`new-cluster-enabled` protects a deployment that remembered to turn it off.
+**Formation memory** protects a node by itself: give the bootstrap a
+`DurableStateStore` of the node's own — the SQLite one on the pod's volume —
+and the first time the node is `up`, founded or joined, it records that
+under `cluster-bootstrap|<name>`.
+
+```ts
+import { Cluster, ClusterBootstrapOptions, NewClusterRefusedError } from 'actor-ts/cluster';
+import { SqliteDurableStateStore, SqliteDurableStateStoreOptions } from 'actor-ts/persistence';
+
+const storeOptions = SqliteDurableStateStoreOptions.create().withPath('/data/formation.db');
+const formationMemory = new SqliteDurableStateStore(storeOptions);
+const bootstrapOptions = ClusterBootstrapOptions.create('orders')
+  .withFormationMemory(formationMemory);
+
+try {
+  await Cluster.bootstrap(bootstrapOptions);
+} catch (error) {
+  if (error instanceof NewClusterRefusedError) process.exit(1); // let the orchestrator restart it
+  throw error;
+}
+```
+
+A later start that finds that record **and nobody to join** — discovery
+answered nothing, or only this node, or the seed list names only itself —
+rejects with `NewClusterRefusedError` and shuts its system down, instead
+of founding a cluster of one beside the one it belonged to.  A start that
+does find peers joins them with `selfElection: 'never'`.  The record holds
+the founder's address, when it was formed and when this node was last up,
+and an `epoch`: how many clusters this node has founded.  A founding is also
+published as a `ClusterFormed(epoch, formedBy)` cluster event.
+
+When the old cluster is truly gone and a new one is wanted, start the node
+once with `actor-ts.cluster.bootstrap.allow-new-cluster = on` (or
+`withAllowNewCluster()`): it founds, the epoch goes up by one, and every
+start with the override on warns, because left on it removes the protection.
+The override has no effect while `new-cluster-enabled` is off.  A store
+that fails the write is logged, not fatal — the node is a member either way.
+
 ## A node left alone looks again
 
 What discovery found at bootstrap becomes the node's seeds, and that list

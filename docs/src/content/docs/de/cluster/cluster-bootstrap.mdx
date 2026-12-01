@@ -418,6 +418,51 @@ eine Phase einstellen, die der Code gewählt hat.  Was ein Deployment aus einer
 Datei heraus sagen muss, ist, ob ein Knoten überhaupt einen Cluster gründen
 darf — und das ist dieser Schlüssel.
 
+### Ein Knoten, der sich an seinen Cluster erinnert
+
+`new-cluster-enabled` schützt ein Deployment, das daran gedacht hat, es
+abzuschalten.  Das **Formation Memory** schützt einen Knoten von sich aus:
+Gib dem Bootstrap einen eigenen `DurableStateStore` des Knotens — den
+SQLite-Store auf dem Volume des Pods —, und wenn der Knoten zum ersten Mal
+`up` ist, gegründet oder beigetreten, hält er das unter
+`cluster-bootstrap|<name>` fest.
+
+```ts
+import { Cluster, ClusterBootstrapOptions, NewClusterRefusedError } from 'actor-ts/cluster';
+import { SqliteDurableStateStore, SqliteDurableStateStoreOptions } from 'actor-ts/persistence';
+
+const storeOptions = SqliteDurableStateStoreOptions.create().withPath('/data/formation.db');
+const formationMemory = new SqliteDurableStateStore(storeOptions);
+const bootstrapOptions = ClusterBootstrapOptions.create('orders')
+  .withFormationMemory(formationMemory);
+
+try {
+  await Cluster.bootstrap(bootstrapOptions);
+} catch (error) {
+  if (error instanceof NewClusterRefusedError) process.exit(1); // let the orchestrator restart it
+  throw error;
+}
+```
+
+Ein späterer Start, der diesen Eintrag findet **und niemanden zum
+Beitreten** — die Discovery hat nichts geliefert oder nur diesen Knoten,
+oder die Seed-Liste nennt nur ihn selbst —, lehnt mit
+`NewClusterRefusedError` ab und fährt sein System herunter, statt neben
+dem Cluster, zu dem er gehörte, einen Cluster aus einem Knoten zu gründen.
+Ein Start, der Peers findet, tritt ihnen mit `selfElection: 'never'` bei.
+Der Eintrag hält die Adresse des Gründers, wann der Cluster gebildet wurde
+und wann dieser Knoten zuletzt `up` war, und eine `epoch`: wie viele
+Cluster dieser Knoten gegründet hat.  Eine Gründung wird außerdem als
+Cluster-Event `ClusterFormed(epoch, formedBy)` veröffentlicht.
+
+Ist der alte Cluster wirklich weg und soll ein neuer entstehen, starte den
+Knoten einmal mit `actor-ts.cluster.bootstrap.allow-new-cluster = on`
+(oder `withAllowNewCluster()`): Er gründet, die Epoch steigt um eins, und
+jeder Start mit eingeschaltetem Override warnt, weil er eingeschaltet
+gelassen den Schutz aufhebt.  Solange `new-cluster-enabled` aus ist, hat
+der Override keine Wirkung.  Ein Store, der beim Schreiben scheitert, wird
+geloggt, nicht als fatal behandelt — der Knoten ist so oder so Mitglied.
+
 ## Ein allein gelassener Knoten sucht erneut
 
 Was die Discovery beim Bootstrap gefunden hat, wird zu den Seeds des

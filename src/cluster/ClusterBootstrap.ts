@@ -32,6 +32,8 @@ import {
 import type { ClusterConfigDefaults, ClusterOptionsBuilder, SelfElectionPolicy } from './ClusterOptions.js';
 import { NodeAddress } from './NodeAddress.js';
 import { StableObservation } from './bootstrap/StableObservation.js';
+import { FormationMemory, NewClusterRefusedError, type FormationRecord } from './bootstrap/FormationMemory.js';
+import { ClusterFormed, SelfUp } from './ClusterEvents.js';
 import { readStableObservationOptionsFromConfig } from './bootstrap/StableObservationOptions.js';
 import type { ProcessSignal } from '../util/ProcessSignal.js';
 import type { StableObservationTuning } from './bootstrap/StableObservationOptions.js';
@@ -39,6 +41,7 @@ import {
   ClusterBootstrapOptionsValidator,
   DEFAULT_AWAIT_READY_MS,
   DEFAULT_DISCOVERY_METHOD,
+  DEFAULT_ALLOW_NEW_CLUSTER,
   DEFAULT_NEW_CLUSTER_ENABLED,
   readClusterBootstrapDefaultsFromConfig,
   readClusterBootstrapDiscoveryFromConfig,
@@ -139,6 +142,13 @@ export async function bootstrapCluster(
   // The discovery a node without static seeds formed through, kept so the
   // cluster can look again once it is alone (#1853).
   let rediscovery: SeedProvider | null = null;
+  // What this node remembers of the clusters it belonged to (#1549), read
+  // inside the guard: a store that cannot be read is a failed start, not a
+  // node that quietly forgets it was ever a member.
+  const memory = resolvedOptions.formationMemory
+    ? new FormationMemory(resolvedOptions.formationMemory, resolvedOptions.name)
+    : null;
+  let remembered: FormationRecord | null = null;
   try {
     const clusterDefaults = readClusterOptionsFromConfig(system.config);
     const address = resolveAddress(resolvedOptions, clusterDefaults);
@@ -155,6 +165,14 @@ export async function bootstrapCluster(
       ?? DEFAULT_NEW_CLUSTER_ENABLED;
     if (newClusterEnabled) system.log.warn(newClusterEnabledWarning());
     else refuseFoundingSeedList(resolvedOptions.seeds);
+    const allowNewCluster = resolvedOptions.allowNewCluster
+      ?? discoveryDefaults.allowNewCluster
+      ?? DEFAULT_ALLOW_NEW_CLUSTER;
+    if (allowNewCluster) system.log.warn(allowNewClusterWarning());
+    remembered = memory === null ? null : await memory.read();
+    // A remembered cluster forbids founding another unless the override says
+    // this start may (#1549).  Off, new-cluster-enabled already forbids it.
+    const remembersCluster = remembered !== null && !allowNewCluster;
     const discoverySettings: DiscoverySettings = {
       method: resolvedOptions.discovery ?? discoveryDefaults.method ?? DEFAULT_DISCOVERY_METHOD,
       fromConfig: readAutoDiscoveryOptionsFromConfig(system.config),
@@ -197,7 +215,12 @@ export async function bootstrapCluster(
     // goes with it: nobody is elected, so nobody waits one out, and the give-up
     // refusal and the readiness budget below — both sized on a grace — have
     // none to add (#1500).
-    if (!newClusterEnabled) joinPlan = { seeds: joinPlan.seeds, selfElection: 'never' };
+    if (!newClusterEnabled || remembersCluster) joinPlan = { seeds: joinPlan.seeds, selfElection: 'never' };
+    // A former member with nobody to dial would wait for a promotion that
+    // cannot come; it says why instead, and the guard below ends the system.
+    if (remembersCluster && !namesAPeer(joinPlan, resolvedOptions, clusterDefaults.seeds, address)) {
+      throw new NewClusterRefusedError(resolvedOptions.name, remembered!, ConfigKeys.cluster.bootstrap.allowNewCluster);
+    }
     // Before the join, inside this guard: a refusal here has started nothing,
     // and the system goes down with it (#1500).  Judged on the deadline the
     // join will arm — the caller's, which `joinOptionsFor` forwards, over the
@@ -209,6 +232,7 @@ export async function bootstrapCluster(
     cluster = await Cluster.join(system, joinOptionsFor(resolvedOptions, address, joinPlan));
     const provider = rediscovery;
     if (provider !== null) cluster._setRediscovery(() => provider.lookup());
+    if (memory !== null) rememberMembershipOnceUp(system, cluster, memory, remembered);
   } catch (err) {
     reportFailedStart(system, err, 'shutting the system down');
     await system._terminateFor(ClusterJoinUnsuccessfulReason.instance);
@@ -493,6 +517,77 @@ function joinOptionsFor(
  * the reason the flag exists, and a warning that went quiet after the first
  * start could not tell that deployment anything.
  */
+function allowNewClusterWarning(): string {
+  const key = ConfigKeys.cluster.bootstrap.allowNewCluster;
+  return `bootstrap: ${key} is on — a node that remembers a cluster may found a new one on this start.  `
+    + 'Turn it off again once the new cluster is up: left on, it removes the protection formation memory gives (#1549).';
+}
+
+/**
+ * Whether the plan gives this node anybody to dial — the plan's seeds, or,
+ * when the plan is empty and the caller named no list, the file's — other
+ * than itself.
+ */
+function namesAPeer(
+  joinPlan: JoinPlan,
+  resolvedOptions: ClusterBootstrapOptionsType,
+  fileSeeds: ReadonlyArray<string> | undefined,
+  address: ResolvedAddress,
+): boolean {
+  const effective = joinPlan.seeds.length > 0 || resolvedOptions.seeds !== undefined ? joinPlan.seeds : (fileSeeds ?? []);
+  return effective.some((seed) => {
+    try {
+      const parsed = NodeAddress.parse(seed.includes('@') ? seed : `${resolvedOptions.name}@${seed}`);
+      return !(parsed.host === address.advertisedHost && parsed.port === address.advertisedPort);
+    } catch {
+      return true; // not this node; the join says what is wrong with it
+    }
+  });
+}
+
+/**
+ * Write the formation record the first time this node is `up` — founded or
+ * joined — and announce a founding as {@link ClusterFormed}.  A store that
+ * fails the write is logged, not fatal: the node is a member either way, and
+ * the record is a guard for its next start.
+ */
+function rememberMembershipOnceUp(
+  system: ActorSystem,
+  cluster: Cluster,
+  memory: FormationMemory,
+  previous: FormationRecord | null,
+): void {
+  let done = false;
+  let unsubscribe: (() => void) | null = null;
+  const record = (): void => {
+    if (done) return;
+    done = true;
+    unsubscribe?.();
+    const selfAddress = cluster.selfAddress;
+    const leader = cluster.leader();
+    const formedBy = cluster.selfElected || !leader.isSome() ? selfAddress : leader.value.address;
+    memory.rememberMembership({
+      previous,
+      selfElected: cluster.selfElected,
+      selfAddress: selfAddress.toString(),
+      formedBy: formedBy.toString(),
+      now: system.clock.now(),
+    }).then((written) => {
+      if (cluster.selfElected) cluster._publishClusterEvent(new ClusterFormed(written.epoch, selfAddress));
+    }).catch((error: unknown) => {
+      system.log.warn(`bootstrap: could not record this node's cluster membership — its next start is not guarded against founding a second cluster (${(error as Error).message ?? error})`);
+    });
+  };
+  unsubscribe = cluster.subscribe((event) => {
+    if (event instanceof SelfUp) record();
+  });
+  // The replay restates members as MemberUp, not SelfUp — so a node that was
+  // already up by now, a founder that self-elected inside the join, is
+  // recorded here.
+  if (!done && cluster.selfMember()?.status === 'up') record();
+  if (done) unsubscribe();
+}
+
 function newClusterEnabledWarning(): string {
   const key = ConfigKeys.cluster.bootstrap.newClusterEnabled;
   return `cluster bootstrap: ${key} is on, so this node founds a new cluster whenever it finds nobody to join. `

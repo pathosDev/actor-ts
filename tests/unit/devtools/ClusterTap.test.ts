@@ -20,6 +20,7 @@ import { Cluster } from '../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
 import * as ClusterEventsModule from '../../../src/cluster/ClusterEvents.js';
 import {
+  ClusterFormed,
   ClusterStatsPublished,
   CurrentClusterState,
   LeaderChanged,
@@ -342,6 +343,7 @@ const EVENT_FACTORIES = new Map<EventClass, (fixture: InventoryFixture) => Clust
     new ShardRegionRegistrationRefused('inventory', 'num-shards-mismatch', 10, 20)],
   [MemberConfigurationMismatch, ({ member }) =>
     new MemberConfigurationMismatch(member, 'actor-ts.inventory', 'local', 'remote', false)],
+  [ClusterFormed, ({ member }) => new ClusterFormed(1, member.address)],
 ]);
 
 describe('ClusterTap — every exported cluster event has an arm (#1502)', () => {

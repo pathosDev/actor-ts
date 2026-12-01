@@ -885,6 +885,17 @@ actor-ts {
       # left on in production is the case this key exists for.
       new-cluster-enabled = on
 
+      # Let a node that REMEMBERS a cluster found a new one on this start.
+      # Only matters with formation memory, which is code-only
+      # (ClusterBootstrapOptions.withFormationMemory): the first time a node is
+      # up it records that in its own store, and a later start that finds
+      # nobody to join then refuses with NewClusterRefusedError instead of
+      # founding a second cluster beside the one it belonged to.  Turn this on
+      # for one start once the old cluster is truly gone; the founding raises
+      # the record's epoch, every start with it on warns, and left on it removes
+      # the protection.  No effect while new-cluster-enabled is off.
+      allow-new-cluster = off
+
       # WHICH provider the bootstrap polls, and WHAT it polls for.  Both keys
       # are read by every bootstrapCluster call, not only the stable-observation
       # one, and both are layered under the discovery: option in code.

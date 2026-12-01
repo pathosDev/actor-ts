@@ -490,6 +490,15 @@ key is still on, so a deployment that never flipped it says so in its own
 logs.  See [Cluster
 bootstrap](/cluster/cluster-bootstrap/#founding-a-cluster-first-start-only).
 
+The flag depends on somebody flipping it.  **Formation memory** does not:
+with a `DurableStateStore` on the StatefulSet's volume passed as
+`withFormationMemory(…)`, a pod that has been a member refuses to found a
+cluster when it later finds nobody, whatever the flag says — it exits with
+`NewClusterRefusedError` and Kubernetes restarts it until its peers are back.
+For the one restart where a new cluster really is wanted, set
+`actor-ts.cluster.bootstrap.allow-new-cluster = on` and remove it again.  See
+[A node that remembers its cluster](/cluster/cluster-bootstrap/#a-node-that-remembers-its-cluster).
+
 ## Rolling updates
 
 ```bash

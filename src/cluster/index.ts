@@ -35,6 +35,8 @@ export {
 } from './ClusterOptions.js';
 export type { ClusterOptionsType, SelfElectionPolicy } from './ClusterOptions.js';
 export { bootstrapCluster } from './ClusterBootstrap.js';
+export { FormationMemory, formationPersistenceId, NewClusterRefusedError } from './bootstrap/FormationMemory.js';
+export type { FormationRecord } from './bootstrap/FormationMemory.js';
 export {
   ClusterBootstrapOptions,
   ClusterBootstrapOptionsBuilder,
@@ -98,6 +100,7 @@ export {
   MemberRemoved,
   MemberConfigurationMismatch,
   ClusterStatsPublished,
+  ClusterFormed,
   ShardMapChanged,
 } from './ClusterEvents.js';
 export type { ClusterEvent } from './ClusterEvents.js';

@@ -216,6 +216,11 @@ Es ist auch nicht `bootstrap.minimum-members`, das wartet, ohne etwas
 zu ändern: siehe [`awaitReady`](/de/cluster/cluster-bootstrap/). Diese
 Einstellung nimmt jener weitgehend den Anlass.
 
+Ein Knoten, der schon Mitglied war, kann von sich aus daran gehindert
+werden, einen zweiten Cluster zu gründen, ohne eine Einstellung, an die ein
+Deployment denken muss: siehe
+[Formation Memory](/de/cluster/cluster-bootstrap/#ein-knoten-der-sich-an-seinen-cluster-erinnert).
+
 ## Die symmetrische Seed-Liste startet nicht kalt
 
 Es liegt nahe, jedem Node dieselbe Liste mit allen Nodes zu geben.

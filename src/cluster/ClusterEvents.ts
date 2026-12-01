@@ -353,6 +353,27 @@ export class ClusterStatsPublished {
   }
 }
 
+/**
+ * This node founded a cluster (#1549): it self-elected, and the bootstrap's
+ * formation memory recorded the founding as `epoch` — the count of clusters
+ * this node has founded under its system name.  Published once, after the
+ * record is written, and only by a bootstrapped node with formation memory.
+ *
+ * The seed of island detection (#1176): two nodes of one system name that
+ * meet carrying different founders or epochs are a fork.  Node-local, like
+ * {@link ClusterStatsPublished}; an application that bridges it cluster-wide
+ * keys on `formedBy`.  Never replayed on subscribe.
+ */
+export class ClusterFormed {
+  constructor(
+    public readonly epoch: number,
+    public readonly formedBy: NodeAddress,
+  ) {}
+  toString(): string {
+    return `ClusterFormed(epoch=${this.epoch}, formedBy=${this.formedBy})`;
+  }
+}
+
 export type ClusterEvent =
   | SelfUp
   | SelfRemoved
@@ -371,8 +392,9 @@ export type ClusterEvent =
   | ShardMapChanged
   | ShardRegionRegistered
   | ShardRegionRegistrationRefused
-  | MemberConfigurationMismatch;
+  | MemberConfigurationMismatch
+  | ClusterFormed;
 
 // The framework's own messages, exempt from the message-boundary check
 // (#1386): each crosses the boundaries it needs to by its own mechanism.
-markFrameworkMessage(SelfUp, SelfRemoved, LeaderChanged, CurrentClusterState, MemberJoined, MemberUp, MemberWeaklyUp, MemberUnreachable, MemberReachable, ReachabilityChanged, MemberDown, MemberLeft, MemberRemoved, ShardMapChanged, ShardRegionRegistered, ShardRegionRegistrationRefused, MemberConfigurationMismatch, ClusterStatsPublished);
+markFrameworkMessage(SelfUp, SelfRemoved, LeaderChanged, CurrentClusterState, MemberJoined, MemberUp, MemberWeaklyUp, MemberUnreachable, MemberReachable, ReachabilityChanged, MemberDown, MemberLeft, MemberRemoved, ShardMapChanged, ShardRegionRegistered, ShardRegionRegistrationRefused, MemberConfigurationMismatch, ClusterStatsPublished, ClusterFormed);

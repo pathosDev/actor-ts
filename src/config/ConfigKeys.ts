@@ -1950,6 +1950,7 @@ export const ConfigKeys = {
        * and `bootstrapCluster` warns once per start while it is on.
        */
       newClusterEnabled: 'actor-ts.cluster.bootstrap.new-cluster-enabled',
+      allowNewCluster: 'actor-ts.cluster.bootstrap.allow-new-cluster',
       /**
        * Which seed provider the bootstrap builds, and the service it asks
        * about — `actor-ts.cluster.bootstrap.discovery.*` (#860).  Read by
