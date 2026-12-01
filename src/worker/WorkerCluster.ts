@@ -569,16 +569,22 @@ export class WorkerCluster {
   }
 
   /**
-   * Apply `restartPolicy` to a worker that has gone away, and free its slot.
+   * Free the slot of a worker that has gone away, then apply `restartPolicy`.
    *
-   * A worker the policy leaves down is reported as such — the pool is one
-   * worker smaller from here on, and nothing else says so (#1276).  The report
-   * is the whole of the change on that branch: that the slot's handle and
-   * broker registration survive the early return is #1284's defect, and the
-   * ordering is left to it.
+   * The slot is freed whatever the policy says (#1284).  A dead worker's port
+   * does not refuse a `postMessage`, so while it stayed registered the frames
+   * routed to it vanished uncounted, and `size` and `addresses` kept counting
+   * a thread that no longer existed.  Unregistered, its traffic takes the
+   * broker's unknown-destination path and is counted there.  Only the respawn
+   * depends on the policy, and a worker the policy leaves down is reported as
+   * such (#1276).
    */
   private onWorkerDown(index: number, address: NodeAddress, crashed: boolean, error: unknown): void {
     if (this.closed) return;
+    const i = this.handles.findIndex(h => h.address.equals(address));
+    if (i < 0) return;
+    this.broker.unregister(address);
+    this.handles.splice(i, 1);
     const should =
       this.options.restartPolicy === 'always' ||
       (this.options.restartPolicy === 'on-failure' && crashed);
@@ -589,10 +595,6 @@ export class WorkerCluster {
       );
       return;
     }
-    const i = this.handles.findIndex(h => h.address.equals(address));
-    if (i < 0) return;
-    this.broker.unregister(address);
-    this.handles.splice(i, 1);
     this.requestRestart(index, address, error);
   }
 
@@ -643,8 +645,12 @@ export class WorkerCluster {
         this.onRespawnFailed(index, address, respawnError);
       });
     }, delayMs);
+    // Referenced on purpose (#1283).  A pending respawn is a wait that exists
+    // to be waited out: unreferenced, a host with nothing else on its loop
+    // exited during the backoff, before the respawn and before any report.
+    // `terminate()` clears the timer and the callback re-checks `closed`, so
+    // a closed mesh holds nothing open, and a retired slot never arms one.
     state.timer = timer;
-    unrefTimer(timer);
   }
 
   /**
@@ -750,33 +756,6 @@ async function terminateQuietly(worker: WorkerLike): Promise<void> {
   try {
     await worker.terminate();
   } catch { /* ignore */ }
-}
-
-/**
- * Keep a pending respawn from holding the process open.
- *
- * Two dialects: Node and Bun put `unref()` on the handle, while Deno returns a
- * plain number and needs `Deno.unrefTimer(id)`, so a bare `handle.unref?.()`
- * silently does nothing there.
- *
- * This helper is deliberately *not* the answer to that split in general.  Where
- * a timer has a success path that can cancel it, `clearTimeout` is the portable
- * call and the right one — that is what #778 did to `WorkerNode.join()`'s init
- * timer, and it needs no dialect handling at all.  Unreferencing is only for a
- * timer that has to stay armed and must not be the reason the process lives,
- * which is the respawn backoff's shape and nothing else's here.  Whether even
- * this call is correct is itself open: #1283 argues the respawn timer should
- * stay referenced, because an otherwise-idle host now exits during the backoff
- * instead of restarting.  If that lands, this function goes with it.
- */
-function unrefTimer(timer: ReturnType<typeof setTimeout>): void {
-  const handle = timer as unknown as { unref?: () => void };
-  if (typeof handle.unref === 'function') {
-    handle.unref();
-    return;
-  }
-  const deno = (globalThis as { Deno?: { unrefTimer?: (id: number) => void } }).Deno;
-  deno?.unrefTimer?.(timer as unknown as number);
 }
 
 /**

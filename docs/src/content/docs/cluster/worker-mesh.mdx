@@ -572,7 +572,10 @@ covers, and what it costs:
   further worker is started for it, and `onWorkerPermanentlyDown` is
   called once with the slot's index, address and restart count.  A
   replacement that never becomes ready counts against the same budget,
-  so a permanently broken bootstrap stops instead of looping.
+  so a permanently broken bootstrap stops instead of looping.  The
+  pending respawn holds the event loop through its backoff, so a host
+  with nothing else to do still waits for the replacement instead of
+  exiting before it (#1283).  `terminate()` cancels it.
 - **A failed respawn degrades the mesh by one worker** rather than
   killing the host.  `size` drops, the slot's address is unregistered
   from the broker, and the failure is reported.
@@ -690,10 +693,11 @@ Five things about those lines are worth knowing:
   that shuts itself down reads as `exited with code 1` and is respawned
   under the default `'on-failure'` policy.  The line states the code the
   runtime gave; it never says "crashed".
-- **A worker the policy leaves down is reported, not removed.** The
-  `INFO` line is the whole of what happens on that branch today: the
-  slot's handle and its broker registration are not released, so `size`
-  still counts it.
+- **A worker the policy leaves down leaves the mesh.** Its handle and
+  its broker registration are released whatever the policy, so `size`
+  and `addresses` stop counting it, and traffic still addressed to it is
+  dropped as an unknown destination and counted, rather than posted into
+  a dead port (#1284).  The `INFO` line says the policy left it down.
 - **Broker drops fold.** The first drop of each reason is reported at
   once; later ones are counted and folded into one line per reason every
   30 seconds, carrying the count.  An unknown destination goes out at

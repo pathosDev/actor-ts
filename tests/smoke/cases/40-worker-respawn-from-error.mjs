@@ -32,10 +32,12 @@
  * zero-backoff unit case in `tests/unit/worker/WorkerCluster.test.ts` is the
  * one that goes red for that.
  *
- * Why the wait is a referenced poll and not an event (#1283).  `requestRestart`
- * unrefs the respawn timer, so between the crash and the respawn nothing in the
- * framework holds the event loop, and a wait that holds nothing either leaves
- * the verdict to the runtime.  Measured with an event-only wait in its place:
+ * Why the wait is a referenced poll and not an event.  This case was written
+ * while `requestRestart` still unref'd the respawn timer (#1283), so between
+ * the crash and the respawn nothing in the framework held the event loop, and
+ * a wait that held nothing either left the verdict to the runtime.  The timer
+ * is referenced now, and `68-worker-respawn-idle-host.mjs` is the case that
+ * waits on an event alone.  Measured then with an event-only wait here:
  * Node 26 exits with code 13 — "Detected unsettled top-level await" — 4 ms
  * after the error, during the 200 ms backoff and before any respawn; its check
  * ignores an unref'd timer.  Deno's equivalent check waits for the unref'd

@@ -598,7 +598,10 @@ tatsächlich abdeckt — und was es kostet:
   `onWorkerPermanentlyDown` wird einmal mit Index, Adresse und
   Restart-Zahl des Slots aufgerufen.  Ein Ersatz, der nie ready wird,
   zählt gegen dasselbe Budget — ein dauerhaft defektes Bootstrap hört
-  also auf, statt zu schleifen.
+  also auf, statt zu schleifen.  Der ausstehende Respawn hält die
+  Event-Loop während seines Backoffs offen, ein Host ohne andere Arbeit
+  wartet also auf den Ersatz, statt vorher zu beenden (#1283).
+  `terminate()` bricht ihn ab.
 - **Ein fehlgeschlagener Respawn verkleinert das Mesh um einen
   Worker**, statt den Host zu töten.  `size` sinkt, die Adresse des
   Slots wird beim Broker abgemeldet, und der Fehler wird gemeldet.
@@ -721,10 +724,12 @@ Fünf Dinge an diesen Zeilen sind wissenswert:
   `exited with code 1` und wird unter der Default-Policy `'on-failure'`
   neu gestartet.  Die Zeile nennt den Code, den die Runtime geliefert
   hat; sie sagt nie "crashed".
-- **Ein Worker, den die Policy liegen lässt, wird gemeldet, nicht
-  entfernt.** Die `INFO`-Zeile ist heute alles, was auf diesem Zweig
-  passiert: Handle und Broker-Registrierung des Slots werden nicht
-  freigegeben, `size` zählt ihn also weiterhin.
+- **Ein Worker, den die Policy liegen lässt, verlässt das Mesh.** Handle
+  und Broker-Registrierung werden unabhängig von der Policy freigegeben,
+  `size` und `addresses` zählen ihn also nicht mehr, und Verkehr, der
+  noch an ihn adressiert ist, wird als unbekanntes Ziel verworfen und
+  gezählt, statt in einen toten Port zu gehen (#1284).  Die `INFO`-Zeile
+  sagt, dass die Policy ihn liegen lässt.
 - **Broker-Drops werden gefaltet.** Der erste Drop jedes Grundes wird
   sofort gemeldet; spätere werden gezählt und alle 30 Sekunden zu einer
   Zeile pro Grund gefaltet, die den Zähler trägt.  Ein unbekanntes Ziel

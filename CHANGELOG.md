@@ -207,6 +207,21 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   `pruneTerminatedSubscriber` removes nothing for an incarnation the registry
   no longer holds. With the default FIFO mailbox the signal is always queued
   first, so the defect needed a priority mailbox to show.
+- **A pending worker respawn keeps the host alive** (#1283). The respawn timer
+  was unreferenced, so a host with nothing else on its event loop exited
+  during the backoff — before the replacement and before any report, with
+  `onWorkerPermanentlyDown` never called. The timer is referenced now;
+  `terminate()` still cancels it and the callback still re-checks the
+  shutdown flag, which is what kept a closed mesh from respawning. A new
+  smoke case waits on the respawn with no handle of its own; on Node it
+  failed with exit code 13 before the change.
+- **A worker the restart policy leaves down leaves the mesh** (#1284). Under
+  `restartPolicy 'never'`, and for a clean exit under `'on-failure'`, the dead
+  worker kept its handle and its broker registration: `size` and `addresses`
+  went on counting it, and frames addressed to it were posted into a dead
+  port, which does not refuse them, so they vanished uncounted. The slot is
+  now released whatever the policy, so those frames take the broker's
+  unknown-destination path; only the respawn depends on the policy.
 - **After a partition heals, a node clears its own `unreachable` marks at once**
   (#1898). A heartbeat cleared a mark immediately only if this node's detector
   held the member unreachable at that moment; a mark whose record had first

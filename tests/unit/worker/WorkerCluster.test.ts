@@ -929,6 +929,34 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
     }
   });
 
+  // The slot is freed whatever the policy decides about the respawn (#1284).
+  // Read synchronously after the exit, before any backoff could re-fill it.
+  test.each([
+    { policy: 'never' as const, code: 1 },
+    { policy: 'on-failure' as const, code: 0 },
+    { policy: 'on-failure' as const, code: 1 },
+    { policy: 'always' as const, code: 0 },
+  ])("an exit with code $code under '$policy' frees the slot and its broker registration", async ({ policy, code }) => {
+    const backend = new FakeWorkerBackend({ onSpawn: (spawned) => autoHandshake(spawned) });
+    const workerOptions = reportingOptions(new RecordingLogger(), backend)
+      .withWorkers(2)
+      .withRestartPolicy(policy);
+    const cluster = await WorkerCluster.spawn(workerOptions);
+    try {
+      const [dead, survivor] = cluster.workers;
+      expect(cluster.broker.registered().map(String).sort())
+        .toEqual([dead!.address, survivor!.address].map(String).sort());
+
+      backend.spawned[0]!.simulateCrash(code);
+
+      expect(cluster.size).toBe(1);
+      expect(cluster.addresses.map(String)).toEqual([String(survivor!.address)]);
+      expect(cluster.broker.registered().map(String)).toEqual([String(survivor!.address)]);
+    } finally {
+      await cluster.terminate();
+    }
+  });
+
   test('shutdown is silent — the synthetic close events terminate() raises are not reported', async () => {
     const backend = new FakeWorkerBackend({ onSpawn: (spawned) => autoHandshake(spawned) });
     const logger = new RecordingLogger();
