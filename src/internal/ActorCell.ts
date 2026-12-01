@@ -17,7 +17,7 @@ import { ActorRef } from '../ActorRef.js';
 import type { ActorSystem } from '../ActorSystem.js';
 import type { Cluster } from '../cluster/Cluster.js';
 import type { EntityContext } from '../EntityContext.js';
-import { LogContext } from '../LogContext.js';
+import { LogContext, type LogContextData } from '../LogContext.js';
 import type { Logger } from '../Logger.js';
 import {
   ACTOR_MESSAGE_HANDLER_BUCKETS_SECONDS,
@@ -104,6 +104,19 @@ import { TokenBucket } from '../util/TokenBucket.js';
  */
 function watchKeyOf(ref: ActorRef): string {
   return `${ref.path.toString()}#${ref.path.uid}`;
+}
+
+/** The all-zero trace id of a span that records nothing. */
+const UNSAMPLED_TRACE_ID = '0'.repeat(32);
+
+/**
+ * `context` with `span`'s trace and span id added (#995), or `context`
+ * unchanged for a span that records nothing.
+ */
+function withSpanIds(context: LogContextData | undefined, span: Span): LogContextData | undefined {
+  const { traceId, spanId } = span.context();
+  if (traceId === UNSAMPLED_TRACE_ID) return context;
+  return { ...context, traceId, spanId };
 }
 
 /** A behavior that hands a `Terminated` to `actor.onTerminated` (#662). */
@@ -2662,8 +2675,14 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // `LogContext.run` is `run<T>(context, () => T): T` — it hands back
     // whatever the thunk returns, so a synchronous dispatch stays synchronous
     // through the MDC branch as well as around it.
-    if (env.context) {
-      return LogContext.run(env.context, () => this._dispatchToBehavior(env, span, tracer, metrics));
+    //
+    // A recording span puts its `traceId` / `spanId` into that scope (#995), so
+    // every line the handler logs joins its trace — the MDC integration
+    // `Tracer.ts` promises.  Only on the tracing path: the `span === null` path
+    // is the one above, unchanged, and a noop span's all-zero ids say nothing.
+    const context = span !== null ? withSpanIds(env.context, span) : env.context;
+    if (context) {
+      return LogContext.run(context, () => this._dispatchToBehavior(env, span, tracer, metrics));
     }
     return this._dispatchToBehavior(env, span, tracer, metrics);
   }

@@ -700,6 +700,10 @@ export class Cluster {
     );
     this.selfRoles = new Set(options.roles ?? []);
     this.selfAppVersion = options.appVersion;
+    // Every log line from here on names this node, so lines from different pods
+    // with the same actor paths can be told apart (#995).  The address without
+    // the incarnation: it is what an operator searches for.
+    system._stampLogFields({ node: this.selfAddress.toString() });
     this.log = system.log.withSource(`cluster@${this.selfAddress}`);
     this._shardingHealthCheckNames = readShardingHealthCheckNamesFromConfig(system.config);
     // The frame cap only reaches a transport this constructor builds; an

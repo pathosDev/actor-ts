@@ -214,6 +214,12 @@ Setting only one of them looks exactly like a switch that does not work.
 `log-config-on-start` is deliberately not in that family — it is an `info`
 record, because an operator who asked for a config dump asked for output.
 
+Independently of the dump, every system writes one `info` line when it
+starts: its name, dispatcher, log level, profile, and the
+`application.conf` and `secrets.conf` it looked for, with `(not found)`
+where nothing was there (#996).  On a clustered node every log line also
+carries a `node` field with the node's address (#995).
+
 **What the config dump redacts, and what it does not.**  A value is withheld
 when **any whole word** of its key is `password`, `passphrase`, `passwd`,
 `pass`, `secret`, `token`, `key`, `credential`, `auth` or `authorization`,

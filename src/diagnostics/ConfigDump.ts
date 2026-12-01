@@ -584,6 +584,27 @@ export function leafVariables(config: Config): Record<string, string[]> {
 }
 
 /** A file the loader looked for, as the dump header names it. */
+/**
+ * The one line a system writes at `info` when it starts, whatever the
+ * diagnostics settings (#996): the facts an operator asks for first about a
+ * node that misbehaves — its name, dispatcher and log level, the profile, and
+ * which configuration files it read.  Without it a node that read the wrong
+ * file, or none, logged nothing that said so.  The full dump stays behind
+ * `actor-ts.diagnostics.log-config-on-start`.
+ */
+export function startupRecordLine(
+  systemName: string,
+  dispatcherId: string,
+  logLevel: string,
+  config: Config,
+): string {
+  const layers = config._sources();
+  return `actor-ts system '${systemName}' starting — dispatcher=${dispatcherId}, logLevel=${logLevel}`
+    + `, profile=${layers?.profile ?? '(none)'}`
+    + `, application.conf=${fileLabel(layers?.applicationPath ?? null, layers?.applicationFound ?? false)}`
+    + `, secrets.conf=${fileLabel(layers?.secretsPath ?? null, layers?.secretsFound ?? false)}`;
+}
+
 function fileLabel(path: string | null, found: boolean): string {
   if (path === null) return '(none)';
   return found ? path : `${path} (not found)`;
