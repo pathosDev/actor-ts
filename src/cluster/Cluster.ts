@@ -140,6 +140,7 @@ import {
 } from './downing/SplitBrainResolverOptions.js';
 import type { SplitBrainResolverOptionsType } from './downing/SplitBrainResolverOptions.js';
 import { AppliedDecision } from './downing/AppliedDecision.js';
+import { DownedInThisPartition } from './downing/DownedInThisPartition.js';
 import { StabilityWindow } from './downing/StabilityWindow.js';
 
 type EnvelopeHandler = (env: EnvelopeMessage, from: NodeAddress) => void;
@@ -652,6 +653,8 @@ export class Cluster {
    * (#934).  See {@link AppliedDecision}.
    */
   private readonly appliedDecision = new AppliedDecision();
+  /** What this node downed, so a partition detected late is judged whole (#1807). */
+  private readonly downedInThisPartition = new DownedInThisPartition();
   /**
    * How long the view must hold still before {@link downing} is consulted
    * (#839) — kept beside the window because the escalation log quotes it.
@@ -4508,11 +4511,14 @@ export class Cluster {
       this.log.debug(`downing: a decision was already applied on this view; not asking again [${fingerprint}]`);
       return;
     }
-    const view: ClusterPartitionView = {
-      allMembers,
-      unreachable,
-      self: this.selfAddress,
-    };
+    // Members this node downed earlier in the same partition count again, so
+    // a peer detected later than `stable-after` after the first is judged
+    // against the denominator the first decision was (#1807).
+    this.downedInThisPartition.prune(now, this.tombstoneTtlMs);
+    const view: ClusterPartitionView = this.downedInThisPartition.widen(
+      { allMembers, unreachable, self: this.selfAddress },
+      (peer) => this.failureDetector.lastSeen(peer).toNullable() ?? undefined,
+    );
     let toDown: ReadonlySet<string>;
     try {
       toDown = this.downing.decide(view);
@@ -4586,6 +4592,7 @@ export class Cluster {
       if (!member) continue;
       if (member.status === 'down' || member.status === 'removed') continue;
       const downed = member.withStatus('down');
+      this.downedInThisPartition.record(downed, this.system.clock.now());
       // Announces `MemberDown` itself — see `emitStatusTransition` (#1428).
       this.updateMember(downed);
       // Tombstone (don't delete) so later gossip from peers that

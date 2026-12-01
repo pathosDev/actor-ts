@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { KeepMajority } from '../../../../src/cluster/downing/KeepMajority.js';
+import { DownedInThisPartition } from '../../../../src/cluster/downing/DownedInThisPartition.js';
+import { KeepOldest } from '../../../../src/cluster/downing/KeepOldest.js';
+import { KeepReferee } from '../../../../src/cluster/downing/KeepReferee.js';
+import { StaticQuorum } from '../../../../src/cluster/downing/StaticQuorum.js';
 import { LeaseMajority, LeaseMajorityOptions } from '../../../../src/cluster/downing/index.js';
 import type {
   ClusterPartitionView,
@@ -210,5 +214,112 @@ describe('a partition detected one peer at a time never reaches it', () => {
     // Two live halves of one cluster, from a resolver whose entire job is to
     // prevent exactly this.
     expect(left.survivors.length > 0 && right.survivors.length > 0).toBe(true);
+  });
+});
+
+/* ------------------------------------------------------------------------ */
+/* A stagger longer than the stability window (#1807)                        */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * One tick of a timed replay: the detector's view, the time the decision is
+ * taken, and when each peer was last heard from.
+ */
+type TimedTick = {
+  readonly at: number;
+  readonly observed: Table;
+  readonly lastSeen: Readonly<Partial<Record<Role, number>>>;
+};
+
+/**
+ * The loop `Cluster.evaluateDowning` runs, with the piece #1807 added: what
+ * this node downed is recorded, and a later view is widened by the members
+ * downed after an unreachable peer went silent.
+ */
+function replayTimedTicks(
+  self: Role,
+  strategy: DowningProvider,
+  ticks: ReadonlyArray<TimedTick>,
+): { survivors: Role[]; decisions: Role[][] } {
+  const downedInThisPartition = new DownedInThisPartition();
+  let table: Table = ALL_UP;
+  const decisions: Role[][] = [];
+  for (const tick of ticks) {
+    table = Object.fromEntries(
+      ROLES.map((role) => [role, table[role] === 'removed' ? 'removed' : tick.observed[role]]),
+    ) as unknown as Table;
+    const roleOf = (address: NodeAddress): Role => ROLES.find((role) => ADDRESSES.get(role)!.equals(address))!;
+    const view = downedInThisPartition.widen(viewOf(self, table), (peer) => tick.lastSeen[roleOf(peer)]);
+    const decision = strategy.decide(view);
+    const named = rolesIn(decision);
+    decisions.push(named);
+    for (const role of named) {
+      if (table[role] === 'up' || table[role] === 'unreachable') {
+        downedInThisPartition.record(new Member(ADDRESSES.get(role)!, 'down', 1), tick.at);
+      }
+    }
+    table = applyDecision(table, decision);
+  }
+  return { survivors: ROLES.filter((role) => table[role] === 'up'), decisions };
+}
+
+/** The partition starts at t=0; the window settles on `c` at 1 s and on `d` 25 s later. */
+const LATE_ON_LEFT: ReadonlyArray<TimedTick> = [
+  { at: 0, observed: ALL_UP, lastSeen: {} },
+  { at: 1_000, observed: { a: 'up', b: 'up', c: 'unreachable', d: 'up' }, lastSeen: { c: 0, d: 0 } },
+  { at: 26_000, observed: { a: 'up', b: 'up', c: 'unreachable', d: 'unreachable' }, lastSeen: { c: 0, d: 0 } },
+];
+const LATE_ON_RIGHT: ReadonlyArray<TimedTick> = [
+  { at: 0, observed: ALL_UP, lastSeen: {} },
+  { at: 1_000, observed: { a: 'unreachable', b: 'up', c: 'up', d: 'up' }, lastSeen: { a: 0, b: 0 } },
+  { at: 26_000, observed: { a: 'unreachable', b: 'unreachable', c: 'up', d: 'up' }, lastSeen: { a: 0, b: 0 } },
+];
+
+describe('a partition whose second detection comes later than the window (#1807)', () => {
+  const STRATEGIES: ReadonlyArray<readonly [string, () => DowningProvider]> = [
+    ['KeepMajority', () => new KeepMajority()],
+    ['StaticQuorum', () => new StaticQuorum({ quorumSize: 3 })],
+    ['KeepOldest', () => new KeepOldest()],
+    ['KeepReferee', () => new KeepReferee({ refereeAddress: keyOf('a') })],
+  ];
+
+  test.each(STRATEGIES)('%s does not leave both halves alive', (_name, make) => {
+    const left = replayTimedTicks('a', make(), LATE_ON_LEFT);
+    const right = replayTimedTicks('c', make(), LATE_ON_RIGHT);
+    expect(left.survivors.length > 0 && right.survivors.length > 0).toBe(false);
+  });
+
+  test('KeepMajority judges the second detection against all four members, which is the equal split', () => {
+    const { decisions, survivors } = replayTimedTicks('a', new KeepMajority(), LATE_ON_LEFT);
+    expect(decisions[1]).toEqual(['c']);
+    // `c` counts again: two reachable of four is no majority, so this side
+    // downs itself — the fail-safe both halves take.
+    expect(decisions[2]).toEqual(['a', 'b']);
+    expect(survivors).toEqual([]);
+  });
+
+  test('LeaseMajority reaches the lease instead of a second majority', () => {
+    inMemoryLeaseStore._clear();
+    try {
+      const { decisions } = replayTimedTicks('a', leaseMajorityFor('a'), LATE_ON_LEFT);
+      expect(decisions[1]).toEqual(['c']);
+      // The equal split: no decision while the acquire is in flight.
+      expect(decisions[2]).toEqual([]);
+    } finally {
+      inMemoryLeaseStore._clear();
+    }
+  });
+
+  test('a peer heard from after the first downing failed on its own, and is judged on the cluster as it is', () => {
+    // `d` answered at 20 s, well after `c` was downed at 1 s, so its failure at
+    // 26 s is a separate event: three members, two reachable, a majority.
+    const independent: ReadonlyArray<TimedTick> = [
+      LATE_ON_LEFT[0]!,
+      LATE_ON_LEFT[1]!,
+      { ...LATE_ON_LEFT[2]!, lastSeen: { c: 0, d: 20_000 } },
+    ];
+    const { decisions, survivors } = replayTimedTicks('a', new KeepMajority(), independent);
+    expect(decisions[2]).toEqual(['d']);
+    expect(survivors).toEqual(['a', 'b']);
   });
 });
