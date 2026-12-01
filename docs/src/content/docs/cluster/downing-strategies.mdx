@@ -260,6 +260,17 @@ removes the peer at `down-after` itself under the default
 `failure-detector.auto-down = on`, or parks it there under
 `auto-down = off`.
 
+**A partition detected later than the window is still judged whole.**  When
+two peers of the same partition are detected further apart than
+`stable-after`, the first settles on its own and is decided on its own — four
+members, three reachable, the one peer is downed.  Taken alone, the second
+detection would then see three members and two reachable, a majority again,
+and both halves of a 2/2 split would survive.  So a member this node downed
+counts again, as unreachable, in a later view where some unreachable peer was
+last heard from *before* that downing: the peer was on the far side all
+along, only detected late.  A peer heard from after the downing failed on its
+own and is judged against the cluster as it is (#1807).
+
 ### The window has a ceiling
 
 `stable-after` is a preference, not a precondition, and the reason is the same

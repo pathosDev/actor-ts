@@ -196,6 +196,17 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A partition detected later than `stable-after` is not resolved as two
+  majorities** (#1807). When the second peer of a 2/2 split was detected more
+  than the stability window after the first, the first view settled alone, a
+  3-of-4 majority downed one peer, and the second view counted 2 of the
+  remaining 3 as a majority again, so both halves survived and a lease was
+  never consulted. A member this node downed now counts again, as
+  unreachable, in a later view where an unreachable peer was last heard from
+  before that downing; a peer heard from afterwards is judged against the
+  cluster as it is. This is done on the view, so every strategy, a custom one
+  included, gets the original denominator. `StaticQuorum` and `KeepReferee`
+  never depended on it.
 - **A broker subscriber re-spawned under the same name keeps its
   subscription** (#1238). The registry is keyed by the subscriber's path,
   which a successor shares with its predecessor. When the successor's

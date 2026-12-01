@@ -273,6 +273,19 @@ bei `down-after` selbst unter dem Default
 `failure-detector.auto-down = on` oder parkt ihn dort unter
 `auto-down = off`.
 
+**Eine Partition, die später als das Fenster erkannt wird, wird trotzdem als
+Ganzes beurteilt.**  Werden zwei Peers derselben Partition weiter als
+`stable-after` auseinander erkannt, kommt die erste Erkennung allein zur Ruhe
+und wird allein entschieden — vier Mitglieder, drei erreichbar, der eine Peer
+wird gedownt.  Für sich genommen sähe die zweite Erkennung dann drei
+Mitglieder und zwei erreichbare, wieder eine Mehrheit, und beide Hälften
+eines 2/2-Splits überlebten.  Ein Mitglied, das dieser Node gedownt hat,
+zählt deshalb wieder mit, als unerreichbar, in einem späteren Bild, in dem
+ein unerreichbarer Peer zuletzt *vor* diesem Downing gehört wurde: Der Peer
+war die ganze Zeit auf der anderen Seite, nur spät erkannt.  Ein Peer, der
+nach dem Downing noch gehört wurde, ist für sich ausgefallen und wird am
+Cluster gemessen, wie er jetzt ist (#1807).
+
 ### Das Fenster hat eine Obergrenze
 
 `stable-after` ist eine Präferenz, keine Vorbedingung — und der Grund ist
