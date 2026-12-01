@@ -237,7 +237,7 @@ const dd = system.extension(DistributedDataId).start(cluster, distributedDataOpt
 | Option | Default | Wirkung |
 | --- | --- | --- |
 | `maxPendingQuorumRequests` | `1000` | Maximal offene Quorum-Requests gleichzeitig.  `updateAsync` und `getAsync` teilen sich das Budget.  `0` deaktiviert es. |
-| `maxQuorumTimeout` | `30000` | Obergrenze in ms für die Frist eines Calls — sein `timeoutMs` oder, wenn er keines nennt, `quorumTimeout`; ein größerer Wert wird heruntergeschnitten.  `0` deaktiviert sie. |
+| `maxQuorumTimeout` | `30000` | Obergrenze in ms für die Frist eines Calls — sein `timeoutMs` oder, wenn er keines nennt, `quorumTimeout`; ein größerer Wert wird heruntergeschnitten.  Ein Write, der eine geschnittene Frist ausschöpft, lehnt ab wie jeder Write; ein Read lehnt ebenfalls ab und nennt `maxQuorumTimeout`, statt best-effort aufzulösen, sodass ein geschnittener Read nie als abgeschlossener durchgeht (#1079).  `0` deaktiviert sie. |
 
 Über dem Cap lehnt der Call sofort mit einem Fehler ab, der das Setting
 beim Namen nennt — er wird **nicht** eingereiht und wartet **nicht**:
