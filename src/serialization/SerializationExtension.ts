@@ -93,22 +93,30 @@ export class SerializationExtension implements Extension {
    *   3. Default (JSON).
    */
   findFor(value: unknown): Serializer {
-    if (value === null || value === undefined) return this._default;
+    return this.boundSerializerFor(value) ?? this._default;
+  }
+
+  /**
+   * The serializer a class binding names for `value` — steps 1 and 2 of
+   * {@link findFor} — or `undefined` when no binding covers it.
+   *
+   * The cluster wire asks this rather than `findFor` (#450): a value nothing is
+   * bound for keeps crossing as the tagged JSON tree, which carries `Map`,
+   * `Date`, `bigint` and the rest, whereas the default serializer here is plain
+   * JSON.  Only an explicit `bind` changes what a `tell` puts on the wire.
+   */
+  boundSerializerFor(value: unknown): Serializer | undefined {
+    if (this.byClass.size === 0 || value === null || typeof value !== 'object') return undefined;
     const proto = Object.getPrototypeOf(value) as object | null;
-    const ctor = (proto as { constructor?: ClassConstructor })?.constructor;
-    if (ctor) {
-      const direct = this.byClass.get(ctor);
-      if (direct) return direct;
-      // Walk prototype chain.
-      let walker: ClassConstructor | undefined = ctor;
-      while (walker) {
-        const found = this.byClass.get(walker);
-        if (found) return found;
-        const parent = Object.getPrototypeOf(walker) as ClassConstructor | null;
-        walker = parent && parent !== Function.prototype ? parent : undefined;
-      }
+    // Walk the prototype chain from the value's own class upward.
+    let walker = (proto as { constructor?: ClassConstructor } | null)?.constructor;
+    while (walker) {
+      const found = this.byClass.get(walker);
+      if (found) return found;
+      const parent = Object.getPrototypeOf(walker) as ClassConstructor | null;
+      walker = parent && parent !== Function.prototype ? parent : undefined;
     }
-    return this._default;
+    return undefined;
   }
 
   /* ------------------------- Convenience encode/decode ------------------------ */

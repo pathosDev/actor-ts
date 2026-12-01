@@ -394,10 +394,11 @@ post(async (req) => {
 });
 ```
 
-Für den Cluster-Wire (zwischen Nodes, nicht HTTP) gibt es keinen
-entsprechenden Hook: er rahmt immer den getaggten JSON-Tree und
-konsultiert die `SerializationExtension` nie — siehe
-[Serialization-Übersicht](/de/serialization/overview/).
+Der Cluster-Wire (zwischen Nodes, nicht HTTP) wählt stattdessen
+pro Klasse: Ein Body, dessen Klasse in der `SerializationExtension`
+gebunden ist, überquert ihn über diesen Serializer, alles andere als
+getaggter JSON-Tree — siehe
+[Serialization-Übersicht](/de/serialization/overview/#gebundene-klassen-auf-dem-wire).
 
 ## Fehler beim Encoden
 

@@ -239,7 +239,8 @@ import { Aside } from '@astrojs/starlight/components';
   not a bare value.  The **cluster wire** frames the same tagged
   tree, so a cross-node `tell` *does* get this round-trip — but not
   through this serializer: `encodeFrame` calls the tree walkers
-  directly and never consults the pluggable `Serializer` — see the
+  directly.  The pluggable `Serializer` reaches the wire only for a
+  body whose class is bound with `ext.bind` — see the
   [overview](/serialization/overview/).
 </Aside>
 

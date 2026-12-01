@@ -148,7 +148,7 @@ const bothUp = (a: Member, b: Member): Promise<void> => awaitCondition(
  * below, so a field added there has to be added here — and a `tag` added back
  * still fails, on the explicit check in {@link envelopesCarryingNoTag}.
  */
-const ENVELOPE_FIELDS = ['kind', 'to', 'from', 'body', 'context', 'trace'] as const;
+const ENVELOPE_FIELDS = ['kind', 'to', 'from', 'body', 'serializerId', 'manifest', 'context', 'trace'] as const;
 
 type ListedEnvelopeField = (typeof ENVELOPE_FIELDS)[number];
 type AssertNever<T extends never> = T;

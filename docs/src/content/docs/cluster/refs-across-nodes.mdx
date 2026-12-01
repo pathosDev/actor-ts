@@ -213,9 +213,11 @@ it used to be dropped on delivery.
 
 The cluster frames the envelope as a **tagged JSON tree** — the same
 format the persistence stores write, so the types plain JSON corrupts
-cross intact (#450).  The pluggable
-[`Serializer`](/serialization/overview/) is still not consulted on the
-wire, so CBOR cannot be selected for it.
+cross intact (#450).  The one exception is a body whose class has a
+`SerializationExtension` binding: it is written by the bound
+[`Serializer`](/serialization/overview/#bound-classes-on-the-wire),
+and the envelope carries that serializer's id and manifest beside the
+bytes.  There is no switch that puts the whole wire on CBOR.
 
 ```ts
 {
@@ -236,13 +238,21 @@ still does not survive:
   `error` log line naming the peer, so a callback in a message stops
   being an invisible data loss.
 - **Symbols** — refused the same way.
-- **Class identity** — methods are lost and the value arrives as a
-  plain object, and nothing about its class travels with it: the
-  envelope carries no type name.  Tell messages apart by their `kind`.
+- **Class identity** — for an unbound class, methods are lost and the
+  value arrives as a plain object, and nothing about its class travels
+  with it: the envelope carries no type name.  Tell messages apart by
+  their `kind`.
 
-Registering a custom serializer changes none of this — the cluster
-wire never consults the registry
-([#450](https://github.com/pathosDev/actor-ts/issues/450)).
+Binding the class changes that: `ext.register(serializer)` plus
+`ext.bind(MyClass, serializer.id)` makes every cross-node `tell` of
+`MyClass` cross through that serializer, and the receiver hands the
+actor whatever its `fromBinary` returns — an instance of the class
+([#450](https://github.com/pathosDev/actor-ts/issues/450)).  Every
+node has to register the serializer under the same id; a receiver
+without it drops the message with a WARN and keeps the connection.
+Refs inside a bound body are not rewritten to routable markers — the
+bound serializer owns the whole body — so keep a `replyTo` in an
+unbound message.
 
 See [Messages](/fundamentals/messages/) for the immutability
 + wire-format conventions.

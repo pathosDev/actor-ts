@@ -225,7 +225,10 @@ import { Aside } from '@astrojs/starlight/components';
   ```
   Klassenidentität überlebt die Serialisierung nicht — der
   Empfänger rekonstituiert ein einfaches Objekt, keine Instanz der
-  ursprünglichen Klasse.  Matche stattdessen auf `kind` (oder auf
+  ursprünglichen Klasse, es sei denn, diese Klasse ist auf jedem Node
+  an einen Serializer gebunden (siehe
+  [eigene Serializer](/de/serialization/custom/#was-eine-bindung-auf-dem-cluster-wire-bewirkt)).
+  Matche stattdessen auf `kind` (oder auf
   Form); deswegen standardisiert das Framework auf `kind: string`.
   Für `event-stream`-artige klassen-geroutete Nachrichten macht
   der Bus den `instanceof`-Check auf der Publisher-Seite;

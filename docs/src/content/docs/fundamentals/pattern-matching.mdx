@@ -215,7 +215,9 @@ import { Aside } from '@astrojs/starlight/components';
   ```
   Class identity doesn't survive serialization — the receiver
   reconstitutes a plain object, not an instance of the original
-  class.  Match on `kind` (or on shape) instead; that's why the
+  class, unless that class is bound to a serializer on every node
+  (see [custom serializers](/serialization/custom/#what-a-binding-does-on-the-cluster-wire)).
+  Match on `kind` (or on shape) instead; that's why the
   framework standardizes on `kind: string`.  For
   `event-stream`-style class-routed messages, the bus does the
   `instanceof` check on the publisher's side; subscribers can

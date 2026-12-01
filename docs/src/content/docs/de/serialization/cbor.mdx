@@ -100,9 +100,10 @@ ext.setDefault(new CborSerializer());
 Das ändert, welchen Serializer die `SerializationExtension` als
 ihren Default behandelt — den, den `ext.encode(value)` für jeden
 Wert ohne spezifische Klassenbindung nutzt.  Es rüstet CBOR
-**nicht** auf den Cluster-Wire oder die Persistenz-Stores um: beide
-schreiben den getaggten JSON-Tree, und keiner zieht die Registry
-heran (siehe die [Übersicht](/de/serialization/overview/)).  Der
+**nicht** auf den Cluster-Wire oder die Persistenz-Stores um:
+ungebundene Nachrichten überqueren den Wire als getaggter JSON-Tree,
+die Stores schreiben denselben Tree, und der Default ändert keines
+von beidem (siehe die [Übersicht](/de/serialization/overview/)).  Der
 unterstützte Weg in einen Persistenz-Store ist dessen eigene
 `withSerializer(...)`-Option:
 
@@ -112,13 +113,18 @@ const journalOptions = SqliteJournalOptions.create()
   .withSerializer(new CborSerializer());
 ```
 
-Für den Cluster-Wire gibt es das noch nicht — diese Hälfte trackt
-[#450](https://github.com/pathosDev/actor-ts/issues/450).  Um
+Für den Cluster-Wire gibt es keinen Store-weiten Schalter; ihn
+erreicht eine **Klassenbindung**, siehe unten
+([#450](https://github.com/pathosDev/actor-ts/issues/450)).  Um
 CBOR-Bytes für eine bestimmte Payload zu erhalten, nutze
 `CborSerializer` direkt (siehe *Serialisierung pro Aufruf* unten).
 
-Per-Class-Bindung funktioniert weiterhin — `register` den
-Serializer, dann `bind` die Klasse an ihre numerische ID:
+Per-Class-Bindung wirkt für `ext.encode` und den Cluster-Wire
+gleichermaßen — `register` den Serializer, dann `bind` die Klasse an
+ihre numerische ID, und jedes Cross-Node-`tell` dieser Klasse
+überquert den Wire als Bytes dieses Serializers (jeder Node braucht
+den Serializer unter derselben ID; siehe
+[eigene Serializer](/de/serialization/custom/#was-eine-bindung-auf-dem-cluster-wire-bewirkt)):
 
 ```ts
 const eventSerializer = new ProtobufSerializer<MyEvent>();
@@ -220,9 +226,9 @@ import { Aside } from '@astrojs/starlight/components';
   Debugging braucht CBOR-Tools.  Für Staging / Dev erwäge JSON;
   schalte erst in Produktion auf CBOR um.  Oder fahre beide — die
   Wahl gilt pro Store und pro Aufruf, ein CBOR-Journal kann also
-  neben einem JSON-Snapshot-Store stehen.  Der Cluster-Wire gehört
-  nicht zu den Wahlmöglichkeiten; er rahmt immer den getaggten
-  JSON-Tree.
+  neben einem JSON-Snapshot-Store stehen.  Auf dem Cluster-Wire gilt
+  die Wahl pro Klasse: eine gebundene Klasse überquert ihn über ihren
+  Serializer, alles andere als getaggter JSON-Tree.
 </Aside>
 
 <Aside type="caution" title="Jeder Leser eines Stores braucht denselben Serializer">
@@ -232,14 +238,15 @@ import { Aside } from '@astrojs/starlight/components';
   Eine über `withSerializer(...)` geschriebene Row nennt die
   Serializer-ID, die sie braucht, und `decodePayload` wirft, statt
   zu raten — jeder Prozess, der diesen Stream abspielt, braucht
-  also denselben Serializer konfiguriert.  Cross-Node-`tell`s sind
-  in keine Richtung betroffen: der Wire rahmt den getaggten
-  JSON-Tree, egal was die Registry hält.
+  also denselben Serializer konfiguriert.  Ein Store-Serializer
+  wirkt nicht auf Cross-Node-`tell`s; eine Klassen**bindung** schon,
+  und für sie gilt dieselbe Regel: Jeder Node, der die Klasse
+  empfängt, braucht den Serializer unter derselben ID.
 </Aside>
 
 <Aside type="caution" title="Float-Präzision in CBOR">
   ```ts
-  // Erreichbar pro Aufruf oder über withSerializer(...) eines Stores — nie per tell.
+  // Erreichbar pro Aufruf, über withSerializer(...) eines Stores oder als an CBOR gebundene Klasse per tell.
   new CborSerializer().toBinary({ price: 99.99 });
   // JSON: "99.99" (string-präzise)
   // CBOR: IEEE-754-Double — `99.9900000000000091...`

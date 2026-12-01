@@ -639,8 +639,9 @@ Nachrichten ihn tragen, und auf jedem Node, der sie empfängt.  `[]`
 dekodiert Frames als reines JSON.
 
 Ein v0.18-Node kommt gar nicht bis zu einem abgelehnten Frame: Die
-Allow-List ist der Grund, warum v0.19.0 Cluster-Wire-Version 3
-spricht, und ein `hello` mit Version 2 wird beim Handshake
+Allow-List ist der Grund, warum v0.19.0 das Cluster-Wire auf Version 3
+gehoben hat (seit dem nächsten Release ist es Version 4, #450), und ein
+`hello` mit Version 2 wird beim Handshake
 abgewiesen, mit beiden Versionen im Grund.
 
 ## Was ein wohlgeformter Frame trotzdem nicht wachsen lassen kann
@@ -1342,8 +1343,9 @@ bleibt, ausgesprochen, damit niemand mehr erwartet:
   wird mit seinem Gossip abgewiesen, bis eine Minute solcher Frames
   den Empfänger seine Ablesung vergessen lässt. Ein Knoten von vor
   v0.19, der seine Frames mit einem Zähler statt mit seiner Uhr
-  nummeriert, kommt gar nicht so weit: v0.19.0 spricht nur
-  Cluster-Wire-Version 3 und weist einen solchen Knoten beim
+  nummeriert, kommt gar nicht so weit: Ab v0.19.0 spricht ein Knoten
+  nur Cluster-Wire-Version 3 oder später (seit dem nächsten Release
+  Version 4) und weist einen solchen Knoten beim
   Handshake ab, also stempelt jeder Absender, dessen Gossip diese
   Schranke erreicht, ihn mit seiner Uhr.
 

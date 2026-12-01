@@ -21,7 +21,7 @@
  * fixed pair is a collision waiting to happen on a shared runner.
  */
 export const name = 'cluster wire rich types';
-export const description = 'Map / Set / Date / bytes / bigint survive a cross-node tell over real TCP';
+export const description = 'Map / Set / Date / bytes / bigint, and a class bound to its own serializer, survive a cross-node tell over real TCP';
 
 const CONVERGE_TIMEOUT_MS = 10_000;
 const DELIVERY_TIMEOUT_MS = 5_000;
@@ -29,6 +29,7 @@ const DELIVERY_TIMEOUT_MS = 5_000;
 export async function run({ actorTs, loadEntry }) {
   const { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
   const { Cluster, ClusterOptions, NodeAddress, RemoteActorRef } = await loadEntry('cluster');
+  const { SerializationExtensionId } = await loadEntry('serialization');
   const net = await import('node:net');
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -44,9 +45,28 @@ export async function run({ actorTs, loadEntry }) {
   });
 
   let delivered = null;
+  let deliveredOrder = null;
   class Sink extends Actor {
-    onReceive(message) { delivered = message; }
+    onReceive(message) {
+      if (message instanceof Order) deliveredOrder = message; else delivered = message;
+    }
   }
+
+  /** A class bound to its own serializer on both nodes: it crosses as bytes (#450). */
+  class Order {
+    constructor(id, quantity) { this.id = id; this.quantity = quantity; }
+  }
+  const orderSerializer = {
+    id: 4501,
+    name: 'smoke-order',
+    includesManifest: true,
+    manifest: () => 'Order.v1',
+    toBinary: (order) => new TextEncoder().encode(`${order.id}|${order.quantity}`),
+    fromBinary: (bytes) => {
+      const [id, quantity] = new TextDecoder().decode(bytes).split('|');
+      return new Order(id, Number(quantity));
+    },
+  };
 
   const systemName = 'smoke-wire-types';
 
@@ -56,6 +76,9 @@ export async function run({ actorTs, loadEntry }) {
       .withLogger(new NoopLogger())
       .withLogLevel(LogLevel.Off);
     const system = ActorSystem.create(systemName, systemOptions);
+    const registry = system.extension(SerializationExtensionId);
+    registry.register(orderSerializer);
+    registry.bind(Order, orderSerializer.id);
     const clusterOptions = ClusterOptions.create()
       .withHost('127.0.0.1')
       .withPort(port)
@@ -120,6 +143,12 @@ export async function run({ actorTs, loadEntry }) {
     if (!(delivered.bytes instanceof Uint8Array) || delivered.bytes[3] !== 255) fail('Uint8Array');
     if (delivered.balance !== 9007199254740993n) fail('bigint');
     if (!Number.isNaN(delivered.nan)) fail('NaN');
+
+    remote.tell(new Order('sku-7', 3));
+    const orderDeadline = Date.now() + DELIVERY_TIMEOUT_MS;
+    while (deliveredOrder === null && Date.now() < orderDeadline) await sleep(10);
+    if (deliveredOrder === null) throw new Error('the bound Order never arrived');
+    if (deliveredOrder.id !== 'sku-7' || deliveredOrder.quantity !== 3) fail('a bound class');
   } finally {
     await nodeA.cluster.leave();
     await nodeB.cluster.leave();

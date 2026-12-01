@@ -377,10 +377,10 @@ post(async (req) => {
 });
 ```
 
-The cluster wire (between nodes, not HTTP) has no equivalent hook:
-it always frames the tagged JSON tree and never consults the
-`SerializationExtension` — see
-[Serialization overview](/serialization/overview/).
+The cluster wire (between nodes, not HTTP) chooses by class instead:
+a body whose class is bound in the `SerializationExtension` crosses
+through that serializer, everything else as the tagged JSON tree — see
+[Serialization overview](/serialization/overview/#bound-classes-on-the-wire).
 
 ## Encoding errors
 

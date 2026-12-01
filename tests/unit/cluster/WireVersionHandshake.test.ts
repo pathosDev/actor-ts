@@ -109,12 +109,31 @@ describe('the cluster wire version is negotiated in the handshake (#823)', () =>
     expect(closed).toBe(true);
     const refusal = replies.find((reply) => reply.kind === 'hello-refused') as
       | { wireVersion: number; reason: string } | undefined;
-    expect(refusal?.wireVersion).toBe(3);
+    expect(refusal?.wireVersion).toBe(4);
     expect(refusal?.reason).toContain('v2..v2');
-    expect(refusal?.reason).toContain('v3..v3');
+    expect(refusal?.reason).toContain('v4..v4');
     expect(replies.some((reply) => reply.kind === 'hello-ack')).toBe(false);
     const warning = log.records.find((record) => record.level === 'warn' && record.message.includes('cluster handshake'));
     expect(warning?.message).toContain('v2..v2');
+    expect(cluster.getMembers()).toHaveLength(1);
+  });
+
+  test('a v0.19 hello — version 3 — is refused, naming both versions (#450)', async () => {
+    const log = new RecordingLogger();
+    const cluster = await startNode(log);
+
+    const { replies, closed } = await handshake(cluster.selfAddress.port, {
+      kind: 'hello', wireVersion: 3, minWireVersion: 3, self: peerAddress(40_005, 'v019-run'),
+    });
+
+    // A version-3 node would hand a bound body's bytes to the actor as the
+    // message, so it is refused at the handshake rather than half-working.
+    expect(closed).toBe(true);
+    const refusal = replies.find((reply) => reply.kind === 'hello-refused') as
+      | { wireVersion: number; reason: string } | undefined;
+    expect(refusal?.reason).toContain('v3..v3');
+    expect(refusal?.reason).toContain('v4..v4');
+    expect(replies.some((reply) => reply.kind === 'hello-ack')).toBe(false);
     expect(cluster.getMembers()).toHaveLength(1);
   });
 

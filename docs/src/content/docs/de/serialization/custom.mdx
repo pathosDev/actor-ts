@@ -42,7 +42,8 @@ ext.register(orderSerializer);        // zur ID-Lookup-Tabelle hinzufügen
 ext.bind(Order, orderSerializer.id);  // Order darüber routen (id 100)
 ```
 
-Jetzt löst die Extension jede `Order`-Instanz zu Protobuf auf;
+Jetzt löst die Extension jede `Order`-Instanz zu Protobuf auf —
+über `ext.encode` und bei jedem Cross-Node-`tell` gleichermaßen;
 jeder andere Wert fällt auf den Default-Serializer (JSON) zurück.
 
 ## Das Serializer-Interface
@@ -93,6 +94,40 @@ Das heißt:
 - **Klasseninstanzen** matchen ihre Klassen-Bindung.
 - **Subklassen** matchen die Bindung des Parents (weil
   `instanceof` transitiv ist).
+
+### Was eine Bindung auf dem Cluster-Wire bewirkt
+
+Eine Bindung gilt nicht nur für `ext.encode`: Sie **entscheidet das
+Wire-Format für jedes Cross-Node-`tell` dieser Klasse**
+(Cluster-Wire Version 4, #450).  Der Sender schreibt den Body mit
+`toBinary` des gebundenen Serializers und legt dessen
+`serializerId` und `manifest` ins Envelope; der Empfänger dekodiert
+die Bytes mit dem Serializer, den er unter dieser ID registriert
+hat, sodass eine `Order` als das ankommt, was `fromBinary`
+zurückgibt, und nicht als Plain-Objekt.  Ein Body ohne Bindung — ein
+Plain-Objekt, eine ungebundene Klasse — überquert den Wire weiterhin
+als getaggter JSON-Tree, und `setDefault(...)` ändert daran nichts:
+das tut nur ein explizites `bind`.
+
+Damit ist die ID ein Vertrag **zwischen Nodes**, nicht nur
+innerhalb eines Nodes:
+
+- **Registriere den Serializer auf jedem Node unter derselben ID**
+  und binde normalerweise dieselbe Klasse.  Der Empfänger sucht den
+  Serializer über die ID im Envelope, nicht über seine eigenen
+  Bindings.
+- **Ein Node, dem er fehlt, verwirft die Nachricht** — kein
+  Serializer unter dieser ID oder ein werfendes `fromBinary` ist ein
+  WARN, der die ID nennt, und die Nachricht erreicht den Actor nie.
+  Die Verbindung bleibt bestehen, und spätere Nachrichten kommen
+  weiterhin an.  Registriere den Serializer also überall, bevor
+  irgendein Node die gebundene Klasse sendet.
+- **Ein `toBinary`, das auf dem Sender wirft**, verwirft die
+  Nachricht dort mit einem ERROR; `tell` ist Fire-and-Forget, in den
+  sendenden Actor wird also nichts geworfen.
+- **ActorRefs in einem gebundenen Body werden nicht** in Wire-Marker
+  umgeschrieben — der gebundene Serializer verantwortet den ganzen
+  Body; trage einen Ref also in einer ungebundenen Nachricht.
 
 ## Wann ein eigener Serializer
 
@@ -211,10 +246,12 @@ import { Order } from './generated/order.js';          // generierter statischer
 ```
 
 <Aside type="note" title="Cluster-Wire">
-  Diese Serializer decken die **Persistenz** ab.  Der Cluster-Wire
-  rahmt Remote-Nachrichten als getaggten JSON-Tree und zieht die
-  `SerializationExtension` nicht heran — siehe
-  [Serialization im Überblick](/de/serialization/overview/).
+  Diese Serializer erreichen den Cluster-Wire über eine
+  **Klassenbindung**: Registriere einen und binde eine Klasse an
+  seine ID, dann überquert jedes Cross-Node-`tell` dieser Klasse den
+  Wire als seine Bytes — siehe
+  [Binding nach Klasse](#was-eine-bindung-auf-dem-cluster-wire-bewirkt).
+  Ungebundene Nachrichten werden als getaggter JSON-Tree gerahmt.
 </Aside>
 
 ## Handgeschriebenes Protobuf, wenn du mehr Kontrolle brauchst
@@ -347,10 +384,13 @@ ext.register(s); ext.bind(Class, s.id)  → nur diese Klasse über s routen
 ext.setDefault(s)                        → der Default, den die Extension für ungebundene Werte nutzt
 ```
 
-Beides wirkt nur auf `ext.encode(value)` — nichts im Framework ruft
-das bisher auf, also erreicht keines davon den Wire oder einen
-Store; siehe den Cluster-Wire-Hinweis oben und
-[#450](https://github.com/pathosDev/actor-ts/issues/450).
+Beides wirkt auf `ext.encode(value)`.  Nur eine **Bindung**
+erreicht den Cluster-Wire — eine gebundene Klasse überquert ihn über
+ihren Serializer, während `setDefault` ungebundene Nachrichten beim
+getaggten JSON-Tree belässt.  Keines davon erreicht einen Store, der
+sein eigenes `withSerializer(...)` nimmt (siehe
+[oben](#einen-eigenen-serializer-für-die-persistenz-nutzen) und
+[#450](https://github.com/pathosDev/actor-ts/issues/450)).
 
 Pro Klasse ist **sicherer** — behält den Default-Fallback für
 Dinge, die du nicht zu binden gedacht hast.  Systemweit ist
@@ -424,10 +464,11 @@ registrierten ID wirft.
   `decodePayload` wirft einen `SerializationError`, statt zu raten,
   wenn der Leser keinen Serializer hat oder einen mit anderer ID.
   Konfiguriere jeden Prozess, der einen Stream abspielt, bevor der
-  erste Writer solche Rows produziert.  Beachte, wo die Gefahr
-  *nicht* liegt: eine Klassenbindung erreicht den Cluster-Wire nie,
-  ein Pod ohne sie kann also nicht daran scheitern, die Nachricht
-  eines Peers zu dekodieren
+  erste Writer solche Rows produziert.  Eine Klassenbindung trägt
+  dieselbe Gefahr auf dem Cluster-Wire: Ein Pod, der den Serializer
+  nicht registriert hat, verwirft die Nachricht eines Peers dieser
+  Klasse mit einem WARN, der die ID nennt — registriere ihn also auf
+  jedem Node, bevor einer von ihnen die Klasse sendet
   ([#450](https://github.com/pathosDev/actor-ts/issues/450)).
 </Aside>
 
