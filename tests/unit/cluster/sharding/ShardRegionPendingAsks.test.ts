@@ -1095,3 +1095,53 @@ describe('a reply is bound to the node that was asked (#1268)', () => {
     expect(remoteReplies.find((sent) => sent.correlationId === 77)?.message).toBe('answer');
   }, 20_000);
 });
+
+describe('a remote ask is kept for its own deadline, not the region lifetime (#1760)', () => {
+  /** Ask an entity on shard 5, placed on another node, and return the ask and its correlation. */
+  async function askRemotelyWithTimeout(harness: Harness, timeoutMs: number): Promise<{
+    readonly answer: Promise<unknown>;
+    readonly correlationId: number;
+  }> {
+    const entityId = entityOn(5);
+    harness.placeRemotely(5);
+    const answer = harness.region.ask({ kind: 'work', id: entityId }, timeoutMs);
+    await harness.fence();
+    const correlationId = remoteEnvelopes
+      .find((envelope) => (envelope.message as Partial<WorkCommand>).id === entityId)?.correlationId;
+    if (correlationId === undefined || correlationId === null) throw new Error('no envelope went out');
+    return { answer, correlationId };
+  }
+
+  test('a reply after the region lifetime still reaches an ask whose timeout has not run out', async () => {
+    const harness = await startRegion({ systemName: '1760-kept', port: 45_760, lifetimeMs: LIFETIME_FLOOR_MS });
+    const { answer, correlationId } = await askRemotelyWithTimeout(harness, 600_000);
+
+    // Two lifetimes and a sweep: an actor sender would be gone by now.
+    harness.scheduler.advance(2 * LIFETIME_FLOOR_MS + 1);
+    await harness.sweep();
+    harness.reply(correlationId, 'answered at 150 s');
+
+    // Raced against a marker: a dropped reply would leave the ask waiting out
+    // its ten minutes, and the failure should say so rather than time out.
+    let marker: ReturnType<typeof setTimeout> | undefined;
+    const outcome = await Promise.race([
+      answer,
+      new Promise((resolve) => { marker = setTimeout(() => resolve('the reply was dropped'), 4_000); }),
+    ]);
+    clearTimeout(marker);
+    expect(outcome).toBe('answered at 150 s');
+  }, 20_000);
+
+  test('an ask that times out is forgotten at once, without waiting for a sweep', async () => {
+    const harness = await startRegion({ systemName: '1760-settled', port: 45_761, lifetimeMs: LIFETIME_FLOOR_MS });
+    const { answer, correlationId } = await askRemotelyWithTimeout(harness, 100);
+
+    await expect(answer).rejects.toThrow();
+    const remoteAsksOf = (): ReadonlyMap<number, unknown> =>
+      (harness.instance() as unknown as { readonly pendingAsks: ReadonlyMap<number, unknown> }).pendingAsks;
+    await awaitCondition(() => !remoteAsksOf().has(correlationId), {
+      timeoutMs: 4_000,
+      label: 'the settled ask left the remote-ask table',
+    });
+  }, 20_000);
+});

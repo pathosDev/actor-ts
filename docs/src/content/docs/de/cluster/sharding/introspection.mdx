@@ -101,6 +101,11 @@ nach 0,6 × `timeoutMs` kommt, wenn eine Region langsam ist. Wer länger als ein
 Minute warten will, erhöht den Query-Timeout des Typs statt des Arguments; die
 Lebensdauer steigt mit.
 
+Ein `ask` an eine Entity ist an diese Lebensdauer nicht gebunden.  Die Region
+hält einen solchen Aufrufer, bis sein Ask abgeschlossen ist, eine Antwort
+innerhalb des übergebenen `timeoutMs` erreicht ihn also, wie lang es auch ist
+(#1760).
+
 ## Eine Ref auf einen Shard
 
 ```ts
