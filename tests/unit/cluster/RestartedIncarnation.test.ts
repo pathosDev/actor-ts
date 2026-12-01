@@ -48,15 +48,19 @@ class Subject extends Actor<'stop'> {
   override onReceive(): void { this.context.stopSelf(); }
 }
 
-type WatcherCommand = { kind: 'watch'; subject: ActorRef } | Terminated;
+type WatcherCommand = { kind: 'watch'; subject: ActorRef };
 
 /** Records every `Terminated` it is handed. */
 class Watcher extends Actor<WatcherCommand> {
   constructor(private readonly terminations: Terminated[]) { super(); }
 
   override onReceive(command: WatcherCommand): void {
-    if (command instanceof Terminated) { this.terminations.push(command); return; }
     this.context.watch(command.subject);
+  }
+
+  /** Since #662 a watch's `Terminated` arrives here, not in `onReceive`. */
+  override onTerminated(terminated: Terminated): void {
+    this.terminations.push(terminated);
   }
 }
 

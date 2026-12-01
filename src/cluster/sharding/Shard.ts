@@ -156,10 +156,12 @@ export class ShardPassivationDeclined {
   constructor(readonly shardId: number) {}
 }
 
-/** Everything a shard can find in its mailbox, including system traffic. */
+/**
+ * Everything a shard can find in its mailbox, including system traffic.  An
+ * entity's `Terminated` is not here: it goes to `onTerminated` (#662).
+ */
 export type ShardInbox =
   | ShardMessage
-  | Terminated
   | Passivate
   | EntityStopTimeout
   | EntityRestartTick
@@ -321,7 +323,6 @@ export class Shard extends Actor<ShardInbox> {
       .with({ kind: 'sharding.StartEntities' }, (m) => this.onStartEntities(m))
       .with({ kind: 'sharding.StartEntity' }, (m) => this.onStartEntity(m))
       .with({ kind: 'sharding.GetShardStats' }, (m) => this.onGetShardStats(m))
-      .with(P.instanceOf(Terminated), (m) => this.onEntityTerminated(m))
       .with(P.instanceOf(Passivate), (m) => this.onPassivate(m))
       // Ahead of the two timer messages, whose classes have the same shape:
       // the matcher's types tell classes apart by shape alone, so the arm
@@ -575,6 +576,11 @@ export class Shard extends Actor<ShardInbox> {
    * Under `rememberEntities` the end of that wait re-creates it with no
    * message at all: the registry still lists it, so it has to be running.
    */
+  /** A watched actor stopped — the cell calls this instead of `onReceive` (#662). */
+  override onTerminated(message: Terminated): void {
+    this.onEntityTerminated(message);
+  }
+
   private onEntityTerminated(message: Terminated): void {
     const entityId = this.entityPaths.getKey(message.actor.path.toString());
     if (entityId === undefined) return;

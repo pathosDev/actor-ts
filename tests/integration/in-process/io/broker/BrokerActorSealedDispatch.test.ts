@@ -11,15 +11,16 @@ import { awaitCondition, sleep } from '../../../../util/AwaitCondition.js';
 import { createTestActorSystem } from '../../../../util/TestActorSystem.js';
 
 /**
- * `BrokerActor.onReceive` is sealed: it intercepts `Terminated`, prunes the dead
- * subscriber, and hands the subclass a command union that never contains the
- * signal (#709).
+ * `BrokerActor.onReceive` is sealed and never sees `Terminated`: the cell hands
+ * the signal to `BrokerActor.onTerminated` (#662), which prunes the dead
+ * subscriber and then calls the subclass's `onWatchedTerminated` hook, so the
+ * subclass's command union never contains the signal (#709).
  *
  * The subclass under test is deliberately the one the issue is titled after —
  * an `onCommand` that is a bare `match(command).…exhaustive()` over its own two
- * kinds, with no `Terminated` arm anywhere and no `onTerminated` override.  Give
- * `onReceive` back to it and the very first subscriber death throws
- * `NonExhaustiveError`, which the default supervisor answers with a restart:
+ * kinds, with no `Terminated` arm anywhere and no `onWatchedTerminated`
+ * override.  Before the seal, the very first subscriber death threw
+ * `NonExhaustiveError` (since #662 an unhandled death is a `DeathPactError`), which the default supervisor answers with a restart:
  * `preRestart` → `postStop` tears the transport down and `postRestart` →
  * `preStart` reconnects, so `connects` climbs and the prune never happens.  That
  * is what binds these assertions to the seal rather than to the doc recipe the
@@ -101,7 +102,7 @@ class SealedBroker extends BrokerActor<SealedOptions, SealedCommand, string, str
  * subclass never observes a registry that still holds the dead ref.
  */
 class HookBroker extends SealedBroker {
-  protected override onTerminated(signal: Terminated): void {
+  protected override onWatchedTerminated(signal: Terminated): void {
     HookBroker.terminatedWith.push(this.subscriberCountForTopic('a'));
     // The base already dropped it; asking again must find nothing left.
     HookBroker.seen.push(`prune-again:${this.pruneTerminatedSubscriber(signal.actor)}`);
@@ -186,7 +187,7 @@ describe('BrokerActor — sealed dispatch (#709)', () => {
     expect(doomed.received).toEqual([]);
   });
 
-  test('the onTerminated hook still fires, and runs after the prune', async () => {
+  test('the onWatchedTerminated hook still fires, and runs after the prune', async () => {
     SealedBroker.reset();
     const system = newSystem('sealed-dispatch-hook');
     const { ref, ready } = spawnBroker(system, () => new HookBroker());

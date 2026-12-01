@@ -148,18 +148,8 @@ export class TypedActor<T> extends Actor<T> {
   }
 
   override onReceive(message: T): void {
-    // A watched actor's death arrives as a user message, but it is a lifecycle
-    // signal — route it to `onSignal` before the behavior sees it.
-    //
-    // A `watchWith` death never reaches this branch: the cell has already
-    // swapped the `Terminated` for the caller's own message, which is the
-    // whole point — the caller asked for a protocol message, so sending it to
-    // the signal handler instead would defeat the registration.  Keep the test
-    // for `Terminated` as the gate; do not widen it to "was this a death".
-    if (message instanceof Terminated && this.signalHandler) {
-      this.onTerminatedSignal(message);
-      return;
-    }
+    // A watched actor's death no longer arrives here — see `onTerminated`
+    // (#662).
 
     // The behavior that handles this message is also the one whose interceptor
     // stack the transition below re-installs — and that transition overwrites
@@ -337,6 +327,20 @@ export class TypedActor<T> extends Actor<T> {
    * only to an actor that is actually watching the subject, so this cannot
    * fire for an unrelated actor's death.
    */
+  /**
+   * A watched actor stopped (#662): to the behavior's `onSignal` when it has
+   * one, otherwise the death pact of `Actor.onTerminated`.  A `watchWith`
+   * death never arrives here — the cell delivered the caller's own message
+   * to the behavior instead, which is the point of the registration.
+   */
+  override onTerminated(message: Terminated): void | Promise<void> {
+    if (this.signalHandler) {
+      this.onTerminatedSignal(message);
+      return;
+    }
+    return super.onTerminated(message);
+  }
+
   private onTerminatedSignal(message: Terminated): void {
     const active = this.current;
     let next: Behavior<T>;

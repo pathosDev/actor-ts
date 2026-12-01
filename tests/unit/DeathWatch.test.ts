@@ -30,16 +30,15 @@ describe('watch / unwatch', () => {
     class Watched extends Actor<'die'> {
       override onReceive(_: 'die'): void { this.self.stop(); }
     }
-    class Watcher extends Actor<'go' | Terminated> {
+    class Watcher extends Actor<'go'> {
       private watcher?: ActorRef<'die'>;
-      override onReceive(m: 'go' | Terminated): void {
-        if (m === 'go') {
-          this.watcher = this.context.spawn(Watched, 'wd') as ActorRef<'die'>;
-          this.context.watch(this.watcher);
-          this.watcher.tell('die');
-        } else if (m instanceof Terminated) {
-          seen.push(m.actor.path.name);
-        }
+      override onReceive(_: 'go'): void {
+        this.watcher = this.context.spawn(Watched, 'wd') as ActorRef<'die'>;
+        this.context.watch(this.watcher);
+        this.watcher.tell('die');
+      }
+      override onTerminated(t: Terminated): void {
+        seen.push(t.actor.path.name);
       }
     }
     const sys = newSystem();
@@ -60,19 +59,20 @@ describe('watch / unwatch', () => {
       override onReceive(_: 'die'): void { this.self.stop(); }
       override postStop(): void { targetStopped.value = true; }
     }
-    class Watcher extends Actor<'go' | 'unwatch' | 'kill' | Terminated> {
+    class Watcher extends Actor<'go' | 'unwatch' | 'kill'> {
       private watcher?: ActorRef<'die'>;
-      override onReceive(m: 'go' | 'unwatch' | 'kill' | Terminated): void {
+      override onReceive(m: 'go' | 'unwatch' | 'kill'): void {
         if (m === 'go') {
           this.watcher = this.context.spawn(Watched, 'wd') as ActorRef<'die'>;
           this.context.watch(this.watcher);
         } else if (m === 'unwatch') {
           this.context.unwatch(this.watcher!);
-        } else if (m === 'kill') {
+        } else {
           this.watcher!.tell('die');
-        } else if (m instanceof Terminated) {
-          terminatedReceived++;
         }
+      }
+      override onTerminated(_t: Terminated): void {
+        terminatedReceived++;
       }
     }
     const sys = newSystem();
@@ -98,10 +98,12 @@ describe('watch / unwatch', () => {
 
   test('watching an already-terminated ref delivers Terminated immediately', async () => {
     const seen: string[] = [];
-    class LateWatcher extends Actor<ActorRef | Terminated> {
-      override onReceive(m: ActorRef | Terminated): void {
-        if (m instanceof Terminated) seen.push(m.actor.path.name);
-        else this.context.watch(m);
+    class LateWatcher extends Actor<ActorRef> {
+      override onReceive(m: ActorRef): void {
+        this.context.watch(m);
+      }
+      override onTerminated(t: Terminated): void {
+        seen.push(t.actor.path.name);
       }
     }
     class Target extends Actor<'nope'> { override onReceive(_: 'nope'): void {} }
@@ -181,7 +183,7 @@ class Worker extends Actor<'die'> {
 
 type StartCommand = { readonly kind: 'start' };
 type WorkerLostMessage = { readonly kind: 'workerLost'; readonly name: string };
-type SupervisorMessage = StartCommand | WorkerLostMessage | Terminated;
+type SupervisorMessage = StartCommand | WorkerLostMessage;
 
 describe('watch on a ref that is not a local actor (#918)', () => {
   /** A ref shape the framework cannot watch: no cell here, no node to ask. */
@@ -221,8 +223,12 @@ describe('watchWith', () => {
   test('delivers the custom message instead of Terminated', async () => {
     const seen: string[] = [];
     class Supervisor extends Actor<SupervisorMessage> {
+      // Recorded rather than left to the default death pact (#662), so a
+      // stray plain `Terminated` would show up in `seen`.
+      override onTerminated(terminated: Terminated): void {
+        seen.push(`terminated:${terminated.actor.path.name}`);
+      }
       override onReceive(message: SupervisorMessage): void {
-        if (message instanceof Terminated) { seen.push(`terminated:${message.actor.path.name}`); return; }
         if (message.kind === 'start') {
           const worker = this.context.spawn(Worker, 'alice') as ActorRef<'die'>;
           this.context.watchWith(worker, { kind: 'workerLost', name: worker.path.name });
@@ -247,8 +253,12 @@ describe('watchWith', () => {
   test('two watchWith registrations name their own subjects', async () => {
     const seen: string[] = [];
     class Supervisor extends Actor<SupervisorMessage> {
+      // Recorded rather than left to the default death pact (#662), so a
+      // stray plain `Terminated` would show up in `seen`.
+      override onTerminated(_terminated: Terminated): void {
+        seen.push('terminated');
+      }
       override onReceive(message: SupervisorMessage): void {
-        if (message instanceof Terminated) { seen.push('terminated'); return; }
         if (message.kind === 'start') {
           const alice = this.context.spawn(Worker, 'alice') as ActorRef<'die'>;
           const bob = this.context.spawn(Worker, 'bob') as ActorRef<'die'>;
@@ -278,8 +288,12 @@ describe('watchWith', () => {
   test('watchWith after watch replaces the Terminated (last call wins)', async () => {
     const seen: string[] = [];
     class Supervisor extends Actor<SupervisorMessage> {
+      // Recorded rather than left to the default death pact (#662), so a
+      // stray plain `Terminated` would show up in `seen`.
+      override onTerminated(_terminated: Terminated): void {
+        seen.push('terminated');
+      }
       override onReceive(message: SupervisorMessage): void {
-        if (message instanceof Terminated) { seen.push('terminated'); return; }
         if (message.kind === 'start') {
           const worker = this.context.spawn(Worker, 'alice') as ActorRef<'die'>;
           this.context.watch(worker);
@@ -307,8 +321,12 @@ describe('watchWith', () => {
     // place and quietly ignoring the caller's downgrade.
     const seen: string[] = [];
     class Supervisor extends Actor<SupervisorMessage> {
+      // Recorded rather than left to the default death pact (#662), so a
+      // stray plain `Terminated` would show up in `seen`.
+      override onTerminated(terminated: Terminated): void {
+        seen.push(`terminated:${terminated.actor.path.name}`);
+      }
       override onReceive(message: SupervisorMessage): void {
-        if (message instanceof Terminated) { seen.push(`terminated:${message.actor.path.name}`); return; }
         if (message.kind === 'start') {
           const worker = this.context.spawn(Worker, 'alice') as ActorRef<'die'>;
           this.context.watchWith(worker, { kind: 'workerLost', name: 'alice' });
@@ -338,8 +356,12 @@ describe('watchWith', () => {
       override postStop(): void { workerStopped.value = true; }
     }
     class Supervisor extends Actor<SupervisorMessage> {
+      // Recorded rather than left to the default death pact (#662), so a
+      // stray plain `Terminated` would show up in `seen`.
+      override onTerminated(_terminated: Terminated): void {
+        seen.push('terminated');
+      }
       override onReceive(message: SupervisorMessage): void {
-        if (message instanceof Terminated) { seen.push('terminated'); return; }
         if (message.kind === 'start') {
           const worker = this.context.spawn(ObservedWorker, 'alice') as ActorRef<'die'>;
           this.context.watchWith(worker, { kind: 'workerLost', name: 'alice' });
@@ -381,9 +403,13 @@ describe('watchWith', () => {
       }
       override onReceive(event: ActorStopped): void { stopped.push(event); }
     }
-    class LateSupervisor extends Actor<ActorRef | WorkerLostMessage | Terminated> {
-      override onReceive(message: ActorRef | WorkerLostMessage | Terminated): void {
-        if (message instanceof Terminated) { seen.push('terminated'); return; }
+    class LateSupervisor extends Actor<ActorRef | WorkerLostMessage> {
+      // Recorded rather than left to the default death pact (#662), so a
+      // stray plain `Terminated` would show up in `seen`.
+      override onTerminated(_terminated: Terminated): void {
+        seen.push('terminated');
+      }
+      override onReceive(message: ActorRef | WorkerLostMessage): void {
         if (message instanceof ActorRef) {
           this.context.watchWith(message, { kind: 'workerLost', name: message.path.name });
           return;
@@ -423,11 +449,15 @@ describe('watchWith', () => {
     const seen: string[] = [];
     type GenerationStartCommand = { readonly kind: 'start'; readonly generation: number };
     type GenerationLostMessage = { readonly kind: 'workerLost'; readonly generation: number };
-    type GenerationMessage = GenerationStartCommand | GenerationLostMessage | Terminated;
+    type GenerationMessage = GenerationStartCommand | GenerationLostMessage;
 
     class Supervisor extends Actor<GenerationMessage> {
+      // Recorded rather than left to the default death pact (#662), so a
+      // stray plain `Terminated` would show up in `seen`.
+      override onTerminated(_terminated: Terminated): void {
+        seen.push('terminated');
+      }
       override onReceive(message: GenerationMessage): void {
-        if (message instanceof Terminated) { seen.push('terminated'); return; }
         if (message.kind === 'start') {
           const worker = this.context.spawn(Worker, 'alice') as ActorRef<'die'>;
           this.context.watchWith(worker, { kind: 'workerLost', generation: message.generation });
@@ -469,13 +499,11 @@ describe('watchWith', () => {
       override onReceive(_: 'noop'): void {}
     }
     type RaceCommand = { readonly kind: 'race'; readonly respawn: () => Promise<ActorRef> };
-    type WatcherMessage = RaceCommand | Terminated;
-    class Watcher extends Actor<WatcherMessage> {
-      override async onReceive(message: WatcherMessage): Promise<void> {
-        if (message instanceof Terminated) {
-          seen.push(`terminated:${message.actor.path.uid}`);
-          return;
-        }
+    class Watcher extends Actor<RaceCommand> {
+      override onTerminated(terminated: Terminated): void {
+        seen.push(`terminated:${terminated.actor.path.uid}`);
+      }
+      override async onReceive(message: RaceCommand): Promise<void> {
         this.context.watch(children[0]!);
         // The handler is awaited, so the old child's Terminated queues behind
         // it while the parent is stopped and spawned again.
@@ -523,22 +551,53 @@ describe('watchWith', () => {
   });
 });
 
-/* --------------------------- death pact (#453) ---------------------------- */
+/* ------------------------ death pact (#453, #662) ------------------------- */
 
 /**
- * `DeathPactError` is public API with no producer anywhere in `src/`, and both
- * halves of that are the contract: the runtime never raises it, and an
- * application throws it itself when a watched actor's death leaves the watcher
- * without a purpose.  Neither half was pinned before, so a half-landed
- * automatic death pact would have flipped every watch-and-ignore actor into a
- * supervision fault with no test going red.
+ * Since #662 the runtime is the producer of `DeathPactError`: a plain
+ * `watch` hands the death to `onTerminated`, whose default throws it, so an
+ * actor that watches and does not say what the death means fails and its
+ * supervisor decides.  An actor that does not care overrides `onTerminated`
+ * with a body that absorbs it.  (#453 pinned the opposite — "the runtime never
+ * raises it" — and these tests replace that contract.)
  */
 describe('death pact', () => {
   /** Records what supervision was asked to decide, then stops the actor. */
   const recordingStrategy = (decided: Error[]): SupervisorStrategy =>
     new OneForOneStrategy((error) => { decided.push(error); return Directive.Stop; });
 
-  test('ignoring a Terminated raises nothing — the runtime never throws DeathPactError', async () => {
+  test('an unhandled Terminated is a death pact — the default onTerminated throws DeathPactError', async () => {
+    // Changed by #662: this used to assert that ignoring a `Terminated` raised
+    // nothing.  The default `onTerminated` now throws, so the same watcher
+    // reaches supervision with a `DeathPactError` naming the dead worker.
+    const decided: Error[] = [];
+
+    class ObservedWorker extends Actor<'die'> {
+      override onReceive(_: 'die'): void { this.self.stop(); }
+    }
+    /** Watches, and says nothing about what the death means. */
+    class SilentWatcher extends Actor<'go'> {
+      override onReceive(_: 'go'): void {
+        const worker = this.context.spawn(ObservedWorker, 'alice') as ActorRef<'die'>;
+        this.context.watch(worker);
+        worker.tell('die');
+      }
+    }
+
+    const sys = newSystem('death-pact-default');
+    sys.spawn(SilentWatcher, 'watcher', { supervisorStrategy: recordingStrategy(decided) }).tell('go');
+
+    await awaitCondition(() => decided.length === 1, {
+      timeoutMs: 4_000,
+      label: 'the unhandled Terminated reached supervision as a death pact',
+    });
+    const failure = decided[0] as DeathPactError;
+    expect(failure).toBeInstanceOf(DeathPactError);
+    expect(failure.actorPath).toContain('alice');
+    await sys.terminate();
+  });
+
+  test('an onTerminated override that ignores the death raises nothing', async () => {
     const decided: Error[] = [];
     const sawTerminated = { value: false };
     const pongs: string[] = [];
@@ -548,20 +607,21 @@ describe('death pact', () => {
     }
     /**
      * Takes the death and does nothing with it.  Setting the flag is not
-     * "handling" it in any sense the framework can observe — `onReceive`
-     * returns `void` either way — it is the anchor proving the signal really
-     * was dispatched, so the assertions below cannot pass vacuously on a
-     * Terminated that never arrived.
+     * "handling" it in any sense the framework can observe — it is the anchor
+     * proving the signal really was dispatched, so the assertions below cannot
+     * pass vacuously on a Terminated that never arrived.
      */
-    class SilentWatcher extends Actor<'go' | 'ping' | Terminated> {
-      override onReceive(message: 'go' | 'ping' | Terminated): void {
+    class SilentWatcher extends Actor<'go' | 'ping'> {
+      override onReceive(message: 'go' | 'ping'): void {
         if (message === 'go') {
           const worker = this.context.spawn(ObservedWorker, 'alice') as ActorRef<'die'>;
           this.context.watch(worker);
           worker.tell('die');
           return;
         }
-        if (message === 'ping') { pongs.push('pong'); return; }
+        pongs.push('pong');
+      }
+      override onTerminated(_terminated: Terminated): void {
         sawTerminated.value = true;
       }
     }
@@ -596,15 +656,14 @@ describe('death pact', () => {
       override onReceive(_: 'die'): void { this.self.stop(); }
     }
     /** The manual death pact: this watcher has no purpose without its worker. */
-    class PactWatcher extends Actor<'go' | Terminated> {
-      override onReceive(message: 'go' | Terminated): void {
-        if (message === 'go') {
-          const worker = this.context.spawn(ObservedWorker, 'alice') as ActorRef<'die'>;
-          this.context.watch(worker);
-          worker.tell('die');
-          return;
-        }
-        throw new DeathPactError(message.actor.path.toString());
+    class PactWatcher extends Actor<'go'> {
+      override onReceive(_: 'go'): void {
+        const worker = this.context.spawn(ObservedWorker, 'alice') as ActorRef<'die'>;
+        this.context.watch(worker);
+        worker.tell('die');
+      }
+      override onTerminated(terminated: Terminated): void {
+        throw new DeathPactError(terminated.actor.path.toString());
       }
       override postStop(): void { watcherStopped.value = true; }
     }
@@ -629,12 +688,12 @@ describe('death pact', () => {
     await sys.terminate();
   });
 
-  test('a Terminated no exhaustive() arm covers fails as itself, not as a death pact', async () => {
-    // The realistic shape of "unhandled": the watcher's protocol never
-    // mentioned `Terminated`, so the matcher has no arm for the death the cell
-    // delivers anyway.  Worth pinning because it is the one case where
-    // ignoring a death does cost something — and what supervision sees is
-    // ts-pattern's error, not a DeathPactError the framework invented.
+  test('a Terminated never reaches an exhaustive() matcher — the death pact decides instead', async () => {
+    // Changed by #662: the watcher's protocol never mentions `Terminated`, and
+    // this used to assert that the death reached its matcher anyway and failed
+    // as ts-pattern's `NonExhaustiveError`.  The cell now hands the death to
+    // `onTerminated`, so the matcher never sees it and supervision gets the
+    // default's `DeathPactError` instead.
     const decided: Error[] = [];
 
     class ObservedWorker extends Actor<'die'> {
@@ -660,11 +719,11 @@ describe('death pact', () => {
 
     await awaitCondition(() => decided.length === 1, {
       timeoutMs: 4_000,
-      label: 'the uncovered Terminated reached supervision',
+      label: 'the unhandled Terminated reached supervision',
     });
     const failure = decided[0] as Error;
-    expect(failure).not.toBeInstanceOf(DeathPactError);
-    expect(failure.message).toContain('no pattern matches value');
+    expect(failure).toBeInstanceOf(DeathPactError);
+    expect(failure.message).not.toContain('no pattern matches value');
     await sys.terminate();
   });
 });

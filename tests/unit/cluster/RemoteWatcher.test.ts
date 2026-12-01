@@ -75,7 +75,7 @@ class Subject extends Actor<'stop'> {
   override onReceive(): void { this.context.stopSelf(); }
 }
 
-type RecorderCommand = { kind: 'watch'; subject: RemoteActorRef } | Terminated;
+type RecorderCommand = { kind: 'watch'; subject: RemoteActorRef };
 
 /**
  * Records every `Terminated`, and registers the watch on its own cell first:
@@ -88,8 +88,12 @@ type RecorderCommand = { kind: 'watch'; subject: RemoteActorRef } | Terminated;
 class Recorder extends Actor<RecorderCommand> {
   readonly terminations: Terminated[] = [];
   override onReceive(message: RecorderCommand): void {
-    if (message instanceof Terminated) { this.terminations.push(message); return; }
     this.context.watch(message.subject);
+  }
+
+  /** Since #662 a watch's `Terminated` arrives here, not in `onReceive`. */
+  override onTerminated(terminated: Terminated): void {
+    this.terminations.push(terminated);
   }
 }
 

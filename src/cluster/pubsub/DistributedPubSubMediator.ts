@@ -258,7 +258,6 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
       .with(P.instanceOf(UnsubscribeAll), (m) => this.onUnsubscribeAll(m))
       .with(P.instanceOf(Publish), (m) => this.onPublish(m))
       .with(P.instanceOf(GetTopics), (m) => this.onGetTopics(m))
-      .with(P.instanceOf(Terminated), (m) => this.onTerminated(m))
       // Remote Publish forwarded from another mediator, with the connection's
       // peer attached by the envelope handler.
       .with(P.instanceOf(AuthenticatedPubSubMessage), (m) => this.onAuthenticatedPubSubMessage(m))
@@ -332,7 +331,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
    * dies mid-subscription stays in its topics, keeps them alive against the
    * topic cap, and costs a dead-lettered `tell` on every publish.
    */
-  private onTerminated(message: Terminated): void {
+  override onTerminated(message: Terminated): void {
     if (this.dropSubscriber(message.actor)) this.eagerGossip();
   }
 

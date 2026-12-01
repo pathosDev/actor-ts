@@ -1113,10 +1113,6 @@ export class ShardRegion<TMessage = unknown>
       this.handleShardingMessage(message, null);
       return;
     }
-    if (message instanceof Terminated) {
-      this.handleShardTerminated(message);
-      return;
-    }
     if (message instanceof Passivate) {
       this.handlePassivate(message);
       return;
@@ -2978,6 +2974,11 @@ export class ShardRegion<TMessage = unknown>
    * drop it, keep the ownership so buffered work is not thrown away, and back
    * it off before it is re-created — see {@link backOffShard}.
    */
+  /** A watched actor stopped — the cell calls this instead of `onReceive` (#662). */
+  override onTerminated(message: Terminated): void {
+    this.handleShardTerminated(message);
+  }
+
   private handleShardTerminated(t: Terminated): void {
     for (const [shardId, ref] of this.shards) {
       if (!ref.equals(t.actor)) continue;

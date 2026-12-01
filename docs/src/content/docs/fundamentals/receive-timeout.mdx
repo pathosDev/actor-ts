@@ -1,17 +1,18 @@
 ---
 title: Receive timeout
-description: Detect idle actors — `context.setReceiveTimeout(ms)` fires a `ReceiveTimeout` message into the mailbox whenever the actor goes `ms` without receiving any user message. Standard tool for session expiry, lazy passivation, and watchdog patterns.
+description: Detect idle actors — `context.setReceiveTimeout(ms)` calls the actor's `onReceiveTimeout()` hook whenever it goes `ms` without receiving any user message. Standard tool for session expiry, lazy passivation, and watchdog patterns.
 ---
 
 A **receive timeout** is the actor-bound equivalent of "this thing
 has been quiet for too long — do something."  You set a duration;
 if no user message arrives within that window, the framework
-delivers a `ReceiveTimeout` system message to the actor.
+delivers a `ReceiveTimeout` signal, which the actor handles in its
+`onReceiveTimeout()` hook — never in `onReceive` (#662).
 
 ```ts
-import { Actor, ReceiveTimeout } from 'actor-ts';
+import { Actor } from 'actor-ts';
 
-type Message = { kind: 'activity' } | ReceiveTimeout;
+type Message = { kind: 'activity' };
 
 class Session extends Actor<Message> {
   override preStart(): void {
@@ -20,22 +21,29 @@ class Session extends Actor<Message> {
   }
 
   override onReceive(message: Message): void {
-    if (message === ReceiveTimeout.instance) {
-      this.log.info('session idle — stopping');
-      this.context.stopSelf();
-      return;
-    }
     // Any user message resets the idle timer.
     this.log.info('activity');
+  }
+
+  override onReceiveTimeout(): void {
+    this.log.info('session idle — stopping');
+    this.context.stopSelf();
   }
 }
 ```
 
-Three things to notice:
+Four things to notice:
 
 1. **`setReceiveTimeout(ms)`** arms the timer.  After `ms` of no
    user messages, `ReceiveTimeout.instance` lands in the mailbox.
-2. **Every user message resets the timer.**  The clock starts over
+2. **`onReceiveTimeout()`** handles it.  `onReceive` never sees the
+   signal, so the actor's message type does not mention
+   `ReceiveTimeout` and a `match(message).exhaustive()` over the
+   protocol needs no arm for it (#662).  The default
+   `onReceiveTimeout` does nothing — the signal only comes to an
+   actor that asked for it, so leaving the hook out is a choice, not
+   a failure.
+3. **Every user message resets the timer.**  The clock starts over
    when a handler finishes: a timeout that fell due while it ran is
    discarded, so a handler that runs longer than `ms` is not
    followed by a `ReceiveTimeout`, and a slow `preStart` or restart
@@ -46,9 +54,9 @@ Three things to notice:
    Before 0.20 the clock ran on through the handler, and an actor
    busy for longer than its timeout was told it had been idle the
    moment it finished.
-3. **The timeout fires repeatedly** — once delivered, the timer
-   re-arms.  An actor that doesn't process the `ReceiveTimeout`
-   keeps receiving them every `ms`.  Use `cancelReceiveTimeout()`
+4. **The timeout fires repeatedly** — once delivered, the timer
+   re-arms.  An actor whose `onReceiveTimeout` neither stops it nor
+   cancels the timer is called again every `ms`.  Use `cancelReceiveTimeout()`
    or `setReceiveTimeout(0)` to stop.
 
 ## The API
@@ -69,20 +77,20 @@ positive value (re-)arms it.
 ### Session expiry
 
 ```ts
-class Session extends Actor<SessionMessage | ReceiveTimeout> {
+class Session extends Actor<SessionMessage> {
   constructor(private readonly userId: string) { super(); }
 
   override preStart(): void {
     this.context.setReceiveTimeout(15 * 60_000);   // 15 minutes
   }
 
-  override onReceive(message: SessionMessage | ReceiveTimeout): void {
-    if (message === ReceiveTimeout.instance) {
-      this.log.info(`session ${this.userId} expired`);
-      this.context.stopSelf();
-      return;
-    }
+  override onReceive(message: SessionMessage): void {
     // Process the session message...
+  }
+
+  override onReceiveTimeout(): void {
+    this.log.info(`session ${this.userId} expired`);
+    this.context.stopSelf();
   }
 }
 ```
@@ -95,19 +103,19 @@ timeouts.
 ### Passivation in sharded entities
 
 ```ts
-class Entity extends Actor<EntityMessage | ReceiveTimeout> {
+class Entity extends Actor<EntityMessage> {
   override preStart(): void {
     this.context.setReceiveTimeout(2 * 60_000);   // 2 minutes idle
   }
 
-  override onReceive(message: EntityMessage | ReceiveTimeout): void {
-    if (message === ReceiveTimeout.instance) {
-      // Tell the shard region we're done — it will stop us cleanly.
-      this.context.parent.forEach((p) =>
-        p.tell({ kind: 'passivate', entityId: this.id }));
-      return;
-    }
+  override onReceive(message: EntityMessage): void {
     // ...
+  }
+
+  override onReceiveTimeout(): void {
+    // Tell the shard region we're done — it will stop us cleanly.
+    this.context.parent.forEach((p) =>
+      p.tell({ kind: 'passivate', entityId: this.id }));
   }
 }
 ```
@@ -131,13 +139,13 @@ class Heartbeat extends Actor<...> {
   }
 
   override onReceive(message): void {
-    if (message === ReceiveTimeout.instance) {
-      this.log.warn('upstream silent — re-subscribing');
-      this.upstream.tell({ kind: 'subscribe', subscriber: this.self });
-      // Don't stop — keep trying.
-      return;
-    }
     // Process the heartbeat...
+  }
+
+  override onReceiveTimeout(): void {
+    this.log.warn('upstream silent — re-subscribing');
+    this.upstream.tell({ kind: 'subscribe', subscriber: this.self });
+    // Don't stop — keep trying.
   }
 }
 ```
@@ -164,15 +172,17 @@ The timer counts **user messages only**.  System messages
 
 Switching behavior with `context.become(...)` does **not** affect
 the receive timeout.  The same `ms` window applies to whichever
-handler is currently active.  Two phases of an actor share one
-timeout — re-arm explicitly in `become` if you want phase-specific
-durations:
+handler is currently active, and the signal bypasses the behavior
+stack: it always goes to `onReceiveTimeout()`, never to the behavior
+`become` installed (#662).  Two phases of an actor share one timeout
+and one hook — re-arm explicitly in `become` if you want
+phase-specific durations:
 
 ```ts
 private idle = (message) => {
   match(message)
     .with({ kind: 'start' }, () => this.onStart())
-    .otherwise(() => {});
+    .otherwise((m) => this.onUnhandled(m));
 };
 
 private onStart(): void {
@@ -181,18 +191,22 @@ private onStart(): void {
 }
 
 private working = (message) => {
-  if (message === ReceiveTimeout.instance) {
-    this.context.become(this.idle);
-    this.context.setReceiveTimeout(0);   // no timeout in idle mode
-  }
+  // ... handle work
 };
+
+// Only working mode arms the timer, so the signal means "working went idle".
+override onReceiveTimeout(): void {
+  this.context.become(this.idle);
+  this.context.setReceiveTimeout(0);   // no timeout in idle mode
+}
 ```
 
 ## ReceiveTimeout messages and the mailbox
 
-`ReceiveTimeout.instance` is delivered via the same path as any
-other user message — it's enqueued, dispatched, handed to
-`onReceive`.  Four knock-on effects:
+`ReceiveTimeout.instance` travels the same path as any other user
+message — it's enqueued and dispatched in mailbox order — and only at
+the end is it handed to `onReceiveTimeout()` instead of `onReceive`.
+Four knock-on effects:
 
 - **A backed-up mailbox delays receive timeouts.**  If the actor
   has 100 user messages queued and processes them slowly, the
@@ -200,8 +214,9 @@ other user message — it's enqueued, dispatched, handed to
   some of those messages — by which point the actor isn't idle
   anymore.  This is usually fine (a busy actor isn't idle by
   definition), but the timing isn't guaranteed.
-- **`ReceiveTimeout.instance` is a singleton**, so identity
-  comparison (`message === ReceiveTimeout.instance`) is reliable.
+- **`ReceiveTimeout.instance` is a singleton**, and the cell
+  recognises it by identity to route it to `onReceiveTimeout()` —
+  your code never needs to compare against it.
 - **Restart resets the timer**.  On restart, the new instance
   starts with no receive-timeout configured; call
   `setReceiveTimeout` in `preStart` (or `postRestart`) to re-arm.
@@ -230,8 +245,8 @@ import { Aside } from '@astrojs/starlight/components';
 
 <Aside type="caution" title="Setting and forgetting">
   An actor that calls `setReceiveTimeout(60_000)` in `preStart`
-  and ignores the resulting `ReceiveTimeout` messages will see
-  one delivered every 60 s for its lifetime.  Either handle it,
+  and does not override `onReceiveTimeout` has the default, empty
+  hook called every 60 s for its lifetime.  Either handle it,
   cancel it once you no longer need it, or set it to 0 in
   `become` phases that don't want it.
 </Aside>

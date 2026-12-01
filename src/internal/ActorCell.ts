@@ -106,6 +106,16 @@ function watchKeyOf(ref: ActorRef): string {
   return `${ref.path.toString()}#${ref.path.uid}`;
 }
 
+/** A behavior that hands a `Terminated` to `actor.onTerminated` (#662). */
+function signalTerminated(actor: Actor<unknown>, terminated: Terminated): (message: unknown) => void | Promise<void> {
+  return () => actor.onTerminated(terminated);
+}
+
+/** A behavior that calls `actor.onReceiveTimeout` (#662). */
+function signalReceiveTimeout(actor: Actor<unknown>): (message: unknown) => void | Promise<void> {
+  return () => actor.onReceiveTimeout();
+}
+
 /**
  * Internal runtime for a single actor.  Bridges the user-visible Actor /
  * ActorContext API with the mailbox, dispatcher and supervision machinery.
@@ -2791,7 +2801,15 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
         // sender talks to — a message pays this one null compare and nothing
         // more: no closure, no clock read, no microtask.
         if (this._pendingReleases !== null) this._releaseBeforeHandOver(message);
-        const behavior = this.behaviorStack[this.behaviorStack.length - 1];
+        // The two signals go to their own hooks, past the behavior stack, so
+        // `onReceive` — and any `become` — sees only the actor's protocol
+        // (#662).  A `watchWith` message replaced its `Terminated` above and
+        // is the actor's own, so it goes to the behavior like any other.
+        const behavior = delivered instanceof Terminated
+          ? signalTerminated(this.actor!, delivered)
+          : delivered === ReceiveTimeout.instance
+            ? signalReceiveTimeout(this.actor!)
+            : this.behaviorStack[this.behaviorStack.length - 1]!;
         result = span
           ? tracer.withActiveSpan(span, () => behavior(delivered))
           : behavior(delivered);

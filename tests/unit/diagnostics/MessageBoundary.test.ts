@@ -17,7 +17,7 @@ import {
 } from '../../../src/diagnostics/MessageBoundaryOptions.js';
 import { SystemGroups } from '../../../src/internal/SystemPaths.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
-import { PoisonPill, Terminated } from '../../../src/SystemMessages.js';
+import { PoisonPill } from '../../../src/SystemMessages.js';
 import { TestKit } from '../../../src/testkit/TestKit.js';
 import { TestProbe } from '../../../src/testkit/TestProbe.js';
 import { isFrameworkMessage } from '../../../src/util/FrameworkMessage.js';
@@ -149,7 +149,9 @@ describe('MessageBoundaryCheck on a system', () => {
       const watched = system.spawn(Counter, 'watched');
       const watcher = system.spawnAnonymous(class extends Actor<unknown> {
         override preStart(): void { this.context.watch(watched); }
-        override onReceive(message: unknown): void { if (message instanceof Terminated) probe.tell('terminated'); }
+        override onReceive(): void { /* nothing else is sent to it */ }
+        // Since #662 a watch's `Terminated` reaches the hook, not `onReceive`.
+        override onTerminated(): void { probe.tell('terminated'); }
       });
       expect(watcher).toBeDefined();
       expect(() => watched.tell(PoisonPill.instance)).not.toThrow();

@@ -542,9 +542,6 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
   }
 
   override onReceive(message: Inbox): void | Promise<void> {
-    if (message instanceof Terminated) {
-      return this.handleTerminated(message);
-    }
     // Not a `match` arm: a class instance is what proves the frame came
     // through the authenticated per-path handler, and `ts-pattern`'s
     // `P.instanceOf` beside object patterns would make that provenance check
@@ -629,6 +626,11 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    * `async` so the reconcile that follows cannot start before the release has
    * settled — a mailbox turn is awaited, so nothing else interleaves.
    */
+  /** A watched actor stopped — the cell calls this instead of `onReceive` (#662). */
+  override onTerminated(message: Terminated): Promise<void> {
+    return this.handleTerminated(message);
+  }
+
   private async handleTerminated(t: Terminated): Promise<void> {
     if (this.pendingStop && t.actor.equals(this.pendingStop)) {
       this.log.debug(

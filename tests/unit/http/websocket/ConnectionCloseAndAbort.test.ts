@@ -389,21 +389,17 @@ class DeadLetterCollector extends Actor<DeadLetter> {
 }
 
 /** Death-watches every ref it is told, and records the name of each one that stops. */
-class StopWatcher extends Actor<ActorRef | Terminated> {
+class StopWatcher extends Actor<ActorRef> {
   constructor(private readonly stopped: string[]) {
     super();
   }
 
-  override onReceive(message: ActorRef | Terminated): void {
-    if (message instanceof Terminated) this.onTerminated(message);
-    else this.onWatch(message);
-  }
-
-  private onWatch(target: ActorRef): void {
+  override onReceive(target: ActorRef): void {
     this.context.watch(target);
   }
 
-  private onTerminated(message: Terminated): void {
+  /** A watch's `Terminated` arrives here, not in `onReceive` (#662). */
+  override onTerminated(message: Terminated): void {
     this.stopped.push(message.actor.path.name);
   }
 }

@@ -35,7 +35,12 @@ class Subject extends Actor<'die'> {
   override onReceive(_: 'die'): void { this.self.stop(); }
 }
 
-type WatcherInbox = 'go' | 'probe' | Terminated | string;
+/**
+ * The watcher's protocol.  `Terminated` is not in it since #662 — a watch's
+ * death goes to `onTerminated` — so the forgeries below are told through an
+ * `ActorRef<unknown>`, the way an application holding a widened ref would.
+ */
+type WatcherInbox = 'go' | 'probe' | string;
 
 /**
  * Watches one child and records everything its behavior is handed.
@@ -62,7 +67,12 @@ class Watcher extends Actor<WatcherInbox> {
       this.spawned.subject = subject;
       return;
     }
-    this.handled.push(message instanceof Terminated ? `terminated:${message.actor.path.name}` : message);
+    this.handled.push(message);
+  }
+
+  /** A plain watch's `Terminated` arrives here, not in `onReceive` (#662). */
+  override onTerminated(terminated: Terminated): void {
+    this.handled.push(`terminated:${terminated.actor.path.name}`);
   }
 }
 
@@ -89,7 +99,7 @@ describe('Terminated provenance', () => {
 
       // The forgery: a `Terminated` naming a subject the watcher really does
       // watch, for an actor that is very much alive.
-      watcher.tell(new Terminated(subject));
+      (watcher as ActorRef<unknown>).tell(new Terminated(subject));
       watcher.tell('probe');
       // `>= 1` rather than `=== 1` so the honoured-forgery case fails on the
       // assertion below — with the two lists side by side — instead of
@@ -144,7 +154,7 @@ describe('Terminated provenance', () => {
       const subject = spawned.subject as ActorRef<'die'>;
       const forger = sys.spawn(Bystander, 'forger');
 
-      watcher.tell(new Terminated(subject), forger);
+      (watcher as ActorRef<unknown>).tell(new Terminated(subject), forger);
       await awaitCondition(
         () => letters.some((letter) => letter.message instanceof Terminated),
         { timeoutMs: 4_000, label: 'the refused Terminated reached dead letters' },
@@ -181,7 +191,7 @@ describe('Terminated provenance', () => {
       // deleted by the same gate, so it is forgeable by exactly the same
       // message — and losing it silently downgrades the watcher to a
       // `Terminated` it may have no arm for.
-      watcher.tell(new Terminated(subject));
+      (watcher as ActorRef<unknown>).tell(new Terminated(subject));
       watcher.tell('probe');
       // `>= 1` rather than `=== 1` so the honoured-forgery case fails on the
       // assertion below — with the two lists side by side — instead of

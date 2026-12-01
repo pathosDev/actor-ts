@@ -924,10 +924,10 @@ describe('the per-child restart budget survives re-creation under the same name'
         override onReceive(): void { throw new FooError(); }
       }
       const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 2, withinTimeRangeMs: 1_000 });
-      class Parent extends Actor<ParentCommand | Terminated> {
+      class Parent extends Actor<ParentCommand> {
         override supervisorStrategy(): SupervisorStrategy { return strategy; }
-        override onReceive(message: ParentCommand | Terminated): void {
-          if (message instanceof Terminated) { stopped.push(starts); return; }
+        override onTerminated(_signal: Terminated): void { stopped.push(starts); }
+        override onReceive(message: ParentCommand): void {
           if (message.kind === 'spawn') this.context.watch(this.context.spawn(Kid, 'kid'));
           else this.context.child('kid').forEach((kid) => kid.tell('fail' as never));
         }
@@ -979,10 +979,10 @@ describe('the per-child restart budget survives re-creation under the same name'
         override onReceive(): void { throw new FooError(); }
       }
       const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 2 });
-      class Parent extends Actor<ParentCommand | Terminated> {
+      class Parent extends Actor<ParentCommand> {
         override supervisorStrategy(): SupervisorStrategy { return strategy; }
-        override onReceive(message: ParentCommand | Terminated): void {
-          if (message instanceof Terminated) { stopped.push(starts); return; }
+        override onTerminated(_signal: Terminated): void { stopped.push(starts); }
+        override onReceive(message: ParentCommand): void {
           if (message.kind === 'spawn') this.context.watch(this.context.spawn(Kid, 'kid'));
           else this.context.child('kid').forEach((kid) => kid.tell('fail' as never));
         }

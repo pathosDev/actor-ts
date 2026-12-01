@@ -68,7 +68,7 @@ import {
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import { Scheduler, type Cancellable } from '../../../../src/Scheduler.js';
 import { stoppingStrategy } from '../../../../src/Supervision.js';
-import { DeadLetter, Terminated } from '../../../../src/SystemMessages.js';
+import { DeadLetter } from '../../../../src/SystemMessages.js';
 import { ManualScheduler } from '../../../../src/testkit/ManualScheduler.js';
 import { mergeOptions } from '../../../../src/util/OptionsMerge.js';
 import { OptionsError } from '../../../../src/util/OptionsValidator.js';
@@ -332,7 +332,7 @@ class DeadLetterListener extends Actor<DeadLetter> {
  * to a passivation request it declines.  It watches the shard, which is how a
  * case sees one it asked to passivate go.
  */
-class RegionStandIn extends Actor<EntityStarted | EntityStopped | ShardStats | ShardPassivationDeclined | Terminated> {
+class RegionStandIn extends Actor<EntityStarted | EntityStopped | ShardStats | ShardPassivationDeclined> {
   constructor(private readonly shardConfig: ShardConfig) { super(); }
 
   override preStart(): void {
@@ -343,13 +343,9 @@ class RegionStandIn extends Actor<EntityStarted | EntityStopped | ShardStats | S
     this.context.watch(shardRef);
   }
 
-  override onReceive(report: EntityStarted | EntityStopped | ShardStats | ShardPassivationDeclined | Terminated): void {
+  override onReceive(report: EntityStarted | EntityStopped | ShardStats | ShardPassivationDeclined): void {
     if (report instanceof ShardPassivationDeclined) {
       declines++;
-      return;
-    }
-    if (report instanceof Terminated) {
-      shardTerminated = true;
       return;
     }
     if (report.kind === 'sharding.ShardStats') {
@@ -357,6 +353,11 @@ class RegionStandIn extends Actor<EntityStarted | EntityStopped | ShardStats | S
       return;
     }
     reports.push(report);
+  }
+
+  /** The watched shard stopped; since #662 that arrives here, not in `onReceive`. */
+  override onTerminated(): void {
+    shardTerminated = true;
   }
 }
 

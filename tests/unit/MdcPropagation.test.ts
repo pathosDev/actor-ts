@@ -20,7 +20,6 @@ import { ActorSystemOptions } from '../../src/ActorSystemOptions.js';
 import type { ActorRef } from '../../src/ActorRef.js';
 import { ThroughputDispatcher } from '../../src/Dispatcher.js';
 import { LogContext } from '../../src/LogContext.js';
-import { ReceiveTimeout } from '../../src/SystemMessages.js';
 // From the barrel, not the module: this is the shape an application has to be
 // able to name, and only `src/index.ts` says whether it can (#1062).
 import type { LogContextEntry } from '../../src/index.js';
@@ -417,8 +416,9 @@ class IdleReporter extends Actor<unknown> {
 
   override preStart(): void { this.context.setReceiveTimeout(25); }
 
-  override onReceive(message: unknown): void {
-    if (message !== ReceiveTimeout.instance) return;
+  override onReceive(_message: unknown): void {}
+
+  override onReceiveTimeout(): void {
     this.context.setReceiveTimeout(0);
     this.observed.push(['receive-timeout', { ...LogContext.get() }]);
     this.sink.tell('from-receive-timeout');

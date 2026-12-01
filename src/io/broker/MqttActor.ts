@@ -183,7 +183,7 @@ export abstract class MqttActor<T = unknown, TSelf = never>
    * signal also needs the mark only its constructor sets (`isMqttSignal`).
    *
    * A `Terminated` from a `context.watch` of your own no longer arrives here —
-   * `BrokerActor` intercepts it and offers `onTerminated` instead (#709).
+   * `BrokerActor` intercepts it and offers `onWatchedTerminated` instead (#709, #662).
    *
    * The default declines it: a warn naming the message's *class*, then
    * `this.unhandled(message)`, which dead-letters it with this actor as the
@@ -577,7 +577,7 @@ export abstract class MqttActor<T = unknown, TSelf = never>
    * The base class prunes what {@link subscribeRef} registered; this actor keeps
    * its own per-pattern target registry, so it still has to hear about a death.
    */
-  protected override onTerminated(signal: Terminated): void {
+  protected override onWatchedTerminated(signal: Terminated): void {
     this.removeTerminatedTarget(signal.actor);
   }
 

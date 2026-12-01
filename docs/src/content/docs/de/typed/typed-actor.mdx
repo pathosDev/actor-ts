@@ -149,9 +149,10 @@ tauschen.
 Der Handler ist an das Behavior gebunden, das ihn deklariert hat.  Geh
 zu einem `Behaviors.receive` ohne `onSignal` über, und die Registrierung
 ist weg: `post-stop` und `pre-restart` feuern nirgends, und der Tod
-eines beobachteten Actors erreicht den Receive-Handler wieder als
-gewöhnliche `Terminated`-Nachricht.  Deklariere `onSignal` in jedem
-Zustand neu, der es braucht — siehe
+eines beobachteten Actors lässt den Actor mit einem `DeathPactError`
+scheitern, dem Default für einen Tod, den niemand behandelt (#662).
+Als Nachricht erreicht er den Receive-Handler nie.  Deklariere
+`onSignal` in jedem Zustand neu, der es braucht — siehe
 [`receiveWithSignal`](/de/typed/behaviors/#receivewithsignal--handler--lifecycle-signale).
 
 ## Wo die Nähte sichtbar werden
@@ -177,7 +178,7 @@ untyped tauchen ein paar Details auf:
 - **Watching ist einseitig.**  Ein typed-Actor kann eine untyped-Ref
   `context.watch(ref)`en oder umgekehrt.  Das Terminated-Signal kommt
   auf der typed-Seite über das `terminated`-Signal; auf der
-  untyped-Seite über eine `Terminated`-Nachricht.
+  untyped-Seite über `onTerminated` (#662).
 
 ## Initial-Behavior-Fallstricke
 

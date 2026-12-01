@@ -1,6 +1,6 @@
 ---
 title: Death watch
-description: How an actor observes when another actor stops — `context.watch(ref)` triggers a `Terminated(ref)` system message in the watcher when `ref` terminates, and `context.watchWith(ref, message)` swaps that signal for a message of the watcher's own protocol. Symmetric to supervision but for sibling and cross-tree observation.
+description: How an actor observes when another actor stops — `context.watch(ref)` hands a `Terminated(ref)` to the watcher's `onTerminated` hook when `ref` terminates (by default a death pact), and `context.watchWith(ref, message)` swaps that signal for a message of the watcher's own protocol. Symmetric to supervision but for sibling and cross-tree observation.
 ---
 
 Supervision catches *failure* — what to do when a child actor's
@@ -15,22 +15,21 @@ event that any other actor can subscribe to.
 ## A minimal example
 
 ```ts
-import { match, P } from 'ts-pattern';
-import { Actor, ActorSystem, Terminated, type ActorRef } from 'actor-ts';
+import { match } from 'ts-pattern';
+import { Actor, ActorSystem, type ActorRef, type Terminated } from 'actor-ts';
 
 type WatchCommand = { kind: 'watch'; ref: ActorRef };
-type WatcherMessage = Terminated | WatchCommand;
+type WatcherMessage = WatchCommand;
 
 class Watcher extends Actor<WatcherMessage> {
   override onReceive(message: WatcherMessage): void {
     match(message)
-      .with(P.instanceOf(Terminated), (t) => this.onTerminated(t))
       .with({ kind: 'watch' }, (c) => this.onWatch(c))
       .exhaustive();
   }
 
-  private onTerminated(signal: Terminated): void {
-    this.log.info(`watched actor stopped: ${signal.actor.path}`);
+  override onTerminated(terminated: Terminated): void {
+    this.log.info(`watched actor stopped: ${terminated.actor.path}`);
   }
 
   private onWatch(command: WatchCommand): void {
@@ -54,15 +53,20 @@ Three things going on:
    observed.
 2. When the watched actor **terminates** (for any reason), the
    framework delivers a `Terminated` message to every watcher.
-3. The watcher's `onReceive` handles `Terminated` like any other
-   message.  Because it arrives via the mailbox, ordering with
-   user messages is well-defined: any `tell`s sent *before* the
+3. The watcher's **`onTerminated(terminated)`** hook handles it —
+   not `onReceive`, which only ever sees the actor's own message
+   type, so a `match(message).exhaustive()` over the protocol never
+   meets a signal it has no arm for (#662).  **The default
+   `onTerminated` throws `DeathPactError`**, so a watcher overrides it
+   (see [The death pact](#the-death-pact)).  Because the notification
+   arrives via the mailbox, ordering with user messages is
+   well-defined: any `tell`s sent *before* the
    watched actor stopped are processed in order, then the
    `Terminated` follows.  A death another node reports takes one hop
    through the watcher's system queue first, then joins the same
    line — behind everything already queued when it gets there.
 
-"Like any other message" covers ordering, and only ordering.  The
+Arriving through the mailbox covers ordering, and only ordering.  The
 order holds on every mailbox that keeps arrival order — the default,
 a `BoundedMailbox`, and a
 [`ControlAwareMailbox`](/fundamentals/mailboxes/#controlawaremailbox)
@@ -80,12 +84,13 @@ already stopped, or its mailbox refuses the message — it becomes a
 [dead letter](/operations/dead-letters/), so the loss is visible
 rather than silent.
 
-**A `Terminated` you park does not come back.**  The registration is
+**A `Terminated` you park does not come back.**  A `stash()` called
+from `onTerminated` parks the notification, but the registration is
 consumed by the death it describes, so it is already gone by the time
 [`unstashAll()`](/fundamentals/become-and-stash/) replays the
 notification — and the watcher has nothing left to recognise it by.
 The replay becomes a dead letter, on the same rule as above: visible,
-but not a second delivery.  Handle a `Terminated` where it arrives, or
+but not a second delivery.  Handle a `Terminated` in `onTerminated`, or
 register the watch with `watchWith` (below), which is the form that
 survives the round trip.
 
@@ -156,7 +161,8 @@ Two consequences worth knowing:
 `watchWith` substitutions are covered by the same rule.  The substituted
 message lives in the watcher's own cell and is released by the same
 gate, so a fabricated signal cannot quietly consume it and downgrade the
-next real death to a `Terminated` the watcher has no arm for.
+next real death to a plain `Terminated` — one that lands in
+`onTerminated`, whose default breaks the death pact.
 
 ## Custom termination messages — `watchWith`
 
@@ -164,9 +170,8 @@ next real death to a `Terminated` the watcher has no arm for.
 death matters, but a watcher that observes several *kinds* of actor
 — a pool of workers, a database connection, a cluster peer — gets one
 message type for all of them and has to work out from
-`Terminated.actor` which relationship just ended.  The signal also has
-to live in the watcher's message union, where it says nothing about
-what the actor is for.
+`Terminated.actor` which relationship just ended, all inside one
+`onTerminated` hook that says nothing about what the actor is for.
 
 `watchWith` moves that decision to registration time.  You say what a
 death *means* when you start watching, and the watcher receives a
@@ -219,18 +224,20 @@ class Pool extends Actor<PoolMessage> {
 }
 ```
 
-`Terminated` does not appear in `PoolMessage` at all.  The union stays
-a description of what this actor does, `match(...).exhaustive()` still
-covers it, and the two deaths that mean completely different things
-are handled in two different places.
+The deaths arrive in `onReceive` as members of `PoolMessage`.  The
+union stays a description of what this actor does,
+`match(...).exhaustive()` still covers it, the two deaths that mean
+completely different things are handled in two different places — and
+`Pool` needs no `onTerminated` override, because no plain `watch` ever
+reaches it.
 
 ### The rules
 
 | Call | Effect |
 | --- | --- |
-| `watchWith(ref, message)` | On `ref`'s termination, `message` is delivered to this actor instead of `Terminated(ref)`. |
+| `watchWith(ref, message)` | On `ref`'s termination, `message` is delivered to this actor's `onReceive` instead of `Terminated(ref)` to `onTerminated`. |
 | `watchWith(ref, other)` again | Replaces the message — last call wins. |
-| `watch(ref)` after a `watchWith(ref, …)` | Drops the custom message; the death delivers `Terminated(ref)` again. |
+| `watch(ref)` after a `watchWith(ref, …)` | Drops the custom message; the death delivers `Terminated(ref)` to `onTerminated` again. |
 | `unwatch(ref)` | Removes the registration, whichever of the two made it. |
 
 Everything else is unchanged: the message arrives through the mailbox
@@ -241,8 +248,10 @@ cleaned up for it.  Your domain message inherits the exemption the
 either, because it is still the announcement of a death that happens
 once.
 
-It is also an ordinary user message in the one place a `Terminated` is
-not: `stash()` parks it and `unstashAll()` hands it back, where a
+It is an ordinary user message in the places a `Terminated` is not.
+It reaches `onReceive` and whatever behavior `become` installed — the
+signals bypass the behavior stack and always go to their hooks — and
+`stash()` parks it and `unstashAll()` hands it back, where a
 parked `Terminated` becomes a dead letter instead.  Nothing about the
 death watch is left in it by then — what your handler was given is a
 message from your own protocol, and the stash treats it as one.  If a
@@ -294,11 +303,13 @@ does not quietly reroute the message you asked for.
 "When a signal handler is registered" is per behavior, not per actor.
 A signal handler belongs to the `receiveWithSignal` that declared it,
 so a state that is a plain `Behaviors.receive` has none — and a plain
-`watch`'s death arrives there as a `Terminated` **message**, exactly as
-it does for an actor that never registered a handler at all.  If a
-later state still wants the death as a signal, it declares its own
-`onSignal`; if it wants it as a message, `watchWith` says so
-explicitly and holds in every state.
+`watch`'s death in that state breaks the **death pact**, exactly as it
+does for an actor that never registered a handler at all: the typed
+actor fails with `DeathPactError` and its supervisor decides (#662).
+The death never arrives as a message of `T`.  If a later state still
+wants the death as a signal, it declares its own `onSignal`; if it
+wants it as a message, `watchWith` says so explicitly and holds in
+every state.
 
 ## `unwatch`
 
@@ -323,20 +334,21 @@ A worker that has no purpose without a particular dependency
 should stop itself when that dependency does:
 
 ```ts
-class Worker extends Actor<Message | Terminated> {
-  constructor(private readonly db: ActorRef) {
+class Worker extends Actor<Message> {
+  constructor(private readonly database: ActorRef) {
     super();
   }
   override preStart(): void {
-    this.context.watch(this.db);
+    this.context.watch(this.database);
   }
-  override onReceive(message: Message | Terminated): void {
-    if (message instanceof Terminated && message.actor === this.db) {
-      this.log.warn('DB stopped — winding down');
-      this.context.stopSelf();
-      return;
-    }
+  override onReceive(message: Message): void {
     // ... handle Message
+  }
+  override onTerminated(terminated: Terminated): void {
+    if (terminated.actor === this.database) {
+      this.log.warn('database stopped — winding down');
+      this.context.stopSelf();
+    }
   }
 }
 ```
@@ -351,7 +363,7 @@ A manager actor that spawns N children and wants to react when all
 of them have stopped:
 
 ```ts
-class Manager extends Actor<Command | Terminated> {
+class Manager extends Actor<Command> {
   private alive = new Set<string>();
 
   override preStart(): void {
@@ -362,15 +374,16 @@ class Manager extends Actor<Command | Terminated> {
     }
   }
 
-  override onReceive(message: Command | Terminated): void {
-    if (message instanceof Terminated) {
-      this.alive.delete(message.actor.path.name);
-      if (this.alive.size === 0) {
-        this.log.info('all workers stopped — manager exiting');
-        this.context.stopSelf();
-      }
-    }
+  override onReceive(message: Command): void {
     // ... handle Command
+  }
+
+  override onTerminated(terminated: Terminated): void {
+    this.alive.delete(terminated.actor.path.name);
+    if (this.alive.size === 0) {
+      this.log.info('all workers stopped — manager exiting');
+      this.context.stopSelf();
+    }
   }
 }
 ```
@@ -450,11 +463,10 @@ import { Aside } from '@astrojs/starlight/components';
 
 <Aside type="caution" title="`Terminated` for an actor you never watched">
   ```ts
-  override onReceive(message) {
-    if (message instanceof Terminated) { ... }   // ← will this ever fire?
-  }
+  override onTerminated(terminated: Terminated) { ... }   // ← will this ever fire?
   ```
-  If you never call `context.watch`, `Terminated` doesn't arrive.
+  If you never call `context.watch`, `Terminated` doesn't arrive —
+  and neither does the death pact the default `onTerminated` raises.
   Watching is opt-in, per-watcher.  An actor's own termination
   signal to its supervisor is separate — that flows via the
   internal "child stopped" path, not as a `Terminated` message.
@@ -470,38 +482,40 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## Ignoring a `Terminated`
 
-A handler that takes the notification and does nothing with it is a
-legitimate end state: the actor keeps running, nothing is logged,
-nothing fails.  The framework could not react even if it wanted to —
-`onReceive` returns `void`, so the cell that dispatched the death has
-no way to tell an ignored `Terminated` from a handled one.
+An `onTerminated` override that takes the notification and does nothing
+with it is a legitimate end state: the actor keeps running, nothing is
+logged, nothing fails.  An empty override is how a watcher says "noted,
+carry on".
 
-"Ignored" means *the handler ran and did nothing*, though.  A death the
-handler never reaches is a different story, and the APIs answer it
-differently:
+*Not* overriding it is a different statement, and the APIs answer it
+like this:
 
-| Watcher | A `Terminated` the handler does not act on |
+| Watcher | A `Terminated` from a plain `watch` |
 | --- | --- |
-| `Actor.onReceive` with no branch for it | Nothing happens; the actor keeps running. |
-| `match(message)` … `.exhaustive()` with no arm for it | ts-pattern throws.  That is an ordinary failure, so it goes through supervision — under the default strategy the watcher **restarts**. |
+| `Actor` that overrides `onTerminated` | The override runs; whatever it does — including nothing — is the answer. |
+| `Actor` that does not override `onTerminated` | The default throws `DeathPactError`.  That is an ordinary failure, so it goes through supervision — under the default strategy the watcher **restarts**. |
 | `Behaviors.receiveWithSignal` whose signal handler answers `Behaviors.unhandled` | Nothing happens. |
-| A typed behavior with no signal handler, whose receive answers `Behaviors.unhandled` | The `Terminated` goes to dead letters. |
+| A typed behavior with no signal handler | The death pact: the typed actor fails with `DeathPactError`. |
 
-The second row is the one that catches people out: `.exhaustive()` is
-the idiom this page uses everywhere, and it turns "this death does not
-concern me" into a restart loop unless an arm covers it.  Add the arm,
-or don't `watch` in the first place.
+`onReceive` is not in the table, because it never sees a `Terminated`
+(#662): a `match(message).exhaustive()` over the actor's protocol
+needs no arm for one, and a `become` behavior is bypassed in the same
+way.  A death that concerns nobody in particular still has to be
+acknowledged in `onTerminated` — or don't `watch` in the first place.
 
-### `DeathPactError` is yours to throw
+### The death pact
 
 Some watchers genuinely cannot carry on — a session whose connection
-died, a saga step whose worker vanished.  `DeathPactError` is exported
-for exactly that, and **the runtime never raises it**: there is no
-automatic death pact in actor-ts.  You throw it yourself, from your own
-handler, and it travels through supervision like any other failure:
+died, a saga step whose worker vanished.  For those, the default is
+already the right answer: an actor that `watch`es and does not override
+`onTerminated` fails with `DeathPactError` when the watched actor stops,
+and the error travels through supervision like any other failure.
+Before #662 the runtime never raised it and you had to throw it
+yourself (#453 deferred the automatic pact to #662); now it is what
+`Actor.onTerminated` does unless you say otherwise:
 
 ```ts
-import { match, P } from 'ts-pattern';
+import { match } from 'ts-pattern';
 import {
   Actor,
   ActorOptions,
@@ -509,12 +523,11 @@ import {
   decideBy,
   Directive,
   OneForOneStrategy,
-  Terminated,
   type ActorRef,
 } from 'actor-ts';
 
 type QueryCommand = { kind: 'query'; sql: string };
-type SessionMessage = QueryCommand | Terminated;
+type SessionMessage = QueryCommand;
 
 class Session extends Actor<SessionMessage> {
   constructor(private readonly connection: ActorRef) {
@@ -522,19 +535,15 @@ class Session extends Actor<SessionMessage> {
   }
 
   override preStart(): void {
+    // No connection, no session: no onTerminated override, so the
+    // connection's death breaks the pact and the parent decides.
     this.context.watch(this.connection);
   }
 
   override onReceive(message: SessionMessage): void {
     match(message)
-      .with(P.instanceOf(Terminated), (t) => this.onTerminated(t))
       .with({ kind: 'query' }, (c) => this.onQuery(c))
       .exhaustive();
-  }
-
-  /** No connection, no session — break the pact and let the parent decide. */
-  private onTerminated(signal: Terminated): void {
-    throw new DeathPactError(signal.actor.path.toString());
   }
 
   private onQuery(command: QueryCommand): void {
@@ -557,11 +566,27 @@ const session = system.spawn(() => new Session(connection), 'session-42', sessio
 so a watcher that depends on several actors can tell from the error
 alone which dependency it lost.
 
-Leaving the throw to you is the point rather than a gap.  A death pact
-is a policy about *this* watcher — two actors watching the same worker
-may well want different answers — and the framework cannot pick one for
-them: `onReceive` gives it no signal to distinguish a handler that
-ignored the death from one that dealt with it quietly.
+`DeathPactError` is still yours to throw, too.  A watcher that can
+outlive some of the actors it watches but not others overrides
+`onTerminated`, handles the deaths it can absorb, and throws the error
+by hand for the rest:
+
+```ts
+override onTerminated(terminated: Terminated): void {
+  if (terminated.actor === this.connection) {
+    throw new DeathPactError(terminated.actor.path.toString());
+  }
+  this.log.info(`helper ${terminated.actor.path} stopped — carrying on`);
+}
+```
+
+A death pact is a policy about *this* watcher — two actors watching the
+same worker may well want different answers.  Making the pact the
+default puts the decision where it cannot be skipped by accident: a
+watcher that forgot about a death fails loudly instead of running on
+against a dependency that is gone, and one that meant to carry on says
+so with an override.
+
 
 ## Watch + supervision — when to use which
 

@@ -3,7 +3,6 @@ import { Actor } from '../../src/Actor.js';
 import { ActorSystem } from '../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../src/Logger.js';
-import { ReceiveTimeout } from '../../src/SystemMessages.js';
 import { awaitCondition, sleep } from '../util/AwaitCondition.js';
 
 const newSystem = (name = 'rt-unit'): ActorSystem => {
@@ -18,9 +17,8 @@ describe('ReceiveTimeout', () => {
     let fired = 0;
     class A extends Actor<unknown> {
       override preStart(): void { this.context.setReceiveTimeout(40); }
-      override onReceive(m: unknown): void {
-        if (m === ReceiveTimeout.instance) { fired++; this.self.stop(); }
-      }
+      override onReceive(_m: unknown): void {}
+      override onReceiveTimeout(): void { fired++; this.self.stop(); }
     }
     const sys = newSystem();
     sys.spawn(A, 'a');
@@ -39,9 +37,8 @@ describe('ReceiveTimeout', () => {
     let fired = 0;
     class A extends Actor<unknown> {
       override preStart(): void { this.context.setReceiveTimeout(50); }
-      override onReceive(m: unknown): void {
-        if (m === ReceiveTimeout.instance) fired++;
-      }
+      override onReceive(_m: unknown): void {}
+      override onReceiveTimeout(): void { fired++; }
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
@@ -71,9 +68,8 @@ describe('ReceiveTimeout', () => {
         this.context.setReceiveTimeout(30);
         this.context.cancelReceiveTimeout();
       }
-      override onReceive(m: unknown): void {
-        if (m === ReceiveTimeout.instance) fired++;
-      }
+      override onReceive(_m: unknown): void {}
+      override onReceiveTimeout(): void { fired++; }
     }
     const sys = newSystem();
     sys.spawn(A, 'a');

@@ -103,7 +103,7 @@ abstract class BrokerActor<S, Command, P, Subscription = never> extends Actor<Co
   protected abstract onCommand(command: Command): void | Promise<void>;
 
   // Optional — only for refs the subclass watches itself:
-  protected onTerminated(signal: Terminated): void | Promise<void> {}
+  protected onWatchedTerminated(signal: Terminated): void | Promise<void> {}
 
   // Optional — the spellings this broker's own leaves had before a rename:
   protected retiredLeaves(): RetiredLeaves { return {}; }
@@ -121,7 +121,7 @@ Vier Kategorien:
   `dispatchOutgoing`) — die protokollspezifische Arbeit.
 - **Nachrichtenverarbeitung** (`onCommand`) — ein Command aus der Mailbox.
   Hier lebt die `match(...).exhaustive()`-Dispatch-Tabelle einer Subklasse.
-- **Death-Watch** (`onTerminated`) — optional; siehe *Subscriber-Tracking*.
+- **Death-Watch** (`onWatchedTerminated`) — optional; siehe *Subscriber-Tracking*.
 
 `readOptionsFromConfig` bekommt die **System**-Config, nicht den Block des
 Brokers, und liest seine Blätter unter ihrem vollen, gepunkteten Pfad unterhalb
@@ -259,7 +259,7 @@ import { Aside } from '@astrojs/starlight/components';
 </Aside>
 
 <Aside type="note" title="Eigene Refs beobachten">
-  Überschreibe `onTerminated(signal)`, wenn dein Aktor `context.watch` für
+  Überschreibe `onWatchedTerminated(signal)`, wenn dein Aktor `context.watch` für
   etwas anderes als einen Subscriber aufruft — ein Zustellziel, den
   Absender einer Anfrage.  Der Hook läuft **nach** dem Entfernen durch die
   Basisklasse, die Subscriber-Registry hat die tote Ref also bereits

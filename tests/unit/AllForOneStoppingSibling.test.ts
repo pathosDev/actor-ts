@@ -67,7 +67,7 @@ class Failing extends Actor<string> {
   override onReceive(): void { throw new Error('boom'); }
 }
 
-type ParentCommand = 'stop-sibling' | 'fail' | Terminated;
+type ParentCommand = 'stop-sibling' | 'fail';
 
 function parentOf(sibling: new () => Actor<string>): new () => Actor<ParentCommand> {
   return class Parent extends Actor<ParentCommand> {
@@ -84,8 +84,11 @@ function parentOf(sibling: new () => Actor<string>): new () => Actor<ParentComma
       this.context.watch(this.stopping);
     }
 
+    override onTerminated(_terminated: Terminated): void {
+      events.push('sibling:terminated');
+    }
+
     override onReceive(message: ParentCommand): void {
-      if (message instanceof Terminated) { events.push('sibling:terminated'); return; }
       if (message === 'stop-sibling') { this.context.stop(this.stopping!); return; }
       this.failing!.tell('go');
     }

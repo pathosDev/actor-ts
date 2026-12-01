@@ -15,7 +15,7 @@ import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import { TestKit } from '../../../src/testkit/TestKit.js';
 import { TestKitOptions } from '../../../src/testkit/TestKitOptions.js';
 import { MetricsExtensionId } from '../../../src/metrics/MetricsExtension.js';
-import { Directive, OneForOneStrategy } from '../../../src/Supervision.js';
+import { DeathPactError, Directive, OneForOneStrategy } from '../../../src/Supervision.js';
 import { ActorStopped, DeadLetter, Terminated } from '../../../src/SystemMessages.js';
 import type { ActorRef } from '../../../src/ActorRef.js';
 import { awaitCondition, sleep } from '../../util/AwaitCondition.js';
@@ -1429,6 +1429,23 @@ describe('system.spawnTyped + ctx.spawnTyped', () => {
   });
 });
 
+/**
+ * Spawns `behavior` as the only child of an untyped supervisor whose strategy
+ * records each failure and stops the child — how a test sees the death pact
+ * (#662) a typed behavior without `onSignal` falls into when a watched actor
+ * stops, without a restart re-running its `setup`.
+ */
+function spawnUnderRecordingSupervisor<T>(system: ActorSystem, behavior: Behavior<T>, failures: Error[]): void {
+  class RecordingSupervisor extends Actor<never> {
+    override supervisorStrategy(): OneForOneStrategy {
+      return new OneForOneStrategy((error) => { failures.push(error); return Directive.Stop; });
+    }
+    override preStart(): void { this.context.spawn(typedActor(behavior), 'parent'); }
+    override onReceive(): void { /* nothing is sent to it */ }
+  }
+  system.spawn(RecordingSupervisor, 'supervisor');
+}
+
 describe('Behaviors.receiveWithSignal — terminated signal (#448)', () => {
   test('a watched actor stopping arrives at onSignal, not at the receive handler', async () => {
     // The `terminated` signal kind was declared and documented from the start
@@ -1560,35 +1577,40 @@ describe('Behaviors.receiveWithSignal — terminated signal (#448)', () => {
     await sys.terminate();
   });
 
-  test('without an onSignal handler the message still flows to the receive handler', async () => {
-    // Keeps the change additive: code written before the signal worked, which
-    // watched an actor and inspected the Terminated in its receive handler,
-    // behaves exactly as it did.
+  test('without an onSignal handler the death is a death pact, not a message', async () => {
+    // Changed by #662: this used to assert the opposite — that the Terminated
+    // flowed to the receive handler as a message ('terminated-as-message:kid').
+    // A `Terminated` no longer reaches a behavior as a message at all; without
+    // an `onSignal` the actor fails with `DeathPactError` and its supervisor
+    // decides, while the receive handler sees nothing.
     const sys = newSys('typed-terminated-nosignal');
     const seen: string[] = [];
+    const failures: Error[] = [];
     let child: ActorRef<string> | null = null;
 
     const parent: Behavior<unknown> = Behaviors.setup<unknown>((context) => {
       child = context.spawn(Behaviors.receiveMessage<string>(() => Behaviors.same), 'kid');
       context.watch(child);
       return Behaviors.receiveMessage<unknown>((message) => {
-        seen.push(message instanceof Terminated ? `terminated-as-message:${message.actor.path.name}` : 'other');
+        seen.push(String(message));
         return Behaviors.same;
       });
     });
 
-    sys.spawn(typedActor(parent), 'parent');
+    spawnUnderRecordingSupervisor(sys, parent, failures);
     await awaitCondition(() => child !== null, {
       timeoutMs: 4_000,
       label: 'the parent behavior spawned its child',
     });
     child!.stop();
-    await awaitCondition(() => seen.length === 1, {
+    await awaitCondition(() => failures.length === 1, {
       timeoutMs: 4_000,
-      label: 'the Terminated arrived at the receive handler',
+      label: 'the death pact reached the supervisor',
     });
 
-    expect(seen).toEqual(['terminated-as-message:kid']);
+    expect(failures[0]).toBeInstanceOf(DeathPactError);
+    expect((failures[0] as DeathPactError).actorPath).toBe(child!.path.toString());
+    expect(seen).toEqual([]);
     await sys.terminate();
   });
 });
@@ -1609,13 +1631,16 @@ describe('Behaviors.receiveWithSignal — the handler follows the behavior that 
   test('transitioning to a receive without onSignal unregisters the handler', async () => {
     const sys = newSys('typed-signal-scope');
     const seen: string[] = [];
+    const failures: Error[] = [];
     let child: ActorRef<string> | null = null;
+    let self: ActorRef<unknown> | null = null;
 
     const parent: Behavior<unknown> = Behaviors.setup<unknown>((context) => {
+      self = context.self;
       child = context.spawn(Behaviors.receiveMessage<string>(() => Behaviors.same), 'kid');
       context.watch(child);
-      const signalFree = Behaviors.receiveMessage<unknown>((message) => {
-        seen.push(message instanceof Terminated ? `terminated-as-message:${message.actor.path.name}` : 'plain');
+      const signalFree = Behaviors.receiveMessage<unknown>(() => {
+        seen.push('plain');
         return Behaviors.same;
       });
       return Behaviors.receiveWithSignal<unknown>(
@@ -1624,14 +1649,13 @@ describe('Behaviors.receiveWithSignal — the handler follows the behavior that 
       );
     });
 
-    const ref = sys.spawn(typedActor(parent), 'parent');
+    spawnUnderRecordingSupervisor(sys, parent, failures);
     await awaitCondition(() => child !== null, {
       timeoutMs: 4_000,
       label: 'the parent behavior spawned its child',
     });
-
-    ref.tell('drop-signals');
-    ref.tell('probe');
+    self!.tell('drop-signals');
+    self!.tell('probe');
     // The probe is what makes the rest deterministic: the death must not race
     // the transition, and `'plain'` is only ever recorded by the behavior the
     // transition adopted.
@@ -1641,16 +1665,21 @@ describe('Behaviors.receiveWithSignal — the handler follows the behavior that 
     });
 
     child!.stop();
-    await awaitCondition(() => seen.length === 2, {
+    // Changed by #662: the death used to arrive at the signal-free behavior as
+    // a message ('terminated-as-message:kid').  It no longer reaches a behavior
+    // as a message, so with the handler unregistered it is the death pact —
+    // which is what proves the stale handler did not take it.
+    await awaitCondition(() => failures.length === 1, {
       timeoutMs: 4_000,
       label: 'the death of the watched child arrived somewhere',
     });
+    expect(failures[0]).toBeInstanceOf(DeathPactError);
 
     // `terminate()` stops the parent and awaits it, so a `post-stop` the stale
     // handler would have fired has already had its chance by the next line —
     // which makes the absence below an assertion rather than a hope.
     await sys.terminate();
-    expect(seen).toEqual(['plain', 'terminated-as-message:kid']);
+    expect(seen).toEqual(['plain']);
   });
 
   test('re-declaring onSignal in the next state keeps the signals coming', async () => {

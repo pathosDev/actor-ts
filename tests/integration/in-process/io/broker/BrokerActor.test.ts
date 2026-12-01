@@ -276,7 +276,7 @@ class FakeBroker extends BrokerActor<FakeOptions, FakeCommand, string, string> {
     /* a no-op — the tests drive this actor directly */
   }
 
-  protected override onTerminated(_signal: Terminated): void {
+  protected override onWatchedTerminated(_signal: Terminated): void {
     this.terminatedSignals++;
   }
 }
@@ -2006,7 +2006,7 @@ class RecipeBroker extends BrokerActor<FakeOptions, RecipeCommand, string, strin
       .exhaustive();
   }
 
-  protected override onTerminated(_signal: Terminated): void {
+  protected override onWatchedTerminated(_signal: Terminated): void {
     RecipeBroker.prunes++;
   }
 
@@ -2058,7 +2058,7 @@ describe('BrokerActor — the documented subclass recipe (#709)', () => {
 
     doomedRef.stop();
     await awaitCondition(() => RecipeBroker.prunes === 1, {
-      label: 'the sealed dispatch routed Terminated into onTerminated',
+      label: 'the base onTerminated routed Terminated into onWatchedTerminated',
     });
 
     expect(broker.publicSubscriberCount('a')).toBe(1);

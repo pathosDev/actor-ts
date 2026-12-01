@@ -35,7 +35,7 @@
  * reaches the exempt door after one hop on the system queue (#1431).
  */
 import { describe, expect, test } from 'bun:test';
-import { match, P } from 'ts-pattern';
+import { match } from 'ts-pattern';
 import { Actor } from '../../src/Actor.js';
 import type { ActorRef } from '../../src/ActorRef.js';
 import { ActorOptions } from '../../src/ActorOptions.js';
@@ -69,7 +69,7 @@ type NoopMessage = { readonly kind: 'noop' };
 type WatchMessage = { readonly kind: 'watch'; readonly target: ActorRef<TargetMessage> };
 type BlockMessage = { readonly kind: 'block' };
 type FillerMessage = { readonly kind: 'filler'; readonly index: number };
-type WatcherMessage = WatchMessage | BlockMessage | FillerMessage | Terminated;
+type WatcherMessage = WatchMessage | BlockMessage | FillerMessage;
 
 /** A promise the test opens by hand — how a watcher is parked mid-handler. */
 type Gate = { readonly opened: Promise<void>; readonly open: () => void };
@@ -169,14 +169,13 @@ class TargetParent extends Actor<NoopMessage> {
 class BlockingWatcher extends Actor<WatcherMessage> {
   override async onReceive(m: WatcherMessage): Promise<void> {
     await match(m)
-      .with(P.instanceOf(Terminated), (signal) => this.onTerminated(signal))
       .with({ kind: 'watch' }, (message) => this.onWatch(message))
       .with({ kind: 'block' }, () => this.onBlock())
       .with({ kind: 'filler' }, (message) => this.onFiller(message))
       .exhaustive();
   }
 
-  private onTerminated(signal: Terminated): void {
+  override onTerminated(signal: Terminated): void {
     probe.seen.push(`terminated:${signal.actor.path.name}`);
   }
 
@@ -209,14 +208,13 @@ class BlockingWatcher extends Actor<WatcherMessage> {
 class StashingWatcher extends Actor<WatcherMessage> {
   override async onReceive(m: WatcherMessage): Promise<void> {
     await match(m)
-      .with(P.instanceOf(Terminated), (signal) => this.onTerminated(signal))
       .with({ kind: 'watch' }, (message) => this.onWatch(message))
       .with({ kind: 'block' }, () => this.onBlock())
       .with({ kind: 'filler' }, (message) => this.onFiller(message))
       .exhaustive();
   }
 
-  private onTerminated(signal: Terminated): void {
+  override onTerminated(signal: Terminated): void {
     // Reached once, and the replay is why that is now a fact rather than a
     // precaution: since #1098 a stashed plain-`watch` notification is
     // dead-lettered when it comes back round instead of being consumed in
@@ -256,15 +254,23 @@ class StashingWatcher extends Actor<WatcherMessage> {
  * even once throws on the test's own stack, so the watch cannot be installed
  * through a message.
  */
-class PreStartWatcher extends Actor<Terminated> {
+class PreStartWatcher extends Actor<NoopMessage> {
   override preStart(): void {
     const child = parentProbe.child;
     if (child !== null) this.context.watch(child);
     probe.watched.value = true;
   }
 
-  override onReceive(m: Terminated): void {
-    probe.seen.push(`terminated:${m.actor.path.name}`);
+  override onReceive(m: NoopMessage): void {
+    match(m)
+      .with({ kind: 'noop' }, () => this.onNoop())
+      .exhaustive();
+  }
+
+  private onNoop(): void {}
+
+  override onTerminated(signal: Terminated): void {
+    probe.seen.push(`terminated:${signal.actor.path.name}`);
   }
 }
 
@@ -447,14 +453,13 @@ describe('a bounded watcher still learns about a death — #729', () => {
 
       override onReceive(m: WatcherMessage): void {
         match(m)
-          .with(P.instanceOf(Terminated), (signal) => this.onTerminated(signal))
           .with({ kind: 'watch' }, (message) => this.onWatch(message))
           .with({ kind: 'block' }, () => this.onBlock())
           .with({ kind: 'filler' }, (message) => this.onFiller(message))
           .exhaustive();
       }
 
-      private onTerminated(signal: Terminated): void {
+      override onTerminated(signal: Terminated): void {
         probe.seen.push(`terminated:${signal.actor.path.name}`);
       }
 
@@ -594,8 +599,8 @@ describe("a watcher's full mailbox cannot abort the dying actor — #729", () =>
       label: 'the parent spawned its child',
     });
 
-    const refusingMailbox = (): RefusingMailbox<Terminated> => new RefusingMailbox<Terminated>();
-    const watcherOptions = ActorOptions.create<Terminated>().withMailbox(refusingMailbox);
+    const refusingMailbox = (): RefusingMailbox<NoopMessage> => new RefusingMailbox<NoopMessage>();
+    const watcherOptions = ActorOptions.create<NoopMessage>().withMailbox(refusingMailbox);
     sys.spawn(PreStartWatcher, 'watcher', watcherOptions);
     await awaitCondition(() => probe.watched.value, {
       timeoutMs: 4_000,

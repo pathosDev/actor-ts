@@ -23,10 +23,10 @@ sind identisch benannt.  Dieser Guide führt durch die
 | `become(receive)` | `context.become(handler)` |
 | `stash() / unstashAll()` | `context.stash() / context.unstashAll()` |
 | `context.watch(ref)` | `context.watch(ref)` |
-| `Terminated(ref)` | `Terminated`-Systemnachricht |
+| `Terminated(ref)` | Hook `onTerminated(terminated)` — unbehandelt ein `DeathPactError`, wie in Akka |
 | `PoisonPill` | `PoisonPill.instance` |
 | `Kill` | `Kill.instance` |
-| `setReceiveTimeout(d)` | `context.setReceiveTimeout(ms)` |
+| `setReceiveTimeout(d)` | `context.setReceiveTimeout(ms)`, zugestellt an `onReceiveTimeout()` |
 | `EventStream` | `system.eventStream` (node-lokal, wie auf der JVM) |
 | — | `cluster.eventStream` (dieselben Channels, clusterweit) |
 | `Cluster.get(system).join(...)` | `Cluster.join(system, settings)` |
