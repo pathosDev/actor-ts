@@ -196,6 +196,18 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **After a partition heals, a node clears its own `unreachable` marks at once**
+  (#1898). A heartbeat cleared a mark immediately only if this node's detector
+  held the member unreachable at that moment; a mark whose record had first
+  arrived through a neighbour's gossip was otherwise held as another node's
+  word for `stable-after` (#1828). After a heal the detector has just heard
+  the member again, so every node on the far side held its own mark for the
+  full window, and for 20 s the cluster disagreed about who was up — a node
+  that still saw its peers unreachable hosted a second singleton (the
+  `05-singleton-failover` integration flake). The mark now counts as this
+  node's own from the moment its detector also holds the member unreachable.
+  A mark only a peer made, the one-way partition #1828 is about, still waits
+  out the window.
 - **`terminate()` closes the HTTP servers the system bound** (#1897). The
   unbind was registered only as a coordinated-shutdown task, and a plain
   `terminate()` runs no pipeline unless `run-by-actor-system-terminate` is

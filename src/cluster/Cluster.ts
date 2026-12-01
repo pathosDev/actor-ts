@@ -3133,8 +3133,10 @@ export class Cluster {
    *
    * The wire carries no observer per record, so a mark counts as another
    * node's when it arrived through the merge ({@link unreachableOnPeerWordSince})
-   * — and as this node's own again once its own detector holds the member
-   * unreachable too ({@link reachability}).
+   * — and as this node's own from the moment its own detector holds the member
+   * unreachable too: {@link trackReachability} drops the peer-word entry then,
+   * so the heartbeat that follows the recovery clears it at once (the
+   * `=== false` read below only covers a heartbeat arriving mid-silence).
    */
   private clearsUnreachableMark(member: Member): boolean {
     const key = member.address.toString();
@@ -4406,6 +4408,17 @@ export class Cluster {
     const previous = this.reachability.get(key);
     if (previous === reachable) return;
     this.reachability.set(key, reachable);
+    // This node's own detector now holds the member unreachable, so any mark
+    // on it is this node's observation too, from here until it is cleared —
+    // not a peer's word to be waited out (#1828).  Kept rather than read off
+    // the detector at the heartbeat: by the time the heartbeat that should
+    // clear the mark arrives, the detector has heard the member again, and a
+    // node whose mark first arrived through gossip held its own verdict as a
+    // stranger's for a whole stable-after.  After a partition healed, every
+    // node on the far side did that at once, nobody cleared the mark, and the
+    // cluster disagreed about who was up for that long — a node that saw its
+    // peers unreachable hosted a singleton beside the agreed one.
+    if (!reachable) this.unreachableOnPeerWordSince.delete(key);
     if (previous === undefined && reachable) return;
     // At info, and here rather than at the status write: this is the edge of
     // this node's own verdict, so it is logged once per change however many
