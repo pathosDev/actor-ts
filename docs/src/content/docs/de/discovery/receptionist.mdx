@@ -81,7 +81,10 @@ liefert den Service."  Der Receptionist:
 2. Gossipt sie: alle `gossipIntervalMs` (Default 1 s) schickt der
    Receptionist all seine lokalen Registrierungen an einen
    zufälligen `up`-Peer.  `Register` selbst sendet nichts an
-   andere Nodes.
+   andere Nodes.  Registrierungen, die bei `max-frame-bytes` des
+   Transports nicht in einen Frame passen, gehen als mehrere Frames
+   an diesen Peer, der sie erst anwendet, wenn alle angekommen sind
+   (#1305).
 
 Übergib ein optionales `replyTo` als drittes Argument
 (`new Register(key, actorRef, replyTo)`), um eine

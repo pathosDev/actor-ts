@@ -245,6 +245,13 @@ travels as an absence from the next frame.  There are no tombstones,
 and a node that leaves loses its claims on every peer when the cluster
 announces `MemberRemoved`.
 
+A topic list too large for one frame at the transport's
+`max-frame-bytes` goes out as a **round** of several frames to the
+same peer, and the receiver replaces the sender's contribution only
+once the round is complete, so a partial list never reads as a run of
+unsubscribes (#1261).  A topic name longer than a whole frame cannot
+be gossiped at all; it is left out and logged once.
+
 The periodic push runs on the mediator's **own timer** and goes to
 **one random `up` peer per tick**.  Its interval is
 `actor-ts.cluster.pub-sub.gossip-interval`, 1 second by default, and

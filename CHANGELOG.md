@@ -196,6 +196,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A Receptionist registry or pub-sub topic list larger than one frame
+  reaches the peers** (#1305, #1261). Both gossip their whole local registry,
+  and the receiver replaces the sender's contribution with it. One too large
+  for the transport's `max-frame-bytes` went out as one frame anyway: the
+  transport drops such a frame at the sender, and before that fix the peer
+  dropped the whole connection, so either way no peer learned the registry.
+  It now goes out as a round of frames to one peer, applied only once
+  complete, so a partial list never reads as a run of deregistrations. A
+  registry that fits is sent exactly as before. A single key or topic name
+  larger than a whole frame is left out and logged once. *Rolling upgrade:*
+  a node on an older version applies each frame of a round on its own, so
+  while versions are mixed it sees an oversized registry flicker rather than
+  not at all.
 - **After a partition heals, a node clears its own `unreachable` marks at once**
   (#1898). A heartbeat cleared a mark immediately only if this node's detector
   held the member unreachable at that moment; a mark whose record had first

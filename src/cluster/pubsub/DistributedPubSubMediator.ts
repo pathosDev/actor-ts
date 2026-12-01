@@ -16,6 +16,13 @@ import {
 } from './DistributedPubSubOptions.js';
 import type { DistributedPubSubOptions, DistributedPubSubOptionsType } from './DistributedPubSubOptions.js';
 import { MemberRemoved, MemberUp } from '../ClusterEvents.js';
+import { MAX_GOSSIP_ROUND_PARTS } from '../Constants.js';
+import {
+  GossipRoundAssembler,
+  gossipWireBytes,
+  splitGossipEntries,
+  WIDEST_GOSSIP_ROUND_FIELDS,
+} from '../GossipRounds.js';
 import { NodeAddress } from '../NodeAddress.js';
 import type { WireMessage } from '../Protocol.js';
 import { RemoteActorRef } from '../RemoteActorRef.js';
@@ -161,6 +168,12 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
   private unsubscribeWire: (() => void) | null = null;
   private unsubscribeCluster: (() => void) | null = null;
   private version = 0;
+  /** Numbers the rounds a topic list too large for one frame is sent in (#1261). */
+  private gossipRound = 0;
+  /** Parts of each peer's multi-frame round, held until it is complete. */
+  private readonly gossipRounds = new GossipRoundAssembler<string>();
+  /** What the last round could not send, so the warning is not repeated per send. */
+  private lastGossipShortfall = '';
   /**
    * Peers whose first gossip frame this mediator has answered.
    *
@@ -568,10 +581,10 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     const peers = this.options.cluster.upMembers()
       .filter(m => !m.address.equals(this.options.cluster.selfAddress));
     if (peers.length === 0) return;
-    const gossip = this.buildGossip();
+    const frames = this.buildGossipFrames();
     // Push to one random peer — epidemic dissemination.
     const target = peers[Math.floor(Math.random() * peers.length)]!;
-    this.sendWire(target.address, gossip);
+    this.sendGossip(target.address, frames);
   }
 
   /**
@@ -589,13 +602,69 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     const peers = this.options.cluster.upMembers()
       .filter(m => !m.address.equals(this.options.cluster.selfAddress));
     if (peers.length === 0) return;
-    const gossip = this.buildGossip();
+    const frames = this.buildGossipFrames();
     for (const peer of peers) {
-      this.sendWire(peer.address, gossip);
+      this.sendGossip(peer.address, frames);
     }
   }
 
-  private buildGossip(): PubSubGossipMessage {
+  /** Every frame of one round to one peer, in order — the receiver needs them all. */
+  private sendGossip(to: NodeAddress, frames: ReadonlyArray<PubSubGossipMessage>): void {
+    for (const frame of frames) this.sendWire(to, frame);
+  }
+
+  /**
+   * The local topic list, as one frame or as the frames of one round.
+   *
+   * The receiver replaces this node's claims with what arrives, so a list too
+   * large for the transport's frame cap cannot be sent as a slice: it goes
+   * out as a round, applied once complete (#1261).  It used to go out as one
+   * frame regardless, which the transport now drops at the sender and the
+   * peer used to answer by dropping the whole connection.
+   */
+  private buildGossipFrames(): PubSubGossipMessage[] {
+    const whole = this.buildGossip();
+    const budget = this.options.cluster.transport.maxFrameBytes ?? Number.POSITIVE_INFINITY;
+    if (!Number.isFinite(budget) || gossipWireBytes(whole) <= budget) {
+      this.reportGossipShortfall(0, 0, false);
+      return [whole];
+    }
+    const envelopeBytes = gossipWireBytes({ ...this.gossipFrameOf([]), ...WIDEST_GOSSIP_ROUND_FIELDS });
+    // `"topic",` — the comma is counted for every entry, one more than the
+    // encoder writes, so the sum errs high.
+    const split = splitGossipEntries(whole.entries, envelopeBytes, budget, (topic) => gossipWireBytes(topic) + 1);
+    this.reportGossipShortfall(split.oversize, split.largestOversizeBytes, split.tooManyParts);
+    if (split.tooManyParts) return [];
+    const round = this.gossipRound++;
+    const parts = split.frames.length;
+    return split.frames.map((part, index) => ({ ...this.gossipFrameOf(part), round, part: index, parts }));
+  }
+
+  /**
+   * Say what a round could not carry — once per change, not once per send.
+   * Both cases leave a peer's view of this node incomplete, and neither
+   * resolves itself: a topic name longer than a frame, or a topic list
+   * needing more frames than a round may have.
+   */
+  private reportGossipShortfall(oversize: number, largestBytes: number, tooManyParts: boolean): void {
+    const shortfall = oversize > 0 || tooManyParts ? `${oversize}/${largestBytes}/${tooManyParts}` : '';
+    if (shortfall === this.lastGossipShortfall) return;
+    this.lastGossipShortfall = shortfall;
+    if (tooManyParts) {
+      this.log.warn(
+        `[pubsub] the local topic list needs more than ${MAX_GOSSIP_ROUND_PARTS} gossip frames `
+        + "at the transport's max-frame-bytes, so it is not gossiped and peers do not see it",
+      );
+    }
+    if (oversize > 0) {
+      this.log.warn(
+        `[pubsub] ${oversize} topic name(s) are left out of gossip — the longest is ${largestBytes} bytes, `
+        + "more than one frame can carry at the transport's max-frame-bytes",
+      );
+    }
+  }
+
+  private localTopics(): string[] {
     // Only topic names — the receiver doesn't use the per-topic
     // subscriber lists (it only tracks "node N has at least one
     // subscriber for topic T"), so omitting them keeps the wire
@@ -608,6 +677,15 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
       if (!this.subscriptions.hasLeft(topic)) continue;
       entries.push(topic);
     }
+    return entries;
+  }
+
+  /** The whole local topic list in one frame — what is sent whenever it fits. */
+  private buildGossip(): PubSubGossipMessage {
+    return this.gossipFrameOf(this.localTopics());
+  }
+
+  private gossipFrameOf(entries: ReadonlyArray<string>): PubSubGossipMessage {
     return {
       kind: 'pubsub-gossip',
       from: this.options.cluster.selfAddress.toJSON(),
@@ -641,6 +719,18 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
    */
   private handleGossip(message: PubSubGossipMessage, from: NodeAddress): void {
     const senderAddr = from.toString();
+    const frameEntries = Array.isArray(message.entries) ? message.entries : [];
+    const outcome = this.gossipRounds.offer(senderAddr, message, frameEntries);
+    if (outcome.kind === 'invalid') {
+      this.log.warn(`[pubsub] dropped a gossip frame from ${senderAddr} — ${outcome.reason}`);
+      return;
+    }
+    if (outcome.kind === 'complete') this.applyGossip(senderAddr, outcome.entries);
+    this.answerFirstFrame(senderAddr, from);
+  }
+
+  /** Replace `senderAddr`'s topic claims with one complete topic list. */
+  private applyGossip(senderAddr: string, entries: ReadonlyArray<string>): void {
     // First, clear any remote-node claims this sender used to have — we
     // always replace its contribution wholesale to stay in sync.
     for (const [topic, state] of this.topics) {
@@ -649,7 +739,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     }
     const quota = new SenderClaimQuota(this.maxTopicsClaimedPerSender);
     let refusedByCaps = 0;
-    for (const topic of message.entries) {
+    for (const topic of entries) {
       const existing = this.topics.get(topic);
       // A name repeated in one frame is one claim, already held.
       if (existing?.remoteNodes.has(senderAddr) === true) continue;
@@ -666,6 +756,15 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
         + `topics only peers claim) / maxRemoteNodesPerTopic (${this.maxRemoteNodesPerTopic}) is full`,
       );
     }
+  }
+
+  /**
+   * Hand this node's topics back to a peer the first time it gossips.
+   * Answered on any of its frames, a round's first part included: the frame
+   * proves the sender is up and routing, whether or not its round is
+   * complete yet.
+   */
+  private answerFirstFrame(senderAddr: string, from: NodeAddress): void {
     // Answer the first frame each peer sends.  Both sides push their state
     // when membership moves, but a push is aimed at an address, not at a
     // listener: a node joins its cluster before it starts the extension that
@@ -685,7 +784,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     // anti-entropy that covers whatever this does not.
     if (!this.answeredPeers.has(senderAddr)) {
       this.answeredPeers.add(senderAddr);
-      this.sendWire(from, this.buildGossip());
+      this.sendGossip(from, this.buildGossipFrames());
     }
   }
 
@@ -734,6 +833,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     // Dropped with the claims, so a rejoin is answered rather than assumed
     // to still hold what it had before it left.
     this.answeredPeers.delete(key);
+    this.gossipRounds.forget(key);
     for (const [topic, state] of this.topics) {
       state.remoteNodes.delete(key);
       this.maybeDropTopic(topic);

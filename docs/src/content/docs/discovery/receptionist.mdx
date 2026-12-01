@@ -80,6 +80,9 @@ the service."  The receptionist:
 2. Gossips it: every `gossipIntervalMs` (1 s by default) the
    receptionist pushes all its local registrations to one random
    `up` peer.  `Register` itself sends nothing to other nodes.
+   Registrations too large for one frame at the transport's
+   `max-frame-bytes` go to that peer as several frames, which it
+   applies only once all have arrived (#1305).
 
 Pass an optional `replyTo` as the third argument
 (`new Register(key, actorRef, replyTo)`) to be sent a `Registered`
