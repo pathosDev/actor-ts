@@ -153,16 +153,16 @@ natürlich innerhalb der Verarbeitung des Actors.
 
 ## MDC-Integration
 
-Das Framework mergt `traceId` / `spanId` **nicht** automatisch
-in den
-[LogContext](/de/fundamentals/logging/) — Log-Zeilen werden
-**nicht** von Haus aus mit den IDs des aktiven Spans versehen.
-Die MDC-Felder, die du selbst setzt (z. B. `correlationId`),
-fließen wie gewohnt in jede Log-Zeile; die Trace-IDs sind nur
-dann dabei, wenn du sie hinzufügst.
+Während ein Aktor eine Nachricht unter einem aufzeichnenden
+`actor.receive`-Span behandelt, stehen dessen `traceId` und
+`spanId` im [LogContext](/de/fundamentals/logging/), jede Zeile,
+die der Handler loggt, trägt sie also (#995).  Die MDC-Felder,
+die du selbst setzt (z. B. `correlationId`), fließen wie gewohnt
+daneben ein.  Ein Handler, der ohne Tracing läuft oder unter einem
+Span, der nichts aufzeichnet, bekommt keine Trace-Felder.
 
-Um IDs zwischen Logs und Traces zu teilen, kopiere sie selbst vom
-aktiven Span in den MDC:
+Außerhalb eines Handlers — in eigenem Code, der unter einem Span
+läuft — kopiere die IDs selbst vom aktiven Span in den MDC:
 
 ```ts
 const span = tracer.activeSpan();

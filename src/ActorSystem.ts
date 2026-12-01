@@ -38,7 +38,8 @@ import {
   ThroughputDispatcher,
 } from './Dispatcher.js';
 import { EventStream } from './EventStream.js';
-import { ConsoleLogger, Logger, type LogLevel } from './Logger.js';
+import { ConsoleLogger, Logger, LogLevel } from './Logger.js';
+import type { LogContextData } from './LogContext.js';
 import { DispatcherError, SchedulerError } from './SystemMessages.js';
 import { buildLoggerFromConfig, readLoggerLevelFromConfig } from './logging/LoggerFromConfig.js';
 import { MultiSinkLogger } from './logging/MultiSinkLogger.js';
@@ -66,7 +67,7 @@ import {
   readDeadLetterQueueOptionsFromConfig,
   type DeadLetterQueueOptionsType,
 } from './deadletters/DeadLetterQueueOptions.js';
-import { configDumpLines } from './diagnostics/ConfigDump.js';
+import { configDumpLines, startupRecordLine } from './diagnostics/ConfigDump.js';
 import {
   DEFAULT_DEBUG_EVENT_STREAM,
   DEFAULT_DEBUG_LIFECYCLE,
@@ -187,7 +188,29 @@ export class ActorSystem {
    * {@link _releaseSubscriptionsOf}.
    */
   private readonly subscriberRegistries: SubscriberRegistry[] = [];
-  readonly log: Logger;
+  /**
+   * The logger as configured — what `terminate()` flushes and closes.  Kept
+   * apart from {@link log}, which may carry fields stamped on later, because
+   * a derived logger is a view and closing it would not reach the sinks.
+   */
+  private readonly rootLog: Logger;
+  private _log: Logger;
+  /** The system logger every actor's and subsystem's logger is derived from. */
+  get log(): Logger { return this._log; }
+
+  /** @internal The logger as configured, before any stamped fields — see {@link rootLog}. */
+  get _configuredLogger(): Logger { return this.rootLog; }
+
+  /**
+   * @internal Stamp `fields` onto every log line from here on — the cluster
+   * puts the node's address here when it is built (#995).  Loggers derived
+   * after this call carry the fields; an actor's logger is derived lazily, on
+   * its first line, so every actor that has not logged yet picks them up.
+   */
+  _stampLogFields(fields: LogContextData): void {
+    this._log = this._log.withFields(fields);
+    this.eventStream.log = this._log;
+  }
   /** How long `terminate()` waits for the logger to flush and close. */
   private readonly loggerCloseTimeoutMs: number;
   /**
@@ -472,7 +495,8 @@ export class ActorSystem {
     // Before the guardian cells for the same reason; and a block it refuses
     // fails `create` here, before any cell exists.
     this._deployment = compileDeployment(readDeploymentFromConfig(this.config));
-    this.log = resolveLogger(options, this.config, this.loggerCloseTimeoutMs);
+    this.rootLog = resolveLogger(options, this.config, this.loggerCloseTimeoutMs);
+    this._log = this.rootLog;
     // Sinks are built before any system exists, so anything system-shaped —
     // the scheduler a batching sink ticks on, the name a remote sink sends
     // as its service identity — has to reach them here.  Structural, so a
@@ -554,6 +578,11 @@ export class ActorSystem {
     // before the guardians, so a system that fails to finish starting has
     // still said what it was configured with — which is when the answer is
     // wanted most.  Once by construction: there is one constructor.
+    // The startup record (#996).  A logger that throws must not cost the
+    // system its start: the line is diagnostics, and so is the failure.
+    try {
+      this.log.info(startupRecordLine(this.name, this.dispatcher.id, LogLevel[this.log.level] ?? String(this.log.level), this.config));
+    } catch { /* a broken logger is reported where it is used for something that matters */ }
     if (diagnostics.logConfigOnStart) this.log.info(configDumpLines(this.config));
     const deadLetterRef = new DeadLetterRef(this.name, this.eventStream, {
       log: this.log,
@@ -1756,7 +1785,7 @@ export class ActorSystem {
     // shutdown open — and inventing a second knob for the second flush
     // would ask an operator to tune a number they have no separate
     // information about.
-    const closeLogger = closeOf(this.log);
+    const closeLogger = closeOf(this.rootLog);
     const closeSinks = (): Promise<void> => closeLogger === undefined
       ? Promise.resolve()
       : withinBudget(closeLogger, this.loggerCloseTimeoutMs, 'logger close');

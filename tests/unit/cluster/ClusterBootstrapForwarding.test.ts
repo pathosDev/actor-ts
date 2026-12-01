@@ -465,7 +465,9 @@ describe('logSinks reaches ActorSystem.create only when set (#860)', () => {
       const node = await bootstrapCluster(bootstrapOptions);
       try {
         node.system.log.warn(PROBE);
-        expect(node.system.log).toBeInstanceOf(MultiSinkLogger);
+        // `system.log` is a view carrying the node field once the cluster is built
+        // (#995); the logger the configuration built is behind it.
+        expect(node.system._configuredLogger).toBeInstanceOf(MultiSinkLogger);
         expect(consoleLines().some((line) => line.includes(PROBE))).toBe(false);
       } finally {
         await node.shutdown();
@@ -540,7 +542,9 @@ describe('otelLogs reaches ActorSystem.create only when set (#860, #1466)', () =
       const node = await bootstrapCluster(bootstrapOptions);
       try {
         node.system.log.warn(PROBE);
-        expect(node.system.log).toBeInstanceOf(MultiSinkLogger);
+        // `system.log` is a view carrying the node field once the cluster is built
+        // (#995); the logger the configuration built is behind it.
+        expect(node.system._configuredLogger).toBeInstanceOf(MultiSinkLogger);
         expect(consoleLines().some((line) => line.includes(PROBE))).toBe(true);
       } finally {
         await node.shutdown();

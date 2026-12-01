@@ -107,7 +107,8 @@ describe('a system whose actor-ts.logger.level is an Object.prototype member', (
       expect(system.log.level).toBe(LogLevel.Info);
       system.log.debug('below the floor');
       system.log.info('at the floor');
-      expect(sink.records.map((record) => record.message)).toEqual(['at the floor']);
+      // After the startup record, which is itself at info (#996).
+      expect(sink.records.map((record) => record.message).slice(1)).toEqual(['at the floor']);
     } finally {
       await system.terminate();
     }

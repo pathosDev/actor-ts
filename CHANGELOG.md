@@ -11,6 +11,14 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **A startup record, node identity and trace ids in log lines** (#996, #995).
+  Every system writes one `info` line when it starts — name, dispatcher, log
+  level, profile, and which `application.conf` and `secrets.conf` it read or
+  did not find — so a node that read the wrong file, or none, says so. On a
+  clustered node every log line carries a `node` field with the node's
+  address, so lines from two pods with the same actor paths can be told
+  apart. And a line logged inside a handler under a recording `actor.receive`
+  span carries its `traceId` and `spanId`, as `Tracer.ts` always promised.
 - **Async handlers in the typed Behavior DSL** (#660). A `Behaviors.receive`,
   `receiveMessage` or `receiveWithSignal` handler, and an `onSignal`, may
   return a promise of the next behavior (`BehaviorResult<T>`). The actor

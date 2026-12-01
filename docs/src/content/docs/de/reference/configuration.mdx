@@ -221,6 +221,12 @@ ein Schalter, der nicht funktioniert.  `log-config-on-start` gehört
 absichtlich nicht zu dieser Familie — es ist ein `info`-Eintrag, denn wer
 einen Konfigurations-Dump anfordert, hat um Ausgabe gebeten.
 
+Unabhängig vom Dump schreibt jedes System beim Start eine `info`-Zeile:
+Name, Dispatcher, Log-Level, Profil und die `application.conf` und
+`secrets.conf`, nach denen es gesucht hat, mit `(not found)`, wo nichts war
+(#996).  Auf einem Cluster-Node trägt außerdem jede Log-Zeile ein Feld
+`node` mit der Adresse des Nodes (#995).
+
 **Was der Dump schwärzt und was nicht.**  Ein Wert wird zurückgehalten, wenn
 **irgendein ganzes Wort** seines Keys `password`, `passphrase`, `passwd`,
 `pass`, `secret`, `token`, `key`, `credential`, `auth` oder `authorization`

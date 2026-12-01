@@ -21,7 +21,7 @@
  * the dump renderer, so an application can ask for the same text at a moment
  * of its own choosing.
  */
-export { configDumpLines } from './ConfigDump.js';
+export { configDumpLines, startupRecordLine } from './ConfigDump.js';
 export {
   DEFAULT_DEBUG_EVENT_STREAM,
   DEFAULT_DEBUG_LIFECYCLE,

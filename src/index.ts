@@ -372,6 +372,7 @@ export type {
 // application that wants it at a moment of its own choosing.
 export {
   configDumpLines,
+  startupRecordLine,
   DEFAULT_DEBUG_EVENT_STREAM,
   DEFAULT_DEBUG_LIFECYCLE,
   DEFAULT_DEBUG_UNHANDLED,

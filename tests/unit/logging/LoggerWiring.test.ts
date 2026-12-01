@@ -120,7 +120,9 @@ describe('logger construction precedence', () => {
 
     expect(system.log).toBeInstanceOf(MultiSinkLogger);
     system.log.info('hello');
-    expect(sink.records.map((r) => r.message)).toEqual(['hello']);
+    // The startup record comes first since #996; this test is about the rest.
+    expect(sink.records.map((r) => r.message).slice(1)).toEqual(['hello']);
+    expect(sink.records[0]!.message).toStartWith("actor-ts system 'logging-sinks' starting");
     await system.terminate();
   });
 
@@ -153,9 +155,10 @@ describe('logger construction precedence', () => {
       .withConfig({ 'actor-ts': { logger: { sinks: { console: { enabled: true } } } } });
     const system = ActorSystem.create('logging-replace', systemOptions);
 
-    // One sink, ours — the console block did not join the set.
+    // One sink, ours — the console block did not join the set.  The first
+    // record is the startup record (#996).
     system.log.info('hello');
-    expect(sink.records).toHaveLength(1);
+    expect(sink.records).toHaveLength(2);
     await system.terminate();
   });
 
