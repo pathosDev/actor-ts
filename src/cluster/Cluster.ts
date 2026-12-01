@@ -36,6 +36,7 @@ import { awaitClusterReady, isClusterReadyNow } from './ClusterReadiness.js';
 import type { ClusterReadinessOptions } from './ClusterReadiness.js';
 import { healthChecksOf } from '../management/HealthCheckExtension.js';
 import { ConfigKeys } from '../config/ConfigKeys.js';
+import { OptionsError } from '../util/OptionsValidator.js';
 import { readReadConstraintsOptionsFromConfig } from '../serialization/ReadConstraintsOptions.js';
 import { readWireDecodeOptionsFromConfig } from '../serialization/WireDecodeOptions.js';
 import {
@@ -59,7 +60,6 @@ import {
   DEFAULT_TOMBSTONE_TTL_MS,
   DEFAULT_UNTRUSTED_MODE,
   advertisedHostWasDerived,
-  isRemoteTlsRequested,
   resolveAdvertisedHost,
   resolveAdvertisedPort,
   withClusterConfigDefaults,
@@ -722,7 +722,10 @@ export class Cluster {
     // site would be a second precedence order.
     this.transport = options.transport
       ?? new TcpTransport(this.selfAddress, this.log, {
-        tls: null,
+        // Declarative TLS (#1854): the option, else `actor-ts.remote.tls.*`,
+        // merged by `join`.  Unset or null is the plaintext wire.
+        tls: options.tls ?? null,
+        ...(options.requirePeerIdentity === undefined ? {} : { requirePeerIdentity: options.requirePeerIdentity }),
         maxFrameBytes: options.maxFrameBytes,
         bindHost: options.host,
         bindPort: options.port,
@@ -736,31 +739,22 @@ export class Cluster {
       });
     // An injected transport was built before this run's incarnation was
     // minted, and cluster wire v2 requires it on every handshake (#823).
-    this.transport.adoptIdentity?.(this.selfAddress);
-    // That `tls: null` is written out rather than omitted, and it is hard-coded: the
-    // transport this constructor builds is always plaintext until #1854 wires
-    // the option up.  An operator who set the HOCON flag asked for the
-    // opposite and would otherwise get plaintext with no error, no log line
-    // and no way to tell (#591) — so say it, once, at startup.  Only when we
-    // built the transport: an injected one was constructed by the caller and
-    // may well carry its own TLS material, and warning about that would be a
-    // false alarm.
-    //
-    // `== null` and not `=== undefined`, so the guard accepts exactly what the
-    // `??` above falls through on.  A `transport: null` is unreachable from
-    // typed code, but it builds the plaintext transport all the same, and a
-    // guard that missed it would go quiet in the one case it exists for.
-    //
-    // "asks for TLS" rather than "is true": HOCON spells a boolean `true`,
-    // `on` or `yes`, and quoting back a spelling the operator did not write
-    // sends them looking through their config for a line that is not in it.
-    if (options.transport == null && isRemoteTlsRequested(system.config)) {
-      this.log.warn(
-        `${ConfigKeys.remote.tls.enabled} asks for TLS, but the cluster transport this node `
-        + 'built is plaintext — TLS for it is not implemented yet (#1854). The wire is '
-        + 'unencrypted; keep the cluster on a trusted network until it lands.',
+    // `adoptIdentity` adopts only an equal address, so a transport built for
+    // another one would announce an identity no member is stored under and
+    // the cluster would never converge, with nothing louder than warnings to
+    // say why — #941's trap in every spelling but the one `NodeAddress.parse`
+    // refuses.  Refused here instead, naming both (#1854).
+    if (options.transport != null && options.transport.self.toString() !== this.selfAddress.toString()) {
+      throw new OptionsError(
+        `ClusterOptions: the injected transport was built for ${options.transport.self} but this node's address is `
+        + `${this.selfAddress} — build the transport for the advertised host and port the cluster resolves, or set `
+        + 'advertisedHost / advertisedPort to the address the transport announces',
+        'ClusterOptions',
+        'transport',
+        options.transport.self.toString(),
       );
     }
+    this.transport.adoptIdentity?.(this.selfAddress);
     const fdOptions: FailureDetectorOptionsType = {
       ...defaultFailureDetectorOptions,
       ...(options.failureDetector ?? {}),
@@ -911,6 +905,15 @@ export class Cluster {
       advertisedPort: resolveAdvertisedPort(merged),
     };
     new ClusterOptionsValidator().validate(resolvedOptions);
+    refuseTlsBesideInjectedTransport(options as ClusterOptionsType);
+    if ((options as ClusterOptionsType).tls === undefined && resolvedOptions.tls === null && resolvedOptions.transport == null) {
+      // Only `remoteTlsFromConfig` answers null: certificate files named with
+      // the switch off.  Plaintext was asked for — say what is being ignored.
+      system.log.warn(
+        `${ConfigKeys.remote.tls.enabled} is off, so the certificate files under actor-ts.remote.tls are ignored and `
+        + 'the cluster wire is plaintext.  Turn it on to encrypt the wire, or remove the files (#1854).',
+      );
+    }
     if (advertisedHostWasDerived(merged)) reportDerivedAdvertisedHost(system, resolvedOptions);
     const cluster = new Cluster(system, resolvedOptions);
     const extension = system.extension(ClusterExtensionId);
@@ -5538,6 +5541,27 @@ export class Cluster {
  * both the options as written and the value derived from them; the constructor
  * receives one field and cannot tell which it is.
  */
+/**
+ * A `tls` or `requirePeerIdentity` set beside an injected transport is a
+ * setting that would reach nothing: the caller built that transport, and its
+ * TLS is whatever they gave it (#1854).  Refused rather than ignored.  Only
+ * the explicit layer is judged — `actor-ts.remote.tls` describes the
+ * transport the cluster builds, and an application that injects its own does
+ * not have to unset the deployment's file to do so.
+ */
+function refuseTlsBesideInjectedTransport(options: ClusterOptionsType): void {
+  if (options.transport == null) return;
+  const field = options.tls !== undefined ? 'tls' : options.requirePeerIdentity !== undefined ? 'requirePeerIdentity' : null;
+  if (field === null) return;
+  throw new OptionsError(
+    `ClusterOptions: ${field} configures the transport the cluster builds, but a transport was injected — `
+      + 'give that transport its TLS where it is constructed, or drop the injected transport',
+    'ClusterOptions',
+    field,
+    field === 'tls' ? options.tls : options.requirePeerIdentity,
+  );
+}
+
 function reportDerivedAdvertisedHost(system: ActorSystem, options: ClusterOptionsType): void {
   // The advertised port, not the bound one — they are the same number unless
   // the deployment published a different one, and naming the wrong one in the

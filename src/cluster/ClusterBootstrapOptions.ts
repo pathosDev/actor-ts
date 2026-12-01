@@ -371,6 +371,16 @@ export type ClusterBootstrapOptionsType = {
   readonly roles?: ClusterOptionsType['roles'];
 
   /**
+   * TLS for the cluster transport the bootstrap builds — see
+   * `ClusterOptionsType.tls` (#1854).  Forwarded only when set, so
+   * `actor-ts.remote.tls.*` answers otherwise.
+   */
+  readonly tls?: ClusterOptionsType['tls'];
+
+  /** See `ClusterOptionsType.requirePeerIdentity`.  Forwarded only when set. */
+  readonly requirePeerIdentity?: boolean;
+
+  /**
    * The application version this node states to its peers — see
    * `ClusterOptionsType.appVersion`.  Unset, `actor-ts.cluster.app-version`
    * answers, which is the usual home for it (`app-version = ${?APP_VERSION}`).
@@ -637,6 +647,16 @@ export class ClusterBootstrapOptionsBuilder extends OptionsBuilder<ClusterBootst
    */
   withAllowNewCluster(allowNewCluster = true): this {
     return this.set('allowNewCluster', allowNewCluster);
+  }
+
+  /** TLS for the cluster transport; `null` for plaintext.  See {@link ClusterBootstrapOptionsType.tls}. */
+  withTls(tls: NonNullable<ClusterBootstrapOptionsType['tls']> | null): this {
+    return this.set('tls', tls);
+  }
+
+  /** Refuse peers that prove no identity.  See {@link ClusterBootstrapOptionsType.requirePeerIdentity}. */
+  withRequirePeerIdentity(requirePeerIdentity = true): this {
+    return this.set('requirePeerIdentity', requirePeerIdentity);
   }
 
   /** Role tags exposed to other members. */

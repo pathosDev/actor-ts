@@ -123,6 +123,18 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Changed
 
+- **BREAKING — an injected cluster transport must be built for this node's
+  address, and takes no TLS settings beside it** (#1854). `Cluster.join` now
+  refuses, with an `OptionsError` naming both addresses, a
+  `withTransport(...)` whose `self` differs from the address the cluster
+  resolves — before, the transport kept announcing its own address, which no
+  member was stored under, and the cluster never converged.  `withTls` or
+  `withRequirePeerIdentity` set beside an injected transport is refused too,
+  since they would configure nothing.  Migration: build the transport for the
+  advertised host and port, or drop it for `withTls(...)`.
+- **BREAKING — `isRemoteTlsRequested` is removed** (#1854). The flag it read
+  is honoured now; `readClusterOptionsFromConfig(config).tls` answers what
+  the `actor-ts.remote.tls` block asks for.
 - **BREAKING — an FSM enters its initial state, running its `onEnter`**
   (#640). The entry hook ran only on a transition, so the same state behaved
   differently depending on whether the FSM started in it or came back to
@@ -536,6 +548,17 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Security
 
+- **Declarative TLS for the cluster transport** (#1854). The transport the
+  cluster builds was always plaintext: `actor-ts.remote.tls.enabled` only made
+  the node warn about it, and encrypting the wire meant building a
+  `TcpTransport` by hand.  Now `ClusterOptions.withTls(...)` and
+  `ClusterBootstrapOptions.withTls(...)` (plus `withRequirePeerIdentity`) put
+  TLS on it, and so does the HOCON block: `actor-ts.remote.tls { enabled = on,
+  cert-file, key-file, ca-file, server-name, request-client-cert,
+  reject-unauthorized, require-peer-identity }`, the files read as PEM when
+  the block is read.  Switched on without a certificate and key, the node
+  refuses to start rather than fall back to plaintext; certificate files named
+  while the switch is off are ignored with a startup warning.
 - **BREAKING — `rateLimit`, `idempotent` and `cached` refuse a missing
   required field when they are called** (#1269). Their options accept a
   `Partial` object, and nothing checked the fields that have no default, so

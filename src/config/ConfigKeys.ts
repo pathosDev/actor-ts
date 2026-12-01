@@ -2354,12 +2354,11 @@ export const ConfigKeys = {
    * `DEFAULT_BIND_HOST` / `DEFAULT_PORT` in `ClusterOptions.ts`, which the join
    * applies beneath both.
    *
-   * `remote.tls.enabled` is read but **not honoured**: the transport
-   * `Cluster` builds for itself is always plaintext, so the flag decides
-   * nothing except whether the node warns about that at startup (#591).
-   * Encrypting the wire is its own issue (#1854); until it lands, a key that
-   * says `true` and a socket that is not encrypted is exactly the gap the
-   * warning exists to close.
+   * `remote.tls` encrypts the transport `Cluster` builds for itself (#1854):
+   * `enabled` is the switch, and on it needs `cert-file` and `key-file`; the
+   * rest is the shared TLS shape plus the transport's own
+   * `require-peer-identity`.  Certificate files with the switch off leave the
+   * wire plaintext, and the node says so at startup (#591).
    *
    * `untrusted-mode` and `trusted-selection-paths` narrow the one thing a
    * remote party chooses — the `to` path on an inbound envelope (#877).  They
@@ -2400,6 +2399,13 @@ export const ConfigKeys = {
     },
     tls: {
       enabled: 'actor-ts.remote.tls.enabled',
+      certFile: 'actor-ts.remote.tls.cert-file',
+      keyFile: 'actor-ts.remote.tls.key-file',
+      caFile: 'actor-ts.remote.tls.ca-file',
+      requestClientCert: 'actor-ts.remote.tls.request-client-cert',
+      rejectUnauthorized: 'actor-ts.remote.tls.reject-unauthorized',
+      serverName: 'actor-ts.remote.tls.server-name',
+      requirePeerIdentity: 'actor-ts.remote.tls.require-peer-identity',
     },
     maxFrameBytes: 'actor-ts.remote.max-frame-bytes',
     untrustedMode: 'actor-ts.remote.untrusted-mode',

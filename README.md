@@ -55,7 +55,8 @@ A short tour of what's in the box:
 - **Cluster** — gossip membership, φ-accrual failure detection, split-brain
   resolvers, weakly-up, readiness gating (`cluster.awaitReady`), multiple
   transports (TCP, MessageChannel, in-memory), death watch and `context.sender`
-  across nodes.  A bootstrapped node with formation memory remembers it was a
+  across nodes, TLS on the cluster transport from `withTls(...)` or
+  `actor-ts.remote.tls.*`.  A bootstrapped node with formation memory remembers it was a
   member and refuses to found a second cluster when it later finds nobody.
 - **Parallelism from config alone** — `actor-ts.parallelism.workers = auto`
   puts top-level actors on worker threads (Bun, Node, Deno) with the

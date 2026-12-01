@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { readDefaultMailboxFromConfig } from '../../src/ActorOptions.js';
 import {
   readActorThroughputFromConfig,
@@ -18,7 +19,7 @@ import {
 import { readClusterClientOptionsFromConfig } from '../../src/cluster/ClusterClientOptions.js';
 import { readClusterClientReceptionistOptionsFromConfig } from '../../src/cluster/ClusterClientReceptionistOptions.js';
 import { readShardingHealthCheckNamesFromConfig } from '../../src/cluster/ClusterHealthChecks.js';
-import { isRemoteTlsRequested, readClusterOptionsFromConfig } from '../../src/cluster/ClusterOptions.js';
+import { readClusterOptionsFromConfig } from '../../src/cluster/ClusterOptions.js';
 import { readDowningFromConfig } from '../../src/cluster/downing/DowningFromConfig.js';
 import { readSplitBrainResolverOptionsFromConfig } from '../../src/cluster/downing/SplitBrainResolverOptions.js';
 import { readDistributedPubSubOptionsFromConfig } from '../../src/cluster/pubsub/DistributedPubSubOptions.js';
@@ -392,14 +393,46 @@ const DOWNING_STRATEGY_CONTEXTS: readonly ReaderContext[] = [
   },
 ];
 
+/** The repository's test certificates — readable PEM files the TLS leaves can name. */
+const tlsFixture = (name: string): string => fileURLToPath(new URL(`../fixtures/tls/${name}`, import.meta.url));
+const TLS_CERT_FILE = tlsFixture('localhost-cert.pem');
+const TLS_KEY_FILE = tlsFixture('localhost-key.pem');
+const TLS_CA_FILE = tlsFixture('test-ca.pem');
+
+/**
+ * `actor-ts.remote.tls` switched on with a certificate and key (#1854): the
+ * branch its leaves are read in.  Off, or on without the pair, the reader
+ * answers plaintext or refuses — and a refusal is not a read — so `enabled`
+ * and every file leaf need this one to be seen answering.
+ */
+const REMOTE_TLS_CONTEXT: ReaderContext = {
+  name: 'remote-tls',
+  overlay: {
+    'actor-ts.remote.tls.enabled': true,
+    'actor-ts.remote.tls.cert-file': TLS_CERT_FILE,
+    'actor-ts.remote.tls.key-file': TLS_KEY_FILE,
+  },
+};
+
+/**
+ * The same material with the switch left as shipped, off: the branch where
+ * `enabled` itself is seen answering — plaintext off, TLS on.
+ */
+const REMOTE_TLS_MATERIAL_CONTEXT: ReaderContext = {
+  name: 'remote-tls-material',
+  overlay: {
+    'actor-ts.remote.tls.cert-file': TLS_CERT_FILE,
+    'actor-ts.remote.tls.key-file': TLS_KEY_FILE,
+  },
+};
+
 const clusterReaders: readonly ReaderEntry[] = [
   {
     name: 'readClusterOptionsFromConfig',
     read: readClusterOptionsFromConfig,
     suite: 'tests/unit/cluster/ClusterConfigDefaults.test.ts',
-    contexts: DOWNING_STRATEGY_CONTEXTS,
+    contexts: [...DOWNING_STRATEGY_CONTEXTS, REMOTE_TLS_CONTEXT, REMOTE_TLS_MATERIAL_CONTEXT],
   },
-  { name: 'isRemoteTlsRequested', read: isRemoteTlsRequested, suite: 'tests/unit/cluster/ClusterConfigDefaults.test.ts' },
   {
     name: 'readDowningFromConfig',
     read: readDowningFromConfig,
@@ -492,6 +525,27 @@ const clusterUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]
     reason: 'comment-only in reference.conf: contact points are per-deployment, and [] is refused rather than '
       + 'read as unset',
   }],
+  // The TLS material is the deployment's own: no default path could stand for
+  // a certificate (#1854).  Two different files, so the two values read apart.
+  [ConfigKeys.remote.tls.certFile, {
+    value: TLS_CERT_FILE,
+    reason: 'comment-only in reference.conf: the certificate is per deployment',
+    override: { value: TLS_CA_FILE, reason: 'another readable PEM file, so the read answers differently' },
+  }],
+  [ConfigKeys.remote.tls.keyFile, {
+    value: TLS_KEY_FILE,
+    reason: 'comment-only in reference.conf: the key is per deployment',
+    override: { value: TLS_CA_FILE, reason: 'another readable PEM file, so the read answers differently' },
+  }],
+  [ConfigKeys.remote.tls.caFile, {
+    value: TLS_CA_FILE,
+    reason: 'comment-only in reference.conf: the trust anchor is per deployment',
+    override: { value: TLS_CERT_FILE, reason: 'another readable PEM file, so the read answers differently' },
+  }],
+  [ConfigKeys.remote.tls.serverName, { value: 'cluster.internal', reason: COMMENT_ONLY }],
+  [ConfigKeys.remote.tls.requestClientCert, { value: true, reason: COMMENT_ONLY }],
+  [ConfigKeys.remote.tls.rejectUnauthorized, { value: true, reason: COMMENT_ONLY }],
+  [ConfigKeys.remote.tls.requirePeerIdentity, { value: true, reason: COMMENT_ONLY }],
   [ConfigKeys.cluster.appVersion, {
     value: '2.4.0',
     reason: 'comment-only in reference.conf: unset states no version and puts nothing on the wire',
@@ -1458,8 +1512,8 @@ export const CONFIG_READER_REGISTRY: readonly ReaderEntry[] = [
 
 /**
  * Exported readers that are deliberately not entries, with the reason.  The
- * gate fails on any other exported `read…FromConfig`, `is…SinkEnabled` or
- * `isRemoteTlsRequested` the registry does not list, so a new reader cannot
+ * gate fails on any other exported `read…FromConfig` or `is…SinkEnabled`
+ * the registry does not list, so a new reader cannot
  * be added without deciding whether the gate runs it.
  */
 export const READERS_OUTSIDE_THE_REGISTRY: ReadonlyMap<string, string> = new Map([

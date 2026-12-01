@@ -1208,10 +1208,20 @@ actor-ts {
     # Kubernetes does not need it: pod-to-pod gossip dials the container port
     # directly, so only the host half moves there.
     tls {
-      # Read but NOT honoured: the transport the cluster builds for itself is
-      # always plaintext.  Setting this to true only buys a startup WARN that
-      # says so — encrypting the wire is issue #1854.
+      # Encrypt the transport the cluster builds for itself (#1854).  On, it
+      # needs cert-file and key-file, and a node that cannot read them refuses
+      # to start rather than gossip in plaintext.  ClusterOptions.withTls(...)
+      # in code wins over this block.  Certificate files named while this is
+      # off are ignored, and the node warns that the wire is plaintext.
       enabled = false
+      #
+      # cert-file             = "/etc/actor-ts/tls/node.pem"   # what this node presents
+      # key-file              = "/etc/actor-ts/tls/node-key.pem"
+      # ca-file               = "/etc/actor-ts/tls/ca.pem"     # what peers are verified against
+      # server-name           = "cluster.internal"   # name a dialled peer's certificate must carry
+      # request-client-cert   = true    # the listener asks dialling peers for a certificate
+      # reject-unauthorized   = true    # off leaves peer certificates unverified -- do not
+      # require-peer-identity = false   # refuse a peer whose connection proves no name (not on Deno)
     }
     max-frame-bytes = 16M   # per-frame wire cap; lower it on semi-trusted networks
 

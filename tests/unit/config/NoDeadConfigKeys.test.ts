@@ -445,7 +445,7 @@ describe('the reader registry', () => {
 
   test('every exported config reader in src/ is an entry, or is excused by name', () => {
     const exported = new Set<string>();
-    const pattern = /export function (read\w*FromConfig|is\w*SinkEnabled|isRemoteTlsRequested)\s*\(/g;
+    const pattern = /export function (read\w*FromConfig|is\w*SinkEnabled)\s*\(/g;
     for (const file of sourceFiles(join(REPOSITORY_ROOT, 'src'))) {
       for (const match of readFileSync(file, 'utf8').matchAll(pattern)) exported.add(match[1]!);
     }

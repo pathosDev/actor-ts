@@ -1,4 +1,5 @@
-import type { Config } from '../config/Config.js';
+import { readFileSync } from 'node:fs';
+import { ConfigError, type Config } from '../config/Config.js';
 import { ConfigKeys } from '../config/ConfigKeys.js';
 import { OptionsBuilder } from '../util/OptionsBuilder.js';
 import { OptionsValidator } from '../util/OptionsValidator.js';
@@ -15,6 +16,7 @@ import {
 } from './Protocol.js';
 import { findConnectDeadlineOrderingViolation, findStallDeadlineOrderingViolation } from './TcpTransportOptions.js';
 import type { Transport } from './Transport.js';
+import type { TlsTransportOptionsType } from '../runtime/tcp/TcpBackend.js';
 import { readDowningFromConfig } from './downing/DowningFromConfig.js';
 import type { DowningProvider } from './downing/DowningProvider.js';
 import { readSplitBrainResolverOptionsFromConfig } from './downing/SplitBrainResolverOptions.js';
@@ -727,6 +729,26 @@ export type ClusterOptionsType = {
    */
   readonly maxFrameBytes?: number;
   /**
+   * TLS for the transport the cluster builds for itself (#1854): `cert` and
+   * `key` are what this node presents, `ca` what it verifies peers against,
+   * `serverName` the name it expects a dialled peer's certificate to carry,
+   * `requestClientCert` whether its listener asks dialling peers for one.
+   * `null` or unset, the wire is plaintext.
+   *
+   * Only for the built transport — set together with {@link transport} it is
+   * refused, since a transport built by the caller carries its own TLS.
+   * Unset falls through to `actor-ts.remote.tls.*`.
+   */
+  readonly tls?: TlsTransportOptionsType | null;
+  /**
+   * Refuse any peer whose connection reports no certificate naming the
+   * address it claims — see `TcpTransportOptionsType.requirePeerIdentity`.
+   * Needs a {@link tls} whose `ca` holds a certificate, and is refused on
+   * Deno.  Unset falls through to
+   * `actor-ts.remote.tls.require-peer-identity`, then `false`.
+   */
+  readonly requirePeerIdentity?: boolean;
+  /**
    * Cap on **live** (non-tombstone) entries in the local member map — the
    * addresses gossip is allowed to introduce.  `0` disables the cap.
    *
@@ -1171,6 +1193,16 @@ export class ClusterOptionsBuilder extends OptionsBuilder<ClusterOptionsType> {
   /** Per-frame wire cap for the cluster's own transport.  Default: 16 MiB. */
   withMaxFrameBytes(maxFrameBytes: number): this {
     return this.set('maxFrameBytes', maxFrameBytes);
+  }
+
+  /** TLS for the cluster's own transport; `null` for plaintext.  See {@link ClusterOptionsType.tls}. */
+  withTls(tls: TlsTransportOptionsType | null): this {
+    return this.set('tls', tls);
+  }
+
+  /** Refuse peers that prove no identity.  See {@link ClusterOptionsType.requirePeerIdentity}. */
+  withRequirePeerIdentity(requirePeerIdentity = true): this {
+    return this.set('requirePeerIdentity', requirePeerIdentity);
   }
 
   /** Cap on live member entries gossip may introduce.  0 disables.  Default: 1000. */
@@ -1759,7 +1791,7 @@ export type ClusterConfigDefaults = Partial<Pick<
   'host' | 'advertisedHost' | 'port' | 'advertisedPort' | 'seeds' | 'roles' | 'appVersion'
   | 'gossipIntervalMs' | 'seedRetryIntervalMs' | 'unreachableGossipRounds'
   | 'failureDetectorImplementation' | 'failureDetectorAutoDown' | 'failureDetector' | 'phiAccrual'
-  | 'maxFrameBytes'
+  | 'maxFrameBytes' | 'tls' | 'requirePeerIdentity'
   | 'weaklyUpAfterMs' | 'publishStatsIntervalMs' | 'shutdownAfterUnsuccessfulJoinMs'
   | 'tombstoneTtlMs' | 'tombstonePruneIntervalMs' | 'tombstoneMinRetentionMs'
   | 'maxMembers' | 'maxTombstones' | 'gossipFramesPerSecondPerSender' | 'downing' | 'splitBrainResolver'
@@ -1821,6 +1853,11 @@ export function readClusterOptionsFromConfig(config: Config): ClusterConfigDefau
     out.advertisedPort = config.getInt(remote.tcp.advertisedPort);
   }
   if (config.hasPath(remote.maxFrameBytes)) out.maxFrameBytes = config.getBytes(remote.maxFrameBytes);
+  const tls = remoteTlsFromConfig(config);
+  if (tls !== undefined) out.tls = tls;
+  if (config.hasPath(remote.tls.requirePeerIdentity)) {
+    out.requirePeerIdentity = config.getBoolean(remote.tls.requirePeerIdentity);
+  }
   // Both leaves ship a value, so `hasPath` is true once the reference layer is
   // loaded and these always land — which is what the round-trip test pins.  The
   // presence check stays anyway: it is what keeps a config built without the
@@ -1960,34 +1997,50 @@ export function readClusterOptionsFromConfig(config: Config): ClusterConfigDefau
 }
 
 /**
- * Whether the config asks for an encrypted cluster wire —
- * `actor-ts.remote.tls.enabled`.
+ * The `actor-ts.remote.tls` block as the cluster transport's TLS (#1854).
  *
- * Deliberately **not** part of {@link ClusterConfigDefaults}: there is no
- * `ClusterOptionsType` field to merge it into, because nothing honours it yet
- * (#1854).  It exists so `Cluster` can say out loud that the flag is set and
- * the socket is still plaintext — an operator who configures encryption and
- * gets neither encryption nor a word about it is the whole defect (#591).
+ * `enabled` is the switch.  On, `cert-file` and `key-file` are required — an
+ * encrypted wire was asked for, and a node that cannot have one refuses to
+ * start rather than gossip in plaintext — and every `*-file` is read as PEM
+ * here, once, so a missing file is a `ConfigError` at the moment the block is
+ * read, as for the HTTP server's block.  Off, with certificate material
+ * named anyway, the answer is `null` — plaintext, said explicitly — and
+ * `Cluster.join` warns that the files are being ignored: a half-applied TLS
+ * bundle is the case #591 was about, and it must not pass in silence.  Off
+ * with nothing named, the block says nothing and the key stays absent.
  *
- * Only a true value counts — `true`, `on` or `yes`, the three spellings HOCON
- * gives a boolean.  `reference.conf` ships the key with `false`, so the path
- * is always present once the reference layer is loaded, and a config file that
- * spells the default out must behave like one that omits it — the rule
- * `tombstone.min-retention` already follows (#841).
- *
- * A value that is neither — `enabled = maybe`, or a numeric `1` — throws
- * `ConfigError` out of `getBoolean` and takes the node's startup with it.
- * That is deliberate, and it is what every other typed key in the framework
- * already does.  Guessing is the worse failure here: both readings of a
- * malformed *security* toggle are defensible ("they obviously meant on" /
- * "it is not the literal `true`"), and the tolerant one hands the operator a
- * plaintext wire they believe is encrypted — the exact outcome #591 exists to
- * prevent, re-entered through the back door.  Refusing to start names the key
- * and what was wrong with its value, at the one moment someone is watching.
+ * A value `getBoolean` does not accept throws, as everywhere: guessing either
+ * reading of a malformed security switch is the worse failure.
  */
-export function isRemoteTlsRequested(config: Config): boolean {
-  const remote = ConfigKeys.remote;
-  return config.hasPath(remote.tls.enabled) && config.getBoolean(remote.tls.enabled);
+function remoteTlsFromConfig(config: Config): TlsTransportOptionsType | null | undefined {
+  const keys = ConfigKeys.remote.tls;
+  const enabled = config.hasPath(keys.enabled) && config.getBoolean(keys.enabled);
+  const namesMaterial = config.hasPath(keys.certFile) || config.hasPath(keys.keyFile) || config.hasPath(keys.caFile);
+  if (!enabled) return namesMaterial ? null : undefined;
+  if (!config.hasPath(keys.certFile) || !config.hasPath(keys.keyFile)) {
+    throw new ConfigError(
+      `${keys.enabled} is on, but ${keys.certFile} and ${keys.keyFile} do not both name a file — `
+      + 'the cluster transport has no certificate to present, and refuses to fall back to plaintext',
+    );
+  }
+  const pem = (key: string): string => {
+    const file = config.getString(key);
+    try {
+      return readFileSync(file, 'utf8');
+    } catch (error) {
+      throw new ConfigError(`${key} = "${file}" could not be read: ${(error as Error).message}`);
+    }
+  };
+  // One literal, stripped afterwards, in the shape the TLS verification guard
+  // (#755) admits a read of `reject-unauthorized` in.
+  return stripUndefined({
+    cert: pem(keys.certFile),
+    key: pem(keys.keyFile),
+    ca: config.hasPath(keys.caFile) ? pem(keys.caFile) : undefined,
+    requestClientCert: config.hasPath(keys.requestClientCert) ? config.getBoolean(keys.requestClientCert) : undefined,
+    rejectUnauthorized: config.hasPath(keys.rejectUnauthorized) ? config.getBoolean(keys.rejectUnauthorized) : undefined,
+    serverName: config.hasPath(keys.serverName) ? config.getString(keys.serverName) : undefined,
+  });
 }
 
 /**

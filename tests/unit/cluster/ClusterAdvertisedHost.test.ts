@@ -27,6 +27,8 @@ import {
   advertisedHostWasDerived,
   isWildcardHost,
   resolveAdvertisedHost,
+  resolveAdvertisedPort,
+  withClusterConfigDefaults,
 } from '../../../src/cluster/ClusterOptions.js';
 import type { ClusterOptionsType } from '../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
@@ -276,9 +278,16 @@ async function joinOn(
 ): Promise<Cluster> {
   const clusterOptions = ClusterOptions.create()
     .withPort(port)
-    .withSeeds([])
-    .withTransport(new InMemoryTransport(new NodeAddress(name, 'transport-is-irrelevant', port)));
-  return Cluster.join(system, { ...clusterOptions, ...options } as ClusterOptionsType);
+    .withSeeds([]);
+  const joinOptions = { ...clusterOptions, ...options } as ClusterOptionsType;
+  // Built for the address the join will resolve, through the same two
+  // functions, because the join refuses a transport that announces another
+  // (#1854).  A wildcard resolves to nothing a transport could stand for; the
+  // join refuses it before the transport matters, so any address will do.
+  const merged = withClusterConfigDefaults(system.config, joinOptions);
+  const host = resolveAdvertisedHost(merged);
+  const transportAddress = new NodeAddress(name, isWildcardHost(host) ? '127.0.0.1' : host, resolveAdvertisedPort(merged));
+  return Cluster.join(system, { ...joinOptions, transport: new InMemoryTransport(transportAddress) });
 }
 
 describe('Cluster.join derives the advertised host and says when it had to', () => {
