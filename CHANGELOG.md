@@ -11,6 +11,12 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **Composable readiness checks** (#1541). `actor-ts/management` adds
+  `actorAlive`, `askResponds`, `singletonResponds`, `allOf` and `anyOf` beside
+  `shardRegionRegistered`. Each reports under a name of its own —
+  `actor:<path>`, `ask:<path>`, `singleton:<typeName>` or the name an
+  aggregate is given — so `/ready` says which check fails, and an aggregate
+  keeps the failing parts' names in its detail.
 - **Bootstrap formation memory: a former member does not found a second
   cluster** (#1549) — `ClusterBootstrapOptions.withFormationMemory(store)`
   gives a bootstrapped node a `DurableStateStore` of its own.  The first time

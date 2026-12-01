@@ -3,7 +3,9 @@ import type { Cluster } from '../cluster/Cluster.js';
 import type { ShardRegionRegistrationRefused } from '../cluster/ClusterEvents.js';
 import { ConfigKeys } from '../config/ConfigKeys.js';
 import { SystemGroups, shardRegionName, systemActorPath } from '../internal/SystemPaths.js';
-import type { HealthCheckResult } from './HealthCheck.js';
+import type { HealthCheckFunction, HealthCheckResult } from './HealthCheck.js';
+import type { ActorRef, OmitReplyTo } from '../ActorRef.js';
+import type { ActorSystem } from '../ActorSystem.js';
 
 /**
  * The `name` a {@link shardRegionRegistered} check reports under:
@@ -103,4 +105,145 @@ function notRegisteredDetail(
   return `the shard region for '${typeName}' is running and not registered with the coordinator yet: `
     + 'a region registers after it starts, after the coordinator evicts it, and after a leader change lifts '
     + 'a refusal';
+}
+
+/* -------------------------- composable checks (#1541) -------------------------- */
+
+/** The deadline a probe below waits when its caller names none. */
+const DEFAULT_PROBE_TIMEOUT_MS = 1_000;
+
+/** Options shared by the probes that wait for an answer. */
+export type ReadinessProbeOptions = {
+  /** How long the probe waits before it reports `status: false`.  Default 1 000 ms. */
+  readonly timeoutMs?: number;
+  /** The name the result reports under; each factory has a default that names its target. */
+  readonly name?: string;
+};
+
+/** Options of {@link askResponds}: the probe options, and which replies count as ready. */
+export type AskRespondsOptions<R> = ReadinessProbeOptions & {
+  /** Whether a reply counts as ready.  Default: any reply does. */
+  readonly accept?: (reply: R) => boolean;
+};
+
+/**
+ * A readiness check that passes while an actor is alive at `path` — the
+ * "identify the named actor" probe (#1541).  Reported as `actor:<path>`.
+ *
+ * Resolved through `system.actorSelection(path).resolveOne`, so the path is
+ * anything a selection takes, `/user/ingest` included.
+ */
+export function actorAlive(
+  system: ActorSystem,
+  path: string,
+  options: ReadinessProbeOptions = {},
+): HealthCheckFunction {
+  const name = options.name ?? `actor:${path}`;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
+  return async () => {
+    try {
+      await system.actorSelection(path).resolveOne(timeoutMs);
+      return { name, status: true };
+    } catch (error) {
+      return { name, status: false, detail: `no actor answered at ${path}: ${describe(error)}` };
+    }
+  };
+}
+
+/**
+ * A readiness check that asks `ref` the message `message` and passes when an
+ * answer comes back in time — the `ask(Init)` probe against a repository or a
+ * cache (#1541).  Reported as `ask:<path>` unless `name` says otherwise.
+ *
+ * `accept` narrows which answers count: a reply it rejects fails the check
+ * with the reply in the detail.  A reply that is an `Error` always fails.
+ */
+export function askResponds<M, R = unknown>(
+  ref: ActorRef<M>,
+  message: OmitReplyTo<M>,
+  options: AskRespondsOptions<R> = {},
+): HealthCheckFunction {
+  const name = options.name ?? `ask:${ref.path.toString()}`;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
+  return async () => {
+    let reply: R;
+    try {
+      reply = await ref.ask<R>(message, timeoutMs);
+    } catch (error) {
+      return { name, status: false, detail: `${ref.path.toString()} did not answer: ${describe(error)}` };
+    }
+    if (options.accept !== undefined && !options.accept(reply)) {
+      return { name, status: false, detail: `${ref.path.toString()} answered ${describe(reply)}, which does not count as ready` };
+    }
+    return { name, status: true };
+  };
+}
+
+/**
+ * A readiness check that asks a cluster singleton `probe` through its proxy
+ * and passes when it answers (#1541).  Reported as `singleton:<typeName>`.
+ *
+ * The only sound "the singleton is ready": `ClusterSingleton.isStarted` says
+ * whether *this* node runs a manager, not whether the singleton anywhere in
+ * the cluster is up and answering.  The proxy is resolved once, when the
+ * check is built.
+ */
+export function singletonResponds<M, R = unknown>(
+  cluster: Cluster,
+  typeName: string,
+  probe: OmitReplyTo<M>,
+  options: AskRespondsOptions<R> = {},
+): HealthCheckFunction {
+  const proxy = cluster.singleton.ref<M>(typeName);
+  return askResponds<M, R>(proxy, probe, { ...options, name: options.name ?? `singleton:${typeName}` });
+}
+
+/**
+ * One named result that passes when every check passes (#1541).  The details
+ * of the failing ones are joined into its own, each prefixed with its name,
+ * so `/ready` still says which part is failing.
+ */
+export function allOf(name: string, ...checks: HealthCheckFunction[]): HealthCheckFunction {
+  return async () => {
+    const results = await Promise.all(checks.map(runCheck));
+    const failing = results.filter((result) => !result.status);
+    if (failing.length === 0) return { name, status: true };
+    return { name, status: false, detail: failing.map(describeResult).join('; ') };
+  };
+}
+
+/**
+ * One named result that passes when any check passes (#1541).  When none does,
+ * the details of all of them are joined into its own.  No checks at all is a
+ * failure: "any of nothing" is never ready.
+ */
+export function anyOf(name: string, ...checks: HealthCheckFunction[]): HealthCheckFunction {
+  return async () => {
+    const results = await Promise.all(checks.map(runCheck));
+    if (results.some((result) => result.status)) return { name, status: true };
+    if (results.length === 0) return { name, status: false, detail: 'anyOf was given no checks' };
+    return { name, status: false, detail: results.map(describeResult).join('; ') };
+  };
+}
+
+/** Run one check, turning a throw into a failing result under a placeholder name. */
+async function runCheck(check: HealthCheckFunction): Promise<HealthCheckResult> {
+  try {
+    return await check();
+  } catch (error) {
+    return { name: 'unnamed', status: false, detail: `the check threw: ${describe(error)}` };
+  }
+}
+
+function describeResult(result: HealthCheckResult): string {
+  return result.detail === undefined ? result.name : `${result.name}: ${result.detail}`;
+}
+
+function describe(value: unknown): string {
+  if (value instanceof Error) return value.message;
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
 }
