@@ -258,6 +258,14 @@ Frame. Tombstones gibt es keine, und ein Node, der den Cluster
 verlässt, verliert seine Claims auf jedem Peer, sobald der Cluster
 `MemberRemoved` meldet.
 
+Eine Topic-Liste, die bei `max-frame-bytes` des Transports nicht in
+einen Frame passt, geht als **Runde** aus mehreren Frames an denselben
+Peer, und der Empfänger ersetzt den Beitrag des Absenders erst, wenn
+die Runde vollständig ist; eine halbe Liste liest sich so nie als
+Folge von Unsubscribes (#1261).  Ein Topic-Name, der länger als ein
+ganzer Frame ist, lässt sich gar nicht gossipen; er wird ausgelassen
+und einmal geloggt.
+
 Der periodische Push läuft auf einem **eigenen Timer** des Mediators und
 geht **pro Tick an einen zufälligen `up`-Peer**. Sein Intervall ist
 `actor-ts.cluster.pub-sub.gossip-interval`, standardmäßig 1 Sekunde, und

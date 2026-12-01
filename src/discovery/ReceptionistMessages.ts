@@ -1,3 +1,4 @@
+import type { GossipRoundFields } from '../cluster/GossipRounds.js';
 import type { ActorRef } from '../ActorRef.js';
 import { ServiceKey } from './ServiceKey.js';
 import { markFrameworkMessage } from '../util/FrameworkMessage.js';
@@ -108,8 +109,14 @@ export class Listing<T = unknown> {
   ) {}
 }
 
-/** Wire message gossiped between receptionists. */
-export type ReceptionistGossipMessage = {
+/**
+ * Wire message gossiped between receptionists.
+ *
+ * A registry too large for one frame goes out as a round of frames carrying
+ * `round` / `part` / `parts`, applied once complete (#1305); see
+ * `cluster/GossipRounds.ts`.  A registry that fits carries none of the three.
+ */
+export type ReceptionistGossipMessage = GossipRoundFields & {
   readonly kind: 'receptionist-gossip';
   readonly from: import('../cluster/NodeAddress.js').NodeAddressData;
   /** key-id → list of actor paths on the sender node */

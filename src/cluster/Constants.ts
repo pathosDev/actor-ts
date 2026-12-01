@@ -850,3 +850,17 @@ export const GOSSIP_SEQUENCE_AHEAD_RESET_MIN_FRAMES = 3;
  * enough that its log stops growing.
  */
 export const REMEMBER_ENTITIES_COMPACTION_MIN_EVENTS = 1_000;
+
+/**
+ * The most frames one registry gossip round may be split into (#1305, #1261).
+ *
+ * A round is the Receptionist's or the pub-sub mediator's whole registry,
+ * sent as consecutive frames to one peer when it does not fit in a single
+ * frame, and applied by the receiver only once every part has arrived.  The
+ * receiver buffers a round's parts until then, so this is also the bound on
+ * how many frames one sender can make it hold: each part is at most the
+ * transport's frame cap.  A round needing more parts is not sent, and the
+ * sender says so.  64 frames of the default 16 MiB cap is far past any
+ * registry the per-sender claim quotas would accept anyway.
+ */
+export const MAX_GOSSIP_ROUND_PARTS = 64;

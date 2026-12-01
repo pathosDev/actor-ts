@@ -1,4 +1,5 @@
 import type { ActorRef } from '../../ActorRef.js';
+import type { GossipRoundFields } from '../GossipRounds.js';
 import type { NodeAddress, NodeAddressData } from '../NodeAddress.js';
 import { markFrameworkMessage } from '../../util/FrameworkMessage.js';
 
@@ -186,8 +187,12 @@ export class CurrentTopics { constructor(public readonly topics: ReadonlyArray<s
  * the per-topic subscriber paths from earlier wire shapes were
  * removed (#80) to keep gossip bytes proportional to the topic count
  * rather than to total subscriber count.
+ *
+ * A topic list too large for one frame goes out as a round of frames
+ * carrying `round` / `part` / `parts`, applied once complete (#1261); see
+ * `cluster/GossipRounds.ts`.  A list that fits carries none of the three.
  */
-export type PubSubGossipMessage = {
+export type PubSubGossipMessage = GossipRoundFields & {
   readonly kind: 'pubsub-gossip';
   readonly from: NodeAddressData;
   /** Topic names hosted locally on the sender. */

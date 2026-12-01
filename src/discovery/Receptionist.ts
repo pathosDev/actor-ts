@@ -21,6 +21,13 @@ import { Terminated } from '../SystemMessages.js';
 import { extensionId, type ExtensionId } from '../Extension.js';
 import type { Cluster } from '../cluster/Cluster.js';
 import { MemberRemoved, MemberUp } from '../cluster/ClusterEvents.js';
+import { MAX_GOSSIP_ROUND_PARTS } from '../cluster/Constants.js';
+import {
+  GossipRoundAssembler,
+  gossipWireBytes,
+  splitGossipEntries,
+  WIDEST_GOSSIP_ROUND_FIELDS,
+} from '../cluster/GossipRounds.js';
 import { NodeAddress } from '../cluster/NodeAddress.js';
 import { RemoteActorRef } from '../cluster/RemoteActorRef.js';
 import {
@@ -54,6 +61,9 @@ type Message =
  * (the shape of #709).
  */
 type ReceptionistInbox = Message | Terminated;
+
+/** One service key's registrations as gossip carries them: the key id and its actor paths. */
+type GossipEntry = readonly [id: string, paths: string[]];
 
 type KeyEntry = {
   /** Locally registered refs — treated as authoritative on this node. */
@@ -127,6 +137,12 @@ export class Receptionist extends Actor<ReceptionistInbox> {
   private readonly subscriberRefs = new Map<string, ReceptionistSubscriberRef>();
 
   private version = 0;
+  /** Numbers the rounds a registry too large for one frame is sent in (#1305). */
+  private gossipRound = 0;
+  /** Parts of each peer's multi-frame round, held until it is complete. */
+  private readonly gossipRounds = new GossipRoundAssembler<GossipEntry>();
+  /** What the last round could not send, so the warning is not repeated per tick. */
+  private lastGossipShortfall = '';
   private gossipTimer: Cancellable | null = null;
   private unsubscribeWire: (() => void) | null = null;
   private unsubscribeCluster: (() => void) | null = null;
@@ -303,24 +319,85 @@ export class Receptionist extends Actor<ReceptionistInbox> {
     /* other events ignored */
   }
 
+  /**
+   * Push this node's registrations to one random peer.
+   *
+   * The receiver replaces this node's contribution with what arrives, so the
+   * registry cannot be sliced across ticks the way `DistributedData` slices
+   * its store.  One too large for the transport's frame cap used to go out as
+   * one frame anyway: the transport drops such a frame at the sender today,
+   * and before that the peer dropped the whole connection.  Either way no
+   * peer ever learned this node's services.  It now goes out as a round of
+   * frames to the one peer, applied there once complete (#1305).
+   */
   private gossipTick(): void {
     if (!this.clusterRef) return;
     const peers = this.clusterRef.upMembers()
       .filter(m => !m.address.equals(this.clusterRef!.selfAddress));
     if (peers.length === 0) return;
-    const entries: Record<string, string[]> = {};
+    const target = peers[Math.floor(Math.random() * peers.length)]!;
+    for (const frame of this.buildGossipFrames()) {
+      this.clusterRef.transport.send(target.address, frame as unknown as never);
+    }
+  }
+
+  /** This node's registrations, as one frame or as the frames of one round. */
+  private buildGossipFrames(): ReceptionistGossipMessage[] {
+    const cluster = this.clusterRef!;
+    const entries: GossipEntry[] = [];
     for (const [id, entry] of this.keys) {
       if (entry.local.size === 0) continue;
-      entries[id] = Array.from(entry.local.keys());
+      entries.push([id, Array.from(entry.local.keys())]);
     }
-    const gossip: ReceptionistGossipMessage = {
+    const from = cluster.selfAddress.toJSON();
+    const frameOf = (part: ReadonlyArray<GossipEntry>): ReceptionistGossipMessage => ({
       kind: 'receptionist-gossip',
-      from: this.clusterRef.selfAddress.toJSON(),
-      entries,
+      from,
+      // `Object.fromEntries`: a key id is an application string, and an
+      // assignment to `__proto__` would hit the inherited setter (#767).
+      entries: Object.fromEntries(part) as Record<string, string[]>,
       version: this.version,
-    };
-    const target = peers[Math.floor(Math.random() * peers.length)]!;
-    this.clusterRef.transport.send(target.address, gossip as unknown as never);
+    });
+    const budget = cluster.transport.maxFrameBytes ?? Number.POSITIVE_INFINITY;
+    const whole = frameOf(entries);
+    if (!Number.isFinite(budget) || gossipWireBytes(whole) <= budget) {
+      this.reportGossipShortfall(0, 0, false);
+      return [whole];
+    }
+    const envelopeBytes = gossipWireBytes({ ...frameOf([]), ...WIDEST_GOSSIP_ROUND_FIELDS });
+    // `"id":[…],` — the comma is counted for every entry, one more than the
+    // encoder writes, so the sum errs high.
+    const split = splitGossipEntries(entries, envelopeBytes, budget, ([id, paths]) =>
+      gossipWireBytes(id) + 1 + gossipWireBytes(paths) + 1);
+    this.reportGossipShortfall(split.oversize, split.largestOversizeBytes, split.tooManyParts);
+    if (split.tooManyParts) return [];
+    const round = this.gossipRound++;
+    const parts = split.frames.length;
+    return split.frames.map((part, index) => ({ ...frameOf(part), round, part: index, parts }));
+  }
+
+  /**
+   * Say what a round could not carry — once per change, not once per tick.
+   * Both cases leave a peer's view of this node incomplete, and neither
+   * resolves itself: a key whose path list alone exceeds a frame, or a
+   * registry needing more frames than a round may have.
+   */
+  private reportGossipShortfall(oversize: number, largestBytes: number, tooManyParts: boolean): void {
+    const shortfall = oversize > 0 || tooManyParts ? `${oversize}/${largestBytes}/${tooManyParts}` : '';
+    if (shortfall === this.lastGossipShortfall) return;
+    this.lastGossipShortfall = shortfall;
+    if (tooManyParts) {
+      this.log.warn(
+        `receptionist: the local registry needs more than ${MAX_GOSSIP_ROUND_PARTS} gossip frames `
+        + "at the transport's max-frame-bytes, so it is not gossiped and peers do not see it",
+      );
+    }
+    if (oversize > 0) {
+      this.log.warn(
+        `receptionist: ${oversize} service key(s) are left out of gossip — the largest is `
+        + `${largestBytes} bytes, more than one frame can carry at the transport's max-frame-bytes`,
+      );
+    }
   }
 
   /**
@@ -343,6 +420,20 @@ export class Receptionist extends Actor<ReceptionistInbox> {
   private handleGossip(message: ReceptionistGossipMessage, from: NodeAddress): void {
     if (!this.clusterRef) return;
     const senderAddr = from.toString();
+    const frameEntries = typeof message.entries === 'object' && message.entries !== null
+      ? Object.entries(message.entries) as GossipEntry[]
+      : [];
+    const outcome = this.gossipRounds.offer(senderAddr, message, frameEntries);
+    if (outcome.kind === 'pending') return;
+    if (outcome.kind === 'invalid') {
+      this.log.warn(`receptionist: dropped a gossip frame from ${senderAddr} — ${outcome.reason}`);
+      return;
+    }
+    this.applyGossip(senderAddr, outcome.entries);
+  }
+
+  /** Replace `senderAddr`'s contribution with one complete registry. */
+  private applyGossip(senderAddr: string, entries: ReadonlyArray<GossipEntry>): void {
     // Replace this sender's remote contribution wholesale so diff-to-notify
     // works per-key.
     const affected = new Set<string>();
@@ -354,7 +445,7 @@ export class Receptionist extends Actor<ReceptionistInbox> {
     }
     const quota = new SenderClaimQuota(this.maxRegistrationsClaimedPerSender);
     let malformed = 0;
-    for (const [id, paths] of Object.entries(message.entries)) {
+    for (const [id, paths] of entries) {
       // A list is what the frame promises; anything else would be charged a
       // weight it does not have, and then stored.
       if (!Array.isArray(paths)) { malformed++; continue; }
@@ -376,6 +467,7 @@ export class Receptionist extends Actor<ReceptionistInbox> {
 
   private forgetNode(addr: NodeAddress): void {
     const key = addr.toString();
+    this.gossipRounds.forget(key);
     const affected = new Set<string>();
     for (const [id, entry] of this.keys) {
       if (entry.remote.delete(key)) affected.add(id);
