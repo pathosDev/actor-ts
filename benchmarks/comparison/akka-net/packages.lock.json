@@ -4,9 +4,9 @@
     "net10.0": {
       "Akka": {
         "type": "Direct",
-        "requested": "[1.5.75, )",
-        "resolved": "1.5.75",
-        "contentHash": "2sTtZURYNb/RutO8WEiIPrAEMxOd9JcVla5vubjOnjLQT1SZcRQcIjb7XO5BIBmzXGPsXbS4dN63XWry+q6tWw==",
+        "requested": "[1.5.76, )",
+        "resolved": "1.5.76",
+        "contentHash": "X4f35xuaAG6nwJVxlu/wQJk/MaxfFUdugATdPRMtniijlCyzzjGrq5VDXoWskC5RIbpB5viQbHwO2mVDhiMTQA==",
         "dependencies": {
           "Akka.Analyzers": "0.3.3",
           "Microsoft.Extensions.ObjectPool": "6.0.36",
