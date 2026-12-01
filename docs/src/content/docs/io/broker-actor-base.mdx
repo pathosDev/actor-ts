@@ -100,7 +100,7 @@ abstract class BrokerActor<S, Command, P, Subscription = never> extends Actor<Co
   protected abstract onCommand(command: Command): void | Promise<void>;
 
   // Optional — only for refs the subclass watches itself:
-  protected onTerminated(signal: Terminated): void | Promise<void> {}
+  protected onWatchedTerminated(signal: Terminated): void | Promise<void> {}
 
   // Optional — the spellings this broker's own leaves had before a rename:
   protected retiredLeaves(): RetiredLeaves { return {}; }
@@ -119,7 +119,7 @@ Four categories:
 - **Message handling** (`onCommand`) — one command from the mailbox.
   This is where a subclass's `match(...).exhaustive()` dispatch table
   lives.
-- **Death watch** (`onTerminated`) — optional; see *Subscriber tracking*.
+- **Death watch** (`onWatchedTerminated`) — optional; see *Subscriber tracking*.
 
 `readOptionsFromConfig` is handed the **system** config, not the broker's
 block, and reads its leaves at their full dotted paths under `configKey()` —
@@ -249,7 +249,7 @@ import { Aside } from '@astrojs/starlight/components';
 </Aside>
 
 <Aside type="note" title="Watching refs of your own">
-  Override `onTerminated(signal)` if your actor calls `context.watch` for
+  Override `onWatchedTerminated(signal)` if your actor calls `context.watch` for
   something other than a subscriber — a delivery target, a request's
   originator.  It runs **after** the base has pruned, so the subscriber
   registry it sees has already forgotten the dead ref.  `MqttActor` uses it

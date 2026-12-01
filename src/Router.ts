@@ -177,10 +177,6 @@ class RouterActor<TMessage> extends Actor<TMessage | Broadcast<TMessage>> {
   }
 
   override onReceive(message: TMessage | Broadcast<TMessage> | Terminated): void {
-    if (message instanceof Terminated) {
-      this.onTerminated(message);
-      return;
-    }
     if (message instanceof Broadcast) {
       this.onBroadcast(message);
       return;
@@ -202,7 +198,7 @@ class RouterActor<TMessage> extends Actor<TMessage | Broadcast<TMessage>> {
    * delivers a `Terminated` to an actor that is actually watching the subject,
    * so a routee never saw its sibling's.
    */
-  private onTerminated(message: Terminated): void {
+  override onTerminated(message: Terminated): void {
     // Identity, not `equals`.  `ActorRef.equals` compares addresses, and a
     // restarted pool re-spawns its routees at exactly the same addresses — so
     // an address match lets the *previous* incarnation's notification, still

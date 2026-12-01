@@ -60,7 +60,7 @@ type Message =
  * every dead subscriber would log a warning instead of being cleaned up
  * (the shape of #709).
  */
-type ReceptionistInbox = Message | Terminated;
+type ReceptionistInbox = Message;
 
 /** One service key's registrations as gossip carries them: the key id and its actor paths. */
 type GossipEntry = readonly [id: string, paths: string[]];
@@ -193,7 +193,6 @@ export class Receptionist extends Actor<ReceptionistInbox> {
    */
   override onReceive(message: ReceptionistInbox): void {
     match(message)
-      .with(P.instanceOf(Terminated), (m) => this.onTerminated(m))
       .with(P.instanceOf(Register), (m) => this.onRegister(m))
       .with(P.instanceOf(Deregister), (m) => this.onDeregister(m))
       .with(P.instanceOf(Find), (m) => this.onFind(m))
@@ -290,7 +289,7 @@ export class Receptionist extends Actor<ReceptionistInbox> {
    * dies mid-subscription stays in the map and keeps costing a `tell` into
    * dead letters on every registration change.
    */
-  private onTerminated(message: Terminated): void {
+  override onTerminated(message: Terminated): void {
     const pathStr = message.actor.path.toString();
     // Snapshotted before the drop: `getKeys` hands back the live set, which
     // `deleteRight` is about to empty out from under the loop.

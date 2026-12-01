@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import fc from 'fast-check';
-import { match, P } from 'ts-pattern';
+import { match } from 'ts-pattern';
 import { Actor } from '../../src/Actor.js';
 import type { ActorRef } from '../../src/ActorRef.js';
 import type { Clock } from '../../src/Clock.js';
@@ -103,7 +103,7 @@ type WorkMessage = { readonly kind: 'work' };
 type NodeMessage = FailMessage | WorkMessage;
 
 type WatchMessage = { readonly kind: 'watch'; readonly ref: ActorRef };
-type WatcherMessage = WatchMessage | Terminated;
+type WatcherMessage = WatchMessage;
 
 /** One construction of a node's instance after the first, i.e. one restart attempt. */
 type RestartAttempt = {
@@ -327,7 +327,6 @@ class DeathWatcher extends Actor<WatcherMessage> {
 
   override onReceive(message: WatcherMessage): void {
     match(message)
-      .with(P.instanceOf(Terminated), (m) => this.onTerminated(m))
       .with({ kind: 'watch' }, (m) => this.onWatch(m))
       .exhaustive();
   }
@@ -336,7 +335,7 @@ class DeathWatcher extends Actor<WatcherMessage> {
     this.context.watch(message.ref);
   }
 
-  private onTerminated(message: Terminated): void {
+  override onTerminated(message: Terminated): void {
     const key = keyOf(message.actor);
     this.harness.terminatedSeen.set(key, (this.harness.terminatedSeen.get(key) ?? 0) + 1);
   }
@@ -656,17 +655,16 @@ describe('supervision counterexamples (#1384)', () => {
         }
         override onReceive(): void {}
       }
-      type ParentMessage = { readonly kind: 'spawn' } | Terminated;
+      type ParentMessage = { readonly kind: 'spawn' };
       class ResumingParent extends Actor<ParentMessage> {
         override supervisorStrategy(): SupervisorStrategy {
           return new OneForOneStrategy(() => Directive.Resume);
         }
-        override onReceive(message: ParentMessage): void {
-          if (message instanceof Terminated) {
-            terminated.push(message.actor.path.name);
-            return;
-          }
+        override onReceive(_message: ParentMessage): void {
           this.context.watch(this.context.spawn(Unconstructible, 'unconstructible'));
+        }
+        override onTerminated(signal: Terminated): void {
+          terminated.push(signal.actor.path.name);
         }
       }
       const parent = kit.system.spawn(ResumingParent, 'resuming-parent');

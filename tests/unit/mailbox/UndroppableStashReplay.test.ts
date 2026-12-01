@@ -34,7 +34,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
-import { match, P } from 'ts-pattern';
+import { match } from 'ts-pattern';
 import { Actor } from '../../../src/Actor.js';
 import type { ActorRef } from '../../../src/ActorRef.js';
 import { ActorOptions } from '../../../src/ActorOptions.js';
@@ -47,6 +47,7 @@ import {
   Behaviors,
   typedActor,
   type Behavior,
+  type Signal,
   type StashBuffer,
   type TypedActorContext,
 } from '../../../src/typed/index.js';
@@ -66,7 +67,20 @@ type TargetMessage = DieMessage;
 
 type WatchMessage = { readonly kind: 'watch'; readonly target: ActorRef<TargetMessage> };
 type ReplayMessage = { readonly kind: 'replay' };
-type WatcherMessage = WatchMessage | ReplayMessage | Terminated;
+type WatcherMessage = WatchMessage | ReplayMessage;
+
+/**
+ * What the typed watcher parks in place of the death (#662).  A `Terminated`
+ * reaches a typed behavior only as an `onSignal` signal, which carries the
+ * ref and not the `Terminated` object, so the typed half stashes this domain
+ * message while handling the signal — the envelope it handles is the
+ * exempt-door one either way, which is all the marker question needs.
+ */
+type LostMessage = { readonly kind: 'lost'; readonly name: string };
+type TypedWatcherMessage = WatcherMessage | LostMessage;
+
+/** The death variant of `Signal`, which `src/typed` declares inline. */
+type TerminatedSignal = Extract<Signal, { readonly kind: 'terminated' }>;
 
 /** What one test observes about its watcher, reset per test. */
 type WatcherProbe = {
@@ -115,13 +129,13 @@ class DyingTarget extends Actor<TargetMessage> {
 class UntypedStashingWatcher extends Actor<WatcherMessage> {
   override onReceive(m: WatcherMessage): void {
     match(m)
-      .with(P.instanceOf(Terminated), () => this.onTerminated())
       .with({ kind: 'watch' }, (message) => this.onWatch(message))
       .with({ kind: 'replay' }, () => this.onReplay())
       .exhaustive();
   }
 
-  private onTerminated(): void {
+  /** The death arrives at this hook, not `onReceive` (#662). */
+  override onTerminated(): void {
     // Reached once: the cell retires the watch registration before it invokes
     // the handler, so the replayed notification meets a cell that is no longer
     // watching and is dead-lettered rather than handed back (#1098).  This
@@ -145,26 +159,38 @@ class UntypedStashingWatcher extends Actor<WatcherMessage> {
 
 /* ------------------------- the typed half, as a behavior ------------------- */
 
-const onTypedTerminated = (stash: StashBuffer<WatcherMessage>, signal: Terminated): Behavior<WatcherMessage> => {
-  // No "once only" guard here either, and for the same reason as its untyped
-  // twin above: the typed replay goes through `prependUserMessages` and meets
-  // the same retired-watch gate, so it is dead-lettered rather than handed
-  // back (#1098).
-  stash.stash(signal);
+const onTypedSignal = (stash: StashBuffer<TypedWatcherMessage>, signal: Signal): Behavior<TypedWatcherMessage> =>
+  match(signal)
+    .with({ kind: 'terminated' }, (terminated) => onTypedTerminated(stash, terminated))
+    .otherwise(() => onTypedOtherSignal());
+
+/** `post-stop` and `pre-restart` are not what this file is about. */
+const onTypedOtherSignal = (): Behavior<TypedWatcherMessage> => Behaviors.same;
+
+const onTypedTerminated = (
+  stash: StashBuffer<TypedWatcherMessage>,
+  signal: TerminatedSignal,
+): Behavior<TypedWatcherMessage> => {
+  // Parked while the death's own envelope is the one being handled, so the
+  // buffer records its marker.  The replayed `lost` is an ordinary message,
+  // handled once by `onTypedLost` — no stash loop to guard against.
+  stash.stash({ kind: 'lost', name: signal.ref.path.name });
   probe.stashed.value = true;
   return Behaviors.same;
 };
 
+const onTypedLost = (): Behavior<TypedWatcherMessage> => Behaviors.same;
+
 const onTypedWatch = (
-  context: TypedActorContext<WatcherMessage>,
+  context: TypedActorContext<TypedWatcherMessage>,
   message: WatchMessage,
-): Behavior<WatcherMessage> => {
+): Behavior<TypedWatcherMessage> => {
   context.watch(message.target);
   probe.watched.value = true;
   return Behaviors.same;
 };
 
-const onTypedReplay = (stash: StashBuffer<WatcherMessage>): Behavior<WatcherMessage> => {
+const onTypedReplay = (stash: StashBuffer<TypedWatcherMessage>): Behavior<TypedWatcherMessage> => {
   stash.unstashAll();
   probe.replayed.value = true;
   return Behaviors.same;
@@ -173,18 +199,20 @@ const onTypedReplay = (stash: StashBuffer<WatcherMessage>): Behavior<WatcherMess
 /**
  * The typed mirror of {@link UntypedStashingWatcher}.
  *
- * No `onSignal`: `TypedActor` routes a `Terminated` to the signal handler only
- * when one is installed, and this behavior wants the notification as a
- * *message* — which is what makes it stashable through `StashBuffer` at all.
+ * With an `onSignal`: since #662 a `Terminated` reaches a typed behavior only
+ * as a signal — without a handler it is the death pact — so the death is
+ * parked from the signal handler, as a `lost` message.
  */
-const typedStashingWatcher = (): Behavior<WatcherMessage> =>
-  Behaviors.withStash<WatcherMessage>(4, (stash) =>
-    Behaviors.receive<WatcherMessage>((context, message) =>
-      match(message)
-        .with(P.instanceOf(Terminated), (signal) => onTypedTerminated(stash, signal))
-        .with({ kind: 'watch' }, (m) => onTypedWatch(context, m))
-        .with({ kind: 'replay' }, () => onTypedReplay(stash))
-        .exhaustive(),
+const typedStashingWatcher = (): Behavior<TypedWatcherMessage> =>
+  Behaviors.withStash<TypedWatcherMessage>(4, (stash) =>
+    Behaviors.receiveWithSignal<TypedWatcherMessage>(
+      (context, message) =>
+        match(message)
+          .with({ kind: 'watch' }, (m) => onTypedWatch(context, m))
+          .with({ kind: 'replay' }, () => onTypedReplay(stash))
+          .with({ kind: 'lost' }, () => onTypedLost())
+          .exhaustive(),
+      (_context, signal) => onTypedSignal(stash, signal),
     ),
   );
 
@@ -246,10 +274,10 @@ describe('the undroppable marker across the two stash replays — #729, #1319', 
   test('the typed stash replay rebuilds the envelope and gives the marker back — #1319', async () => {
     probe = newProbe();
     const system = newSystem('1319-typed-stash-replay');
-    const mailbox = new ReplayRecordingMailbox<WatcherMessage>();
-    const watcherOptions = ActorOptions.create<WatcherMessage>().withMailbox(() => mailbox);
+    const mailbox = new ReplayRecordingMailbox<TypedWatcherMessage>();
+    const watcherOptions = ActorOptions.create<TypedWatcherMessage>().withMailbox(() => mailbox);
     const watcher = system.spawnAnonymous(
-      typedActor<WatcherMessage>(typedStashingWatcher()),
+      typedActor<TypedWatcherMessage>(typedStashingWatcher()),
       watcherOptions,
     );
 
@@ -259,9 +287,11 @@ describe('the undroppable marker across the two stash replays — #729, #1319', 
     // envelope from scratch: same message, no sender.  The marker is the one
     // piece of envelope state it restores — the buffer recorded at stash time
     // that the envelope being handled carried it (#1319).
+    // Since #662 the parked message is the `lost` the signal handler stashed,
+    // no longer the `Terminated` itself — see `TypedWatcherMessage`.
     expect(mailbox.replayedEnvelopes.length).toBe(1);
     const replayed = mailbox.replayedEnvelopes[0]!;
-    expect(replayed.message).toBeInstanceOf(Terminated);
+    expect(replayed.message).toEqual({ kind: 'lost', name: 'target' });
     expect(replayed.sender).toBeNull();
     expect(replayed.undroppable).toBe(true);
 

@@ -108,10 +108,6 @@ class ScatterGatherRouterActor<TMessage> extends Actor<TMessage> {
    * message to every routee, so the wrapper would mean nothing.
    */
   override onReceive(message: TMessage | Terminated): void {
-    if (message instanceof Terminated) {
-      this.onTerminated(message);
-      return;
-    }
     this.onScatter(message as TMessage);
   }
 
@@ -121,7 +117,7 @@ class ScatterGatherRouterActor<TMessage> extends Actor<TMessage> {
    * same addresses, so an address match would let a stale notification
    * remove the live routee that inherited the name.
    */
-  private onTerminated(message: Terminated): void {
+  override onTerminated(message: Terminated): void {
     const index = this.routees.indexOf(message.actor as ActorRef<TMessage>);
     if (index >= 0) this.routees.splice(index, 1);
   }

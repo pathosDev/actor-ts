@@ -36,15 +36,19 @@
  * Both doors are tested twice, once through `ActorContext.stash()` and once
  * through the typed DSL's `Behaviors.withStash`, because the two park
  * different things — the envelope and a bare message — and that difference is
- * exactly what used to make them disagree.
+ * exactly what used to make them disagree.  Since #662 the typed plain-watch
+ * door is closed altogether: a typed behavior is never handed that
+ * `Terminated` as a message, so its test pins the death pact instead.
  */
 import { describe, expect, test } from 'bun:test';
-import { match, P } from 'ts-pattern';
+import { match } from 'ts-pattern';
 import { Actor } from '../../src/Actor.js';
 import type { ActorRef } from '../../src/ActorRef.js';
 import { ActorSystem } from '../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../src/ActorSystemOptions.js';
+import { ActorOptions } from '../../src/ActorOptions.js';
 import { LogLevel, NoopLogger } from '../../src/Logger.js';
+import { DeathPactError, Directive, OneForOneStrategy } from '../../src/Supervision.js';
 import { DeadLetter, Terminated } from '../../src/SystemMessages.js';
 import {
   Behaviors,
@@ -70,7 +74,7 @@ type SubjectMessage = DieMessage;
 type WatchMessage = { readonly kind: 'watch'; readonly subject: ActorRef<SubjectMessage> };
 type OpenMessage = { readonly kind: 'open' };
 type WorkerLostMessage = { readonly kind: 'workerLost'; readonly name: string };
-type WatcherMessage = WatchMessage | OpenMessage | WorkerLostMessage | Terminated;
+type WatcherMessage = WatchMessage | OpenMessage | WorkerLostMessage;
 
 /** What one test observes about its watcher; one instance per test. */
 type WatcherProbe = {
@@ -113,7 +117,6 @@ class ParkingWatcher extends Actor<WatcherMessage> {
 
   override onReceive(m: WatcherMessage): void {
     match(m)
-      .with(P.instanceOf(Terminated), (signal) => this.onTerminated(signal))
       .with({ kind: 'watch' }, (message) => this.onWatch(message))
       .with({ kind: 'open' }, () => this.onOpen())
       .with({ kind: 'workerLost' }, (message) => this.onWorkerLost(message))
@@ -132,7 +135,7 @@ class ParkingWatcher extends Actor<WatcherMessage> {
     this.probe.replayed.value = true;
   }
 
-  private onTerminated(signal: Terminated): void {
+  override onTerminated(signal: Terminated): void {
     if (this.open) {
       this.probe.seen.push(`replayed:${signal.actor.path.name}`);
       return;
@@ -165,21 +168,6 @@ const onTypedWatch = (
   return Behaviors.same;
 };
 
-const onTypedTerminated = (
-  probe: WatcherProbe,
-  stash: StashBuffer<WatcherMessage>,
-  open: { value: boolean },
-  signal: Terminated,
-): Behavior<WatcherMessage> => {
-  if (open.value) {
-    probe.seen.push(`replayed:${signal.actor.path.name}`);
-    return Behaviors.same;
-  }
-  stash.stash(signal);
-  probe.parked.value = true;
-  return Behaviors.same;
-};
-
 const onTypedWorkerLost = (
   probe: WatcherProbe,
   stash: StashBuffer<WatcherMessage>,
@@ -209,9 +197,10 @@ const onTypedOpen = (
 /**
  * The typed mirror of {@link ParkingWatcher}.
  *
- * No `onSignal`: `TypedActor` routes a `Terminated` to the signal handler only
- * when one is installed, and this behavior wants the notification as a
- * *message* — which is what makes it stashable through `StashBuffer` at all.
+ * No `onSignal`, and since #662 no `Terminated` arm either: a plain-watch death
+ * never reaches a typed receive handler as a message any more — it goes to
+ * `onSignal` when there is one, and to the death pact otherwise — so only the
+ * `watchWith` door can park a death through `StashBuffer`.
  */
 const typedParkingWatcher = (
   probe: WatcherProbe,
@@ -221,7 +210,6 @@ const typedParkingWatcher = (
   return Behaviors.withStash<WatcherMessage>(4, (stash) =>
     Behaviors.receive<WatcherMessage>((context, message) =>
       match(message)
-        .with(P.instanceOf(Terminated), (signal) => onTypedTerminated(probe, stash, open, signal))
         .with({ kind: 'watch' }, (m) => onTypedWatch(context, probe, lostMessage, m))
         .with({ kind: 'open' }, () => onTypedOpen(probe, stash, open))
         .with({ kind: 'workerLost' }, (m) => onTypedWorkerLost(probe, stash, open, m))
@@ -376,28 +364,37 @@ describe('a stashed plain-watch Terminated becomes a dead letter — #1098', () 
     }
   }, 10_000);
 
-  test('the typed withStash replay follows the same rule', async () => {
+  test('the typed DSL has no plain-watch Terminated to park — without onSignal it is a death pact', async () => {
+    // Changed by #662: this used to stash the `Terminated` the typed receive
+    // handler was handed and assert the replay was dead-lettered.  A typed
+    // behavior is no longer handed a plain-watch `Terminated` as a message, so
+    // there is nothing for `StashBuffer` to park; a behavior with no
+    // `onSignal` gets the death pact instead, and supervision decides.
     const probe = newProbe();
+    const decided: Error[] = [];
     const system = newSystem('1098-typed-watch');
     try {
-      const letters = await listenForDeadLetters(system);
+      const recordingStrategy = new OneForOneStrategy((error) => { decided.push(error); return Directive.Stop; });
+      const watcherOptions = ActorOptions.create<WatcherMessage>().withSupervisorStrategy(recordingStrategy);
       const watcher = system.spawnAnonymous(
         typedActor<WatcherMessage>(typedParkingWatcher(probe, null)),
+        watcherOptions,
       );
+      const subject = system.spawn(Subject, 'subject') as ActorRef<SubjectMessage>;
+      watcher.tell({ kind: 'watch', subject });
+      await awaitCondition(() => probe.seen.includes('watching'), {
+        timeoutMs: 4_000,
+        label: 'the watcher registered its death watch',
+      });
 
-      await parkADeathAndReplayIt(system, watcher, probe);
-
-      // The typed buffer parks a bare message and `prependUserMessages`
-      // rebuilds the envelope around it, so this arrives by a different route
-      // — and has to meet the same answer, or "stash a death" means two things
-      // depending on which DSL the actor is written in.
-      await awaitCondition(
-        () => letters.some((letter) => letter.message instanceof Terminated),
-        { timeoutMs: 4_000, label: 'the replayed Terminated reached dead letters' },
-      );
-      const letter = letters.find((l) => l.message instanceof Terminated) as DeadLetter;
-      expect((letter.message as Terminated).actor.path.name).toBe('subject');
-      expect(letter.recipient.equals(watcher)).toBe(true);
+      subject.tell({ kind: 'die' });
+      await awaitCondition(() => decided.length === 1, {
+        timeoutMs: 4_000,
+        label: 'the unhandled death reached supervision',
+      });
+      expect(decided[0]).toBeInstanceOf(DeathPactError);
+      expect((decided[0] as DeathPactError).actorPath).toContain('subject');
+      expect(probe.parked.value).toBe(false);
       expect(probe.seen).toEqual(['watching']);
     } finally {
       await system.terminate();

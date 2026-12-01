@@ -142,9 +142,9 @@ keep the current behavior, a new behavior to swap.
 The handler is scoped to the behavior that declared it.  Transition
 to a `Behaviors.receive` with no `onSignal` and the registration is
 gone: `post-stop` and `pre-restart` fire nowhere, and a watched
-actor's death arrives at the receive handler as an ordinary
-`Terminated` message again.  Re-declare `onSignal` in each state that
-needs it — see
+actor's death fails the actor with a `DeathPactError`, the default for
+a death nobody handles (#662).  It never reaches the receive handler
+as a message.  Re-declare `onSignal` in each state that needs it — see
 [`receiveWithSignal`](/typed/behaviors/#receivewithsignal--handler--lifecycle-signals).
 
 ## Where the seams show
@@ -168,7 +168,7 @@ untyped, a few details surface:
 - **Watching is one-way.**  A typed actor can `context.watch(ref)` an
   untyped ref or vice versa.  The terminated signal arrives at
   the typed side via the `terminated` signal; at the untyped side
-  via a `Terminated` message.
+  via `onTerminated` (#662).
 
 ## Initial-behavior gotchas
 

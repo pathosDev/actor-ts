@@ -12,7 +12,6 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { Actor } from '../../src/Actor.js';
-import { ReceiveTimeout } from '../../src/SystemMessages.js';
 import type { ManualScheduler } from '../../src/testkit/ManualScheduler.js';
 import { TestKit } from '../../src/testkit/TestKit.js';
 import { awaitCondition } from '../util/AwaitCondition.js';
@@ -58,8 +57,8 @@ describe('ReceiveTimeout does not count time spent working (#922)', () => {
     const work = gate();
     class Busy extends Actor<unknown> {
       override preStart(): void { this.context.setReceiveTimeout(TIMEOUT_MS); }
-      override async onReceive(message: unknown): Promise<void> {
-        if (message === ReceiveTimeout.instance) { events.push('timeout'); return; }
+      override onReceiveTimeout(): void { events.push('timeout'); }
+      override async onReceive(_message: unknown): Promise<void> {
         events.push('work');
         await work.promise;
         events.push('done');
@@ -90,9 +89,8 @@ describe('ReceiveTimeout does not count time spent working (#922)', () => {
         await startup.promise;
         events.push('started');
       }
-      override onReceive(message: unknown): void {
-        if (message === ReceiveTimeout.instance) events.push('timeout');
-      }
+      override onReceive(_message: unknown): void {}
+      override onReceiveTimeout(): void { events.push('timeout'); }
     }
     const { kit, scheduler } = start('rt-slow-start');
     kit.system.spawn(SlowStart, 'slow');
@@ -117,8 +115,8 @@ describe('ReceiveTimeout does not count time spent working (#922)', () => {
         await restart.promise;
         events.push('restarted');
       }
-      override onReceive(message: unknown): void {
-        if (message === ReceiveTimeout.instance) { events.push('timeout'); return; }
+      override onReceiveTimeout(): void { events.push('timeout'); }
+      override onReceive(_message: unknown): void {
         throw new Error('boom');
       }
     }

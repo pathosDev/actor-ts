@@ -27,7 +27,7 @@
  * synchronous handler and wrong for an asynchronous one.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { match, P } from 'ts-pattern';
+import { match } from 'ts-pattern';
 import { Actor } from '../../../src/Actor.js';
 import { ActorOptions } from '../../../src/ActorOptions.js';
 import { ActorSystem } from '../../../src/ActorSystem.js';
@@ -44,7 +44,7 @@ import { RecordingLogger } from '../../util/RecordingLogger.js';
 
 type ChangedMessage = { readonly kind: 'changed'; readonly value: number };
 type ProbeMessage = { readonly kind: 'probe'; readonly label: string };
-type RecipientMessage = ChangedMessage | ProbeMessage | Terminated;
+type RecipientMessage = ChangedMessage | ProbeMessage;
 type StasherMessage = ChangedMessage | ProbeMessage;
 
 const changed = (value: number): ChangedMessage => ({ kind: 'changed', value });
@@ -105,7 +105,6 @@ class Recipient extends Actor<RecipientMessage> {
     return match(message)
       .with({ kind: 'changed' }, (m) => this.onChanged(m))
       .with({ kind: 'probe' }, (m) => this.onProbe(m))
-      .with(P.instanceOf(Terminated), (m) => this.onTerminated(m))
       .exhaustive();
   }
 
@@ -120,7 +119,8 @@ class Recipient extends Actor<RecipientMessage> {
     return this.finish();
   }
 
-  private onTerminated(message: Terminated): void {
+  /** A `Terminated` that got past the cell's gate lands here, not in `onReceive` (#662). */
+  override onTerminated(message: Terminated): void {
     this.journal.push(`terminated:${message.actor.path.name}`);
   }
 
@@ -141,7 +141,6 @@ class Thrower extends Actor<RecipientMessage> {
     return match(message)
       .with({ kind: 'changed' }, (m) => this.onChanged(m))
       .with({ kind: 'probe' }, (m) => this.onProbe(m))
-      .with(P.instanceOf(Terminated), () => this.onTerminated())
       .exhaustive();
   }
 
@@ -156,7 +155,8 @@ class Thrower extends Actor<RecipientMessage> {
     this.journal.push(`receive:${message.label}`);
   }
 
-  private onTerminated(): void {
+  /** A `Terminated` that got past the cell's gate lands here, not in `onReceive` (#662). */
+  override onTerminated(): void {
     this.journal.push('terminated');
   }
 }
@@ -458,7 +458,9 @@ describe('a release whose message is never handled is never called — #1468', (
 
     const forged = new Terminated(stranger);
     let calls = 0;
-    cell.postSignalEnvelope({ message: forged, sender: null }, () => { calls++; });
+    // Not a message of the recipient's protocol (#662 took `Terminated` out
+    // of it), so the cast: this posts it the way the cell posts a signal.
+    cell.postSignalEnvelope({ message: forged as unknown as RecipientMessage, sender: null }, () => { calls++; });
     ref.tell(probe('after'));
     await awaitCondition(() => journal.includes('receive:after'), {
       timeoutMs: 4_000,

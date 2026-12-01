@@ -151,14 +151,15 @@ test('watch delivers Terminated when target stops', async () => {
   class Watched extends Actor<string> {
     override onReceive(_: string): void { this.self.stop(); }
   }
-  class Watcher extends Actor<string | Terminated> {
+  class Watcher extends Actor<string> {
     override preStart(): void {
       const child = this.context.spawn(Watched, 'w');
       this.context.watch(child);
       child.tell('die');
     }
-    override onReceive(m: string | Terminated): void {
-      if (m instanceof Terminated) seen.push(m.actor.path.name);
+    override onReceive(_: string): void {}
+    override onTerminated(t: Terminated): void {
+      seen.push(t.actor.path.name);
     }
   }
   const sys = newSystem();
@@ -260,10 +261,8 @@ test('setReceiveTimeout fires ReceiveTimeout', async () => {
   let fired = false;
   class T extends Actor<unknown> {
     override preStart(): void { this.context.setReceiveTimeout(20); }
-    override onReceive(m: unknown): void {
-      const name = (m as { constructor?: { name?: string } })?.constructor?.name;
-      if (name === 'ReceiveTimeout') { fired = true; this.self.stop(); }
-    }
+    override onReceive(_: unknown): void {}
+    override onReceiveTimeout(): void { fired = true; this.self.stop(); }
   }
   const sys = newSystem();
   sys.spawn(T, 't');

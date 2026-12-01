@@ -374,12 +374,14 @@ describe('ActorRef serialisation across cluster nodes', () => {
       class Subject extends Actor<'stop'> {
         override onReceive(): void { this.context.stopSelf(); }
       }
-      type WatcherCommand = { kind: 'watch'; subject: ActorRef } | Terminated;
+      type WatcherCommand = { kind: 'watch'; subject: ActorRef };
       class Watcher extends Actor<WatcherCommand> {
         readonly terminations: Terminated[] = [];
         override onReceive(command: WatcherCommand): void {
-          if (command instanceof Terminated) this.terminations.push(command);
-          else this.context.watch(command.subject);
+          this.context.watch(command.subject);
+        }
+        override onTerminated(terminated: Terminated): void {
+          this.terminations.push(terminated);
         }
       }
 

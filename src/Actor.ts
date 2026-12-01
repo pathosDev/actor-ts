@@ -5,7 +5,8 @@ import type { Cluster } from './cluster/Cluster.js';
 import type { EntityContext } from './EntityContext.js';
 import { recordUnhandled } from './internal/Unhandled.js';
 import type { Logger } from './Logger.js';
-import { defaultStrategy, SupervisorStrategy } from './Supervision.js';
+import { DeathPactError, defaultStrategy, SupervisorStrategy } from './Supervision.js';
+import type { Terminated } from './SystemMessages.js';
 import type { Option } from './util/Option.js';
 
 /**
@@ -119,6 +120,32 @@ export abstract class Actor<TMessage = unknown> {
    * A thrown error (sync or async) is caught by the supervisor.
    */
   abstract onReceive(message: TMessage): void | Promise<void>;
+
+  /**
+   * An actor this one watches has stopped.  The cell calls this instead of
+   * {@link onReceive}, so `onReceive` takes exactly `TMessage` and a
+   * `match(message).…exhaustive()` over the actor's own protocol never meets a
+   * signal it has no arm for (#662).  `watchWith(ref, message)` still delivers
+   * its own message to `onReceive`; only a plain `watch` ends up here.
+   *
+   * **The default throws {@link DeathPactError}** — the death pact: an actor
+   * that watched another and said nothing about its death fails, and its
+   * supervisor decides what that means.  Override it to handle the death; an
+   * override that does nothing is how to say "noted, carry on".
+   */
+  onTerminated(terminated: Terminated): void | Promise<void> {
+    throw new DeathPactError(terminated.actor.path.toString());
+  }
+
+  /**
+   * The idle time set with `context.setReceiveTimeout(ms)` has passed with no
+   * message.  Called instead of {@link onReceive} (#662).  Default: nothing —
+   * the signal only arrives for an actor that asked for it, so a missing
+   * override is a choice, not an oversight worth failing over.
+   */
+  onReceiveTimeout(): void | Promise<void> {
+    /* override to act on idleness */
+  }
 
   /**
    * Say that this actor was handed `message` and declined it — the blessed

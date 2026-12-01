@@ -825,9 +825,8 @@ type DistributedDataHandedOverMessage = {
 };
 
 /**
- * Everything the replicator handles.  `Terminated` is here because it watches
- * its actor subscribers; it reaches the actor through death watch, never from
- * a holder of the ref.
+ * Everything the replicator handles in `onReceive`.  A watched subscriber's
+ * `Terminated` goes to `onTerminated` instead (#662).
  */
 type ActorMessage =
   | UpdateMessage
@@ -836,8 +835,7 @@ type ActorMessage =
   | WireFrameMessage
   | DistributedDataSubscribeMessage
   | DistributedDataUnsubscribeMessage
-  | DistributedDataHandedOverMessage
-  | Terminated;
+  | DistributedDataHandedOverMessage;
 
 /**
  * Public handle returned from `extension.start(cluster)`.  Holds a
@@ -1568,7 +1566,6 @@ class DistributedDataActor extends Actor<ActorMessage> {
 
   override onReceive(message: ActorMessage): void {
     match(message)
-      .with(P.instanceOf(Terminated), (m) => this.onTerminated(m))
       .with({ kind: 'ddata-update' }, (m) => this.onUpdate(m))
       .with({ kind: 'ddata-delete' }, (m) => this.onDelete(m))
       .with({ kind: 'ddata-read' }, (m) => this.onRead(m))
@@ -1669,7 +1666,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
    *
    * No `unwatch`: the cell dropped the watch when it delivered this.
    */
-  private onTerminated(message: Terminated): void {
+  override onTerminated(message: Terminated): void {
     const path = message.actor.path.toString();
     const entry = this.view.subscribers.get(path);
     if (entry === undefined) return;

@@ -123,6 +123,28 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Changed
 
+- **BREAKING: `Terminated` and `ReceiveTimeout` go to their own hooks, and an
+  unhandled `Terminated` is a death pact** (#662, #453). The cell used to
+  deliver both into `onReceive`, cast to the actor's message type, so every
+  actor that watched anything widened its protocol, and the documented
+  `match(message)…exhaustive()` threw on the `Terminated` that
+  `context.watch` produced — a restart loop. `Actor` now has
+  `onTerminated(terminated)` and `onReceiveTimeout()`, called instead of
+  `onReceive`, which takes exactly the actor's own messages; `become`
+  behaviors do not see the signals either. The default `onTerminated` throws
+  `DeathPactError`, as in Akka, so a death nobody handles reaches supervision
+  instead of vanishing; the default `onReceiveTimeout` does nothing.
+  `watchWith` is unchanged. A typed actor routes the death to its behavior's
+  `onSignal`, or gets the death pact. `BrokerActor`'s subclass hook is now
+  `onWatchedTerminated` — the base overrides `onTerminated` to prune
+  subscribers first.
+  *Migration:* move `if (message instanceof Terminated) …` out of `onReceive`
+  into `override onTerminated(terminated: Terminated) { … }`, and
+  `if (message === ReceiveTimeout.instance) …` into
+  `override onReceiveTimeout() { … }`; drop `Terminated` from message type
+  unions. An actor that watches and must not fail when the watched one dies
+  needs an `onTerminated` override, even an empty one. A broker subclass
+  renames its `onTerminated` override to `onWatchedTerminated`.
 - **BREAKING — an injected cluster transport must be built for this node's
   address, and takes no TLS settings beside it** (#1854). `Cluster.join` now
   refuses, with an `OptionsError` naming both addresses, a

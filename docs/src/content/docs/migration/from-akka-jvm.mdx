@@ -22,10 +22,10 @@ named identically.  This guide walks through the translation.
 | `become(receive)` | `context.become(handler)` |
 | `stash() / unstashAll()` | `context.stash() / context.unstashAll()` |
 | `context.watch(ref)` | `context.watch(ref)` |
-| `Terminated(ref)` | `Terminated` system message |
+| `Terminated(ref)` | `onTerminated(terminated)` hook — unhandled, a `DeathPactError`, as in Akka |
 | `PoisonPill` | `PoisonPill.instance` |
 | `Kill` | `Kill.instance` |
-| `setReceiveTimeout(d)` | `context.setReceiveTimeout(ms)` |
+| `setReceiveTimeout(d)` | `context.setReceiveTimeout(ms)`, delivered to `onReceiveTimeout()` |
 | `EventStream` | `system.eventStream` (node-local, same as on the JVM) |
 | — | `cluster.eventStream` (the same channels, cluster-wide) |
 | `Cluster.get(system).join(...)` | `Cluster.join(system, settings)` |

@@ -16,10 +16,10 @@ class Child extends Actor<'work' | 'die'> {
   }
 }
 
-class Watcher extends Actor<'start' | 'kill' | Terminated> {
+class Watcher extends Actor<'start' | 'kill'> {
   private child?: import('../src/index.js').ActorRef<'work' | 'die'>;
 
-  override onReceive(message: 'start' | 'kill' | Terminated): void {
+  override onReceive(message: 'start' | 'kill'): void {
     if (message === 'start') {
       this.child = this.context.spawn(Child, 'kid');
       this.context.watch(this.child);
@@ -28,12 +28,14 @@ class Watcher extends Actor<'start' | 'kill' | Terminated> {
     }
     if (message === 'kill') {
       this.child?.tell('die');
-      return;
     }
-    if (message instanceof Terminated) {
-      console.log(`[watcher] received Terminated(${message.actor.path.toString()})`);
-      this.self.stop();
-    }
+  }
+
+  // A watched actor's death arrives here, not in onReceive.  Without this
+  // override the default would fail the watcher with a DeathPactError.
+  override onTerminated(terminated: Terminated): void {
+    console.log(`[watcher] received Terminated(${terminated.actor.path.toString()})`);
+    this.self.stop();
   }
 }
 

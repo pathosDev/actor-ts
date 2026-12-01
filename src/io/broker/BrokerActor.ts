@@ -420,19 +420,21 @@ export abstract class BrokerActor<
    * ts-pattern cannot build a `Pattern<>` for a union that still contains one.
    */
   override onReceive(message: Command | Terminated): void | Promise<void> {
-    if (message instanceof Terminated) return this.onTerminatedSignal(message);
     return this.onCommand(message as Command);
   }
 
   /**
    * Prune first, then pass the signal on.  A subclass that watches refs of its
    * own — `MqttActor` watches per-pattern delivery targets — still has to see
-   * the death, and pruning first means {@link onTerminated} observes a registry
-   * that has already forgotten the dead subscriber rather than one mid-update.
+   * the death, and pruning first means {@link onWatchedTerminated} observes a
+   * registry that has already forgotten the dead subscriber rather than one
+   * mid-update.  The cell calls this hook directly since #662, so a subclass
+   * overrides {@link onWatchedTerminated} rather than this, which would skip
+   * the prune.
    */
-  private onTerminatedSignal(signal: Terminated): void | Promise<void> {
+  override onTerminated(signal: Terminated): void | Promise<void> {
     this.pruneTerminatedSubscriber(signal.actor);
-    return this.onTerminated(signal);
+    return this.onWatchedTerminated(signal);
   }
 
   /**
@@ -448,9 +450,10 @@ export abstract class BrokerActor<
   /**
    * A watched actor stopped.  Everything {@link subscribeRef} registered for it
    * is already gone by the time this runs, so override it only for watches the
-   * subclass installed itself.  Default: no-op.
+   * subclass installed itself.  Default: no-op — a broker watches its
+   * subscribers itself, so their deaths are expected and never a death pact.
    */
-  protected onTerminated(_signal: Terminated): void | Promise<void> {
+  protected onWatchedTerminated(_signal: Terminated): void | Promise<void> {
     /* subclasses with their own `context.watch` calls override this */
   }
 

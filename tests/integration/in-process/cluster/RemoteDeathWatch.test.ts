@@ -71,7 +71,6 @@ type WatcherCommand =
   | { kind: 'watch'; subject: ActorRef }
   | { kind: 'watchWith'; subject: ActorRef; message: string }
   | { kind: 'unwatch'; subject: ActorRef }
-  | Terminated
   | string;
 
 /** Records every `Terminated` and every custom watch message it is handed. */
@@ -79,8 +78,11 @@ class Watcher extends Actor<WatcherCommand> {
   readonly terminations: Terminated[] = [];
   readonly custom: string[] = [];
 
+  override onTerminated(terminated: Terminated): void {
+    this.terminations.push(terminated);
+  }
+
   override onReceive(command: WatcherCommand): void {
-    if (command instanceof Terminated) { this.terminations.push(command); return; }
     if (typeof command === 'string') { this.custom.push(command); return; }
     if (command.kind === 'watch') this.context.watch(command.subject);
     else if (command.kind === 'watchWith') this.context.watchWith(command.subject, command.message);

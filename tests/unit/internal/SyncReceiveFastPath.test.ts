@@ -163,6 +163,8 @@ describe('sync fast path — the two sides of the fork agree', () => {
           if (kind === 'sync') return body();
           return Promise.resolve().then(body);
         }
+        // The timeout reaches this hook, not `onReceive` (#662).
+        override onReceiveTimeout(): void { seen.push('ReceiveTimeout'); }
       }
       class Parent extends Actor<'start'> {
         override supervisorStrategy(): SupervisorStrategy {
@@ -196,7 +198,7 @@ describe('sync fast path — the two sides of the fork agree', () => {
       class Worker extends Actor<'die'> {
         override onReceive(): void { this.self.stop(); }
       }
-      type WatcherMessage = 'start' | { readonly kind: 'lost'; readonly name: string } | Terminated;
+      type WatcherMessage = 'start' | { readonly kind: 'lost'; readonly name: string };
       class Watcher extends Actor<WatcherMessage> {
         override onReceive(message: WatcherMessage): void | Promise<void> {
           const body = (): void => {
@@ -206,11 +208,14 @@ describe('sync fast path — the two sides of the fork agree', () => {
               worker.tell('die');
               return;
             }
-            seen.push(message instanceof Terminated ? 'terminated' : `lost:${message.name}`);
+            seen.push(`lost:${message.name}`);
           };
           if (kind === 'sync') return body();
           return Promise.resolve().then(body);
         }
+        // A raw signal would come here since #662; recorded so the assertion
+        // below still sees it if the substitution were skipped.
+        override onTerminated(): void { seen.push('terminated'); }
       }
       const system = newSystem(`fastpath-watchwith-${kind}`);
       system.spawn(Watcher, 'watcher').tell('start');
@@ -229,10 +234,13 @@ describe('sync fast path — the two sides of the fork agree', () => {
       const seen: string[] = [];
       class Plain extends Actor<unknown> {
         override onReceive(message: unknown): void | Promise<void> {
-          const body = (): void => { seen.push(message instanceof Terminated ? 'terminated' : String(message)); };
+          const body = (): void => { seen.push(String(message)); };
           if (kind === 'sync') return body();
           return Promise.resolve().then(body);
         }
+        // A delivered `Terminated` would come here since #662, not to
+        // `onReceive`; recorded so the assertion below would see it.
+        override onTerminated(): void { seen.push('terminated'); }
       }
       const system = newSystem(`fastpath-unwatched-${kind}`);
       const letters = await collectDeadLetters(system);

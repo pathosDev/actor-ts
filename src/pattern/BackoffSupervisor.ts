@@ -254,10 +254,6 @@ export class BackoffSupervisor<T> extends Actor<unknown> {
   }
 
   override async onReceive(message: unknown): Promise<void> {
-    if (message instanceof Terminated) {
-      this.handleTerminated(message);
-      return;
-    }
     // Internal respawn tick.  The timer below is the only thing that can put
     // one on this queue — not by convention but because `RESPAWN_TICK` is a
     // module-private symbol nothing outside this file can name or rebuild, and
@@ -467,6 +463,11 @@ export class BackoffSupervisor<T> extends Actor<unknown> {
       DRAIN_TICK as unknown as never,
       this.settings.drainGraceMs,
     );
+  }
+
+  /** A watched actor stopped — the cell calls this instead of `onReceive` (#662). */
+  override onTerminated(message: Terminated): void {
+    this.handleTerminated(message);
   }
 
   private handleTerminated(message: Terminated): void {

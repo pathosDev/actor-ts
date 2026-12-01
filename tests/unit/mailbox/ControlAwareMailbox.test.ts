@@ -439,8 +439,14 @@ type WatchMessage = { readonly kind: 'watch'; readonly target: ActorRef<DieMessa
 type BlockMessage = { readonly kind: 'block' };
 type UrgentMessage = { readonly kind: 'urgent'; readonly index: number };
 type WorkMessage = { readonly kind: 'work'; readonly index: number };
-/** What the actor cases below are told — and what their predicates are written against. */
-type ParkedMessage = WatchMessage | BlockMessage | UrgentMessage | WorkMessage | Terminated;
+/** What the actor cases below are told. */
+type ParkingActorMessage = WatchMessage | BlockMessage | UrgentMessage | WorkMessage;
+/**
+ * What their mailboxes hold, and so what their predicates are written against:
+ * a watched death still queues as a `Terminated` even though, since #662, the
+ * cell hands it to `onTerminated` rather than `onReceive`.
+ */
+type ParkedMessage = ParkingActorMessage | Terminated;
 
 /**
  * Written for the actor's own protocol only, the way an exhaustive matcher
@@ -721,10 +727,9 @@ class DyingTarget extends Actor<DieMessage> {
 }
 
 /** Watches on demand, parks inside a handler, and records what it is handed. */
-class ParkingActor extends Actor<ParkedMessage> {
-  override async onReceive(m: ParkedMessage): Promise<void> {
+class ParkingActor extends Actor<ParkingActorMessage> {
+  override async onReceive(m: ParkingActorMessage): Promise<void> {
     await match(m)
-      .with(P.instanceOf(Terminated), (message) => this.onTerminated(message))
       .with({ kind: 'watch' }, (message) => this.onWatch(message))
       .with({ kind: 'block' }, () => this.onBlock())
       .with({ kind: 'urgent' }, (message) => this.onUrgent(message))
@@ -736,7 +741,8 @@ class ParkingActor extends Actor<ParkedMessage> {
     actorProbe.stopped.value = true;
   }
 
-  private onTerminated(message: Terminated): void {
+  /** The watched death arrives here, not in `onReceive` (#662). */
+  override onTerminated(message: Terminated): void {
     actorProbe.seen.push(`terminated:${message.actor.path.name}`);
   }
 

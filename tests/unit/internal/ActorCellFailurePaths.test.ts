@@ -64,7 +64,7 @@ describe('an actor whose constructor throws is stopped, not left suspended (#914
 
   /** Spawns the unbuildable child, watches it, and reports `Terminated`. */
   function parentClass(seen: string[], strategy: SupervisorStrategy | null) {
-    return class Parent extends Actor<ParentQuery | Terminated> {
+    return class Parent extends Actor<ParentQuery> {
       override supervisorStrategy(): SupervisorStrategy {
         return strategy ?? super.supervisorStrategy();
       }
@@ -74,16 +74,19 @@ describe('an actor whose constructor throws is stopped, not left suspended (#914
         // Queued behind the `create` that is about to fail.
         for (let i = 0; i < 3; i++) child.tell(`queued-${i}`);
       }
-      override onReceive(message: ParentQuery | Terminated): void {
-        if (message instanceof Terminated) seen.push(`terminated:${message.actor.path.name}`);
-        else if (typeof message === 'object') {
+      override onReceive(message: ParentQuery): void {
+        if (typeof message === 'object') {
           message.replyTo(this.context.child('unbuildable').isSome() ? 1 : 0);
         }
+      }
+      // A watch's `Terminated` reaches this hook, not `onReceive` (#662).
+      override onTerminated(terminated: Terminated): void {
+        seen.push(`terminated:${terminated.actor.path.name}`);
       }
     };
   }
 
-  async function childCount(parent: ActorRef<ParentQuery | Terminated>): Promise<number> {
+  async function childCount(parent: ActorRef<ParentQuery>): Promise<number> {
     return new Promise((resolve) => parent.tell({ kind: 'children', replyTo: resolve }));
   }
 
@@ -356,10 +359,12 @@ describe('a logger that cannot render the failure never skips its supervision st
       override postStop(): void { throw unrenderable(); }
     }
     const seen: string[] = [];
-    class Watcher extends Actor<Terminated> {
+    class Watcher extends Actor<never> {
       constructor(private readonly target: ActorRef) { super(); }
       override preStart(): void { this.context.watch(this.target); }
-      override onReceive(message: Terminated): void { seen.push(message.actor.path.name); }
+      override onReceive(): void { /* nothing is sent to it */ }
+      // A watch's `Terminated` reaches this hook, not `onReceive` (#662).
+      override onTerminated(terminated: Terminated): void { seen.push(terminated.actor.path.name); }
     }
     const subject = system.spawn(Subject, 'subject');
     system.spawn(() => new Watcher(subject), 'watcher');
@@ -409,10 +414,12 @@ describe('a logger that cannot render the failure never skips its supervision st
       override postStop(): void { throw new Error('postStop'); }
     }
     const seen: string[] = [];
-    class Watcher extends Actor<Terminated> {
+    class Watcher extends Actor<never> {
       constructor(private readonly target: ActorRef) { super(); }
       override preStart(): void { this.context.watch(this.target); }
-      override onReceive(message: Terminated): void { seen.push(message.actor.path.name); }
+      override onReceive(): void { /* nothing is sent to it */ }
+      // A watch's `Terminated` reaches this hook, not `onReceive` (#662).
+      override onTerminated(terminated: Terminated): void { seen.push(terminated.actor.path.name); }
     }
     const subject = system.spawn(Subject, 'subject');
     await awaitCondition(() => starts === 2, { label: 'the failed start was restarted despite the logger' });
@@ -455,13 +462,12 @@ describe('the failure path stops where there is nothing left to act on', () => {
     const restartEverything = new OneForOneStrategy(() => Directive.Restart);
     const seen: string[] = [];
     let handled = 0;
-    class Parent extends Actor<string | Terminated> {
+    class Parent extends Actor<string> {
       override supervisorStrategy(): SupervisorStrategy { return restartEverything; }
       override preStart(): void { this.context.watch(this.context.spawn(Unbuildable, 'unbuildable')); }
-      override onReceive(message: string | Terminated): void {
-        if (message instanceof Terminated) seen.push(message.actor.path.name);
-        else handled++;
-      }
+      override onReceive(): void { handled++; }
+      // A watch's `Terminated` reaches this hook, not `onReceive` (#662).
+      override onTerminated(terminated: Terminated): void { seen.push(terminated.actor.path.name); }
     }
     const parent = system.spawn(Parent, 'parent');
     await awaitCondition(() => seen.includes('unbuildable'), { label: 'the unbuildable child was stopped' });
