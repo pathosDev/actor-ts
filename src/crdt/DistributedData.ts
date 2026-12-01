@@ -937,7 +937,9 @@ export class DistributedDataHandle {
    * (`quorumTimeout`), `maxQuorumTimeout` clamping and the
    * `maxPendingQuorumRequests` rejection are all the same as
    * {@link updateAsync}; unlike a write, a read that *does* get tracked
-   * resolves best-effort on timeout with whatever merged so far.
+   * resolves best-effort on timeout with whatever merged so far — unless
+   * `maxQuorumTimeout` cut its deadline short, which rejects instead, so a
+   * clamped read never passes for a completed one (#1079).
    *
    *   const cart = await dd.getAsync<ORSet<string>>('cart-42',
    *     { consistency: 'majority' });
@@ -1905,13 +1907,28 @@ class DistributedDataActor extends Actor<ActorMessage> {
       this.countQuorumRejected('read');
       return;
     }
-    const timeoutMs = this.cappedQuorumTimeout(message.timeoutMs ?? this.quorumTimeoutMs);
+    const requestedMs = message.timeoutMs ?? this.quorumTimeoutMs;
+    const timeoutMs = this.cappedQuorumTimeout(requestedMs);
+    const clamped = timeoutMs < requestedMs;
     const timer = this.system.scheduler.scheduleOnceFunction(timeoutMs, () => {
       const pending = this.pendingReads.get(message.pendingId);
       if (!pending) return;
       this.pendingReads.delete(message.pendingId);
       this.syncPendingQuorumGauge();
       this.countQuorumTimeout('read');
+      if (clamped) {
+        // The caller allowed longer than `maxQuorumTimeout` and was cut short
+        // by it.  Best-effort here would hand back the local value under a
+        // deadline the caller never chose, and nothing would tell it from a
+        // completed quorum read (#1079).  A read that ran its own deadline
+        // out keeps the best-effort answer below.
+        pending.reject(new Error(
+          `DistributedData quorum read on "${message.key}" was cut short by maxQuorumTimeout `
+          + `after ${timeoutMs}ms of the ${requestedMs}ms requested `
+          + `(${pending.responses.size}/${pending.required} responses)`,
+        ));
+        return;
+      }
       // Best-effort: resolve with whatever we've merged so far rather
       // than rejecting outright.  Reads are forgiving — a partial
       // answer is more useful than no answer for most workloads.  If

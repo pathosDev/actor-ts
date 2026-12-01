@@ -229,7 +229,7 @@ const dd = system.extension(DistributedDataId).start(cluster, distributedDataOpt
 | Option | Default | What it does |
 | --- | --- | --- |
 | `maxPendingQuorumRequests` | `1000` | Most unsettled quorum requests at once.  `updateAsync` and `getAsync` share the budget.  `0` disables it. |
-| `maxQuorumTimeout` | `30000` | Ceiling in ms on a call's deadline — its `timeoutMs`, or `quorumTimeout` when it names none; a larger value is clamped down.  `0` disables it. |
+| `maxQuorumTimeout` | `30000` | Ceiling in ms on a call's deadline — its `timeoutMs`, or `quorumTimeout` when it names none; a larger value is clamped down.  A write that runs out a clamped deadline rejects as any write does; a read rejects too, naming `maxQuorumTimeout`, instead of resolving best-effort, so a clamped read never passes for a completed one (#1079).  `0` disables it. |
 
 Past the cap, the call rejects immediately with an error naming the
 setting — it does **not** queue and it does **not** wait:

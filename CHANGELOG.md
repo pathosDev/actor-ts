@@ -196,6 +196,14 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A quorum read cut short by `maxQuorumTimeout` is refused** (#1079). A
+  read resolves best-effort when its deadline passes, with whatever merged so
+  far. When the deadline was the ceiling rather than the caller's own
+  `timeoutMs`, that answer was usually the local replica alone, under a
+  deadline the caller never chose, and nothing told it from a completed
+  quorum read. Such a read now rejects, naming `maxQuorumTimeout` and both
+  deadlines. A read that runs out its own deadline still resolves
+  best-effort.
 - **A broker subscriber re-spawned under the same name keeps its
   subscription** (#1238). The registry is keyed by the subscriber's path,
   which a successor shares with its predecessor. When the successor's
