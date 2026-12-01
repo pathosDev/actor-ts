@@ -254,11 +254,12 @@ export class MetricsRelay {
    * the main stops asking keeps counting, so re-enabling picks up where it
    * left off.
    *
-   * "Still here" is membership, not the handle set alone.  Under
-   * `restartPolicy 'never'` a dead worker keeps its handle (#1284), so its
-   * address stays in `workers()` for the life of the mesh while the failure
-   * detector holds its member `down`; the same `down` set that retires its
-   * snapshot keeps a request from going into its port every interval.  The
+   * "Still here" is membership, not the handle set alone.  A worker whose
+   * thread is alive but whose member the failure detector holds `down` — a
+   * hung worker — keeps its handle in `workers()`; the same `down` set that
+   * retires its snapshot keeps a request from going into its port every
+   * interval.  A worker that exited leaves the handle set at once, whatever
+   * the restart policy (#1284).  The
    * set is re-read each tick, so a slot whose address re-joins `up` is asked
    * again without anything else having to notice.
    */
@@ -323,10 +324,9 @@ export class MetricsRelay {
   }
 
   /**
-   * Departure through membership, not `mesh.addresses` alone: under
-   * `restartPolicy 'never'` a dead worker keeps its handle (#1284), so its
-   * address stays in the set while the failure detector takes its member
-   * `down`.  Either signal retires the snapshot.
+   * Departure through membership, not `mesh.addresses` alone: a hung worker
+   * keeps its handle, so its address stays in the set while the failure
+   * detector takes its member `down`.  Either signal retires the snapshot.
    */
   private onMemberDownOrRemoved(event: MemberDown | MemberRemoved): void {
     this.retire(event.member.address.toString());
