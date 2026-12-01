@@ -12,6 +12,7 @@ import {
 import type { AggregateSeedProvider, AutoDiscoveryOptionsType, SeedProvider } from '../../../src/discovery/index.js';
 import {
   DEFAULT_DISCOVERY_METHOD,
+  DEFAULT_ALLOW_NEW_CLUSTER,
   DEFAULT_NEW_CLUSTER_ENABLED,
   readClusterBootstrapDiscoveryFromConfig,
 } from '../../../src/cluster/ClusterBootstrapOptions.js';
@@ -167,10 +168,15 @@ describe('readClusterBootstrapDiscoveryFromConfig', () => {
     // "" is the shape of the key, not a service.  Passing it on would shadow
     // CLUSTER_SERVICE_NAME with a value nobody wrote, which is exactly the
     // defect the block was added to fix.  The formation switch is published
-    // `on` and so always lands (#860).
+    // `on` and so always lands (#860), as does the formation override,
+    // published `off` (#1549).
     expectExactOptions(
       readClusterBootstrapDiscoveryFromConfig(Config.loadReference()),
-      { method: DEFAULT_DISCOVERY_METHOD, newClusterEnabled: DEFAULT_NEW_CLUSTER_ENABLED },
+      {
+        method: DEFAULT_DISCOVERY_METHOD,
+        newClusterEnabled: DEFAULT_NEW_CLUSTER_ENABLED,
+        allowNewCluster: DEFAULT_ALLOW_NEW_CLUSTER,
+      },
     );
   });
 

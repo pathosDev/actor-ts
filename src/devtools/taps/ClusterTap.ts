@@ -20,6 +20,7 @@ import { SWEEP_INTERVAL_MS } from '../Constants.js';
 import type { Cluster } from '../../cluster/Cluster.js';
 import type { Member } from '../../cluster/Member.js';
 import {
+  ClusterFormed,
   ClusterStatsPublished,
   CurrentClusterState,
   LeaderChanged,
@@ -156,6 +157,7 @@ export class ClusterTap implements DevToolsTap {
       )
       .with(P.instanceOf(MemberConfigurationMismatch), () => this.onConfigurationMismatch())
       .with(P.instanceOf(ClusterStatsPublished), () => this.onStatsPublished())
+      .with(P.instanceOf(ClusterFormed), () => this.onClusterFormed())
       .otherwise((e) => this.onMemberEvent(e));
   }
 
@@ -192,6 +194,14 @@ export class ClusterTap implements DevToolsTap {
    * one, and {@link CurrentClusterState}) always does.
    */
   private onStatsPublished(): void { /* not a membership change */ }
+
+  /**
+   * A founding is recorded by the node's own formation memory and carries no
+   * `member`; the membership change it goes with — this node coming up —
+   * already arrived as a member event.  An explicit arm for the reason
+   * {@link onShardRegistrationEvent} gives (#1549).
+   */
+  private onClusterFormed(): void { /* not a membership change */ }
 
   /**
    * A configuration divergence carries a `member`, so without this arm it
@@ -232,7 +242,7 @@ export class ClusterTap implements DevToolsTap {
       ClusterEvent,
       LeaderChanged | ShardMapChanged | CurrentClusterState | ReachabilityChanged
       | ShardRegionRegistered | ShardRegionRegistrationRefused
-      | MemberConfigurationMismatch | ClusterStatsPublished
+      | MemberConfigurationMismatch | ClusterStatsPublished | ClusterFormed
     >,
   ): void {
     const name = MEMBER_EVENT_NAMES.get(event.constructor as MemberEventClass);

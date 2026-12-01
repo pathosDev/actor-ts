@@ -504,6 +504,17 @@ ist; ein Deployment, das nie umgeschaltet hat, sagt es also in seinen eigenen
 Logs.  Siehe
 [Cluster-Bootstrap](/de/cluster/cluster-bootstrap/#einen-cluster-gründen-nur-beim-ersten-start).
 
+Das Flag hängt davon ab, dass jemand es umlegt.  Das **Formation Memory**
+nicht: Mit einem `DurableStateStore` auf dem Volume des StatefulSets, als
+`withFormationMemory(…)` übergeben, lehnt ein Pod, der Mitglied war, es ab,
+einen Cluster zu gründen, wenn er später niemanden findet, egal was das Flag
+sagt — er beendet sich mit `NewClusterRefusedError`, und Kubernetes startet
+ihn neu, bis seine Peers zurück sind.  Für den einen Neustart, bei dem
+wirklich ein neuer Cluster gewollt ist, setze
+`actor-ts.cluster.bootstrap.allow-new-cluster = on` und entferne es
+wieder.  Siehe
+[Ein Knoten, der sich an seinen Cluster erinnert](/de/cluster/cluster-bootstrap/#ein-knoten-der-sich-an-seinen-cluster-erinnert).
+
 ## Rolling Updates
 
 ```bash

@@ -108,7 +108,7 @@ import {
   DEFAULT_MAX_REGISTRATIONS_CLAIMED_PER_SENDER,
   DEFAULT_MAX_SUBSCRIPTIONS_TOTAL,
 } from '../../../src/discovery/ReceptionistOptions.js';
-import { DEFAULT_DISCOVERY_METHOD, DEFAULT_NEW_CLUSTER_ENABLED } from '../../../src/cluster/ClusterBootstrapOptions.js';
+import { DEFAULT_ALLOW_NEW_CLUSTER, DEFAULT_DISCOVERY_METHOD, DEFAULT_NEW_CLUSTER_ENABLED } from '../../../src/cluster/ClusterBootstrapOptions.js';
 import { DEFAULT_DNS_CACHE_TTL_MS, DEFAULT_DNS_USE_SRV } from '../../../src/discovery/DnsSeedProviderOptions.js';
 import { DEFAULT_KUBERNETES_DISCOVERY_REQUEST_TIMEOUT_MS } from '../../../src/discovery/KubernetesApiSeedProviderOptions.js';
 import {
@@ -520,6 +520,7 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // and its off state is not a field being absent but a `'never'` policy and a
   // refused `seeds: []`.
   { key: 'actor-ts.cluster.bootstrap.new-cluster-enabled', kind: 'bool', constant: DEFAULT_NEW_CLUSTER_ENABLED },
+  { key: 'actor-ts.cluster.bootstrap.allow-new-cluster', kind: 'bool', constant: DEFAULT_ALLOW_NEW_CLUSTER },
 
   /* --- discovery --- */
   // Per-provider seed-discovery settings (#860).  `use-srv` is in the table

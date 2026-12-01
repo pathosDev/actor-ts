@@ -7,6 +7,7 @@ import { ClusterReadinessOptionsValidator } from './ClusterReadiness.js';
 import type { ClusterReadinessOptions } from './ClusterReadiness.js';
 import type { ActorSystemOptionsType } from '../ActorSystemOptions.js';
 import type { SeedProvider } from '../discovery/index.js';
+import type { DurableStateStore } from '../persistence/DurableStateStore.js';
 import type { ClusterOptionsType } from './ClusterOptions.js';
 import type { StableObservationTuning } from './bootstrap/StableObservationOptions.js';
 import type { ProcessSignal } from '../util/ProcessSignal.js';
@@ -55,6 +56,13 @@ export const DEFAULT_DISCOVERY_METHOD: DiscoveryMethod = 'auto';
  * default: a default of off would make every first start fail.
  */
 export const DEFAULT_NEW_CLUSTER_ENABLED = true;
+
+/**
+ * Built-in default for {@link ClusterBootstrapOptionsType.allowNewCluster} —
+ * off: a node that remembers a cluster does not found another unless told to
+ * once, for one start (#1549).
+ */
+export const DEFAULT_ALLOW_NEW_CLUSTER = false;
 
 /**
  * Options accepted by {@link Cluster.bootstrap}.  Everything is
@@ -333,6 +341,33 @@ export type ClusterBootstrapOptionsType = {
    */
   readonly newClusterEnabled?: boolean;
 
+  /**
+   * Where this node remembers the clusters it has belonged to (#1549) — a
+   * `DurableStateStore` of its own, typically the SQLite one on the node's
+   * volume.  The first time the node is `up` it writes a record there, keyed
+   * `cluster-bootstrap|<name>`; a later start that finds the record and nobody
+   * to join refuses with `NewClusterRefusedError` instead of founding a cluster
+   * of one beside the one it used to be part of, and joins with
+   * `selfElection: 'never'` when it does find peers.
+   *
+   * Complements {@link newClusterEnabled}, which covers nodes that have never
+   * been members — and works without a deployment remembering to turn that
+   * off.  Unset or `null`, nothing is remembered: the behaviour before #1549.
+   * Code-only — a store is an object, not something HOCON can name.
+   */
+  readonly formationMemory?: DurableStateStore | null;
+
+  /**
+   * Let a node that remembers a cluster found a new one anyway — for the one
+   * start after the old cluster is truly gone (#1549).  The founding raises
+   * the record's epoch.  Every start with it on warns, since left on it
+   * removes the protection {@link formationMemory} gives.  Unset falls through
+   * to `actor-ts.cluster.bootstrap.allow-new-cluster` and then to
+   * {@link DEFAULT_ALLOW_NEW_CLUSTER}.  Has no effect while
+   * {@link newClusterEnabled} is off, which forbids founding outright.
+   */
+  readonly allowNewCluster?: boolean;
+
   readonly roles?: ClusterOptionsType['roles'];
 
   /**
@@ -587,6 +622,23 @@ export class ClusterBootstrapOptionsBuilder extends OptionsBuilder<ClusterBootst
     return this.set('newClusterEnabled', enabled);
   }
 
+  /**
+   * Remember membership in `store`, so a later start that finds nobody does
+   * not found a second cluster.  See
+   * {@link ClusterBootstrapOptionsType.formationMemory}.
+   */
+  withFormationMemory(formationMemory: DurableStateStore | null): this {
+    return this.set('formationMemory', formationMemory);
+  }
+
+  /**
+   * Let a node that remembers a cluster found a new one on this start.  See
+   * {@link ClusterBootstrapOptionsType.allowNewCluster}.
+   */
+  withAllowNewCluster(allowNewCluster = true): this {
+    return this.set('allowNewCluster', allowNewCluster);
+  }
+
   /** Role tags exposed to other members. */
   withRoles(roles: NonNullable<ClusterBootstrapOptionsType['roles']>): this {
     return this.set('roles', roles);
@@ -765,6 +817,11 @@ export type ClusterBootstrapDiscoveryDefaults = {
    * built without it.
    */
   readonly newClusterEnabled?: boolean;
+  /**
+   * `actor-ts.cluster.bootstrap.allow-new-cluster` — whether a node that
+   * remembers a cluster may found a new one on this start (#1549).
+   */
+  readonly allowNewCluster?: boolean;
 };
 
 /**
@@ -831,6 +888,7 @@ export function readClusterBootstrapDiscoveryFromConfig(
   // malformed formation switch guessed either way is the wrong outcome on
   // half the deployments that wrote it.
   if (config.hasPath(keys.newClusterEnabled)) out.newClusterEnabled = config.getBoolean(keys.newClusterEnabled);
+  if (config.hasPath(keys.allowNewCluster)) out.allowNewCluster = config.getBoolean(keys.allowNewCluster);
   return out;
 }
 

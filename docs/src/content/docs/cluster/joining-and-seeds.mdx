@@ -209,6 +209,10 @@ changing anything: see
 [`awaitReady`](/cluster/cluster-bootstrap/).  Setting this one largely
 removes the reason to set that one.
 
+A node that has been a member before can be kept from founding a second
+cluster by itself, without any setting a deployment has to remember: see
+[formation memory](/cluster/cluster-bootstrap/#a-node-that-remembers-its-cluster).
+
 ## The symmetric seed list does not cold-start
 
 It is tempting to hand every node the same list containing every

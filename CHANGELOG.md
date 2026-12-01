@@ -11,6 +11,21 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **Bootstrap formation memory: a former member does not found a second
+  cluster** (#1549) — `ClusterBootstrapOptions.withFormationMemory(store)`
+  gives a bootstrapped node a `DurableStateStore` of its own.  The first time
+  the node is `up`, founded or joined, it records that under
+  `cluster-bootstrap|<name>`; a later start that finds the record and nobody
+  to join — discovery answered nothing or only this node, or the seed list
+  names only itself — rejects with `NewClusterRefusedError` and shuts its
+  system down instead of founding a cluster of one beside the one it belonged
+  to, and a start that finds peers joins them with `selfElection: 'never'`.
+  For the one start where a new cluster is wanted,
+  `actor-ts.cluster.bootstrap.allow-new-cluster = on` (or
+  `withAllowNewCluster()`) lets it found, raises the record's epoch and warns
+  on every start while on.  A founding is published as the new cluster event
+  `ClusterFormed(epoch, formedBy)`.  Complements `new-cluster-enabled`
+  (#860), which depends on a deployment remembering to turn it off.
 - **RED metrics and W3C trace continuation at the HTTP edge** (#656) — every
   server `bind()` starts now counts its requests in
   `http_server_requests_total{method,route,status}` and times them in
