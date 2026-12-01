@@ -166,7 +166,8 @@ A short tour of what's in the box:
   time and replayable by id — with a replay cap so a poison message cannot
   be retried into an ever-growing queue.
 - **Observability** — Prometheus exporter, OTel tracing, management
-  HTTP endpoints (`/health`, `/ready`, plus opt-in `/cluster/members`, `/cluster/shards`),
+  HTTP endpoints (`/health`, `/ready`, plus opt-in `/cluster/members`, `/cluster/shards`)
+  with named, composable readiness checks (`actorAlive`, `askResponds`, `allOf`, …),
   out-of-the-box stock metrics, RED metrics per HTTP route, and a server span
   per request that continues an inbound W3C `traceparent` and parents the
   actor spans the handler causes.

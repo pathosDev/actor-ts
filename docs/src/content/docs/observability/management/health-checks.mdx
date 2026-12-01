@@ -186,6 +186,43 @@ import { healthChecksOf, shardRegionRegistered } from 'actor-ts/management';
 healthChecksOf(system).addReadiness(shardRegionRegistered(cluster, 'orders'));
 ```
 
+## Composable checks
+
+`actor-ts/management` ships factories for the readiness questions an
+application keeps asking by hand.  Each reports under a name of its own, so
+`/ready` says which one is failing:
+
+```ts
+import {
+  actorAlive,
+  allOf,
+  askResponds,
+  healthChecksOf,
+  singletonResponds,
+} from 'actor-ts/management';
+
+const checks = healthChecksOf(system);
+checks.addReadiness(actorAlive(system, '/user/ingest'));
+checks.addReadiness(askResponds(repository, { kind: 'init' }, { name: 'repository' }));
+checks.addReadiness(singletonResponds(cluster, 'pricing', { kind: 'ping' }));
+checks.addReadiness(allOf('storage', journalCheck, snapshotCheck));
+```
+
+| Factory | Passes when | Reported as |
+| --- | --- | --- |
+| `actorAlive(system, path, options?)` | an actor resolves at `path` | `actor:<path>` |
+| `askResponds(ref, message, options?)` | `ref` answers `message` in time, and `accept`, if given, takes the answer | `ask:<path>` |
+| `singletonResponds(cluster, typeName, probe, options?)` | the singleton answers `probe` through its proxy | `singleton:<typeName>` |
+| `shardRegionRegistered(cluster, typeName)` | this node's region for the type is registered | `shard-region:<typeName>` |
+| `allOf(name, ...checks)` | every check passes | `name` |
+| `anyOf(name, ...checks)` | at least one check passes | `name` |
+
+The probes that wait take `timeoutMs` (1 s by default) and `name`.
+`singletonResponds` is the sound way to ask whether a singleton is ready:
+`ClusterSingleton.isStarted` only says whether *this* node runs a manager.
+An aggregate that fails puts the failing parts' names and details into its
+own detail, and a part that throws counts as failing (#1541).
+
 ## The check signature
 
 ```ts

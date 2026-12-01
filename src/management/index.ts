@@ -33,4 +33,13 @@ export {
   SHUTDOWN_READINESS_CHECK_NAME,
   STARTUP_READINESS_CHECK_NAME,
 } from './HealthCheckExtension.js';
-export { shardRegionCheckName, shardRegionRegistered } from './ReadinessChecks.js';
+export {
+  actorAlive,
+  allOf,
+  anyOf,
+  askResponds,
+  shardRegionCheckName,
+  shardRegionRegistered,
+  singletonResponds,
+} from './ReadinessChecks.js';
+export type { AskRespondsOptions, ReadinessProbeOptions } from './ReadinessChecks.js';
