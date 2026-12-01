@@ -685,7 +685,8 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   line reads "not sending", so it is told apart from a peer sending one. The
   connection stays up. This is a floor, not a budget: `DistributedData`'s
   gossip budget stays, and the `Receptionist` and `DistributedPubSub` gossip
-  producers are still unbounded (#1305, #1261).
+  producers send a registry over the cap as a round of frames (#1305,
+  #1261; see above).
 - **The MongoDB stores read recovery state from the primary** (#1242). They
   read through whatever the connection said, and `readPreference=secondary`
   is a legal and common thing to put in a MongoDB URI. The replay, the
