@@ -11,6 +11,7 @@ import { mergeOptions, stripUndefined } from '../util/OptionsMerge.js';
 import { randomUuid } from '../util/RandomString.js';
 import type { HttpServerBackend, ListenerProtocol, ServerBinding, ServerOptionsReport } from './backend/HttpServerBackend.js';
 import { DEFAULT_HTTP_SHUTDOWN_GRACE_PERIOD_MS } from './Constants.js';
+import { MAX_TIMER_DELAY_MS } from '../util/Constants.js';
 import { HttpClient } from './HttpClient.js';
 import type { HttpClientOptions, HttpClientOptionsType, HttpRedirectMode } from './HttpClientOptions.js';
 import {
@@ -471,6 +472,14 @@ export class HttpExtension implements Extension {
           port: raw.port,
           serverOptionsReport: raw.serverOptionsReport,
           unbind(gracePeriodMs?: number): Promise<void> {
+            // A grace past what a host timer holds would end the drain after
+            // about 1 ms and force-close every connection (#1764).
+            if (gracePeriodMs !== undefined && gracePeriodMs > MAX_TIMER_DELAY_MS) {
+              return Promise.reject(new RangeError(
+                `unbind(gracePeriodMs): ${gracePeriodMs} ms is more than MAX_TIMER_DELAY_MS `
+                + `(${MAX_TIMER_DELAY_MS} ms), which a host timer cannot hold`,
+              ));
+            }
             if (!unbindOnce) {
               unbindOnce = (async () => {
                 const backendUnbind = raw.unbind(gracePeriodMs ?? configuredGracePeriodMs);
@@ -940,7 +949,7 @@ async function createHttpBackend(
  */
 export function readHttpShutdownGracePeriodFromConfig(config: Config): number | undefined {
   const key = ConfigKeys.http.shutdownGracePeriod;
-  return config.hasPath(key) ? config.getDuration(key) : undefined;
+  return config.hasPath(key) ? config.getTimerDuration(key) : undefined;
 }
 
 /**

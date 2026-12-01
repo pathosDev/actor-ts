@@ -87,6 +87,7 @@ export class SeqSinkOptionsValidator extends OptionsValidator<SeqSinkOptionsType
     this.url('url', ['http', 'https']);
     this.nonEmptyString('apiKey');
     this.positiveInt('requestTimeoutMs');
+    this.timerCeiling('requestTimeoutMs');
     validateDeliveryOptions('SeqSinkOptions', s.delivery);
   }
 }

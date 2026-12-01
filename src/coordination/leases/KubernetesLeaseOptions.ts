@@ -249,6 +249,7 @@ export class KubernetesLeaseOptionsValidator extends LeaseOptionsValidator<Kuber
     this.nonEmptyString('caCert');
     this.positiveNumber('tokenReloadIntervalMs');
     this.positiveNumber('operationTimeoutMs');
+    this.timerCeiling('operationTimeoutMs');
     // Integer first, then the window: an integer check alone would accept 4,
     // which no truncated name can fit inside, and a range check alone would
     // accept 63.5.  The upper bound is the API server's own, so a larger value

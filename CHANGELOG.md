@@ -212,6 +212,18 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   `ask` caller is now kept until its ask settles, and forgotten as soon as it
   does; other senders keep the age-based sweep. `shards()` and
   `shardRefFor()` keep their documented lifetime.
+- **A timeout or interval longer than a host timer holds is refused instead
+  of firing after about 1 ms** (#1764). `setTimeout` cannot hold more than
+  2 147 483 647 ms (~24.9 days); Bun and Node arm a longer delay as 1 ms,
+  Deno wraps it. About twenty settings reached such a timer with nothing in
+  front of them — health-check, sink and transport timeouts, the WebSocket
+  ping, the Kubernetes lease and discovery timeouts, the worker-cluster ready
+  timeout and backoff ceiling, broker acknowledgment waits, the batching
+  sinks' backoff, lease intervals, `awaitClusterReady`. Each now refuses a
+  longer value with an `OptionsError` naming `MAX_TIMER_DELAY_MS`;
+  `actor-ts.logger.close-timeout`, `actor-ts.http.shutdown-grace-period` and
+  `actor-ts.system.shutdown-drain-timeout` with a `ConfigError` naming the
+  key, and `unbind(gracePeriodMs)` rejects with a `RangeError`.
 - **A broker subscriber re-spawned under the same name keeps its
   subscription** (#1238). The registry is keyed by the subscriber's path,
   which a successor shares with its predecessor. When the successor's

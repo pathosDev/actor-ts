@@ -3,7 +3,7 @@ import { Config, ConfigError } from '../config/Config.js';
 import { ConfigKeys } from '../config/ConfigKeys.js';
 import { OptionsBuilder } from '../util/OptionsBuilder.js';
 import { mergeOptions } from '../util/OptionsMerge.js';
-import { OptionsValidator } from '../util/OptionsValidator.js';
+import { exceedsTimerCeiling, OptionsValidator, TIMER_CEILING_REASON } from '../util/OptionsValidator.js';
 
 /**
  * Plain options-object shape shared by every {@link Lease} backend — the
@@ -169,6 +169,13 @@ export class LeaseOptionsValidator<T extends LeaseOptionsType = LeaseOptionsType
       (typeof options.renewalIntervalMs !== 'number' || !Number.isFinite(options.renewalIntervalMs) || options.renewalIntervalMs <= 0)
     ) {
       this.fail('renewalIntervalMs', 'must be a positive finite number', options.renewalIntervalMs);
+    }
+    // Both reach a host timer when the lease was built without a scheduler (#1764).
+    if (exceedsTimerCeiling(options.renewalIntervalMs)) {
+      this.fail('renewalIntervalMs', TIMER_CEILING_REASON, options.renewalIntervalMs);
+    }
+    if (exceedsTimerCeiling(options.acquireRetryDelayMs)) {
+      this.fail('acquireRetryDelayMs', TIMER_CEILING_REASON, options.acquireRetryDelayMs);
     }
     if (options.acquireRetries !== undefined && (!Number.isInteger(options.acquireRetries) || options.acquireRetries < 0)) {
       this.fail('acquireRetries', 'must be an integer >= 0', options.acquireRetries);

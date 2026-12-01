@@ -204,6 +204,7 @@ export class KubernetesApiSeedProviderOptionsValidator extends OptionsValidator<
     this.nonEmptyString('systemName');
     this.positiveInt('port'); // node-address port (transport-agnostic — see ClusterOptions.port)
     this.positiveNumber('requestTimeoutMs');
+    this.timerCeiling('requestTimeoutMs');
 
     // Cross-field: the shape rule belongs to the default fetcher (#597).
     // `namespace` and `serviceName` are constrained because that fetcher

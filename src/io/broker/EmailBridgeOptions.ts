@@ -231,8 +231,10 @@ export class EmailBridgeOptionsValidator extends BrokerOptionsValidator<EmailBri
     this.nestedPort('imap.port', imap.port);
     this.nestedPositive('imap.maxIdleTimeMs', imap.maxIdleTimeMs);
     this.nestedPositive('imap.pollIntervalMs', imap.pollIntervalMs);
+    this.nestedTimerCeiling('imap.pollIntervalMs', imap.pollIntervalMs);
     this.nestedPositive('imap.maxMessageBytes', imap.maxMessageBytes);
     this.nestedPositive('imap.acknowledgmentTimeoutMs', imap.acknowledgmentTimeoutMs);
+    this.nestedTimerCeiling('imap.acknowledgmentTimeoutMs', imap.acknowledgmentTimeoutMs);
     if (imap.mailbox !== undefined && imap.mailbox.length === 0) {
       this.fail('imap.mailbox', 'must be a non-empty string', imap.mailbox);
     }

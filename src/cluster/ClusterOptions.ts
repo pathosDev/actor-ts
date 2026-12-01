@@ -1389,12 +1389,15 @@ export class ClusterOptionsValidator extends OptionsValidator<ClusterOptionsType
     // inbound cap refuses every peer, and a zero stall deadline tears down any
     // connection that has not ended on a frame boundary.
     this.positiveNumber('handshakeTimeoutMs');
+    this.timerCeiling('handshakeTimeoutMs');
     // The dial's connect deadline (#1475): a zero one gives every dial up
     // before it can open.
     this.positiveNumber('connectTimeoutMs');
+    this.timerCeiling('connectTimeoutMs');
     this.positiveInt('outboundQueueSize');
     this.positiveInt('maxInboundConnections');
     this.positiveNumber('incompleteFrameIdleMs');
+    this.timerCeiling('incompleteFrameIdleMs');
     // Cross-field, and checked here as well as in `TcpTransportOptionsValidator`
     // because this is the layer that sees the HOCON values.  Both rules —
     // including why each resolves its pair against the transport's defaults

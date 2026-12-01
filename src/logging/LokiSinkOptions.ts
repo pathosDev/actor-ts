@@ -133,6 +133,7 @@ export class LokiSinkOptionsValidator extends OptionsValidator<LokiSinkOptionsTy
     this.oneOf('format', ['text', 'json']);
     this.nonEmptyString('tenantId');
     this.positiveInt('requestTimeoutMs');
+    this.timerCeiling('requestTimeoutMs');
     for (const [name, value] of Object.entries(s.labels ?? {})) {
       if (!LOKI_LABEL_PATTERN.test(name)) {
         this.fail(`labels.${name}`, 'must match [a-zA-Z_][a-zA-Z0-9_]*', name);

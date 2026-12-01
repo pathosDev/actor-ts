@@ -27,6 +27,7 @@
  * settings reference held during {@link validate} is harmless (JS is
  * single-threaded and `rules` never re-enters `validate`).
  */
+import { MAX_TIMER_DELAY_MS } from './Constants.js';
 import { redactUrlCredentials } from './RedactUrlCredentials.js';
 import { safeStringify } from './SafeStringify.js';
 
@@ -92,6 +93,15 @@ export class OptionsError extends Error {
 type KeysMatching<T, V> = {
   [K in keyof T]-?: NonNullable<T[K]> extends V ? K : never;
 }[keyof T] & string;
+
+/** Why {@link OptionsValidator.timerCeiling} refuses a value — shared by validators that check a nested field by hand. */
+export const TIMER_CEILING_REASON = `must be at most MAX_TIMER_DELAY_MS (${MAX_TIMER_DELAY_MS} ms) — a host timer `
+  + 'cannot hold a longer delay and fires it after about 1 ms';
+
+/** Whether `value` is a number past what a host timer holds (#1764). */
+export function exceedsTimerCeiling(value: unknown): boolean {
+  return typeof value === 'number' && value > MAX_TIMER_DELAY_MS;
+}
 
 export abstract class OptionsValidator<T extends object> {
   /** Options under validation — only set for the duration of {@link validate}. */
@@ -169,6 +179,19 @@ export abstract class OptionsValidator<T extends object> {
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
       this.fail(field, `must be a number in [${min}, ${max}]`, value);
     }
+  }
+
+  /**
+   * At most {@link MAX_TIMER_DELAY_MS} (~24.9 days) — for a delay that ends up
+   * in a host timer (#1764).  `setTimeout` and `setInterval` cannot hold a
+   * longer one: Bun and Node arm it as 1 ms behind a warning, Deno wraps it, so
+   * a 30-day timeout fired at once.  Only the ceiling: pair it with
+   * {@link positiveNumber} or another lower bound, which this does not repeat.
+   */
+  protected timerCeiling(field: KeysMatching<T, number>): void {
+    const value = this.read(field);
+    if (!exceedsTimerCeiling(value)) return;
+    this.fail(field, TIMER_CEILING_REASON, value);
   }
 
   /** Integer TCP/UDP port, `1–65535`. */

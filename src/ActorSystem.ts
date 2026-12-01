@@ -1826,7 +1826,7 @@ export function readSystemNameFromConfig(config: Config): string | undefined {
 /** `actor-ts.system.shutdown-drain-timeout` — the `terminate()` drain budget. */
 export function readShutdownDrainTimeoutFromConfig(config: Config): number | undefined {
   return config.hasPath(ConfigKeys.system.shutdownDrainTimeout)
-    ? config.getDuration(ConfigKeys.system.shutdownDrainTimeout)
+    ? config.getTimerDuration(ConfigKeys.system.shutdownDrainTimeout)
     : undefined;
 }
 
@@ -1947,7 +1947,7 @@ function buildOtelLogsLogger(otelLogs: OtelLogsAdapterOptions, config: Config, l
 /** `actor-ts.logger.close-timeout` — the grace `terminate()` gives the logger to flush. */
 export function readLoggerCloseTimeoutFromConfig(config: Config): number | undefined {
   return config.hasPath(ConfigKeys.logger.closeTimeout)
-    ? config.getDuration(ConfigKeys.logger.closeTimeout)
+    ? config.getTimerDuration(ConfigKeys.logger.closeTimeout)
     : undefined;
 }
 

@@ -142,6 +142,7 @@ export class KafkaOptionsValidator extends BrokerOptionsValidator<KafkaOptionsTy
     this.acknowledgmentRules(s);
     this.nonEmptyStringOrArray('brokers', s.brokers);
     this.nestedPositive('consumer.commitTimeoutMs', s.consumer?.commitTimeoutMs);
+    this.nestedTimerCeiling('consumer.commitTimeoutMs', s.consumer?.commitTimeoutMs);
     const tlsProblem = findBrokerTlsProblem(typeof s.ssl === 'object' ? s.ssl : undefined);
     if (tlsProblem !== null) this.fail('ssl', tlsProblem);
   }

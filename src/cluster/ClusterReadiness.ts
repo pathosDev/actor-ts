@@ -65,6 +65,7 @@ export class ClusterReadinessOptionsValidator extends OptionsValidator<ClusterRe
   protected rules(): void {
     this.positiveInt('minimumMembers');
     this.positiveNumber('timeoutMs');
+    this.timerCeiling('timeoutMs');
   }
 }
 

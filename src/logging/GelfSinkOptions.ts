@@ -155,6 +155,7 @@ export class GelfSinkOptionsValidator extends OptionsValidator<GelfSinkOptionsTy
     this.nonEmptyString('hostName');
     this.oneOf('compression', ['none', 'gzip']);
     this.positiveInt('requestTimeoutMs');
+    this.timerCeiling('requestTimeoutMs');
     // Below 512 a chunk is more header than payload; above 65467 the
     // datagram cannot carry the UDP and IP headers as well.  Whole bytes
     // only: the chunker slices the payload on this number.  HOCON reads it
