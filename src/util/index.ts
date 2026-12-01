@@ -106,7 +106,7 @@ export { OptionsBuilder } from './OptionsBuilder.js';
 // options family in the same style needs the function itself.
 export { mergeOptions, stripUndefined } from './OptionsMerge.js';
 
-export { OptionsValidator, OptionsError } from './OptionsValidator.js';
+export { exceedsTimerCeiling, OptionsValidator, OptionsError, TIMER_CEILING_REASON } from './OptionsValidator.js';
 
 export type { ProcessSignal } from './ProcessSignal.js';
 

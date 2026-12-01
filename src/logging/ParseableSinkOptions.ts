@@ -113,6 +113,7 @@ export class ParseableSinkOptionsValidator extends OptionsValidator<ParseableSin
     this.nonEmptyString('username');
     this.nonEmptyString('apiKey');
     this.positiveInt('requestTimeoutMs');
+    this.timerCeiling('requestTimeoutMs');
 
     // Both credentials go on every request, so half a pair is a request
     // that will be rejected — and worth catching at construction rather

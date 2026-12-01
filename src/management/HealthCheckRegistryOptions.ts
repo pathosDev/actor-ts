@@ -59,6 +59,7 @@ export class HealthCheckRegistryOptionsValidator extends OptionsValidator<Health
 
   protected rules(): void {
     this.positiveInt('checkTimeoutMs');
+    this.timerCeiling('checkTimeoutMs');
   }
 }
 

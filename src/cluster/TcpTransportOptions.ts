@@ -430,8 +430,10 @@ export class TcpTransportOptionsValidator extends OptionsValidator<TcpTransportO
     // `self.port`, checked where the address is built.
     this.nonNegativeInt('bindPort');
     this.positiveNumber('handshakeTimeoutMs');
+    this.timerCeiling('handshakeTimeoutMs');
     // Positive: a zero connect deadline gives every dial up before it can open.
     this.positiveNumber('connectTimeoutMs');
+    this.timerCeiling('connectTimeoutMs');
     // Positive, with no "0 disables" reading: a zero-length hold would drop
     // every frame written before the handshake lands, which is the loss the
     // buffer exists to prevent, and an unbounded one is the leak it exists to
@@ -441,6 +443,7 @@ export class TcpTransportOptionsValidator extends OptionsValidator<TcpTransportO
     // node that cannot be joined rather than a node with no cap.
     this.positiveInt('maxInboundConnections');
     this.positiveNumber('incompleteFrameIdleMs');
+    this.timerCeiling('incompleteFrameIdleMs');
     const peerIdentityViolation = findRequirePeerIdentityViolation(s);
     if (peerIdentityViolation !== undefined) {
       this.fail('requirePeerIdentity', peerIdentityViolation, true);

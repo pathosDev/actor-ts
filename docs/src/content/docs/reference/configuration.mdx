@@ -3487,6 +3487,16 @@ nobody can use:
   and any spelling the pattern does not match, exponent notation (`1e3`)
   included.
 
+Since #1761 both refusals arrive as a `ConfigError` that names the key the
+value sits at — `Config at "<key>" is not a valid duration: ...` — with the
+parser's text after the colon.
+
+A duration that a setting arms as one host timer — a timeout, an interval,
+a backoff ceiling — has an upper bound too: `2147483647` ms, about 24.9
+days, the most `setTimeout` holds.  A longer value is refused when the
+setting is read, naming `MAX_TIMER_DELAY_MS`, rather than firing after
+about 1 ms (#1764).
+
 ### Sizes
 
 ```hocon

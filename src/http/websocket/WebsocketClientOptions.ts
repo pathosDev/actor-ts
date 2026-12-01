@@ -229,6 +229,7 @@ export class WebsocketClientOptionsValidator<TOut = unknown, TIn = unknown>
     this.url('url', ['ws', 'wss']);
     this.positiveInt('maxFrameBytes');
     this.positiveNumber('pingIntervalMs');
+    this.timerCeiling('pingIntervalMs');
     // `0` is the documented "off" for both, so non-negative rather than positive.
     this.nonNegativeInt('idleTimeoutMs');
     this.nonNegativeInt('connectTimeoutMs');

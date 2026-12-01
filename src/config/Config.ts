@@ -32,6 +32,7 @@ import {
 } from './HoconParser.js';
 import { REFERENCE_CONF } from './Reference.js';
 import { parseSize } from './Size.js';
+import { MAX_TIMER_DELAY_MS } from '../util/Constants.js';
 
 /** The carried secret paths of every config that carries none — shared, never written. */
 const NO_SECRET_PATHS: ReadonlySet<string> = new Set();
@@ -509,6 +510,23 @@ export class Config {
       if (normalized === 'false' || normalized === 'no' || normalized === 'off') return false;
     }
     throw typeError(path, 'boolean', value);
+  }
+
+  /**
+   * A duration that is armed as one host timer: {@link getDuration}, refused
+   * past `MAX_TIMER_DELAY_MS` (~24.9 days) with a `ConfigError` naming the key
+   * (#1764).  A host timer cannot hold a longer delay and fires it after
+   * about 1 ms, so a 30-day value would mean "at once".
+   */
+  getTimerDuration(path: string): number {
+    const ms = this.getDuration(path);
+    if (ms > MAX_TIMER_DELAY_MS) {
+      throw new ConfigError(
+        `Config at "${path}" is ${ms} ms, more than MAX_TIMER_DELAY_MS (${MAX_TIMER_DELAY_MS} ms) — `
+        + 'a host timer cannot hold a longer delay and fires it after about 1 ms',
+      );
+    }
+    return ms;
   }
 
   /** Duration in milliseconds. */

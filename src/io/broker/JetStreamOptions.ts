@@ -370,6 +370,7 @@ export class JetStreamOptionsValidator extends BrokerOptionsValidator<JetStreamO
     const serversProblem = findNatsServerCredentialsProblem(s.servers);
     if (serversProblem !== null) this.fail(serversProblem.field, serversProblem.reason, serversProblem.value);
     this.positiveNumber('acknowledgmentTimeout');
+    this.timerCeiling('acknowledgmentTimeout');
     // The four caps below reach `jsm.streams.add` / `jsm.consumers.add`
     // verbatim, so their domain is NATS's and not ours: the server spells "no
     // limit" as `-1` on `max_msgs`, `max_bytes` and `max_ack_pending`, and as
@@ -384,6 +385,7 @@ export class JetStreamOptionsValidator extends BrokerOptionsValidator<JetStreamO
     // which is what leaving this unset already says (the actor substitutes
     // 30 s), and there is no unlimited spelling for it at all.
     this.nestedPositive('consumer.ackWaitMs', s.consumer?.ackWaitMs);
+    this.nestedTimerCeiling('consumer.ackWaitMs', s.consumer?.ackWaitMs);
     this.nestedPositiveOrSentinel(
       'consumer.maxAcknowledgmentPending', s.consumer?.maxAcknowledgmentPending, NATS_UNLIMITED_COUNT,
     );

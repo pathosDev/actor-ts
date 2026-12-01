@@ -122,6 +122,7 @@ export class SplunkSinkOptionsValidator extends OptionsValidator<SplunkSinkOptio
     this.nonEmptyString('sourcetype');
     this.nonEmptyString('hostName');
     this.positiveInt('requestTimeoutMs');
+    this.timerCeiling('requestTimeoutMs');
     validateDeliveryOptions('SplunkSinkOptions', s.delivery);
   }
 }

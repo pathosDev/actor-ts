@@ -119,6 +119,7 @@ export class OtlpHttpSinkOptionsValidator extends OptionsValidator<OtlpHttpSinkO
     this.nonEmptyString('serviceName');
     this.nonEmptyString('scopeName');
     this.positiveInt('requestTimeoutMs');
+    this.timerCeiling('requestTimeoutMs');
     validateDeliveryOptions('OtlpHttpSinkOptions', s.delivery);
   }
 }

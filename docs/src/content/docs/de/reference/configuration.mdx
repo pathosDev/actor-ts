@@ -3722,6 +3722,16 @@ werden, mit der niemand etwas anfangen kann:
   Double zu überlaufen, und jede Schreibweise, auf die das Muster nicht
   passt, Exponentialschreibweise (`1e3`) eingeschlossen.
 
+Seit #1761 kommen beide Ablehnungen als `ConfigError`, der den Key nennt, an
+dem der Wert steht — `Config at "<key>" is not a valid duration: ...` — mit
+dem Text des Parsers nach dem Doppelpunkt.
+
+Eine Dauer, die eine Einstellung als einen Host-Timer scharf schaltet — ein
+Timeout, ein Intervall, eine Backoff-Obergrenze — hat auch eine Obergrenze:
+`2147483647` ms, etwa 24,9 Tage, mehr hält `setTimeout` nicht.  Ein längerer
+Wert wird beim Lesen der Einstellung abgelehnt und nennt
+`MAX_TIMER_DELAY_MS`, statt nach etwa 1 ms zu feuern (#1764).
+
 ### Sizes
 
 ```hocon

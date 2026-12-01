@@ -21,7 +21,7 @@ import type { Config } from '../../config/Config.js';
 import { rejectRetiredLeaves } from '../../config/RetiredKeys.js';
 import type { RetiredLeaves } from '../../config/RetiredKeys.js';
 import { OptionsBuilder } from '../../util/OptionsBuilder.js';
-import { OptionsValidator } from '../../util/OptionsValidator.js';
+import { exceedsTimerCeiling, OptionsValidator, TIMER_CEILING_REASON } from '../../util/OptionsValidator.js';
 
 /**
  * Common options every broker actor accepts on top of its protocol-
@@ -543,6 +543,11 @@ export abstract class BrokerOptionsValidator<T extends BrokerCommonOptionsType> 
     if (v !== undefined && (typeof v !== 'number' || !Number.isFinite(v) || v <= 0)) {
       this.fail(field, 'must be a positive finite number', v);
     }
+  }
+
+  /** {@link OptionsValidator.timerCeiling} for a nested leaf that reaches a host timer (#1764). */
+  protected nestedTimerCeiling(field: string, v: number | undefined): void {
+    if (exceedsTimerCeiling(v)) this.fail(field, TIMER_CEILING_REASON, v);
   }
 
   /**

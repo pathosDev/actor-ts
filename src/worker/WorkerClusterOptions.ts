@@ -356,6 +356,7 @@ export class WorkerClusterOptionsValidator extends OptionsValidator<WorkerCluste
       );
     }
     this.positiveNumber('readyTimeoutMs');
+    this.timerCeiling('readyTimeoutMs');
     // Worth checking now that a config file can supply it: an unknown policy
     // used to fall through the `match` in WorkerCluster and silently mean
     // "never restart".
@@ -364,6 +365,7 @@ export class WorkerClusterOptionsValidator extends OptionsValidator<WorkerCluste
     // these are non-negative rather than positive.
     this.nonNegativeNumber('restartMinBackoffMs');
     this.nonNegativeNumber('restartMaxBackoffMs');
+    this.timerCeiling('restartMaxBackoffMs');
     this.numberInRange('restartRandomFactor', 0, 1);
     this.nonNegativeNumber('restartWindowMs');
     // `-1` is the documented "restart forever" escape hatch, which is what

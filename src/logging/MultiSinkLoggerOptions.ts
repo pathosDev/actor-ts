@@ -78,6 +78,7 @@ export class MultiSinkLoggerOptionsValidator extends OptionsValidator<MultiSinkL
       this.fail('level', LOG_LEVEL_REASON, s.level);
     }
     this.positiveInt('closeTimeoutMs');
+    this.timerCeiling('closeTimeoutMs');
     if (s.sinks !== undefined && !Array.isArray(s.sinks)) {
       this.fail('sinks', 'must be an array of LogSink', s.sinks);
     }

@@ -1,5 +1,5 @@
 import type { Config } from '../config/Config.js';
-import { OptionsError } from '../util/OptionsValidator.js';
+import { exceedsTimerCeiling, OptionsError, TIMER_CEILING_REASON } from '../util/OptionsValidator.js';
 import { sinkLeaf } from './SinkConfig.js';
 
 /**
@@ -126,6 +126,8 @@ export function validateDeliveryOptions(optionsName: string, delivery: DeliveryO
   nonNegativeInt('maxRetries', delivery.maxRetries);
   nonNegativeInt('minBackoffMs', delivery.minBackoffMs);
   nonNegativeInt('maxBackoffMs', delivery.maxBackoffMs);
+  // The backoff is armed as one host timer (#1764).
+  if (exceedsTimerCeiling(delivery.maxBackoffMs)) fail('maxBackoffMs', TIMER_CEILING_REASON, delivery.maxBackoffMs);
   if (delivery.overflow !== undefined && delivery.overflow !== 'drop-new' && delivery.overflow !== 'drop-head') {
     fail('overflow', 'must be one of drop-new, drop-head', delivery.overflow);
   }
