@@ -76,10 +76,22 @@ deliberately tiny — `fastify` + `ts-pattern` — and everything else
   never rewritten or flattened.
 - **Do not push.** The agent commits locally only — on its `features/…` branch
   and when merging into `develop`; the human pushes `develop`. The single
-  exception is cutting a release (below) — merging `develop` → `main` and
-  creating the tag/GitHub Release is explicitly authorized.
-- **`main` is branch-protected** — merges require a pull request and the `test`
-  status check; the maintainer (admin) may bypass for the release merge.
+  exception is cutting a release (below) — opening and merging the `develop` →
+  `main` pull request and creating the tag/GitHub Release is explicitly
+  authorized.
+- **`main` is the gate, `develop` deliberately is not** (#1018). Every merge
+  into `develop` is a local `--no-ff` merge, and a commit made locally has no
+  checks behind it yet, so required checks on `develop` would only ever be
+  bypassed. They sit where they cannot be: `main` takes a pull request whose
+  head is up to date with it (`strict`), with `test`, `typecheck-dev`,
+  `build`, `integration`, `package-health`, `bun unit suite` and
+  `smoke (bun|node|deno)` green, and admins are held to it too
+  (`enforce_admins`). So a red `develop` is a notification, never a release.
+  Every one of those workflows has `package.json` in its path filter, which is
+  what makes each of them report on a release PR; a required workflow whose
+  filter a release can miss would leave the PR waiting forever. Change the
+  list with `gh api -X PUT repos/<owner>/<repo>/branches/main/protection`, and
+  this paragraph with it.
 
 ### Never `git stash` in a worktree
 
@@ -195,7 +207,12 @@ Tags are `vX.Y.Z`; GitHub Releases are cut as normal **Latest** releases
    result file carries its own date and commit and `RESULTS.md` prints one
    environment row per arm, precisely so a stale arm is visible as stale
    instead of averaging in silently.
-3. Merge `develop` → `main` with `git merge --no-ff`, then push `main`.
+3. Open a pull request from `develop` to `main` and merge it with **Create a
+   merge commit** (`gh pr merge --merge`) — the same `--no-ff` shape as
+   before, but through the gate: the required checks run on exactly the tree
+   that becomes `main`. Never merge locally and push, and never fall back to
+   an admin bypass; `main` refuses both. If a check is red, the release waits
+   for a fix on `develop`.
 4. `gh release create vX.Y.Z --target main` (a normal **Latest** release, no
    `--prerelease`) with **emoji-sectioned notes** (`## 🚀 New features`,
    `## ⚠️ Breaking changes`, `## 🔒 Security`, `## 🐛 Fixed`, …) matching the
