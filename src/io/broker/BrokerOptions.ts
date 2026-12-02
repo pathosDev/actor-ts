@@ -206,6 +206,103 @@ export function readBrokerAcknowledgmentOptionsFromConfig(
 }
 
 /**
+ * What a consuming broker actor does with a delivery its poison-message policy
+ * gave up on (#991):
+ *
+ *   - `'dead-letter'` (default) — settle it with the broker so it is not
+ *     redelivered, and publish it to `system.deadLetters` as a `DeadLetter`
+ *     whose message is the inbound delivery, where an operator — or the
+ *     durable dead-letter queue — can see it.
+ *   - `'drop'` — settle it and log a warning, nothing more.
+ */
+export type BrokerDeadLetterAction = 'dead-letter' | 'drop';
+
+/** Every {@link BrokerDeadLetterAction}, for validation and messages. */
+export const BROKER_DEAD_LETTER_ACTIONS: ReadonlyArray<BrokerDeadLetterAction> = ['dead-letter', 'drop'];
+
+/** The built-in {@link BrokerDeadLetterOptionsType.deadLetter} `action`. */
+export const DEFAULT_BROKER_DEAD_LETTER_ACTION: BrokerDeadLetterAction = 'dead-letter';
+
+/**
+ * The built-in {@link BrokerDeadLetterOptionsType.deadLetter} `maxAttempts`:
+ * a delivery that failed five times is given up on.  Enough to ride out a
+ * dependency that is briefly down between redeliveries, few enough that a
+ * payload that will never parse costs five handler runs rather than an
+ * unbounded loop.
+ */
+export const DEFAULT_BROKER_DEAD_LETTER_MAX_ATTEMPTS = 5;
+
+/** The poison-message settings of {@link BrokerDeadLetterOptionsType}. */
+export type BrokerDeadLetterSettings = {
+  /**
+   * How many deliveries a message gets: the delivery that fails for the
+   * `maxAttempts`-th time is given up on instead of handed back to the broker.
+   * Default `5`.
+   */
+  readonly maxAttempts?: number;
+  /** What happens to it then — see {@link BrokerDeadLetterAction}.  Default `'dead-letter'`. */
+  readonly action?: BrokerDeadLetterAction;
+};
+
+/**
+ * The opt-in poison-message policy of the consuming broker actors that can
+ * settle one delivery on its own — `KafkaActor`, `AmqpActor` and
+ * `JetStreamActor` (#991).
+ *
+ * Without the block a delivery the target does not acknowledge is handed back
+ * to the broker every time, without limit — the behaviour before #991, kept
+ * as the default because a cap changes what at-least-once means.  With it, a
+ * delivery is counted across its redeliveries, and once it has failed
+ * `maxAttempts` times it is settled so the broker stops redelivering it and,
+ * by default, published to `system.deadLetters`.
+ *
+ * A type of its own rather than part of {@link BrokerCommonOptionsType}, for
+ * the reason {@link BrokerAcknowledgmentOptionsType} is: `RedisStreamsActor`
+ * cannot reclaim a pending entry yet (#462) and MQTT settles no single
+ * message, so on those two the block would be a knob that silently does
+ * nothing.
+ */
+export type BrokerDeadLetterOptionsType = {
+  /**
+   * The poison-message policy.  Absent: unlimited redelivery.  Present, even
+   * empty: a delivery is given up on after `maxAttempts` failed deliveries.
+   */
+  readonly deadLetter?: BrokerDeadLetterSettings;
+};
+
+/**
+ * The full config paths of the {@link BrokerDeadLetterOptionsType} block under
+ * one broker's root.  Declared in `ConfigKeys` under each of the three roots
+ * that read it — `ConfigKeys.io.broker.kafka.deadLetter`, `.amqp.deadLetter`
+ * and `.jetstream.deadLetter` each satisfy this shape.
+ */
+export type BrokerDeadLetterKeys = {
+  readonly root: string;
+  readonly maxAttempts: string;
+  readonly action: string;
+};
+
+/**
+ * Read the `dead-letter` block at the paths `keys` names — the protocol
+ * readers of the three brokers that honour it each call it with their own
+ * `ConfigKeys` group.  An absent block reads as nothing, so the policy stays
+ * off; a present one reads as an object even when empty, because its presence
+ * is what switches the policy on.  The block is read whole, so a `deadLetter`
+ * set in code replaces it rather than merging into it.  `action` is read as
+ * the word it is and checked by the broker's validator.
+ */
+export function readBrokerDeadLetterOptionsFromConfig(
+  config: Config,
+  keys: BrokerDeadLetterKeys,
+): BrokerDeadLetterOptionsType {
+  if (!config.hasPath(keys.root)) return {};
+  const deadLetter: { -readonly [K in keyof BrokerDeadLetterSettings]: BrokerDeadLetterSettings[K] } = {};
+  if (config.hasPath(keys.maxAttempts)) deadLetter.maxAttempts = config.getInt(keys.maxAttempts);
+  if (config.hasPath(keys.action)) deadLetter.action = config.getString(keys.action) as BrokerDeadLetterAction;
+  return { deadLetter };
+}
+
+/**
  * The full config paths of the leaves every broker block shares, under one
  * broker's root.  Built by {@link brokerCommonKeysUnder} rather than declared
  * once, because the root is the actor's `configKey()` — one per protocol, and
@@ -532,6 +629,35 @@ export abstract class BrokerOptionsValidator<T extends BrokerCommonOptionsType> 
       );
     }
     this.nestedPositive('acknowledgmentTimeoutMs', acknowledging.acknowledgmentTimeoutMs);
+  }
+
+  /**
+   * The {@link BrokerDeadLetterOptionsType} block, for the validators of the
+   * brokers that carry it.  Imperative for the reason
+   * {@link acknowledgmentRules} is.  `maxAttempts` is a whole count of
+   * deliveries and at least one: `1` gives up on the first failure.
+   */
+  protected deadLetterRules(s: Partial<T>): void {
+    const deadLetter = (s as Partial<BrokerDeadLetterOptionsType>).deadLetter;
+    if (deadLetter === undefined) return;
+    if (typeof deadLetter !== 'object' || deadLetter === null) {
+      this.fail('deadLetter', 'must be an object { maxAttempts?, action? }', deadLetter);
+      return;
+    }
+    const maxAttempts = deadLetter.maxAttempts;
+    if (
+      maxAttempts !== undefined
+      && (typeof maxAttempts !== 'number' || !Number.isInteger(maxAttempts) || maxAttempts < 1)
+    ) {
+      this.fail('deadLetter.maxAttempts', 'must be a positive integer', maxAttempts);
+    }
+    if (deadLetter.action !== undefined && !BROKER_DEAD_LETTER_ACTIONS.includes(deadLetter.action)) {
+      this.fail(
+        'deadLetter.action',
+        `must be one of ${BROKER_DEAD_LETTER_ACTIONS.map((action) => `'${action}'`).join(', ')}`,
+        deadLetter.action,
+      );
+    }
   }
 
   /**

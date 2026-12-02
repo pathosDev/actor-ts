@@ -13,6 +13,7 @@ import {
   type CircuitState,
 } from '../../pattern/CircuitBreaker.js';
 import { CircuitBreakerExtensionId } from '../../pattern/CircuitBreakerExtension.js';
+import { metricsOf } from '../../metrics/MetricsExtension.js';
 import { DeadLetter, Terminated } from '../../SystemMessages.js';
 import { BidirectionalMultiMap } from '../../util/BidirectionalMultiMap.js';
 import type { OptionsBuilder } from '../../util/OptionsBuilder.js';
@@ -36,6 +37,7 @@ import {
   rejectRetiredBrokerCommonLeaves,
   type BrokerCommonOptionsType,
 } from './BrokerOptions.js';
+import type { BrokerPoisonMessagePolicy } from './BrokerPoisonMessages.js';
 import { mergeOptions } from '../../util/OptionsMerge.js';
 import { redactErrorCredentials, redactedUrlLabel } from '../../util/RedactUrlCredentials.js';
 
@@ -304,6 +306,38 @@ export abstract class BrokerActor<
     this.system.eventStream.publish(new BrokerAcknowledgmentFailed(
       this.self.path.toString(), this.redactedEndpointLabel(), source, redactErrorCredentials(cause),
     ));
+  }
+
+  /**
+   * The poison-message policy gave up on `delivery` (#991): say so, count it,
+   * and — for `'dead-letter'` — publish it to `system.deadLetters`.  The
+   * subclass has already settled it with the broker, which is the part that
+   * stops the redelivery; this is the part an operator sees.
+   *
+   * `broker` is a closed word per subclass rather than the class name, so the
+   * metric's series stay three however the actors are subclassed.
+   */
+  protected giveUpOnPoisonMessage(
+    broker: 'kafka' | 'amqp' | 'jetstream',
+    delivery: unknown,
+    description: string,
+    attempt: number,
+    policy: BrokerPoisonMessagePolicy,
+  ): void {
+    const action = policy.action;
+    this.log.warn(
+      `${this.constructor.name}: ${description} failed delivery attempt ${attempt} of ${policy.maxAttempts} — `
+      + (action === 'dead-letter'
+        ? 'settled so the broker stops redelivering it, and sent to dead letters'
+        : 'settled so the broker stops redelivering it, and dropped'),
+    );
+    metricsOf(this.system).counter(
+      'broker_messages_dead_lettered_total', { broker, action },
+      { help: 'Deliveries a broker actor\'s poison-message policy gave up on after maxAttempts failures.' },
+    ).inc();
+    if (action === 'dead-letter') {
+      this.system.deadLetters.tell(new DeadLetter(delivery, null, this.self));
+    }
   }
 
   /** Subclass: list of fields that MUST be present in the resolved options. */

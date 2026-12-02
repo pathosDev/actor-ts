@@ -7,6 +7,7 @@ import { Lazy } from '../../util/Lazy.js';
 import { lazyImportModule } from '../../util/LazyImport.js';
 import {
   BrokerAcknowledgmentTracker,
+  BrokerDeliveryNotAcknowledgedError,
   BrokerSilentTargetWatch,
   type BrokerDeliveryReply,
 } from './BrokerAcknowledgment.js';
@@ -15,7 +16,13 @@ import {
   DEFAULT_BROKER_ACKNOWLEDGMENT_MODE,
   DEFAULT_BROKER_ACKNOWLEDGMENT_TIMEOUT_MS,
   readBrokerAcknowledgmentOptionsFromConfig,
+  readBrokerDeadLetterOptionsFromConfig,
 } from './BrokerOptions.js';
+import {
+  BrokerDeliveryAttemptCounter,
+  resolveBrokerPoisonMessagePolicy,
+  type BrokerPoisonMessagePolicy,
+} from './BrokerPoisonMessages.js';
 import { toBrokerDriverTls } from './BrokerTls.js';
 import type { BrokerDriverTlsOptions } from './BrokerTls.js';
 import { KafkaOptionsValidator } from './KafkaOptions.js';
@@ -30,6 +37,14 @@ export type KafkaRecord = {
   readonly value: Uint8Array | null;
   readonly timestamp: string;
   readonly headers: Readonly<Record<string, Uint8Array | string | null>>;
+  /**
+   * Which delivery of this record this is, from 1 — present under a
+   * `deadLetter` policy (#991), whose count it is.  Kafka keeps no count of
+   * its own, so the actor counts per `(topic, partition, offset)`, in memory:
+   * a restart, or a rebalance that moves the partition to another member,
+   * numbers the record from 1 again.
+   */
+  readonly deliveryAttempt?: number;
   /**
    * Where the target replies `{ kind: 'acknowledgment' }` once it has
    * processed the record — present only under `acknowledgment: 'on-reply'`
@@ -155,6 +170,14 @@ export type KafkaCommand =
  *     successfully passed through `commit` is committed; a crash or
  *     `nack` re-delivers.
  *
+ * **Poison messages** (#991).  A record that keeps failing is read again
+ * without limit.  With a `deadLetter` block the actor counts failures per
+ * `(topic, partition, offset)`, and the `maxAttempts`-th one moves the
+ * partition past the record instead — in auto-commit mode by resolving
+ * kafkajs's handler, in manual mode by committing the offset itself — and
+ * publishes the record to `system.deadLetters` (or only logs it, under
+ * `action: 'drop'`).
+ *
  * In the default mode the target replies on the record's `replyTo`:
  *
  *   class OrderProcessor extends Actor<KafkaRecord> {
@@ -209,6 +232,15 @@ export class KafkaActor
   private acknowledgments: BrokerAcknowledgmentTracker | null = null;
   /** Names a target that never acknowledges, once — across reconnects (#1877). */
   private readonly silentTargets = new BrokerSilentTargetWatch('KafkaActor', (line) => this.log.warn(line));
+  /** The `deadLetter` policy, or `null` for unlimited redelivery (#991).  Resolved on connect. */
+  private poisonMessagePolicy: BrokerPoisonMessagePolicy | null = null;
+  /**
+   * Failed deliveries per `(topic, partition, offset)` — Kafka counts none.
+   * Kept across reconnects, because a consumer restart is exactly when kafkajs
+   * re-reads an uncommitted record; forgotten once a record is committed or
+   * given up on.
+   */
+  private readonly attempts = new BrokerDeliveryAttemptCounter();
 
   constructor(options: KafkaOptions = {}) { super(options); }
 
@@ -299,6 +331,8 @@ export class KafkaActor
         acknowledgment, acknowledgmentTimeoutMs, this.silentTargets,
       );
       this.acknowledgments = acknowledgments;
+      const policy = resolveBrokerPoisonMessagePolicy(this.options);
+      this.poisonMessagePolicy = policy;
       // Once per consumer start, so what the actor actually guarantees is in
       // the log rather than only in the options that produced it (#975).
       this.log.info(manualCommit
@@ -316,6 +350,7 @@ export class KafkaActor
         autoCommit: !manualCommit,
         eachMessage: async ({ topic, partition, message, heartbeat }: KafkaConsumedMessage): Promise<void> => {
           if (!target) return;
+          const key = pendingKey(topic, partition, message.offset);
           const record: KafkaRecord = {
             topic, partition,
             offset: message.offset,
@@ -323,6 +358,7 @@ export class KafkaActor
             value: message.value,
             timestamp: message.timestamp,
             headers: message.headers ?? {},
+            ...(policy === null ? {} : { deliveryAttempt: this.attempts.attemptOf(key) }),
           };
 
           if (!manualCommit) {
@@ -333,12 +369,21 @@ export class KafkaActor
             try {
               await acknowledgments.deliver(target, record);
             } catch (error) {
+              const cancelled = error instanceof BrokerDeliveryNotAcknowledgedError && error.cancelled;
+              // The cap reached: resolving instead of rethrowing is what lets
+              // kafkajs commit the offset and move on to the next record (#991).
+              const exhausted = cancelled ? null : this.exhaustedPolicy(policy, key);
+              if (exhausted !== null) {
+                this.giveUpOnPoisonMessage('kafka', record, `record ${key}`, exhausted.maxAttempts, exhausted);
+                return;
+              }
               this.log.warn(
-                `KafkaActor: ${pendingKey(topic, partition, message.offset)} not acknowledged — `
+                `KafkaActor: ${key} not acknowledged — `
                 + `leaving the offset uncommitted for redelivery: ${(error as Error).message}`,
               );
               throw error;
             }
+            this.attempts.forget(key);
             return;
           }
 
@@ -348,21 +393,33 @@ export class KafkaActor
           // The promise rejects on `nack`, the timeout, or disconnect
           // cleanup — kafkajs treats a rejected eachMessage as a
           // partition failure → rebalance → re-delivery (#2).
-          const key = pendingKey(topic, partition, message.offset);
-          await new Promise<void>((resolve, reject) => {
-            const timer = setTimeout(() => {
-              this.pendingCommits.delete(key);
-              reject(new Error(
-                `KafkaActor: no commit/nack received for ${key} within ${commitTimeoutMs}ms`,
-              ));
-            }, commitTimeoutMs);
-            this.pendingCommits.set(key, {
-              done: () => { clearTimeout(timer); resolve(); },
-              fail: (err) => { clearTimeout(timer); reject(err); },
-              heartbeat,
-              topic, partition, offset: message.offset,
+          try {
+            await new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(() => {
+                this.pendingCommits.delete(key);
+                reject(new KafkaDeliveryFailure(
+                  `KafkaActor: no commit/nack received for ${key} within ${commitTimeoutMs}ms`,
+                ));
+              }, commitTimeoutMs);
+              this.pendingCommits.set(key, {
+                done: () => { clearTimeout(timer); resolve(); },
+                fail: (err) => { clearTimeout(timer); reject(err); },
+                heartbeat,
+                topic, partition, offset: message.offset,
+              });
             });
-          });
+          } catch (error) {
+            // Only a nack or a timeout is a failed attempt — a disconnect or
+            // a commit the broker refused says nothing about the record.  At
+            // the cap the actor commits the offset itself, which is what a
+            // target's `commit` would have done (#991).
+            const exhausted = error instanceof KafkaDeliveryFailure ? this.exhaustedPolicy(policy, key) : null;
+            if (exhausted === null) throw error;
+            await this.commitPastPoisonRecord(topic, partition, message.offset);
+            this.giveUpOnPoisonMessage('kafka', record, `record ${key}`, exhausted.maxAttempts, exhausted);
+            return;
+          }
+          this.attempts.forget(key);
         },
       });
     }
@@ -540,8 +597,48 @@ export class KafkaActor
       `KafkaActor: nack for ${key}${command.reason ? ` (${command.reason})` : ''} — `
       + `re-delivery will happen on next rebalance`,
     );
-    pending.fail(new Error(command.reason ?? 'KafkaActor: nack from handler'));
+    pending.fail(new KafkaDeliveryFailure(command.reason ?? 'KafkaActor: nack from handler'));
     this.pendingCommits.delete(key);
+  }
+
+  /**
+   * Book a failed delivery of `key` and return the policy when that failure
+   * was the `maxAttempts`-th — the record is then given up on and its count
+   * forgotten — or `null` when it may be redelivered (always, without a
+   * policy).
+   */
+  private exhaustedPolicy(policy: BrokerPoisonMessagePolicy | null, key: string): BrokerPoisonMessagePolicy | null {
+    if (policy === null) return null;
+    if (this.attempts.recordFailure(key) < policy.maxAttempts) return null;
+    this.attempts.forget(key);
+    return policy;
+  }
+
+  /**
+   * Commit past a manual-commit record the poison-message policy gave up on,
+   * so the partition moves on.  A refused commit is rethrown: the record is
+   * then redelivered, as any other, rather than dead-lettered while the
+   * broker still holds it as unconsumed.
+   */
+  private async commitPastPoisonRecord(topic: string, partition: number, offset: string): Promise<void> {
+    if (!this.consumer?.commitOffsets) {
+      throw new Error('KafkaActor: cannot commit past a poison record — consumer is not connected');
+    }
+    await this.consumer.commitOffsets([{ topic, partition, offset: String(BigInt(offset) + 1n) }]);
+  }
+}
+
+/**
+ * A manual-commit record the target failed — a `negativeAcknowledgment`, or
+ * no `commit` within `commitTimeoutMs`.  A class of its own so the
+ * poison-message policy counts exactly these (#991): the other rejections of
+ * the pump — a disconnect, a commit the broker refused — are not the record's
+ * fault.
+ */
+class KafkaDeliveryFailure extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'KafkaDeliveryFailure';
   }
 }
 
@@ -593,7 +690,11 @@ export function readKafkaOptionsFromConfig(
   if (config.hasPath(keys.producer.root)) out.producer = readProducerFromConfig(config, keys.producer);
   if (config.hasPath(keys.consumer.root)) out.consumer = readConsumerFromConfig(config, keys.consumer);
   if (config.hasPath(keys.topics)) out.topics = config.getStringList(keys.topics);
-  return { ...out, ...readBrokerAcknowledgmentOptionsFromConfig(config, keys) };
+  return {
+    ...out,
+    ...readBrokerAcknowledgmentOptionsFromConfig(config, keys),
+    ...readBrokerDeadLetterOptionsFromConfig(config, keys.deadLetter),
+  };
 }
 
 function readProducerFromConfig(

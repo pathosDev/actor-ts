@@ -3677,6 +3677,20 @@ zu puffern.  Beschrieben sind sie einmal, auf
 und ihre alten camelCase-Schreibweisen werden abgelehnt, sobald der
 Broker-Actor startet.
 
+Drei Subtrees — `kafka`, `amqp` und `jetstream` — nehmen außerdem einen
+`dead-letter`-Block, die Opt-in-Poison-Message-Policy: `max-attempts`
+(Default `5`) und `action` (`"dead-letter"`, der Default, oder `"drop"`).
+Vorhanden, auch leer, begrenzt er, wie oft eine fehlschlagende Delivery neu
+zugestellt wird; fehlt er, bleibt die Neuzustellung unbegrenzt.  Siehe
+[Poison-Messages](/de/io/broker-actor-base/#poison-messages).
+
+```hocon
+actor-ts.io.broker.kafka.dead-letter {
+  max-attempts = 5
+  action = "dead-letter"
+}
+```
+
 Nicht jedes Feld dieser Typen hat einen Key.  Eine `ActorRef` (`target`,
 `bindings`, `subscriptions`) benennt einen lebenden Actor in diesem Prozess,
 ein Codec oder ein Handler ist eine Funktion, und TLS-Material ist ein Private

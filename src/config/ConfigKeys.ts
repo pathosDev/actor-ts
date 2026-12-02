@@ -356,6 +356,12 @@ export const ConfigKeys = {
         /** `'on-reply'` (default) or `'on-delivery'` — when a delivery is acked (#976). */
         acknowledgment: 'actor-ts.io.broker.amqp.acknowledgment',
         acknowledgmentTimeout: 'actor-ts.io.broker.amqp.acknowledgment-timeout',
+        /** The opt-in poison-message policy (#991) — see `BrokerDeadLetterOptionsType`. */
+        deadLetter: {
+          root: 'actor-ts.io.broker.amqp.dead-letter',
+          maxAttempts: 'actor-ts.io.broker.amqp.dead-letter.max-attempts',
+          action: 'actor-ts.io.broker.amqp.dead-letter.action',
+        },
       },
       /**
        * The IMAP-in / SMTP-out mail bridge (#1133).  One root for both
@@ -464,6 +470,12 @@ export const ConfigKeys = {
           create: 'actor-ts.io.broker.jetstream.consumer.create',
         },
         acknowledgmentTimeout: 'actor-ts.io.broker.jetstream.acknowledgment-timeout',
+        /** The opt-in poison-message policy (#991) — see `BrokerDeadLetterOptionsType`. */
+        deadLetter: {
+          root: 'actor-ts.io.broker.jetstream.dead-letter',
+          maxAttempts: 'actor-ts.io.broker.jetstream.dead-letter.max-attempts',
+          action: 'actor-ts.io.broker.jetstream.dead-letter.action',
+        },
       },
       /**
        * JetStream's KV and Object-Store views (#74) are separate actors on
@@ -533,6 +545,12 @@ export const ConfigKeys = {
         /** `'on-reply'` (default) or `'on-delivery'` — when an auto-commit record may be committed (#975). */
         acknowledgment: 'actor-ts.io.broker.kafka.acknowledgment',
         acknowledgmentTimeout: 'actor-ts.io.broker.kafka.acknowledgment-timeout',
+        /** The opt-in poison-message policy (#991) — see `BrokerDeadLetterOptionsType`. */
+        deadLetter: {
+          root: 'actor-ts.io.broker.kafka.dead-letter',
+          maxAttempts: 'actor-ts.io.broker.kafka.dead-letter.max-attempts',
+          action: 'actor-ts.io.broker.kafka.dead-letter.action',
+        },
       },
       /**
        * `MqttActor`.  `keep-alive` is a duration in **whole seconds**, the

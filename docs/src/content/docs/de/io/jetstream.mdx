@@ -77,6 +77,7 @@ interface JetStreamOptionsType extends BrokerCommonOptionsType {
   consumer?: JetStreamConsumerConfig; // required to start a subscription
   target?:   ActorRef<JetStreamMessage>; // receives every consumed message
   acknowledgmentTimeout?: number;     // ack-wait ceiling; default consumer.ackWaitMs ?? 30_000
+  deadLetter?: { maxAttempts?: number; action?: 'dead-letter' | 'drop' }; // poison-message cap; off by default
 }
 ```
 
@@ -284,6 +285,42 @@ flatternde Verbindung würde bei einem Consumer mit `maxAcknowledgmentPending`
 im dreistelligen Bereich sonst Hunderte Warnungen pro Flattern schreiben.
 Ein Ack-Timeout bleibt auf `warn`: Das benennt einen einzelnen Handler, der
 nicht rechtzeitig geantwortet hat.
+
+## Poison-Messages
+
+Eine Nachricht, die bei jeder Zustellung genakt wird — oder bei jeder in
+den Timeout läuft —, wird neu zugestellt, bis die Retention des Streams sie
+entfernt.  Ein
+[`deadLetter`-Block](/de/io/broker-actor-base/#poison-messages) begrenzt
+das:
+
+```ts
+const jetstreamOptions = JetStreamOptions.create()
+  .withServers(['nats://localhost:4222'])
+  .withStream({ name: 'ORDERS', subjects: ['orders.*'] })
+  .withConsumer({ durable: 'order-processor' })
+  .withDeadLetter({ maxAttempts: 5 });
+```
+
+Derselbe Block aus HOCON — vorhanden, auch leer, schaltet er die Policy ein:
+
+```hocon
+actor-ts.io.broker.jetstream.dead-letter {
+  max-attempts = 5             # the default
+  action       = "dead-letter" # the default; or "drop"
+}
+```
+
+Die Zählung ist die des Servers — `message.deliveries` —, sie übersteht also
+einen Restart des Actors.  Wird die Zustellung mit der Nummer
+`maxAttempts` genakt oder läuft sie in den Timeout, sendet der Actor
+`term()` statt `nak()` und publisht die Nachricht an `system.deadLetters`
+(oder loggt sie unter `action: 'drop'` nur).  Der Consumer, den er anlegt,
+trägt außerdem `max_deliver` = `maxAttempts`, sodass der Server auch dann
+aufhört, wenn kein Actor angebunden ist, der die letzte Zustellung aufgibt.
+Ein selbst angelegter Consumer (`create: false`) braucht sein eigenes
+`max_deliver`.  Eine Verbindung, die mitten in einer Zustellung abreißt,
+zählt der Actor nicht; der Server zählt die Neuzustellung wie immer.
 
 ## Push- vs. Pull-Consumer
 

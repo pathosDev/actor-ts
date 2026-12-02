@@ -61,6 +61,7 @@ import {
   brokerCommonKeysUnder,
   readBrokerAcknowledgmentOptionsFromConfig,
   readBrokerCommonOptionsFromConfig,
+  readBrokerDeadLetterOptionsFromConfig,
 } from '../../src/io/broker/BrokerOptions.js';
 import { readEmailBridgeOptionsFromConfig } from '../../src/io/broker/EmailBridgeActor.js';
 import { readGrpcClientOptionsFromConfig } from '../../src/io/broker/GrpcClientActor.js';
@@ -1126,6 +1127,15 @@ const amqpAcknowledgmentKeys = ConfigKeys.io.broker.amqp;
 const mqttAcknowledgmentKeys = ConfigKeys.io.broker.mqtt;
 
 /**
+ * The `dead-letter` block (#991) is declared under the three roots whose
+ * readers fold it in — the same arrangement as the acknowledgment pair, for
+ * the same reason.
+ */
+const kafkaDeadLetterKeys = ConfigKeys.io.broker.kafka.deadLetter;
+const amqpDeadLetterKeys = ConfigKeys.io.broker.amqp.deadLetter;
+const jetstreamDeadLetterKeys = ConfigKeys.io.broker.jetstream.deadLetter;
+
+/**
  * A TCP framing block's leaves are read only beside the `kind` that selects
  * them — the delimiter and the line cap under `lines`, the frame cap under
  * `length-prefixed` — so each TCP reader runs once under each of those kinds
@@ -1149,6 +1159,12 @@ const brokerReaders: readonly ReaderEntry[] = [
     read: (config) => readBrokerAcknowledgmentOptionsFromConfig(config, kafkaAcknowledgmentKeys),
     suite: BROKER_SUITE,
     calledBy: ['readKafkaOptionsFromConfig', 'readAmqpOptionsFromConfig', 'readMqttOptionsFromConfig'],
+  },
+  {
+    name: 'readBrokerDeadLetterOptionsFromConfig',
+    read: (config) => readBrokerDeadLetterOptionsFromConfig(config, kafkaDeadLetterKeys),
+    suite: BROKER_SUITE,
+    calledBy: ['readKafkaOptionsFromConfig', 'readAmqpOptionsFromConfig', 'readJetStreamOptionsFromConfig'],
   },
   { name: 'readAmqpOptionsFromConfig', read: (config) => readAmqpOptionsFromConfig(config), suite: BROKER_SUITE },
   {
@@ -1286,6 +1302,8 @@ const brokerUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]>
     [ConfigKeys.io.broker.amqp.autoAcknowledge, false],
     [amqpAcknowledgmentKeys.acknowledgment, 'on-delivery'],
     [amqpAcknowledgmentKeys.acknowledgmentTimeout, '10s'],
+    [amqpDeadLetterKeys.maxAttempts, 3],
+    [amqpDeadLetterKeys.action, 'drop'],
   ),
   ...brokerLeaves(
     [ConfigKeys.io.broker.emailBridge.imap.host, 'imap.local'],
@@ -1355,6 +1373,8 @@ const brokerUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]>
     [ConfigKeys.io.broker.jetstream.consumer.maxAcknowledgmentPending, 64],
     [ConfigKeys.io.broker.jetstream.consumer.create, false],
     [ConfigKeys.io.broker.jetstream.acknowledgmentTimeout, '2m'],
+    [jetstreamDeadLetterKeys.maxAttempts, 3],
+    [jetstreamDeadLetterKeys.action, 'drop'],
   ),
   ...brokerLeaves(
     [ConfigKeys.io.broker.jetstreamKeyValue.servers, ['nats://a:4222']],
@@ -1399,6 +1419,8 @@ const brokerUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]>
     [ConfigKeys.io.broker.kafka.topics, ['orders']],
     [kafkaAcknowledgmentKeys.acknowledgment, 'on-delivery'],
     [kafkaAcknowledgmentKeys.acknowledgmentTimeout, '10s'],
+    [kafkaDeadLetterKeys.maxAttempts, 3],
+    [kafkaDeadLetterKeys.action, 'drop'],
   ),
   ...brokerLeaves(
     [ConfigKeys.io.broker.mqtt.brokerUrl, 'mqtt://broker.local:1883'],

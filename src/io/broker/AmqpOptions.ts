@@ -7,12 +7,18 @@
  * `actor-ts.io.broker.amqp` > built-in defaults).
  */
 import { AcknowledgingBrokerOptionsBuilder, BrokerOptionsValidator } from './BrokerOptions.js';
-import type { BrokerAcknowledgmentOptionsType, BrokerCommonOptionsType } from './BrokerOptions.js';
+import type {
+  BrokerAcknowledgmentOptionsType,
+  BrokerCommonOptionsType,
+  BrokerDeadLetterOptionsType,
+  BrokerDeadLetterSettings,
+} from './BrokerOptions.js';
 import { findBrokerTlsProblem } from './BrokerTls.js';
 import type { TlsTransportOptionsType } from '../../runtime/tcp/TcpBackend.js';
 import type { AmqpQueueBinding } from './AmqpActor.js';
 
-export interface AmqpOptionsType extends BrokerCommonOptionsType, BrokerAcknowledgmentOptionsType {
+export interface AmqpOptionsType
+  extends BrokerCommonOptionsType, BrokerAcknowledgmentOptionsType, BrokerDeadLetterOptionsType {
   /** AMQP URL (`amqp://user:pass@host:5672/vhost`). */
   readonly url?: string;
   /**
@@ -83,6 +89,15 @@ export class AmqpOptionsBuilder extends AcknowledgingBrokerOptionsBuilder<AmqpOp
   withTls(tls: TlsTransportOptionsType): this {
     return this.set('tls', tls);
   }
+
+  /**
+   * Switch on the poison-message policy (#991): a delivery that fails
+   * `maxAttempts` times (default 5) is settled so RabbitMQ stops redelivering
+   * it, then dead-lettered (default) or dropped.  `{}` takes both defaults.
+   */
+  withDeadLetter(deadLetter: BrokerDeadLetterSettings): this {
+    return this.set('deadLetter', deadLetter);
+  }
 }
 
 /** Validates resolved {@link AmqpOptionsType} settings. */
@@ -93,6 +108,7 @@ export class AmqpOptionsValidator extends BrokerOptionsValidator<AmqpOptionsType
   protected rules(s: Partial<AmqpOptionsType>): void {
     this.commonRules(s);
     this.acknowledgmentRules(s);
+    this.deadLetterRules(s);
     this.url('url', ['amqp', 'amqps']);
     this.nonNegativeInt('prefetch'); // 0 = unlimited (AMQP semantics)
     const tlsProblem = findBrokerTlsProblem(s.tls);

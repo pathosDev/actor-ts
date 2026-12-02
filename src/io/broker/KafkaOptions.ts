@@ -7,13 +7,19 @@
  * `actor-ts.io.broker.kafka` > built-in defaults).
  */
 import { AcknowledgingBrokerOptionsBuilder, BrokerOptionsValidator } from './BrokerOptions.js';
-import type { BrokerAcknowledgmentOptionsType, BrokerCommonOptionsType } from './BrokerOptions.js';
+import type {
+  BrokerAcknowledgmentOptionsType,
+  BrokerCommonOptionsType,
+  BrokerDeadLetterOptionsType,
+  BrokerDeadLetterSettings,
+} from './BrokerOptions.js';
 import { findBrokerTlsProblem } from './BrokerTls.js';
 import type { TlsTransportOptionsType } from '../../runtime/tcp/TcpBackend.js';
 import type { ActorRef } from '../../ActorRef.js';
 import type { KafkaCommitMode, KafkaRecord } from './KafkaActor.js';
 
-export interface KafkaOptionsType extends BrokerCommonOptionsType, BrokerAcknowledgmentOptionsType {
+export interface KafkaOptionsType
+  extends BrokerCommonOptionsType, BrokerAcknowledgmentOptionsType, BrokerDeadLetterOptionsType {
   /** Bootstrap servers (`'kafka-1:9092,kafka-2:9092'` or array). */
   readonly brokers?: ReadonlyArray<string> | string;
   /** Stable client id reported to the broker. */
@@ -130,6 +136,15 @@ export class KafkaOptionsBuilder extends AcknowledgingBrokerOptionsBuilder<Kafka
   withTopics(topics: ReadonlyArray<string>): this {
     return this.set('topics', topics);
   }
+
+  /**
+   * Switch on the poison-message policy (#991): a delivery that fails
+   * `maxAttempts` times (default 5) is settled so the consumer stops redelivering
+   * it, then dead-lettered (default) or dropped.  `{}` takes both defaults.
+   */
+  withDeadLetter(deadLetter: BrokerDeadLetterSettings): this {
+    return this.set('deadLetter', deadLetter);
+  }
 }
 
 /** Validates resolved {@link KafkaOptionsType} settings. */
@@ -140,6 +155,7 @@ export class KafkaOptionsValidator extends BrokerOptionsValidator<KafkaOptionsTy
   protected rules(s: Partial<KafkaOptionsType>): void {
     this.commonRules(s);
     this.acknowledgmentRules(s);
+    this.deadLetterRules(s);
     this.nonEmptyStringOrArray('brokers', s.brokers);
     this.nestedPositive('consumer.commitTimeoutMs', s.consumer?.commitTimeoutMs);
     this.nestedTimerCeiling('consumer.commitTimeoutMs', s.consumer?.commitTimeoutMs);

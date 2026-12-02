@@ -48,6 +48,7 @@ interface AmqpOptionsType extends BrokerCommonOptionsType {
   autoAcknowledge?:      boolean;                         // der Actor ackt (Default true) vs. Deine expliziten Kommandos
   acknowledgment?:       'on-reply' | 'on-delivery';      // wann der Actor ackt; Default 'on-reply'
   acknowledgmentTimeoutMs?: number;                       // wie lange 'on-reply' wartet; Default 30_000
+  deadLetter?: { maxAttempts?: number; action?: 'dead-letter' | 'drop' }; // Poison-Message-Limit; standardmäßig aus
   bindings?:  ReadonlyArray<AmqpQueueBinding>; // Queue ↔ Exchange ↔ Routing-Key ↔ Target
   tls?:       TlsTransportOptionsType;         // Cert-Material für einen amqps://-Dial; nur im Code
 }
@@ -206,6 +207,53 @@ Handler antwortet — wenn der Consumer crasht, liefert der Broker
 bei der nächsten Verbindung erneut aus.  Nutze `requeue: false`,
 um an eine Dead-Letter-Queue zu senden (falls konfiguriert) —
 nützlich, wenn ein Retry nicht hilft.
+
+## Poison-Messages
+
+Jeder Nack oben requeuet, also kommt eine Nachricht, die kein Target
+verarbeiten kann, sofort zurück — mit `prefetch: 1` und einem Consumer eine
+enge Schleife zwischen Broker und Actor.  Ein
+[`deadLetter`-Block](/de/io/broker-actor-base/#poison-messages) begrenzt
+das: Die Delivery, die zum `maxAttempts`-ten Mal fehlschlägt, wird mit
+Requeue **aus** genackt und an `system.deadLetters` publisht.
+
+```ts
+const amqpOptions = AmqpOptions.create()
+  .withUrl('amqp://localhost')
+  .withBindings([{
+    queue: 'orders',
+    target: orderProcessor,
+    queueOptions: { durable: true, deadLetterExchange: 'orders.dlx' },
+  }])
+  .withDeadLetter({ maxAttempts: 5 });
+```
+
+Derselbe Block aus HOCON — vorhanden, auch leer, schaltet er die Policy ein:
+
+```hocon
+actor-ts.io.broker.amqp.dead-letter {
+  max-attempts = 5             # the default
+  action       = "dead-letter" # the default; or "drop"
+}
+```
+
+Mit Requeue aus routet RabbitMQ die Nachricht an den Dead-Letter-Exchange
+der Queue — `queueOptions.deadLetterExchange` (und `deadLetterRoutingKey`)
+setzen ihn beim Assert der Queue —, sodass auch der Broker eine Kopie behält;
+ohne einen verwirft RabbitMQ sie.  Der Exchange wird nicht für Dich
+deklariert: Deklariere ihn und eine daran gebundene Queue wie jede andere.
+Eine Queue, die bereits ohne diese Argumente deklariert ist, lehnt ein
+erneutes Assert mit ihnen ab (`PRECONDITION_FAILED`); setze den
+Dead-Letter-Exchange dort per Policy.
+
+Eine Quorum-Queue zählt Zustellungen im Header `x-delivery-count`, und das
+ist die verwendete Zählung.  Auf einer klassischen Queue zählt der Actor,
+geschlüsselt nach der `messageId` der Nachricht oder nach einem Digest ihrer
+Bytes, wenn der Publisher keine gesetzt hat — zwei Nachrichten mit denselben
+Bytes und ohne Id teilen sich also eine Zählung.  Die Zählung ist
+`delivery.deliveryAttempt`, ab 1.  Ein explizites
+`{ kind: 'negativeAcknowledgment', delivery, requeue: false }` ist das
+Target, das selbst aufgibt, und geht unverändert durch.
 
 ## Prefetch
 

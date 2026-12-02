@@ -138,3 +138,17 @@ export const MQTT_LOGGED_SUBSCRIBE_FIELD_MAX_CHARACTERS = 128;
  * well inside any outbound buffer's useful life.
  */
 export const AMQP_DRAIN_TIMEOUT_MS = 30_000;
+
+/**
+ * How many deliveries a consuming broker actor's poison-message policy counts
+ * at once when the broker does not count them itself (#991) — Kafka always,
+ * AMQP on a classic queue.  The oldest entry is evicted past it.
+ *
+ * A counter that grew with every distinct failing delivery would be a leak
+ * driven by traffic.  Ten thousand is far above any realistic set of messages
+ * failing *at the same time* — a prefetch window or a partition's in-flight
+ * records — so an eviction means a flood of distinct failures, and the cost
+ * of one is a delivery that gets its attempts again from one, never a
+ * delivery given up on early.
+ */
+export const BROKER_DELIVERY_ATTEMPT_COUNTER_CAPACITY = 10_000;

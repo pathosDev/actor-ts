@@ -100,6 +100,35 @@ describe('acknowledgment fields (#975–#977), on all three consuming brokers', 
   }
 });
 
+describe('the deadLetter block (#991), on the three brokers that honour it', () => {
+  const validators = [
+    ['Kafka', (s: object): void => new KafkaOptionsValidator().validate(s as Partial<KafkaOptionsType>)],
+    ['AMQP', (s: object): void => new AmqpOptionsValidator().validate(s as Partial<AmqpOptionsType>)],
+    ['JetStream', (s: object): void => new JetStreamOptionsValidator().validate({
+      servers: 'nats://h:4222', ...s,
+    } as Partial<JetStreamOptionsType>)],
+  ] as const;
+
+  for (const [name, check] of validators) {
+    test(`${name}: accepts an empty block, both actions and a positive whole maxAttempts`, () => {
+      expect(() => check({ deadLetter: {} })).not.toThrow();
+      expect(() => check({ deadLetter: { maxAttempts: 1, action: 'drop' } })).not.toThrow();
+      expect(() => check({ deadLetter: { maxAttempts: 5, action: 'dead-letter' } })).not.toThrow();
+    });
+
+    test(`${name}: refuses a maxAttempts that is not a positive integer`, () => {
+      expect(() => check({ deadLetter: { maxAttempts: 0 } })).toThrow(OptionsError);
+      expect(() => check({ deadLetter: { maxAttempts: -1 } })).toThrow(OptionsError);
+      expect(() => check({ deadLetter: { maxAttempts: 2.5 } })).toThrow(/deadLetter\.maxAttempts/);
+    });
+
+    test(`${name}: refuses a word that is no action`, () => {
+      expect(() => check({ deadLetter: { action: 'park' } })).toThrow(OptionsError);
+      expect(() => check({ deadLetter: { action: 'park' } })).toThrow("'dead-letter', 'drop'");
+    });
+  }
+});
+
 describe('KafkaOptionsValidator', () => {
   const check = (s: Partial<KafkaOptionsType>): void => new KafkaOptionsValidator().validate(s);
 

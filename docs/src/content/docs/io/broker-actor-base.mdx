@@ -556,6 +556,70 @@ system.eventStream.subscribe(monitorRef, BrokerDisconnected);
 The events include `actorPath` — distinguish events from
 different broker actors in the system.
 
+## Poison messages
+
+A consuming broker actor hands a delivery its target did not acknowledge
+back to the broker — and by default it does so every time.  A payload that
+will never parse is then redelivered forever: RabbitMQ requeues it at once
+and hot-loops, JetStream redelivers it after every ack wait, Kafka re-reads
+the uncommitted offset after every restart or rebalance.
+
+The opt-in `deadLetter` block caps that.  A delivery counts as *failed* when
+the target replied `negativeAcknowledgment` (or anything other than
+`acknowledgment`), did not reply within the acknowledgment timeout, or — in
+the manual modes — was negatively acknowledged with an explicit command.  A
+connection that went away while the actor waited is not a failure: the
+target never had its say.  The delivery that fails for the
+`maxAttempts`-th time (default `5`) is **settled so the broker stops
+redelivering it**, then:
+
+- `action: 'dead-letter'` (default) — published to `system.deadLetters` as
+  a `DeadLetter` whose message is the inbound delivery, so it reaches the
+  event stream and, where configured, the
+  [durable dead-letter queue](/operations/dead-letters/);
+- `action: 'drop'` — only logged.
+
+Either way the actor logs a warning naming the attempt and counts it in
+`broker_messages_dead_lettered_total`.  Without the block nothing changes:
+redelivery stays unlimited.
+
+```ts
+const amqpOptions = AmqpOptions.create()
+  .withUrl('amqp://localhost')
+  .withBindings([{ queue: 'orders', target: orderProcessor }])
+  .withDeadLetter({ maxAttempts: 3 });
+const amqp = system.spawn(() => new AmqpActor(amqpOptions), 'amqp');
+```
+
+The same block from HOCON — present, even empty, switches it on:
+
+```hocon
+actor-ts.io.broker.amqp.dead-letter {
+  max-attempts = 3
+  action = "dead-letter"
+}
+```
+
+How each protocol counts and settles:
+
+| Actor | Count | Settled at the cap by |
+| --- | --- | --- |
+| `AmqpActor` | A quorum queue's `x-delivery-count` header when present; otherwise the actor counts, keyed by `messageId` or a SHA-256 of the content. | `nack` with requeue **off**.  RabbitMQ routes it to the queue's dead-letter exchange when `queueOptions.deadLetterExchange` names one, and discards it otherwise. |
+| `JetStreamActor` | The server's `deliveryCount`. | `term()` instead of `nak()`.  The consumer is also provisioned with `max_deliver` = `maxAttempts`, so the server stops even with no actor attached. |
+| `KafkaActor` | The actor, per `(topic, partition, offset)`. | Auto-commit: resolving kafkajs's handler, so the offset is committed.  Manual commit: committing the offset itself. |
+
+The count is on the inbound message: `AmqpDelivery.deliveryAttempt`,
+`KafkaRecord.deliveryAttempt` and `JetStreamMessage.deliveries`, from 1.  An
+actor-side count is in memory and bounded (10 000 messages, the oldest
+evicted): a restart, or a Kafka rebalance that moves the partition, starts it
+again from one — later than it should be given up on, never earlier.  On a
+classic AMQP queue, messages with the same bytes and no `messageId` share one
+count.
+
+**Not covered:** `RedisStreamsActor` cannot reclaim an entry from the
+pending list yet (#462), so there is nothing to count; `MqttActor` has no
+per-message settle to stop a redelivery with.  Neither accepts the block.
+
 ## Settings resolution
 
 ```

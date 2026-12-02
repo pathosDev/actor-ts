@@ -7,6 +7,8 @@ import { lazyImportModule } from '../../util/LazyImport.js';
 import { safeStringify } from '../../util/SafeStringify.js';
 import { JETSTREAM_FETCH_DEFAULT_EXPIRES_MS, JETSTREAM_FETCH_MINIMUM_EXPIRES_MS } from '../Constants.js';
 import { BrokerActor, type OutboundEnvelope } from './BrokerActor.js';
+import { readBrokerDeadLetterOptionsFromConfig } from './BrokerOptions.js';
+import { resolveBrokerPoisonMessagePolicy, type BrokerPoisonMessagePolicy } from './BrokerPoisonMessages.js';
 import { toBrokerDriverTls } from './BrokerTls.js';
 import type { BrokerDriverTlsOptions } from './BrokerTls.js';
 import { JetStreamOptionsValidator, RETIRED_DELIVER_POLICY_KINDS } from './JetStreamOptions.js';
@@ -78,7 +80,11 @@ export type JetStreamMessage = {
   readonly streamSequence: number;
   /** Consumer delivery sequence — bumps on every (re-)delivery. */
   readonly consumerSequence: number;
-  /** Number of times this message has been delivered (1 = first try). */
+  /**
+   * Number of times this message has been delivered (1 = first try) — the
+   * server's own count, and the one a `deadLetter` policy compares with
+   * `maxAttempts` (#991).
+   */
   readonly deliveries: number;
   /**
    * Acknowledgment token — forward it as
@@ -337,6 +343,7 @@ export class JetStreamActor extends BrokerActor<
           this.options.stream.name,
           this.options.consumer,
           mode === 'push' ? pushDeliverSubject(this.options.stream.name, this.options.consumer.durable) : undefined,
+          resolveBrokerPoisonMessagePolicy(this.options)?.maxAttempts,
         );
       }
       if (!this.options.stream?.name) {
@@ -533,21 +540,20 @@ export class JetStreamActor extends BrokerActor<
     // redelivery of the same message.
     const ackToken = this.nextAcknowledgmentToken++;
     const streamSequence = info.streamSequence;
-    if (target) {
-      target.tell({
-        subject: handle.subject,
-        payload: handle.data,
-        replyTo: handle.reply ?? '',
-        streamSequence,
-        consumerSequence: info.deliverySequence,
-        deliveries: info.deliveryCount,
-        ackToken,
-        timestamp: info.timestampNanos !== undefined
-          ? Math.floor(info.timestampNanos / 1_000_000)
-          : Date.now(),
-        headers: extractHeaders(handle.headers),
-      });
-    }
+    const message: JetStreamMessage = {
+      subject: handle.subject,
+      payload: handle.data,
+      replyTo: handle.reply ?? '',
+      streamSequence,
+      consumerSequence: info.deliverySequence,
+      deliveries: info.deliveryCount,
+      ackToken,
+      timestamp: info.timestampNanos !== undefined
+        ? Math.floor(info.timestampNanos / 1_000_000)
+        : Date.now(),
+      headers: extractHeaders(handle.headers),
+    };
+    if (target) target.tell(message);
 
     // No pending entry in this mode — the token above was minted and shipped
     // anyway, and {@link findPendingAcknowledgment} is where that is accounted
@@ -576,6 +582,7 @@ export class JetStreamActor extends BrokerActor<
         entry = {
           ackToken,
           streamSequence,
+          message,
           handle,
           done: () => { clearTimeout(timer); resolve(); },
           fail: (err) => { clearTimeout(timer); reject(err); },
@@ -594,6 +601,10 @@ export class JetStreamActor extends BrokerActor<
       // connection loss is already summarised by the one aggregate line
       // `disconnectImplementation` wrote, and this is the detail behind it.
       // An ack-timeout names one handler that did not answer and stays WARN.
+      const timedOut = err instanceof PendingSettleFailure && err.failureKind === 'acknowledgmentTimeout';
+      // A timeout is a failed attempt; a connection loss is not the message's
+      // fault, and a nak or term sent on the way out is a guess anyway.
+      if (timedOut && this.terminateIfExhausted(message, handle)) return;
       if (err instanceof PendingSettleFailure && err.failureKind === 'connectionLost') {
         this.log.debug(line);
       } else {
@@ -601,6 +612,27 @@ export class JetStreamActor extends BrokerActor<
       }
       try { handle.nak(); } catch { /* best-effort */ }
     }
+  }
+
+  /**
+   * Give up on a delivery that failed for the `maxAttempts`-th time (#991):
+   * `term()` it, so the server neither redelivers it nor counts it as pending,
+   * and hand it to {@link giveUpOnPoisonMessage}.  Returns whether it did —
+   * `false` without a policy or below the cap, leaving the caller to `nak()`.
+   *
+   * The server's own `deliveryCount` is the count, so it survives this actor;
+   * the consumer's `max_deliver`, set from the same `maxAttempts`, stops a
+   * redelivery the server would otherwise make after an ack wait expired with
+   * no actor left to see it.
+   */
+  private terminateIfExhausted(message: JetStreamMessage, handle: JetStreamMessageHandleLike): boolean {
+    const policy: BrokerPoisonMessagePolicy | null = resolveBrokerPoisonMessagePolicy(this.options);
+    if (policy === null || message.deliveries < policy.maxAttempts) return false;
+    try { handle.term(); } catch { /* best-effort — max_deliver stops it either way */ }
+    this.giveUpOnPoisonMessage(
+      'jetstream', message, `message streamSequence=${message.streamSequence}`, message.deliveries, policy,
+    );
+    return true;
   }
 
   /**
@@ -667,6 +699,11 @@ export class JetStreamActor extends BrokerActor<
     const { ackToken, delayMs } = command;
     const pendingAck = this.findPendingAcknowledgment(command.kind, ackToken);
     if (!pendingAck) return;
+    if (this.terminateIfExhausted(pendingAck.message, pendingAck.handle)) {
+      pendingAck.done();
+      this.pending.delete(ackToken);
+      return;
+    }
     try {
       if (typeof delayMs === 'number' && delayMs > 0) {
         pendingAck.handle.nak(delayMs);
@@ -724,7 +761,7 @@ export function readJetStreamOptionsFromConfig(
   if (config.hasPath(keys.acknowledgmentTimeout)) {
     out.acknowledgmentTimeout = config.getDuration(keys.acknowledgmentTimeout);
   }
-  return out;
+  return { ...out, ...readBrokerDeadLetterOptionsFromConfig(config, keys.deadLetter) };
 }
 
 /**
@@ -864,6 +901,8 @@ type PendingAcknowledgment = {
   readonly ackToken: number;
   /** The delivery's stream sequence.  For log lines only; never a key (#710). */
   readonly streamSequence: number;
+  /** The delivery as the target saw it — what a `deadLetter` policy dead-letters (#991). */
+  readonly message: JetStreamMessage;
   readonly handle: JetStreamMessageHandleLike;
   readonly done: () => void;
   readonly fail: (err: Error) => void;
@@ -959,6 +998,7 @@ function pushDeliverSubject(streamName: string, durable: string): string {
 async function upsertConsumer(
   jsm: JetStreamManagerLike, streamName: string, config: JetStreamConsumerConfig,
   deliverSubject?: string,
+  maxDeliver?: number,
 ): Promise<void> {
   const ackWaitNs = (config.ackWaitMs ?? 30_000) * 1_000_000;
   const consumerConfig: ConsumerAddConfig = {
@@ -972,6 +1012,10 @@ async function upsertConsumer(
     // is what the pull path then asks for.
     deliver_subject: deliverSubject,
   };
+  // The server-side half of a `deadLetter` policy (#991): the server stops
+  // redelivering after this many deliveries even when no actor is there to
+  // `term()` the last one.  Absent without a policy — unlimited, the default.
+  if (maxDeliver !== undefined) consumerConfig.max_deliver = maxDeliver;
   // Each arm is spelled out and nothing defaults to `all`, because a default
   // turns every value this chain does not know into a consumer that replays
   // the stream from its first message.  The final branch is the compiler's:
@@ -1140,6 +1184,7 @@ type ConsumerAddConfig = {
   ack_wait?: number;
   filter_subject?: string;
   max_ack_pending?: number;
+  max_deliver?: number;
   deliver_policy?: 'all' | 'last' | 'new' | 'by_start_sequence' | 'by_start_time';
   opt_start_seq?: number;
   opt_start_time?: string;

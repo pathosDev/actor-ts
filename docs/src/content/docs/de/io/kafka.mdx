@@ -61,6 +61,7 @@ interface KafkaOptionsType extends BrokerCommonOptionsType {
   topics?:  ReadonlyArray<string>;
   acknowledgment?:          'on-reply' | 'on-delivery';  // wann ein Auto-Commit-Record committen darf; Default 'on-reply'
   acknowledgmentTimeoutMs?: number;                      // wie lange 'on-reply' wartet; Default 30_000
+  deadLetter?: { maxAttempts?: number; action?: 'dead-letter' | 'drop' }; // Poison-Message-Limit; standardmäßig aus
 }
 ```
 
@@ -250,6 +251,45 @@ Liefert **Exactly-once-with-processing**-Semantik, wenn deine
 Verarbeitung selbst transaktional ist.  `commitTimeoutMs`
 (Default 30 s) deckelt, wie lange die Pumpe wartet, bevor sie
 aufgibt und einen Rebalance auslöst.
+
+## Poison-Messages
+
+Ein Record, der immer wieder fehlschlägt, wird unbegrenzt erneut gelesen —
+nach jedem abgelehnten Handler im `auto`-Modus, nach jedem Rebalance im
+`manual`-Modus.  Ein
+[`deadLetter`-Block](/de/io/broker-actor-base/#poison-messages) begrenzt
+das:
+
+```ts
+const kafkaOptions = KafkaOptions.create()
+  .withBrokers(['kafka:9092'])
+  .withConsumer({ groupId: 'orders' })
+  .withTopics(['orders'])
+  .withDeadLetter({ maxAttempts: 5 });
+```
+
+Derselbe Block aus HOCON — vorhanden, auch leer, schaltet er die Policy ein:
+
+```hocon
+actor-ts.io.broker.kafka.dead-letter {
+  max-attempts = 5             # the default
+  action       = "dead-letter" # the default; or "drop"
+}
+```
+
+Kafka führt keine Zustellungszählung, also zählt der Actor Fehlschläge pro
+`(topic, partition, offset)` und trägt die Nummer in
+`record.deliveryAttempt`, ab 1.  Beim `maxAttempts`-ten Fehlschlag geht die
+Partition über den Record hinweg: Im `auto`-Modus löst der Actor den
+kafkajs-Handler auf, sodass der Offset committet wird; im `manual`-Modus
+committet er den Offset selbst.  Der Record geht an `system.deadLetters`
+(oder wird unter `action: 'drop'` nur geloggt).  Im `manual`-Modus zählen
+ein `negativeAcknowledgment` und ein verpasstes `commitTimeoutMs`; ein
+Disconnect nicht.
+
+Die Zählung liegt im Speicher des Actors: Ein Restart oder ein Rebalance,
+der die Partition einem anderen Mitglied gibt, beginnt wieder bei eins.  Ein
+Record wird nie zu früh aufgegeben — nur später.
 
 ## Auth + TLS
 

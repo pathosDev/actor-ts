@@ -580,6 +580,74 @@ system.eventStream.subscribe(monitorRef, BrokerDisconnected);
 Die Events enthalten `actorPath` — so unterscheidest du Events
 verschiedener Broker-Actors im System.
 
+## Poison-Messages
+
+Ein konsumierender Broker-Actor gibt eine Delivery, die sein Target nicht
+acknowledget hat, an den Broker zurück — und standardmäßig jedes Mal.  Ein
+Payload, der sich nie parsen lässt, wird dann endlos neu zugestellt:
+RabbitMQ requeuet ihn sofort und läuft in einer heißen Schleife, JetStream
+stellt ihn nach jedem Ack-Wait neu zu, Kafka liest den nicht committeten
+Offset nach jedem Restart oder Rebalance erneut.
+
+Der Opt-in-Block `deadLetter` begrenzt das.  Eine Delivery gilt als
+*fehlgeschlagen*, wenn das Target `negativeAcknowledgment` (oder etwas
+anderes als `acknowledgment`) geantwortet hat, innerhalb des
+Acknowledgment-Timeouts nicht geantwortet hat oder — in den manuellen Modi —
+per explizitem Command negativ acknowledget wurde.  Eine Verbindung, die
+wegbricht, während der Actor wartet, ist kein Fehlschlag: Das Target kam nie
+zu Wort.  Die Delivery, die zum `maxAttempts`-ten Mal fehlschlägt (Default
+`5`), wird **so gesettled, dass der Broker sie nicht mehr zustellt**, und
+dann:
+
+- `action: 'dead-letter'` (Default) — als `DeadLetter`, dessen Nachricht die
+  eingehende Delivery ist, an `system.deadLetters` publisht; so erreicht sie
+  den Event-Stream und, wo konfiguriert, die
+  [dauerhafte Dead-Letter-Queue](/de/operations/dead-letters/);
+- `action: 'drop'` — nur geloggt.
+
+In beiden Fällen loggt der Actor eine Warnung mit der Versuchsnummer und
+zählt sie in `broker_messages_dead_lettered_total`.  Ohne den Block ändert
+sich nichts: Die Neuzustellung bleibt unbegrenzt.
+
+```ts
+const amqpOptions = AmqpOptions.create()
+  .withUrl('amqp://localhost')
+  .withBindings([{ queue: 'orders', target: orderProcessor }])
+  .withDeadLetter({ maxAttempts: 3 });
+const amqp = system.spawn(() => new AmqpActor(amqpOptions), 'amqp');
+```
+
+Derselbe Block aus HOCON — vorhanden, auch leer, schaltet ihn ein:
+
+```hocon
+actor-ts.io.broker.amqp.dead-letter {
+  max-attempts = 3
+  action = "dead-letter"
+}
+```
+
+Wie jedes Protokoll zählt und settled:
+
+| Actor | Zählung | Am Limit gesettled durch |
+| --- | --- | --- |
+| `AmqpActor` | Den Header `x-delivery-count` einer Quorum-Queue, wenn vorhanden; sonst zählt der Actor, geschlüsselt nach `messageId` oder einem SHA-256 des Inhalts. | `nack` mit Requeue **aus**.  RabbitMQ routet sie an den Dead-Letter-Exchange der Queue, wenn `queueOptions.deadLetterExchange` einen nennt, und verwirft sie sonst. |
+| `JetStreamActor` | Den `deliveryCount` des Servers. | `term()` statt `nak()`.  Der Consumer wird außerdem mit `max_deliver` = `maxAttempts` angelegt, sodass der Server auch ohne angebundenen Actor aufhört. |
+| `KafkaActor` | Den Actor, pro `(topic, partition, offset)`. | Auto-Commit: Auflösen des kafkajs-Handlers, sodass der Offset committet wird.  Manueller Commit: Der Actor committet den Offset selbst. |
+
+Die Zählung steht auf der eingehenden Nachricht:
+`AmqpDelivery.deliveryAttempt`, `KafkaRecord.deliveryAttempt` und
+`JetStreamMessage.deliveries`, ab 1.  Eine Zählung im Actor liegt im
+Speicher und ist begrenzt (10 000 Nachrichten, die älteste fliegt raus): Ein
+Restart oder ein Kafka-Rebalance, der die Partition verschiebt, beginnt
+wieder bei eins — später aufgegeben als nötig, nie früher.  Auf einer
+klassischen AMQP-Queue teilen sich Nachrichten mit denselben Bytes und ohne
+`messageId` eine Zählung.
+
+**Nicht abgedeckt:** `RedisStreamsActor` kann einen Eintrag noch nicht aus
+der Pending-Liste zurückholen (#462), es gibt also nichts zu zählen;
+`MqttActor` hat kein Settle pro Nachricht, mit dem sich eine Neuzustellung
+stoppen ließe.  Keiner von beiden akzeptiert den Block.
+
 ## Auflösung der Settings
 
 ```

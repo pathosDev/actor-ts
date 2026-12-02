@@ -21,6 +21,7 @@ import { AmqpOptions, type AmqpOptionsBuilder } from '../../../../../src/io/brok
 import { acknowledgeDelivery, negativelyAcknowledgeDelivery } from '../../../../../src/io/broker/BrokerAcknowledgment.js';
 import { BrokerAcknowledgmentFailed } from '../../../../../src/io/broker/BrokerEvents.js';
 import { LogLevel } from '../../../../../src/Logger.js';
+import { DeadLetter } from '../../../../../src/SystemMessages.js';
 import { RecordingLogger } from '../../../../util/RecordingLogger.js';
 import { createTestActorSystem } from '../../../../util/TestActorSystem.js';
 import { awaitCondition, sleep } from '../../../../util/AwaitCondition.js';
@@ -110,9 +111,9 @@ class FakeAmqpChannel implements AmqpChannelLike {
   }
 
   /** Hand one delivery to the consumer callback, as amqplib would. */
-  deliver(content: string): AmqpRawMessage {
+  deliver(content: string, properties: Record<string, unknown> = {}): AmqpRawMessage {
     if (!this.consumer) throw new Error('fake channel: consume() was not called');
-    const message: AmqpRawMessage = { content: Buffer.from(content), properties: {} };
+    const message: AmqpRawMessage = { content: Buffer.from(content), properties };
     this.consumer(message);
     return message;
   }
@@ -691,6 +692,152 @@ describe('AmqpActor — channel backpressure is bounded (#981)', () => {
       globalThis.setTimeout = originalSetTimeout;
       globalThis.clearTimeout = originalClearTimeout;
       FakeAmqpActor.drainTimeout = 30_000;
+      await system.terminate();
+    }
+  });
+});
+
+/** Every `DeadLetter` whose message is a delivery from `queue`. */
+function collectDeadLetteredDeliveries(system: ActorSystem, queue: string): AmqpDelivery[] {
+  const seen: AmqpDelivery[] = [];
+  system.eventStream.subscribe(
+    system.spawnAnonymous(() => new (class extends Actor<DeadLetter> {
+      override onReceive(letter: DeadLetter): void {
+        const message = letter.message as Partial<AmqpDelivery> | null;
+        if (typeof message === 'object' && message !== null && message.queue === queue) seen.push(message as AmqpDelivery);
+      }
+    })()),
+    DeadLetter,
+  );
+  return seen;
+}
+
+/** Deliver the same bytes `times` times, each once the previous one was nacked — RabbitMQ's requeue loop. */
+async function redeliver(
+  channel: FakeAmqpChannel, content: string, times: number, properties: Record<string, unknown> = {},
+): Promise<void> {
+  for (let index = 0; index < times; index++) {
+    const before = channel.nacked.length;
+    channel.deliver(content, properties);
+    await awaitCondition(() => channel.nacked.length === before + 1, {
+      timeoutMs: 4_000, label: `delivery ${index + 1} was nacked`,
+    });
+  }
+}
+
+describe('AmqpActor — the poison-message policy (#991)', () => {
+  test('without a deadLetter block a failing delivery is requeued every time, without limit', async () => {
+    const system = createTestActorSystem({ name: 'amqp-poison-off' });
+    try {
+      const deadLettered = collectDeadLetteredDeliveries(system, 'orders');
+      const { channel, target } = await bootConsuming(system, 'negative');
+      await redeliver(channel, 'poison', 6);
+      expect(channel.nacked.map((nack) => nack.requeue)).toEqual([true, true, true, true, true, true]);
+      expect(target.received.map((delivery) => delivery.deliveryAttempt)).toEqual([
+        undefined, undefined, undefined, undefined, undefined, undefined,
+      ]);
+      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      expect(deadLettered).toEqual([]);
+    } finally {
+      await system.terminate();
+    }
+  });
+
+  test('the maxAttempts-th failed delivery is rejected without requeue and dead-lettered', async () => {
+    const system = createTestActorSystem({ name: 'amqp-poison-dead-letter' });
+    try {
+      const deadLettered = collectDeadLetteredDeliveries(system, 'orders');
+      const { channel, target } = await bootConsuming(system, 'negative', (o) => o.withDeadLetter({ maxAttempts: 3 }));
+      await redeliver(channel, 'poison', 3);
+      // Requeue off on the third: RabbitMQ routes it to the queue's
+      // dead-letter exchange, or discards it, and does not deliver it again.
+      expect(channel.nacked.map((nack) => nack.requeue)).toEqual([true, true, false]);
+      expect(target.received.map((delivery) => delivery.deliveryAttempt)).toEqual([1, 2, 3]);
+      await awaitCondition(() => deadLettered.length === 1, { timeoutMs: 4_000, label: 'the delivery was dead-lettered' });
+      expect(new TextDecoder().decode(deadLettered[0]!.content)).toBe('poison');
+      expect(deadLettered[0]!.deliveryAttempt).toBe(3);
+    } finally {
+      await system.terminate();
+    }
+  });
+
+  test('a message id names the message, so a different payload under the same id shares its count', async () => {
+    const system = createTestActorSystem({ name: 'amqp-poison-message-id' });
+    try {
+      const { channel } = await bootConsuming(system, 'negative', (o) => o.withDeadLetter({ maxAttempts: 2 }));
+      await redeliver(channel, 'first-bytes', 1, { messageId: 'order-7' });
+      await redeliver(channel, 'other-bytes', 1, { messageId: 'order-7' });
+      expect(channel.nacked.map((nack) => nack.requeue)).toEqual([true, false]);
+    } finally {
+      await system.terminate();
+    }
+  });
+
+  test('a quorum queue counts deliveries in x-delivery-count, and that count is the attempt', async () => {
+    const system = createTestActorSystem({ name: 'amqp-poison-quorum' });
+    try {
+      const deadLettered = collectDeadLetteredDeliveries(system, 'orders');
+      const { channel, target } = await bootConsuming(system, 'negative', (o) => o.withDeadLetter({ maxAttempts: 3 }));
+      // Two deliveries were made before this actor saw it — a restart, or
+      // another consumer: the broker's count survives both.
+      await redeliver(channel, 'poison', 1, { headers: { 'x-delivery-count': 2 } });
+      expect(channel.nacked.map((nack) => nack.requeue)).toEqual([false]);
+      expect(target.received[0]!.deliveryAttempt).toBe(3);
+      await awaitCondition(() => deadLettered.length === 1, { timeoutMs: 4_000, label: 'the delivery was dead-lettered' });
+    } finally {
+      await system.terminate();
+    }
+  });
+
+  test('action drop rejects without requeue and publishes no dead letter', async () => {
+    const system = createTestActorSystem({ name: 'amqp-poison-drop' });
+    try {
+      const deadLettered = collectDeadLetteredDeliveries(system, 'orders');
+      const { channel } = await bootConsuming(
+        system, 'negative', (o) => o.withDeadLetter({ maxAttempts: 2, action: 'drop' }),
+      );
+      await redeliver(channel, 'poison', 2);
+      expect(channel.nacked.map((nack) => nack.requeue)).toEqual([true, false]);
+      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      expect(deadLettered).toEqual([]);
+    } finally {
+      await system.terminate();
+    }
+  });
+
+  test('an acknowledgment timeout counts as a failed attempt', async () => {
+    const system = createTestActorSystem({ name: 'amqp-poison-timeout' });
+    try {
+      const { channel } = await bootConsuming(system, 'hold', (o) => o
+        .withAcknowledgmentTimeoutMs(30)
+        .withDeadLetter({ maxAttempts: 2 }));
+      await redeliver(channel, 'slow', 2);
+      expect(channel.nacked.map((nack) => nack.requeue)).toEqual([true, false]);
+    } finally {
+      await system.terminate();
+    }
+  });
+
+  test('with autoAcknowledge off, the target\'s requeueing nack counts, and the last is rejected', async () => {
+    const system = createTestActorSystem({ name: 'amqp-poison-manual' });
+    try {
+      const deadLettered = collectDeadLetteredDeliveries(system, 'orders');
+      const { actor, channel, target } = await bootConsuming(system, 'hold', (o) => o
+        .withAutoAcknowledge(false)
+        .withDeadLetter({ maxAttempts: 2 }));
+      for (let index = 0; index < 2; index++) {
+        channel.deliver('poison');
+        await awaitCondition(() => target.received.length === index + 1, {
+          timeoutMs: 4_000, label: `delivery ${index + 1} reached the target`,
+        });
+        actor.tell({ kind: 'negativeAcknowledgment', delivery: target.received[index]! });
+        await awaitCondition(() => channel.nacked.length === index + 1, {
+          timeoutMs: 4_000, label: `nack ${index + 1} reached the channel`,
+        });
+      }
+      expect(channel.nacked.map((nack) => nack.requeue)).toEqual([true, false]);
+      await awaitCondition(() => deadLettered.length === 1, { timeoutMs: 4_000, label: 'the delivery was dead-lettered' });
+    } finally {
       await system.terminate();
     }
   });

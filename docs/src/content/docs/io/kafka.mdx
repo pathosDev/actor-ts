@@ -60,6 +60,7 @@ interface KafkaOptionsType extends BrokerCommonOptionsType {
   topics?:  ReadonlyArray<string>;
   acknowledgment?:          'on-reply' | 'on-delivery';  // when an auto-commit record may commit; default 'on-reply'
   acknowledgmentTimeoutMs?: number;                      // how long 'on-reply' waits; default 30_000
+  deadLetter?: { maxAttempts?: number; action?: 'dead-letter' | 'drop' }; // poison-message cap; off by default
 }
 ```
 
@@ -240,6 +241,42 @@ Gives **exactly-once-with-processing** semantics if your
 processing is itself transactional.  `commitTimeoutMs` (default
 30 s) caps how long the pump waits before giving up and triggering
 a rebalance.
+
+## Poison messages
+
+A record that keeps failing is read again without limit — after every
+rejected handler in `auto` mode, after every rebalance in `manual` mode.
+A [`deadLetter` block](/io/broker-actor-base/#poison-messages) caps it:
+
+```ts
+const kafkaOptions = KafkaOptions.create()
+  .withBrokers(['kafka:9092'])
+  .withConsumer({ groupId: 'orders' })
+  .withTopics(['orders'])
+  .withDeadLetter({ maxAttempts: 5 });
+```
+
+The same block from HOCON — present, even empty, it switches the policy on:
+
+```hocon
+actor-ts.io.broker.kafka.dead-letter {
+  max-attempts = 5             # the default
+  action       = "dead-letter" # the default; or "drop"
+}
+```
+
+Kafka keeps no delivery count, so the actor counts failures per
+`(topic, partition, offset)` and carries the number on
+`record.deliveryAttempt`, from 1.  At the `maxAttempts`-th failure the
+partition moves past the record: in `auto` mode the actor resolves kafkajs's
+handler, so the offset is committed; in `manual` mode it commits the offset
+itself.  The record goes to `system.deadLetters` (or is only logged, under
+`action: 'drop'`).  In `manual` mode a `negativeAcknowledgment` and a
+missed `commitTimeoutMs` count; a disconnect does not.
+
+The count lives in the actor's memory: a restart, or a rebalance that hands
+the partition to another member, starts it again from one.  It never gives
+up on a record early — only later.
 
 ## Auth + TLS
 

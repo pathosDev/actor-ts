@@ -7,7 +7,11 @@
  * `actor-ts.io.broker.jetstream` > built-in defaults).
  */
 import { BrokerOptionsBuilder, BrokerOptionsValidator } from './BrokerOptions.js';
-import type { BrokerCommonOptionsType } from './BrokerOptions.js';
+import type {
+  BrokerCommonOptionsType,
+  BrokerDeadLetterOptionsType,
+  BrokerDeadLetterSettings,
+} from './BrokerOptions.js';
 import { findBrokerTlsProblem } from './BrokerTls.js';
 import { findNatsServerCredentialsProblem } from './NatsOptions.js';
 import type { TlsTransportOptionsType } from '../../runtime/tcp/TcpBackend.js';
@@ -18,7 +22,7 @@ import type {
   JetStreamStreamConfig,
 } from './JetStreamActor.js';
 
-export interface JetStreamOptionsType extends BrokerCommonOptionsType {
+export interface JetStreamOptionsType extends BrokerCommonOptionsType, BrokerDeadLetterOptionsType {
   /** NATS server URLs. */
   readonly servers?: ReadonlyArray<string> | string;
   /** Optional credentials. */
@@ -120,6 +124,15 @@ export class JetStreamOptionsBuilder extends BrokerOptionsBuilder<JetStreamOptio
   /** Max time the manual-ack pump waits for ack/nak/term before giving up. */
   withAcknowledgmentTimeout(ms: number): this {
     return this.set('acknowledgmentTimeout', ms);
+  }
+
+  /**
+   * Switch on the poison-message policy (#991): a delivery that fails
+   * `maxAttempts` times (default 5) is settled so the server stops redelivering
+   * it, then dead-lettered (default) or dropped.  `{}` takes both defaults.
+   */
+  withDeadLetter(deadLetter: BrokerDeadLetterSettings): this {
+    return this.set('deadLetter', deadLetter);
   }
 }
 
@@ -366,6 +379,7 @@ export class JetStreamOptionsValidator extends BrokerOptionsValidator<JetStreamO
   }
   protected rules(s: Partial<JetStreamOptionsType>): void {
     this.commonRules(s);
+    this.deadLetterRules(s);
     this.nonEmptyStringOrArray('servers', s.servers);
     const serversProblem = findNatsServerCredentialsProblem(s.servers);
     if (serversProblem !== null) this.fail(serversProblem.field, serversProblem.reason, serversProblem.value);

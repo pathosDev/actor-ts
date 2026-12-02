@@ -17,6 +17,12 @@ export {
   type BrokerAcknowledgmentOptionsType,
   DEFAULT_BROKER_ACKNOWLEDGMENT_MODE,
   DEFAULT_BROKER_ACKNOWLEDGMENT_TIMEOUT_MS,
+  // The opt-in poison-message policy (#991).
+  type BrokerDeadLetterAction,
+  type BrokerDeadLetterOptionsType,
+  type BrokerDeadLetterSettings,
+  DEFAULT_BROKER_DEAD_LETTER_ACTION,
+  DEFAULT_BROKER_DEAD_LETTER_MAX_ATTEMPTS,
 } from './BrokerOptions.js';
 // The reply contract of the `'on-reply'` acknowledgment mode (#975–#977).
 export {
