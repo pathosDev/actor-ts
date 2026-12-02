@@ -177,8 +177,14 @@ function matchDelimiter(blanked: string, open: number, opener: string, closer: s
 }
 
 const TEST_CALL = /\b(?:test|it)(?:\.(?:skip|todo|only|failing|if|skipIf|todoIf|each))?\s*\(/g;
-/** The third argument of `test(name, fn, timeout)` — the per-test cap. */
-const TRAILING_TIMEOUT_ARGUMENT = /,\s*([0-9][0-9_]*)\s*$/;
+/**
+ * The third argument of `test(name, fn, timeout)` — the per-test cap.
+ *
+ * The optional comma after it is the formatter's layout (#417): once the
+ * arguments break over lines, Biome ends the last one with a trailing comma,
+ * so `}, 30_000);` becomes `30_000,` on a line of its own before the `)`.
+ */
+const TRAILING_TIMEOUT_ARGUMENT = /,\s*([0-9][0-9_]*)\s*,?\s*$/;
 /**
  * The same argument written as `scaledMs(N)` — a cap that rises with the time
  * factor (#1376).
@@ -189,7 +195,7 @@ const TRAILING_TIMEOUT_ARGUMENT = /,\s*([0-9][0-9_]*)\s*$/;
  * a raised factor therefore has to say so, and this is how it says it.  A plain
  * literal cap stays unscaled here, because that is exactly what bun will use.
  */
-const TRAILING_SCALED_TIMEOUT_ARGUMENT = /,\s*scaledMs\(\s*([0-9][0-9_]*)\s*\)\s*$/;
+const TRAILING_SCALED_TIMEOUT_ARGUMENT = /,\s*scaledMs\(\s*([0-9][0-9_]*)\s*\)\s*,?\s*$/;
 const AWAIT_CONDITION_CALL = /\bawaitCondition\s*\(/g;
 /**
  * A `timeoutMs` in an options object, in every form the tree writes it.
@@ -582,6 +588,18 @@ describe('awaitCondition budgets fit inside the per-test timeout', () => {
       what: 'a declared third argument',
       source: "test('a', async () => { await awaitCondition(f, { timeoutMs: 9_000 }); }, 30_000);",
       cap: 30_000,
+      largest: 9_000,
+    },
+    {
+      what: 'a declared third argument the formatter put on a line of its own',
+      source: "test(\n  'a',\n  async () => {\n    await awaitCondition(f, { timeoutMs: 9_000 });\n  },\n  30_000,\n);",
+      cap: 30_000,
+      largest: 9_000,
+    },
+    {
+      what: 'a scaled third argument the formatter put on a line of its own',
+      source: "test(\n  'a',\n  async () => {\n    await awaitCondition(f, { timeoutMs: 9_000 });\n  },\n  scaledMs(30_000),\n);",
+      cap: scaledMs(30_000),
       largest: 9_000,
     },
     {

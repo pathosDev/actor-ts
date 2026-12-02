@@ -43,7 +43,9 @@ class Account extends PersistentActor<NoopCommand, NoopEvent, BalanceState> {
   async onCommand(): Promise<void> { /* the sample overrides nothing else */ }
 
   // sample-body-start
-  override compression() { return { algorithm: 'zstd' as const }; }
+  override compression() {
+    return { algorithm: 'zstd' as const };
+  }
   override encryption() {
     return {
       mode: 'client-aes256-gcm' as const,
