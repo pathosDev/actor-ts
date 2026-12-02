@@ -298,6 +298,12 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A live in-memory query with a poll interval past ~24.9 days no longer
+  busy-loops** (#1764). Its poll timer took the interval as given, and a host
+  timer past `MAX_TIMER_DELAY_MS` fires after 1 ms; the interval is now clamped
+  at the timer. A new CI ratchet, `HostTimerDelayRatchet`, counts the host
+  timers in `src/` whose delay is computed and not clamped where it is passed,
+  so a new one needs `armChainedTimeout`, a clamp, or a written reason.
 - **A Cassandra append batch no longer spans partitions** (#961). An event's
   tag-index rows rode in its events batch, so an event with two tags made one
   unlogged batch over three partitions in two tables, which Cassandra may apply
