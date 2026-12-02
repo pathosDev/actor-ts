@@ -133,8 +133,15 @@ export abstract class BatchingSink implements LogSink {
       );
       this.clearFallbackTimer();
     }
+    // `openTransport` may be synchronous or return a promise, and it fails the
+    // same way either way: the catch takes a throw, the `.catch` a rejection
+    // — which `attach` cannot await, and which used to surface as an
+    // unhandled rejection instead of the sink's own report.
     try {
-      this.openTransport?.(context);
+      const opening = this.openTransport?.(context);
+      if (opening instanceof Promise) {
+        opening.catch((error: unknown) => this.reporter.report('transport setup failed', error));
+      }
     } catch (error) {
       this.reporter.report('transport setup failed', error);
     }

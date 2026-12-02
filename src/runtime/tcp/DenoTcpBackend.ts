@@ -251,7 +251,10 @@ export class DenoTcpBackend implements TcpBackend {
     };
 
     handlers.onOpen(sock);
-    (async (): Promise<void> => {
+    // Fire-and-forget: the read loop runs for the connection's lifetime and
+    // routes its own failures to `onError` / `onClose`, so there is no caller
+    // to hand a rejection to.
+    void (async (): Promise<void> => {
       // `ReadableStream` has `[Symbol.asyncIterator]()` on Bun/Node/Deno
       // but the vanilla DOM typings don't expose it, so we use the
       // explicit reader API for cross-runtime typing compatibility.

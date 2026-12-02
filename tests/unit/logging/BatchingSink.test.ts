@@ -5,6 +5,7 @@ import { validateDeliveryOptions, type DeliveryOptionsType } from '../../../src/
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
 import type { LogRecord } from '../../../src/logging/LogRecord.js';
+import { awaitCondition } from '../../util/AwaitCondition.js';
 
 /**
  * A sink whose delivery the test drives: it records the batches it was
@@ -305,6 +306,36 @@ describe('BatchingSink lifecycle', () => {
 
     await sink.close();
     expect(sink.transportClosed).toBe(1);
+  });
+
+  it('reports an asynchronous transport-setup failure instead of leaving it unhandled', async () => {
+    // The promise half of `openTransport(): void | Promise<void>` (#262):
+    // `attach` cannot await it, so a rejection has to be caught where it is
+    // made or it becomes an unhandled rejection rather than the sink's report.
+    class RejectingOpenSink extends FakeBatchedSink {
+      protected override openTransport(): Promise<void> {
+        return Promise.reject(new Error('socket refused'));
+      }
+    }
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const sink = new RejectingOpenSink();
+      sink.attach({ systemName: 'app' });
+      await awaitCondition(() => consoleErrors.length > 0, {
+        timeoutMs: 1_000,
+        label: 'the sink reported the failed transport setup',
+      });
+      expect(String(consoleErrors[0]![0])).toContain('transport setup failed');
+      expect(String(consoleErrors[0]![0])).toContain('socket refused');
+      expect(unhandled).toEqual([]);
+      await sink.close();
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 
   it('drains what is queued when it closes', async () => {

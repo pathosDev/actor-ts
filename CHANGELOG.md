@@ -506,6 +506,18 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A log sink whose asynchronous `openTransport` rejects reports it
+  instead of raising an unhandled rejection** (#262). `BatchingSink.attach`
+  caught a synchronous throw from `openTransport` and reported it as
+  `transport setup failed`, but the hook may return a promise, which
+  `attach` cannot await — a rejection escaped as an unhandled rejection,
+  which can end a Node process. It is now caught and reported the same
+  way. Found by Biome's `noFloatingPromises`, which is on for `src/` from
+  this release (#417); the same pass makes the Express backend await
+  the three response writes it had left floating — two 413 refusals and
+  a refused WebSocket upgrade — so a refusal body that fails rejects the
+  handler that wrote it instead of a promise nobody holds.
+
 - **A `ReplicatedEventSourcedActor` recovery runs the journal's repair hook**
   (#1168). `PersistentActor` called `Journal.prepareRecovery` before its
   replay read; the replicated recovery did not, so `repairOnRecovery` did

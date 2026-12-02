@@ -665,7 +665,7 @@ export class ExpressBackend implements HttpServerBackend {
     // The peer may have gone away while `authorize` awaited.
     if (pending.settled) return;
     if (reject) {
-      this.writeResponse(res, reject);
+      await this.writeResponse(res, reject);
       return;
     }
     // Hand the socket over.  The response has to let go of it first, or Node
@@ -829,7 +829,7 @@ export class ExpressBackend implements HttpServerBackend {
       // announcing a gigabyte still gets `cap` bytes read and buffered first.
       const declaredLength = req.headers['content-length'];
       if (contentLengthExceeds(typeof declaredLength === 'string' ? declaredLength : undefined, cap)) {
-        this.writeResponse(res, PAYLOAD_TOO_LARGE_RESPONSE);
+        await this.writeResponse(res, PAYLOAD_TOO_LARGE_RESPONSE);
         return;
       }
       // The body is about to be read: a deferred 100 Continue goes out now.
@@ -843,7 +843,7 @@ export class ExpressBackend implements HttpServerBackend {
           total += buffer.length;
           // The backstop for a chunked body, which declares no length.
           if (total > cap) {
-            this.writeResponse(res, PAYLOAD_TOO_LARGE_RESPONSE);
+            await this.writeResponse(res, PAYLOAD_TOO_LARGE_RESPONSE);
             return;
           }
           chunks.push(buffer);
