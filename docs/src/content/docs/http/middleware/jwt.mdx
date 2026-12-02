@@ -166,12 +166,67 @@ without it: it never waits on a fetch, and the set's outage never reaches it.
 | `withClock(clock)` | `clock` | Where the time is read — `system.clock` lets a `ManualScheduler` drive it. |
 | `withLogger(logger)` | `logger` | Where the middleware reports what no response shows — a JWK-set outage at warn, a skipped set entry at debug.  Default: the console, at warn; pass `system.log` to log with the application. |
 
-The options are checked when `JwtAuth(...)` is called, and a configuration
-that could never verify a token fails there, by name: an allowed algorithm
-with no key that verifies it, a key no allowed algorithm uses, an RSA JWK
-whose public exponent is below 3 or even, a short or PEM-shaped secret, an
-`http:` JWK set URL.  There is no HOCON block yet: everything comes from
-these options.
+The settings are checked once, when the route tree is compiled inside
+`bind()`, and a configuration that could never verify a token fails there,
+by name: an allowed algorithm with no key that verifies it, a key no allowed
+algorithm uses, an RSA JWK whose public exponent is below 3 or even, a short
+or PEM-shaped secret, an `http:` JWK set URL.  Not at the `JwtAuth(...)`
+call: the HOCON block below can complete what the options leave out, so the
+merged settings are only known once the configuration is.  Called outside a
+compiled tree, the middleware resolves on its first request, and invalid
+settings fail that request rather than letting it through.
+
+### From HOCON
+
+Every field but `clock` and `logger` can come from `actor-ts.http.jwt`.
+Leaf names are the kebab-case of the fields, with the time-unit suffix
+dropped: durations take a unit (`clock-skew = 45s`), the two sizes keep
+their `-bytes` (`max-token-bytes = 4KiB`).  The usual order applies per
+field — what `JwtAuth(options)` names in code wins, then the block, then the
+built-in default — and a list is replaced, never merged: `secrets` named in
+code replace the block's `secrets` whole.  `JwtAuth()` with no options takes
+everything from the block.
+
+Key material is read as values.  Put it in the
+[secrets file](/reference/configuration/#secrets-file), `secrets.conf`,
+whose every value the configuration dump withholds whatever its key is
+called — and rotate a key by editing that file:
+
+```hocon
+# application.conf
+actor-ts.http.jwt {
+  algorithms = [RS256, HS256]
+  issuer     = "https://auth.example.com/"
+  audience   = orders-api
+  jwks-url   = "https://auth.example.com/.well-known/jwks.json"
+}
+```
+
+```hocon
+# secrets.conf
+actor-ts.http.jwt {
+  secrets = [
+    { key-id = main, secret = ${?JWT_HS256_SECRET} }
+  ]
+  public-keys = [
+    { key-id = rsa-1, algorithm = RS256, key = "-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...-----END PUBLIC KEY-----" }
+    { key-id = ec-1, algorithm = ES256, key { kty = EC, crv = P-256, x = "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU", y = "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0" } }
+  ]
+}
+```
+
+A `secrets` entry takes `key-id` and `secret`; a `public-keys` entry takes
+`key-id`, `algorithm` and `key`, a PEM string (on one line — the HOCON
+parser has no triple-quoted strings) or a JWK object.  A field an entry does
+not take is refused with a `ConfigError` naming the entry, so a misspelt
+`secert` fails as a typo instead of as a secret too short to use.  There are
+no `*-path` leaves, and there is no switch that accepts unsigned tokens, in
+development or anywhere else.
+
+When the block differs from what `reference.conf` ships and no `JwtAuth()`
+in the route tree read it — wrapped in a function of your own, or absent —
+`bind()` logs a warning naming the block.  See
+[Configuration](/reference/configuration/#actor-tshttp) for every leaf.
 
 ## Pitfalls
 
@@ -204,7 +259,7 @@ here, and each has a test.
   accepts is the encoded hash of the token itself — no private key needed,
   and at least one runtime's WebCrypto verifies with such a key.  An
   exponent below 3 or even (RFC 8017 §3.1) is refused on every route: a
-  configured JWK when the middleware is built, any RSA key when it is
+  configured JWK when the settings are checked, any RSA key when it is
   imported.
 - **Weak HMAC secrets.**  HS256 needs a secret at least as long as its
   hash, 32 bytes.  Prefer RS256 or ES256 when more than one party verifies:

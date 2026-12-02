@@ -1458,6 +1458,7 @@ cluster resolves.
 | `http.cors` | *(see below)* | Per-route defaults for the [`cors()`](/http/middleware/cors/) directive. |
 | `http.hsts` | *(see below)* | The policy the [`hsts()`](/http/middleware/security-headers/) middleware sends. |
 | `http.request-timeout` | *(see below)* | The handler deadline of the [`requestTimeout()`](/http/middleware/timeout/) middleware — not `http.server.request-timeout`. |
+| `http.jwt` | *(see below)* | What the [`JwtAuth()`](/http/middleware/jwt/) middleware verifies tokens against — key material from the secrets file. |
 | `http.client` | *(see below)* | Outbound [`HttpClient`](/http/overview/) defaults. |
 | `http.websocket` | *(see below)* | Server-side WebSocket defaults for [`websocket()`](/http/websocket/) routes. |
 
@@ -1877,6 +1878,48 @@ request `503` at once.
 It reaches `requestTimeout()` the way the HSTS block reaches `hsts()`, through
 the hook `compile()` resolves, and the same warning names it at `bind()` when it
 is configured and nothing in the tree read it.
+
+The [`JwtAuth()`](/http/middleware/jwt/) middleware reads what it verifies
+against from `actor-ts.http.jwt`. Leaves are the kebab-case of the
+`JwtAuthOptionsType` fields with the time-unit suffix dropped:
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `http.jwt.algorithms` | *(unset)* | **Required** here or in code: the accepted algorithms, `RS256` / `ES256` / `HS256`. `none` is never accepted. |
+| `http.jwt.issuer` | *(unset)* | Accepted `iss` — a string or a list. Unset: not checked. |
+| `http.jwt.audience` | *(unset)* | Accepted `aud` — a string or a list. Unset: a token naming any audience is refused. |
+| `http.jwt.secrets` | *(unset)* | HS256 secrets, a list of `{ key-id, secret }`, each secret at least 32 bytes. Belongs in the secrets file. |
+| `http.jwt.public-keys` | *(unset)* | RS256 / ES256 keys, a list of `{ key-id, algorithm, key }` — `key` a one-line PEM string or a JWK object. Belongs in the secrets file. |
+| `http.jwt.jwks-url` | *(unset)* | The issuer's JWK set; `https:` (plain `http:` to a loopback host only). |
+| `http.jwt.clock-skew` | `30s` | Tolerance on `exp` and `nbf`; at most `5m`. |
+| `http.jwt.max-token-bytes` | `8KiB` | Largest token accepted, checked before anything is decoded. |
+| `http.jwt.realm` | `"actor-ts"` | Realm advertised in `WWW-Authenticate`. |
+| `http.jwt.jwks-timeout` | `5s` | Deadline for one key-set fetch; at most `60s`. |
+| `http.jwt.jwks-max-response-bytes` | `64KiB` | Largest key-set document accepted. |
+| `http.jwt.jwks-cache-ttl` | `10m` | How long a fetched set is trusted — and how long a key the issuer withdrew keeps verifying. |
+| `http.jwt.jwks-min-refresh-interval` | `30s` | Least time between two key-set fetches; at most `jwks-cache-ttl`. |
+
+What `JwtAuth(options)` names in code wins per field, then this block, then
+the built-in default — a list is replaced whole, never merged. The merged
+settings are validated once, when the route tree is compiled inside
+`bind()`, with the `OptionsError` code gets. A key entry with a field it does
+not take, or one that is not an object, is refused with a `ConfigError`
+naming the entry. The key material is read as values, not through `*-path`
+leaves: put `secrets` and `public-keys` in the [secrets file](#secrets-file),
+whose every value the configuration dump withholds (both leaves are withheld
+by their names as well). `clock` and `logger` are code-only.
+
+```hocon
+# secrets.conf
+actor-ts.http.jwt {
+  algorithms = [HS256]
+  secrets    = [ { key-id = main, secret = ${?JWT_HS256_SECRET} } ]
+}
+```
+
+It reaches `JwtAuth()` through the same hook as the HSTS block, and the same
+warning names it at `bind()` when it is configured and nothing in the tree
+read it.
 
 The system's shared `HttpClient` — and any `newClient(...)` that leaves a
 field unset — reads its bounds from `actor-ts.http.client`:

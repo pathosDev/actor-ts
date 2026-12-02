@@ -1554,6 +1554,7 @@ die der Cluster auflöst.
 | `http.cors` | *(siehe unten)* | Pro-Route-Defaults für die [`cors()`](/de/http/middleware/cors/)-Direktive. |
 | `http.hsts` | *(siehe unten)* | Die Policy, die die Middleware [`hsts()`](/de/http/middleware/security-headers/) sendet. |
 | `http.request-timeout` | *(siehe unten)* | Die Handler-Frist der Middleware [`requestTimeout()`](/de/http/middleware/timeout/) — nicht `http.server.request-timeout`. |
+| `http.jwt` | *(siehe unten)* | Wogegen die Middleware [`JwtAuth()`](/de/http/middleware/jwt/) Tokens prüft — das Schlüsselmaterial aus der Secrets-Datei. |
 | `http.client` | *(siehe unten)* | Defaults des ausgehenden [`HttpClient`](/de/http/overview/). |
 | `http.websocket` | *(siehe unten)* | Serverseitige WebSocket-Defaults für [`websocket()`](/de/http/websocket/)-Routen. |
 
@@ -2011,6 +2012,50 @@ beantworten.
 Er erreicht `requestTimeout()` so, wie der HSTS-Block `hsts()` erreicht, über
 den Hook, den `compile()` auflöst, und dieselbe Warnung nennt ihn bei `bind()`,
 wenn er konfiguriert ist und nichts im Baum ihn gelesen hat.
+
+Die Middleware [`JwtAuth()`](/de/http/middleware/jwt/) liest, wogegen sie
+prüft, aus `actor-ts.http.jwt`. Die Blätter sind die Kebab-Schreibweise der
+Felder von `JwtAuthOptionsType` ohne Zeiteinheit im Namen:
+
+| Schlüssel | Default | Zweck |
+| --- | --- | --- |
+| `http.jwt.algorithms` | *(nicht gesetzt)* | **Pflicht**, hier oder im Code: die akzeptierten Algorithmen, `RS256` / `ES256` / `HS256`. `none` wird nie akzeptiert. |
+| `http.jwt.issuer` | *(nicht gesetzt)* | Akzeptiertes `iss` — ein String oder eine Liste. Nicht gesetzt: nicht geprüft. |
+| `http.jwt.audience` | *(nicht gesetzt)* | Akzeptiertes `aud` — ein String oder eine Liste. Nicht gesetzt: Ein Token, das irgendeine Audience nennt, wird abgelehnt. |
+| `http.jwt.secrets` | *(nicht gesetzt)* | HS256-Secrets, eine Liste von `{ key-id, secret }`, jedes Secret mindestens 32 Byte. Gehört in die Secrets-Datei. |
+| `http.jwt.public-keys` | *(nicht gesetzt)* | RS256-/ES256-Schlüssel, eine Liste von `{ key-id, algorithm, key }` — `key` ein einzeiliger PEM-String oder ein JWK-Objekt. Gehört in die Secrets-Datei. |
+| `http.jwt.jwks-url` | *(nicht gesetzt)* | Das JWK-Set des Ausstellers; `https:` (reines `http:` nur zu einem Loopback-Host). |
+| `http.jwt.clock-skew` | `30s` | Toleranz für `exp` und `nbf`; höchstens `5m`. |
+| `http.jwt.max-token-bytes` | `8KiB` | Größtes akzeptiertes Token, geprüft, bevor irgendetwas dekodiert wird. |
+| `http.jwt.realm` | `"actor-ts"` | Realm im `WWW-Authenticate`. |
+| `http.jwt.jwks-timeout` | `5s` | Frist für einen Abruf des Schlüsselsets; höchstens `60s`. |
+| `http.jwt.jwks-max-response-bytes` | `64KiB` | Größtes akzeptiertes Schlüsselset-Dokument. |
+| `http.jwt.jwks-cache-ttl` | `10m` | Wie lange einem abgerufenen Set vertraut wird — und wie lange ein Schlüssel, den der Aussteller zurückgezogen hat, noch verifiziert. |
+| `http.jwt.jwks-min-refresh-interval` | `30s` | Mindestabstand zwischen zwei Abrufen; höchstens `jwks-cache-ttl`. |
+
+Was `JwtAuth(options)` im Code nennt, gewinnt Feld für Feld, dann dieser
+Block, dann der eingebaute Default — eine Liste wird ganz ersetzt, nie
+zusammengeführt. Die zusammengeführten Einstellungen werden einmal validiert,
+wenn der Route-Baum in `bind()` kompiliert wird, mit demselben
+`OptionsError`, den Code bekommt. Ein Schlüsseleintrag mit einem Feld, das er
+nicht nimmt, oder einer, der kein Objekt ist, wird mit einem `ConfigError`
+abgelehnt, der den Eintrag nennt. Das Schlüsselmaterial wird als Wert gelesen,
+nicht über `*-path`-Blätter: `secrets` und `public-keys` gehören in die
+[Secrets-Datei](#secrets-datei), deren Werte der Konfigurations-Dump allesamt
+zurückhält (beide Blätter hält er auch ihrer Namen wegen zurück). `clock`
+und `logger` sind nur im Code erreichbar.
+
+```hocon
+# secrets.conf
+actor-ts.http.jwt {
+  algorithms = [HS256]
+  secrets    = [ { key-id = main, secret = ${?JWT_HS256_SECRET} } ]
+}
+```
+
+Er erreicht `JwtAuth()` über denselben Hook wie der HSTS-Block, und dieselbe
+Warnung nennt ihn bei `bind()`, wenn er konfiguriert ist und nichts im Baum
+ihn gelesen hat.
 
 Der gemeinsame `HttpClient` des Systems — und jedes `newClient(...)`, das ein
 Feld offen lässt — liest seine Schranken aus `actor-ts.http.client`:

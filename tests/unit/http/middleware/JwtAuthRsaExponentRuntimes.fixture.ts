@@ -96,9 +96,11 @@ try {
   result['webCrypto'] = `throws ${error instanceof Error ? error.name : String(error)}`;
 }
 
-// A configured JWK: refused when the middleware is built, by its field.
+// A configured JWK: refused, by its field, when the middleware resolves its
+// settings — outside a compiled tree that is its first request.
 try {
-  JwtAuth({ algorithms: ['RS256'], publicKeys: [{ keyId: 'e-1', algorithm: 'RS256', key: exponentOne }], clock, logger });
+  const middleware = JwtAuth({ algorithms: ['RS256'], publicKeys: [{ keyId: 'e-1', algorithm: 'RS256', key: exponentOne }], clock, logger });
+  await middleware({ method: 'GET', path: '/', headers: {}, query: {}, params: {}, body: null }, async () => ({ status: 200 }));
   result['configuredJwk'] = 'built';
 } catch (error) {
   result['configuredJwk'] = `${error instanceof Error ? error.name : String(error)} ${String((error as { field?: unknown }).field)}`;

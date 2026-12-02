@@ -1,8 +1,10 @@
 /**
  * Options for the {@link JwtAuth} middleware (#810).
  *
- * Code-only for now: there is no `actor-ts.http.jwt` block yet, so every
- * value comes from these options or the built-in defaults below.
+ * Every field but `clock` and `logger` can also come from the
+ * `actor-ts.http.jwt` block — options > HOCON > the built-in defaults below,
+ * per field — with the key material in the secrets file (see
+ * `readJwtAuthOptionsFromConfig`).
  *
  *     const jwtOptions = JwtAuthOptions.create()
  *       .withAlgorithms('RS256')
@@ -307,9 +309,10 @@ export class JwtAuthOptionsBuilder extends OptionsBuilder<JwtAuthOptionsType> {
 }
 
 /**
- * Accepted input: the builder or a plain object.  Not `Partial` — like
- * `ThrottleOptions`, the plain object must name `algorithms`, so `JwtAuth({})`
- * is a compile error rather than a middleware that refuses everything.
+ * Accepted input: the builder or a plain object.  The type keeps `algorithms`
+ * required — a complete set of options names it — while `JwtAuth(...)` itself
+ * also takes a partial one, since `actor-ts.http.jwt` can supply the rest;
+ * with `algorithms` in neither place the route tree fails to compile.
  */
 export type JwtAuthOptions = JwtAuthOptionsBuilder | JwtAuthOptionsType;
 export const JwtAuthOptions = JwtAuthOptionsBuilder;

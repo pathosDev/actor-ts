@@ -181,13 +181,74 @@ auf einen Abruf, und der Ausfall des Sets erreicht es nie.
 | `withClock(clock)` | `clock` | Woher die Zeit gelesen wird — mit `system.clock` steuert ein `ManualScheduler` sie. |
 | `withLogger(logger)` | `logger` | Wohin die Middleware meldet, was keine Antwort zeigt — einen Ausfall des JWK-Sets auf warn, einen übersprungenen Eintrag auf debug.  Default: die Konsole, ab warn; mit `system.log` landet es beim Logging der Anwendung. |
 
-Die Optionen werden geprüft, wenn `JwtAuth(...)` aufgerufen wird, und eine
-Konfiguration, die nie ein Token verifizieren könnte, scheitert dort, mit
-Namen: ein erlaubter Algorithmus ohne Schlüssel, der ihn prüft, ein
-Schlüssel, den kein erlaubter Algorithmus nutzt, ein RSA-JWK, dessen
-öffentlicher Exponent kleiner als 3 oder gerade ist, ein kurzes oder wie
-PEM aussehendes Secret, eine `http:`-URL für das JWK-Set.  Einen
-HOCON-Block gibt es noch nicht: Alles kommt aus diesen Optionen.
+Die Einstellungen werden einmal geprüft, wenn der Routenbaum in `bind()`
+kompiliert wird, und eine Konfiguration, die nie ein Token verifizieren
+könnte, scheitert dort, mit Namen: ein erlaubter Algorithmus ohne
+Schlüssel, der ihn prüft, ein Schlüssel, den kein erlaubter Algorithmus
+nutzt, ein RSA-JWK, dessen öffentlicher Exponent kleiner als 3 oder gerade
+ist, ein kurzes oder wie PEM aussehendes Secret, eine `http:`-URL für das
+JWK-Set.  Nicht schon beim Aufruf von `JwtAuth(...)`: Der HOCON-Block
+unten kann ergänzen, was die Optionen offenlassen, die zusammengeführten
+Einstellungen stehen also erst fest, wenn die Konfiguration bekannt ist.
+Außerhalb eines kompilierten Baums aufgerufen, löst die Middleware sie bei
+ihrem ersten Request auf, und ungültige Einstellungen lassen diesen Request
+scheitern, statt ihn durchzulassen.
+
+### Aus HOCON
+
+Jedes Feld außer `clock` und `logger` kann aus `actor-ts.http.jwt` kommen.
+Die Blattnamen sind die Kebab-Case-Form der Felder, ohne Zeiteinheit im
+Namen: Dauern tragen ihre Einheit im Wert (`clock-skew = 45s`), die beiden
+Größen behalten ihr `-bytes` (`max-token-bytes = 4KiB`).  Es gilt die
+übliche Reihenfolge, Feld für Feld — was `JwtAuth(options)` im Code nennt,
+gewinnt, dann der Block, dann der eingebaute Default — und eine Liste wird
+ersetzt, nie zusammengeführt: Im Code genannte `secrets` ersetzen die
+`secrets` des Blocks ganz.  `JwtAuth()` ohne Optionen nimmt alles aus dem
+Block.
+
+Schlüsselmaterial wird als Wert gelesen.  Es gehört in die
+[Secrets-Datei](/de/reference/configuration/#secrets-datei), `secrets.conf`,
+deren Werte der Konfigurations-Dump allesamt zurückhält, wie auch immer ihr
+Schlüssel heißt — und ein Schlüssel wird rotiert, indem man diese Datei
+ändert:
+
+```hocon
+# application.conf
+actor-ts.http.jwt {
+  algorithms = [RS256, HS256]
+  issuer     = "https://auth.example.com/"
+  audience   = orders-api
+  jwks-url   = "https://auth.example.com/.well-known/jwks.json"
+}
+```
+
+```hocon
+# secrets.conf
+actor-ts.http.jwt {
+  secrets = [
+    { key-id = main, secret = ${?JWT_HS256_SECRET} }
+  ]
+  public-keys = [
+    { key-id = rsa-1, algorithm = RS256, key = "-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...-----END PUBLIC KEY-----" }
+    { key-id = ec-1, algorithm = ES256, key { kty = EC, crv = P-256, x = "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU", y = "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0" } }
+  ]
+}
+```
+
+Ein Eintrag in `secrets` nimmt `key-id` und `secret`; ein Eintrag in
+`public-keys` nimmt `key-id`, `algorithm` und `key`, einen PEM-String (in
+einer Zeile — der HOCON-Parser kennt keine Strings in dreifachen
+Anführungszeichen) oder ein JWK-Objekt.  Ein Feld, das ein Eintrag nicht
+nimmt, wird mit einem `ConfigError` abgelehnt, der den Eintrag nennt — ein
+vertipptes `secert` scheitert also als Tippfehler, nicht als zu kurzes
+Secret.  Es gibt keine `*-path`-Blätter, und es gibt keinen Schalter, der
+unsignierte Tokens annimmt, weder in der Entwicklung noch sonst irgendwo.
+
+Weicht der Block von dem ab, was `reference.conf` ausliefert, und hat kein
+`JwtAuth()` im Routenbaum ihn gelesen — weil es in eine eigene Funktion
+verpackt ist oder fehlt —, protokolliert `bind()` eine Warnung, die den
+Block nennt.  Alle Blätter stehen unter
+[Konfiguration](/de/reference/configuration/#actor-tshttp).
 
 ## Fallstricke
 
@@ -226,7 +287,7 @@ geschlossen, und jeder hat einen Test.
   Tokens selbst — kein privater Schlüssel nötig, und das WebCrypto
   mindestens einer Runtime verifiziert mit so einem Schlüssel.  Ein Exponent
   kleiner als 3 oder gerade (RFC 8017 §3.1) wird auf jedem Weg abgelehnt:
-  ein konfigurierter JWK, wenn die Middleware gebaut wird, jeder
+  ein konfigurierter JWK, wenn die Einstellungen geprüft werden, jeder
   RSA-Schlüssel, wenn er importiert wird.
 - **Schwache HMAC-Secrets.**  HS256 braucht ein Secret, das mindestens so
   lang ist wie sein Hash, 32 Byte.  Nimm lieber RS256 oder ES256, wenn mehr

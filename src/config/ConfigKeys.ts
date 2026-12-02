@@ -818,6 +818,36 @@ export const ConfigKeys = {
       deadline: 'actor-ts.http.request-timeout.deadline',
     },
     /**
+     * What `JwtAuth()` verifies tokens against (#810), read through the same
+     * hook as `hsts`.  Leaves are the kebab-case of the `JwtAuthOptionsType`
+     * fields with any time-unit suffix dropped — durations read with
+     * `getDuration`, the two `-bytes` sizes with `getBytes`.
+     *
+     * Key material is read as values, not through `*-path` leaves: `secrets`
+     * (HS256, a list of `{ key-id, secret }`) and `public-keys` (RS256 /
+     * ES256, a list of `{ key-id, algorithm, key }` where `key` is a PEM
+     * string or a JWK object) belong in the secrets file, whose every value
+     * the configuration dump withholds.  Those two, `algorithms`, `issuer`,
+     * `audience` and `jwks-url` have no default and are comment-only in
+     * `reference.conf`; the tuning leaves ship the built-in defaults.
+     */
+    jwt: {
+      root: 'actor-ts.http.jwt',
+      algorithms: 'actor-ts.http.jwt.algorithms',
+      issuer: 'actor-ts.http.jwt.issuer',
+      audience: 'actor-ts.http.jwt.audience',
+      clockSkew: 'actor-ts.http.jwt.clock-skew',
+      secrets: 'actor-ts.http.jwt.secrets',
+      publicKeys: 'actor-ts.http.jwt.public-keys',
+      jwksUrl: 'actor-ts.http.jwt.jwks-url',
+      jwksTimeout: 'actor-ts.http.jwt.jwks-timeout',
+      jwksMaxResponseBytes: 'actor-ts.http.jwt.jwks-max-response-bytes',
+      jwksCacheTtl: 'actor-ts.http.jwt.jwks-cache-ttl',
+      jwksMinRefreshInterval: 'actor-ts.http.jwt.jwks-min-refresh-interval',
+      maxTokenBytes: 'actor-ts.http.jwt.max-token-bytes',
+      realm: 'actor-ts.http.jwt.realm',
+    },
+    /**
      * Defaults for `streamedBody()` routes (#1868) — the limit a streamed
      * request body is held to when the route names none.  Separate from
      * `server.maxContentLength`, which caps the buffered routes only.
