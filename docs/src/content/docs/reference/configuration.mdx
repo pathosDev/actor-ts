@@ -215,10 +215,25 @@ Setting only one of them looks exactly like a switch that does not work.
 record, because an operator who asked for a config dump asked for output.
 
 Independently of the dump, every system writes one `info` line when it
-starts: its name, dispatcher, log level, profile, and the
-`application.conf` and `secrets.conf` it looked for, with `(not found)`
+starts: the actor-ts version, its name, dispatcher, log level, profile, and
+the `application.conf` and `secrets.conf` it looked for, with `(not found)`
 where nothing was there (#996).  On a clustered node every log line also
 carries a `node` field with the node's address (#995).
+
+**A key nothing reads is named at start.**  A misspelled key loads without
+complaint and leaves the default in force, so right after that line the system
+warns about every `actor-ts.*` key that your `application.conf`, your secrets
+file, their profiles or the config passed in code set and that nothing in
+actor-ts reads, with the nearest known key where one is close:
+
+```text
+WARN  unknown config key actor-ts.cluster.gossip-intervall — nothing in actor-ts reads it; did you mean actor-ts.cluster.gossip-interval?
+```
+
+It warns rather than refuses, because a key an extension of your own reads
+under `actor-ts.` is unknown to the framework too.  Blocks whose keys you
+name yourself — dispatchers, caches, circuit-breaker ids, shutdown phases and
+the like — are not checked key by key.
 
 **What the config dump redacts, and what it does not.**  A value is withheld
 when **any whole word** of its key is `password`, `passphrase`, `passwd`,

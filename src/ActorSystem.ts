@@ -68,6 +68,7 @@ import {
   type DeadLetterQueueOptionsType,
 } from './deadletters/DeadLetterQueueOptions.js';
 import { configDumpLines, startupRecordLine } from './diagnostics/ConfigDump.js';
+import { unknownConfigKeyWarnings } from './diagnostics/UnknownConfigKeys.js';
 import {
   DEFAULT_DEBUG_EVENT_STREAM,
   DEFAULT_DEBUG_LIFECYCLE,
@@ -582,6 +583,9 @@ export class ActorSystem {
     // system its start: the line is diagnostics, and so is the failure.
     try {
       this.log.info(startupRecordLine(this.name, this.dispatcher.id, LogLevel[this.log.level] ?? String(this.log.level), this.config));
+      // A misspelled key loads clean and leaves the default in force, so the
+      // operator's own `actor-ts.*` keys that nothing reads are named here.
+      for (const line of unknownConfigKeyWarnings(this.config)) this.log.warn(line);
     } catch { /* a broken logger is reported where it is used for something that matters */ }
     if (diagnostics.logConfigOnStart) this.log.info(configDumpLines(this.config));
     const deadLetterRef = new DeadLetterRef(this.name, this.eventStream, {

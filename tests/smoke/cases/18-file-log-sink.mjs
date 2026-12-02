@@ -68,7 +68,7 @@ export async function run({ actorTs, loadEntry }) {
     if (lines.length !== 3) {
       throw new Error(`expected 3 whole lines, got ${lines.length}: ${JSON.stringify(body)}`);
     }
-    if (!lines[0].includes("actor-ts system 'smoke-file-sink' starting")) {
+    if (!lines[0].includes("system 'smoke-file-sink' starting")) {
       throw new Error(`the first line is not the startup record: ${JSON.stringify(lines[0])}`);
     }
     for (const line of lines) {

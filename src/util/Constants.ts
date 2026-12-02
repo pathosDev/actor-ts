@@ -328,3 +328,18 @@ export const DEFAULT_DROP_REPORT_INTERVAL_MS = 30_000;
  * kept here fell behind as callers were added.
  */
 export const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
+/**
+ * The version of this build, as `package.json` states it — shown in the
+ * startup record (#996), the DevTools handshake and its overview tile (#911).
+ *
+ * Hand-maintained, because nothing else in the build can supply it: `tsc`
+ * copies no JSON, and importing `package.json` would drag the repository root
+ * into `rootDir` and rearrange the whole of `dist/`.  It therefore drifted,
+ * silently, for two minor releases (#657).  `DevToolsServerVersion.test.ts`
+ * asserts it against `package.json`, so a release that forgets it fails the
+ * suite.  **Bump this together with `package.json` when cutting one.**
+ *
+ * Here rather than in `devtools/` because two subsystems read it.
+ */
+export const ACTOR_TS_VERSION = '0.19.1';

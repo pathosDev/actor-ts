@@ -8,6 +8,7 @@ import {
   CONFIG_SECRET_WORDS_IN_LONGER_NAMES,
 } from '../util/Constants.js';
 import { redactUrlCredentials } from '../util/RedactUrlCredentials.js';
+import { ACTOR_TS_VERSION } from '../util/Constants.js';
 
 /**
  * The six spellings `Config.getBoolean` accepts, and the reason the value of
@@ -599,7 +600,7 @@ export function startupRecordLine(
   config: Config,
 ): string {
   const layers = config._sources();
-  return `actor-ts system '${systemName}' starting — dispatcher=${dispatcherId}, logLevel=${logLevel}`
+  return `actor-ts ${ACTOR_TS_VERSION} system '${systemName}' starting — dispatcher=${dispatcherId}, logLevel=${logLevel}`
     + `, profile=${layers?.profile ?? '(none)'}`
     + `, application.conf=${fileLabel(layers?.applicationPath ?? null, layers?.applicationFound ?? false)}`
     + `, secrets.conf=${fileLabel(layers?.secretsPath ?? null, layers?.secretsFound ?? false)}`;

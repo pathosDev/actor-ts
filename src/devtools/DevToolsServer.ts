@@ -9,6 +9,7 @@
  * UI as unavailable *with a reason*, which is what lets the dashboard
  * render an explanatory card instead of a link that fails.
  */
+import { ACTOR_TS_VERSION } from '../util/Constants.js';
 import type { ActorRef } from '../ActorRef.js';
 import type { ActorSystem } from '../ActorSystem.js';
 import { SystemActorNames, SystemGroups } from '../internal/SystemPaths.js';
@@ -70,22 +71,12 @@ import { ClusterMembership } from './internal/ClusterMembership.js';
 
 /**
  * Version reported in the handshake, and shown on the overview's
- * `actor-ts` tile (#911).
- *
- * Hand-maintained, because nothing else in the build can supply it:
- * `tsc` copies no JSON, and importing `package.json` would drag the
- * repository root into `rootDir` and rearrange the whole of `dist/`.
- * It therefore drifted, silently, for two minor releases (#657) — the
- * field you trust most when triaging a bug report was the one field
- * nobody was checking.
- *
- * `DevToolsServerVersion.test.ts` now asserts it against `package.json`,
- * so a release that forgets it fails the suite instead of shipping a
- * lie.  **Bump this together with `package.json` when cutting one.**
+ * `actor-ts` tile (#911) — the build's own, {@link ACTOR_TS_VERSION}, which
+ * is where a release bumps it.
  *
  * @internal
  */
-export const DEVTOOLS_SERVER_VERSION = '0.19.1';
+export const DEVTOOLS_SERVER_VERSION = ACTOR_TS_VERSION;
 
 /** Panels that can be switched off individually, in dashboard order. */
 const OPTIONAL_PANELS: ReadonlyArray<{

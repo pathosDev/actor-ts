@@ -18,6 +18,7 @@ import { LogLevel, type Logger } from '../../../src/Logger.js';
 import { RecordingTracer } from '../../../src/tracing/RecordingTracer.js';
 import { TracingExtensionId } from '../../../src/tracing/TracingExtension.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
+import { ACTOR_TS_VERSION } from '../../../src/util/Constants.js';
 
 type CapturedLine = { readonly message: string; readonly fields: Readonly<Record<string, unknown>> };
 
@@ -122,7 +123,7 @@ describe('the startup record (#996)', () => {
   test('a starting system says once, at info, what it runs with and which files it read', () => {
     const logger = new FieldCapturingLogger();
     newSystem('startup-record', logger);
-    const records = logger.lines.filter((line) => line.message.startsWith("actor-ts system 'startup-record' starting"));
+    const records = logger.lines.filter((line) => line.message.startsWith(`actor-ts ${ACTOR_TS_VERSION} system 'startup-record' starting`));
     expect(records).toHaveLength(1);
     const message = records[0]!.message;
     expect(message).toContain('dispatcher=');

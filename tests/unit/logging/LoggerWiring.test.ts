@@ -44,6 +44,7 @@ import * as SplunkSinkOptionsModule from '../../../src/logging/SplunkSinkOptions
 import * as SyslogSinkModule from '../../../src/logging/SyslogSink.js';
 import * as SyslogSinkOptionsModule from '../../../src/logging/SyslogSinkOptions.js';
 import { expectExactOptions } from '../../util/ExactOptions.js';
+import { ACTOR_TS_VERSION } from '../../../src/util/Constants.js';
 
 /**
  * How the sinks reach — and leave — a running system: construction
@@ -122,7 +123,7 @@ describe('logger construction precedence', () => {
     system.log.info('hello');
     // The startup record comes first since #996; this test is about the rest.
     expect(sink.records.map((r) => r.message).slice(1)).toEqual(['hello']);
-    expect(sink.records[0]!.message).toStartWith("actor-ts system 'logging-sinks' starting");
+    expect(sink.records[0]!.message).toStartWith(`actor-ts ${ACTOR_TS_VERSION} system 'logging-sinks' starting`);
     await system.terminate();
   });
 

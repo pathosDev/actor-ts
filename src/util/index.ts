@@ -80,6 +80,7 @@ export {
   CONFIG_REDACTED,
   DEFAULT_DROP_REPORT_INTERVAL_MS,
   MAX_TIMER_DELAY_MS,
+  ACTOR_TS_VERSION,
 } from './Constants.js';
 
 export { Left, Right, left, right, eitherOf, eitherSequence } from './Either.js';
