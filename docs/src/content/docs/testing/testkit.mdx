@@ -314,8 +314,9 @@ await kit.close();
 `RouteTestKit` answers requests with a route tree without binding a
 socket.  The tree goes through the real `bind()` — route conflict checks,
 middleware, `handleErrors`, `fallback()`, the off-origin redirect guard —
-onto the Fastify backend a server gets by default, whose `listen()` is
-replaced by an in-process one.  So a response is what a client of a bound
+onto the native backend a server gets by default, whose `listen()` is
+replaced by an in-process one: the same request pipeline a bound server
+runs, minus the socket, so the kit needs no HTTP package installed.  So a response is what a client of a bound
 server receives, status and headers included: an unmatched path gets the
 backend's 404, a body over `max-content-length` gets 413.
 

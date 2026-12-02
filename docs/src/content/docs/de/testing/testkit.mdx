@@ -326,9 +326,11 @@ await kit.close();
 `RouteTestKit` beantwortet Requests mit einem Route-Baum, ohne einen
 Socket zu binden.  Der Baum geht durch das echte `bind()` —
 Route-Konfliktprüfung, Middleware, `handleErrors`, `fallback()`, die
-Sperre gegen Redirects auf fremde Origins — auf das Fastify-Backend, das
+Sperre gegen Redirects auf fremde Origins — auf das native Backend, das
 ein Server standardmäßig bekommt, dessen `listen()` durch ein
-In-Process-Gegenstück ersetzt ist.  Eine Antwort ist also das, was ein
+In-Process-Gegenstück ersetzt ist: dieselbe Request-Pipeline wie bei einem
+gebundenen Server, nur ohne Socket, sodass das Kit kein HTTP-Paket
+installiert braucht.  Eine Antwort ist also das, was ein
 Client eines gebundenen Servers erhält, Status und Header eingeschlossen:
 Ein unbekannter Pfad bekommt die 404 des Backends, ein Body über
 `max-content-length` bekommt 413.
