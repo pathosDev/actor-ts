@@ -2014,8 +2014,11 @@ export function readClusterOptionsFromConfig(config: Config): ClusterConfigDefau
  *
  * A value `getBoolean` does not accept throws, as everywhere: guessing either
  * reading of a malformed security switch is the worse failure.
+ *
+ * Exported for `Cluster.reloadTls`, which calls it again to re-read the files
+ * after an operator has rotated them (#1172).
  */
-function remoteTlsFromConfig(config: Config): TlsTransportOptionsType | null | undefined {
+export function remoteTlsFromConfig(config: Config): TlsTransportOptionsType | null | undefined {
   const keys = ConfigKeys.remote.tls;
   const enabled = config.hasPath(keys.enabled) && config.getBoolean(keys.enabled);
   const namesMaterial = config.hasPath(keys.certFile) || config.hasPath(keys.keyFile) || config.hasPath(keys.caFile);

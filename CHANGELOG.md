@@ -27,6 +27,16 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   `deadLetterRoutingKey`. Without the block nothing changes. Redis Streams
   (which needs pending-entry reclaim first, #462) and MQTT (no per-message
   settle) are not covered.
+- **Cluster TLS certificates rotate without a restart** (#1172).
+  `cluster.reloadTls()` reads the `actor-ts.remote.tls` files again (or takes
+  material in code) and swaps it into the transport. Every new handshake,
+  inbound or outbound, presents the new certificate and trusts the new `ca`;
+  connections already open keep their session. Node swaps the secure context
+  in place; Bun and Deno listen again on the same port, because neither can
+  swap a listening socket's certificate. A reload that changes policy rather
+  than material is refused with the old material still serving, and so is one
+  that is incomplete or unreadable, or one on a plaintext transport.
+
 - **Composable readiness checks** (#1541). `actor-ts/management` adds
   `actorAlive`, `askResponds`, `singletonResponds`, `allOf` and `anyOf` beside
   `shardRegionRegistered`. Each reports under a name of its own —

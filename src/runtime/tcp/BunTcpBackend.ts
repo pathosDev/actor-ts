@@ -57,14 +57,34 @@ export class BunTcpBackend implements TcpBackend {
     };
     // `listenerUsesTls` both decides and validates — a half-configured `tls`
     // throws here instead of falling through to a plaintext bind (#144).
-    if (listenerUsesTls(options.tls, 'Bun')) {
-      listenOptions.tls = listenerTlsOptions(options.tls, 'Bun');
+    const usesTls = listenerUsesTls(options.tls, 'Bun');
+    if (usesTls) {
+      listenOptions.tls = listenerTlsOptions(options.tls!, 'Bun');
     }
-    const server = bun.listen(listenOptions);
-    return {
+    let server = bun.listen(listenOptions);
+    const listener: TcpListener = {
       get port(): number { return server.port ?? options.port; },
       close: (): void => server.stop(),
     };
+    if (usesTls) {
+      listener.reloadTls = (next: TlsTransportOptionsType): void => {
+        // `server.reload({ tls })` is accepted and ignored — the next handshake
+        // still presents the old certificate — so the listener is replaced.
+        // `stop()` without `true` leaves the accepted sockets open (#1172).
+        const nextOptions = { ...listenOptions, port: listener.port, tls: listenerTlsOptions(next, 'Bun') };
+        const previousOptions = { ...listenOptions, port: listener.port };
+        server.stop();
+        try {
+          server = bun.listen(nextOptions);
+        } catch (error) {
+          // Put the old listener back rather than leave the node deaf.
+          server = bun.listen(previousOptions);
+          throw error;
+        }
+        listenOptions.tls = nextOptions.tls;
+      };
+    }
+    return listener;
   }
 
   /**

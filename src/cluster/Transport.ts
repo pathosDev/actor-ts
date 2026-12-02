@@ -6,7 +6,9 @@ import {
   MAX_PENDING_FRAMES,
 } from './Constants.js';
 import {
+  assertDialCredentialIsWhole,
   getTcpBackend,
+  requiresClientCertificate,
   type TcpBackend,
   type TcpListener,
   type TcpSocketLike,
@@ -84,6 +86,11 @@ export interface Transport {
   readonly maxFrameBytes?: number;
   start(): Promise<void>;
   shutdown(): Promise<void>;
+  /**
+   * Replace the TLS material this transport presents and dials with (#1172).
+   * Optional: only a transport that runs TLS has material to replace.
+   */
+  reloadTls?(tls: TlsTransportOptionsType): Promise<void>;
   setHandler(handler: WireHandler): void;
   /**
    * Best-effort fire-and-forget send. Opens a connection on first use.
@@ -287,8 +294,12 @@ export class TcpTransport implements Transport {
    * all.
    */
   readonly maxFrameBytes: number;
-  /** TLS material for both listener and dialer; `null` is plaintext. */
-  private readonly tls: TlsTransportOptionsType | null;
+  /**
+   * TLS material for both listener and dialer; `null` is plaintext.  Replaced
+   * whole by {@link reloadTls}, and read afresh by every dial, so a rotated
+   * certificate reaches the next outbound connection without further work.
+   */
+  private tls: TlsTransportOptionsType | null;
   /** Whether a peer with no certificate is refused rather than admitted (#1190). */
   private readonly requirePeerIdentity: boolean;
   /**
@@ -415,6 +426,53 @@ export class TcpTransport implements Transport {
         ? `cluster transport listening on ${bound}`
         : `cluster transport listening on ${bound}, advertising ${advertised}`,
     );
+  }
+
+  /**
+   * Serve and dial with new TLS material from now on, without a restart
+   * (#1172).  A new handshake — inbound or outbound — presents the new
+   * certificate and trusts the new `ca`; a connection already open keeps the
+   * session it negotiated until it next reconnects.  That is how a reverse
+   * proxy rotates, and it needs no re-handshake on a live link.
+   *
+   * It replaces material, not policy.  Refused, with the old material still in
+   * force: a transport that runs plaintext (TLS is chosen at start), a change
+   * to whether a peer must present a certificate or whether one is verified,
+   * a bundle that is not whole (a certificate without its key), and anything
+   * the transport's own validator refuses — `requirePeerIdentity` with no
+   * `ca`, for one.
+   */
+  async reloadTls(tls: TlsTransportOptionsType): Promise<void> {
+    const current = this.tls;
+    if (current === null) {
+      throw new Error(
+        'TcpTransport.reloadTls: this transport runs plaintext; TLS is chosen when it starts, '
+        + 'so turning it on needs a restart with tls configured',
+      );
+    }
+    if (requiresClientCertificate(tls) !== requiresClientCertificate(current)) {
+      throw new Error(
+        'TcpTransport.reloadTls: the new material changes whether a connecting peer must present a '
+        + 'certificate — a reload replaces material, not that policy; restart to change it',
+      );
+    }
+    if ((tls.rejectUnauthorized ?? true) !== (current.rejectUnauthorized ?? true)) {
+      throw new Error(
+        'TcpTransport.reloadTls: the new material changes rejectUnauthorized — a reload replaces '
+        + 'material, not that policy; restart to change it',
+      );
+    }
+    assertDialCredentialIsWhole(tls);
+    new TcpTransportOptionsValidator().validate({ tls, requirePeerIdentity: this.requirePeerIdentity });
+    const listener = this.listener;
+    if (listener !== null) {
+      if (listener.reloadTls === undefined) {
+        throw new Error('TcpTransport.reloadTls: this runtime\'s listener cannot replace its TLS material');
+      }
+      await listener.reloadTls(tls);
+    }
+    this.tls = tls;
+    this.log.info('cluster transport TLS material reloaded: new handshakes use it, open connections keep their session');
   }
 
   async shutdown(): Promise<void> {

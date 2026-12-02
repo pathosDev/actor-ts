@@ -29,35 +29,60 @@ export class DenoTcpBackend implements TcpBackend {
     // `listenerUsesTls` both decides and validates — a half-configured `tls`
     // throws here instead of falling through to a plaintext bind (#144).
     const tls = options.tls;
-    const listener: DenoListener = listenerUsesTls(tls, 'Deno')
+    const usesTls = listenerUsesTls(tls, 'Deno');
+    let listener: DenoListener = usesTls
       ? deno.listenTls({
           hostname: options.host,
           port: options.port,
-          cert: asString(tls.cert),
-          key: asString(tls.key),
+          cert: asString(tls!.cert),
+          key: asString(tls!.key),
         })
       : deno.listen({ hostname: options.host, port: options.port, transport: 'tcp' });
 
-    // Kick off an accept loop — don't await it from `listen()` since it
-    // runs for the lifetime of the server.
-    (async (): Promise<void> => {
-      try {
-        for await (const connection of listener) {
-          this.attach(connection, options.handlers);
+    // An accept loop per listener — not awaited from `listen()`, since it runs
+    // for the lifetime of that listener.
+    const accept = (current: DenoListener): Promise<void> =>
+      (async (): Promise<void> => {
+        try {
+          for await (const connection of current) {
+            this.attach(connection, options.handlers);
+          }
+        } catch (err) {
+          // Listener closed.  The sockets it accepted are not its to close:
+          // `options.handlers` hears about each one when it ends.
+          if (!isClosedListener(err)) throw err;
         }
-      } catch (err) {
-        // Listener closed — emit a synthetic close on any open sockets in
-        // the caller is not our concern; just swallow.  `options.handlers`
-        // already receives per-connection close events when each `connection`
-        // ends.
-        if (!isClosedListener(err)) throw err;
-      }
-    })();
+      })();
+    let accepting = accept(listener);
 
-    return {
+    const handle: TcpListener = {
       get port(): number { return listener.addr.port ?? options.port; },
       close(): void { try { listener.close(); } catch { /* ignore */ } },
     };
+    if (usesTls) {
+      handle.reloadTls = async (next: TlsTransportOptionsType): Promise<void> => {
+        // Deno has no way to swap a TLS listener's certificate, so the listener
+        // is replaced on the same port; closing it leaves the accepted
+        // connections open (#1172).  Coherence is asserted before anything
+        // closes, so a bad bundle leaves the old listener serving.
+        if (!listenerUsesTls(next, 'Deno')) throw new Error('DenoTcpBackend: a TLS listener cannot be reloaded to plaintext');
+        const port = handle.port;
+        listener.close();
+        // The port is free only once the pending accept has been cancelled:
+        // listening again in the same tick fails with "address in use" on
+        // Windows.  The loop ends exactly then.
+        await accepting;
+        try {
+          listener = deno.listenTls({ hostname: options.host, port, cert: asString(next.cert), key: asString(next.key) });
+        } catch (error) {
+          listener = deno.listenTls({ hostname: options.host, port, cert: asString(tls!.cert), key: asString(tls!.key) });
+          accepting = accept(listener);
+          throw error;
+        }
+        accepting = accept(listener);
+      };
+    }
+    return handle;
   }
 
   /**
