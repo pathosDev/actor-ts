@@ -16,7 +16,7 @@ import {
 } from '../journals/MongoClient.js';
 import { DEFAULT_DURABLE_STATE_TABLE } from '../Constants.js';
 import { MongoStore } from '../journals/MongoStore.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { assertStringPersistenceId, assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
 import {
@@ -64,7 +64,7 @@ export class MongoDurableStateStore extends MongoStore implements DurableStateSt
 
   private readonly collectionName: string;
 
-  private readonly serializer?: Serializer;
+  private readonly serializer?: SerializerSource;
 
   constructor(options: MongoDurableStateStoreOptions = {}) {
     const resolvedOptions = (options as MongoDurableStateStoreOptionsType);

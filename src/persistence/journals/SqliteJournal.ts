@@ -7,7 +7,7 @@ import {
   type JournalEntry,
   type PersistentEvent,
 } from '../JournalTypes.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { assertSafeIdentifier } from '../storage/SqlIdentifier.js';
 import { assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
@@ -117,7 +117,7 @@ export class SqliteJournal implements Journal {
   }
 
   /** The configured payload serializer — read by `SqliteQuery` so tag reads decode like the journal. */
-  get serializer(): Serializer | undefined { return this.options.serializer; }
+  get serializer(): SerializerSource | undefined { return this.options.serializer; }
 
   async append<E>(
     persistenceId: string,

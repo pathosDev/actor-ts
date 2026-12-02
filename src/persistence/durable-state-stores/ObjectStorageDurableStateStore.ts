@@ -34,7 +34,7 @@ import {
 import type { PersistenceOptionSupport } from '../PersistenceCapabilities.js';
 import type { PersistenceOptions } from '../PersistenceOptions.js';
 import type { StorageLocality } from '../StorageLocality.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { none, some, type Option } from '../../util/Option.js';
 import { ObjectStorageDurableStateStoreOptionsValidator } from './ObjectStorageDurableStateStoreOptions.js';
@@ -128,7 +128,7 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
    */
   private readonly revisionFloor = new Map<string, number>();
 
-  private readonly serializer?: Serializer;
+  private readonly serializer?: SerializerSource;
 
   constructor(options: ObjectStorageDurableStateStoreOptions) {
     const resolvedOptions = (options as ObjectStorageDurableStateStoreOptionsType);

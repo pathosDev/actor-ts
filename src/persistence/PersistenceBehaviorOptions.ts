@@ -110,6 +110,13 @@ export const DEFAULT_SNAPSHOT_BREAKER_ID = 'persistence-snapshot';
 export const DEFAULT_PERSISTENCE_AUTO_START = true;
 
 /**
+ * Built-in default for {@link PersistenceBehaviorOptionsType.serializerFromRegistry},
+ * published as `actor-ts.persistence.serializer-from-registry` (#450).  Off:
+ * turning it on changes what a journal writes.
+ */
+export const DEFAULT_SERIALIZER_FROM_REGISTRY = false;
+
+/**
  * Process-wide persistence *behaviour* — as opposed to
  * `PersistenceOptions.ts`, which is the per-call store directive
  * (compression / encryption / integrity) and a completely different thing.
@@ -227,6 +234,23 @@ export type PersistenceBehaviorOptionsType = {
    * which on is never the case.
    */
   readonly autoStart: boolean;
+  /**
+   * Hand the stores the `PersistenceExtension` builds from configuration the
+   * system's serialization registry as their payload serializer (#450) — so a
+   * value whose class is bound there is written with its bound serializer and
+   * read back by the id its row names, and every other value stays tagged JSON.
+   *
+   * Only where nothing explicit was given: a `serializer` passed to a
+   * `register*Plugins` helper, or to one store's options, wins.  A store built
+   * by hand never sees this switch; it reads through the registry only when
+   * the registry is passed as its `serializer`.  The in-memory stores, which
+   * take no serializer at all, are untouched either way.
+   *
+   * Off by default, because it changes what a journal writes: a class bound
+   * for the wire would start landing in rows that a reader with a different
+   * registry cannot decode.
+   */
+  readonly serializerFromRegistry: boolean;
 };
 
 /**
@@ -280,6 +304,11 @@ export class PersistenceBehaviorOptionsBuilder extends OptionsBuilder<Persistenc
   /** Open the selected stores as part of the startup (`true`), or on their first operation. */
   withAutoStart(autoStart: boolean): this {
     return this.set('autoStart', autoStart);
+  }
+
+  /** Hand stores built from configuration the system's serialization registry. */
+  withSerializerFromRegistry(serializerFromRegistry: boolean): this {
+    return this.set('serializerFromRegistry', serializerFromRegistry);
   }
 }
 
@@ -355,6 +384,9 @@ export function readPersistenceBehaviorOptionsFromConfig(
   }
   if (config.hasPath(keys.autoStart)) {
     out.autoStart = config.getBoolean(keys.autoStart);
+  }
+  if (config.hasPath(keys.serializerFromRegistry)) {
+    out.serializerFromRegistry = config.getBoolean(keys.serializerFromRegistry);
   }
   return out;
 }

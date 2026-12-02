@@ -24,6 +24,20 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   applies when it is, and `unresolvedConfiguredBindings()` names the ones
   still waiting. Options: `SerializationBindingsOptions` (type, builder,
   validator), the extension's new second constructor argument.
+- **Persistence stores can serialize through the registry** (#450). A store's
+  `serializer` option (`withSerializer(...)`, and the shared `serializer` of
+  every `register*Plugins` helper) now also takes a serializer registry — the
+  system's `SerializationExtension`. A value whose class is bound there is then
+  written with its bound serializer in the `__serialized__` framing, and read
+  back through whatever the registry holds under the id its row names. Every
+  other value stays tagged JSON. The new
+  `actor-ts.persistence.serializer-from-registry` switch (off by default;
+  `PersistenceBehaviorOptions.withSerializerFromRegistry`) hands the registry
+  to the stores the `PersistenceExtension` builds from configuration, as their
+  lowest layer: a serializer given in code still wins. A store built by hand
+  reads through the registry only when the registry is passed to it.
+  `SerializerRegistry` / `SerializerSource` / `isSerializerRegistry` are
+  exported from `actor-ts/serialization`.
 - **Nodes compare their serialization bindings** (#450). Every node
   publishes two configuration facts: `actor-ts.serialization.bindings-digest`,
   a SHA-256 over its registered serializers and the classes bound to them

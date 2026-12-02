@@ -27,7 +27,7 @@ import type { PersistenceOptionSupport } from '../PersistenceCapabilities.js';
 import type { PersistenceOptions } from '../PersistenceOptions.js';
 import type { SnapshotStore } from '../SnapshotStore.js';
 import type { StorageLocality } from '../StorageLocality.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { none, some, type Option } from '../../util/Option.js';
 import { ObjectStorageSnapshotStoreOptionsValidator } from './ObjectStorageSnapshotStoreOptions.js';
@@ -79,7 +79,7 @@ export class ObjectStorageSnapshotStore implements SnapshotStore {
   private readonly requireContextBinding: boolean;
   private readonly maxDecompressedBytes: number;
 
-  private readonly serializer?: Serializer;
+  private readonly serializer?: SerializerSource;
 
   /** Locality is the backend's property — a store wrapper adds none of its own (#1356). */
   get storageLocality(): StorageLocality | undefined { return this.backend.storageLocality; }

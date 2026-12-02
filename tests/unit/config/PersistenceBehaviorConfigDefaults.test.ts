@@ -8,6 +8,7 @@ import {
   DEFAULT_MAX_CONCURRENT_RECOVERIES,
   DEFAULT_PERSISTENCE_AUTO_START,
   DEFAULT_RECOVERY_TIMEOUT_MS,
+  DEFAULT_SERIALIZER_FROM_REGISTRY,
   DEFAULT_SNAPSHOT_BREAKER_ID,
   DEFAULT_SNAPSHOT_IS_OPTIONAL,
   PersistenceBehaviorOptions,
@@ -54,6 +55,7 @@ describe('readPersistenceBehaviorOptionsFromConfig', () => {
         journal-breaker           = "jrnl"
         snapshot-breaker          = "snap"
         auto-start                = off
+        serializer-from-registry  = on
       }
     `);
 
@@ -66,6 +68,7 @@ describe('readPersistenceBehaviorOptionsFromConfig', () => {
       journalBreaker: 'jrnl',
       snapshotBreaker: 'snap',
       autoStart: false,
+      serializerFromRegistry: true,
     });
   });
 
@@ -134,6 +137,7 @@ describe('readPersistenceBehaviorOptionsFromConfig', () => {
       journalBreaker: DEFAULT_JOURNAL_BREAKER_ID,
       snapshotBreaker: DEFAULT_SNAPSHOT_BREAKER_ID,
       autoStart: DEFAULT_PERSISTENCE_AUTO_START,
+      serializerFromRegistry: DEFAULT_SERIALIZER_FROM_REGISTRY,
     });
   });
 });
@@ -175,7 +179,8 @@ describe('PersistenceBehaviorOptionsBuilder', () => {
       .withAllowNonAtomicBatchAppend(true)
       .withJournalBreaker('shared-database')
       .withSnapshotBreaker('')
-      .withAutoStart(false);
+      .withAutoStart(false)
+      .withSerializerFromRegistry(true);
 
     expect({ ...options }).toEqual({
       maxConcurrentRecoveries: 4,
@@ -186,6 +191,7 @@ describe('PersistenceBehaviorOptionsBuilder', () => {
       journalBreaker: 'shared-database',
       snapshotBreaker: '',
       autoStart: false,
+      serializerFromRegistry: true,
     });
     // Unset fields stay unset, so a builder never competes with HOCON.
     expect(ownKeyPaths(PersistenceBehaviorOptions.create().withRecoveryTimeoutMs(1)))

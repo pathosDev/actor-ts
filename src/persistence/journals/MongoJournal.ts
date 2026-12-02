@@ -4,7 +4,7 @@ import {
   type JournalEntry,
   type PersistentEvent,
 } from '../JournalTypes.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import {
   assertStringPersistenceId,
@@ -95,7 +95,7 @@ export class MongoJournal extends MongoStore implements Journal {
   private readonly eventsName: string;
   private readonly metaName: string;
 
-  private readonly _serializer?: Serializer;
+  private readonly _serializer?: SerializerSource;
 
   constructor(options: MongoJournalOptions = {}) {
     const resolvedOptions = (options as MongoJournalOptionsType);
@@ -112,7 +112,7 @@ export class MongoJournal extends MongoStore implements Journal {
   }
 
   /** The configured payload serializer — read by `MongoQuery` so tag reads decode like the journal. */
-  get serializer(): Serializer | undefined { return this._serializer; }
+  get serializer(): SerializerSource | undefined { return this._serializer; }
 
   protected async createIndexes(database: MongoDatabaseLike): Promise<void> {
     // Unique, and load-bearing: this index IS the concurrency backstop.
@@ -297,7 +297,7 @@ export function toPersistentEvent<E>(document: {
   payload: string;
   tags?: ReadonlyArray<string>;
   timestamp: number | unknown;
-}, serializer?: Serializer): PersistentEvent<E> {
+}, serializer?: SerializerSource): PersistentEvent<E> {
   return {
     persistenceId: document.persistenceId,
     sequenceNr: Number(document.sequenceNr),

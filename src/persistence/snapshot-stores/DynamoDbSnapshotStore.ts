@@ -14,7 +14,7 @@ import {
   type DynamoDbOperations,
 } from '../journals/DynamoDbClient.js';
 import { DynamoDbStore, type DynamoDbTableSchema } from '../journals/DynamoDbStore.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import {
   DEFAULT_DYNAMODB_SNAPSHOTS_TABLE,
@@ -62,7 +62,7 @@ export class DynamoDbSnapshotStore extends DynamoDbStore implements SnapshotStor
   private readonly tableName: string;
   private readonly keepN: number;
 
-  private readonly serializer?: Serializer;
+  private readonly serializer?: SerializerSource;
 
   constructor(options: DynamoDbSnapshotStoreOptions = {}) {
     const resolvedOptions = (options as DynamoDbSnapshotStoreOptionsType);
@@ -242,7 +242,7 @@ export class DynamoDbSnapshotStore extends DynamoDbStore implements SnapshotStor
   }
 }
 
-function toSnapshot<S>(item: DynamoDbItem, serializer?: Serializer): Snapshot<S> {
+function toSnapshot<S>(item: DynamoDbItem, serializer?: SerializerSource): Snapshot<S> {
   return {
     persistenceId: readString(item, 'pid'),
     sequenceNr: readNumber(item, 'seq'),

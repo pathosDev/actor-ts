@@ -11,7 +11,7 @@ import {
 } from '../journals/MongoClient.js';
 import { DEFAULT_SNAPSHOTS_TABLE, DEFAULT_SNAPSHOT_KEEP_N } from '../Constants.js';
 import { MongoStore } from '../journals/MongoStore.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { assertStringPersistenceId, assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
 import {
@@ -51,7 +51,7 @@ export class MongoSnapshotStore extends MongoStore implements SnapshotStore {
   private readonly collectionName: string;
   private readonly keepN: number;
 
-  private readonly serializer?: Serializer;
+  private readonly serializer?: SerializerSource;
 
   constructor(options: MongoSnapshotStoreOptions = {}) {
     const resolvedOptions = (options as MongoSnapshotStoreOptionsType);
@@ -155,7 +155,7 @@ export class MongoSnapshotStore extends MongoStore implements SnapshotStore {
   }
 }
 
-function toSnapshot<S>(document: SnapshotDocument, serializer?: Serializer): Snapshot<S> {
+function toSnapshot<S>(document: SnapshotDocument, serializer?: SerializerSource): Snapshot<S> {
   return {
     persistenceId: document.persistenceId,
     sequenceNr: Number(document.sequenceNr),

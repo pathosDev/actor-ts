@@ -1,5 +1,5 @@
-export type { Serializer, SerializedValue } from './Serializer.js';
-export { SerializationError } from './Serializer.js';
+export type { Serializer, SerializedValue, SerializerRegistry, SerializerSource } from './Serializer.js';
+export { isSerializerRegistry, SerializationError } from './Serializer.js';
 export { RESERVED_SERIALIZER_IDS_BELOW } from './Constants.js';
 export { JsonSerializer } from './JsonSerializer.js';
 export { encodeJsonTree, decodeJsonTree, RefusedTagError } from './JsonTree.js';

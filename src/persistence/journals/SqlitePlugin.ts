@@ -113,20 +113,20 @@ export function registerSqlitePlugins(
   const sharedDefaults = { path };
 
   const mergeJournalOptions = (): SqliteJournalOptionsType => mergeOptions<SqliteJournalOptionsType>(
-    {},
+    ext.storeSerializerDefaults(),
     readSqliteJournalOptionsFromConfig(ext.config, SQLITE_JOURNAL_PLUGIN_ID),
     // The journal drives `SqliteDb` directly and has no `database` field, so
     // only the serializer is shared into it (#491 would change that).
     mergeLeafOptions<Partial<SqliteJournalOptionsType>>(resolvedOptions.journal, { serializer }, sharedDefaults),
   );
   const mergeSnapshotStoreOptions = (): SqliteSnapshotStoreOptionsType => mergeOptions<SqliteSnapshotStoreOptionsType>(
-    {},
+    ext.storeSerializerDefaults(),
     readSqliteSnapshotStoreOptionsFromConfig(ext.config, SQLITE_SNAPSHOT_PLUGIN_ID),
     mergeLeafOptions<Partial<SqliteSnapshotStoreOptionsType>>(resolvedOptions.snapshotStore, { serializer }, sharedDefaults),
   );
   const mergeDurableStateStoreOptions = (): SqliteDurableStateStoreOptionsType =>
     mergeOptions<SqliteDurableStateStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readSqliteDurableStateStoreOptionsFromConfig(ext.config, SQLITE_DURABLE_STATE_PLUGIN_ID),
       mergeLeafOptions<Partial<SqliteDurableStateStoreOptionsType>>(
         resolvedOptions.durableStateStore, { database, serializer }, sharedDefaults,

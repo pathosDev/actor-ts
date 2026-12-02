@@ -39,6 +39,31 @@ export interface Serializer<T = unknown> {
 
 
 /**
+ * A registry a writer asks for the serializer of each value, and a reader for
+ * the serializer behind an id — the two questions `SerializationExtension`
+ * answers, as a contract so that a consumer needs only these (#450).
+ */
+export interface SerializerRegistry {
+  /** The serializer a class binding names for `value`, or `undefined` when none covers it. */
+  boundSerializerFor(value: unknown): Serializer | undefined;
+  /** The serializer registered under `id`, or `undefined`. */
+  findById(id: number): Serializer | undefined;
+}
+
+/**
+ * Where a persistence store gets its payload serializer from: one
+ * {@link Serializer} for every value, or a {@link SerializerRegistry} that
+ * picks one per value by class binding and per stored row by id (#450).
+ */
+export type SerializerSource = Serializer | SerializerRegistry;
+
+/** Whether `source` is a registry rather than a single serializer. */
+export function isSerializerRegistry(source: SerializerSource): source is SerializerRegistry {
+  return typeof (source as Partial<Serializer>).toBinary !== 'function'
+    && typeof (source as Partial<SerializerRegistry>).boundSerializerFor === 'function';
+}
+
+/**
  * Marker payload emitted whenever a serializer round-trips a value through
  * the wire — exposed for debugging tools and wire-level tests.
  */

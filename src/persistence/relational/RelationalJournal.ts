@@ -8,7 +8,7 @@ import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { assertSafeIdentifier } from '../storage/SqlIdentifier.js';
 import { assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
 import { assertValidEntryTags } from '../storage/TagValidator.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { DEFAULT_EVENTS_TABLE } from '../Constants.js';
 import { expandPlaceholders, type JournalTableNames, type SqlDialect } from './SqlDialect.js';
 import { RelationalStore, type RelationalStoreConfig } from './RelationalStore.js';
@@ -43,7 +43,7 @@ export type RelationalQueryAccess = {
   readonly pool: SqlPool;
   readonly tables: JournalTableNames;
   readonly dialect: SqlDialect;
-  readonly serializer?: Serializer;
+  readonly serializer?: SerializerSource;
 };
 
 /**

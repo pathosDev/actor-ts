@@ -921,6 +921,11 @@ export const ConfigKeys = {
      * deployment that wants that failure at boot wants it for every store.
      */
     autoStart: 'actor-ts.persistence.auto-start',
+    /**
+     * Hand the stores built from configuration the system's serialization
+     * registry as their payload serializer, unless one was given (#450).
+     */
+    serializerFromRegistry: 'actor-ts.persistence.serializer-from-registry',
     journal: {
       plugin: 'actor-ts.persistence.journal.plugin',
       inMemory: 'actor-ts.persistence.journal.in-memory',

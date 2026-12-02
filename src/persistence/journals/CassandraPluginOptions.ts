@@ -2,7 +2,7 @@ import { ConfigError, type Config } from '../../config/Config.js';
 import { ConfigKeys } from '../../config/ConfigKeys.js';
 import { isPlainObject, type ConfigObject } from '../../config/HoconParser.js';
 import { OptionsBuilder } from '../../util/OptionsBuilder.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { DEFAULT_CASSANDRA_REPLICATION_CLASS } from '../Constants.js';
 import {
   readStoreBoolean,
@@ -29,7 +29,7 @@ export type RegisterCassandraPluginsOptionsType = {
    */
   readonly client?: CassandraClientLike;
   /** Shared payload serializer injected into both stores (a leaf's own `serializer` wins). */
-  readonly serializer?: Serializer;
+  readonly serializer?: SerializerSource;
   /** Journal-specific overrides. */
   readonly journal: CassandraJournalOptions;
   /** Snapshot-store-specific overrides.  Usually shares keyspace with the journal. */
@@ -63,7 +63,7 @@ export class RegisterCassandraPluginsOptionsBuilder extends OptionsBuilder<Regis
   }
 
   /** Shared payload serializer injected into both stores (a leaf's own `serializer` wins). */
-  withSerializer(serializer: Serializer): this {
+  withSerializer(serializer: SerializerSource): this {
     return this.set('serializer', serializer);
   }
 

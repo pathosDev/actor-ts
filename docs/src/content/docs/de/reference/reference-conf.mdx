@@ -2295,6 +2295,18 @@ actor-ts {
     #   of a WorkerMesh always run with it off, whatever this file says.
     auto-start = on
 
+    # Hand the stores built from this block -- the ones a register*Plugins
+    # helper registers and a plugin selector below picks -- the system's
+    # serialization registry as their payload serializer (#450).  A value
+    # whose class is bound in SerializationExtension is then written with its
+    # bound serializer and read back by the id its row names; every other
+    # value stays tagged JSON.  A serializer given in code (the helper's
+    # serializer, or one store's withSerializer) still wins.  A store built by
+    # hand never sees this switch: it reads through the registry only when the
+    # registry is passed as its serializer.  off, because on changes what a
+    # journal writes.
+    serializer-from-registry = off
+
     journal {
       plugin = "actor-ts.persistence.journal.in-memory"
 

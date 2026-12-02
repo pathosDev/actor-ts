@@ -1,4 +1,4 @@
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { OptionsBuilder } from '../../util/OptionsBuilder.js';
 
 /**
@@ -19,8 +19,17 @@ export type StoreSerializerOptionsBase = {
    * of the default tagged JSON; rows of both formats can coexist in one
    * stream, but reading a framed row back requires a serializer with the
    * same `id` to be configured.
+   *
+   * Or a serializer registry — the system's `SerializationExtension` (#450):
+   * then a value whose class is bound there is framed with its bound
+   * serializer, every other value stays tagged JSON, and a framed row is
+   * read back through whatever the registry holds under its id.  A store
+   * the `PersistenceExtension` builds from configuration is handed the
+   * system's registry when `actor-ts.persistence.serializer-from-registry`
+   * is on and nothing explicit was given; a store built by hand gets it
+   * only by passing it here.
    */
-  readonly serializer?: Serializer;
+  readonly serializer?: SerializerSource;
 };
 
 /**
@@ -33,7 +42,7 @@ export abstract class StoreSerializerOptionsBuilder<
   T extends StoreSerializerOptionsBase,
 > extends OptionsBuilder<T> {
   /** Custom payload serializer — stores rows in the `__serialized__` framing. */
-  withSerializer(serializer: Serializer): this {
+  withSerializer(serializer: SerializerSource): this {
     return this.set('serializer' as keyof T, serializer as T[keyof T]);
   }
 }

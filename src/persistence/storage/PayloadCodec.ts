@@ -1,4 +1,4 @@
-import { SerializationError, type Serializer } from '../../serialization/Serializer.js';
+import { isSerializerRegistry, SerializationError, type SerializerSource } from '../../serialization/Serializer.js';
 import {
   decodeJsonTree,
   encodeJsonTree,
@@ -17,7 +17,8 @@ import {
  * `bigint`/`Uint8Array` round-trip on every backend while rows written by
  * older versions (bare `JSON.stringify`) keep decoding unchanged (#888).
  *
- * Custom-serializer path: when a store is configured with a `Serializer`,
+ * Custom-serializer path: when a store is configured with a `Serializer` — or
+ * with a serializer registry and the value's class is bound in it (#450) —
  * payloads are framed self-describingly as
  * `{"__serialized__":{"id":…,"manifest":…,"data":"<base64>"}}` — no schema
  * change, and default-format rows and serializer rows can coexist in one
@@ -35,7 +36,11 @@ type SerializedFrame = {
   readonly data: string;
 };
 
-export function encodePayload(value: unknown, serializer?: Serializer): string {
+export function encodePayload(value: unknown, source?: SerializerSource): string {
+  // A registry picks the serializer per value, by class binding (#450): a
+  // bound value is framed with its serializer's id, anything else stays on
+  // the tagged tree — the same split the cluster wire makes.
+  const serializer = source !== undefined && isSerializerRegistry(source) ? source.boundSerializerFor(value) : source;
   if (serializer) {
     const bytes = serializer.toBinary(value);
     const frame: SerializedFrame = {
@@ -48,7 +53,7 @@ export function encodePayload(value: unknown, serializer?: Serializer): string {
   return JSON.stringify(encodeJsonTree(value, { undefinedValues: 'omit' }));
 }
 
-export function decodePayload(text: string, serializer?: Serializer): unknown {
+export function decodePayload(text: string, source?: SerializerSource): unknown {
   // A corrupt row is reported as a `SerializationError` naming the parse
   // failure, like every other row this function refuses (#1449).  Only the
   // parse is wrapped: a malformed tag and a refusing serializer below already
@@ -64,6 +69,20 @@ export function decodePayload(text: string, serializer?: Serializer): unknown {
   }
   const frame = serializedFrame(parsed);
   if (frame !== undefined) {
+    if (source !== undefined && isSerializerRegistry(source)) {
+      // A registry answers for every id it holds, so a stream whose rows were
+      // written by different bound serializers reads back row by row.
+      const registered = source.findById(frame.id);
+      if (registered === undefined) {
+        throw new SerializationError(
+          `stored payload was written with serializer id ${frame.id}`
+          + `${frame.manifest ? ` (manifest '${frame.manifest}')` : ''},`
+          + ' which is not registered in the serialization registry this store reads through',
+        );
+      }
+      return registered.fromBinary(fromBase64(frame.data), frame.manifest);
+    }
+    const serializer = source;
     if (!serializer) {
       throw new SerializationError(
         `stored payload was written with serializer id ${frame.id}`

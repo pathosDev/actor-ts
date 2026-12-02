@@ -98,7 +98,7 @@ export function registerDynamoDbPlugins(
   ext.registerJournal(
     DYNAMODB_JOURNAL_PLUGIN_ID,
     (system: ActorSystem) => new DynamoDbJournal(mergeOptions<DynamoDbJournalOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readDynamoDbJournalOptionsFromConfig(system.config, DYNAMODB_JOURNAL_PLUGIN_ID),
       journal,
     )),
@@ -106,7 +106,7 @@ export function registerDynamoDbPlugins(
   ext.registerSnapshotStore(
     DYNAMODB_SNAPSHOT_PLUGIN_ID,
     (system: ActorSystem) => new DynamoDbSnapshotStore(mergeOptions<DynamoDbSnapshotStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readDynamoDbSnapshotStoreOptionsFromConfig(system.config, DYNAMODB_SNAPSHOT_PLUGIN_ID),
       snapshotStore,
     )),
@@ -114,7 +114,7 @@ export function registerDynamoDbPlugins(
   // One instance, whichever way it is reached — see `registerPostgresPlugins`.
   const durableStateStoreLazy = Lazy.of(() => new DynamoDbDurableStateStore(
     mergeOptions<DynamoDbDurableStateStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readDynamoDbDurableStateStoreOptionsFromConfig(ext.config, DYNAMODB_DURABLE_STATE_PLUGIN_ID),
       durableState,
     ),
