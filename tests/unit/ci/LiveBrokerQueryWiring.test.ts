@@ -80,8 +80,7 @@ function backendQueryClassesByJournal(): Map<string, string> {
   for (const file of typeScriptFilesUnder(QUERY_DIRECTORY)) {
     const text = readFileSync(file, 'utf8');
     const declaration = /export class (\w+Query)\b/.exec(text);
-    const construction = /constructor\(\s*(?:(?:private|protected|public|readonly)\s+)*\w+:\s*(\w+Journal)\s*\)/
-      .exec(text);
+    const construction = /constructor\(\s*(?:(?:private|protected|public|readonly)\s+)*\w+:\s*(\w+Journal)\s*\)/.exec(text);
     if (declaration === null || construction === null) continue;
     byJournal.set(construction[1]!, declaration[1]!);
   }
@@ -138,17 +137,19 @@ function queryWiringViolations(
       violations.push({ runner: runner.path, journalClass, reason });
     };
     if (!/^\s*makeQuery[:(]/m.test(runner.text)) {
-      flag(`sets no makeQuery, so every query-side contract scenario logs "SKIP … backend has no `
-        + `query implementation" and is then reported as a pass — wire ${queryClass}`);
+      flag(
+        `sets no makeQuery, so every query-side contract scenario logs "SKIP … backend has no `
+          + `query implementation" and is then reported as a pass — wire ${queryClass}`,
+      );
       continue;
     }
     if (!runner.text.includes(`new ${queryClass}(`)) {
-      flag(`sets makeQuery but never constructs ${queryClass}, so the live suite exercises some `
-        + `other backend's read side`);
+      flag(`sets makeQuery but never constructs ${queryClass}, so the live suite exercises some ` + `other backend's read side`);
       continue;
     }
-    if (!new RegExp(`import\\s*\\{[^}]*\\b${queryClass}\\b[^}]*\\}\\s*from\\s*'[^']*query/${queryClass}\\.js'`)
-      .test(runner.text)) {
+    if (
+      !new RegExp(`import\\s*\\{[^}]*\\b${queryClass}\\b[^}]*\\}\\s*from\\s*'[^']*query/${queryClass}\\.js'`).test(runner.text)
+    ) {
       flag(`does not import ${queryClass} from src/persistence/query/${queryClass}.js`);
     }
   }
@@ -157,8 +158,8 @@ function queryWiringViolations(
 
 const queryClassesByJournal = backendQueryClassesByJournal();
 const runners = persistenceRunners();
-const obligatedRunners = runners.filter(
-  (runner) => runner.journalClasses.some((journalClass) => queryClassesByJournal.has(journalClass)),
+const obligatedRunners = runners.filter((runner) =>
+  runner.journalClasses.some((journalClass) => queryClassesByJournal.has(journalClass)),
 );
 
 describe('live-broker query wiring', () => {
@@ -204,8 +205,8 @@ describe('live-broker query wiring', () => {
     expect(
       violations.map((violation) => `${violation.runner} (${violation.journalClass}): ${violation.reason}`),
       'A live-broker runner is skipping the query-side persistence contract. The scenarios it '
-      + 'skips are the only ones that check a tag index against a real server — and a skip is '
-      + 'logged as a PASS, so the job stays green while proving nothing (#391).',
+        + 'skips are the only ones that check a tag index against a real server — and a skip is '
+        + 'logged as a PASS, so the job stays green while proving nothing (#391).',
     ).toEqual([]);
   });
 
@@ -218,7 +219,10 @@ describe('live-broker query wiring', () => {
     expect(postgres).toBeDefined();
     const unwired: PersistenceRunner = {
       ...postgres!,
-      text: postgres!.text.split(/\r?\n/).filter((line) => !/^\s*makeQuery[:(]/.test(line)).join('\n'),
+      text: postgres!.text
+        .split(/\r?\n/)
+        .filter((line) => !/^\s*makeQuery[:(]/.test(line))
+        .join('\n'),
     };
     expect(unwired.text).not.toBe(postgres!.text);
     const violations = queryWiringViolations(unwired, queryClassesByJournal);
@@ -239,8 +243,6 @@ describe('live-broker query wiring', () => {
       text: mariaDb!.text.split('MariaDbQuery').join('PostgresQuery'),
     };
     const violations = queryWiringViolations(crossWired, queryClassesByJournal);
-    expect(violations.map((violation) => violation.reason)).toEqual([
-      expect.stringContaining('never constructs MariaDbQuery'),
-    ]);
+    expect(violations.map((violation) => violation.reason)).toEqual([expect.stringContaining('never constructs MariaDbQuery')]);
   });
 });

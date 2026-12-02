@@ -134,7 +134,7 @@ describe('Sharding remember-entities — rebalance handoff (#632)', () => {
       .withTypeName('entity')
       .withEntityActor(Entity)
       .withExtractEntityId((m) => m.id)
-      .withNumShards(1)                       // one shard, so one handoff moves everything
+      .withNumShards(1) // one shard, so one handoff moves everything
       .withRememberEntities(true)
       .withRememberEntitiesStore(rememberStore)
       .withAllocationStrategy(strategy)
@@ -157,16 +157,14 @@ describe('Sharding remember-entities — rebalance handoff (#632)', () => {
     await awaitCondition(
       async () => {
         const started = new Set(
-          (await rememberStore.load('entity'))
-            .filter(event => event.kind === 'started')
-            .map(event => event.entityId),
+          (await rememberStore.load('entity')).filter((event) => event.kind === 'started').map((event) => event.entityId),
         );
-        return ids.every(id => started.has(id));
+        return ids.every((id) => started.has(id));
       },
       { timeoutMs: 10_000, intervalMs: 25, label: 'all five entities are in the remembered registry' },
     );
 
-    const firstHosts = new Map(ids.map(id => [id, startedOn.get(id)!.length]));
+    const firstHosts = new Map(ids.map((id) => [id, startedOn.get(id)!.length]));
     expect([...firstHosts.values()]).toEqual([1, 1, 1, 1, 1]);
 
     // ---- force the handoff ----
@@ -175,12 +173,12 @@ describe('Sharding remember-entities — rebalance handoff (#632)', () => {
     // Every entity must come back on the new owner *without* a user message:
     // that is what the remembered registry is for.  Pre-fix the registry was
     // emptied by the handoff, so this count stayed at 5 forever.
-    const respawned = (): number =>
-      ids.filter(id => (startedOn.get(id)?.length ?? 0) >= 2).length;
-    await awaitCondition(
-      () => respawned() === ids.length,
-      { timeoutMs: 8_000, intervalMs: 25, label: 'all five entities respawned on the new owner' },
-    );
+    const respawned = (): number => ids.filter((id) => (startedOn.get(id)?.length ?? 0) >= 2).length;
+    await awaitCondition(() => respawned() === ids.length, {
+      timeoutMs: 8_000,
+      intervalMs: 25,
+      label: 'all five entities respawned on the new owner',
+    });
     expect(respawned()).toBe(ids.length);
 
     // …and on the *other* node, not re-created where they already were.

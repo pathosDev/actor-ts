@@ -51,7 +51,9 @@ class UnpausableSocket {
   }
 
   send(): void {}
-  close(): void { this.fire('close'); }
+  close(): void {
+    this.fire('close');
+  }
 
   fire(event: string, payload?: unknown): void {
     for (const listener of [...(this.listeners.get(event) ?? [])]) listener(payload);
@@ -64,7 +66,9 @@ class UnpausableSocket {
     for (let i = 0; i < count; i++) this.fire('message', { data: `frame-${this.delivered++}` });
   }
 
-  get isOpen(): boolean { return (this.listeners.get('message') ?? []).length > 0; }
+  get isOpen(): boolean {
+    return (this.listeners.get('message') ?? []).length > 0;
+  }
 }
 
 /** Bun 1.4.1+'s socket: the same, plus `pause()` / `resume()` / `isPaused`, recorded. */
@@ -72,8 +76,14 @@ class PausableSocket extends UnpausableSocket {
   /** Every transition, in order — `'pause'` or `'resume'`. */
   readonly transitions: Array<'pause' | 'resume'> = [];
   isPaused = false;
-  pause(): void { this.isPaused = true; this.transitions.push('pause'); }
-  resume(): void { this.isPaused = false; this.transitions.push('resume'); }
+  pause(): void {
+    this.isPaused = true;
+    this.transitions.push('pause');
+  }
+  resume(): void {
+    this.isPaused = false;
+    this.transitions.push('resume');
+  }
 }
 
 /**
@@ -102,7 +112,9 @@ class GatedClient extends WebsocketClientActor<WebsocketFrame, WebsocketFrame> {
   onMessage(frame: WebsocketFrame): Promise<void> {
     this.handled.push(String(frame.data));
     if (this.gateOpen) return Promise.resolve();
-    return new Promise<void>((resolve) => { this.release = resolve; });
+    return new Promise<void>((resolve) => {
+      this.release = resolve;
+    });
   }
 
   /** Stop gating: release whatever is held and let every later frame through. */
@@ -122,15 +134,21 @@ class GatedClient extends WebsocketClientActor<WebsocketFrame, WebsocketFrame> {
 }
 
 class FlowControlledClient extends GatedClient {
-  constructor() { super(HIGH_WATER_MARK, LOW_WATER_MARK); }
+  constructor() {
+    super(HIGH_WATER_MARK, LOW_WATER_MARK);
+  }
 }
 
 class DefaultLowWaterMarkClient extends GatedClient {
-  constructor() { super(HIGH_WATER_MARK, undefined); }
+  constructor() {
+    super(HIGH_WATER_MARK, undefined);
+  }
 }
 
 class UnboundedClient extends GatedClient {
-  constructor() { super(undefined, undefined); }
+  constructor() {
+    super(undefined, undefined);
+  }
 }
 
 type ClientClass = new () => GatedClient;
@@ -170,7 +188,8 @@ describe('WebsocketClientActor — inbound flow control (#1523)', () => {
     const registry = withMetrics ? system.extension(MetricsExtensionId).enable() : null;
     system.spawn(clientClass, 'client');
     await awaitCondition(() => socket.isOpen && GatedClient.current !== null, {
-      timeoutMs: 4_000, label: 'the client actor opened its socket',
+      timeoutMs: 4_000,
+      label: 'the client actor opened its socket',
     });
     return { client: GatedClient.current!, log, registry };
   }
@@ -179,7 +198,9 @@ describe('WebsocketClientActor — inbound flow control (#1523)', () => {
   async function drain(client: GatedClient, count: number): Promise<void> {
     for (let i = 0; i < count; i++) {
       await awaitCondition(() => client.releaseOne(), {
-        timeoutMs: 4_000, intervalMs: 5, label: `frame ${i + 1} of ${count} reached onMessage`,
+        timeoutMs: 4_000,
+        intervalMs: 5,
+        label: `frame ${i + 1} of ${count} reached onMessage`,
       });
     }
   }
@@ -210,7 +231,8 @@ describe('WebsocketClientActor — inbound flow control (#1523)', () => {
     expect(socket.transitions).toEqual(['pause']);
     await drain(client, 1);
     await awaitCondition(() => socket.transitions.length === 2, {
-      timeoutMs: 4_000, label: 'the socket resumed at the low-water mark',
+      timeoutMs: 4_000,
+      label: 'the socket resumed at the low-water mark',
     });
     expect(socket.transitions).toEqual(['pause', 'resume']);
     expect(socket.isPaused).toBe(false);
@@ -219,7 +241,8 @@ describe('WebsocketClientActor — inbound flow control (#1523)', () => {
     await drain(client, 2);
     client.open();
     await awaitCondition(() => client.handled.length === 11, {
-      timeoutMs: 4_000, label: 'every accepted frame reached onMessage',
+      timeoutMs: 4_000,
+      label: 'every accepted frame reached onMessage',
     });
     expect(client.handled).toEqual(Array.from({ length: 11 }, (_, i) => `frame-${i}`));
   });
@@ -236,7 +259,8 @@ describe('WebsocketClientActor — inbound flow control (#1523)', () => {
     expect(socket.transitions).toEqual(['pause']);
     await drain(client, 1);
     await awaitCondition(() => socket.transitions.length === 2, {
-      timeoutMs: 4_000, label: 'the socket resumed at a quarter of the high-water mark',
+      timeoutMs: 4_000,
+      label: 'the socket resumed at a quarter of the high-water mark',
     });
     expect(socket.transitions).toEqual(['pause', 'resume']);
   });
@@ -251,7 +275,8 @@ describe('WebsocketClientActor — inbound flow control (#1523)', () => {
     socket.deliver(HIGH_WATER_MARK * 3);
     await drain(client, HIGH_WATER_MARK * 3);
     await awaitCondition(() => client.handled.length === HIGH_WATER_MARK * 3, {
-      timeoutMs: 4_000, label: 'every frame was delivered on the unpausable socket',
+      timeoutMs: 4_000,
+      label: 'every frame was delivered on the unpausable socket',
     });
 
     const warnings = log.records
@@ -276,7 +301,8 @@ describe('WebsocketClientActor — inbound flow control (#1523)', () => {
     client.open();
     socket.deliver(200);
     await awaitCondition(() => client.handled.length === 200, {
-      timeoutMs: 4_000, label: 'all 200 frames were handed on without a pause',
+      timeoutMs: 4_000,
+      label: 'all 200 frames were handed on without a pause',
     });
     expect(socket.transitions).toEqual([]);
     expect(socket.isPaused).toBe(false);
@@ -290,7 +316,8 @@ describe('WebsocketClientActor — inbound flow control (#1523)', () => {
     expect(socket.isPaused).toBe(true);
     await drain(client, HIGH_WATER_MARK - LOW_WATER_MARK);
     await awaitCondition(() => socket.transitions.length === 2, {
-      timeoutMs: 4_000, label: 'the socket resumed',
+      timeoutMs: 4_000,
+      label: 'the socket resumed',
     });
 
     const paused = sampleOf(registry!, 'websocket_client_inbound_paused_seconds_total');
@@ -310,10 +337,10 @@ describe('WebsocketClientActor — inbound flow control (#1523)', () => {
 
     // The counter is only ever touched by the settle path, so the sample's
     // existence is the proof that the drop booked the pause.
-    await awaitCondition(
-      () => sampleOf(registry!, 'websocket_client_inbound_paused_seconds_total') !== undefined,
-      { timeoutMs: 4_000, label: 'the pause was booked when the connection went' },
-    );
+    await awaitCondition(() => sampleOf(registry!, 'websocket_client_inbound_paused_seconds_total') !== undefined, {
+      timeoutMs: 4_000,
+      label: 'the pause was booked when the connection went',
+    });
     // No resume() on a socket that is gone — the flag was cleared, not the peer.
     expect(socket.transitions).toEqual(['pause']);
   });
@@ -322,14 +349,12 @@ describe('WebsocketClientActor — inbound flow control (#1523)', () => {
     const validator = new WebsocketClientOptionsValidator<WebsocketFrame, WebsocketFrame>();
     const base = { url: 'wss://feed.example.com/ws' };
 
-    expect(() => validator.validate({ ...base, inboundLowWaterMark: 2 }))
-      .toThrow(/needs inboundHighWaterMark/);
-    expect(() => validator.validate({ ...base, inboundHighWaterMark: 8, inboundLowWaterMark: 8 }))
-      .toThrow(/must be below inboundHighWaterMark \(8\)/);
-    expect(() => validator.validate({ ...base, inboundHighWaterMark: 8, inboundLowWaterMark: 9 }))
-      .toThrow(OptionsError);
-    expect(() => validator.validate({ ...base, inboundHighWaterMark: 0 }))
-      .toThrow(/inboundHighWaterMark/);
+    expect(() => validator.validate({ ...base, inboundLowWaterMark: 2 })).toThrow(/needs inboundHighWaterMark/);
+    expect(() => validator.validate({ ...base, inboundHighWaterMark: 8, inboundLowWaterMark: 8 })).toThrow(
+      /must be below inboundHighWaterMark \(8\)/,
+    );
+    expect(() => validator.validate({ ...base, inboundHighWaterMark: 8, inboundLowWaterMark: 9 })).toThrow(OptionsError);
+    expect(() => validator.validate({ ...base, inboundHighWaterMark: 0 })).toThrow(/inboundHighWaterMark/);
     // The documented shape, and a zero low-water mark: resume only once the
     // backlog is empty is a legitimate choice.
     expect(() => validator.validate({ ...base, inboundHighWaterMark: 256, inboundLowWaterMark: 64 })).not.toThrow();

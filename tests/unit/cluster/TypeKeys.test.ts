@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../../src/Actor.js';
-import {
-  SingletonKey,
-  singletonKeyOf,
-} from '../../../src/cluster/singleton/SingletonKey.js';
+import { SingletonKey, singletonKeyOf } from '../../../src/cluster/singleton/SingletonKey.js';
 import { ShardKey, shardKeyOf } from '../../../src/cluster/sharding/ShardKey.js';
 
 type Command = { readonly kind: 'ping'; readonly id: string };

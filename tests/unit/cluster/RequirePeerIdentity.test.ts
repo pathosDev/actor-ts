@@ -58,9 +58,16 @@ function socketPresenting(certificate: PeerCertificate | undefined): FakeSocket 
   return {
     writes: [],
     closed: false,
-    write(data: Uint8Array): boolean { this.writes.push(data); return true; },
-    end(): void { this.closed = true; },
-    destroy(): void { this.closed = true; },
+    write(data: Uint8Array): boolean {
+      this.writes.push(data);
+      return true;
+    },
+    end(): void {
+      this.closed = true;
+    },
+    destroy(): void {
+      this.closed = true;
+    },
     peerCertificate: () => certificate,
   };
 }
@@ -77,12 +84,15 @@ async function helloFrom(
   transport.setHandler(() => {});
   const internals = transport as unknown as TcpTransportInternals;
   internals.attachInbound(socket);
-  internals.onData(socket, encodeFrame({
-    kind: 'hello',
-    wireVersion: CLUSTER_WIRE_VERSION,
-    minWireVersion: MIN_CLUSTER_WIRE_VERSION,
-    self: claim.toJSON(),
-  }));
+  internals.onData(
+    socket,
+    encodeFrame({
+      kind: 'hello',
+      wireVersion: CLUSTER_WIRE_VERSION,
+      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+      self: claim.toJSON(),
+    }),
+  );
   const admitted = transport.peers().some((peer) => peer.equals(claim));
   const closed = socket.closed;
   const warnings = log.records.filter((record) => record.level === 'warn').map((record) => record.message);
@@ -96,9 +106,7 @@ afterEach(() => {
 
 describe('#1190 — requirePeerIdentity refuses a peer that presents no certificate', () => {
   test('a hello on a socket with no certificate is refused under the option, with one WARN', async () => {
-    const transportOptions = TcpTransportOptions.create()
-      .withTls(MUTUAL_TLS)
-      .withRequirePeerIdentity(true);
+    const transportOptions = TcpTransportOptions.create().withTls(MUTUAL_TLS).withRequirePeerIdentity(true);
     const outcome = await helloFrom(transportOptions, socketPresenting(undefined));
     expect(outcome.admitted).toBe(false);
     expect(outcome.closed).toBe(true);

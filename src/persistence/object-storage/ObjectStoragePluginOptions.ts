@@ -201,10 +201,7 @@ export class ObjectStoragePluginOptionsValidator extends OptionsValidator<Object
   private maxDecompressedBytesRule(s: Partial<ObjectStoragePluginOptionsType>): void {
     const { maxDecompressedBytes } = s;
     if (maxDecompressedBytes === undefined || maxDecompressedBytes === Infinity) return;
-    if (
-      typeof maxDecompressedBytes !== 'number' || !Number.isInteger(maxDecompressedBytes)
-      || maxDecompressedBytes < 1
-    ) {
+    if (typeof maxDecompressedBytes !== 'number' || !Number.isInteger(maxDecompressedBytes) || maxDecompressedBytes < 1) {
       this.fail('maxDecompressedBytes', 'must be a positive integer or Infinity', maxDecompressedBytes);
     }
   }
@@ -291,13 +288,11 @@ type ObjectStorageConfigKeys = typeof ConfigKeys.persistence.snapshotStore.objec
  * `durable-state.object-storage` leaves of its own would declare one backend
  * twice and let the two halves disagree.
  */
-export function readObjectStoragePluginOptionsFromConfig(
-  config: Config,
-): Partial<ObjectStoragePluginOptionsType> {
+export function readObjectStoragePluginOptionsFromConfig(config: Config): Partial<ObjectStoragePluginOptionsType> {
   const keys = ConfigKeys.persistence.snapshotStore.objectStorage;
   if (!config.hasPath(keys.root)) return {};
   const out: {
-    -readonly [K in keyof ObjectStoragePluginOptionsType]?: ObjectStoragePluginOptionsType[K]
+    -readonly [K in keyof ObjectStoragePluginOptionsType]?: ObjectStoragePluginOptionsType[K];
   } = {};
   const backend = readBackendSpec(config, keys);
   if (backend !== undefined) out.backend = backend;
@@ -319,10 +314,7 @@ export function readObjectStoragePluginOptionsFromConfig(
  * key at all; a required leaf that is missing or empty is left to
  * {@link ObjectStoragePluginOptionsValidator}, which names the field.
  */
-function readBackendSpec(
-  config: Config,
-  keys: ObjectStorageConfigKeys,
-): ObjectStorageBackendSpec | undefined {
+function readBackendSpec(config: Config, keys: ObjectStorageConfigKeys): ObjectStorageBackendSpec | undefined {
   if (!config.hasPath(keys.backend)) return undefined;
   const kind = config.getString(keys.backend);
   if (kind === '') return undefined;
@@ -330,10 +322,8 @@ function readBackendSpec(
     return {
       kind: 'filesystem',
       dir: readString(config, keys.filesystemDir),
-      ...(config.hasPath(keys.filesystemLockTimeout)
-        ? { lockTimeoutMs: config.getDuration(keys.filesystemLockTimeout) } : {}),
-      ...(config.hasPath(keys.filesystemStaleLock)
-        ? { staleLockMs: config.getDuration(keys.filesystemStaleLock) } : {}),
+      ...(config.hasPath(keys.filesystemLockTimeout) ? { lockTimeoutMs: config.getDuration(keys.filesystemLockTimeout) } : {}),
+      ...(config.hasPath(keys.filesystemStaleLock) ? { staleLockMs: config.getDuration(keys.filesystemStaleLock) } : {}),
     };
   }
   if (kind === 's3') {
@@ -346,23 +336,19 @@ function readBackendSpec(
       // not an endpoint — passing it through would fail the backend's own
       // URL rule on a block the operator never filled in.
       ...(endpoint === '' ? {} : { endpoint }),
-      ...(config.hasPath(keys.s3ForcePathStyle)
-        ? { forcePathStyle: config.getBoolean(keys.s3ForcePathStyle) } : {}),
+      ...(config.hasPath(keys.s3ForcePathStyle) ? { forcePathStyle: config.getBoolean(keys.s3ForcePathStyle) } : {}),
     };
   }
   throw new OptionsError(
     `ObjectStoragePluginOptions: backend must be "filesystem", "s3" or "" (got ${JSON.stringify(kind)}). `
-    + "A pre-built backend instance ({ kind: 'custom' }) is code-only — a config file cannot express one.",
+      + "A pre-built backend instance ({ kind: 'custom' }) is code-only — a config file cannot express one.",
     'ObjectStoragePluginOptions',
     'backend',
     kind,
   );
 }
 
-function readCompressionConfig(
-  config: Config,
-  keys: ObjectStorageConfigKeys,
-): CompressionConfig | undefined {
+function readCompressionConfig(config: Config, keys: ObjectStorageConfigKeys): CompressionConfig | undefined {
   if (!config.hasPath(keys.compressionAlgorithm)) return undefined;
   const algorithm = config.getString(keys.compressionAlgorithm);
   if (algorithm !== 'none' && algorithm !== 'gzip' && algorithm !== 'zstd') {
@@ -382,10 +368,7 @@ function readCompressionConfig(
   };
 }
 
-function readEncryptionConfig(
-  config: Config,
-  keys: ObjectStorageConfigKeys,
-): EncryptionConfig | undefined {
+function readEncryptionConfig(config: Config, keys: ObjectStorageConfigKeys): EncryptionConfig | undefined {
   if (!config.hasPath(keys.encryptionMode)) return undefined;
   const mode = config.getString(keys.encryptionMode);
   if (mode === 'none') return { mode: 'none' };
@@ -394,10 +377,10 @@ function readEncryptionConfig(
   if (mode === 'client-aes256-gcm') {
     throw new OptionsError(
       "ObjectStoragePluginOptions: encryption.mode 'client-aes256-gcm' cannot be configured from HOCON. "
-      + 'It needs a 32-byte master key and an HKDF info string, and key material must never live in a '
-      + 'config file — configure it in code with '
-      + "ObjectStoragePluginOptions.create().withEncryption({ mode: 'client-aes256-gcm', masterKey, info }). "
-      + "From config, only the server-side modes 'sse-s3' and 'sse-kms' are expressible.",
+        + 'It needs a 32-byte master key and an HKDF info string, and key material must never live in a '
+        + 'config file — configure it in code with '
+        + "ObjectStoragePluginOptions.create().withEncryption({ mode: 'client-aes256-gcm', masterKey, info }). "
+        + "From config, only the server-side modes 'sse-s3' and 'sse-kms' are expressible.",
       'ObjectStoragePluginOptions',
       'encryption.mode',
       mode,
@@ -421,8 +404,6 @@ function readString(config: Config, path: string): string {
  * {@link ObjectStoragePluginOptionsBuilder} OR a plain
  * {@link ObjectStoragePluginOptionsType} object.
  */
-export type ObjectStoragePluginOptions =
-  | ObjectStoragePluginOptionsBuilder
-  | Partial<ObjectStoragePluginOptionsType>;
+export type ObjectStoragePluginOptions = ObjectStoragePluginOptionsBuilder | Partial<ObjectStoragePluginOptionsType>;
 /** Value alias so `ObjectStoragePluginOptions.create()` / `new ObjectStoragePluginOptions()` resolve to the builder. */
 export const ObjectStoragePluginOptions = ObjectStoragePluginOptionsBuilder;

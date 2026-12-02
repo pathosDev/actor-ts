@@ -34,7 +34,8 @@ const zeroMentions = (prose: string): number => prose.split('`0`').length - 1;
 const pages = [
   {
     page: 'http/backends/hono.mdx',
-    exposure: 'Keep it positive: `bind()` refuses `0` with an `OptionsError` naming the key and `withIdleTimeoutMs`. '
+    exposure:
+      'Keep it positive: `bind()` refuses `0` with an `OptionsError` naming the key and `withIdleTimeoutMs`. '
       + '`0` would turn it off, and on Hono under Bun it is the only bound on a request whose body stops arriving and '
       + 'on a connection left idle between requests, since none of the other three is installed: such a connection '
       + 'would stay open until the client closes it.',
@@ -42,7 +43,8 @@ const pages = [
   },
   {
     page: 'de/http/backends/hono.mdx',
-    exposure: 'Lass ihn positiv: `bind()` lehnt `0` mit einem `OptionsError` ab, der den Key und `withIdleTimeoutMs` '
+    exposure:
+      'Lass ihn positiv: `bind()` lehnt `0` mit einem `OptionsError` ab, der den Key und `withIdleTimeoutMs` '
       + 'nennt. `0` schaltete ihn ab, und unter Hono auf Bun ist er die einzige Schranke für einen Request, dessen Body '
       + 'nicht mehr weiterkommt, und für eine Verbindung, die zwischen zwei Requests untätig ist, weil keine der '
       + 'anderen drei installiert wird: eine solche Verbindung bliebe offen, bis der Client sie schließt.',
@@ -50,7 +52,8 @@ const pages = [
   },
   {
     page: 'http/middleware/timeout.mdx',
-    exposure: 'Keep `idle-timeout` positive on that backend under Bun: `bind()` refuses `0`. It is the only bound there '
+    exposure:
+      'Keep `idle-timeout` positive on that backend under Bun: `bind()` refuses `0`. It is the only bound there '
       + 'on a request whose body stops arriving and on a connection left idle between requests — `header-timeout`, '
       + '`request-timeout` and `max-connections` cannot be installed on that pair — so turned off, such a connection '
       + 'would stay open until the client closes it.',
@@ -58,7 +61,8 @@ const pages = [
   },
   {
     page: 'de/http/middleware/timeout.mdx',
-    exposure: 'Lass `idle-timeout` auf diesem Backend unter Bun positiv: `bind()` lehnt `0` ab. Er ist dort die einzige '
+    exposure:
+      'Lass `idle-timeout` auf diesem Backend unter Bun positiv: `bind()` lehnt `0` ab. Er ist dort die einzige '
       + 'Schranke für einen Request, dessen Body nicht mehr weiterkommt, und für eine Verbindung, die zwischen zwei '
       + 'Requests untätig ist — `header-timeout`, `request-timeout` und `max-connections` lassen sich auf diesem Paar '
       + 'nicht installieren —, abgeschaltet bliebe eine solche Verbindung also offen, bis der Client sie schließt.',
@@ -87,9 +91,15 @@ describe('the Hono pages say what abort() does on each runtime', () => {
   // and falls back to a close frame on Deno; `HonoWebsocketTerminate.test.ts`
   // and smoke case 56 hold the behaviour.
   test.each([
-    ['http/backends/hono.mdx', 'so `abort()` drops the connection on the spot: the client sees it close with `1006` and no close frame'],
+    [
+      'http/backends/hono.mdx',
+      'so `abort()` drops the connection on the spot: the client sees it close with `1006` and no close frame',
+    ],
     ['http/backends/hono.mdx', 'so `abort()` falls back to a close frame carrying its code and reason'],
-    ['de/http/backends/hono.mdx', '`abort()` lässt die Verbindung also sofort fallen: der Client sieht sie mit `1006` und ohne Close-Frame enden'],
+    [
+      'de/http/backends/hono.mdx',
+      '`abort()` lässt die Verbindung also sofort fallen: der Client sieht sie mit `1006` und ohne Close-Frame enden',
+    ],
     ['de/http/backends/hono.mdx', 'also fällt `abort()` auf einen Close-Frame mit seinem Code und seinem Grund zurück'],
   ])('%s', (page, says) => {
     expect(renderedProse(page)).toContain(says);

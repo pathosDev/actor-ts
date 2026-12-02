@@ -78,30 +78,46 @@ function adapt<Harness>(
 
 export function sqlPersistenceScenarios(): BrokerScenario<SqlPersistenceContext>[] {
   return [
-    ...journalContractScenarios().map((scenario) => adapt('journal', scenario, (context): JournalHarness => ({
-      label: context.label,
-      pid: namespacer(context, 'journal'),
-      make: () => context.makeJournal(),
-      // Forwarded, not decided here: this adapter serves relational *and*
-      // document backends (DynamoDB and MongoDB run through it too), so which
-      // query class fits is the runner's call.  A context that leaves it unset
-      // skips the query-side scenarios rather than passing them vacuously.
-      // Wrapped rather than passed by reference so `this` stays the context,
-      // the same way `make` is — the scenario calls it off the harness.
-      makeQuery: context.makeQuery === undefined
-        ? undefined
-        : (journal) => context.makeQuery!(journal),
-    }))),
-    ...snapshotContractScenarios().map((scenario) => adapt('snapshot', scenario, (context): SnapshotHarness => ({
-      label: context.label,
-      pid: namespacer(context, 'snapshot'),
-      capabilities: { keepN: 'configurable' },
-      make: (keepN) => context.makeSnapshotStore(keepN),
-    }))),
-    ...durableStateContractScenarios().map((scenario) => adapt('durable-state', scenario, (context): DurableStateHarness => ({
-      label: context.label,
-      pid: namespacer(context, 'durable-state'),
-      make: () => context.makeDurableStateStore(),
-    }))),
+    ...journalContractScenarios().map((scenario) =>
+      adapt(
+        'journal',
+        scenario,
+        (context): JournalHarness => ({
+          label: context.label,
+          pid: namespacer(context, 'journal'),
+          make: () => context.makeJournal(),
+          // Forwarded, not decided here: this adapter serves relational *and*
+          // document backends (DynamoDB and MongoDB run through it too), so which
+          // query class fits is the runner's call.  A context that leaves it unset
+          // skips the query-side scenarios rather than passing them vacuously.
+          // Wrapped rather than passed by reference so `this` stays the context,
+          // the same way `make` is — the scenario calls it off the harness.
+          makeQuery: context.makeQuery === undefined ? undefined : (journal) => context.makeQuery!(journal),
+        }),
+      ),
+    ),
+    ...snapshotContractScenarios().map((scenario) =>
+      adapt(
+        'snapshot',
+        scenario,
+        (context): SnapshotHarness => ({
+          label: context.label,
+          pid: namespacer(context, 'snapshot'),
+          capabilities: { keepN: 'configurable' },
+          make: (keepN) => context.makeSnapshotStore(keepN),
+        }),
+      ),
+    ),
+    ...durableStateContractScenarios().map((scenario) =>
+      adapt(
+        'durable-state',
+        scenario,
+        (context): DurableStateHarness => ({
+          label: context.label,
+          pid: namespacer(context, 'durable-state'),
+          make: () => context.makeDurableStateStore(),
+        }),
+      ),
+    ),
   ];
 }

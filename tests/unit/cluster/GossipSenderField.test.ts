@@ -52,8 +52,16 @@ let closers: Array<() => Promise<void>> = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   for (const close of closers) await close();
   nodes = [];
@@ -63,13 +71,9 @@ afterEach(async () => {
 /** A single-node cluster that elected itself, so it is its own leader. */
 async function startNode(systemName: string, host: string, port: number, settings: NodeSettings = {}): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, host, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
-  const clusterOptions = ClusterOptions.create()
-    .withHost(host)
-    .withPort(port);
+  const clusterOptions = ClusterOptions.create().withHost(host).withPort(port);
   if (settings.live === true) {
     clusterOptions
       .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 120_000, downAfterMs: 240_000 })

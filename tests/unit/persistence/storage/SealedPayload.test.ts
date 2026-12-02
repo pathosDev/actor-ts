@@ -35,7 +35,9 @@ describe('sealPayload — what reaches the column', () => {
   test('no hook, or hooks that ask for nothing, leaves the JSON exactly as it was', async () => {
     expect(await sealPayload(JSON_TEXT, PID, CONTEXT, undefined)).toBe(JSON_TEXT);
     const nothing: PersistenceOptions = {
-      encryption: { mode: 'none' }, integrity: { mode: 'none' }, compression: { algorithm: 'none' },
+      encryption: { mode: 'none' },
+      integrity: { mode: 'none' },
+      compression: { algorithm: 'none' },
     };
     expect(requestsSealing(nothing)).toBe(false);
     expect(await sealPayload(JSON_TEXT, PID, CONTEXT, nothing)).toBe(JSON_TEXT);
@@ -45,8 +47,7 @@ describe('sealPayload — what reaches the column', () => {
     const sealed = await sealPayload(JSON_TEXT, PID, CONTEXT, { encryption: ENCRYPTION_A });
     expect(sealed.startsWith(SEALED_PAYLOAD_PREFIX)).toBe(true);
     expect(sealed).not.toContain('plaintext');
-    expect(Buffer.from(sealed.slice(SEALED_PAYLOAD_PREFIX.length), 'base64').toString('latin1'))
-      .not.toContain('plaintext');
+    expect(Buffer.from(sealed.slice(SEALED_PAYLOAD_PREFIX.length), 'base64').toString('latin1')).not.toContain('plaintext');
   });
 
   test('two writes of the same state differ — a fresh IV per row', async () => {
@@ -93,7 +94,9 @@ describe('openPayload — round trips', () => {
 
   test('a keyring decrypts a frame written under a retired version', async () => {
     const before: EncryptionConfig = {
-      mode: 'client-aes256-gcm', info: 'ring', masterKeys: { active: { version: 1, key: KEY_A } },
+      mode: 'client-aes256-gcm',
+      info: 'ring',
+      masterKeys: { active: { version: 1, key: KEY_A } },
     };
     const after: EncryptionConfig = {
       mode: 'client-aes256-gcm',
@@ -121,18 +124,23 @@ describe('openPayload — refusals', () => {
       const sealed = await sealPayload(JSON_TEXT, PID, snapshotPayloadContext(PID, 5), options);
       await expect(openPayload(sealed, PID, snapshotPayloadContext(PID, 6), options)).rejects.toBeInstanceOf(SealedPayloadError);
       const state = await sealPayload(JSON_TEXT, PID, durableStatePayloadContext(PID, 3), options);
-      await expect(openPayload(state, PID, durableStatePayloadContext(PID, 2), options)).rejects.toBeInstanceOf(SealedPayloadError);
+      await expect(openPayload(state, PID, durableStatePayloadContext(PID, 2), options)).rejects.toBeInstanceOf(
+        SealedPayloadError,
+      );
     }
   });
 
   test('an integrity-only frame moved to another persistence id is refused — its key is flat', async () => {
     const sealed = await sealPayload(JSON_TEXT, PID, snapshotPayloadContext(PID, 5), { integrity: INTEGRITY });
-    await expect(openPayload(sealed, 'account-2', snapshotPayloadContext('account-2', 5), { integrity: INTEGRITY }))
-      .rejects.toThrow(/integrity/);
+    await expect(
+      openPayload(sealed, 'account-2', snapshotPayloadContext('account-2', 5), { integrity: INTEGRITY }),
+    ).rejects.toThrow(/integrity/);
   });
 
   test('a plaintext row is refused under encryption() and under integrity() (#965)', async () => {
-    await expect(openPayload(JSON_TEXT, PID, CONTEXT, { encryption: ENCRYPTION_A })).rejects.toThrow(/plaintext JSON.*encryption\(\)/);
+    await expect(openPayload(JSON_TEXT, PID, CONTEXT, { encryption: ENCRYPTION_A })).rejects.toThrow(
+      /plaintext JSON.*encryption\(\)/,
+    );
     await expect(openPayload(JSON_TEXT, PID, CONTEXT, { integrity: INTEGRITY })).rejects.toThrow(/plaintext JSON.*integrity\(\)/);
   });
 
@@ -144,8 +152,9 @@ describe('openPayload — refusals', () => {
 
   test('a frame without a tag is refused when the actor asks for integrity (#579)', async () => {
     const untagged = await sealPayload(JSON_TEXT, PID, CONTEXT, { encryption: ENCRYPTION_A });
-    await expect(openPayload(untagged, PID, CONTEXT, { encryption: ENCRYPTION_A, integrity: INTEGRITY }))
-      .rejects.toThrow(/without an integrity tag/);
+    await expect(openPayload(untagged, PID, CONTEXT, { encryption: ENCRYPTION_A, integrity: INTEGRITY })).rejects.toThrow(
+      /without an integrity tag/,
+    );
   });
 
   /**
@@ -160,8 +169,7 @@ describe('openPayload — refusals', () => {
     const pasted = SEALED_PAYLOAD_PREFIX + Buffer.from(unbound).toString('base64');
     await expect(openPayload(pasted, PID, CONTEXT, { encryption: ENCRYPTION_A })).rejects.toThrow(/not context-bound/);
     // The migration window admits it, like any row that predates the hooks.
-    expect(await openPayload(pasted, PID, CONTEXT, { encryption: ENCRYPTION_A }, { allowPlaintextRows: true }))
-      .toBe(JSON_TEXT);
+    expect(await openPayload(pasted, PID, CONTEXT, { encryption: ENCRYPTION_A }, { allowPlaintextRows: true })).toBe(JSON_TEXT);
   });
 
   test('a corrupted frame is refused', async () => {
@@ -185,9 +193,12 @@ describe('openPayload — the migration window', () => {
   test('the window does not admit a wrong key or a moved frame', async () => {
     const policy = { allowPlaintextRows: true };
     const sealed = await sealPayload(JSON_TEXT, PID, CONTEXT, { encryption: ENCRYPTION_A });
-    await expect(openPayload(sealed, PID, CONTEXT, { encryption: ENCRYPTION_B }, policy)).rejects.toBeInstanceOf(SealedPayloadError);
-    await expect(openPayload(sealed, PID, snapshotPayloadContext(PID, 6), { encryption: ENCRYPTION_A }, policy))
-      .rejects.toBeInstanceOf(SealedPayloadError);
+    await expect(openPayload(sealed, PID, CONTEXT, { encryption: ENCRYPTION_B }, policy)).rejects.toBeInstanceOf(
+      SealedPayloadError,
+    );
+    await expect(
+      openPayload(sealed, PID, snapshotPayloadContext(PID, 6), { encryption: ENCRYPTION_A }, policy),
+    ).rejects.toBeInstanceOf(SealedPayloadError);
   });
 
   test('a plaintext row needs no window when the actor asks for no control', async () => {

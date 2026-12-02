@@ -20,8 +20,8 @@ describe('InMemoryTransport', () => {
     await transportB.start();
     try {
       // Peer list excludes self — should be non-empty once both are up.
-      expect(transportA.peers().some(p => p.port === 40002)).toBe(true);
-      expect(transportB.peers().some(p => p.port === 40001)).toBe(true);
+      expect(transportA.peers().some((p) => p.port === 40002)).toBe(true);
+      expect(transportB.peers().some((p) => p.port === 40001)).toBe(true);
     } finally {
       await transportA.shutdown();
       await transportB.shutdown();
@@ -45,7 +45,8 @@ describe('InMemoryTransport', () => {
       expect(receivedOnB[0]!.from.equals(transportA.self)).toBe(true);
       expect(receivedOnB[0]!.message.kind).toBe('hello');
     } finally {
-      await transportA.shutdown(); await transportB.shutdown();
+      await transportA.shutdown();
+      await transportB.shutdown();
     }
   });
 
@@ -90,7 +91,8 @@ describe('InMemoryTransport', () => {
     expect(seen.length).toBe(0);
     await awaitCondition(() => seen.length === 1, { label: 'the microtask delivered the message' });
     expect(seen.length).toBe(1);
-    await transportA.shutdown(); await transportB.shutdown();
+    await transportA.shutdown();
+    await transportB.shutdown();
   });
 
   /**
@@ -115,15 +117,15 @@ describe('InMemoryTransport', () => {
    * registrations behind, so what it detected was its siblings and not its own
    * subject.  The form below goes red on the mutation either way.
    */
-  test('shutdown removes the transport from a live peer\'s view', async () => {
+  test("shutdown removes the transport from a live peer's view", async () => {
     const transportA = newTransport(40501);
     const transportB = newTransport(40502);
     await transportA.start();
     await transportB.start();
     try {
-      expect(transportB.peers().some(p => p.port === 40501)).toBe(true);
+      expect(transportB.peers().some((p) => p.port === 40501)).toBe(true);
       await transportA.shutdown();
-      expect(transportB.peers().some(p => p.port === 40501)).toBe(false);
+      expect(transportB.peers().some((p) => p.port === 40501)).toBe(false);
     } finally {
       await transportB.shutdown();
     }

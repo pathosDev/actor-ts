@@ -6,11 +6,7 @@ import type { Cluster } from '../Cluster.js';
 import type { NodeAddress } from '../NodeAddress.js';
 import type { EnvelopeMessage } from '../Protocol.js';
 import { mergeOptions } from '../../util/OptionsMerge.js';
-import {
-  DistributedPubSubMediator,
-  mediatorPath,
-  type MediatorMessage,
-} from './DistributedPubSubMediator.js';
+import { DistributedPubSubMediator, mediatorPath, type MediatorMessage } from './DistributedPubSubMediator.js';
 import { AuthenticatedPubSubMessage, type PubSubWireMessage } from './Messages.js';
 import {
   DistributedPubSubOptions,
@@ -71,11 +67,8 @@ export class DistributedPubSub implements Extension {
     // any tagged object inside `body`, and cannot mint a class instance.
     const wellKnownPath = mediatorPath(cluster.system.name);
     assertSpawnedAt(wellKnownPath, mediator);
-    cluster._registerEnvelopeHandler(
-      wellKnownPath,
-      (env: EnvelopeMessage, from: NodeAddress) => mediator.tell(
-        new AuthenticatedPubSubMessage(from, env.body as PubSubWireMessage) as never,
-      ),
+    cluster._registerEnvelopeHandler(wellKnownPath, (env: EnvelopeMessage, from: NodeAddress) =>
+      mediator.tell(new AuthenticatedPubSubMessage(from, env.body as PubSubWireMessage) as never),
     );
 
     return this._mediator;
@@ -87,7 +80,9 @@ export class DistributedPubSub implements Extension {
     return this._mediator;
   }
 
-  isStarted(): boolean { return this._mediator !== null; }
+  isStarted(): boolean {
+    return this._mediator !== null;
+  }
 }
 
 export const DistributedPubSubId: ExtensionId<DistributedPubSub> = extensionId(

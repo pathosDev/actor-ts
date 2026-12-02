@@ -80,11 +80,13 @@ describe('adaptSqliteDatabase — transactions (#392)', () => {
     const p = await pool();
     await p.query('INSERT INTO t (id, v) VALUES (?, ?)', [1, 'before']);
 
-    await expect(p.withTransaction(async (transaction) => {
-      await transaction.query('INSERT INTO t (id, v) VALUES (?, ?)', [2, 'inside']);
-      await transaction.query('UPDATE t SET v = ? WHERE id = ?', ['changed', 1]);
-      throw new Error('abort');
-    })).rejects.toThrow('abort');
+    await expect(
+      p.withTransaction(async (transaction) => {
+        await transaction.query('INSERT INTO t (id, v) VALUES (?, ?)', [2, 'inside']);
+        await transaction.query('UPDATE t SET v = ? WHERE id = ?', ['changed', 1]);
+        throw new Error('abort');
+      }),
+    ).rejects.toThrow('abort');
 
     const rows = (await p.query('SELECT id, v FROM t ORDER BY id')).rows;
     expect(rows).toEqual([{ id: 1, v: 'before' }]);
@@ -134,7 +136,11 @@ describe('adaptSqliteDatabase — transactions (#392)', () => {
 
   test('a failed transaction does not poison the queue', async () => {
     const p = await pool();
-    await expect(p.withTransaction(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    await expect(
+      p.withTransaction(async () => {
+        throw new Error('boom');
+      }),
+    ).rejects.toThrow('boom');
     // The chain must still accept work after a rejection.
     await p.withTransaction(async (transaction) => {
       await transaction.query('INSERT INTO t (id, v) VALUES (?, ?)', [1, 'after']);
@@ -156,8 +162,7 @@ describe('buildSqliteDatabase (#392)', () => {
   });
 
   test('refuses a remote URL, pointing at the libSQL stores', async () => {
-    await expect(buildSqliteDatabase({ path: 'libsql://app.example.turso.io' }))
-      .rejects.toThrow(/use the libSQL stores/);
+    await expect(buildSqliteDatabase({ path: 'libsql://app.example.turso.io' })).rejects.toThrow(/use the libSQL stores/);
   });
 
   test('checks a present path even beside a handle, as the validator does', async () => {

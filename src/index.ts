@@ -148,8 +148,6 @@ export type { Logger, JsonLogSink } from './Logger.js';
 export { LogContext } from './LogContext.js';
 export type { LogContextData, LogContextEntry } from './LogContext.js';
 
-
-
 // System messages
 export {
   PoisonPill,
@@ -223,7 +221,6 @@ export {
 } from './ScatterGatherOptions.js';
 export type { ScatterGatherOptionsType } from './ScatterGatherOptions.js';
 
-
 // Configuration (HOCON with code overrides).  `ConfigKeys` is the typed list
 // of paths the framework reads — the single source of truth `reference.conf`
 // is checked against — so an application layering its own HOCON on top needs
@@ -241,7 +238,6 @@ export {
   REFERENCE_CONF,
 } from './config/index.js';
 export type { LoadOptions, ConfigObject, ConfigValue } from './config/index.js';
-
 
 // Extensions mechanism.
 export { Extensions, extensionId } from './Extension.js';
@@ -408,13 +404,6 @@ export type {
 // `NodeJS.Signals`, so the published types need no `@types/node`.
 export type { ProcessSignal } from './util/ProcessSignal.js';
 
-
-
-
-
-
-
-
 // Mailboxes: the unbounded base (the default since #1148) and its variants.
 export {
   Mailbox,
@@ -445,9 +434,6 @@ export type {
   PriorityFunction,
   ControlAwareMailboxOptionsType,
 } from './mailbox/index.js';
-
-
-
 
 // Typed Behaviors DSL (functional facade over the OO Actor API).
 export {
@@ -481,4 +467,3 @@ export type {
   SuperviseBuilder,
   LogMessagesOptions,
 } from './typed/index.js';
-

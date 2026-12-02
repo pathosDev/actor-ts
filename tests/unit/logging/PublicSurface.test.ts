@@ -95,26 +95,18 @@ describe('the exported sinks are usable through the logging entry', () => {
   it('constructs each sink with the options family next to it', () => {
     // Not just "the symbol is there" — the pair has to actually work
     // together, which is what a user's first five minutes look like.
-    const consoleSink = new logging.ConsoleSink(
-      logging.ConsoleSinkOptions.create().withMinLevel(LogLevel.Warn),
-    );
+    const consoleSink = new logging.ConsoleSink(logging.ConsoleSinkOptions.create().withMinLevel(LogLevel.Warn));
     expect(consoleSink.minLevel).toBe(LogLevel.Warn);
 
-    const lokiSink = new logging.LokiSink(
-      logging.LokiSinkOptions.create().withUrl('http://loki:3100'),
-    );
+    const lokiSink = new logging.LokiSink(logging.LokiSinkOptions.create().withUrl('http://loki:3100'));
     expect(lokiSink.name).toBe('loki');
 
-    const syslogSink = new logging.SyslogSink(
-      logging.SyslogSinkOptions.create().withHost('logs.internal'),
-    );
+    const syslogSink = new logging.SyslogSink(logging.SyslogSinkOptions.create().withHost('logs.internal'));
     expect(syslogSink.name).toBe('syslog');
   });
 
   it('builds a MultiSinkLogger over sinks taken from the logging entry', () => {
-    const logger = new logging.MultiSinkLogger(
-      logging.MultiSinkLoggerOptions.create().withSinks([new logging.ConsoleSink()]),
-    );
+    const logger = new logging.MultiSinkLogger(logging.MultiSinkLoggerOptions.create().withSinks([new logging.ConsoleSink()]));
     expect(logger.level).toBe(LogLevel.Info);
   });
 });

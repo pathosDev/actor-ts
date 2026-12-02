@@ -50,9 +50,7 @@ export type NodeMessage = NodeQueryMessage | NodeReportMessage;
 /** @internal Narrow an untrusted envelope body to a query. */
 export function isNodeQuery(body: unknown): body is NodeQueryMessage {
   const message = body as Partial<NodeQueryMessage> | null;
-  return message !== null
-    && message?.kind === 'devtools-node-query'
-    && typeof message.round === 'number';
+  return message !== null && message?.kind === 'devtools-node-query' && typeof message.round === 'number';
 }
 
 /** @internal Narrow an untrusted envelope body to a report. */
@@ -126,8 +124,10 @@ function isNodeFigures(value: unknown): value is NodeFigures {
 
 /** Whether `value` is one mailbox-depth reading. */
 function isMailboxDepth(value: unknown): boolean {
-  return isRecord(value)
+  return (
+    isRecord(value)
     && typeof value.path === 'string'
     && typeof value.suspended === 'boolean'
-    && hasFiniteNumbers(value, MAILBOX_DEPTH_FIELDS);
+    && hasFiniteNumbers(value, MAILBOX_DEPTH_FIELDS)
+  );
 }

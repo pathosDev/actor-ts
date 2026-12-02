@@ -33,7 +33,8 @@
  * zero ticks.
  */
 export const name = 'object-storage gzip cap + liveness';
-export const description = 'a gzip body round-trips and is refused over maxDecompressedBytes before allocation on every runtime; where node:zlib pools its async forms, the store compresses without holding the event loop';
+export const description =
+  'a gzip body round-trips and is refused over maxDecompressedBytes before allocation on every runtime; where node:zlib pools its async forms, the store compresses without holding the event loop';
 
 // Large enough that its JSON envelope cannot fit under the tiny cap below,
 // small enough to stay a cheap smoke case.  Highly compressible on purpose:
@@ -89,13 +90,10 @@ export async function run({ actorTs, loadEntry }) {
 
     const loaded = await storeOver(filesystemBackend()).load('cap-probe');
     assert(!loaded.isNone(), 'the stored gzip body did not read back');
-    assert(
-      loaded.value.state.note === STATE_TEXT,
-      'the gzip body read back with different content than was written',
-    );
+    assert(loaded.value.state.note === STATE_TEXT, 'the gzip body read back with different content than was written');
 
-    const capped = await failureOf(
-      () => storeOver(filesystemBackend(), (options) => options.withMaxDecompressedBytes(TINY_CAP_BYTES)).load('cap-probe'),
+    const capped = await failureOf(() =>
+      storeOver(filesystemBackend(), (options) => options.withMaxDecompressedBytes(TINY_CAP_BYTES)).load('cap-probe'),
     );
     assert(capped !== undefined, 'a body far over maxDecompressedBytes decoded without complaint');
     const capText = messageChain(capped);
@@ -126,7 +124,7 @@ export async function run({ actorTs, loadEntry }) {
       // The round trip and the cap above ran; only this half is skipped.
       console.log(
         `  ↷ liveness assertion skipped: this runtime's async node:zlib ran ${rawProbe.elapsedMs.toFixed(0)} ms `
-        + 'of gzip on the main thread (0 ticks), so the store cannot be asserted freer than its zlib',
+          + 'of gzip on the main thread (0 ticks), so the store cannot be asserted freer than its zlib',
       );
       return;
     }
@@ -136,16 +134,20 @@ export async function run({ actorTs, loadEntry }) {
     assert(
       reading.ticks >= 1,
       `no timer tick landed in the ${reading.elapsedMs.toFixed(0)} ms the store took to compress ${LIVENESS_BODY_BYTES} `
-      + `bytes, while raw node:zlib ticked ${rawProbe.ticks} times on the same body: the store is holding the event loop`,
+        + `bytes, while raw node:zlib ticked ${rawProbe.ticks} times on the same body: the store is holding the event loop`,
     );
     assert(
       reading.ticksInSecondHalf >= 1,
       `${reading.ticks} tick(s) landed while the store compressed, all in the first half of its `
-      + `${reading.elapsedMs.toFixed(0)} ms: the compressor defers itself and then blocks, which is a *Sync call behind an await`,
+        + `${reading.elapsedMs.toFixed(0)} ms: the compressor defers itself and then blocks, which is a *Sync call behind an await`,
     );
   } finally {
     for (const store of openStores) {
-      try { await store.close(); } catch { /* teardown is best-effort */ }
+      try {
+        await store.close();
+      } catch {
+        /* teardown is best-effort */
+      }
     }
     await rm(directory, { recursive: true, force: true });
   }
@@ -204,7 +206,9 @@ class InMemoryObjectStorageBackend {
 async function ticksDuring(work) {
   const tickTimesMs = [];
   const started = performance.now();
-  const interval = setInterval(() => { tickTimesMs.push(performance.now() - started); }, TICK_INTERVAL_MS);
+  const interval = setInterval(() => {
+    tickTimesMs.push(performance.now() - started);
+  }, TICK_INTERVAL_MS);
   try {
     await work();
   } finally {

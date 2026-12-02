@@ -126,7 +126,12 @@ class RecordingHub extends WebsocketServerActor<Out, In, CloseAllCommand> {
 }
 
 const request: HttpRequest = {
-  method: 'GET', path: '/ws', headers: {}, query: {}, params: {}, body: null,
+  method: 'GET',
+  path: '/ws',
+  headers: {},
+  query: {},
+  params: {},
+  body: null,
 };
 
 const kits: TestKit[] = [];
@@ -148,18 +153,12 @@ type Harness = {
 };
 
 async function harness(name: string): Promise<Harness> {
-  const kit = TestKit.create(name, TestKitOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off));
+  const kit = TestKit.create(name, TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
   kits.push(kit);
   const record: HubRecord = { starts: 0, events: [], clientsAtCloseAll: null };
-  const hub = kit.system.spawn(
-    () => new RecordingHub(record), 'hub',
-  ) as WebsocketServerRef<Out, In, CloseAllCommand>;
+  const hub = kit.system.spawn(() => new RecordingHub(record), 'hub') as WebsocketServerRef<Out, In, CloseAllCommand>;
   const socket = new MockSocket();
-  wireConnection<Out, In, CloseAllCommand>(
-    kit.system, hub, request, socket, jsonCodec<Out, In>(), DEFAULT_WEBSOCKET_POLICY,
-  );
+  wireConnection<Out, In, CloseAllCommand>(kit.system, hub, request, socket, jsonCodec<Out, In>(), DEFAULT_WEBSOCKET_POLICY);
   await awaitCondition(() => record.events.some((event) => event.startsWith('connected:')), {
     timeoutMs: 4_000,
     label: 'the real connection was announced to the hub',
@@ -177,7 +176,7 @@ function forge(h: Harness, body: unknown): void {
 
 /** The forged body came back as a dead letter naming the hub — declined, not dispatched. */
 async function expectDeclined(h: Harness, body: unknown): Promise<void> {
-  const letter = await h.deadLetters.receiveOne(2_000) as DeadLetter;
+  const letter = (await h.deadLetters.receiveOne(2_000)) as DeadLetter;
   expect(letter.message).toBe(body);
   expect(letter.recipient.path.toString()).toBe(h.hub.path.toString());
 }

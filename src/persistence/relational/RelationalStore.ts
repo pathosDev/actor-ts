@@ -3,12 +3,7 @@ import { DEFAULT_AUTO_CREATE_TABLES, STORAGE_IDENTITY_TABLE } from '../Constants
 import { JournalError } from '../JournalTypes.js';
 import { LazyStore, type LazyStoreConfig } from '../LazyStore.js';
 import type { StorageLocality } from '../StorageLocality.js';
-import {
-  COLLATION_SENSITIVE_COLUMNS,
-  expandPlaceholders,
-  isBinaryCollation,
-  type SqlDialect,
-} from './SqlDialect.js';
+import { COLLATION_SENSITIVE_COLUMNS, expandPlaceholders, isBinaryCollation, type SqlDialect } from './SqlDialect.js';
 import type { SqlPool } from './SqlPool.js';
 
 /**
@@ -49,7 +44,8 @@ function foldingCollationWarning(
   offenders: ReadonlyArray<string>,
   someColumnsAreBinary: boolean,
 ): string {
-  return `persistence: ${storeName} found ${offenders.join(', ')} on a case-folding collation (#1412). `
+  return (
+    `persistence: ${storeName} found ${offenders.join(', ')} on a case-folding collation (#1412). `
     + 'Two persistence ids differing only in case or accent are one row there and two on every '
     + "other backend, so an actor started as `Alice` recovers `alice`'s events and appends into "
     + "`alice`'s stream. "
@@ -63,7 +59,8 @@ function foldingCollationWarning(
     + 'Run the migration on '
     + `https://actor-ts.dev/persistence/journals/${dialectName}/#migrating-an-existing-schema `
     + '— and check for already-merged streams first.  This probe is a read-only catalogue query; '
-    + 'the store is working and stays working.';
+    + 'the store is working and stays working.'
+  );
 }
 
 /** Wiring every relational store needs, independent of which contract it implements. */

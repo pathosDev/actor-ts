@@ -259,10 +259,7 @@ export type ClusterBootstrapOptionsType = {
    *
    * Ignored when `seeds` is set.
    */
-  readonly discovery?:
-    | DiscoveryMethod
-    | SeedProvider
-    | { readonly providers: ReadonlyArray<SeedProvider> };
+  readonly discovery?: DiscoveryMethod | SeedProvider | { readonly providers: ReadonlyArray<SeedProvider> };
 
   /**
    * Addresses the DNS seed provider may hand back (#1107) — CIDRs in A-record
@@ -775,7 +772,7 @@ export class ClusterBootstrapOptionsValidator extends OptionsValidator<ClusterBo
         this.fail(
           field,
           'applies only to a provider the bootstrap builds from a discovery shorthand — '
-          + 'set pinnedAddresses on the SeedProvider you pass instead',
+            + 'set pinnedAddresses on the SeedProvider you pass instead',
         );
       }
     }
@@ -849,14 +846,11 @@ export type ClusterBootstrapDiscoveryDefaults = {
  * present are returned, so an absent one falls through to the computed /
  * built-in default instead of landing as an explicit `undefined`.
  */
-export function readClusterBootstrapDefaultsFromConfig(
-  config: Config,
-): ClusterBootstrapConfigDefaults {
+export function readClusterBootstrapDefaultsFromConfig(config: Config): ClusterBootstrapConfigDefaults {
   const keys = ConfigKeys.cluster.bootstrap;
   // Mutable while being filled; consumers see the readonly shape.
   const out: {
-    -readonly [K in keyof ClusterBootstrapConfigDefaults]:
-    ClusterBootstrapConfigDefaults[K]
+    -readonly [K in keyof ClusterBootstrapConfigDefaults]: ClusterBootstrapConfigDefaults[K];
   } = {};
   if (config.hasPath(keys.awaitReady)) out.awaitReadyMs = config.getDuration(keys.awaitReady);
   if (config.hasPath(keys.minimumMembers)) out.minimumMembers = config.getInt(keys.minimumMembers);
@@ -882,20 +876,15 @@ export function readClusterBootstrapDefaultsFromConfig(
  * reaches the caller through `bootstrapCluster`'s own guard, which terminates
  * the just-created system before rethrowing.
  */
-export function readClusterBootstrapDiscoveryFromConfig(
-  config: Config,
-): ClusterBootstrapDiscoveryDefaults {
+export function readClusterBootstrapDiscoveryFromConfig(config: Config): ClusterBootstrapDiscoveryDefaults {
   const keys = ConfigKeys.cluster.bootstrap;
   const out: {
-    -readonly [K in keyof ClusterBootstrapDiscoveryDefaults]:
-    ClusterBootstrapDiscoveryDefaults[K]
+    -readonly [K in keyof ClusterBootstrapDiscoveryDefaults]: ClusterBootstrapDiscoveryDefaults[K];
   } = {};
   if (config.hasPath(keys.discovery.method)) {
     const method = config.getString(keys.discovery.method);
     if (!(DISCOVERY_METHODS as readonly string[]).includes(method)) {
-      throw new ConfigError(
-        `${keys.discovery.method} must be one of ${DISCOVERY_METHODS.join(' | ')} — got "${method}"`,
-      );
+      throw new ConfigError(`${keys.discovery.method} must be one of ${DISCOVERY_METHODS.join(' | ')} — got "${method}"`);
     }
     out.method = method as DiscoveryMethod;
   }

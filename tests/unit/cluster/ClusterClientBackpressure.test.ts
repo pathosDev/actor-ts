@@ -61,8 +61,9 @@ function helloAcknowledgment(port: number): Uint8Array {
 /** The envelopes among `chunks`, decoded in order. */
 function envelopesIn(chunks: readonly Uint8Array[]): ClusterClientEnvelopeMessage[] {
   const decoder = new FrameDecoder();
-  return (chunks.flatMap((chunk) => decoder.push(chunk)) as unknown as Array<{ kind: string }>)
-    .filter((frame) => frame.kind === 'cluster-client-envelope') as unknown as ClusterClientEnvelopeMessage[];
+  return (chunks.flatMap((chunk) => decoder.push(chunk)) as unknown as Array<{ kind: string }>).filter(
+    (frame) => frame.kind === 'cluster-client-envelope',
+  ) as unknown as ClusterClientEnvelopeMessage[];
 }
 
 /** Run everything already queued — microtasks and the I/O turn. */
@@ -92,9 +93,17 @@ class ScriptedSocket implements TcpSocketLike {
   ended = false;
   /** How many writes had landed when `end()` was called. */
   writesBeforeEnd = -1;
-  write(data: Uint8Array): boolean { this.writes.push(data); return !this.full; }
-  end(): void { this.ended = true; this.writesBeforeEnd = this.writes.length; }
-  destroy(): void { this.ended = true; }
+  write(data: Uint8Array): boolean {
+    this.writes.push(data);
+    return !this.full;
+  }
+  end(): void {
+    this.ended = true;
+    this.writesBeforeEnd = this.writes.length;
+  }
+  destroy(): void {
+    this.ended = true;
+  }
 }
 
 class ScriptedBackend {
@@ -108,7 +117,9 @@ class ScriptedBackend {
     return Promise.resolve(this.socket);
   }
 
-  listen(): never { throw new Error('a ClusterClient never listens'); }
+  listen(): never {
+    throw new Error('a ClusterClient never listens');
+  }
 
   /** The socket can take more again. */
   drained(): void {
@@ -177,7 +188,11 @@ describe('ClusterClient holds frames while its socket pushes back (#1827)', () =
     await client.send('/user/c', 3);
 
     let refusal: unknown;
-    try { await client.send('/user/d', 4); } catch (error) { refusal = error; }
+    try {
+      await client.send('/user/d', 4);
+    } catch (error) {
+      refusal = error;
+    }
     expect(refusal).toBeInstanceOf(Error);
     expect((refusal as Error).message).toContain('is not reading');
     expect((refusal as Error).message).toContain('2 frame(s)');
@@ -196,7 +211,11 @@ describe('ClusterClient holds frames while its socket pushes back (#1827)', () =
     await client.send('/user/b', 2);
 
     let refusal: unknown;
-    try { await client.ask('/user/c', 3, 60_000); } catch (error) { refusal = error; }
+    try {
+      await client.ask('/user/c', 3, 60_000);
+    } catch (error) {
+      refusal = error;
+    }
     expect((refusal as Error).message).toContain('is not reading');
     expect((client as unknown as { pending: Map<string, unknown> }).pending.size).toBe(0);
   });
@@ -214,7 +233,7 @@ describe('ClusterClient holds frames while its socket pushes back (#1827)', () =
 });
 
 describe('outbound-queue-size is an option (#1827)', () => {
-  test('defaults to the transport\'s bound, 1000', () => {
+  test("defaults to the transport's bound, 1000", () => {
     expect(DEFAULT_CLUSTER_CLIENT_OUTBOUND_QUEUE_SIZE).toBe(1000);
   });
 
@@ -225,8 +244,9 @@ describe('outbound-queue-size is an option (#1827)', () => {
 
   test('refused when not a positive integer', () => {
     for (const value of [0, -1, 1.5]) {
-      expect(() => new ClusterClient({ contactPoints: ['127.0.0.1:2551'], outboundQueueSize: value }, Config.empty()))
-        .toThrow(OptionsError);
+      expect(() => new ClusterClient({ contactPoints: ['127.0.0.1:2551'], outboundQueueSize: value }, Config.empty())).toThrow(
+        OptionsError,
+      );
     }
   });
 });
@@ -267,7 +287,9 @@ describe('ClusterClient on the Node adapter (#1827)', () => {
   test('a false holds the next frame until the socket emits drain', async () => {
     const socket = new ScriptedNodeSocket();
     const module = {
-      createServer: (): never => { throw new Error('no listener in this test'); },
+      createServer: (): never => {
+        throw new Error('no listener in this test');
+      },
       connect: (): ScriptedNodeSocket => socket,
     };
     const modules: NodeSocketModules = { net: async () => module as never, tls: async () => module as never };
@@ -307,8 +329,16 @@ class HeldWriteConnection {
     getWriter: () => ({
       write: (data: Uint8Array): Promise<void> => {
         let resolve: () => void = () => {};
-        const written = new Promise<void>((settle) => { resolve = settle; });
-        this.writes.push({ data, release: async () => { resolve(); await written; } });
+        const written = new Promise<void>((settle) => {
+          resolve = settle;
+        });
+        this.writes.push({
+          data,
+          release: async () => {
+            resolve();
+            await written;
+          },
+        });
         if (this.writes.length === 1) this.push(helloAcknowledgment(2551));
         return written;
       },
@@ -317,7 +347,9 @@ class HeldWriteConnection {
   };
   readonly remoteAddr = { hostname: '127.0.0.1', port: 2551 };
 
-  close(): void { this.finish(); }
+  close(): void {
+    this.finish();
+  }
 }
 
 describe('ClusterClient on the Deno adapter (#1827)', () => {
@@ -325,7 +357,9 @@ describe('ClusterClient on the Deno adapter (#1827)', () => {
   const setDeno = (value: unknown): void => {
     Object.defineProperty(globalThis, 'Deno', { value, configurable: true, writable: true });
   };
-  afterEach(() => { setDeno(realDeno); });
+  afterEach(() => {
+    setDeno(realDeno);
+  });
 
   test('a frame past the 64 KiB mark holds the next until the writer catches up', async () => {
     const connection = new HeldWriteConnection();
@@ -361,7 +395,11 @@ function recordingBackend(inner: TcpBackend, events: SocketEvent[]): TcpBackend 
         let wrapped = wrappers.get(socket);
         if (wrapped === undefined) {
           wrapped = {
-            write: (data) => { const answer = socket.write(data); events.push(answer ? 'true' : 'false'); return answer; },
+            write: (data) => {
+              const answer = socket.write(data);
+              events.push(answer ? 'true' : 'false');
+              return answer;
+            },
             end: () => socket.end(),
             destroy: () => socket.destroy?.(),
           };
@@ -374,7 +412,10 @@ function recordingBackend(inner: TcpBackend, events: SocketEvent[]): TcpBackend 
         onData: (socket, chunk) => options.handlers.onData(wrap(socket), chunk),
         onClose: (socket) => options.handlers.onClose(wrap(socket)),
         onError: (socket, error) => options.handlers.onError(wrap(socket), error),
-        onDrain: (socket) => { events.push('drain'); options.handlers.onDrain?.(wrap(socket)); },
+        onDrain: (socket) => {
+          events.push('drain');
+          options.handlers.onDrain?.(wrap(socket));
+        },
       };
       return wrap(await inner.connect({ ...options, handlers }));
     },
@@ -389,7 +430,15 @@ async function bunContactPoint(): Promise<{ readonly port: number; received(): U
     host: '127.0.0.1',
     port: 0,
     handlers: {
-      onOpen: (socket) => { cleanups.push(() => { try { socket.destroy?.(); } catch { /* gone */ } }); },
+      onOpen: (socket) => {
+        cleanups.push(() => {
+          try {
+            socket.destroy?.();
+          } catch {
+            /* gone */
+          }
+        });
+      },
       onData: (socket, chunk) => {
         if (chunks.length === 0) socket.write(helloAcknowledgment(port));
         chunks.push(chunk.slice());
@@ -403,7 +452,7 @@ async function bunContactPoint(): Promise<{ readonly port: number; received(): U
   return { port, received: () => chunks };
 }
 
-describe('ClusterClient honours a real Bun socket\'s back-pressure (#1827)', () => {
+describe("ClusterClient honours a real Bun socket's back-pressure (#1827)", () => {
   test('after a false nothing is written until the drain; past the bound sends are refused; the rest arrive whole', async () => {
     const contactPoint = await bunContactPoint();
     const events: SocketEvent[] = [];
@@ -414,7 +463,11 @@ describe('ClusterClient honours a real Bun socket\'s back-pressure (#1827)', () 
     // thread reads nothing until they have all been handed to the client.
     const body = 'z'.repeat(256 * 1024);
     const outcomes = Array.from({ length: 40 }, (_, index) =>
-      client.send(`/user/${index}`, body).then(() => 'sent', (error: Error) => error.message));
+      client.send(`/user/${index}`, body).then(
+        () => 'sent',
+        (error: Error) => error.message,
+      ),
+    );
     const settled = await Promise.all(outcomes);
 
     expect(events).toContain('false');
@@ -422,11 +475,12 @@ describe('ClusterClient honours a real Bun socket\'s back-pressure (#1827)', () 
     expect(refused.length).toBeGreaterThan(0);
     for (const message of refused) expect(message).toContain('is not reading');
 
-    const accepted = settled.flatMap((outcome, index) => outcome === 'sent' ? [`/user/${index}`] : []);
-    await awaitCondition(
-      () => envelopesIn(contactPoint.received()).length === accepted.length + 1,
-      { timeoutMs: 20_000, intervalMs: 10, label: 'every accepted envelope arrived' },
-    );
+    const accepted = settled.flatMap((outcome, index) => (outcome === 'sent' ? [`/user/${index}`] : []));
+    await awaitCondition(() => envelopesIn(contactPoint.received()).length === accepted.length + 1, {
+      timeoutMs: 20_000,
+      intervalMs: 10,
+      label: 'every accepted envelope arrived',
+    });
     expect(envelopesIn(contactPoint.received()).map((envelope) => envelope.to)).toEqual(['/user/warm-up', ...accepted]);
     for (let index = 0; index < events.length - 1; index += 1) {
       if (events[index] === 'false') expect(events[index + 1]).toBe('drain');

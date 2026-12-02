@@ -1,13 +1,10 @@
-import { match, P } from 'ts-pattern';
 import { Actor } from '../Actor.js';
 import type { ActorRef } from '../ActorRef.js';
 import type { ActorSystem } from '../ActorSystem.js';
 import { DistributedPubSubId, DistributedPubSubOptions } from '../cluster/pubsub/index.js';
 import type { Lease } from '../coordination/Lease.js';
 import type { NodeAddress } from '../cluster/NodeAddress.js';
-import {
-  Publish, PubSubEnvelope, Subscribe, type SubscribeAcknowledgment,
-} from '../cluster/pubsub/Messages.js';
+import { Publish, PubSubEnvelope, Subscribe, type SubscribeAcknowledgment } from '../cluster/pubsub/Messages.js';
 import type { ReplicaId } from '../crdt/Crdt.js';
 import { randomId } from '../util/RandomString.js';
 import {
@@ -255,12 +252,17 @@ const pendingJournalWorkBySystem = new WeakMap<ActorSystem, Map<string, Promise<
 
 function getPendingJournalWorkForSystem(system: ActorSystem): Map<string, Promise<void>> {
   let pending = pendingJournalWorkBySystem.get(system);
-  if (!pending) { pending = new Map(); pendingJournalWorkBySystem.set(system, pending); }
+  if (!pending) {
+    pending = new Map();
+    pendingJournalWorkBySystem.set(system, pending);
+  }
   return pending;
 }
 
 function sleep(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => { setTimeout(resolve, milliseconds); });
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 }
 
 function topicFor(persistenceId: string): string {
@@ -329,12 +331,14 @@ const livePersistenceIdsBySystem = new WeakMap<ActorSystem, Set<string>>();
 
 function getLivePersistenceIdsForSystem(system: ActorSystem): Set<string> {
   let set = livePersistenceIdsBySystem.get(system);
-  if (!set) { set = new Set(); livePersistenceIdsBySystem.set(system, set); }
+  if (!set) {
+    set = new Set();
+    livePersistenceIdsBySystem.set(system, set);
+  }
   return set;
 }
 
-export abstract class ReplicatedEventSourcedActor<Command, Event, State>
-  extends Actor<Command | ReplicatedEventEnvelope<Event>> {
+export abstract class ReplicatedEventSourcedActor<Command, Event, State> extends Actor<Command | ReplicatedEventEnvelope<Event>> {
   abstract readonly persistenceId: string;
 
   /**
@@ -364,7 +368,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * over-long id fails on the node that chose it rather than being
    * silently rejected by every peer.
    */
-  get replicaId(): ReplicaId { return this.cluster.selfAddress.toString(); }
+  get replicaId(): ReplicaId {
+    return this.cluster.selfAddress.toString();
+  }
 
   /**
    * Whether `origin` — the cluster node the *connection* authenticated —
@@ -444,7 +450,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * unlike the default, where an additive event from both sides still applies.
    * Choose it for state that is replaced, not accumulated.
    */
-  protected resolver(): ConflictResolver<Event> | null { return null; }
+  protected resolver(): ConflictResolver<Event> | null {
+    return null;
+  }
 
   /**
    * How often the underlying DistributedPubSub mediator gossips its
@@ -453,7 +461,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * second, slow enough not to flood small clusters.  Override in
    * tests for snappier convergence.
    */
-  protected pubsubGossipIntervalMs(): number { return 250; }
+  protected pubsubGossipIntervalMs(): number {
+    return 250;
+  }
 
   /**
    * Ceiling on the canonical event history, in events — how far a peer
@@ -476,7 +486,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * Lower it for an entity whose legitimate history is small — that is
    * the tightest honest bound and the cheapest one to reason about.
    */
-  protected maxObservedEvents(): number { return DEFAULT_MAX_REPLICATED_OBSERVED_EVENTS; }
+  protected maxObservedEvents(): number {
+    return DEFAULT_MAX_REPLICATED_OBSERVED_EVENTS;
+  }
 
   /**
    * Snapshot policy — return true after applying an event to take a
@@ -490,7 +502,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * so `everyNEvents(N)` works the same way it does for classic
    * event-sourced actors.
    */
-  protected snapshotPolicy(): SnapshotPolicy<State, Event> { return () => false; }
+  protected snapshotPolicy(): SnapshotPolicy<State, Event> {
+    return () => false;
+  }
 
   /** Recovery hook — called after the local journal has been replayed. */
   onRecoveryComplete(_state: State): void | Promise<void> {}
@@ -518,7 +532,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * actor to observer mode and invokes {@link onLeaseLost}; recovery
    * is restart-driven for this v1.
    */
-  protected lease(): Lease | null { return null; }
+  protected lease(): Lease | null {
+    return null;
+  }
 
   /**
    * Hook invoked when this replica unexpectedly loses its lease
@@ -606,7 +622,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
   private _recoveredOwnEvents: Array<ReplicatedEventEnvelope<Event>> = [];
 
   /** Current state — updated after every event apply. */
-  protected get state(): State { return this._state; }
+  protected get state(): State {
+    return this._state;
+  }
 
   /**
    * Whether this replica currently holds the configured lease (#89).
@@ -615,7 +633,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * `acquire` failure or `onLost` notification.  Use to gate
    * side-effect logic in `onCommand`.
    */
-  protected get isLeaseHolder(): boolean { return this._isLeaseHolder; }
+  protected get isLeaseHolder(): boolean {
+    return this._isLeaseHolder;
+  }
 
   override async preStart(): Promise<void> {
     // Ahead of the live-id registration below, so an id that can never be
@@ -629,9 +649,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
     const replicaId = this.replicaId;
     if (typeof replicaId !== 'string' || replicaId.length === 0 || replicaId.length > MAX_REPLICA_ID_LENGTH) {
       throw new Error(
-        `ReplicatedEventSourcedActor '${this.persistenceId}': replicaId must be a non-empty string of at most ` +
-        `${MAX_REPLICA_ID_LENGTH} characters (got ${typeof replicaId === 'string' ? `${replicaId.length} characters` : typeof replicaId}). ` +
-        `It prefixes every event id, keys the vector clock, and every peer validates it on arrival.`,
+        `ReplicatedEventSourcedActor '${this.persistenceId}': replicaId must be a non-empty string of at most `
+          + `${MAX_REPLICA_ID_LENGTH} characters (got ${typeof replicaId === 'string' ? `${replicaId.length} characters` : typeof replicaId}). `
+          + `It prefixes every event id, keys the vector clock, and every peer validates it on arrival.`,
       );
     }
     // Single-writer-per-pid invariant (#58).  Two ReplicatedEventSourcedActors
@@ -642,9 +662,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
     const livePersistenceIds = getLivePersistenceIdsForSystem(this.system);
     if (livePersistenceIds.has(this.persistenceId)) {
       throw new Error(
-        `ReplicatedEventSourcedActor: another live actor on this node already holds persistenceId '${this.persistenceId}'. ` +
-        `Each replicated actor must own a unique persistenceId per node — cross-replica multi-writer is the entire ` +
-        `point of replication, but on a single node the journal append path assumes single-writer.`,
+        `ReplicatedEventSourcedActor: another live actor on this node already holds persistenceId '${this.persistenceId}'. `
+          + `Each replicated actor must own a unique persistenceId per node — cross-replica multi-writer is the entire `
+          + `point of replication, but on a single node the journal append path assumes single-writer.`,
       );
     }
     livePersistenceIds.add(this.persistenceId);
@@ -662,10 +682,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
       if (acquired) {
         this._leaseUnsubscribeLost = this._lease.onLost((reason) => {
           this._isLeaseHolder = false;
-          this.log.warn(
-            `ReplicatedEventSourcedActor '${this.persistenceId}': lease lost — entering observer mode`,
-            { reason },
-          );
+          this.log.warn(`ReplicatedEventSourcedActor '${this.persistenceId}': lease lost — entering observer mode`, { reason });
           try {
             const result = this.onLeaseLost(reason);
             if (result instanceof Promise) {
@@ -676,9 +693,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
           }
         });
       } else {
-        this.log.info(
-          `ReplicatedEventSourcedActor '${this.persistenceId}': could not acquire lease — entering observer mode`,
-        );
+        this.log.info(`ReplicatedEventSourcedActor '${this.persistenceId}': could not acquire lease — entering observer mode`);
       }
     }
 
@@ -722,14 +737,11 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
     //    delivery arrives wrapped in the node the connection
     //    authenticated (#706).  No `replyTo` — the acknowledgment is
     //    informational and `onReceive` drops it.
-    const pubsub = this.system.extension(DistributedPubSubId).start(
-      this.cluster,
-      DistributedPubSubOptions.create().withGossipIntervalMs(this.pubsubGossipIntervalMs()),
-    );
+    const pubsub = this.system
+      .extension(DistributedPubSubId)
+      .start(this.cluster, DistributedPubSubOptions.create().withGossipIntervalMs(this.pubsubGossipIntervalMs()));
     this._mediator = pubsub as unknown as ActorRef<Subscribe | Publish | unknown>;
-    pubsub.tell(new Subscribe(
-      topicFor(this.persistenceId), this.self, null, /* deliverWithOrigin= */ true,
-    ));
+    pubsub.tell(new Subscribe(topicFor(this.persistenceId), this.self, null, /* deliverWithOrigin= */ true));
 
     // 4. Re-publish this replica's own events from the replayed journal
     //    (#1732).  An append whose `persist` failed may still have landed —
@@ -769,10 +781,10 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
     if (predecessor !== undefined) await predecessor;
     const persistence = this._persistence;
     const loaded = await loadSnapshotOrNull(
-      () => persistence.callThroughSnapshotBreaker(
-        'load',
-        () => this._snapshotStore.loadLatest<ReplicatedSnapshot<Event, State>>(this.persistenceId),
-      ),
+      () =>
+        persistence.callThroughSnapshotBreaker('load', () =>
+          this._snapshotStore.loadLatest<ReplicatedSnapshot<Event, State>>(this.persistenceId),
+        ),
       {
         snapshotIsOptional: persistence.behavior.snapshotIsOptional,
         onSnapshotLoadFailure: (error) => this._onSnapshotUnavailable(error),
@@ -850,7 +862,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
   private _onSnapshotUnavailable(error: Error): void {
     this.log.warn(
       `replicated-es '${this.persistenceId}': snapshot store could not be read — `
-      + 'recovering by full journal replay (actor-ts.persistence.snapshot-is-optional)',
+        + 'recovering by full journal replay (actor-ts.persistence.snapshot-is-optional)',
       error,
     );
   }
@@ -890,13 +902,16 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
     this._leaseUnsubscribeLost?.();
     this._leaseUnsubscribeLost = null;
     if (this._lease && this._isLeaseHolder) {
-      void this._lease.release().catch(() => { /* best-effort */ });
+      void this._lease.release().catch(() => {
+        /* best-effort */
+      });
     }
     this._lease = null;
   }
 
   override async onReceive(
-    message: Command
+    message:
+      | Command
       | ReplicatedEventEnvelope<Event>
       | PubSubEnvelope<ReplicatedEventEnvelope<Event>>
       | SubscribeAcknowledgment
@@ -945,7 +960,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
     if (!this._isEnvelope(delivery.message)) {
       this.log.warn(
         `replicated-es '${this.persistenceId}': dropped a message on the replication topic — `
-        + 'it does not claim to be an event envelope',
+          + 'it does not claim to be an event envelope',
       );
       return;
     }
@@ -988,9 +1003,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
   protected async persist(event: Event, afterPersist?: (state: State) => void): Promise<void> {
     if (this._lease && !this._isLeaseHolder) {
       throw new Error(
-        `ReplicatedEventSourcedActor '${this.persistenceId}': cannot persist — ` +
-        `this replica is in observer mode (lease held by another replica or lost). ` +
-        `Gate calls on \`this.isLeaseHolder\` to avoid this.`,
+        `ReplicatedEventSourcedActor '${this.persistenceId}': cannot persist — `
+          + `this replica is in observer mode (lease held by another replica or lost). `
+          + `Gate calls on \`this.isLeaseHolder\` to avoid this.`,
       );
     }
     // The number and the clock tick are taken before the append and kept
@@ -1050,10 +1065,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    */
   private _mintEventId(): string {
     const prefix = `${this.replicaId}#`;
-    return prefix + randomId(
-      REPLICATED_EVENT_ID_ENTROPY_CHARACTERS,
-      (suffix) => this._seenIds.has(prefix + suffix),
-    );
+    return prefix + randomId(REPLICATED_EVENT_ID_ENTROPY_CHARACTERS, (suffix) => this._seenIds.has(prefix + suffix));
   }
 
   /**
@@ -1070,9 +1082,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
   private async _appendOne(envelope: ReplicatedEventEnvelope<Event>, ticket: AppendTicket): Promise<number> {
     const head = await this._journal.highestSeq(this.persistenceId);
     ticket.head = head;
-    const written = await this._journal.append(
-      this.persistenceId, [{ event: envelope, tags: [REPLICATED_TAG] }], head,
-    );
+    const written = await this._journal.append(this.persistenceId, [{ event: envelope, tags: [REPLICATED_TAG] }], head);
     const lastWrittenSeq = written[written.length - 1]?.sequenceNr ?? head + 1;
     this._recordWritten(envelope, lastWrittenSeq);
     return lastWrittenSeq;
@@ -1115,17 +1125,14 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * that number.  `afterPersist` does not run: its caller has been told the
    * write failed.
    */
-  private async _settleLocalAppend(
-    envelope: ReplicatedEventEnvelope<Event>,
-    ticket: AppendTicket | null,
-  ): Promise<void> {
+  private async _settleLocalAppend(envelope: ReplicatedEventEnvelope<Event>, ticket: AppendTicket | null): Promise<void> {
     const outcome = await this._settleAppend(envelope, ticket);
     if (outcome.kind === 'written') {
       this._landedLate(envelope, outcome.sequenceNr);
     } else if (outcome.kind === 'unknown') {
       this.log.warn(
         `replicated-es '${this.persistenceId}': whether the event ${envelope.eventId} reached the journal could not `
-        + 'be established — the journal could not be read; the next recovery folds and re-publishes it if it did',
+          + 'be established — the journal could not be read; the next recovery folds and re-publishes it if it did',
       );
     }
   }
@@ -1171,7 +1178,10 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    */
   private _enqueueJournalCall<T>(work: () => Promise<T>): Promise<T> {
     const result = this._appendChain.then(work);
-    this._appendChain = result.then(() => undefined, () => undefined);
+    this._appendChain = result.then(
+      () => undefined,
+      () => undefined,
+    );
     return result;
   }
 
@@ -1203,10 +1213,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * a lost response — and is settled by reading the journal from the head the
    * append saw, looking for the event id.
    */
-  private async _settleAppend(
-    envelope: ReplicatedEventEnvelope<Event>,
-    ticket: AppendTicket | null,
-  ): Promise<AppendOutcome> {
+  private async _settleAppend(envelope: ReplicatedEventEnvelope<Event>, ticket: AppendTicket | null): Promise<AppendOutcome> {
     // The breaker refused before the journal was asked.
     if (ticket === null) return { kind: 'absent' };
     ticket.cancelled = true;
@@ -1228,10 +1235,11 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
   private async _findLanded(envelope: ReplicatedEventEnvelope<Event>, head: number): Promise<AppendOutcome> {
     for (let attempt = 1; attempt <= REPLICATED_JOURNAL_RETRY_ATTEMPTS; attempt++) {
       try {
-        const after = await this._enqueueJournalCall(() => this._persistence.callThroughJournalBreaker(
-          'replay',
-          () => this._journal.read<ReplicatedEventEnvelope<Event>>(this.persistenceId, head + 1),
-        ));
+        const after = await this._enqueueJournalCall(() =>
+          this._persistence.callThroughJournalBreaker('replay', () =>
+            this._journal.read<ReplicatedEventEnvelope<Event>>(this.persistenceId, head + 1),
+          ),
+        );
         const landed = after.find((persisted) => persisted.event.eventId === envelope.eventId);
         return landed === undefined ? { kind: 'absent' } : { kind: 'written', sequenceNr: landed.sequenceNr };
       } catch {
@@ -1288,7 +1296,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
   private _escalateRemoteAppend(envelope: ReplicatedEventEnvelope<Event>, cause: unknown): void {
     const failure = new Error(
       `replicated-es '${this.persistenceId}': the event ${envelope.eventId} from ${envelope.replica} is folded `
-      + 'but could not be written to the local journal — a recovery from this journal would not hold it',
+        + 'but could not be written to the local journal — a recovery from this journal would not hold it',
       { cause },
     );
     this.log.error(failure.message, cause);
@@ -1329,21 +1337,19 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
     if (envelope.replica === this.replicaId) return; // our own broadcast — ignore
     const rejection = this._envelopeRejection(envelope) ?? this._authorshipRejection(envelope, origin);
     if (rejection !== null) {
-      this.log.warn(
-        `replicated-es '${this.persistenceId}': dropped a remote envelope — ${rejection}`,
-      );
+      this.log.warn(`replicated-es '${this.persistenceId}': dropped a remote envelope — ${rejection}`);
       return;
     }
     if (this._events.length >= this.maxObservedEvents()) {
       if (!this._observedCapacityWarned) {
         this._observedCapacityWarned = true;
         this.log.warn(
-          `replicated-es '${this.persistenceId}': the event history reached ${this._events.length} events ` +
-          `(maxObservedEvents() = ${this.maxObservedEvents()}); remote envelopes are refused from here on, ` +
-          `and the refusal is permanent for this entity — a snapshot carries the whole history and recovery ` +
-          `re-seeds it, so restarting does not clear it. ` +
-          `Refused rather than evicted — dropping history changes the fold and dropping deduplication keys ` +
-          `reopens double-apply. Raising the hook is the only relief today; compaction is #535.`,
+          `replicated-es '${this.persistenceId}': the event history reached ${this._events.length} events `
+            + `(maxObservedEvents() = ${this.maxObservedEvents()}); remote envelopes are refused from here on, `
+            + `and the refusal is permanent for this entity — a snapshot carries the whole history and recovery `
+            + `re-seeds it, so restarting does not clear it. `
+            + `Refused rather than evicted — dropping history changes the fold and dropping deduplication keys `
+            + `reopens double-apply. Raising the hook is the only relief today; compaction is #535.`,
         );
       }
       return;
@@ -1430,16 +1436,18 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * The same rule makes a locally-`tell`ed envelope inert, which is the
    * correct reading of it: nothing on this node may speak for a peer.
    */
-  private _authorshipRejection(
-    envelope: ReplicatedEventEnvelope<Event>, origin: NodeAddress | null,
-  ): string | null {
+  private _authorshipRejection(envelope: ReplicatedEventEnvelope<Event>, origin: NodeAddress | null): string | null {
     if (origin === null) {
-      return `replica '${envelope.replica}' claims an author, but the envelope arrived with no `
-        + 'authenticated origin — it did not come in on the replication topic';
+      return (
+        `replica '${envelope.replica}' claims an author, but the envelope arrived with no `
+        + 'authenticated origin — it did not come in on the replication topic'
+      );
     }
     if (!this.isAuthorizedAuthor(envelope.replica, origin)) {
-      return `replica '${envelope.replica}' may not be written by ${origin}, the node this `
-        + 'connection authenticated (isAuthorizedAuthor said no)';
+      return (
+        `replica '${envelope.replica}' may not be written by ${origin}, the node this `
+        + 'connection authenticated (isAuthorizedAuthor said no)'
+      );
     }
     return null;
   }
@@ -1455,11 +1463,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * `broadcast` controls whether we publish the event to PubSub
    * (true only for fresh local persists).
    */
-  private _absorb(
-    envelope: ReplicatedEventEnvelope<Event>,
-    persistLocally: boolean,
-    broadcast: boolean,
-  ): void {
+  private _absorb(envelope: ReplicatedEventEnvelope<Event>, persistLocally: boolean, broadcast: boolean): void {
     const deduplicationKey = this._deduplicationKeyFor(envelope);
     if (this._seenIds.has(deduplicationKey)) return;
     this._seenIds.add(deduplicationKey);
@@ -1467,9 +1471,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
 
     // Fast path: envelope sorts after every existing event → just append.
     const last = this._events[this._events.length - 1];
-    const insertIndex = last && this._compare(envelope, last) > 0
-      ? this._events.length
-      : this._findInsertIndex(envelope);
+    const insertIndex = last && this._compare(envelope, last) > 0 ? this._events.length : this._findInsertIndex(envelope);
     this._events.splice(insertIndex, 0, envelope);
 
     this._foldInserted(envelope, insertIndex === this._events.length - 1);
@@ -1486,9 +1488,9 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
     }
 
     if (broadcast && this._mediator) {
-      this._mediator.tell(new Publish<ReplicatedEventEnvelope<Event>>(
-        topicFor(this.persistenceId), envelope,
-      ) as unknown as never);
+      this._mediator.tell(
+        new Publish<ReplicatedEventEnvelope<Event>>(topicFor(this.persistenceId), envelope) as unknown as never,
+      );
     }
 
     // Snapshot policy check — fire AFTER state has been updated and
@@ -1659,16 +1661,13 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
       // The save still runs through it, though: an open breaker refuses it
       // before the store is asked, and `call-timeout` bounds one that never
       // answers.
-      await this._persistence.callThroughSnapshotBreaker(
-        'save',
-        () => this._snapshotStore.save<ReplicatedSnapshot<Event, State>>(
-          this.persistenceId, snapshot.journalSeqAtSnapshot, snapshot,
-        ),
+      await this._persistence.callThroughSnapshotBreaker('save', () =>
+        this._snapshotStore.save<ReplicatedSnapshot<Event, State>>(this.persistenceId, snapshot.journalSeqAtSnapshot, snapshot),
       );
     } catch (err) {
       this.log.warn(
         `replicated-es '${this.persistenceId}': snapshot save failed — the next recovery starts from `
-        + 'the previous snapshot, or replays the whole journal',
+          + 'the previous snapshot, or replays the whole journal',
         err,
       );
     }
@@ -1693,9 +1692,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    */
   private _deduplicationKeyFor(envelope: ReplicatedEventEnvelope<Event>): string {
     const eventId = (envelope as { eventId?: unknown }).eventId;
-    return typeof eventId === 'string' && eventId.length > 0
-      ? eventId
-      : `${envelope.replica}#${envelope.seqAtReplica}`;
+    return typeof eventId === 'string' && eventId.length > 0 ? eventId : `${envelope.replica}#${envelope.seqAtReplica}`;
   }
 
   private _findInsertIndex(envelope: ReplicatedEventEnvelope<Event>): number {
@@ -1721,9 +1718,7 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * a forged `timestamp` is now traceable to the member that sent it and
    * can no longer be attributed to a victim.
    */
-  private _compare(
-    a: ReplicatedEventEnvelope<Event>, b: ReplicatedEventEnvelope<Event>,
-  ): number {
+  private _compare(a: ReplicatedEventEnvelope<Event>, b: ReplicatedEventEnvelope<Event>): number {
     if (a.timestamp !== b.timestamp) return a.timestamp - b.timestamp;
     if (a.replica !== b.replica) return a.replica < b.replica ? -1 : 1;
     return a.seqAtReplica - b.seqAtReplica;
@@ -1743,9 +1738,12 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
    * too, where it was absorbed as an event instead — worse, and silent.
    */
   private _isEnvelope(x: unknown): x is ReplicatedEventEnvelope<Event> {
-    return !!x && typeof x === 'object'
+    return (
+      !!x
+      && typeof x === 'object'
       && (x as ReplicatedEventEnvelope<Event>).persistenceId === this.persistenceId
-      && typeof (x as ReplicatedEventEnvelope<Event>).seqAtReplica === 'number';
+      && typeof (x as ReplicatedEventEnvelope<Event>).seqAtReplica === 'number'
+    );
   }
 }
 

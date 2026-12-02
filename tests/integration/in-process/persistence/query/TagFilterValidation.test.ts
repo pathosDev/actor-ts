@@ -66,25 +66,24 @@ const operatorExpression = { $ne: null };
 
 /** The message of a rejected call, or `null` when it did not reject at all. */
 async function rejectionMessage(run: Promise<unknown>): Promise<string | null> {
-  return run.then(() => null, (error: unknown) => (error as Error).message);
+  return run.then(
+    () => null,
+    (error: unknown) => (error as Error).message,
+  );
 }
 
 describe('normalizeTagFilter — rules that transfer from the write side', () => {
   test('rejects a non-string member of all, any and not', () => {
-    expect(() => normalizeTagFilter(asRequestData({ all: [operatorExpression] })))
-      .toThrow(/all\[0\] is object, not a string/);
-    expect(() => normalizeTagFilter(asRequestData({ any: [{ $gt: '' }] })))
-      .toThrow(/any\[0\] is object, not a string/);
-    expect(() => normalizeTagFilter(asRequestData({ not: [{ $exists: true }] })))
-      .toThrow(/not\[0\] is object, not a string/);
+    expect(() => normalizeTagFilter(asRequestData({ all: [operatorExpression] }))).toThrow(/all\[0\] is object, not a string/);
+    expect(() => normalizeTagFilter(asRequestData({ any: [{ $gt: '' }] }))).toThrow(/any\[0\] is object, not a string/);
+    expect(() => normalizeTagFilter(asRequestData({ not: [{ $exists: true }] }))).toThrow(/not\[0\] is object, not a string/);
   });
 
   test('names the offending position, and reports every non-string shape', () => {
     // A filter is usually built by concatenation, so the bad member is rarely
     // the first one; a message that cannot say which is a message that sends
     // the caller looking through a list of twenty.
-    expect(() => normalizeTagFilter(asRequestData({ all: ['orders', 'eu', operatorExpression] })))
-      .toThrow(/all\[2\]/);
+    expect(() => normalizeTagFilter(asRequestData({ all: ['orders', 'eu', operatorExpression] }))).toThrow(/all\[2\]/);
     expect(() => normalizeTagFilter(asRequestData({ all: [null] }))).toThrow(/is null/);
     expect(() => normalizeTagFilter(asRequestData({ all: [undefined] }))).toThrow(/is undefined/);
     expect(() => normalizeTagFilter(asRequestData({ all: [42] }))).toThrow(/is a number/);
@@ -105,8 +104,12 @@ describe('normalizeTagFilter — rules that transfer from the write side', () =>
     // explanation deleted, which is how it came to be droppable in the first
     // place.
     const message = (() => {
-      try { normalizeTagFilter(asRequestData({ all: [operatorExpression] })); return ''; }
-      catch (e) { return (e as Error).message; }
+      try {
+        normalizeTagFilter(asRequestData({ all: [operatorExpression] }));
+        return '';
+      } catch (e) {
+        return (e as Error).message;
+      }
     })();
     expect(message).toContain('matches no stored tag');
     expect(message).toContain('operator expression');
@@ -117,8 +120,7 @@ describe('normalizeTagFilter — rules that transfer from the write side', () =>
     // member cannot match anything — refusing it withdraws no answer, and it
     // bounds what one request pushes into a filter document.
     expect(() => normalizeTagFilter({ all: ['x'.repeat(MAX_TAG_LENGTH)] })).not.toThrow();
-    expect(() => normalizeTagFilter({ all: ['x'.repeat(MAX_TAG_LENGTH + 1)] }))
-      .toThrow(/exceeding the .*-character limit/);
+    expect(() => normalizeTagFilter({ all: ['x'.repeat(MAX_TAG_LENGTH + 1)] })).toThrow(/exceeding the .*-character limit/);
   });
 
   test('the bare-string shorthand is checked too, so it is not a way round the bound', () => {
@@ -131,8 +133,7 @@ describe('normalizeTagFilter — rules that transfer from the write side', () =>
   test('rejects an operator list that is not a list, and a filter that is neither string nor object', () => {
     // `{ all: 'orders' }` used to walk the string, asking for the tags
     // 'o', 'r', 'd', … — a wrong answer rather than an error.
-    expect(() => normalizeTagFilter(asRequestData({ all: 'orders' })))
-      .toThrow(/all is a string, not an array/);
+    expect(() => normalizeTagFilter(asRequestData({ all: 'orders' }))).toThrow(/all is a string, not an array/);
     // And a filter root that is neither reads all three operators as
     // `undefined`, which is the spec that matches *every* event: a malformed
     // filter would have widened the query instead of failing it.
@@ -239,10 +240,12 @@ describe('every backend inherits the guard', () => {
     await journal.append('account-1', [{ event: 'a', tags: ['ledger'] }], 0);
     const query = new InMemoryQuery(journal);
 
-    await expect(query.currentEventsByTag(asRequestData({ all: [operatorExpression] }), offsetStart))
-      .rejects.toThrow(/not a string/);
-    await expect(query.currentEventsByTag(asRequestData({ any: [operatorExpression] }), offsetStart))
-      .rejects.toThrow(/not a string/);
+    await expect(query.currentEventsByTag(asRequestData({ all: [operatorExpression] }), offsetStart)).rejects.toThrow(
+      /not a string/,
+    );
+    await expect(query.currentEventsByTag(asRequestData({ any: [operatorExpression] }), offsetStart)).rejects.toThrow(
+      /not a string/,
+    );
   });
 
   test('the live path refuses it too, before a stream is handed out', () => {
@@ -250,18 +253,17 @@ describe('every backend inherits the guard', () => {
     // entrance and not the same one twice.  It refuses synchronously: a
     // consumer gets the error at the call, not on the first `for await`.
     const query = new InMemoryQuery(new InMemoryJournal());
-    expect(() => query.eventsByTag(asRequestData({ all: [operatorExpression] }), offsetStart))
-      .toThrow(/not a string/);
+    expect(() => query.eventsByTag(asRequestData({ all: [operatorExpression] }), offsetStart)).toThrow(/not a string/);
   });
 
   test('SqliteQuery refuses it ahead of the prepared statement', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:');
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
     await journal.append('account-1', [{ event: 'a', tags: ['ledger'] }], 0);
     const query = new SqliteQuery(journal);
-    await expect(query.currentEventsByTag(asRequestData({ all: [operatorExpression] }), offsetStart))
-      .rejects.toThrow(/not a string/);
+    await expect(query.currentEventsByTag(asRequestData({ all: [operatorExpression] }), offsetStart)).rejects.toThrow(
+      /not a string/,
+    );
     // The tag it can serve still works, so the guard has not shut the door.
     const ledger = await query.currentEventsByTag<string>('ledger', offsetStart);
     expect(ledger.map((tagged) => tagged.event.event)).toEqual(['a']);
@@ -284,17 +286,19 @@ describe('every backend inherits the guard', () => {
     await journal.append('account-1', [{ event: 'a', tags: ['ledger'] }], 0);
     const query = new MongoQuery(journal);
 
-    const allError: unknown = await query
-      .currentEventsByTag(asRequestData({ all: [operatorExpression] }), offsetStart)
-      .then(() => null, (error: unknown) => error);
+    const allError: unknown = await query.currentEventsByTag(asRequestData({ all: [operatorExpression] }), offsetStart).then(
+      () => null,
+      (error: unknown) => error,
+    );
     expect((allError as Error | null)?.message).toMatch(/all\[0\] is object, not a string/);
     // Not the driver's complaint wrapped up: the filter never reached the
     // collection, so nothing named the operator back at us.
     expect((allError as Error | null)?.message).not.toMatch(/FakeMongoClient/);
     expect(allError).not.toBeInstanceOf(JournalError);
 
-    await expect(query.currentEventsByTag(asRequestData({ any: [{ $gt: '' }] }), offsetStart))
-      .rejects.toThrow(/any\[0\] is object, not a string/);
+    await expect(query.currentEventsByTag(asRequestData({ any: [{ $gt: '' }] }), offsetStart)).rejects.toThrow(
+      /any\[0\] is object, not a string/,
+    );
 
     // And the indexed path a real caller uses is untouched.
     const ledger = await query.currentEventsByTag<string>('ledger', offsetStart);
@@ -324,9 +328,7 @@ describe('every backend inherits the guard', () => {
       query.currentEventsByTag(asRequestData({ all: [operatorExpression] }), offsetStart),
     );
     expect(allMessage).toMatch(/all\[0\] is object, not a string/);
-    const anyMessage = await rejectionMessage(
-      query.currentEventsByTag(asRequestData({ any: [{ $gt: '' }] }), offsetStart),
-    );
+    const anyMessage = await rejectionMessage(query.currentEventsByTag(asRequestData({ any: [{ $gt: '' }] }), offsetStart));
     expect(anyMessage).toMatch(/any\[0\] is object, not a string/);
 
     // The indexed path a real caller uses is untouched.
@@ -344,9 +346,7 @@ describe('every backend inherits the guard', () => {
     await journal.append('account-1', [{ event: 'a', tags: ['ledger'] }], 0);
     const query = new MariaDbQuery(journal);
 
-    const message = await rejectionMessage(
-      query.currentEventsByTag(asRequestData({ all: [operatorExpression] }), offsetStart),
-    );
+    const message = await rejectionMessage(query.currentEventsByTag(asRequestData({ all: [operatorExpression] }), offsetStart));
     expect(message).toMatch(/all\[0\] is object, not a string/);
     await journal.close();
   });
@@ -375,9 +375,7 @@ describe('every backend inherits the guard', () => {
     // Not the driver's complaint about an unbindable parameter, wrapped: the
     // filter never reached a partition scan.
     expect(allMessage).not.toMatch(/CassandraQuery\.currentEventsByTag failed/);
-    const anyMessage = await rejectionMessage(
-      query.currentEventsByTag(asRequestData({ any: [{ $gt: '' }] }), offsetStart),
-    );
+    const anyMessage = await rejectionMessage(query.currentEventsByTag(asRequestData({ any: [{ $gt: '' }] }), offsetStart));
     expect(anyMessage).toMatch(/any\[0\] is object, not a string/);
 
     const ledger = await query.currentEventsByTag<string>('ledger', offsetStart);
@@ -416,8 +414,7 @@ describe('over-long tags written before the cap: the population the Length rule 
     // withdrawn by the guard, not by the storage layer — which is the whole
     // reason the exception is worth writing down.
     expect(eventMatchesTagFilter([legacyTag], { all: [legacyTag] })).toBe(true);
-    expect(() => normalizeTagFilter({ all: [legacyTag] }))
-      .toThrow(/exceeding the .*-character limit/);
+    expect(() => normalizeTagFilter({ all: [legacyTag] })).toThrow(/exceeding the .*-character limit/);
   });
 
   test('both tag entrances refuse it, so there is no escape hatch on that path', async () => {
@@ -426,17 +423,17 @@ describe('over-long tags written before the cap: the population the Length rule 
     // Forging the row rather than appending it is the point: `assertValidTags`
     // has refused this shape since #136, so a journal cannot be brought into
     // this state through any supported call — only by predating the rule.
-    const streams = (journal as unknown as {
-      readonly streams: Map<string, PersistentEvent<unknown>[]>;
-    }).streams;
+    const streams = (
+      journal as unknown as {
+        readonly streams: Map<string, PersistentEvent<unknown>[]>;
+      }
+    ).streams;
     const stored = streams.get('account-1')!;
     stored[0] = { ...stored[0]!, tags: [legacyTag] };
     const query = new InMemoryQuery(journal);
 
-    await expect(query.currentEventsByTag(legacyTag, offsetStart))
-      .rejects.toThrow(/exceeding the .*-character limit/);
-    expect(() => query.eventsByTag(legacyTag, offsetStart))
-      .toThrow(/exceeding the .*-character limit/);
+    await expect(query.currentEventsByTag(legacyTag, offsetStart)).rejects.toThrow(/exceeding the .*-character limit/);
+    expect(() => query.eventsByTag(legacyTag, offsetStart)).toThrow(/exceeding the .*-character limit/);
     expect(() => normalizeTagFilter({ any: [legacyTag] })).toThrow();
     expect(() => normalizeTagFilter({ not: [legacyTag] })).toThrow();
   });
@@ -444,9 +441,11 @@ describe('over-long tags written before the cap: the population the Length rule 
   test('reading by persistence id still returns it — the route the caveat names', async () => {
     const journal = new InMemoryJournal();
     await journal.append('account-1', [{ event: 'a', tags: ['ledger'] }], 0);
-    const streams = (journal as unknown as {
-      readonly streams: Map<string, PersistentEvent<unknown>[]>;
-    }).streams;
+    const streams = (
+      journal as unknown as {
+        readonly streams: Map<string, PersistentEvent<unknown>[]>;
+      }
+    ).streams;
     const stored = streams.get('account-1')!;
     stored[0] = { ...stored[0]!, tags: [legacyTag] };
     const query = new InMemoryQuery(journal);
@@ -462,14 +461,10 @@ describe('over-long tags written before the cap: the population the Length rule 
     // is made bullet by bullet in `assertValidFilterTags`'s JSDoc. So this
     // scopes to that one bullet rather than to the file.
     const source = readFileSync(
-      join(import.meta.dir, '..', '..', '..', '..', '..',
-        'src', 'persistence', 'storage', 'TagValidator.ts'),
+      join(import.meta.dir, '..', '..', '..', '..', '..', 'src', 'persistence', 'storage', 'TagValidator.ts'),
       'utf8',
     );
-    const lengthBullet = source.slice(
-      source.indexOf('**Length**'),
-      source.indexOf('**Comma**'),
-    );
+    const lengthBullet = source.slice(source.indexOf('**Length**'), source.indexOf('**Comma**'));
     expect(lengthBullet.length).toBeGreaterThan(0);
     expect(lengthBullet).toContain('0.12.0');
     expect(lengthBullet).toContain('persistenceId');

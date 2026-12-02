@@ -174,7 +174,10 @@ function renderedSection(page: string, heading: string): string[] {
 function defaultRow(page: string): { readonly published: string; readonly purpose: string } {
   const rows = renderedSection(page, TABLE_HEADING).filter((line) => line.startsWith(ROW_PREFIX));
   expect(rows, `${page}: the ${TABLE_HEADING} table must have exactly one dispatcher.default row`).toHaveLength(1);
-  const cells = rows[0]!.split(/(?<!\\)\|/).slice(1, -1).map((cell) => cell.trim());
+  const cells = rows[0]!
+    .split(/(?<!\\)\|/)
+    .slice(1, -1)
+    .map((cell) => cell.trim());
   expect(cells, `${page}: ${rows[0]}`).toHaveLength(3);
   return { published: cells[1]!, purpose: cells[2]! };
 }
@@ -249,33 +252,46 @@ describe('the configuration page publishes the dispatcher the code runs by defau
     expect([...new Set(named)].sort(), `${page}: the kinds the dispatcher.default row names`).toEqual([...KINDS].sort());
   });
 
-  test.each([...PAGES])('$language: the row marks the shipped default as the default, and nothing else', ({ page, defaultMarker }) => {
-    const { purpose } = defaultRow(page);
-    const marked = [...purpose.matchAll(/`([^`]+)` \(([^)]+)\)/g)]
-      .filter((match) => `(${match[2]})` === defaultMarker)
-      .map((match) => match[1]);
-    expect(marked, `${page}: the kinds the row marks ${defaultMarker}`).toEqual([shippedDefault]);
-  });
+  test.each([...PAGES])(
+    '$language: the row marks the shipped default as the default, and nothing else',
+    ({ page, defaultMarker }) => {
+      const { purpose } = defaultRow(page);
+      const marked = [...purpose.matchAll(/`([^`]+)` \(([^)]+)\)/g)]
+        .filter((match) => `(${match[2]})` === defaultMarker)
+        .map((match) => match[1]);
+      expect(marked, `${page}: the kinds the row marks ${defaultMarker}`).toEqual([shippedDefault]);
+    },
+  );
 
-  test.each([...PAGES])('$language: the fallback the row names is the dispatcher an unrecognised kind builds', async ({ page, fallback }) => {
-    const documented = fallback.exec(defaultRow(page).purpose)?.[1];
-    expect(documented, `${page}: the row does not say what an unset or unrecognised value falls back to`).toBeDefined();
-    expect(KINDS, `${page}: the row falls back to "${documented}", which is no kind`).toContain(documented as DispatcherKind);
-    // An unset key reads exactly as an unrecognised one, so building the
-    // second is building the first too: the reference layer under every
-    // system always sets the key, so only the reader can show "unset".
-    expect(readDispatcherOptionsFromConfig(Config.empty())).toEqual(
-      readDispatcherOptionsFromConfig(Config.parseString(`${ConfigKeys.dispatcher.default} = "${UNRECOGNISED_KIND}"`)),
-    );
-    expect(await dispatcherBuiltFor(UNRECOGNISED_KIND)).toBeInstanceOf(DISPATCHER_OF_KIND[documented as DispatcherKind]);
-  });
+  test.each([...PAGES])(
+    '$language: the fallback the row names is the dispatcher an unrecognised kind builds',
+    async ({ page, fallback }) => {
+      const documented = fallback.exec(defaultRow(page).purpose)?.[1];
+      expect(documented, `${page}: the row does not say what an unset or unrecognised value falls back to`).toBeDefined();
+      expect(KINDS, `${page}: the row falls back to "${documented}", which is no kind`).toContain(documented as DispatcherKind);
+      // An unset key reads exactly as an unrecognised one, so building the
+      // second is building the first too: the reference layer under every
+      // system always sets the key, so only the reader can show "unset".
+      expect(readDispatcherOptionsFromConfig(Config.empty())).toEqual(
+        readDispatcherOptionsFromConfig(Config.parseString(`${ConfigKeys.dispatcher.default} = "${UNRECOGNISED_KIND}"`)),
+      );
+      expect(await dispatcherBuiltFor(UNRECOGNISED_KIND)).toBeInstanceOf(DISPATCHER_OF_KIND[documented as DispatcherKind]);
+    },
+  );
 
-  test.each([...PAGES])('$language: the application.conf sample shows the shipped default and lists every kind', ({ page, sampleHeading }) => {
-    const { line, sample } = dispatcherSample(page, sampleHeading);
-    expect(sample.getString(ConfigKeys.dispatcher.default), `${sampleHeading}: ${line.trim()}`).toBe(shippedDefault);
-    const listed = line.split('#')[1]?.split('|').map((name) => name.trim()) ?? [];
-    expect([...listed].sort(), `${sampleHeading}: ${line.trim()}`).toEqual([...KINDS].sort());
-  });
+  test.each([...PAGES])(
+    '$language: the application.conf sample shows the shipped default and lists every kind',
+    ({ page, sampleHeading }) => {
+      const { line, sample } = dispatcherSample(page, sampleHeading);
+      expect(sample.getString(ConfigKeys.dispatcher.default), `${sampleHeading}: ${line.trim()}`).toBe(shippedDefault);
+      const listed =
+        line
+          .split('#')[1]
+          ?.split('|')
+          .map((name) => name.trim()) ?? [];
+      expect([...listed].sort(), `${sampleHeading}: ${line.trim()}`).toEqual([...KINDS].sort());
+    },
+  );
 });
 
 describe('the other pages agree with it', () => {
@@ -288,7 +304,9 @@ describe('the other pages agree with it', () => {
     const markers: string[] = [];
     const offenders: string[] = [];
     for (const page of documentationPages()) {
-      const lines = readFileSync(page, 'utf8').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').split(/\r?\n/);
+      const lines = readFileSync(page, 'utf8')
+        .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+        .split(/\r?\n/);
       lines.forEach((line, index) => {
         for (const pattern of DEFAULT_MARKERS) {
           for (const match of line.matchAll(pattern)) {
@@ -306,19 +324,30 @@ describe('the other pages agree with it', () => {
     expect(offenders, `marked as the default, but ${defaultClass} ("${shippedDefault}") is`).toEqual([]);
   });
 
-  test.each([...TABLE_PAGES])('$language: the actor-system settings table names the default and the key that picks it', ({ actorSystem }) => {
-    const rows = readFileSync(actorSystem, 'utf8').split(/\r?\n/).filter((line) => line.startsWith('| `dispatcher` |'));
-    expect(rows, `${actorSystem}: the settings table must have exactly one dispatcher row`).toHaveLength(1);
-    expect(rows[0], `${actorSystem}: the dispatcher row`).toContain(`\`${shippedDefaultClass()}\``);
-    expect(rows[0], `${actorSystem}: the dispatcher row`).toContain(`\`${ConfigKeys.dispatcher.default}\``);
-  });
+  test.each([...TABLE_PAGES])(
+    '$language: the actor-system settings table names the default and the key that picks it',
+    ({ actorSystem }) => {
+      const rows = readFileSync(actorSystem, 'utf8')
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith('| `dispatcher` |'));
+      expect(rows, `${actorSystem}: the settings table must have exactly one dispatcher row`).toHaveLength(1);
+      expect(rows[0], `${actorSystem}: the dispatcher row`).toContain(`\`${shippedDefaultClass()}\``);
+      expect(rows[0], `${actorSystem}: the dispatcher row`).toContain(`\`${ConfigKeys.dispatcher.default}\``);
+    },
+  );
 
   test.each([...TABLE_PAGES])('$language: the compatibility matrix lists every dispatcher class', ({ compatibility }) => {
     // The fairness smoke case runs the default on all three runtimes, so a
     // matrix leaving it out under-reports what is gated.
-    const tableLines = readFileSync(compatibility, 'utf8').split(/\r?\n/).filter((line) => line.startsWith('|'));
-    const named = new Set(tableLines.flatMap((line) => [...line.matchAll(/`([A-Z][A-Za-z]*Dispatcher)`/g)].map((match) => match[1])));
-    const missing = Object.values(DISPATCHER_OF_KIND).map((dispatcherClass) => dispatcherClass.name).filter((name) => !named.has(name));
+    const tableLines = readFileSync(compatibility, 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('|'));
+    const named = new Set(
+      tableLines.flatMap((line) => [...line.matchAll(/`([A-Z][A-Za-z]*Dispatcher)`/g)].map((match) => match[1])),
+    );
+    const missing = Object.values(DISPATCHER_OF_KIND)
+      .map((dispatcherClass) => dispatcherClass.name)
+      .filter((name) => !named.has(name));
     expect(missing, `${compatibility}: dispatcher classes the matrix does not list`).toEqual([]);
   });
 });
@@ -329,7 +358,8 @@ describe('the dispatcher classes say the same', () => {
     // it is the default" beside a `HybridDispatcher` saying the same of itself.
     const source = readFileSync(DISPATCHER_SOURCE, 'utf8');
     const claimants: string[] = KINDS.filter((kind) =>
-      /\bis the default\b/i.test(classDocumentation(source, DISPATCHER_OF_KIND[kind].name)));
+      /\bis the default\b/i.test(classDocumentation(source, DISPATCHER_OF_KIND[kind].name)),
+    );
     expect(claimants, 'the dispatcher classes whose doc comment says it is the default').toEqual([shippedDefault]);
   });
 });

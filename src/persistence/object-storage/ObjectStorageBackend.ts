@@ -92,7 +92,10 @@ export interface ObjectStorageBackend {
  * higher layers can detect it portably.
  */
 export class ObjectStorageConcurrencyError extends Error {
-  constructor(public readonly key: string, message?: string) {
+  constructor(
+    public readonly key: string,
+    message?: string,
+  ) {
     super(message ?? `object-storage CAS conflict on key ${key}`);
     this.name = 'ObjectStorageConcurrencyError';
   }
@@ -100,7 +103,10 @@ export class ObjectStorageConcurrencyError extends Error {
 
 /** Generic fault from a backend operation that isn't a CAS conflict. */
 export class ObjectStorageBackendError extends Error {
-  constructor(message: string, public readonly cause?: unknown) {
+  constructor(
+    message: string,
+    public readonly cause?: unknown,
+  ) {
     super(message);
     this.name = 'ObjectStorageBackendError';
   }
@@ -125,20 +131,17 @@ export const OBJECT_STORAGE_IDENTITY_KEY = 'storage-identity';
  */
 export async function resolveObjectStorageIdentity(backend: ObjectStorageBackend): Promise<string> {
   try {
-    await backend.put(
-      OBJECT_STORAGE_IDENTITY_KEY,
-      new TextEncoder().encode(crypto.randomUUID()),
-      { contentType: 'text/plain', ifNoneMatch: '*' },
-    );
+    await backend.put(OBJECT_STORAGE_IDENTITY_KEY, new TextEncoder().encode(crypto.randomUUID()), {
+      contentType: 'text/plain',
+      ifNoneMatch: '*',
+    });
   } catch (e) {
     if (!(e instanceof ObjectStorageConcurrencyError)) throw e;
   }
   const fetched = await backend.get(OBJECT_STORAGE_IDENTITY_KEY);
   const object = fetched.toNullable();
   if (object === null) {
-    throw new ObjectStorageBackendError(
-      `${OBJECT_STORAGE_IDENTITY_KEY} object missing after the create-only put`,
-    );
+    throw new ObjectStorageBackendError(`${OBJECT_STORAGE_IDENTITY_KEY} object missing after the create-only put`);
   }
   const identity = new TextDecoder().decode(object.body).trim();
   if (identity.length === 0) {

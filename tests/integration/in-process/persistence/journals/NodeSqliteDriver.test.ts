@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { setRuntimeOverride } from '../../../../../src/runtime/Detect.js';
-import {
-  NodeSqliteDriver,
-  getSqliteDriver,
-  resetSqliteDriverCache,
-} from '../../../../../src/runtime/sqlite/index.js';
+import { NodeSqliteDriver, getSqliteDriver, resetSqliteDriverCache } from '../../../../../src/runtime/sqlite/index.js';
 import { SqliteJournal } from '../../../../../src/persistence/journals/SqliteJournal.js';
 import { SqliteJournalOptions } from '../../../../../src/persistence/journals/SqliteJournalOptions.js';
 import { SqliteSnapshotStore } from '../../../../../src/persistence/snapshot-stores/SqliteSnapshotStore.js';
@@ -50,14 +46,16 @@ describe('getSqliteDriver — runtime dispatch', () => {
 
 describeIfAvailable('NodeSqliteDriver — journal and snapshot store', () => {
   test('journal append / read / highestSeq round-trip', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:')
-      .withDriver(new NodeSqliteDriver());
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:').withDriver(new NodeSqliteDriver());
     const journal = new SqliteJournal(journalOptions);
-    const written = await journal.append('account-1', [
-      { event: 'created', tags: ['ledger'] },
-      { event: 'deposited', tags: ['ledger', 'audit'] },
-    ], 0);
+    const written = await journal.append(
+      'account-1',
+      [
+        { event: 'created', tags: ['ledger'] },
+        { event: 'deposited', tags: ['ledger', 'audit'] },
+      ],
+      0,
+    );
     expect(written.map((e) => e.sequenceNr)).toEqual([1, 2]);
     const read = await journal.read<string>('account-1', 1);
     expect(read.map((e) => e.event)).toEqual(['created', 'deposited']);
@@ -69,9 +67,7 @@ describeIfAvailable('NodeSqliteDriver — journal and snapshot store', () => {
   });
 
   test('a rejected append rolls back the synthesized transaction', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:')
-      .withDriver(new NodeSqliteDriver());
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:').withDriver(new NodeSqliteDriver());
     const journal = new SqliteJournal(journalOptions);
     await journal.append('account-2', [{ event: 'a' }], 0);
     // `node:sqlite` has no `transaction()` helper, so the driver issues
@@ -85,10 +81,7 @@ describeIfAvailable('NodeSqliteDriver — journal and snapshot store', () => {
   });
 
   test('snapshot store save / loadLatest / keepN prune', async () => {
-    const storeOptions = SqliteSnapshotStoreOptions.create()
-      .withPath(':memory:')
-      .withDriver(new NodeSqliteDriver())
-      .withKeepN(2);
+    const storeOptions = SqliteSnapshotStoreOptions.create().withPath(':memory:').withDriver(new NodeSqliteDriver()).withKeepN(2);
     const store = new SqliteSnapshotStore(storeOptions);
     for (const seq of [1, 2, 3]) await store.save('account-1', seq, { seq });
     expect((await store.loadLatest<{ seq: number }>('account-1')).toNullable()?.sequenceNr).toBe(3);
@@ -99,7 +92,7 @@ describeIfAvailable('NodeSqliteDriver — journal and snapshot store', () => {
 
 describe('NodeSqliteDriver — guards', () => {
   test('open before preload fails with an actionable message', () => {
-    if (available) return;   // preload already ran via isAvailable()
+    if (available) return; // preload already ran via isAvailable()
     expect(() => new NodeSqliteDriver().open(':memory:')).toThrow(/preload/);
   });
 });

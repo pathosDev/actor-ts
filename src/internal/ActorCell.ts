@@ -38,13 +38,7 @@ import type { DeploymentEntry } from './Deployment.js';
 import { USER_GUARDIAN_NAME } from './Guardian.js';
 import type { Behavior } from '../typed/Behavior.js';
 import { typedActor } from '../typed/Spawn.js';
-import {
-  ActorInitializationError,
-  defaultStrategy,
-  Directive,
-  RestartBudget,
-  type SupervisorStrategy,
-} from '../Supervision.js';
+import { ActorInitializationError, defaultStrategy, Directive, RestartBudget, type SupervisorStrategy } from '../Supervision.js';
 import {
   ActorKilledError,
   ActorRestarted,
@@ -86,7 +80,6 @@ import type {
   WatchNotifyCommand,
 } from './SystemCommand.js';
 import type { Cancellable } from '../Scheduler.js';
-import { match } from 'ts-pattern';
 import { fromNullable, type Option } from '../util/Option.js';
 import { randomId } from '../util/RandomString.js';
 import { TokenBucket } from '../util/TokenBucket.js';
@@ -145,10 +138,10 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    */
   private _log: Logger | null = null;
   get log(): Logger {
-    return this._log ??= new DisplayNameLogger(
+    return (this._log ??= new DisplayNameLogger(
       this.system.log.withSource(this.path.toString()),
       () => this._customDisplayName() ?? '',
-    );
+    ));
   }
 
   /**
@@ -414,7 +407,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    */
   private _timers: CellTimerScheduler<TMessage> | null = null;
   get timers(): TimerScheduler<TMessage> {
-    return this._timers ??= new CellTimerScheduler<TMessage>(this);
+    return (this._timers ??= new CellTimerScheduler<TMessage>(this));
   }
 
   /**
@@ -457,20 +450,16 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // `user`" identifies the user guardian exactly.  The root cell is built
     // from a literal blueprint rather than through `actorBlueprintOf`, which is
     // why this is derived from the tree and not from an option.
-    this._userGuardian = parent !== null
-      && parent._parent === null && name === USER_GUARDIAN_NAME;
+    this._userGuardian = parent !== null && parent._parent === null && name === USER_GUARDIAN_NAME;
     // The guardian itself is excluded: it is the framework's actor, and only
     // what it is asked to spawn is the application's.
-    this._applicationTree = !this._userGuardian
-      && (blueprint.applicationOwned === true
-        || parent?._applicationTree === true
-        || parent?._userGuardian === true);
+    this._applicationTree =
+      !this._userGuardian
+      && (blueprint.applicationOwned === true || parent?._applicationTree === true || parent?._userGuardian === true);
     this._entity = blueprint.entity ?? null;
     this._displayNameOverride = blueprint.displayName ?? null;
     const uid = parent ? system._nextActorUid() : 0;
-    this.path = parent
-      ? parent.path.child(name, uid)
-      : new ActorPath(name, null, system.name, uid);
+    this.path = parent ? parent.path.child(name, uid) : new ActorPath(name, null, system.name, uid);
     // The path first, because the per-path layer is keyed on it; looked up
     // once, here, and handed on rather than kept — nothing reads it after the
     // throughput and the queue are decided.
@@ -483,9 +472,13 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
 
   /* ============================ ActorContext API ============================ */
 
-  get sender(): Option<ActorRef> { return fromNullable(this._currentSender); }
+  get sender(): Option<ActorRef> {
+    return fromNullable(this._currentSender);
+  }
 
-  get parent(): Option<ActorRef> { return fromNullable(this._parent ? this._parent.self : null); }
+  get parent(): Option<ActorRef> {
+    return fromNullable(this._parent ? this._parent.self : null);
+  }
 
   get children(): ReadonlyArray<ActorRef> {
     const out: ActorRef[] = [];
@@ -493,7 +486,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     return out;
   }
 
-  get entity(): Option<EntityContext> { return fromNullable(this._entity); }
+  get entity(): Option<EntityContext> {
+    return fromNullable(this._entity);
+  }
 
   /**
    * Read through to the system on every access rather than snapshotting
@@ -502,7 +497,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * must not leave already-running actors holding `None` or a dead
    * instance.
    */
-  get cluster(): Option<Cluster> { return this.system.cluster; }
+  get cluster(): Option<Cluster> {
+    return this.system.cluster;
+  }
 
   setDisplayName(name: string): void {
     this._displayNameOverride = name;
@@ -548,8 +545,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
   private _onDisplayNameFailed(error: unknown): void {
     if (this._displayNameFailed) return;
     this._displayNameFailed = true;
-    this.system.log.withSource(this.path.toString())
-      .warn('displayName() threw — falling back to the actor path', error);
+    this.system.log.withSource(this.path.toString()).warn('displayName() threw — falling back to the actor path', error);
   }
 
   spawn<T>(actor: ActorClassOrFactory<T>, name: string, options?: ActorOptions<T>): ActorRef<T> {
@@ -567,7 +563,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * that name — with the `generated` source, since it carries the reserved
    * prefix — when the placement stays here after all.
    */
-  _nextAnonymousName(): string { return this._anonymousChildName(); }
+  _nextAnonymousName(): string {
+    return this._anonymousChildName();
+  }
 
   /** @internal See {@link _nextAnonymousName}. */
   _spawnWithGeneratedName<T>(actor: ActorClassOrFactory<T>, name: string, options?: ActorOptions<T>): ActorRef<T> {
@@ -579,9 +577,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
   }
 
   spawnTypedAnonymous<T>(behavior: Behavior<T>): ActorRef<T> {
-    return this._createChild(
-      actorBlueprintOf(typedActor<T>(behavior)), this._anonymousChildName(), 'generated',
-    );
+    return this._createChild(actorBlueprintOf(typedActor<T>(behavior)), this._anonymousChildName(), 'generated');
   }
 
   /**
@@ -620,11 +616,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * produced is exactly what that rule reserves.  Making it a required argument
    * means a future spawn variant cannot quietly inherit the wrong answer.
    */
-  private _createChild<T>(
-    blueprint: ActorBlueprint<T>,
-    name: string,
-    nameSource: 'caller' | 'generated',
-  ): ActorRef<T> {
+  private _createChild<T>(blueprint: ActorBlueprint<T>, name: string, nameSource: 'caller' | 'generated'): ActorRef<T> {
     if (nameSource === 'caller') assertUserAssignableName(name, this.path);
     if (this.state === 'terminated' || this.state === 'terminating') {
       throw new Error(`Cannot spawn children from terminated actor ${this.path}`);
@@ -660,7 +652,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * it into a permanent API promise about a number callers would branch on.
    * Only code that lives inside the framework may look.
    */
-  get mailboxSize(): number { return this.mailbox.size; }
+  get mailboxSize(): number {
+    return this.mailbox.size;
+  }
 
   /**
    * @internal Has this cell run out of work it could still make progress on?
@@ -762,9 +756,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       className: this.actor?.constructor.name ?? '?',
       messageType: describeMessageType(env.message),
       handleTimeMs,
-      outcome: failure !== null
-        ? 'error'
-        : this._currentEnvelope === null ? 'stashed' : 'ok',
+      outcome: failure !== null ? 'error' : this._currentEnvelope === null ? 'stashed' : 'ok',
     });
   }
 
@@ -779,9 +771,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // `stash()` nulls the current envelope to mark the message as owned
     // by the stash — which is exactly how a stashed handling is told
     // apart from one that simply returned.
-    const outcome: MessageOutcome = failure !== null
-      ? 'error'
-      : this._currentEnvelope === null ? 'stashed' : 'ok';
+    const outcome: MessageOutcome = failure !== null ? 'error' : this._currentEnvelope === null ? 'stashed' : 'ok';
     this._explain?.record({
       atMs: startedAtMs,
       messageType: describeMessageType(env.message),
@@ -871,9 +861,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     if (!accepted) {
       this.log.warn(
         `watch(${ref.path}) cannot deliver Terminated: `
-        + (remoteWatcher.isSome()
-          ? 'the ref is neither a local actor nor a remote actor ref'
-          : 'the ref is not local and this system has not joined a cluster'),
+          + (remoteWatcher.isSome()
+            ? 'the ref is neither a local actor nor a remote actor ref'
+            : 'the ref is not local and this system has not joined a cluster'),
       );
     }
     return ref;
@@ -962,7 +952,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     this.schedule();
   }
 
-  get stashSize(): number { return this._stashBuffer.length; }
+  get stashSize(): number {
+    return this._stashBuffer.length;
+  }
 
   /**
    * @internal The replay half of {@link unstashAll}, without the buffer half.
@@ -1023,9 +1015,11 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       return;
     }
     try {
-      this.mailbox.prependUser(messages.map((message, index) => (undroppable?.[index] === true
-        ? { message, sender: null, undroppable: true }
-        : { message, sender: null })));
+      this.mailbox.prependUser(
+        messages.map((message, index) =>
+          undroppable?.[index] === true ? { message, sender: null, undroppable: true } : { message, sender: null },
+        ),
+      );
     } catch (cause) {
       this.deadLetterMessages(messages);
       throw cause;
@@ -1136,10 +1130,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
   private handleThrottleExcess(env: Envelope<TMessage>): boolean {
     if (!this._throttleBucket) return false; // can't happen in practice
     if (this._throttleOnExcess === 'drop') {
-      this.log.debug(
-        `actor throttle: bucket empty in 'drop' mode — discarding message`,
-        { message: env.message },
-      );
+      this.log.debug(`actor throttle: bucket empty in 'drop' mode — discarding message`, { message: env.message });
       return true;
     }
     // 'pause' mode — put the message back at the head of the mailbox
@@ -1162,20 +1153,20 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     this.mailbox.prependUser([env]);
     if (this._throttleResumeTimer) return true; // already armed
     const waitMs = Math.max(1, this._throttleBucket.timeUntilNext(1));
-    this._throttleResumeTimer = this.system.scheduler.scheduleOnceFunction(
-      waitMs, () => {
-        this._throttleResumeTimer = null;
-        if (this.state === 'running' && this.mailbox.hasMessages()) {
-          this.schedule();
-        }
-      },
-    );
+    this._throttleResumeTimer = this.system.scheduler.scheduleOnceFunction(waitMs, () => {
+      this._throttleResumeTimer = null;
+      if (this.state === 'running' && this.mailbox.hasMessages()) {
+        this.schedule();
+      }
+    });
     return true;
   }
 
   /* ============================== Internal API ============================== */
 
-  /** @internal */ isTerminated(): boolean { return this.state === 'terminated'; }
+  /** @internal */ isTerminated(): boolean {
+    return this.state === 'terminated';
+  }
   /**
    * @internal — terminated, or on the way there.
    *
@@ -1185,7 +1176,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * "will this actor still do work?" is answered by this predicate, not by that
    * one — anything routing or balancing on liveness wants this.
    */
-  isStopping(): boolean { return this.state === 'terminated' || this.state === 'terminating'; }
+  isStopping(): boolean {
+    return this.state === 'terminated' || this.state === 'terminating';
+  }
 
   /**
    * @internal — test-only seam exposing the underlying mailbox so
@@ -1193,7 +1186,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * is `BoundedMailbox`).  NOT for production use — the mailbox
    * surface is private by design.
    */
-  _mailboxForTest(): Mailbox<TMessage> { return this.mailbox; }
+  _mailboxForTest(): Mailbox<TMessage> {
+    return this.mailbox;
+  }
 
   /**
    * @internal — test-only seam exposing the releases held for queued signals,
@@ -1201,7 +1196,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * is "none held", which is also the receive path's cheap case.  NOT for
    * production use.
    */
-  _pendingReleasesForTest(): ReadonlyMap<unknown, () => void> | null { return this._pendingReleases; }
+  _pendingReleasesForTest(): ReadonlyMap<unknown, () => void> | null {
+    return this._pendingReleases;
+  }
 
   /**
    * The one door every user message goes through on its way into the queue.
@@ -1370,11 +1367,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
 
   /** Hold `release` until `message` is handed over — see {@link postSignalEnvelope}. */
   private _holdRelease(message: TMessage, release: () => void): void {
-    const releases = this._pendingReleases ??= new Map<unknown, () => void>();
+    const releases = (this._pendingReleases ??= new Map<unknown, () => void>());
     if (releases.has(message)) {
-      throw new Error(
-        `${this.path}: this message is already waiting on a release — post a fresh message object per release`,
-      );
+      throw new Error(`${this.path}: this message is already waiting on a release — post a fresh message object per release`);
     }
     releases.set(message, release);
   }
@@ -1411,11 +1406,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     try {
       release();
     } catch (e) {
-      this._report(
-        'error',
-        `a release for ${describeMessageType(message)} threw — the message is handed over regardless`,
-        e,
-      );
+      this._report('error', `a release for ${describeMessageType(message)} threw — the message is handed over regardless`, e);
     }
   }
 
@@ -1549,16 +1540,17 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * `actor_mailbox_size` needs the former (#745).  The registry's per-family
    * cap stays the backstop for a deployment that mints an id per actor anyway.
    */
-  private _observeQueueDelay(
-    metrics: MetricsRegistry, dispatcherId: string, requestedAt: number,
-  ): void {
-    metrics.histogram(
-      'actor_dispatcher_queue_delay_seconds', { dispatcher: dispatcherId },
-      {
-        help: 'Time an actor turn waited between being handed to a dispatcher and starting, seconds.',
-        buckets: DISPATCHER_QUEUE_DELAY_BUCKETS_SECONDS,
-      },
-    ).observe((performance.now() - requestedAt) / 1000);
+  private _observeQueueDelay(metrics: MetricsRegistry, dispatcherId: string, requestedAt: number): void {
+    metrics
+      .histogram(
+        'actor_dispatcher_queue_delay_seconds',
+        { dispatcher: dispatcherId },
+        {
+          help: 'Time an actor turn waited between being handed to a dispatcher and starting, seconds.',
+          buckets: DISPATCHER_QUEUE_DELAY_BUCKETS_SECONDS,
+        },
+      )
+      .observe((performance.now() - requestedAt) / 1000);
   }
 
   /**
@@ -1653,9 +1645,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * measured 3-8 % of tell throughput.  See {@link LogContext.runFresh}.
    */
   private runReported(dispatcherId: string): Promise<void> {
-    return LogContext.runFresh(() => this.run().catch(
-      (error: unknown) => this.system._reportDispatcherError(error, dispatcherId, this.self),
-    ));
+    return LogContext.runFresh(() =>
+      this.run().catch((error: unknown) => this.system._reportDispatcherError(error, dispatcherId, this.self)),
+    );
   }
 
   /**
@@ -1763,15 +1755,24 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // given up: adding a `SystemCommand` variant without a case here makes the
     // `never` assignment below fail to compile.
     switch (command.kind) {
-      case 'create': return this.onCreate();
-      case 'terminate': return this.onTerminate();
-      case 'recreate': return this.onRecreate(command);
-      case 'suspend': return this.onSuspend();
-      case 'resume': return this.onResume();
-      case 'failure': return this.onFailure(command);
-      case 'childTerminated': return this.onChildTerminated(command);
-      case 'watchNotify': return this.onWatchNotify(command);
-      case 'receiveTimeout': return this.onReceiveTimeout(command);
+      case 'create':
+        return this.onCreate();
+      case 'terminate':
+        return this.onTerminate();
+      case 'recreate':
+        return this.onRecreate(command);
+      case 'suspend':
+        return this.onSuspend();
+      case 'resume':
+        return this.onResume();
+      case 'failure':
+        return this.onFailure(command);
+      case 'childTerminated':
+        return this.onChildTerminated(command);
+      case 'watchNotify':
+        return this.onWatchNotify(command);
+      case 'receiveTimeout':
+        return this.onReceiveTimeout(command);
       default: {
         const _exhaustive: never = command;
         void _exhaustive;
@@ -1881,10 +1882,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       // the receive path makes for its counters (#411).
       const metrics = this.system._metricsRegistry;
       if (metrics !== null) {
-        metrics.counter(
-          'actor_created_total', {},
-          { help: 'Cumulative count of actors successfully started.' },
-        ).inc();
+        metrics.counter('actor_created_total', {}, { help: 'Cumulative count of actors successfully started.' }).inc();
       }
       // Gated like its counterpart in `finalizeTermination`: the parent-path
       // argument alone forces a path render, and nothing renders a path for an
@@ -2010,10 +2008,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // Gated like its counterpart in `onCreate`, and for the same reason.
     const metrics = this.system._metricsRegistry;
     if (metrics !== null) {
-      metrics.counter(
-        'actor_terminated_total', {},
-        { help: 'Cumulative count of actors that have been stopped.' },
-      ).inc();
+      metrics.counter('actor_terminated_total', {}, { help: 'Cumulative count of actors that have been stopped.' }).inc();
     }
     // The event object itself is only worth building if somebody is listening;
     // an unobserved system publishes one per actor stop and iterates nobody.
@@ -2144,10 +2139,13 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       // Stock metric: count restarts, by actor class (#916) — the label that
       // answers "which actor is restarting" while staying bounded by the
       // program; the path would be one series per entity (#658, #745).
-      metricsOf(this.system).counter(
-        'actor_restarted_total', { class: next.constructor.name },
-        { help: 'Cumulative count of supervisor-driven actor restarts.' },
-      ).inc();
+      metricsOf(this.system)
+        .counter(
+          'actor_restarted_total',
+          { class: next.constructor.name },
+          { help: 'Cumulative count of supervisor-driven actor restarts.' },
+        )
+        .inc();
       this.system.eventStream.publish(new ActorRestarted(this.self, cause));
       if (this.system._diagnostics.debugLifecycle) {
         this._report('debug', () => `restarted after ${cause.name}: ${cause.message}`);
@@ -2240,10 +2238,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * properties versus field initializers.  Passing it makes the question
    * moot.
    */
-  private _createMailbox(
-    blueprint: ActorBlueprint<TMessage>,
-    deployment: DeploymentEntry | undefined,
-  ): Mailbox<TMessage> {
+  private _createMailbox(blueprint: ActorBlueprint<TMessage>, deployment: DeploymentEntry | undefined): Mailbox<TMessage> {
     const mailbox = this._buildMailbox(blueprint, deployment);
     this._wireDropReporting(mailbox);
     return mailbox;
@@ -2260,10 +2255,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
   }
 
   /** The queue itself, for shapes 1 to 4 — see {@link _createMailbox}. */
-  private _buildMailbox(
-    blueprint: ActorBlueprint<TMessage>,
-    deployment: DeploymentEntry | undefined,
-  ): Mailbox<TMessage> {
+  private _buildMailbox(blueprint: ActorBlueprint<TMessage>, deployment: DeploymentEntry | undefined): Mailbox<TMessage> {
     if (blueprint.mailbox) return blueprint.mailbox();
     const bound = this._resolveMailboxBound(blueprint, deployment);
     return bound === undefined ? new Mailbox<TMessage>() : new BoundedMailbox<TMessage>(bound);
@@ -2297,16 +2289,12 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     deployment: DeploymentEntry | undefined,
   ): MailboxBound | undefined {
     const systemDefault = this.system._defaultMailbox;
-    const capacity = blueprint.mailboxCapacity
-      ?? deployment?.mailboxCapacity
-      ?? (this._applicationTree ? systemDefault.capacity : undefined);
+    const capacity =
+      blueprint.mailboxCapacity ?? deployment?.mailboxCapacity ?? (this._applicationTree ? systemDefault.capacity : undefined);
     if (capacity === undefined || capacity === 0) return undefined;
     return {
       capacity,
-      overflow: blueprint.mailboxOverflow
-        ?? deployment?.mailboxOverflow
-        ?? systemDefault.overflow
-        ?? DEFAULT_MAILBOX_OVERFLOW,
+      overflow: blueprint.mailboxOverflow ?? deployment?.mailboxOverflow ?? systemDefault.overflow ?? DEFAULT_MAILBOX_OVERFLOW,
     };
   }
 
@@ -2371,9 +2359,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     const isControl = actor._controlMessages();
     if (isControl === undefined) return;
     const bound = this._resolveMailboxBound(this.blueprint, this._deploymentEntry());
-    const next = new ControlAwareMailbox<TMessage>(
-      bound === undefined ? { isControl } : { isControl, ...bound },
-    );
+    const next = new ControlAwareMailbox<TMessage>(bound === undefined ? { isControl } : { isControl, ...bound });
     const previous = this.mailbox;
     for (const envelope of previous.drainSystem()) next.enqueueSystem(envelope);
     for (const envelope of previous.drainUser()) next.enqueueSignal(envelope);
@@ -2396,7 +2382,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     const depth = this.mailbox.size;
     this.log.warn(
       `mailbox depth ${depth} — this actor is falling behind its producers; `
-      + 'bound it with ActorOptions.withMailboxCapacity(...) or slow the senders',
+        + 'bound it with ActorOptions.withMailboxCapacity(...) or slow the senders',
     );
     this._mailboxWarnAt = depth * 2;
   }
@@ -2458,12 +2444,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     const timerTick = (envelope as Envelope<TMessage> | undefined)?.timerTick;
     if (timerTick !== undefined) this._timers?._onTickDone(timerTick);
     if (this._deadLetterMailboxDrops) {
-      this.system.deadLetters.tell(new DeadLetter(
-        envelope.message,
-        envelope.sender,
-        this.self,
-        { context: envelope.context, trace: envelope.trace },
-      ));
+      this.system.deadLetters.tell(
+        new DeadLetter(envelope.message, envelope.sender, this.self, { context: envelope.context, trace: envelope.trace }),
+      );
     }
     // The one metric site here that is hot exactly when the system is in
     // trouble: a mailbox sheds load under saturation, so this runs per dropped
@@ -2550,10 +2533,13 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // The two literals below are the whole per-message metric allocation, and
     // they were being built at the call site for a noop that discards them.
     if (metrics !== null) {
-      metrics.counter(
-        'actor_messages_delivered_total', {},
-        { help: 'Cumulative count of user messages delivered to actor onReceive.' },
-      ).inc();
+      metrics
+        .counter(
+          'actor_messages_delivered_total',
+          {},
+          { help: 'Cumulative count of user messages delivered to actor onReceive.' },
+        )
+        .inc();
       // How long this message sat in the queue before its turn — the
       // companion to `actor_message_handler_seconds`, which measures only
       // what happens after.  A slow actor and a busy one look identical in
@@ -2568,13 +2554,16 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       // negative number into the histogram's sum and make the derived
       // average nonsense long after the correction.
       if (env.enqueuedAtMs !== undefined && env.replayed !== true) {
-        metrics.histogram(
-          'actor_mailbox_wait_seconds', {},
-          {
-            help: 'Time user messages spent queued in a mailbox before delivery, seconds.',
-            buckets: MAILBOX_WAIT_BUCKETS_SECONDS,
-          },
-        ).observe(Math.max(0, Date.now() - env.enqueuedAtMs) / 1000);
+        metrics
+          .histogram(
+            'actor_mailbox_wait_seconds',
+            {},
+            {
+              help: 'Time user messages spent queued in a mailbox before delivery, seconds.',
+              buckets: MAILBOX_WAIT_BUCKETS_SECONDS,
+            },
+          )
+          .observe(Math.max(0, Date.now() - env.enqueuedAtMs) / 1000);
       }
       // How deep the queue was when this message was picked — the
       // *distribution* `actor_mailbox_size` cannot be.  That gauge samples an
@@ -2594,13 +2583,16 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       // the floor rather than 0, so "quiet" is a bucket rather than an
       // absence.  `size` is O(1) on every mailbox shape in the tree — the base
       // reads a ring buffer's length, `PriorityMailbox` its ordered array's.
-      metrics.histogram(
-        'actor_mailbox_depth', {},
-        {
-          help: 'Queued user messages at the moment one was delivered, including itself.',
-          buckets: MAILBOX_DEPTH_BUCKETS_MESSAGES,
-        },
-      ).observe(this.mailbox.size + 1);
+      metrics
+        .histogram(
+          'actor_mailbox_depth',
+          {},
+          {
+            help: 'Queued user messages at the moment one was delivered, including itself.',
+            buckets: MAILBOX_DEPTH_BUCKETS_MESSAGES,
+          },
+        )
+        .observe(this.mailbox.size + 1);
     }
 
     // The tracer DOES fall back to the noop rather than being skipped: an
@@ -2639,8 +2631,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // null check in front of it answers the same question by reading a field
     // and short-circuits before the call whenever nothing is tracing.
     let span: Span | null = null;
-    if (!this._internal
-      && (env.trace || this.system._traceRootSpans || (activeTracer !== null && activeTracer.activeSpan()))) {
+    if (!this._internal && (env.trace || this.system._traceRootSpans || (activeTracer !== null && activeTracer.activeSpan()))) {
       // The sender and the payload are what turn a flame graph into a
       // readable message trail; the payload only when something is
       // watching, since serialising every message is not free.
@@ -2824,14 +2815,13 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
         // `onReceive` — and any `become` — sees only the actor's protocol
         // (#662).  A `watchWith` message replaced its `Terminated` above and
         // is the actor's own, so it goes to the behavior like any other.
-        const behavior = delivered instanceof Terminated
-          ? signalTerminated(this.actor!, delivered)
-          : delivered === ReceiveTimeout.instance
-            ? signalReceiveTimeout(this.actor!)
-            : this.behaviorStack[this.behaviorStack.length - 1]!;
-        result = span
-          ? tracer.withActiveSpan(span, () => behavior(delivered))
-          : behavior(delivered);
+        const behavior =
+          delivered instanceof Terminated
+            ? signalTerminated(this.actor!, delivered)
+            : delivered === ReceiveTimeout.instance
+              ? signalReceiveTimeout(this.actor!)
+              : this.behaviorStack[this.behaviorStack.length - 1]!;
+        result = span ? tracer.withActiveSpan(span, () => behavior(delivered)) : behavior(delivered);
       } else if (this._pendingReleases !== null) {
         // Refused and dead-lettered above, so never handed over: the release
         // is let go of without being called.
@@ -2923,9 +2913,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // gated its own read this way since #411.  `0` is never observed — every
     // reader of `elapsedMs` sits behind the same condition that produced it.
     const observer = this.system._dispatchObserver;
-    const elapsedMs = metrics !== null || this._explain !== null || observer !== null
-      ? performance.now() - startNs
-      : 0;
+    const elapsedMs = metrics !== null || this._explain !== null || observer !== null ? performance.now() - startNs : 0;
     // Record handler duration in seconds — Prom convention.  Skipped
     // entirely, not sent to a noop, so the two literals are not built for
     // a call that discards them (#411).
@@ -2933,13 +2921,16 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       // Labelled by class, like the restart counter, so one slow handler among
       // a hundred healthy ones has a series of its own (#999).  Not by path:
       // under sharding that is one series per entity (#658).
-      metrics.histogram(
-        'actor_message_handler_seconds', { class: this.actor?.constructor.name ?? 'unknown' },
-        {
-          help: 'Time spent inside actor onReceive handlers, seconds.',
-          buckets: ACTOR_MESSAGE_HANDLER_BUCKETS_SECONDS,
-        },
-      ).observe(elapsedMs / 1000);
+      metrics
+        .histogram(
+          'actor_message_handler_seconds',
+          { class: this.actor?.constructor.name ?? 'unknown' },
+          {
+            help: 'Time spent inside actor onReceive handlers, seconds.',
+            buckets: ACTOR_MESSAGE_HANDLER_BUCKETS_SECONDS,
+          },
+        )
+        .observe(elapsedMs / 1000);
     }
     // One null check on the hot path; the recorder only exists
     // while somebody is inspecting this actor.
@@ -2954,13 +2945,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // the start, or the one after, and never on the one before.  That is
     // what keeps `mailboxWaitMs` from going negative here too.
     if (this._explain !== null) {
-      this._recordExplain(
-        env,
-        startedAtMs >= 0 ? startedAtMs : Math.ceil(Date.now() - elapsedMs),
-        elapsedMs,
-        failure,
-        span,
-      );
+      this._recordExplain(env, startedAtMs >= 0 ? startedAtMs : Math.ceil(Date.now() - elapsedMs), elapsedMs, failure, span);
     }
     // The whole-system profiler (#226).  Read directly off the system rather
     // than through the extension chain, and read once — the gate above needs
@@ -3015,9 +3000,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     let strategy: SupervisorStrategy;
     let directive: Directive;
     try {
-      strategy = child.blueprint.supervisorStrategy
-        ?? this.actor?.supervisorStrategy()
-        ?? defaultStrategy;
+      strategy = child.blueprint.supervisorStrategy ?? this.actor?.supervisorStrategy() ?? defaultStrategy;
       directive = strategy.decider(cause);
     } catch (e) {
       const deciderError = e instanceof Error ? e : new Error(String(e));
@@ -3026,9 +3009,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       return;
     }
 
-    const affected = strategy.scope === 'all-for-one'
-      ? Array.from(this._children.values())
-      : [child];
+    const affected = strategy.scope === 'all-for-one' ? Array.from(this._children.values()) : [child];
 
     // Act first, report second (#1749): the report runs user code — the
     // logger, the cause's own getters — and must not be able to cost the
@@ -3086,7 +3067,11 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
    * warning on a spent budget is not throttled; it fires once per stop.
    */
   private reportChildFailure(
-    child: ActorCell<any>, cause: Error, message: unknown, directive: Directive, budgetSpent: boolean,
+    child: ActorCell<any>,
+    cause: Error,
+    message: unknown,
+    directive: Directive,
+    budgetSpent: boolean,
   ): void {
     const now = this.system.clock.now();
     if (child._failureLoggedAt !== null && now - child._failureLoggedAt < FAILURE_LOG_INTERVAL_MS) {
@@ -3126,7 +3111,7 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
       this._groupRestartBudget = this.budgetFor(this._groupRestartBudget, strategy);
       return this._groupRestartBudget.registerRestart();
     }
-    const budgets = this._childRestartBudgets ??= new Map();
+    const budgets = (this._childRestartBudgets ??= new Map());
     const name = child.self.path.name;
     const budget = this.budgetFor(budgets.get(name) ?? null, strategy);
     budgets.set(name, budget);
@@ -3221,10 +3206,9 @@ export class ActorCell<TMessage = unknown> implements ActorContext<TMessage> {
     // to cross deliberately, and on the wall clock the only way to cross a
     // realistic one is to wait for it (#1424).
     const generation = this._receiveTimeoutGeneration;
-    this._receiveTimeoutHandle = this.system.scheduler.scheduleOnceFunction(
-      this._receiveTimeoutMs,
-      () => { this.enqueueSystem({ kind: 'receiveTimeout', generation }); },
-    );
+    this._receiveTimeoutHandle = this.system.scheduler.scheduleOnceFunction(this._receiveTimeoutMs, () => {
+      this.enqueueSystem({ kind: 'receiveTimeout', generation });
+    });
   }
 
   /**
@@ -3256,14 +3240,14 @@ type MailboxBound = {
  * One function rather than one `counter(...)` call per site, so the family's
  * labels and help text cannot drift apart between them.
  */
-function countMailboxDrops(
-  metrics: MetricsRegistry, className: string, reason: MailboxDropReason, delta: number,
-): void {
-  metrics.counter(
-    'actor_mailbox_dropped_total',
-    { class: className, reason },
-    { help: 'Cumulative count of user messages a mailbox discarded rather than queued.' },
-  ).inc(delta);
+function countMailboxDrops(metrics: MetricsRegistry, className: string, reason: MailboxDropReason, delta: number): void {
+  metrics
+    .counter(
+      'actor_mailbox_dropped_total',
+      { class: className, reason },
+      { help: 'Cumulative count of user messages a mailbox discarded rather than queued.' },
+    )
+    .inc(delta);
 }
 
 /* ============================= Timer scheduler ============================ */
@@ -3286,9 +3270,7 @@ class CellTimerScheduler<TMessage> implements TimerScheduler<TMessage> {
 
   startSingleTimer(key: string, message: TMessage, delayMs: number): void {
     this.cancel(key);
-    const handle = this.cell.system.scheduler.scheduleOnce(
-      delayMs, this.cell.self, message, null,
-    );
+    const handle = this.cell.system.scheduler.scheduleOnce(delayMs, this.cell.self, message, null);
     this.handles.set(key, handle);
   }
 
@@ -3300,28 +3282,16 @@ class CellTimerScheduler<TMessage> implements TimerScheduler<TMessage> {
    * generation on the envelope; {@link _onTickDone} arms the next one when the
    * cell has handled that tick, or a bound has dropped it.
    */
-  startTimerWithFixedDelay(
-    key: string,
-    message: TMessage,
-    intervalMs: number,
-    initialDelayMs: number = intervalMs,
-  ): void {
+  startTimerWithFixedDelay(key: string, message: TMessage, intervalMs: number, initialDelayMs: number = intervalMs): void {
     this.cancel(key);
     const generation = ++this.generationCounter;
     this.fixedDelay.set(key, { message, intervalMs, generation });
     this.armFixedDelayTick(key, message, generation, initialDelayMs);
   }
 
-  startTimerAtFixedRate(
-    key: string,
-    message: TMessage,
-    intervalMs: number,
-    initialDelayMs: number = intervalMs,
-  ): void {
+  startTimerAtFixedRate(key: string, message: TMessage, intervalMs: number, initialDelayMs: number = intervalMs): void {
     this.cancel(key);
-    const handle = this.cell.system.scheduler.scheduleAtFixedRate(
-      initialDelayMs, intervalMs, this.cell.self, message, null,
-    );
+    const handle = this.cell.system.scheduler.scheduleAtFixedRate(initialDelayMs, intervalMs, this.cell.self, message, null);
     this.handles.set(key, handle);
   }
 

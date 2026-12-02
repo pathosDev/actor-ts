@@ -122,8 +122,7 @@ export const mariaDbDialect: SqlDialect = {
            FROM information_schema.COLUMNS
           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
 
-  insertTagSql: (tagsTable) =>
-    `INSERT IGNORE INTO ${tagsTable}(persistence_id, sequence_nr, tag, timestamp) VALUES (?, ?, ?, ?)`,
+  insertTagSql: (tagsTable) => `INSERT IGNORE INTO ${tagsTable}(persistence_id, sequence_nr, tag, timestamp) VALUES (?, ?, ?, ?)`,
 
   upsertDeletedToSql: (metaTable) =>
     `INSERT INTO ${metaTable}(persistence_id, deleted_to) VALUES (?, ?)
@@ -143,8 +142,7 @@ export const mariaDbDialect: SqlDialect = {
     params: (persistenceId, keepN) => [persistenceId, persistenceId, keepN],
   }),
 
-  insertStateSql: (table) =>
-    `INSERT INTO ${table}(persistence_id, revision, payload, timestamp) VALUES (?, ?, ?, ?)`,
+  insertStateSql: (table) => `INSERT INTO ${table}(persistence_id, revision, payload, timestamp) VALUES (?, ?, ?, ?)`,
 
   stateInsertConflictSignal: 'duplicate-key-error',
 
@@ -161,7 +159,9 @@ export const mariaDbDialect: SqlDialect = {
   isSerializationConflictError: (error) => {
     const candidate = error as { errno?: number; code?: string };
     const codes = new Set(['ER_CHECKREAD', 'ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
-    return (candidate.errno !== undefined && new Set([1020, 1213, 1205]).has(candidate.errno))
-      || (candidate.code !== undefined && codes.has(candidate.code));
+    return (
+      (candidate.errno !== undefined && new Set([1020, 1213, 1205]).has(candidate.errno))
+      || (candidate.code !== undefined && codes.has(candidate.code))
+    );
   },
 };

@@ -31,20 +31,30 @@ function requireEnv(name: string): string {
 
 export class InboxActor extends Actor<NatsMessage> {
   readonly received: NatsMessage[] = [];
-  override onReceive(m: NatsMessage): void { this.received.push(m); }
+  override onReceive(m: NatsMessage): void {
+    this.received.push(m);
+  }
 }
 
 async function main(): Promise<void> {
   const raw = requireEnv('NATS_SERVERS');
-  const servers = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  const servers = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const url = new URL(servers[0]!);
   await waitForPort(url.hostname, Number(url.port || '4222'), {
-    description: 'NATS server', deadlineMs: 15_000,
+    description: 'NATS server',
+    deadlineMs: 15_000,
   });
 
-  const system = ActorSystem.create('nats-runner', ActorSystemOptions.create()
-    .withLogger(new JsonLogger()).withLogLevel(LogLevel.Info));
-  process.on('SIGTERM', () => { void system.terminate(); });
+  const system = ActorSystem.create(
+    'nats-runner',
+    ActorSystemOptions.create().withLogger(new JsonLogger()).withLogLevel(LogLevel.Info),
+  );
+  process.on('SIGTERM', () => {
+    void system.terminate();
+  });
 
   const context: NatsContext = { env: process.env, servers, system };
 
@@ -78,10 +88,12 @@ async function main(): Promise<void> {
  * case-sensitive about them.
  */
 export function jetStreamNames(prefix: string): {
-  stream: string; subject: string; durable: string; bucket: string;
+  stream: string;
+  subject: string;
+  durable: string;
+  bucket: string;
 } {
-  const unique = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
-    .replace(/[^a-z0-9]/g, '');
+  const unique = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.replace(/[^a-z0-9]/g, '');
   return {
     stream: `${prefix}${unique}`.toUpperCase(),
     subject: `${prefix}${unique}`,
@@ -100,7 +112,8 @@ export function spawnNats(context: NatsContext): ReturnType<ActorSystem['spawnAn
 }
 
 export function spawnInbox(context: NatsContext): {
-  ref: ReturnType<ActorSystem['spawnAnonymous']>; inbox: InboxActor;
+  ref: ReturnType<ActorSystem['spawnAnonymous']>;
+  inbox: InboxActor;
 } {
   const inbox = new InboxActor();
   const ref = context.system.spawnAnonymous(() => inbox);

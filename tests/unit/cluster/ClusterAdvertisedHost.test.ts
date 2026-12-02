@@ -46,10 +46,7 @@ const NO_ENV: Record<string, string | undefined> = {};
 
 describe('resolveAdvertisedHost', () => {
   test('an explicit advertisedHost wins over everything else', () => {
-    const resolved = resolveAdvertisedHost(
-      { host: '10.0.0.5', advertisedHost: '10.0.0.9' },
-      { CLUSTER_HOST: '10.0.0.7' },
-    );
+    const resolved = resolveAdvertisedHost({ host: '10.0.0.5', advertisedHost: '10.0.0.9' }, { CLUSTER_HOST: '10.0.0.7' });
 
     expect(resolved).toBe('10.0.0.9');
   });
@@ -73,8 +70,7 @@ describe('resolveAdvertisedHost', () => {
 
     const all = { CLUSTER_HOST: 'named', POD_IP: '10.0.0.7', HOSTNAME: 'pod-7' };
     expect(resolveAdvertisedHost({ host: '0.0.0.0' }, all)).toBe('named');
-    expect(resolveAdvertisedHost({ host: '0.0.0.0' }, { POD_IP: '10.0.0.7', HOSTNAME: 'pod-7' }))
-      .toBe('10.0.0.7');
+    expect(resolveAdvertisedHost({ host: '0.0.0.0' }, { POD_IP: '10.0.0.7', HOSTNAME: 'pod-7' })).toBe('10.0.0.7');
     expect(resolveAdvertisedHost({ host: '0.0.0.0' }, { HOSTNAME: 'pod-7' })).toBe('pod-7');
   });
 
@@ -82,17 +78,13 @@ describe('resolveAdvertisedHost', () => {
     // Otherwise the chain would launder the defect through the environment:
     // POD_IP unset in the manifest and defaulted to 0.0.0.0 by a template is
     // the same identical string on every node.
-    const resolved = resolveAdvertisedHost(
-      { host: '0.0.0.0' },
-      { CLUSTER_HOST: '0.0.0.0', POD_IP: '10.0.0.7' },
-    );
+    const resolved = resolveAdvertisedHost({ host: '0.0.0.0' }, { CLUSTER_HOST: '0.0.0.0', POD_IP: '10.0.0.7' });
 
     expect(resolved).toBe('10.0.0.7');
   });
 
   test('blank and whitespace-only env values fall through', () => {
-    expect(resolveAdvertisedHost({ host: '::' }, { CLUSTER_HOST: '   ', POD_IP: '10.0.0.7' }))
-      .toBe('10.0.0.7');
+    expect(resolveAdvertisedHost({ host: '::' }, { CLUSTER_HOST: '   ', POD_IP: '10.0.0.7' })).toBe('10.0.0.7');
   });
 
   test('nothing at all resolves to loopback, never to a wildcard', () => {
@@ -109,8 +101,7 @@ describe('resolveAdvertisedHost', () => {
   });
 
   test('an explicit wildcard advertisedHost is handed back for the validator to refuse', () => {
-    expect(resolveAdvertisedHost({ host: '10.0.0.5', advertisedHost: '0.0.0.0' }, NO_ENV))
-      .toBe('0.0.0.0');
+    expect(resolveAdvertisedHost({ host: '10.0.0.5', advertisedHost: '0.0.0.0' }, NO_ENV)).toBe('0.0.0.0');
   });
 });
 
@@ -221,19 +212,33 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   private record(level: string, message: string): void {
     this.sink.records.push({ level, message });
   }
 
-  debug(message: string): void { this.record('debug', message); }
-  info(message: string): void { this.record('info', message); }
-  warn(message: string): void { this.record('warn', message); }
-  error(message: string): void { this.record('error', message); }
+  debug(message: string): void {
+    this.record('debug', message);
+  }
+  info(message: string): void {
+    this.record('info', message);
+  }
+  warn(message: string): void {
+    this.record('warn', message);
+  }
+  error(message: string): void {
+    this.record('error', message);
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 const started: ActorSystem[] = [];
@@ -241,7 +246,11 @@ const started: ActorSystem[] = [];
 afterEach(async () => {
   const systems = started.splice(0, started.length);
   for (const system of systems) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -276,9 +285,7 @@ async function joinOn(
   port: number,
   options: Partial<ClusterOptionsType> = {},
 ): Promise<Cluster> {
-  const clusterOptions = ClusterOptions.create()
-    .withPort(port)
-    .withSeeds([]);
+  const clusterOptions = ClusterOptions.create().withPort(port).withSeeds([]);
   const joinOptions = { ...clusterOptions, ...options } as ClusterOptionsType;
   // Built for the address the join will resolve, through the same two
   // functions, because the join refuses a transport that announces another
@@ -313,9 +320,7 @@ describe('Cluster.join derives the advertised host and says when it had to', () 
       const cluster = await joinOn(system, 'advertised-2', 57102);
 
       expect(cluster.selfAddress.host).toBe(DEFAULT_ADVERTISED_HOST);
-      const warnings = log.records.filter(
-        (record) => record.level === 'warn' && record.message.includes('advertised address'),
-      );
+      const warnings = log.records.filter((record) => record.level === 'warn' && record.message.includes('advertised address'));
       expect(warnings.length).toBe(1);
       expect(warnings[0]!.message).toContain('CLUSTER_HOST');
       expect(warnings[0]!.message).toContain(`${DEFAULT_ADVERTISED_HOST}:57102`);
@@ -330,13 +335,10 @@ describe('Cluster.join derives the advertised host and says when it had to', () 
       const cluster = await joinOn(system, 'advertised-3', 57103, { host: '0.0.0.0' });
 
       expect(cluster.selfAddress.host).toBe('10.0.0.7');
-      const infos = log.records.filter(
-        (record) => record.level === 'info' && record.message.includes('advertising 10.0.0.7'),
-      );
+      const infos = log.records.filter((record) => record.level === 'info' && record.message.includes('advertising 10.0.0.7'));
       expect(infos.length).toBe(1);
       // Derived, but dialable — nothing to warn about.
-      expect(log.records.some((record) => record.level === 'warn'
-        && record.message.includes('advertised address'))).toBe(false);
+      expect(log.records.some((record) => record.level === 'warn' && record.message.includes('advertised address'))).toBe(false);
     });
   });
 
@@ -353,10 +355,12 @@ describe('Cluster.join derives the advertised host and says when it had to', () 
   test('an explicit wildcard advertised host refuses the join outright', async () => {
     const { system } = newSystem('advertised-5');
 
-    await expect(joinOn(system, 'advertised-5', 57105, {
-      host: '0.0.0.0',
-      advertisedHost: '0.0.0.0',
-    })).rejects.toThrow(OptionsError);
+    await expect(
+      joinOn(system, 'advertised-5', 57105, {
+        host: '0.0.0.0',
+        advertisedHost: '0.0.0.0',
+      }),
+    ).rejects.toThrow(OptionsError);
   });
 
   test('bootstrapCluster reaches the same warning — it forwards only what was named', async () => {
@@ -366,9 +370,7 @@ describe('Cluster.join derives the advertised host and says when it had to', () 
     // stay quiet — silencing the warning on the path most deployments take.
     await withoutHostEnv(async () => {
       const log = new RecordingLogger();
-      const transport = new InMemoryTransport(
-        new NodeAddress('bootstrap-warn', DEFAULT_ADVERTISED_HOST, 57106),
-      );
+      const transport = new InMemoryTransport(new NodeAddress('bootstrap-warn', DEFAULT_ADVERTISED_HOST, 57106));
       const bootstrapOptions = ClusterBootstrapOptions.create('bootstrap-warn')
         .withHost('0.0.0.0')
         .withPort(57106)
@@ -380,8 +382,7 @@ describe('Cluster.join derives the advertised host and says when it had to', () 
       started.push(system);
       try {
         expect(cluster.selfAddress.host).toBe(DEFAULT_ADVERTISED_HOST);
-        expect(log.records.some((record) => record.level === 'warn'
-          && record.message.includes('advertised address'))).toBe(true);
+        expect(log.records.some((record) => record.level === 'warn' && record.message.includes('advertised address'))).toBe(true);
       } finally {
         await shutdown();
       }

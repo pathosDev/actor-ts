@@ -18,11 +18,7 @@ export { escapeHtml, html, rawHtml, SafeHtml } from '../util/Html.js';
  * Accepts a {@link SafeHtml} (the safe path) or a raw string (the caller
  * asserting it is safe).  Supplied `headers` win on key collision.
  */
-export function completeHtml(
-  status: number,
-  body: string | SafeHtml,
-  headers?: Record<string, string>,
-): HttpResponse {
+export function completeHtml(status: number, body: string | SafeHtml, headers?: Record<string, string>): HttpResponse {
   return {
     status,
     body: body instanceof SafeHtml ? body.value : body,

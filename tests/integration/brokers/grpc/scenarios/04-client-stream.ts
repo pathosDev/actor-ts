@@ -20,10 +20,7 @@ async function openStream(
   collector: CollectorActor,
 ): Promise<GrpcStreamHandle> {
   client.tell({ kind: 'clientStreamStart', method: 'ClientStream', target: collectorRef });
-  await waitFor('client-stream handle received',
-    () => collector.inbound.some((m) => m.kind === 'stream-started'),
-    5_000,
-  );
+  await waitFor('client-stream handle received', () => collector.inbound.some((m) => m.kind === 'stream-started'), 5_000);
   const started = collector.inbound.find((m) => m.kind === 'stream-started')!;
   if (started.kind !== 'stream-started') throw new Error('not a stream-started frame');
   return started.handle;
@@ -36,9 +33,7 @@ export const scenario: BrokerScenario<GrpcContext> = {
 
     const happyPath = spawnCollector(context);
     try {
-      const handle = await openStream(
-        client, happyPath.ref as ActorRef<unknown>, happyPath.collector,
-      );
+      const handle = await openStream(client, happyPath.ref as ActorRef<unknown>, happyPath.collector);
 
       const N = 4;
       for (let i = 0; i < N; i++) {
@@ -46,10 +41,7 @@ export const scenario: BrokerScenario<GrpcContext> = {
       }
       client.tell({ kind: 'clientStreamClose', handle });
 
-      await waitFor('client-stream reply observed',
-        () => happyPath.collector.inbound.some((m) => m.kind === 'reply'),
-        5_000,
-      );
+      await waitFor('client-stream reply observed', () => happyPath.collector.inbound.some((m) => m.kind === 'reply'), 5_000);
       const reply = happyPath.collector.inbound.find((m) => m.kind === 'reply')!;
       if (reply.kind !== 'reply') throw new Error('not a reply');
       const response = reply.response as { text?: string; sequence?: number };
@@ -65,9 +57,7 @@ export const scenario: BrokerScenario<GrpcContext> = {
 
     const forged = spawnCollector(context);
     try {
-      const handle = await openStream(
-        client, forged.ref as ActorRef<unknown>, forged.collector,
-      );
+      const handle = await openStream(client, forged.ref as ActorRef<unknown>, forged.collector);
 
       client.tell({ kind: 'clientStreamSend', handle, chunk: { text: 'legitimate' } });
       // Right stream, wrong capability — must be dropped, not written.
@@ -78,10 +68,7 @@ export const scenario: BrokerScenario<GrpcContext> = {
       });
       client.tell({ kind: 'clientStreamClose', handle });
 
-      await waitFor('forged-handle reply observed',
-        () => forged.collector.inbound.some((m) => m.kind === 'reply'),
-        5_000,
-      );
+      await waitFor('forged-handle reply observed', () => forged.collector.inbound.some((m) => m.kind === 'reply'), 5_000);
       const reply = forged.collector.inbound.find((m) => m.kind === 'reply')!;
       if (reply.kind !== 'reply') throw new Error('not a reply');
       const response = reply.response as { text?: string; sequence?: number };

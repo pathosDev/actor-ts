@@ -39,7 +39,9 @@ async function pausedPeer(): Promise<{ port: number; accepted: Promise<Socket> }
   const server = createServer({ pauseOnConnect: true });
   servers.push(server);
   let accept: (socket: Socket) => void = () => {};
-  const accepted = new Promise<Socket>((resolve) => { accept = resolve; });
+  const accepted = new Promise<Socket>((resolve) => {
+    accept = resolve;
+  });
   server.on('connection', (socket) => accept(socket));
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
@@ -63,7 +65,9 @@ describe('BunTcpBackend forwards drain to a native dial (#931)', () => {
         onData: () => {},
         onClose: () => {},
         onError: () => {},
-        onDrain: () => { drains += 1; },
+        onDrain: () => {
+          drains += 1;
+        },
       },
     });
     dialled.push(socket);

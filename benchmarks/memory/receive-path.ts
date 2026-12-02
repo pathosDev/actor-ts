@@ -53,14 +53,7 @@
  *
  *   bun run benchmarks/memory/receive-path.ts
  */
-import {
-  Actor,
-  ActorSystem,
-  ActorSystemOptions,
-  LogContext,
-  LogLevel,
-  NoopLogger,
-} from '../../src/index.js';
+import { Actor, ActorSystem, ActorSystemOptions, LogContext, LogLevel, NoopLogger } from '../../src/index.js';
 import { MetricsExtensionId } from '../../src/metrics/MetricsExtension.js';
 import { memoryGroup } from '../lib/harness.js';
 
@@ -95,9 +88,7 @@ async function drive(system: ActorSystem, withinScope: boolean): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-receive-path', systemOptions);
 
   const group = memoryGroup(`memory · receive path (${MESSAGES.toLocaleString()} deliveries)`);

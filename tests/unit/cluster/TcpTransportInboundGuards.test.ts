@@ -22,11 +22,7 @@ import { describe, expect, spyOn, test } from 'bun:test';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import type { Logger } from '../../../src/Logger.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
-import {
-  HANDSHAKE_TIMEOUT_MS,
-  INCOMPLETE_FRAME_IDLE_MS,
-  MAX_INBOUND_CONNECTIONS,
-} from '../../../src/cluster/Constants.js';
+import { HANDSHAKE_TIMEOUT_MS, INCOMPLETE_FRAME_IDLE_MS, MAX_INBOUND_CONNECTIONS } from '../../../src/cluster/Constants.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import { DEFAULT_MAX_FRAME_BYTES, encodeFrame } from '../../../src/cluster/Protocol.js';
 import type { WireMessage } from '../../../src/cluster/Protocol.js';
@@ -44,8 +40,12 @@ function mockSocket(): MockSocket {
   return {
     ended: false,
     writes: [],
-    write(data: Uint8Array): void { this.writes.push(data); },
-    end(): void { this.ended = true; },
+    write(data: Uint8Array): void {
+      this.writes.push(data);
+    },
+    end(): void {
+      this.ended = true;
+    },
   };
 }
 
@@ -63,7 +63,9 @@ function abortableSocket(): AbortableSocket {
   return {
     ...mockSocket(),
     destroyed: false,
-    destroy(): void { this.destroyed = true; },
+    destroy(): void {
+      this.destroyed = true;
+    },
   };
 }
 
@@ -82,10 +84,16 @@ class CapturingLogger implements Logger {
   readonly warnings: string[] = [];
   debug(_message: string, ..._args: unknown[]): void {}
   info(_message: string, ..._args: unknown[]): void {}
-  warn(message: string, ..._args: unknown[]): void { this.warnings.push(message); }
+  warn(message: string, ..._args: unknown[]): void {
+    this.warnings.push(message);
+  }
   error(_message: string, ..._args: unknown[]): void {}
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: Record<string, unknown>): Logger { return this; }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: Record<string, unknown>): Logger {
+    return this;
+  }
 }
 
 /** The private socket callbacks and bookkeeping these tests reach through. */
@@ -172,12 +180,15 @@ describe('an inbound socket cannot hold a half-received frame forever', () => {
     const socket = mockSocket();
     internals(transport).attachInbound(socket);
 
-    internals(transport).onData(socket, encodeFrame({
-      kind: 'hello',
-      wireVersion: CLUSTER_WIRE_VERSION,
-      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
-      self: new NodeAddress('inbound-guards', '10.0.0.8', 2_552, 'test-run').toJSON(),
-    }));
+    internals(transport).onData(
+      socket,
+      encodeFrame({
+        kind: 'hello',
+        wireVersion: CLUSTER_WIRE_VERSION,
+        minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+        self: new NodeAddress('inbound-guards', '10.0.0.8', 2_552, 'test-run').toJSON(),
+      }),
+    );
 
     expect(internals(transport).bySocket.get(socket)?.incompleteFrameTimer).toBeNull();
     expect(socket.ended).toBe(false);
@@ -257,7 +268,7 @@ describe('inbound connections are capped', () => {
     // An oversized length-prefix claim: the decoder throws and the transport
     // drops the connection from inside `onData`.
     const oversized = new Uint8Array(4);
-    new DataView(oversized.buffer).setUint32(0, 0xFFFFFFFF, false);
+    new DataView(oversized.buffer).setUint32(0, 0xffffffff, false);
     internals(transport).onData(socket, oversized);
     expect(socket.ended).toBe(true);
     expect(internals(transport).inboundConnections).toBe(0);
@@ -286,7 +297,7 @@ describe('inbound connections are capped', () => {
       self: new NodeAddress('inbound-guards', '10.0.0.7', 2_552, 'test-run').toJSON(),
     });
     internals(transport).onData(socket, frame.subarray(3));
-    expect(socket.writes).toHaveLength(1);   // the hello-ack
+    expect(socket.writes).toHaveLength(1); // the hello-ack
   });
 
   test('the cap is far above any topology this framework targets', () => {
@@ -309,7 +320,7 @@ describe('a frame the decoder refuses is always reported (#1484)', () => {
   /** A length prefix claiming 4 GiB — past any cap the decoder can be given. */
   function oversizedPrefix(): Uint8Array {
     const frame = new Uint8Array(4);
-    new DataView(frame.buffer).setUint32(0, 0xFFFFFFFF, false);
+    new DataView(frame.buffer).setUint32(0, 0xffffffff, false);
     return frame;
   }
 
@@ -331,7 +342,15 @@ describe('a frame the decoder refuses is always reported (#1484)', () => {
     const socket = mockSocket();
     internals(transport).attachInbound(socket);
     const peer = new NodeAddress('inbound-guards', '10.0.0.13', 2_552, 'test-run');
-    internals(transport).onData(socket, encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: peer.toJSON() }));
+    internals(transport).onData(
+      socket,
+      encodeFrame({
+        kind: 'hello',
+        wireVersion: CLUSTER_WIRE_VERSION,
+        minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+        self: peer.toJSON(),
+      }),
+    );
     expect(log.warnings).toEqual([]);
 
     internals(transport).onData(socket, oversizedPrefix());
@@ -403,16 +422,19 @@ describe('an inbound socket that never speaks does not keep its slot', () => {
     const socket = mockSocket();
     internals(transport).attachInbound(socket);
 
-    internals(transport).onData(socket, encodeFrame({
-      kind: 'hello',
-      wireVersion: CLUSTER_WIRE_VERSION,
-      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
-      self: new NodeAddress('inbound-guards', '10.0.0.11', 2_552, 'test-run').toJSON(),
-    }));
+    internals(transport).onData(
+      socket,
+      encodeFrame({
+        kind: 'hello',
+        wireVersion: CLUSTER_WIRE_VERSION,
+        minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+        self: new NodeAddress('inbound-guards', '10.0.0.11', 2_552, 'test-run').toJSON(),
+      }),
+    );
 
     const connection = internals(transport).bySocket.get(socket)!;
     expect(connection.handshakeTimer).toBeNull();
-    expect(socket.writes).toHaveLength(1);   // the hello-ack
+    expect(socket.writes).toHaveLength(1); // the hello-ack
     expect(socket.ended).toBe(false);
 
     // And a deadline that had already been handed to the runtime when the hello
@@ -458,7 +480,7 @@ describe('an inbound socket that never speaks does not keep its slot', () => {
     expect(internals(transport).inboundConnections).toBe(0);
 
     internals(transport).onData(socket, partialHello(1));
-    internals(transport).attachInbound(socket);   // and Bun's late `open`, for good measure
+    internals(transport).attachInbound(socket); // and Bun's late `open`, for good measure
 
     expect(internals(transport).inboundConnections).toBe(0);
     expect(internals(transport).bySocket.get(socket)).toBe(dropped);
@@ -476,29 +498,37 @@ describe('an inbound socket that never speaks does not keep its slot', () => {
     // drops a connection for goes the same way.
     const transport = newTransport(19_308);
     const provocations: ReadonlyArray<readonly [string, (socket: AbortableSocket) => void]> = [
-      ['the handshake deadline', (socket) => {
-        fireHandshakeDeadline(transport, internals(transport).bySocket.get(socket)!);
-      }],
-      ['the stall deadline', (socket) => {
-        internals(transport).onData(socket, partialHello(3));
-        const connection = internals(transport).bySocket.get(socket)!;
-        clearTimeout(connection.handshakeTimer as ReturnType<typeof setTimeout>);
-        clearTimeout(connection.incompleteFrameTimer as ReturnType<typeof setTimeout>);
-        internals(transport).onIncompleteFrameTimeout(connection);
-      }],
-      ['a length prefix past the cap', (socket) => {
-        const oversized = new Uint8Array(4);
-        new DataView(oversized.buffer).setUint32(0, 0xFFFFFFFF, false);
-        internals(transport).onData(socket, oversized);
-      }],
+      [
+        'the handshake deadline',
+        (socket) => {
+          fireHandshakeDeadline(transport, internals(transport).bySocket.get(socket)!);
+        },
+      ],
+      [
+        'the stall deadline',
+        (socket) => {
+          internals(transport).onData(socket, partialHello(3));
+          const connection = internals(transport).bySocket.get(socket)!;
+          clearTimeout(connection.handshakeTimer as ReturnType<typeof setTimeout>);
+          clearTimeout(connection.incompleteFrameTimer as ReturnType<typeof setTimeout>);
+          internals(transport).onIncompleteFrameTimeout(connection);
+        },
+      ],
+      [
+        'a length prefix past the cap',
+        (socket) => {
+          const oversized = new Uint8Array(4);
+          new DataView(oversized.buffer).setUint32(0, 0xffffffff, false);
+          internals(transport).onData(socket, oversized);
+        },
+      ],
     ];
 
     for (const [fault, provoke] of provocations) {
       const socket = abortableSocket();
       internals(transport).attachInbound(socket);
       provoke(socket);
-      expect({ fault, destroyed: socket.destroyed, ended: socket.ended })
-        .toEqual({ fault, destroyed: true, ended: false });
+      expect({ fault, destroyed: socket.destroyed, ended: socket.ended }).toEqual({ fault, destroyed: true, ended: false });
     }
     expect(internals(transport).inboundConnections).toBe(0);
   });
@@ -545,11 +575,9 @@ describe('an inbound socket that never speaks does not keep its slot', () => {
  */
 describe('the association-lifecycle bounds are configurable (#846)', () => {
   test('the inbound cap is the configured one, not the shipped one', () => {
-    const transport = new TcpTransport(
-      new NodeAddress('inbound-guards', '127.0.0.1', 19_401, 'test-run'),
-      new NoopLogger(),
-      { maxInboundConnections: 3 },
-    );
+    const transport = new TcpTransport(new NodeAddress('inbound-guards', '127.0.0.1', 19_401, 'test-run'), new NoopLogger(), {
+      maxInboundConnections: 3,
+    });
     const accepted: MockSocket[] = [];
     for (let index = 0; index < 3; index += 1) {
       const socket = mockSocket();
@@ -568,14 +596,17 @@ describe('the association-lifecycle bounds are configurable (#846)', () => {
   test('the outbound queue holds the configured number of frames, dropping oldest', async () => {
     // 19_499 is deliberately not listened on: the dial this `send` starts fails
     // on a later tick, well after the three synchronous buffer writes below.
-    const transport = new TcpTransport(
-      new NodeAddress('inbound-guards', '127.0.0.1', 19_402, 'test-run'),
-      new NoopLogger(),
-      { outboundQueueSize: 2 },
-    );
+    const transport = new TcpTransport(new NodeAddress('inbound-guards', '127.0.0.1', 19_402, 'test-run'), new NoopLogger(), {
+      outboundQueueSize: 2,
+    });
     const peer = new NodeAddress('unreachable-peer', '127.0.0.1', 19_499, 'test-run');
     try {
-      transport.send(peer, { kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: peer.toJSON() });
+      transport.send(peer, {
+        kind: 'hello',
+        wireVersion: CLUSTER_WIRE_VERSION,
+        minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+        self: peer.toJSON(),
+      });
       transport.send(peer, { kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: peer.toJSON() });
       transport.send(peer, { kind: 'heartbeat', from: peer.toJSON(), seq: 1, ts: 1 });
 
@@ -590,11 +621,10 @@ describe('the association-lifecycle bounds are configurable (#846)', () => {
 
   test('the handshake deadline that fires is the configured one', () => {
     const log = new CapturingLogger();
-    const transport = new TcpTransport(
-      new NodeAddress('inbound-guards', '127.0.0.1', 19_403, 'test-run'),
-      log,
-      { handshakeTimeoutMs: 250, incompleteFrameIdleMs: 900 },
-    );
+    const transport = new TcpTransport(new NodeAddress('inbound-guards', '127.0.0.1', 19_403, 'test-run'), log, {
+      handshakeTimeoutMs: 250,
+      incompleteFrameIdleMs: 900,
+    });
     const socket = mockSocket();
     internals(transport).attachInbound(socket);
 
@@ -636,16 +666,15 @@ describe('the association-lifecycle bounds are configurable (#846)', () => {
     // field, and a test that fires the callback by hand never waits for the
     // timer at all.  The delay handed to `setTimeout` is what actually decides
     // when a silent socket goes.
-    const transport = new TcpTransport(
-      new NodeAddress('inbound-guards', '127.0.0.1', 19_410, 'test-run'),
-      new NoopLogger(),
-      { handshakeTimeoutMs: 250, incompleteFrameIdleMs: 900 },
-    );
+    const transport = new TcpTransport(new NodeAddress('inbound-guards', '127.0.0.1', 19_410, 'test-run'), new NoopLogger(), {
+      handshakeTimeoutMs: 250,
+      incompleteFrameIdleMs: 900,
+    });
     const socket = mockSocket();
 
     const armed = armedDelays(() => {
-      internals(transport).attachInbound(socket);             // the handshake deadline
-      internals(transport).onData(socket, partialHello(3));   // the stall deadline
+      internals(transport).attachInbound(socket); // the handshake deadline
+      internals(transport).onData(socket, partialHello(3)); // the stall deadline
     });
 
     const connection = internals(transport).bySocket.get(socket)!;
@@ -661,11 +690,11 @@ describe('the association-lifecycle bounds are configurable (#846)', () => {
     // deadline (#1475) is armed there too, from the same moment and before
     // it, so that a dial that never opens is given up by the connect deadline
     // even when the two are equal.
-    const transport = new TcpTransport(
-      new NodeAddress('inbound-guards', '127.0.0.1', 19_411, 'test-run'),
-      new NoopLogger(),
-      { connectTimeoutMs: 100, handshakeTimeoutMs: 250, incompleteFrameIdleMs: 900 },
-    );
+    const transport = new TcpTransport(new NodeAddress('inbound-guards', '127.0.0.1', 19_411, 'test-run'), new NoopLogger(), {
+      connectTimeoutMs: 100,
+      handshakeTimeoutMs: 250,
+      incompleteFrameIdleMs: 900,
+    });
     // A connect that never settles: nothing but a deadline could end this
     // dial, and no real socket is opened to a port that might be listening.
     internals(transport).backend = {
@@ -685,11 +714,10 @@ describe('the association-lifecycle bounds are configurable (#846)', () => {
   test('a dial with no connect deadline of its own is armed with the handshake delay twice', async () => {
     // Unset is the default and means "the handshake deadline", the one bound a
     // dial had before the key existed — not a constant of its own.
-    const transport = new TcpTransport(
-      new NodeAddress('inbound-guards', '127.0.0.1', 19_413, 'test-run'),
-      new NoopLogger(),
-      { handshakeTimeoutMs: 250, incompleteFrameIdleMs: 900 },
-    );
+    const transport = new TcpTransport(new NodeAddress('inbound-guards', '127.0.0.1', 19_413, 'test-run'), new NoopLogger(), {
+      handshakeTimeoutMs: 250,
+      incompleteFrameIdleMs: 900,
+    });
     internals(transport).backend = {
       listen: () => Promise.resolve({ port: 0, close: () => {} }),
       connect: () => new Promise<never>(() => {}),
@@ -710,10 +738,7 @@ describe('the association-lifecycle bounds are configurable (#846)', () => {
     // own — which is the shape in which "configurable" silently moves a bound.
     const transport = newTransport(19_405);
     const log = new CapturingLogger();
-    const defaulted = new TcpTransport(
-      new NodeAddress('inbound-guards', '127.0.0.1', 19_406, 'test-run'),
-      log,
-    );
+    const defaulted = new TcpTransport(new NodeAddress('inbound-guards', '127.0.0.1', 19_406, 'test-run'), log);
     const socket = mockSocket();
     internals(defaulted).attachInbound(socket);
     fireHandshakeDeadline(defaulted, internals(defaulted).bySocket.get(socket)!);
@@ -728,14 +753,20 @@ describe('the association-lifecycle bounds are configurable (#846)', () => {
     // is the only thing that reclaims it.  Inverting the two swaps their roles
     // for a peer that sends three bytes and stops.
     const address = new NodeAddress('inbound-guards', '127.0.0.1', 19_407, 'test-run');
-    expect(() => new TcpTransport(address, new NoopLogger(), {
-      handshakeTimeoutMs: 5_000,
-      incompleteFrameIdleMs: 5_000,
-    })).toThrow(OptionsError);
-    expect(() => new TcpTransport(address, new NoopLogger(), {
-      handshakeTimeoutMs: 5_000,
-      incompleteFrameIdleMs: 1_000,
-    })).toThrow(/must be greater than handshakeTimeoutMs/);
+    expect(
+      () =>
+        new TcpTransport(address, new NoopLogger(), {
+          handshakeTimeoutMs: 5_000,
+          incompleteFrameIdleMs: 5_000,
+        }),
+    ).toThrow(OptionsError);
+    expect(
+      () =>
+        new TcpTransport(address, new NoopLogger(), {
+          handshakeTimeoutMs: 5_000,
+          incompleteFrameIdleMs: 1_000,
+        }),
+    ).toThrow(/must be greater than handshakeTimeoutMs/);
     // Neither set is the shipped pair, and it is ordered.
     expect(() => new TcpTransport(address, new NoopLogger(), {})).not.toThrow();
   });
@@ -750,20 +781,26 @@ describe('the association-lifecycle bounds are configurable (#846)', () => {
     const address = new NodeAddress('inbound-guards', '127.0.0.1', 19_409, 'test-run');
     // The measured hole: this transport used to construct, and resolved to the
     // inverted pair (5000, 1000) the rule exists to prevent.
-    expect(() => new TcpTransport(address, new NoopLogger(), { incompleteFrameIdleMs: 1_000 }))
-      .toThrow(new RegExp(`must be greater than handshakeTimeoutMs \\(${HANDSHAKE_TIMEOUT_MS} ms`));
+    expect(() => new TcpTransport(address, new NoopLogger(), { incompleteFrameIdleMs: 1_000 })).toThrow(
+      new RegExp(`must be greater than handshakeTimeoutMs \\(${HANDSHAKE_TIMEOUT_MS} ms`),
+    );
     // Raising the handshake deadline past the default stall deadline is the
     // same inversion from the other side.
-    expect(() => new TcpTransport(address, new NoopLogger(), {
-      handshakeTimeoutMs: INCOMPLETE_FRAME_IDLE_MS,
-    })).toThrow(/handshakeTimeoutMs must be less than incompleteFrameIdleMs/);
+    expect(
+      () =>
+        new TcpTransport(address, new NoopLogger(), {
+          handshakeTimeoutMs: INCOMPLETE_FRAME_IDLE_MS,
+        }),
+    ).toThrow(/handshakeTimeoutMs must be less than incompleteFrameIdleMs/);
     // Either half may still move alone, as far as the other one's default
     // allows: this is a bound on the pair, not a freeze on the two numbers.
-    expect(() => new TcpTransport(address, new NoopLogger(), { handshakeTimeoutMs: 1_000 }))
-      .not.toThrow();
-    expect(() => new TcpTransport(address, new NoopLogger(), {
-      incompleteFrameIdleMs: HANDSHAKE_TIMEOUT_MS + 1,
-    })).not.toThrow();
+    expect(() => new TcpTransport(address, new NoopLogger(), { handshakeTimeoutMs: 1_000 })).not.toThrow();
+    expect(
+      () =>
+        new TcpTransport(address, new NoopLogger(), {
+          incompleteFrameIdleMs: HANDSHAKE_TIMEOUT_MS + 1,
+        }),
+    ).not.toThrow();
   });
 
   test('none of the bounds has an "off" spelling', () => {

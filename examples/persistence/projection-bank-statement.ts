@@ -23,10 +23,7 @@
  *   bun run examples/persistence/projection-bank-statement.ts
  */
 import { match, P } from 'ts-pattern';
-import {
-  ActorSystem,
-  ActorSystemOptions,
-} from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions } from '../../src/index.js';
 import {
   ByTagProjectionOptions,
   everyNEvents,
@@ -51,8 +48,12 @@ type AccountEvent = DepositedEvent | WithdrewEvent;
 type AccountState = { balance: number };
 
 class Account extends PersistentActor<AccountCommand, AccountEvent, AccountState> {
-  constructor(readonly persistenceId: string) { super(); }
-  initialState(): AccountState { return { balance: 0 }; }
+  constructor(readonly persistenceId: string) {
+    super();
+  }
+  initialState(): AccountState {
+    return { balance: 0 };
+  }
   onEvent(s: AccountState, e: AccountEvent): AccountState {
     return match(e)
       .with({ kind: 'deposited' }, (d) => this.onDeposited(s, d))
@@ -69,8 +70,12 @@ class Account extends PersistentActor<AccountCommand, AccountEvent, AccountState
   }
 
   /** Tag every event so the projection can find them by tag. */
-  override tagsFor(_e: AccountEvent): readonly string[] { return ['account']; }
-  snapshotPolicy() { return everyNEvents<AccountState, AccountEvent>(5); }
+  override tagsFor(_e: AccountEvent): readonly string[] {
+    return ['account'];
+  }
+  snapshotPolicy() {
+    return everyNEvents<AccountState, AccountEvent>(5);
+  }
 
   async onCommand(s: AccountState, command: AccountCommand): Promise<void> {
     await match(command)
@@ -85,14 +90,15 @@ class Account extends PersistentActor<AccountCommand, AccountEvent, AccountState
   }
 
   private async onDeposit(c: DepositCommand): Promise<void> {
-    await this.persist({ kind: 'deposited', amount: c.amount },
-      (st) => this.reply({ balance: st.balance }));
+    await this.persist({ kind: 'deposited', amount: c.amount }, (st) => this.reply({ balance: st.balance }));
   }
 
   private async onWithdraw(s: AccountState, c: WithdrawCommand): Promise<void> {
-    if (c.amount > s.balance) { this.reply(new Error('rejected')); return; }
-    await this.persist({ kind: 'withdrew', amount: c.amount },
-      (st) => this.reply({ balance: st.balance }));
+    if (c.amount > s.balance) {
+      this.reply(new Error('rejected'));
+      return;
+    }
+    await this.persist({ kind: 'withdrew', amount: c.amount }, (st) => this.reply({ balance: st.balance }));
   }
 
   private async onBalance(s: AccountState): Promise<void> {
@@ -125,7 +131,9 @@ class BankStatementLedger {
       console.log(`\nStatement for ${persistenceId}:`);
       for (const e of list) {
         const sign = e.kind === 'deposited' ? '+' : '-';
-        console.log(`  #${e.seq.toString().padStart(2, '0')}  ${sign}${e.amount.toString().padStart(4, ' ')}  → balance ${e.runningBalance}`);
+        console.log(
+          `  #${e.seq.toString().padStart(2, '0')}  ${sign}${e.amount.toString().padStart(4, ' ')}  → balance ${e.runningBalance}`,
+        );
       }
     }
   }
@@ -158,7 +166,7 @@ async function main(): Promise<void> {
     .withOnFailure((failure) => {
       console.error(
         `  ! ${failure.projection}: ${failure.event.persistenceId}#${failure.event.sequenceNr} `
-        + `failed (attempt ${failure.attempt}) → ${failure.action}`,
+          + `failed (attempt ${failure.attempt}) → ${failure.action}`,
         failure.error,
       );
     })

@@ -4,11 +4,7 @@ import { Config } from '../../../src/config/Config.js';
 import { REFERENCE_CONF } from '../../../src/config/Reference.js';
 import type { MetricsRegistry } from '../../../src/metrics/Metrics.js';
 import { MetricsExtensionId } from '../../../src/metrics/MetricsExtension.js';
-import {
-  CircuitBreakerOpenError,
-  CircuitBreakerTimeoutError,
-  type CircuitBreaker,
-} from '../../../src/pattern/CircuitBreaker.js';
+import { CircuitBreakerOpenError, CircuitBreakerTimeoutError, type CircuitBreaker } from '../../../src/pattern/CircuitBreaker.js';
 import { CircuitBreakerExtensionId } from '../../../src/pattern/CircuitBreakerExtension.js';
 import { InMemoryJournal } from '../../../src/persistence/journals/InMemoryJournal.js';
 import { JournalConcurrencyError, type Snapshot } from '../../../src/persistence/JournalTypes.js';
@@ -124,12 +120,8 @@ describe('PersistenceExtension — breaker resolution', () => {
     // but it was a decision nothing asserted, which is how "the breakers ship
     // on" reads as "the stall is handled".  It is not: `max-failures` cannot
     // substitute, because a call that never returns is never counted.
-    expect(Config.parseString(REFERENCE_CONF).hasPath(
-      'actor-ts.circuit-breaker.persistence-journal.call-timeout',
-    )).toBe(false);
-    expect(Config.parseString(REFERENCE_CONF).hasPath(
-      'actor-ts.circuit-breaker.default.call-timeout',
-    )).toBe(false);
+    expect(Config.parseString(REFERENCE_CONF).hasPath('actor-ts.circuit-breaker.persistence-journal.call-timeout')).toBe(false);
+    expect(Config.parseString(REFERENCE_CONF).hasPath('actor-ts.circuit-breaker.default.call-timeout')).toBe(false);
 
     const { system, extension } = persistenceOf();
     expect(extension.journalBreaker!.options.callTimeoutMs).toBeUndefined();
@@ -160,18 +152,17 @@ describe('PersistenceExtension — what counts as an outage', () => {
     attempts: number,
   ): Promise<void> => {
     for (let i = 0; i < attempts; i++) {
-      await expect(extension.callThroughJournalBreaker('append', async () => { throw error; })).rejects.toBe(error);
+      await expect(
+        extension.callThroughJournalBreaker('append', async () => {
+          throw error;
+        }),
+      ).rejects.toBe(error);
     }
   };
 
   /** Drive the real `Journal.append` signature through the breaker. */
-  const appendThrough = (
-    extension: ReturnType<typeof persistenceOf>['extension'],
-    journal: RejectingJournal,
-  ): Promise<unknown> => extension.callThroughJournalBreaker(
-    'append',
-    () => journal.append('acct-1', [{ event: { kind: 'deposited' } }], 0),
-  );
+  const appendThrough = (extension: ReturnType<typeof persistenceOf>['extension'], journal: RejectingJournal): Promise<unknown> =>
+    extension.callThroughJournalBreaker('append', () => journal.append('acct-1', [{ event: { kind: 'deposited' } }], 0));
 
   test('a real outage opens the breaker and the journal stops being asked', async () => {
     const { system, extension } = persistenceOf({
@@ -244,8 +235,11 @@ describe('PersistenceExtension — what counts as an outage', () => {
       'actor-ts': { 'circuit-breaker': { 'persistence-snapshot': { 'max-failures': 1 } } },
     });
 
-    await expect(extension.callThroughSnapshotBreaker('load', async () => { throw new JournalUnavailableError('load'); }))
-      .rejects.toBeInstanceOf(JournalUnavailableError);
+    await expect(
+      extension.callThroughSnapshotBreaker('load', async () => {
+        throw new JournalUnavailableError('load');
+      }),
+    ).rejects.toBeInstanceOf(JournalUnavailableError);
 
     expect(extension.snapshotBreaker!.state).toBe('open');
     expect(extension.journalBreaker!.state).toBe('closed');
@@ -267,16 +261,12 @@ describe('PersistenceExtension — what counts as an outage', () => {
  * losing conditional appends fast-failed every healthy entity on the node.
  */
 describe('PersistenceExtension — the carve-out survives any resolution order', () => {
-  const losingAppends = async (
-    extension: ReturnType<typeof persistenceOf>['extension'],
-    attempts: number,
-  ): Promise<void> => {
+  const losingAppends = async (extension: ReturnType<typeof persistenceOf>['extension'], attempts: number): Promise<void> => {
     const journal = new RejectingJournal(() => new JournalConcurrencyError('acct-1', 4, 7));
     for (let i = 0; i < attempts; i++) {
-      await expect(extension.callThroughJournalBreaker(
-        'append',
-        () => journal.append('acct-1', [{ event: { kind: 'deposited' } }], 0),
-      )).rejects.toBeInstanceOf(JournalConcurrencyError);
+      await expect(
+        extension.callThroughJournalBreaker('append', () => journal.append('acct-1', [{ event: { kind: 'deposited' } }], 0)),
+      ).rejects.toBeInstanceOf(JournalConcurrencyError);
     }
   };
 
@@ -316,12 +306,16 @@ describe('PersistenceExtension — the carve-out survives any resolution order',
     const extension = system.extension(PersistenceExtensionId);
 
     for (let i = 0; i < 4; i++) {
-      await expect(extension.callThroughJournalBreaker('replay', async () => {
-        throw new JournalIntegrityError('holed', 'acct-1', 3);
-      })).rejects.toBeInstanceOf(JournalIntegrityError);
-      await expect(extension.callThroughSnapshotBreaker('load', async () => {
-        throw new SnapshotIntegrityError('ahead', 'acct-1', 9);
-      })).rejects.toBeInstanceOf(SnapshotIntegrityError);
+      await expect(
+        extension.callThroughJournalBreaker('replay', async () => {
+          throw new JournalIntegrityError('holed', 'acct-1', 3);
+        }),
+      ).rejects.toBeInstanceOf(JournalIntegrityError);
+      await expect(
+        extension.callThroughSnapshotBreaker('load', async () => {
+          throw new SnapshotIntegrityError('ahead', 'acct-1', 9);
+        }),
+      ).rejects.toBeInstanceOf(SnapshotIntegrityError);
     }
 
     expect(extension.journalBreaker!.state).toBe('closed');
@@ -339,9 +333,11 @@ describe('PersistenceExtension — the carve-out survives any resolution order',
     const extension = system.extension(PersistenceExtensionId);
 
     for (let i = 0; i < 2; i++) {
-      await expect(extension.callThroughJournalBreaker('append', async () => {
-        throw new JournalUnavailableError('append');
-      })).rejects.toBeInstanceOf(JournalUnavailableError);
+      await expect(
+        extension.callThroughJournalBreaker('append', async () => {
+          throw new JournalUnavailableError('append');
+        }),
+      ).rejects.toBeInstanceOf(JournalUnavailableError);
     }
 
     expect(extension.journalBreaker!.state).toBe('open');
@@ -366,9 +362,11 @@ describe('PersistenceExtension — the carve-out survives any resolution order',
     const extension = system.extension(PersistenceExtensionId);
 
     for (let i = 0; i < 5; i++) {
-      await expect(extension.callThroughJournalBreaker('append', async () => {
-        throw new JournalUnavailableError('append');
-      })).rejects.toBeInstanceOf(JournalUnavailableError);
+      await expect(
+        extension.callThroughJournalBreaker('append', async () => {
+          throw new JournalUnavailableError('append');
+        }),
+      ).rejects.toBeInstanceOf(JournalUnavailableError);
     }
 
     expect(extension.journalBreaker!.state).toBe('closed');
@@ -408,18 +406,29 @@ type Observations = {
 const newObservations = (): Observations => ({ recovered: [], recoveryFailures: [], persisted: [], persistFailures: [] });
 
 class Ledger extends PersistentActor<DepositCommand, DepositedEvent, LedgerState> {
-  constructor(readonly persistenceId: string, private readonly observations: Observations) { super(); }
+  constructor(
+    readonly persistenceId: string,
+    private readonly observations: Observations,
+  ) {
+    super();
+  }
 
-  initialState(): LedgerState { return { balance: 0 }; }
+  initialState(): LedgerState {
+    return { balance: 0 };
+  }
 
   onEvent(state: LedgerState, event: DepositedEvent): LedgerState {
     return { balance: state.balance + event.amount };
   }
 
-  override onRecoveryComplete(): void { this.observations.recovered.push(this.persistenceId); }
+  override onRecoveryComplete(): void {
+    this.observations.recovered.push(this.persistenceId);
+  }
 
   /** Records and returns, so the actor stops instead of restarting into the same outage. */
-  override onRecoveryFailure(reason: Error): void { this.observations.recoveryFailures.push(reason); }
+  override onRecoveryFailure(reason: Error): void {
+    this.observations.recoveryFailures.push(reason);
+  }
 
   async onCommand(_state: LedgerState, command: DepositCommand): Promise<void> {
     try {
@@ -435,12 +444,16 @@ class Ledger extends PersistentActor<DepositCommand, DepositedEvent, LedgerState
 /** Every read throws — the snapshot store is simply gone. */
 class UnreachableSnapshotStore implements SnapshotStore {
   readonly loads: string[] = [];
-  async save<S>(): Promise<Snapshot<S>> { throw new Error('snapshot store is unreachable'); }
+  async save<S>(): Promise<Snapshot<S>> {
+    throw new Error('snapshot store is unreachable');
+  }
   async loadLatest<S>(persistenceId: string): Promise<Option<Snapshot<S>>> {
     this.loads.push(persistenceId);
     throw new Error('snapshot store is unreachable');
   }
-  async loadBefore<S>(): Promise<Option<Snapshot<S>>> { throw new Error('snapshot store is unreachable'); }
+  async loadBefore<S>(): Promise<Option<Snapshot<S>>> {
+    throw new Error('snapshot store is unreachable');
+  }
   async delete(): Promise<void> {}
 }
 
@@ -466,7 +479,7 @@ class HeadlessJournal extends InMemoryJournal {
  * had finished long before — was refused with `CircuitBreakerOpenError`
  * against a journal that never failed once.
  */
-describe('PersistentActor recovery — a snapshot-store outage is the snapshot breaker\'s', () => {
+describe("PersistentActor recovery — a snapshot-store outage is the snapshot breaker's", () => {
   test('ten recoveries failing only on loadLatest leave the journal breaker closed, and a healthy persist lands', async () => {
     // Default config on purpose: `max-failures = 10` for both ids and
     // `snapshot-is-optional = false`, so every one of the ten recoveries fails.
@@ -498,7 +511,7 @@ describe('PersistentActor recovery — a snapshot-store outage is the snapshot b
     // And the journal is still served: the healthy entity's append lands.
     healthy.tell({ kind: 'deposit', amount: 5 });
     await awaitCondition(() => observations.persisted.length + observations.persistFailures.length === 1, {
-      label: 'the healthy entity\'s persist settled',
+      label: "the healthy entity's persist settled",
     });
     expect(observations.persistFailures).toEqual([]);
     expect(observations.persisted).toEqual([5]);
@@ -506,7 +519,7 @@ describe('PersistentActor recovery — a snapshot-store outage is the snapshot b
     await system.terminate();
   });
 
-  test('the journal half of a recovery is still the journal breaker\'s: a dead journal opens it and the next replay is not asked', async () => {
+  test("the journal half of a recovery is still the journal breaker's: a dead journal opens it and the next replay is not asked", async () => {
     // The repair must not have become "recovery is unguarded".
     const { system, extension } = persistenceOf({
       'actor-ts': { 'circuit-breaker': { 'persistence-journal': { 'max-failures': 3 } } },
@@ -620,7 +633,7 @@ describe('PersistentActor recovery — a fold that throws is not a journal outag
 
     healthy.tell({ kind: 'deposit', amount: 5 });
     await awaitCondition(() => observations.persisted.length + observations.persistFailures.length === 1, {
-      label: 'the healthy entity\'s persist settled',
+      label: "the healthy entity's persist settled",
     });
     expect(observations.persistFailures).toEqual([]);
     expect(observations.persisted).toEqual([5]);
@@ -651,7 +664,7 @@ describe('PersistentActor recovery — a fold that throws is not a journal outag
     await system.terminate();
   });
 
-  test('the head probe stays the journal\'s: a journal that reads but cannot report its head counts', async () => {
+  test("the head probe stays the journal's: a journal that reads but cannot report its head counts", async () => {
     // Moving the fold out must not take the `highestSeq` probe with it — a
     // stalled backend stalls that query exactly as readily as the read (#874).
     const { system, extension } = persistenceOf({
@@ -679,15 +692,22 @@ describe('PersistentActor recovery — a fold that throws is not a journal outag
  * configured, a backend that accepted a delete and never answered still parked
  * the compaction — and the command that asked for it — for good.
  */
-describe('PersistentActor.deleteHistory — each delete through its own store\'s breaker', () => {
+describe("PersistentActor.deleteHistory — each delete through its own store's breaker", () => {
   type CompactCommand = { readonly kind: 'compact'; readonly toSequenceNr: number };
   type CompactionOutcome = Error | 'compacted';
 
   /** Compacts on command and records how each compaction ended. */
   class Compactor extends PersistentActor<CompactCommand, DepositedEvent, LedgerState> {
-    constructor(readonly persistenceId: string, private readonly outcomes: CompactionOutcome[]) { super(); }
+    constructor(
+      readonly persistenceId: string,
+      private readonly outcomes: CompactionOutcome[],
+    ) {
+      super();
+    }
 
-    initialState(): LedgerState { return { balance: 0 }; }
+    initialState(): LedgerState {
+      return { balance: 0 };
+    }
 
     onEvent(state: LedgerState, event: DepositedEvent): LedgerState {
       return { balance: state.balance + event.amount };
@@ -707,10 +727,14 @@ describe('PersistentActor.deleteHistory — each delete through its own store\'s
   class DeleteStallingJournal extends InMemoryJournal {
     private readonly parked: Array<(error: Error) => void> = [];
 
-    get deletesInFlight(): number { return this.parked.length; }
+    get deletesInFlight(): number {
+      return this.parked.length;
+    }
 
     override delete(): Promise<void> {
-      return new Promise<void>((_resolve, reject) => { this.parked.push(reject); });
+      return new Promise<void>((_resolve, reject) => {
+        this.parked.push(reject);
+      });
     }
 
     /** Unwind every parked delete, so teardown is not left waiting on one. */
@@ -723,10 +747,14 @@ describe('PersistentActor.deleteHistory — each delete through its own store\'s
   class DeleteStallingSnapshotStore extends InMemorySnapshotStore {
     private readonly parked: Array<(error: Error) => void> = [];
 
-    get deletesInFlight(): number { return this.parked.length; }
+    get deletesInFlight(): number {
+      return this.parked.length;
+    }
 
     override delete(): Promise<void> {
-      return new Promise<void>((_resolve, reject) => { this.parked.push(reject); });
+      return new Promise<void>((_resolve, reject) => {
+        this.parked.push(reject);
+      });
     }
 
     settleAll(): void {
@@ -734,7 +762,7 @@ describe('PersistentActor.deleteHistory — each delete through its own store\'s
     }
   }
 
-  test('a journal delete that never answers is cut by the journal breaker\'s call-timeout', async () => {
+  test("a journal delete that never answers is cut by the journal breaker's call-timeout", async () => {
     const { system, extension } = persistenceOf({
       'actor-ts': { 'circuit-breaker': { 'persistence-journal': { 'call-timeout': '50ms' } } },
     });
@@ -758,7 +786,7 @@ describe('PersistentActor.deleteHistory — each delete through its own store\'s
     }
   });
 
-  test('a snapshot delete that never answers is cut by the snapshot breaker\'s call-timeout', async () => {
+  test("a snapshot delete that never answers is cut by the snapshot breaker's call-timeout", async () => {
     const { system, extension } = persistenceOf({
       'actor-ts': { 'circuit-breaker': { 'persistence-snapshot': { 'call-timeout': '50ms' } } },
     });
@@ -858,16 +886,19 @@ describe('PersistenceExtension — a breaker counts only the calls it guards', (
   ]);
 
   /** Both breakers open on the first counted failure, and cut a call at 30 ms — on `seamPath`. */
-  const trippingAtOnce = (seamPath: SeamPath) => persistenceOn(seamPath, {
-    'actor-ts': {
-      'circuit-breaker': {
-        'persistence-journal': { 'max-failures': 1, 'call-timeout': '30ms' },
-        'persistence-snapshot': { 'max-failures': 1, 'call-timeout': '30ms' },
+  const trippingAtOnce = (seamPath: SeamPath) =>
+    persistenceOn(seamPath, {
+      'actor-ts': {
+        'circuit-breaker': {
+          'persistence-journal': { 'max-failures': 1, 'call-timeout': '30ms' },
+          'persistence-snapshot': { 'max-failures': 1, 'call-timeout': '30ms' },
+        },
       },
-    },
-  });
+    });
 
-  const refused = async (): Promise<never> => { throw new JournalUnavailableError('refused'); };
+  const refused = async (): Promise<never> => {
+    throw new JournalUnavailableError('refused');
+  };
 
   /** How a call settled, recorded rather than awaited. */
   type Settlement = { settled: boolean; error: unknown };
@@ -881,7 +912,9 @@ describe('PersistenceExtension — a breaker counts only the calls it guards', (
   const settlementOf = (promise: Promise<unknown>): Settlement => {
     const settlement: Settlement = { settled: false, error: undefined };
     promise.then(
-      () => { settlement.settled = true; },
+      () => {
+        settlement.settled = true;
+      },
       (error: unknown) => {
         settlement.settled = true;
         settlement.error = error;
@@ -932,7 +965,11 @@ describe('PersistenceExtension — a breaker counts only the calls it guards', (
       breakerOf(extension)!.setState('open');
       let asked = 0;
 
-      await expect(through(extension, async () => { asked++; })).rejects.toBeInstanceOf(CircuitBreakerOpenError);
+      await expect(
+        through(extension, async () => {
+          asked++;
+        }),
+      ).rejects.toBeInstanceOf(CircuitBreakerOpenError);
       expect(asked).toBe(0);
     } finally {
       await system.terminate();
@@ -987,7 +1024,9 @@ describe('PersistentActor — refused deletes and saves leave persists and recov
       super();
     }
 
-    initialState(): LedgerState { return { balance: 0 }; }
+    initialState(): LedgerState {
+      return { balance: 0 };
+    }
 
     onEvent(state: LedgerState, event: DepositedEvent): LedgerState {
       return { balance: state.balance + event.amount };
@@ -997,10 +1036,14 @@ describe('PersistentActor — refused deletes and saves leave persists and recov
       return this.protectedSnapshots ? { mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY } : undefined;
     }
 
-    override onRecoveryComplete(): void { this.observations.recovered.push(this.persistenceId); }
+    override onRecoveryComplete(): void {
+      this.observations.recovered.push(this.persistenceId);
+    }
 
     /** Records and returns, so a failed recovery stops the actor instead of restarting it. */
-    override onRecoveryFailure(reason: Error): void { this.observations.recoveryFailures.push(reason); }
+    override onRecoveryFailure(reason: Error): void {
+      this.observations.recoveryFailures.push(reason);
+    }
 
     async onCommand(_state: LedgerState, command: UpkeepCommand): Promise<void> {
       await match(command)
@@ -1115,12 +1158,13 @@ describe('PersistentActor — refused deletes and saves leave persists and recov
       expect(observations.steps.map(messageOf)).toEqual(Array<string>(10).fill(WRITE_REFUSAL));
       expect(kind === 'snapshot' ? snapshotStore.saves : snapshotStore.deletes).toBe(10);
       // On the metrics-on path all ten went through the counting wrapper.
-      expect(failuresCounted(registry, SNAPSHOT_FAILURES, kind === 'snapshot' ? 'save' : 'delete'))
-        .toBe(seamPath.metricsOn ? 10 : 0);
+      expect(failuresCounted(registry, SNAPSHOT_FAILURES, kind === 'snapshot' ? 'save' : 'delete')).toBe(
+        seamPath.metricsOn ? 10 : 0,
+      );
 
       system.spawn(() => new UpkeepLedger('ledger-late', observations, lateIsProtected), 'ledger-late');
       await awaitCondition(() => observations.recovered.length + observations.recoveryFailures.length === 2, {
-        label: 'the late entity\'s recovery settled',
+        label: "the late entity's recovery settled",
       });
       return { observations, snapshotStore, snapshotBreakerState: extension.snapshotBreaker!.state };
     } finally {
@@ -1128,51 +1172,57 @@ describe('PersistentActor — refused deletes and saves leave persists and recov
     }
   }
 
-  test.each(SEAM_PATHS)('ten refused journal deletes leave a later recovery and a persist elsewhere working, $path', async (seamPath) => {
-    const { system, extension, registry } = persistenceOn(seamPath);
-    const journal = await journalWithLateHistory(new DeleteRefusingJournal());
-    const snapshotStore = new InMemorySnapshotStore();
-    await seedCoveredHistory(journal, snapshotStore, 'ledger-compactor');
-    extension.configure({ journal, snapshotStore });
-    const observations = newUpkeepObservations();
-    try {
-      const compactor = system.spawn(() => new UpkeepLedger('ledger-compactor', observations), 'ledger-compactor');
-      const healthy = system.spawn(() => new UpkeepLedger('ledger-healthy', observations), 'ledger-healthy');
-      await awaitCondition(() => observations.recovered.length === 2, { label: 'both entities recovered' });
+  test.each(SEAM_PATHS)(
+    'ten refused journal deletes leave a later recovery and a persist elsewhere working, $path',
+    async (seamPath) => {
+      const { system, extension, registry } = persistenceOn(seamPath);
+      const journal = await journalWithLateHistory(new DeleteRefusingJournal());
+      const snapshotStore = new InMemorySnapshotStore();
+      await seedCoveredHistory(journal, snapshotStore, 'ledger-compactor');
+      extension.configure({ journal, snapshotStore });
+      const observations = newUpkeepObservations();
+      try {
+        const compactor = system.spawn(() => new UpkeepLedger('ledger-compactor', observations), 'ledger-compactor');
+        const healthy = system.spawn(() => new UpkeepLedger('ledger-healthy', observations), 'ledger-healthy');
+        await awaitCondition(() => observations.recovered.length === 2, { label: 'both entities recovered' });
 
-      for (let i = 0; i < 10; i++) compactor.tell({ kind: 'compact', toSequenceNr: 1 });
-      await awaitCondition(() => observations.steps.length === 10, { label: 'the ten compactions settled' });
-      // Each one reached the journal and was refused by it, not by an open breaker.
-      expect(observations.steps.map(messageOf)).toEqual(Array<string>(10).fill(RETENTION_REFUSAL));
-      expect(journal.deletes).toBe(10);
-      // On the metrics-on path all ten went through the counting wrapper.
-      expect(failuresCounted(registry, JOURNAL_FAILURES, 'delete')).toBe(seamPath.metricsOn ? 10 : 0);
+        for (let i = 0; i < 10; i++) compactor.tell({ kind: 'compact', toSequenceNr: 1 });
+        await awaitCondition(() => observations.steps.length === 10, { label: 'the ten compactions settled' });
+        // Each one reached the journal and was refused by it, not by an open breaker.
+        expect(observations.steps.map(messageOf)).toEqual(Array<string>(10).fill(RETENTION_REFUSAL));
+        expect(journal.deletes).toBe(10);
+        // On the metrics-on path all ten went through the counting wrapper.
+        expect(failuresCounted(registry, JOURNAL_FAILURES, 'delete')).toBe(seamPath.metricsOn ? 10 : 0);
 
-      system.spawn(() => new UpkeepLedger('ledger-late', observations), 'ledger-late');
-      await awaitCondition(() => observations.recovered.length + observations.recoveryFailures.length === 3, {
-        label: 'the late entity\'s recovery settled',
-      });
+        system.spawn(() => new UpkeepLedger('ledger-late', observations), 'ledger-late');
+        await awaitCondition(() => observations.recovered.length + observations.recoveryFailures.length === 3, {
+          label: "the late entity's recovery settled",
+        });
+        expect(observations.recoveryFailures).toEqual([]);
+        expect(observations.recovered).toContain('ledger-late');
+
+        healthy.tell({ kind: 'deposit', amount: 5 });
+        await awaitCondition(() => observations.steps.length === 11, { label: "the healthy entity's persist settled" });
+        expect(observations.steps[10]).toBe('done');
+        expect(await journal.highestSeq('ledger-healthy')).toBe(1);
+        expect(extension.journalBreaker!.state).toBe('closed');
+      } finally {
+        await system.terminate();
+      }
+    },
+  );
+
+  test.each(SEAM_PATHS)(
+    'ten refused snapshot saves leave recoveries working against a store that reads fine, $path',
+    async (seamPath) => {
+      const { observations, snapshotStore, snapshotBreakerState } = await lateRecoveryAfterTenRefusedWrites(seamPath, 'snapshot');
+
       expect(observations.recoveryFailures).toEqual([]);
       expect(observations.recovered).toContain('ledger-late');
-
-      healthy.tell({ kind: 'deposit', amount: 5 });
-      await awaitCondition(() => observations.steps.length === 11, { label: 'the healthy entity\'s persist settled' });
-      expect(observations.steps[10]).toBe('done');
-      expect(await journal.highestSeq('ledger-healthy')).toBe(1);
-      expect(extension.journalBreaker!.state).toBe('closed');
-    } finally {
-      await system.terminate();
-    }
-  });
-
-  test.each(SEAM_PATHS)('ten refused snapshot saves leave recoveries working against a store that reads fine, $path', async (seamPath) => {
-    const { observations, snapshotStore, snapshotBreakerState } = await lateRecoveryAfterTenRefusedWrites(seamPath, 'snapshot');
-
-    expect(observations.recoveryFailures).toEqual([]);
-    expect(observations.recovered).toContain('ledger-late');
-    expect(snapshotStore.loads).toContain('ledger-late');
-    expect(snapshotBreakerState).toBe('closed');
-  });
+      expect(snapshotStore.loads).toContain('ledger-late');
+      expect(snapshotBreakerState).toBe('closed');
+    },
+  );
 
   test.each(SEAM_PATHS)('ten refused compactions on the snapshot store leave recoveries working, $path', async (seamPath) => {
     const { observations, snapshotStore, snapshotBreakerState } = await lateRecoveryAfterTenRefusedWrites(seamPath, 'compact');
@@ -1183,37 +1233,43 @@ describe('PersistentActor — refused deletes and saves leave persists and recov
     expect(snapshotBreakerState).toBe('closed');
   });
 
-  test.each(SEAM_PATHS)('under snapshot-is-optional the later load is still asked of the store, not skipped as unavailable, $path', async (seamPath) => {
-    // The entity recovers either way here — a load an open breaker refuses is
-    // tolerated and the fold starts from scratch — so what separates the two is
-    // whether the store was asked at all.
-    const { observations, snapshotStore, snapshotBreakerState } = await lateRecoveryAfterTenRefusedWrites(
-      seamPath,
-      'snapshot',
-      { 'actor-ts': { persistence: { 'snapshot-is-optional': true } } },
-    );
+  test.each(SEAM_PATHS)(
+    'under snapshot-is-optional the later load is still asked of the store, not skipped as unavailable, $path',
+    async (seamPath) => {
+      // The entity recovers either way here — a load an open breaker refuses is
+      // tolerated and the fold starts from scratch — so what separates the two is
+      // whether the store was asked at all.
+      const { observations, snapshotStore, snapshotBreakerState } = await lateRecoveryAfterTenRefusedWrites(
+        seamPath,
+        'snapshot',
+        { 'actor-ts': { persistence: { 'snapshot-is-optional': true } } },
+      );
 
-    expect(observations.recoveryFailures).toEqual([]);
-    expect(observations.recovered).toContain('ledger-late');
-    expect(snapshotStore.loads).toContain('ledger-late');
-    expect(snapshotBreakerState).toBe('closed');
-  });
+      expect(observations.recoveryFailures).toEqual([]);
+      expect(observations.recovered).toContain('ledger-late');
+      expect(snapshotStore.loads).toContain('ledger-late');
+      expect(snapshotBreakerState).toBe('closed');
+    },
+  );
 
-  test.each(SEAM_PATHS)('an entity with integrity() still recovers after ten refused saves, under snapshot-is-optional, $path', async (seamPath) => {
-    // snapshot-is-optional never tolerates a failed load for an entity that
-    // asked for integrity — a store rejecting a tampered body and a store that
-    // cannot answer look alike — so an open snapshot breaker failed exactly
-    // these recoveries.
-    const { observations, snapshotStore, snapshotBreakerState } = await lateRecoveryAfterTenRefusedWrites(
-      seamPath,
-      'snapshot',
-      { 'actor-ts': { persistence: { 'snapshot-is-optional': true } } },
-      true,
-    );
+  test.each(SEAM_PATHS)(
+    'an entity with integrity() still recovers after ten refused saves, under snapshot-is-optional, $path',
+    async (seamPath) => {
+      // snapshot-is-optional never tolerates a failed load for an entity that
+      // asked for integrity — a store rejecting a tampered body and a store that
+      // cannot answer look alike — so an open snapshot breaker failed exactly
+      // these recoveries.
+      const { observations, snapshotStore, snapshotBreakerState } = await lateRecoveryAfterTenRefusedWrites(
+        seamPath,
+        'snapshot',
+        { 'actor-ts': { persistence: { 'snapshot-is-optional': true } } },
+        true,
+      );
 
-    expect(observations.recoveryFailures).toEqual([]);
-    expect(observations.recovered).toContain('ledger-late');
-    expect(snapshotStore.loads).toContain('ledger-late');
-    expect(snapshotBreakerState).toBe('closed');
-  });
+      expect(observations.recoveryFailures).toEqual([]);
+      expect(observations.recovered).toContain('ledger-late');
+      expect(snapshotStore.loads).toContain('ledger-late');
+      expect(snapshotBreakerState).toBe('closed');
+    },
+  );
 });

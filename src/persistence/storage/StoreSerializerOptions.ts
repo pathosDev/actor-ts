@@ -38,9 +38,7 @@ export type StoreSerializerOptionsBase = {
  * `D1OptionsBuilderBase`: `T` merely *extends* the base, so `keyof T` is
  * not known to contain `'serializer'` statically.
  */
-export abstract class StoreSerializerOptionsBuilder<
-  T extends StoreSerializerOptionsBase,
-> extends OptionsBuilder<T> {
+export abstract class StoreSerializerOptionsBuilder<T extends StoreSerializerOptionsBase> extends OptionsBuilder<T> {
   /** Custom payload serializer — stores rows in the `__serialized__` framing. */
   withSerializer(serializer: SerializerSource): this {
     return this.set('serializer' as keyof T, serializer as T[keyof T]);

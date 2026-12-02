@@ -21,14 +21,8 @@
  * journal-backed query for unbounded scroll-back.
  */
 import { match } from 'ts-pattern';
-import {
-  type ActorRef,
-} from '../../../../src/index.js';
-import {
-  PersistentActor,
-  everyNEvents,
-  type SnapshotPolicy,
-} from '../../../../src/persistence/index.js';
+import { type ActorRef } from '../../../../src/index.js';
+import { PersistentActor, everyNEvents, type SnapshotPolicy } from '../../../../src/persistence/index.js';
 import { DistributedPubSubId } from '../../../../src/cluster/pubsub/index.js';
 import { Publish } from '../../../../src/cluster/pubsub/Messages.js';
 import type { ChatMessage } from '../../shared/protocol.js';
@@ -172,8 +166,7 @@ export class ChatRoomActor extends PersistentActor<ChatRoomCommand, ChatEvent, C
     const next = [...state.history, { from: m.from, text: m.text, ts: m.ts }];
     // Trim AFTER append so the most-recent N messages stay live —
     // older events live on in the journal but aren't kept resident.
-    const trimmed =
-      next.length > HISTORY_LIMIT ? next.slice(next.length - HISTORY_LIMIT) : next;
+    const trimmed = next.length > HISTORY_LIMIT ? next.slice(next.length - HISTORY_LIMIT) : next;
     return { history: trimmed };
   }
 

@@ -63,10 +63,7 @@ describe('a stripped control folds two tuples into one series (#1414)', () => {
     // One child, not two that render alike. The count is the part that was
     // lost: 1 and 2 on two rows became a body no scraper would accept.
     expect(registry.collect().filter((sample) => sample.name === 'm_total')).toHaveLength(1);
-    expect(exportPrometheus(registry)).toBe(
-      '# TYPE m_total counter\n'
-      + 'm_total{msg="ab"} 3\n',
-    );
+    expect(exportPrometheus(registry)).toBe('# TYPE m_total counter\n' + 'm_total{msg="ab"} 3\n');
   });
 
   test('and the other way round, because the first call used to win', () => {
@@ -75,10 +72,7 @@ describe('a stripped control folds two tuples into one series (#1414)', () => {
     const registry = new DefaultMetricsRegistry();
     registry.counter('m_total', { msg: 'a\x1fb' }).inc(2);
     registry.counter('m_total', { msg: 'ab' }).inc(1);
-    expect(exportPrometheus(registry)).toBe(
-      '# TYPE m_total counter\n'
-      + 'm_total{msg="ab"} 3\n',
-    );
+    expect(exportPrometheus(registry)).toBe('# TYPE m_total counter\n' + 'm_total{msg="ab"} 3\n');
   });
 
   test('a gauge reaches the same place, so it is not a counter quirk', () => {
@@ -135,10 +129,7 @@ describe('a stripped control folds two tuples into one series (#1414)', () => {
     const registry = new DefaultMetricsRegistry();
     registry.counter('m_total', { a: '\x1f\x1f' }).inc(1);
     registry.counter('m_total', { a: '' }).inc(1);
-    expect(exportPrometheus(registry)).toBe(
-      '# TYPE m_total counter\n'
-      + 'm_total{a=""} 2\n',
-    );
+    expect(exportPrometheus(registry)).toBe('# TYPE m_total counter\n' + 'm_total{a=""} 2\n');
   });
 });
 
@@ -160,9 +151,7 @@ describe('the normalisation is the strip and nothing wider (#1414)', () => {
     const registry = new DefaultMetricsRegistry();
     registry.counter('m_total', { msg: 'ab' }).inc(1);
     registry.counter('m_total', { msg: 'a\nb' }).inc(2);
-    expect(identitiesOf(exportPrometheus(registry))).toEqual([
-      'm_total{msg="ab"}', 'm_total{msg="a\\nb"}',
-    ]);
+    expect(identitiesOf(exportPrometheus(registry))).toEqual(['m_total{msg="ab"}', 'm_total{msg="a\\nb"}']);
   });
 
   test('a number and its string spelling are still one series', () => {
@@ -226,8 +215,7 @@ function stripReadsDuring(body: () => void): StripReads {
   // Narrowed to the string-replacement overload: `.call` on the overloaded
   // builtin resolves to the *replacer-function* one, and a `''` is not a
   // replacer.
-  const shippedReplace = RegExp.prototype[Symbol.replace] as
-    (this: RegExp, target: string, replacement: string) => string;
+  const shippedReplace = RegExp.prototype[Symbol.replace] as (this: RegExp, target: string, replacement: string) => string;
   const shippedSearch = RegExp.prototype[Symbol.search];
   let searches = 0;
   let rewrites = 0;
@@ -265,13 +253,17 @@ describe('the strip is one declaration, and the empty tuple never reads it (#141
   test('the meter checks itself against calls that do search and rewrite', () => {
     // Guards every count below from reading 0 because a shadow never took,
     // and from reading a number because one never came off.
-    expect(stripReadsDuring(() => {
-      'a\x1fb'.search(STRIPPED_CONTROL_CHARACTERS_PATTERN);
-      'a\x1fb'.replace(STRIPPED_CONTROL_CHARACTERS_PATTERN, '');
-    })).toEqual({ searches: 1, rewrites: 1 });
+    expect(
+      stripReadsDuring(() => {
+        'a\x1fb'.search(STRIPPED_CONTROL_CHARACTERS_PATTERN);
+        'a\x1fb'.replace(STRIPPED_CONTROL_CHARACTERS_PATTERN, '');
+      }),
+    ).toEqual({ searches: 1, rewrites: 1 });
     expect(stripReadsDuring(() => {})).toEqual({ searches: 0, rewrites: 0 });
     let leaked = 0;
-    stripReadsDuring(() => { leaked += 1; });
+    stripReadsDuring(() => {
+      leaked += 1;
+    });
     'a\x1fb'.replace(STRIPPED_CONTROL_CHARACTERS_PATTERN, '');
     'a\x1fb'.search(STRIPPED_CONTROL_CHARACTERS_PATTERN);
     expect(leaked).toBe(1);
@@ -283,16 +275,20 @@ describe('the strip is one declaration, and the empty tuple never reads it (#141
     // commit that made the change — 383.7 ns against 438.0 ns for rewriting
     // unconditionally, over 325.8 ns before the strip reached the mint path.
     const registry = new DefaultMetricsRegistry();
-    expect(stripReadsDuring(() => {
-      registry.counter('hits_total', { route: '/orders' }).inc();
-    })).toEqual({ searches: 2, rewrites: 0 });
+    expect(
+      stripReadsDuring(() => {
+        registry.counter('hits_total', { route: '/orders' }).inc();
+      }),
+    ).toEqual({ searches: 2, rewrites: 0 });
 
     // And a value that does carry one scans twice and pays for it — the right
     // way round, because that value is a bug at its source.
     const dirty = new DefaultMetricsRegistry();
-    expect(stripReadsDuring(() => {
-      dirty.counter('hits_total', { route: '/a\x1fb' }).inc();
-    })).toEqual({ searches: 2, rewrites: 2 });
+    expect(
+      stripReadsDuring(() => {
+        dirty.counter('hits_total', { route: '/a\x1fb' }).inc();
+      }),
+    ).toEqual({ searches: 2, rewrites: 2 });
   });
 
   test('the hazard the pattern bans `.test` for is real, demonstrated not assumed', () => {
@@ -303,8 +299,7 @@ describe('the strip is one declaration, and the empty tuple never reads it (#141
     const pattern = STRIPPED_CONTROL_CHARACTERS_PATTERN;
     pattern.lastIndex = 0;
     try {
-      expect([pattern.test('a\x1fb'), pattern.test('a\x1fb'), pattern.test('a\x1fb')])
-        .toEqual([true, false, true]);
+      expect([pattern.test('a\x1fb'), pattern.test('a\x1fb'), pattern.test('a\x1fb')]).toEqual([true, false, true]);
     } finally {
       // The pattern is shared with the whole subsystem; leaving it advanced
       // would be the very defect this row documents, inflicted on every test
@@ -313,9 +308,7 @@ describe('the strip is one declaration, and the empty tuple never reads it (#141
     }
     // The two readers the strip actually uses do not: `search` saves and
     // restores it, `replace` zeroes it on the way in.
-    expect([
-      'a\x1fb'.search(pattern), 'a\x1fb'.search(pattern), 'a\x1fb'.search(pattern),
-    ]).toEqual([1, 1, 1]);
+    expect(['a\x1fb'.search(pattern), 'a\x1fb'.search(pattern), 'a\x1fb'.search(pattern)]).toEqual([1, 1, 1]);
     expect(pattern.lastIndex).toBe(0);
   });
 
@@ -329,7 +322,8 @@ describe('the strip is one declaration, and the empty tuple never reads it (#141
     registry.counter('m_total', { msg: 'clean' }).inc(1);
     registry.counter('m_total', { msg: 'c\x1fd' }).inc(1);
     registry.counter('m_total', { msg: '\x01\x02\x03xy' }).inc(1);
-    const identities = registry.collect()
+    const identities = registry
+      .collect()
       .filter((sample) => sample.name === 'm_total')
       .map((sample) => String(sample.labels.msg));
     expect(identities.sort()).toEqual(['ab', 'cd', 'clean', 'xy']);
@@ -350,8 +344,7 @@ describe('the strip is one declaration, and the empty tuple never reads it (#141
     });
     expect(
       stripReadCount(reads),
-      'the unlabeled tuple is being stripped on the per-message path; it has no '
-      + 'values to strip (#1414)',
+      'the unlabeled tuple is being stripped on the per-message path; it has no ' + 'values to strip (#1414)',
     ).toBe(0);
   });
 
@@ -360,10 +353,14 @@ describe('the strip is one declaration, and the empty tuple never reads it (#141
     // asking would be the whole cost and there is nothing to ask. Measured:
     // 327.7 ns before against 325.7 ns after, on a one-number tuple.
     const registry = new DefaultMetricsRegistry();
-    expect(stripReadCount(stripReadsDuring(() => {
-      registry.counter('responses_total', { code: 500 }).inc();
-      registry.counter('responses_total', { ok: true }).inc();
-    }))).toBe(0);
+    expect(
+      stripReadCount(
+        stripReadsDuring(() => {
+          registry.counter('responses_total', { code: 500 }).inc();
+          registry.counter('responses_total', { ok: true }).inc();
+        }),
+      ),
+    ).toBe(0);
   });
 
   test('the mint path reads this declaration, so a private second copy shows as zero', () => {
@@ -372,13 +369,21 @@ describe('the strip is one declaration, and the empty tuple never reads it (#141
     // encode alone. If `Metrics.ts` ever spells the character class out for
     // itself again, every one of these reads 0.
     const registry = new DefaultMetricsRegistry();
-    expect(stripReadCount(stripReadsDuring(() => {
-      registry.counter('hits_total', { route: '/a' }).inc();
-    }))).toBe(2);
-    expect(stripReadCount(stripReadsDuring(() => {
-      registry.counter('hits_total', { route: '/a' }).inc();
-      registry.counter('hits_total', { route: '/a' }).inc();
-    }))).toBe(2);
+    expect(
+      stripReadCount(
+        stripReadsDuring(() => {
+          registry.counter('hits_total', { route: '/a' }).inc();
+        }),
+      ),
+    ).toBe(2);
+    expect(
+      stripReadCount(
+        stripReadsDuring(() => {
+          registry.counter('hits_total', { route: '/a' }).inc();
+          registry.counter('hits_total', { route: '/a' }).inc();
+        }),
+      ),
+    ).toBe(2);
   });
 
   test('the render path reads the same declaration', () => {
@@ -387,6 +392,12 @@ describe('the strip is one declaration, and the empty tuple never reads it (#141
     // quietly acquire a copy of its own either.
     const registry = new DefaultMetricsRegistry();
     registry.counter('hits_total', { route: '/a' }, { help: 'Hits' }).inc();
-    expect(stripReadCount(stripReadsDuring(() => { exportPrometheus(registry); }))).toBe(2);
+    expect(
+      stripReadCount(
+        stripReadsDuring(() => {
+          exportPrometheus(registry);
+        }),
+      ),
+    ).toBe(2);
   });
 });

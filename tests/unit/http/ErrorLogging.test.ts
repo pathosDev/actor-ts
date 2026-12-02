@@ -30,19 +30,33 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   private record(level: string, message: string, args: unknown[]): void {
     this.sink.records.push({ level, message, args });
   }
 
-  debug(message: string, ...args: unknown[]): void { this.record('debug', message, args); }
-  info(message: string, ...args: unknown[]): void { this.record('info', message, args); }
-  warn(message: string, ...args: unknown[]): void { this.record('warn', message, args); }
-  error(message: string, ...args: unknown[]): void { this.record('error', message, args); }
+  debug(message: string, ...args: unknown[]): void {
+    this.record('debug', message, args);
+  }
+  info(message: string, ...args: unknown[]): void {
+    this.record('info', message, args);
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.record('warn', message, args);
+  }
+  error(message: string, ...args: unknown[]): void {
+    this.record('error', message, args);
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 /** The kind of text an unhandled throw drags along in production. */
@@ -60,11 +74,10 @@ async function bind(
   configure: (builder: ServerBuilder) => ServerBuilder = (builder) => builder,
 ): Promise<Fixture> {
   const log = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create(name, systemOptions);
-  const builder = system.extension(HttpExtensionId)
+  const builder = system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .useBackend(new FastifyBackend({ logger: false }));
   const binding = await configure(builder).bind(routes);
@@ -76,15 +89,21 @@ const close = async (fixture: Fixture): Promise<void> => {
   await fixture.system.terminate();
 };
 
-const errorRecords = (fixture: Fixture): LogRecord[] =>
-  fixture.log.records.filter((r) => r.level === 'error');
+const errorRecords = (fixture: Fixture): LogRecord[] => fixture.log.records.filter((r) => r.level === 'error');
 
-const url = (fixture: Fixture, suffix: string): string =>
-  `http://${fixture.binding.host}:${fixture.binding.port}${suffix}`;
+const url = (fixture: Fixture, suffix: string): string => `http://${fixture.binding.host}:${fixture.binding.port}${suffix}`;
 
 describe('HttpExtension — an escaped throw is logged where operators look', () => {
   test('logged at error with the error value, while the client gets the redacted 500', async () => {
-    const fixture = await bind('http-error-log', path('boom', get(() => { throw new Error(LEAK); })));
+    const fixture = await bind(
+      'http-error-log',
+      path(
+        'boom',
+        get(() => {
+          throw new Error(LEAK);
+        }),
+      ),
+    );
 
     const response = await fetch(url(fixture, '/boom'));
     expect(response.status).toBe(500);
@@ -105,7 +124,12 @@ describe('HttpExtension — an escaped throw is logged where operators look', ()
   test('a deliberate HttpError is ordinary traffic — no error record', async () => {
     const fixture = await bind(
       'http-error-log-httperror',
-      path('missing', get(() => { throw new HttpError(Status.NotFound, 'no such user'); })),
+      path(
+        'missing',
+        get(() => {
+          throw new HttpError(Status.NotFound, 'no such user');
+        }),
+      ),
     );
 
     const response = await fetch(url(fixture, '/missing'));
@@ -119,8 +143,13 @@ describe('HttpExtension — an escaped throw is logged where operators look', ()
     const fixture = await bind(
       'http-error-log-fallback',
       concat(
-        path('ok', get(() => ({ status: Status.OK, body: 'ok' }))),
-        fallback(() => { throw new Error(LEAK); }),
+        path(
+          'ok',
+          get(() => ({ status: Status.OK, body: 'ok' })),
+        ),
+        fallback(() => {
+          throw new Error(LEAK);
+        }),
       ),
     );
 
@@ -135,7 +164,15 @@ describe('HttpExtension — an escaped throw is logged where operators look', ()
 
 describe('HttpExtension — correlating the error line with the caller', () => {
   test('a well-formed x-request-id is named on the line', async () => {
-    const fixture = await bind('http-error-log-correlation', path('boom', get(() => { throw new Error(LEAK); })));
+    const fixture = await bind(
+      'http-error-log-correlation',
+      path(
+        'boom',
+        get(() => {
+          throw new Error(LEAK);
+        }),
+      ),
+    );
 
     await fetch(url(fixture, '/boom'), { headers: { 'x-request-id': 'abc-123_XYZ.9' } });
     expect(errorRecords(fixture)[0]!.message).toContain('[x-request-id=abc-123_XYZ.9]');
@@ -143,7 +180,15 @@ describe('HttpExtension — correlating the error line with the caller', () => {
   });
 
   test('a malformed one is dropped rather than pasted into the log', async () => {
-    const fixture = await bind('http-error-log-bad-id', path('boom', get(() => { throw new Error(LEAK); })));
+    const fixture = await bind(
+      'http-error-log-bad-id',
+      path(
+        'boom',
+        get(() => {
+          throw new Error(LEAK);
+        }),
+      ),
+    );
 
     // Spaces and colons are outside the accepted id shape — the guard exists
     // because a raw client string on a log line can forge whole records.
@@ -170,7 +215,15 @@ describe('HttpExtension — a 500 always carries the id its log line names (#106
   test('requestId() with no incoming id: the generated id is on the 500 and on the line', async () => {
     const fixture = await bind(
       'http-500-correlation-generated',
-      withMiddleware(requestId(), path('boom', get(() => { throw new Error(LEAK); }))),
+      withMiddleware(
+        requestId(),
+        path(
+          'boom',
+          get(() => {
+            throw new Error(LEAK);
+          }),
+        ),
+      ),
     );
     const response = await fetch(url(fixture, '/boom'));
     expect(response.status).toBe(500);
@@ -185,7 +238,15 @@ describe('HttpExtension — a 500 always carries the id its log line names (#106
     const options = { trustIncoming: false, generate: () => 'server-made-1' };
     const fixture = await bind(
       'http-500-correlation-untrusted',
-      withMiddleware(requestId(options), path('boom', get(() => { throw new Error(LEAK); }))),
+      withMiddleware(
+        requestId(options),
+        path(
+          'boom',
+          get(() => {
+            throw new Error(LEAK);
+          }),
+        ),
+      ),
     );
     const response = await fetch(url(fixture, '/boom'), { headers: { 'x-request-id': 'client-said-2' } });
     expect(response.headers.get('x-request-id')).toBe('server-made-1');
@@ -196,7 +257,15 @@ describe('HttpExtension — a 500 always carries the id its log line names (#106
   test('a renamed header is the one written and named', async () => {
     const fixture = await bind(
       'http-500-correlation-renamed',
-      withMiddleware(requestId({ headerName: 'x-correlation-id' }), path('boom', get(() => { throw new Error(LEAK); }))),
+      withMiddleware(
+        requestId({ headerName: 'x-correlation-id' }),
+        path(
+          'boom',
+          get(() => {
+            throw new Error(LEAK);
+          }),
+        ),
+      ),
     );
     const response = await fetch(url(fixture, '/boom'));
     const id = response.headers.get('x-correlation-id');
@@ -207,7 +276,15 @@ describe('HttpExtension — a 500 always carries the id its log line names (#106
   });
 
   test('without requestId() at all, the 500 still gets a generated id', async () => {
-    const fixture = await bind('http-500-correlation-bare', path('boom', get(() => { throw new Error(LEAK); })));
+    const fixture = await bind(
+      'http-500-correlation-bare',
+      path(
+        'boom',
+        get(() => {
+          throw new Error(LEAK);
+        }),
+      ),
+    );
     const response = await fetch(url(fixture, '/boom'));
     expect(response.status).toBe(500);
     const id = response.headers.get('x-request-id');
@@ -217,7 +294,12 @@ describe('HttpExtension — a 500 always carries the id its log line names (#106
   });
 
   test('a throw inside fallback() gets one too', async () => {
-    const fixture = await bind('http-500-correlation-fallback', fallback(() => { throw new Error(LEAK); }));
+    const fixture = await bind(
+      'http-500-correlation-fallback',
+      fallback(() => {
+        throw new Error(LEAK);
+      }),
+    );
     const response = await fetch(url(fixture, '/nowhere'));
     expect(response.status).toBe(500);
     const id = response.headers.get('x-request-id');
@@ -231,12 +313,21 @@ describe('HttpExtension — a 500 always carries the id its log line names (#106
     let received: unknown;
     const fixture = await bind(
       'http-500-correlation-handler',
-      withMiddleware(requestId(), path('boom', get(() => { throw boom; }))),
-      (builder) => builder.withErrorHandler((err) => {
-        received = err;
-        const correlation = requestIdOfError(err);
-        return { status: 503, headers: correlation ? { [correlation.headerName]: correlation.id } : {}, body: 'down' };
-      }),
+      withMiddleware(
+        requestId(),
+        path(
+          'boom',
+          get(() => {
+            throw boom;
+          }),
+        ),
+      ),
+      (builder) =>
+        builder.withErrorHandler((err) => {
+          received = err;
+          const correlation = requestIdOfError(err);
+          return { status: 503, headers: correlation ? { [correlation.headerName]: correlation.id } : {}, body: 'down' };
+        }),
     );
     const response = await fetch(url(fixture, '/boom'));
     expect(response.status).toBe(503);
@@ -250,7 +341,12 @@ describe('HttpExtension — a 500 always carries the id its log line names (#106
   test('without requestId(), withErrorHandler reads the id the server generated', async () => {
     const fixture = await bind(
       'http-500-correlation-handler-bare',
-      path('boom', get(() => { throw new Error(LEAK); })),
+      path(
+        'boom',
+        get(() => {
+          throw new Error(LEAK);
+        }),
+      ),
       (builder) => builder.withErrorHandler((err) => ({ status: 503, body: requestIdOfError(err)?.id ?? 'none' })),
     );
     const response = await fetch(url(fixture, '/boom'));

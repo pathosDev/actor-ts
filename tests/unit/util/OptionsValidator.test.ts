@@ -40,8 +40,7 @@ class SampleValidator extends OptionsValidator<Sample> {
   }
 }
 
-const validate = (fields: string[], settings: Partial<Sample>): void =>
-  new SampleValidator(new Set(fields)).validate(settings);
+const validate = (fields: string[], settings: Partial<Sample>): void => new SampleValidator(new Set(fields)).validate(settings);
 
 describe('OptionsValidator — unset fields', () => {
   test('an unset field always passes (no rule fires)', () => {
@@ -144,9 +143,7 @@ describe('OptionsValidator — url helper redacts credentials', () => {
 
   test('the protocol-mismatch message masks the userinfo', () => {
     const err = caught({ endpoint: 'http://admin:hunter2@broker:1883' });
-    expect(err.message).toBe(
-      'SampleOptions: endpoint must use protocol mqtt, mqtts (got "http://***@broker:1883")',
-    );
+    expect(err.message).toBe('SampleOptions: endpoint must use protocol mqtt, mqtts (got "http://***@broker:1883")');
     expect(err.message).not.toContain('hunter2');
     expect(err.message).not.toContain('admin');
   });
@@ -169,9 +166,7 @@ describe('OptionsValidator — url helper redacts credentials', () => {
     // typed, so a URL without userinfo comes back byte-identical (no trailing
     // slash, no lowercased host).
     const err = caught({ endpoint: 'http://Broker:1883/Path' });
-    expect(err.message).toBe(
-      'SampleOptions: endpoint must use protocol mqtt, mqtts (got "http://Broker:1883/Path")',
-    );
+    expect(err.message).toBe('SampleOptions: endpoint must use protocol mqtt, mqtts (got "http://Broker:1883/Path")');
   });
 
   test('a non-URL value survives verbatim', () => {
@@ -210,9 +205,7 @@ describe('OptionsError shape and message', () => {
   });
 
   test('message is prefixed with the options name and includes the value', () => {
-    expect(() => validate(['name'], { name: '' })).toThrow(
-      'SampleOptions: name must be a non-empty string (got "")',
-    );
+    expect(() => validate(['name'], { name: '' })).toThrow('SampleOptions: name must be a non-empty string (got "")');
   });
 
   test('oneOf message lists the allowed literals', () => {

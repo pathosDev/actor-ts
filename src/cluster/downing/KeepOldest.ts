@@ -1,9 +1,4 @@
-import {
-  addrKey,
-  type ClusterPartitionView,
-  type DowningDecision,
-  type DowningProvider,
-} from './DowningProvider.js';
+import { addrKey, type ClusterPartitionView, type DowningDecision, type DowningProvider } from './DowningProvider.js';
 import { DEFAULT_KEEP_OLDEST_DOWN_IF_ALONE } from './KeepOldestOptions.js';
 import type { KeepOldestOptions, KeepOldestOptionsType } from './KeepOldestOptions.js';
 
@@ -33,9 +28,10 @@ export class KeepOldest implements DowningProvider {
   }
 
   decide(view: ClusterPartitionView): DowningDecision {
-    const candidates = view.allMembers.filter((m) =>
-      (m.status === 'up' || m.status === 'leaving' || m.status === 'unreachable') &&
-      (!this.options.role || m.hasRole(this.options.role))
+    const candidates = view.allMembers.filter(
+      (m) =>
+        (m.status === 'up' || m.status === 'leaving' || m.status === 'unreachable')
+        && (!this.options.role || m.hasRole(this.options.role)),
     );
     const reachable = candidates.filter((m) => !view.unreachable.has(addrKey(m)));
     const unreachable = candidates.filter((m) => view.unreachable.has(addrKey(m)));

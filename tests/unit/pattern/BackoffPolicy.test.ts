@@ -6,11 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
-import {
-  applyJitter,
-  exponentialBackoff,
-  linearBackoff,
-} from '../../../src/pattern/BackoffPolicy.js';
+import { applyJitter, exponentialBackoff, linearBackoff } from '../../../src/pattern/BackoffPolicy.js';
 import { retry } from '../../../src/pattern/Retry.js';
 
 /** Returns 0.5 always — the no-jitter midpoint, so `1 ± randomFactor` ≡ `1`. */
@@ -27,16 +23,16 @@ describe('exponentialBackoff', () => {
     expect(policy.delayFor(1)).toBe(200);
     expect(policy.delayFor(2)).toBe(400);
     expect(policy.delayFor(3)).toBe(800);
-    expect(policy.delayFor(4)).toBe(800);   // clamped
-    expect(policy.delayFor(20)).toBe(800);  // still clamped
+    expect(policy.delayFor(4)).toBe(800); // clamped
+    expect(policy.delayFor(20)).toBe(800); // still clamped
   });
 
   test('jitter is bounded by ± randomFactor of the un-jittered delay', () => {
     const policy = exponentialBackoff({ minMs: 1000, maxMs: 1000, randomFactor: 0.2 });
     for (let i = 0; i < 200; i++) {
       const delay = policy.delayFor(0);
-      expect(delay).toBeGreaterThanOrEqual(800);  // 1000 × (1 - 0.2)
-      expect(delay).toBeLessThanOrEqual(1200);    // 1000 × (1 + 0.2)
+      expect(delay).toBeGreaterThanOrEqual(800); // 1000 × (1 - 0.2)
+      expect(delay).toBeLessThanOrEqual(1200); // 1000 × (1 + 0.2)
     }
   });
 
@@ -50,7 +46,7 @@ describe('exponentialBackoff', () => {
     const options = { minMs: 1000, maxMs: 1000, randomFactor: 0.5 };
     const lo = exponentialBackoff({ ...options, random: MIN_RANDOM });
     const hi = exponentialBackoff({ ...options, random: MAX_RANDOM });
-    expect(lo.delayFor(0)).toBe(500);          // 1000 × (1 - 0.5)
+    expect(lo.delayFor(0)).toBe(500); // 1000 × (1 - 0.5)
     expect(hi.delayFor(0)).toBeCloseTo(1500, 0); // 1000 × (1 + 0.5)
   });
 
@@ -153,8 +149,7 @@ describe('applyJitter has one implementation — #1509', () => {
    * landmark assertion below is what stops a stripper that ate too much from
    * making every absence check pass for free.
    */
-  const codeOnly = (source: string): string =>
-    source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+  const codeOnly = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
 
   /**
    * The jitter rule's three signatures, none of which is its name.
@@ -188,8 +183,7 @@ describe('applyJitter has one implementation — #1509', () => {
     // A relative specifier with the `.js` suffix — the import the build's
     // module resolution actually needs, not just the identifier appearing
     // somewhere in the file.
-    expect(retrySource)
-      .toMatch(/import\s*\{[^}]*\bapplyJitter\b[^}]*\}\s*from\s*'\.\/BackoffPolicy\.js'/);
+    expect(retrySource).toMatch(/import\s*\{[^}]*\bapplyJitter\b[^}]*\}\s*from\s*'\.\/BackoffPolicy\.js'/);
   });
 
   test('Retry carries no second implementation, under any name', () => {
@@ -228,25 +222,34 @@ describe('applyJitter has one implementation — #1509', () => {
       for (const draw of draws) {
         const requestedDelays: number[] = [];
         try {
-          await retry(async () => { throw new Error('fail'); }, {
-            attempts: 3,
-            delayMs: BASE,
-            factor: 1,
-            maxDelayMs: Number.POSITIVE_INFINITY,
-            randomFactor,
-            random: () => draw,
-            sleep: (ms) => { requestedDelays.push(ms); return Promise.resolve(); },
-          });
-        } catch { /* the factory always fails; the schedule is the subject */ }
+          await retry(
+            async () => {
+              throw new Error('fail');
+            },
+            {
+              attempts: 3,
+              delayMs: BASE,
+              factor: 1,
+              maxDelayMs: Number.POSITIVE_INFINITY,
+              randomFactor,
+              random: () => draw,
+              sleep: (ms) => {
+                requestedDelays.push(ms);
+                return Promise.resolve();
+              },
+            },
+          );
+        } catch {
+          /* the factory always fails; the schedule is the subject */
+        }
 
         // Two delays for three attempts, and the `if (delay > 0)` guard drops
         // a jitter result of exactly 0 — which `randomFactor: 1` with a draw
         // of 0 produces, and which is therefore part of the contract rather
         // than an exclusion from it.
-        const expected = [
-          applyJitter(BASE, randomFactor, () => draw),
-          applyJitter(BASE, randomFactor, () => draw),
-        ].filter(ms => ms > 0);
+        const expected = [applyJitter(BASE, randomFactor, () => draw), applyJitter(BASE, randomFactor, () => draw)].filter(
+          (ms) => ms > 0,
+        );
         expect(requestedDelays).toEqual(expected);
       }
     }

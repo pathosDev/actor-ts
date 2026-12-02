@@ -39,7 +39,10 @@ export interface D1ClientLike {
  * `sqliteDialect` for exactly this transport.
  */
 export class D1RequestError extends Error {
-  constructor(message: string, readonly code?: number) {
+  constructor(
+    message: string,
+    readonly code?: number,
+  ) {
     super(message);
     this.name = 'D1RequestError';
   }
@@ -88,10 +91,7 @@ export function buildD1Client(connection: D1Connection): D1ClientLike {
   if (connection.client) return connection.client;
   const { accountId, databaseId, apiToken } = connection;
   if (accountId === undefined || databaseId === undefined || apiToken === undefined) {
-    throw new Error(
-      'Cloudflare D1 persistence requires `accountId`, `databaseId` and `apiToken`, '
-      + 'or a pre-built `client`.',
-    );
+    throw new Error('Cloudflare D1 persistence requires `accountId`, `databaseId` and `apiToken`, ' + 'or a pre-built `client`.');
   }
   const baseUrl = stripTrailing(connection.baseUrl ?? DEFAULT_D1_BASE_URL, '/');
   const endpoint = `${baseUrl}/accounts/${accountId}/d1/database/${databaseId}/query`;
@@ -121,7 +121,9 @@ export function buildD1Client(connection: D1Connection): D1ClientLike {
       return readD1Envelope(response.json<D1Envelope>());
     },
     // Nothing to close: `fetch` owns its connection pool.
-    async close() { /* no-op */ },
+    async close() {
+      /* no-op */
+    },
   };
 }
 
@@ -186,6 +188,8 @@ export function adaptD1Client(client: D1ClientLike): SqlPool {
     async withTransaction(body) {
       return body(executor);
     },
-    async end() { await client.close(); },
+    async end() {
+      await client.close();
+    },
   };
 }

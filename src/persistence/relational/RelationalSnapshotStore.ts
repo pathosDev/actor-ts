@@ -5,12 +5,7 @@ import type { SnapshotStore } from '../SnapshotStore.js';
 import { none, some, type Option } from '../../util/Option.js';
 import { DEFAULT_SNAPSHOTS_TABLE, DEFAULT_SNAPSHOT_KEEP_N } from '../Constants.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
-import {
-  openPayload,
-  sealPayload,
-  snapshotPayloadContext,
-  type SealedPayloadReadPolicy,
-} from '../storage/SealedPayload.js';
+import { openPayload, sealPayload, snapshotPayloadContext, type SealedPayloadReadPolicy } from '../storage/SealedPayload.js';
 import { assertSafeIdentifier } from '../storage/SqlIdentifier.js';
 import { expandPlaceholders } from './SqlDialect.js';
 import { RelationalStore, type RelationalStoreConfig } from './RelationalStore.js';
@@ -109,11 +104,15 @@ export class RelationalSnapshotStore extends RelationalStore implements Snapshot
     let payload: string;
     try {
       payload = await sealPayload(
-        encodePayload(state, this.serializer), persistenceId, snapshotPayloadContext(persistenceId, seq), options,
+        encodePayload(state, this.serializer),
+        persistenceId,
+        snapshotPayloadContext(persistenceId, seq),
+        options,
       );
     } catch (e) {
       throw new JournalError(
-        `${this.storeName}.save: cannot seal the snapshot of ${persistenceId}@${seq}: ${(e as Error).message}`, e,
+        `${this.storeName}.save: cannot seal the snapshot of ${persistenceId}@${seq}: ${(e as Error).message}`,
+        e,
       );
     }
     try {
@@ -125,7 +124,11 @@ export class RelationalSnapshotStore extends RelationalStore implements Snapshot
     // retention note on `SnapshotStore.save`.
     if (this.keepN > 0) {
       const { sql, params } = this.statements.prune;
-      try { await pool.query(sql, params(persistenceId, this.keepN)); } catch { /* swallow */ }
+      try {
+        await pool.query(sql, params(persistenceId, this.keepN));
+      } catch {
+        /* swallow */
+      }
     }
     return { persistenceId, sequenceNr: seq, state, timestamp: now };
   }
@@ -156,11 +159,16 @@ export class RelationalSnapshotStore extends RelationalStore implements Snapshot
     let json: string;
     try {
       json = await openPayload(
-        row.payload, row.persistence_id, snapshotPayloadContext(row.persistence_id, sequenceNr), options, this.readPolicy,
+        row.payload,
+        row.persistence_id,
+        snapshotPayloadContext(row.persistence_id, sequenceNr),
+        options,
+        this.readPolicy,
       );
     } catch (e) {
       throw new JournalError(
-        `${this.storeName}: snapshot ${row.persistence_id}@${sequenceNr} refused: ${(e as Error).message}`, e,
+        `${this.storeName}: snapshot ${row.persistence_id}@${sequenceNr} refused: ${(e as Error).message}`,
+        e,
       );
     }
     return {

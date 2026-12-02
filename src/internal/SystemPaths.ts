@@ -16,11 +16,7 @@
  * Deriving both from here removes the possibility.
  */
 import type { ActorRef } from '../ActorRef.js';
-import {
-  defaultStrategy,
-  stoppingStrategy,
-  type SupervisorStrategy,
-} from '../Supervision.js';
+import { defaultStrategy, stoppingStrategy, type SupervisorStrategy } from '../Supervision.js';
 
 /**
  * Group paths under `/system`, relative to the system guardian.
@@ -41,7 +37,7 @@ export const SystemGroups = {
 } as const;
 
 /** A group path a framework actor may be spawned into. */
-export type SystemGroup = typeof SystemGroups[keyof typeof SystemGroups];
+export type SystemGroup = (typeof SystemGroups)[keyof typeof SystemGroups];
 
 /** How a group guardian treats its children. */
 export type SystemGroupPolicy = {
@@ -169,11 +165,7 @@ export function systemGroupPath(systemName: string, group: SystemGroup): string 
  * The one place a `/system` path is rendered, so a group or name change moves
  * the spawn location and every remote address for it together.
  */
-export function systemActorPath(
-  systemName: string,
-  group: SystemGroup,
-  actorName: string,
-): string {
+export function systemActorPath(systemName: string, group: SystemGroup, actorName: string): string {
   return `${systemGroupPath(systemName, group)}/${actorName}`;
 }
 
@@ -195,7 +187,7 @@ export function assertSpawnedAt(expectedPath: string, ref: ActorRef): void {
   if (actualPath === expectedPath) return;
   throw new Error(
     `Framework actor path mismatch: spawned at '${actualPath}', but the `
-    + `well-known path helper says '${expectedPath}'. Remote nodes address it `
-    + `by the latter, and a mismatch mis-delivers silently.`,
+      + `well-known path helper says '${expectedPath}'. Remote nodes address it `
+      + `by the latter, and a mismatch mis-delivers silently.`,
   );
 }

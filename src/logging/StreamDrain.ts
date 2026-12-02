@@ -42,15 +42,23 @@ export class StreamDrain {
     if (socket.write(bytes) !== false) return;
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
-        this.settle(socket)?.reject(new SinkDeliveryError(
-          `${this.destination} took nothing for ${SINK_STREAM_DRAIN_TIMEOUT_MS} ms after pushing back`,
-          true,
-        ));
+        this.settle(socket)?.reject(
+          new SinkDeliveryError(
+            `${this.destination} took nothing for ${SINK_STREAM_DRAIN_TIMEOUT_MS} ms after pushing back`,
+            true,
+          ),
+        );
       }, SINK_STREAM_DRAIN_TIMEOUT_MS);
       this.waiting = {
         socket,
-        resolve: () => { clearTimeout(timer); resolve(); },
-        reject: (error) => { clearTimeout(timer); reject(error); },
+        resolve: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
       };
     });
   }
@@ -83,5 +91,7 @@ export function abandonStreamSocket(socket: TcpSocketLike): void {
   try {
     if (socket.destroy !== undefined) socket.destroy();
     else socket.end();
-  } catch { /* already gone */ }
+  } catch {
+    /* already gone */
+  }
 }

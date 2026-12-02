@@ -6,9 +6,7 @@
  *
  *   bun run examples/cluster/sharded-daemon-hello.ts
  */
-import {
-  Actor,
-} from '../../src/index.js';
+import { Actor } from '../../src/index.js';
 import {
   Cluster,
   ClusterBootstrapOptions,
@@ -19,9 +17,15 @@ import {
 } from '../../src/cluster/index.js';
 
 class Worker extends Actor<string> {
-  constructor(private readonly index: number) { super(); }
-  override preStart(): void { console.log(`worker#${this.index} started`); }
-  override onReceive(job: string): void { console.log(`worker#${this.index} processes: ${job}`); }
+  constructor(private readonly index: number) {
+    super();
+  }
+  override preStart(): void {
+    console.log(`worker#${this.index} started`);
+  }
+  override onReceive(job: string): void {
+    console.log(`worker#${this.index} processes: ${job}`);
+  }
 }
 
 async function main(): Promise<void> {
@@ -35,13 +39,17 @@ async function main(): Promise<void> {
       .withPort(1)
       .withTransport(new InMemoryTransport(new NodeAddress('daemon-hello', 'local', 1)))
       .withReceptionist(false)
-      .withShutdownOnSignals(false));
+      .withShutdownOnSignals(false),
+  );
 
-  const handle = ShardedDaemonProcess.init<string>(system, cluster,
+  const handle = ShardedDaemonProcess.init<string>(
+    system,
+    cluster,
     ShardedDaemonProcessOptions.create<string>()
       .withName('workers')
       .withNumDaemons(6)
-      .withActorFor((i) => () => new Worker(i)));
+      .withActorFor((i) => () => new Worker(i)),
+  );
   // Not a drain sleep: waits for the coordinator to place the six daemons.
   await Bun.sleep(100);
 

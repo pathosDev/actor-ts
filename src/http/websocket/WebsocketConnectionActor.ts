@@ -26,12 +26,7 @@
 import { match } from 'ts-pattern';
 import { Actor } from '../../Actor.js';
 import { LocalActorRef } from '../../internal/LocalActorRef.js';
-import {
-  isSendableCloseCode,
-  sendableCloseReason,
-  WebsocketReadyState,
-  type WebsocketSocketAdapter,
-} from './SocketAdapter.js';
+import { isSendableCloseCode, sendableCloseReason, WebsocketReadyState, type WebsocketSocketAdapter } from './SocketAdapter.js';
 import { WebsocketDecodeError, type WebsocketCodec } from './WebsocketCodec.js';
 import {
   WebsocketConnectionImplementation,
@@ -96,9 +91,7 @@ const IDLE_TIMER_KEY = 'websocket-idle';
  */
 const heartbeatUnsupportedWarned = new WeakSet<ResolvedWebsocketPolicy>();
 
-export class WebsocketConnectionActor<TOut, TIn, TSelf = never>
-  extends Actor<ConnectionActorMessage<TOut>> {
-
+export class WebsocketConnectionActor<TOut, TIn, TSelf = never> extends Actor<ConnectionActorMessage<TOut>> {
   private readonly d: WebsocketConnectionDeps<TOut, TIn, TSelf>;
   private connection: WebsocketConnection<TOut> | null = null;
   private closed = false;
@@ -133,7 +126,9 @@ export class WebsocketConnectionActor<TOut, TIn, TSelf = never>
       onMessage: (data) => this.handleInbound(data),
       onClose: (code, reason) => this.handleClose(code, reason),
       onError: (err) => this.log.warn(`WebsocketConnectionActor ${this.d.id}: socket error: ${err.message}`),
-      onPong: () => { this.heardSincePing = true; },
+      onPong: () => {
+        this.heardSincePing = true;
+      },
     });
     this.armLiveness();
   }
@@ -189,8 +184,10 @@ export class WebsocketConnectionActor<TOut, TIn, TSelf = never>
   private onHeartbeatTick(command: HeartbeatTickCommand): void {
     if (command !== HEARTBEAT_TICK) return;
     if (this.pingOutstanding && !this.heardSincePing) {
-      this.log.info(`WebsocketConnectionActor ${this.d.id}: no answer to the heartbeat ping within `
-        + `${this.d.policy.heartbeatIntervalMs} ms — dropping the connection`);
+      this.log.info(
+        `WebsocketConnectionActor ${this.d.id}: no answer to the heartbeat ping within `
+          + `${this.d.policy.heartbeatIntervalMs} ms — dropping the connection`,
+      );
       this.abortConnection(1001, 'heartbeat timeout');
       return;
     }
@@ -241,10 +238,12 @@ export class WebsocketConnectionActor<TOut, TIn, TSelf = never>
         this.context.timers.startTimerWithFixedDelay(HEARTBEAT_TIMER_KEY, HEARTBEAT_TICK, heartbeatIntervalMs);
       } else if (!heartbeatUnsupportedWarned.has(this.d.policy)) {
         heartbeatUnsupportedWarned.add(this.d.policy);
-        this.log.warn(`WebsocketConnectionActor ${this.d.id}: heartbeat-interval is ${heartbeatIntervalMs} ms, `
-          + 'but this transport cannot send a WebSocket ping and report the pong, so this route\'s connections '
-          + 'run without the heartbeat and a peer that vanishes is not detected by it — set idle-timeout, or '
-          + 'rely on the runtime\'s own WebSocket idle handling');
+        this.log.warn(
+          `WebsocketConnectionActor ${this.d.id}: heartbeat-interval is ${heartbeatIntervalMs} ms, `
+            + "but this transport cannot send a WebSocket ping and report the pong, so this route's connections "
+            + 'run without the heartbeat and a peer that vanishes is not detected by it — set idle-timeout, or '
+            + "rely on the runtime's own WebSocket idle handling",
+        );
       }
     }
     if (idleTimeoutMs > 0) {
@@ -330,7 +329,9 @@ export class WebsocketConnectionActor<TOut, TIn, TSelf = never>
       if (this.d.policy.onOversizeFrame === 'close') {
         this.closeSocket(1009, 'message too big');
       } else {
-        this.log.warn(`WebsocketConnectionActor ${this.d.id}: dropped oversize inbound frame (> ${this.d.policy.maxFrameBytes} bytes)`);
+        this.log.warn(
+          `WebsocketConnectionActor ${this.d.id}: dropped oversize inbound frame (> ${this.d.policy.maxFrameBytes} bytes)`,
+        );
       }
       return;
     }
@@ -367,10 +368,14 @@ export class WebsocketConnectionActor<TOut, TIn, TSelf = never>
     const buffered = this.d.socket.bufferedAmount?.();
     if (buffered !== undefined && buffered > this.d.policy.maxBufferedBytes) {
       if (this.d.policy.onBackpressure === 'close') {
-        this.log.warn(`WebsocketConnectionActor ${this.d.id}: send buffer ${buffered} > ${this.d.policy.maxBufferedBytes} — closing`);
+        this.log.warn(
+          `WebsocketConnectionActor ${this.d.id}: send buffer ${buffered} > ${this.d.policy.maxBufferedBytes} — closing`,
+        );
         this.closeSocket(1013, 'try again later');
       } else {
-        this.log.warn(`WebsocketConnectionActor ${this.d.id}: send buffer ${buffered} > ${this.d.policy.maxBufferedBytes} — dropping frame`);
+        this.log.warn(
+          `WebsocketConnectionActor ${this.d.id}: send buffer ${buffered} > ${this.d.policy.maxBufferedBytes} — dropping frame`,
+        );
       }
       return;
     }
@@ -415,9 +420,15 @@ export class WebsocketConnectionActor<TOut, TIn, TSelf = never>
       socket.close(code, reason);
     } catch (err) {
       if (socket.terminate) {
-        try { socket.terminate(); } catch { /* already gone */ }
+        try {
+          socket.terminate();
+        } catch {
+          /* already gone */
+        }
       } else {
-        this.log.warn(`WebsocketConnectionActor ${this.d.id}: close failed and this backend cannot terminate the socket, which may still be open: ${(err as Error).message}`);
+        this.log.warn(
+          `WebsocketConnectionActor ${this.d.id}: close failed and this backend cannot terminate the socket, which may still be open: ${(err as Error).message}`,
+        );
       }
     }
   }
@@ -456,7 +467,11 @@ export class WebsocketConnectionActor<TOut, TIn, TSelf = never>
     this.closeInfo = { code, reason, initiatedBy: 'server' };
     const socket = this.d.socket;
     if (socket.terminate) {
-      try { socket.terminate(); } catch { /* already gone */ }
+      try {
+        socket.terminate();
+      } catch {
+        /* already gone */
+      }
     } else {
       this.shutSocket(isSendableCloseCode(code) ? code : 1008, sendableCloseReason(reason));
     }

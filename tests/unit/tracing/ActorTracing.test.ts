@@ -25,16 +25,16 @@ import { TracingExtensionId } from '../../../src/tracing/TracingExtension.js';
 import { awaitCondition, sleep } from '../../util/AwaitCondition.js';
 
 describe('Actor tracing — auto-instrumentation', () => {
-  test('actor.receive span has the caller\'s span as parent', async () => {
+  test("actor.receive span has the caller's span as parent", async () => {
     const tracer = new RecordingTracer();
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('tr-1', sysOptions);
     sys.extension(TracingExtensionId).enable(tracer);
 
     class Recv extends Actor<string> {
-      override onReceive(_m: string): void { /* spans capture themselves */ }
+      override onReceive(_m: string): void {
+        /* spans capture themselves */
+      }
     }
 
     try {
@@ -65,14 +65,14 @@ describe('Actor tracing — auto-instrumentation', () => {
 
   test('chained actors: span tree A→B inside one trace', async () => {
     const tracer = new RecordingTracer();
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('tr-chain', sysOptions);
     sys.extension(TracingExtensionId).enable(tracer);
 
     class B extends Actor<string> {
-      override onReceive(_m: string): void { /* */ }
+      override onReceive(_m: string): void {
+        /* */
+      }
     }
     class A extends Actor<{ message: string; next: ActorRef<string> }> {
       override onReceive(m: { message: string; next: ActorRef<string> }): void {
@@ -87,10 +87,10 @@ describe('Actor tracing — auto-instrumentation', () => {
       tracer.withActiveSpan(client, () => actorA.tell({ message: 'forward', next: actorB }));
       // Two hops, so two receive spans — waiting for both means the second
       // actor's span exists before its parent is looked up.
-      await awaitCondition(
-        () => tracer.recorded().filter((s) => s.name === 'actor.receive').length === 2,
-        { timeoutMs: 4_000, label: 'both receive spans were recorded' },
-      );
+      await awaitCondition(() => tracer.recorded().filter((s) => s.name === 'actor.receive').length === 2, {
+        timeoutMs: 4_000,
+        label: 'both receive spans were recorded',
+      });
       client.end();
 
       const all = tracer.recorded();
@@ -112,14 +112,14 @@ describe('Actor tracing — auto-instrumentation', () => {
 
   test('handler error propagates to span: setStatus(error) + recordException', async () => {
     const tracer = new RecordingTracer();
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('tr-err', sysOptions);
     sys.extension(TracingExtensionId).enable(tracer);
 
     class Bomb extends Actor<string> {
-      override onReceive(_m: string): void { throw new Error('boom!'); }
+      override onReceive(_m: string): void {
+        throw new Error('boom!');
+      }
     }
 
     try {
@@ -142,14 +142,14 @@ describe('Actor tracing — auto-instrumentation', () => {
 
   test('without enabling the tracer, no spans are recorded', async () => {
     const tracer = new RecordingTracer();
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     // NOT enabling on the system — tracer stays as the noop default.
     const sys = ActorSystem.create('tr-noop', sysOptions);
 
     class R extends Actor<string> {
-      override onReceive(): void { /* */ }
+      override onReceive(): void {
+        /* */
+      }
     }
 
     try {
@@ -185,8 +185,12 @@ describe('Actor tracing — switched on and off under load (#411)', () => {
   } {
     let release: () => void = () => {};
     let parked: () => void = () => {};
-    const gate = new Promise<void>((resolve) => { release = resolve; });
-    const firstParked = new Promise<void>((resolve) => { parked = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const firstParked = new Promise<void>((resolve) => {
+      parked = resolve;
+    });
     return { gate, release, firstParked, parked };
   }
 
@@ -201,7 +205,10 @@ describe('Actor tracing — switched on and off under load (#411)', () => {
     class Drainer extends Actor<string> {
       override async onReceive(message: string): Promise<void> {
         handled += 1;
-        if (message === 'm0') { parked(); await gate; }
+        if (message === 'm0') {
+          parked();
+          await gate;
+        }
       }
     }
 
@@ -249,7 +256,10 @@ describe('Actor tracing — switched on and off under load (#411)', () => {
     class Drainer extends Actor<string> {
       override async onReceive(message: string): Promise<void> {
         handled += 1;
-        if (message === 'm0') { parked(); await gate; }
+        if (message === 'm0') {
+          parked();
+          await gate;
+        }
       }
     }
 
@@ -299,15 +309,15 @@ describe('Actor tracing — tooling actors', () => {
     // The application span appearing is the positive half; the tooling span
     // *not* appearing is the negative one, which the settle covers.
     await awaitCondition(
-      () => tracer.recorded().some((recorded) =>
-        String(recorded.attributes['actor.path'] ?? '').endsWith('/application')),
+      () => tracer.recorded().some((recorded) => String(recorded.attributes['actor.path'] ?? '').endsWith('/application')),
       { timeoutMs: 4_000, label: 'the application actor was traced' },
     );
     // The settle window named above: the tooling span *not* appearing is an
     // absence, and the poll returns as soon as the application span is there.
     await sleep(40);
 
-    const paths = tracer.recorded()
+    const paths = tracer
+      .recorded()
       .map((recorded) => recorded.attributes['actor.path'])
       .filter((path): path is string => typeof path === 'string');
     expect(paths.some((path) => path.endsWith('/application'))).toBe(true);
@@ -331,15 +341,18 @@ describe('Actor tracing — tooling actors', () => {
       override preStart(): void {
         this.child = this.context.spawn(Leaf, 'leaf');
       }
-      override onReceive(message: string): void { this.child.tell(message); }
+      override onReceive(message: string): void {
+        this.child.tell(message);
+      }
     }
     system.spawn(Root, 'root', { internal: true });
-    await awaitCondition(
-      () => system._inspectTree().filter((cell) => cell.internal).length === 2,
-      { timeoutMs: 4_000, label: 'the root and its child were both marked internal' },
-    );
+    await awaitCondition(() => system._inspectTree().filter((cell) => cell.internal).length === 2, {
+      timeoutMs: 4_000,
+      label: 'the root and its child were both marked internal',
+    });
 
-    const marked = system._inspectTree()
+    const marked = system
+      ._inspectTree()
       .filter((cell) => cell.internal)
       .map((cell) => cell.name)
       .sort();

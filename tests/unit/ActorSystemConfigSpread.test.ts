@@ -25,10 +25,7 @@ const secondCopy = (await import(SECOND_COPY_SPECIFIER)) as typeof import('../..
 const NAMED = 'actor-ts.system.name = "named-by-the-config"';
 
 function quietOptionsWith(config: Config | ConfigObject) {
-  return ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig(config);
+  return ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
 }
 
 /** What `create` did with `config`: the name the system came up under, or the error it threw. */
@@ -45,14 +42,14 @@ async function outcomeOfCreating(config: Config | ConfigObject): Promise<string>
 }
 
 describe('ActorSystemOptions.withConfig and a spread of a Config', () => {
-  test('a spread of this copy\'s Config is refused, naming the spread', async () => {
+  test("a spread of this copy's Config is refused, naming the spread", async () => {
     const config = Config.parseString(NAMED);
     const outcome = await outcomeOfCreating({ ...config } as ConfigObject);
     expect(outcome).toStartWith('ConfigError: ');
     expect(outcome).toContain('spread of a Config');
   });
 
-  test('a spread of another copy\'s Config is refused the same way', async () => {
+  test("a spread of another copy's Config is refused the same way", async () => {
     expect(secondCopy.Config).not.toBe(Config);
     const config = secondCopy.Config.parseString(NAMED);
     const outcome = await outcomeOfCreating({ ...config } as ConfigObject);
@@ -62,7 +59,7 @@ describe('ActorSystemOptions.withConfig and a spread of a Config', () => {
 
   test('a spread with keys added beside it is refused too: the spread part is still no configuration', async () => {
     const config = Config.parseString(NAMED);
-    const outcome = await outcomeOfCreating({ ...config, 'actor-ts': { 'system': { 'log-level': 'info' } } } as ConfigObject);
+    const outcome = await outcomeOfCreating({ ...config, 'actor-ts': { system: { 'log-level': 'info' } } } as ConfigObject);
     expect(outcome).toStartWith('ConfigError: ');
     expect(outcome).toContain('spread of a Config');
   });

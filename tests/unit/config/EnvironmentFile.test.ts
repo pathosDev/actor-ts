@@ -23,12 +23,14 @@ describe('parseEnvironmentFile (#1785)', () => {
   test('a quoted value is the text between the quotes, in any of three quotes', () => {
     expect(parse('A="double"\nB=\'single\'\nC=`back`')).toStrictEqual({ A: 'double', B: 'single', C: 'back' });
     expect(parse('A = " spaced "  ')).toStrictEqual({ A: ' spaced ' });
-    expect(parse('A=\'it"s\'')).toStrictEqual({ A: 'it"s' });
+    expect(parse("A='it\"s'")).toStrictEqual({ A: 'it"s' });
   });
 
   test('a quoted value may span lines, so a PEM key fits', () => {
-    expect(parse('KEY="-----BEGIN KEY-----\nabc\n-----END KEY-----"\nB=2'))
-      .toStrictEqual({ KEY: '-----BEGIN KEY-----\nabc\n-----END KEY-----', B: '2' });
+    expect(parse('KEY="-----BEGIN KEY-----\nabc\n-----END KEY-----"\nB=2')).toStrictEqual({
+      KEY: '-----BEGIN KEY-----\nabc\n-----END KEY-----',
+      B: '2',
+    });
   });
 
   test('reads \\n as a line break inside double quotes only, and no other escape', () => {
@@ -46,7 +48,11 @@ describe('parseEnvironmentFile (#1785)', () => {
   });
 
   test('keeps $VAR as written — no expansion, so a bcrypt hash survives', () => {
-    expect(parse('HASH=$2b$10$abcdefghijk\nB=1\nA=x$B ${B}')).toStrictEqual({ HASH: '$2b$10$abcdefghijk', B: '1', A: 'x$B ${B}' });
+    expect(parse('HASH=$2b$10$abcdefghijk\nB=1\nA=x$B ${B}')).toStrictEqual({
+      HASH: '$2b$10$abcdefghijk',
+      B: '1',
+      A: 'x$B ${B}',
+    });
   });
 
   test('the last assignment wins, and a line without = is ignored', () => {
@@ -55,7 +61,7 @@ describe('parseEnvironmentFile (#1785)', () => {
     expect(parse('=novalue\nJUSTAWORD')).toStrictEqual({});
   });
 
-  test('an empty value is kept as empty — whether that counts as set is the resolver\'s call', () => {
+  test("an empty value is kept as empty — whether that counts as set is the resolver's call", () => {
     expect(parse('A=\nB=""\nC=\'\'')).toStrictEqual({ A: '', B: '', C: '' });
   });
 

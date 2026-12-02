@@ -40,14 +40,7 @@ const [entryUrl, mode] = args;
  */
 const SELF_MODE_IDLE_MS = 250;
 
-const {
-  ActorSystem,
-  ActorSystemOptions,
-  CoordinatedShutdownId,
-  LogLevel,
-  NoopLogger,
-  Phases,
-} = await import(entryUrl);
+const { ActorSystem, ActorSystemOptions, CoordinatedShutdownId, LogLevel, NoopLogger, Phases } = await import(entryUrl);
 
 const system = ActorSystem.create(
   'smoke-graceful-shutdown',
@@ -56,13 +49,10 @@ const system = ActorSystem.create(
 
 const coordinatedShutdown = system.extension(CoordinatedShutdownId);
 const ran = [];
-for (const phase of [
-  Phases.ServiceUnbind,
-  Phases.ServiceStop,
-  Phases.ClusterLeave,
-  Phases.BeforeActorSystemTerminate,
-]) {
-  coordinatedShutdown.addTask(phase, `record-${phase}`, () => { ran.push(phase); });
+for (const phase of [Phases.ServiceUnbind, Phases.ServiceStop, Phases.ClusterLeave, Phases.BeforeActorSystemTerminate]) {
+  coordinatedShutdown.addTask(phase, `record-${phase}`, () => {
+    ran.push(phase);
+  });
 }
 
 const running = system.runUntilTerminated();
@@ -82,7 +72,11 @@ if (mode === 'self') {
   // shutdown runs (#549).  An idle window in which every handle is
   // unreferenced is the only way this branch can see that, and it is the one
   // part of the signal path a Windows box can still exercise.
-  unreferenceTimer(setTimeout(() => { void coordinatedShutdown.run(); }, SELF_MODE_IDLE_MS));
+  unreferenceTimer(
+    setTimeout(() => {
+      void coordinatedShutdown.run();
+    }, SELF_MODE_IDLE_MS),
+  );
 }
 
 await running;

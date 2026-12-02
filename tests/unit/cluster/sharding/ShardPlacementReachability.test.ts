@@ -55,11 +55,7 @@ import {
   HashAllocationStrategy,
   LeastShardAllocationStrategy,
 } from '../../../../src/cluster/sharding/AllocationStrategy.js';
-import type {
-  GetShardHome,
-  HandOffComplete,
-  RegionTerminated,
-} from '../../../../src/cluster/sharding/ShardingProtocol.js';
+import type { GetShardHome, HandOffComplete, RegionTerminated } from '../../../../src/cluster/sharding/ShardingProtocol.js';
 import { StartShardingOptions } from '../../../../src/cluster/sharding/StartShardingOptions.js';
 import { Config } from '../../../../src/config/Config.js';
 import { ConfigKeys } from '../../../../src/config/ConfigKeys.js';
@@ -254,8 +250,12 @@ afterEach(async () => {
     running = null;
   }
   for (const node of joined.splice(0)) {
-    await node.cluster.leave().catch(() => { /* best-effort */ });
-    await node.system.terminate().catch(() => { /* best-effort */ });
+    await node.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await node.system.terminate().catch(() => {
+      /* best-effort */
+    });
   }
 });
 
@@ -344,13 +344,16 @@ async function startPlacement(systemName: string, fixture: PlacementFixture = {}
   // replaced — a `GetShardHome` arriving afterwards would allocate into the
   // fabricated map.
   region.tell({ id: 'warm-up', kind: 'work' });
-  await awaitCondition(() => {
-    const coordinator = reachCoordinator();
-    return coordinator !== null && coordinator.regions.size > 0 && coordinator.shardHome.size > 0;
-  }, {
-    timeoutMs: 4_000,
-    label: 'the coordinator is live, the local region registered and its warm-up shard has a home',
-  });
+  await awaitCondition(
+    () => {
+      const coordinator = reachCoordinator();
+      return coordinator !== null && coordinator.regions.size > 0 && coordinator.shardHome.size > 0;
+    },
+    {
+      timeoutMs: 4_000,
+      label: 'the coordinator is live, the local region registered and its warm-up shard has a home',
+    },
+  );
 
   const coordinator = reachCoordinator()!;
   // The precondition every back-dating below rests on.
@@ -372,10 +375,7 @@ function stageMember(placement: Placement, host: string, status: MemberStatus, r
   const address = peerAddress(placement, host);
   const members = (placement.cluster as unknown as ClusterInternals).members;
   const existing = members.get(address.toString());
-  members.set(
-    address.toString(),
-    existing === undefined ? new Member(address, status, 1, roles) : existing.withStatus(status),
-  );
+  members.set(address.toString(), existing === undefined ? new Member(address, status, 1, roles) : existing.withStatus(status));
 }
 
 function regionPath(host: string): string {
@@ -426,10 +426,8 @@ function fabricate(placement: Placement, owners: ReadonlyArray<readonly [string,
 
 /** What `HashAllocationStrategy` makes of `hosts`: shard n on the (n mod size)-th in address order. */
 function byHash(placement: Placement, hosts: ReadonlyArray<string>): Array<readonly [string, number[]]> {
-  const sorted = [...hosts].sort((left, right) =>
-    peerAddress(placement, left).compareTo(peerAddress(placement, right)));
-  return sorted.map((host, index) =>
-    [host, ALL_SHARDS.filter((shardId) => shardId % sorted.length === index)] as const);
+  const sorted = [...hosts].sort((left, right) => peerAddress(placement, left).compareTo(peerAddress(placement, right)));
+  return sorted.map((host, index) => [host, ALL_SHARDS.filter((shardId) => shardId % sorted.length === index)] as const);
 }
 
 /**
@@ -479,7 +477,11 @@ describe('placement leaves out a member that is not up (#1467)', () => {
     stageMember(placement, 'peer-a', 'up');
     stageMember(placement, 'peer-b', 'up');
     stageMember(placement, 'peer-x', 'unreachable');
-    fabricate(placement, [['peer-a', []], ['peer-b', []], ['peer-x', []]]);
+    fabricate(placement, [
+      ['peer-a', []],
+      ['peer-b', []],
+      ['peer-x', []],
+    ]);
     const { coordinator } = placement;
 
     // Half while the set is settling — the first observation of a changed set —
@@ -501,7 +503,11 @@ describe('placement leaves out a member that is not up (#1467)', () => {
     stageMember(placement, 'peer-a', 'up', [ROLE]);
     stageMember(placement, 'peer-b', 'up', [ROLE]);
     stageMember(placement, 'peer-x', 'unreachable', [ROLE]);
-    fabricate(placement, [['peer-a', []], ['peer-b', []], ['peer-x', []]]);
+    fabricate(placement, [
+      ['peer-a', []],
+      ['peer-b', []],
+      ['peer-x', []],
+    ]);
     const { coordinator } = placement;
 
     // Shard 2 is the third member's under the default strategy over all three.
@@ -520,7 +526,10 @@ describe('placement leaves out a member that is not up (#1467)', () => {
     // fails the predicate for good — the no-role branch never read membership.
     const placement = await startPlacement('placement-absent');
     stageMember(placement, 'peer-a', 'up');
-    fabricate(placement, [['peer-a', []], ['peer-z', []]]);
+    fabricate(placement, [
+      ['peer-a', []],
+      ['peer-z', []],
+    ]);
     const { coordinator } = placement;
 
     for (const shardId of ALL_SHARDS.slice(0, NUM_SHARDS / 2)) coordinator.tryAllocate(shardId);
@@ -543,7 +552,11 @@ describe('placement leaves out a member that is not up (#1467)', () => {
     stageMember(placement, 'peer-a', 'up');
     stageMember(placement, 'peer-b', 'up');
     stageMember(placement, 'peer-x', 'unreachable');
-    fabricate(placement, [['peer-a', []], ['peer-b', []], ['peer-x', []]]);
+    fabricate(placement, [
+      ['peer-a', []],
+      ['peer-b', []],
+      ['peer-x', []],
+    ]);
     const { coordinator } = placement;
 
     for (const shardId of [2, 3, 4, 5]) coordinator.tryAllocate(shardId);
@@ -580,10 +593,13 @@ describe('rebalancing waits for the set of up members to hold still (#1467)', ()
     letTheSetSettle(coordinator);
     coordinator.rebalanceTick();
     expect(inFlight(coordinator), 'a hand-off started once the set had settled again').toEqual([]);
-    expect(ownersByShard(coordinator)).toEqual(new Map(
-      byHash(placement, ['peer-a', 'peer-b', 'peer-x'])
-        .flatMap(([host, shardIds]) => shardIds.map((shardId) => [shardId, host] as const)),
-    ));
+    expect(ownersByShard(coordinator)).toEqual(
+      new Map(
+        byHash(placement, ['peer-a', 'peer-b', 'peer-x']).flatMap(([host, shardIds]) =>
+          shardIds.map((shardId) => [shardId, host] as const),
+        ),
+      ),
+    );
   });
 
   test('a member swapped for another restarts the window, though the set keeps its size', async () => {
@@ -612,8 +628,7 @@ describe('rebalancing waits for the set of up members to hold still (#1467)', ()
     // The window delays rebalancing onto the newcomer; it does not forbid it.
     letTheSetSettle(coordinator);
     coordinator.rebalanceTick();
-    expect(inFlight(coordinator).length, 'the newcomer drew nothing once the swapped set had settled')
-      .toBeGreaterThan(0);
+    expect(inFlight(coordinator).length, 'the newcomer drew nothing once the swapped set had settled').toBeGreaterThan(0);
     expect(inFlight(coordinator).map(([, from]) => from)).not.toContain('peer-x');
   });
 
@@ -635,8 +650,14 @@ describe('rebalancing waits for the set of up members to hold still (#1467)', ()
     coordinator.rebalanceTick();
     const moved = inFlight(coordinator);
     expect(moved).toEqual([
-      [3, 'peer-a'], [4, 'peer-b'], [9, 'peer-a'], [10, 'peer-b'],
-      [15, 'peer-a'], [16, 'peer-b'], [21, 'peer-a'], [22, 'peer-b'],
+      [3, 'peer-a'],
+      [4, 'peer-b'],
+      [9, 'peer-a'],
+      [10, 'peer-b'],
+      [15, 'peer-a'],
+      [16, 'peer-b'],
+      [21, 'peer-a'],
+      [22, 'peer-b'],
     ]);
 
     completeEveryHandOff(placement);
@@ -683,7 +704,10 @@ describe('rebalancing waits for the set of up members to hold still (#1467)', ()
     coordinator.rebalanceTick();
 
     const moving = inFlight(coordinator);
-    expect(moving.filter(([, from]) => from === 'peer-x'), 'a hand-off started from the parked member').toEqual([]);
+    expect(
+      moving.filter(([, from]) => from === 'peer-x'),
+      'a hand-off started from the parked member',
+    ).toEqual([]);
     expect(moving.map(([shardId]) => shardId)).toEqual([1, 4, 7, 10, 13, 16, 19, 22]);
     expect(new Set(moving.map(([, from]) => from))).toEqual(new Set(['peer-b']));
 
@@ -706,7 +730,10 @@ describe('rebalancing waits for the set of up members to hold still (#1467)', ()
     coordinator.rebalanceTick();
 
     const moving = inFlight(coordinator);
-    expect(moving.filter(([, from]) => from === 'peer-x'), 'a hand-off started from the parked member').toEqual([]);
+    expect(
+      moving.filter(([, from]) => from === 'peer-x'),
+      'a hand-off started from the parked member',
+    ).toEqual([]);
     // Everything else it proposed was taken: the filter is on the owner, not a
     // refusal of the whole proposal.
     expect(moving.map(([shardId]) => shardId)).toEqual(ALL_SHARDS.filter((shardId) => shardId % 3 !== 2));
@@ -728,7 +755,12 @@ describe('rebalancing moves a shard off a registered region that is no candidate
     stageMember(placement, 'peer-x', 'unreachable', [ROLE]);
     stageMember(placement, 'peer-y', 'up');
     const held = ALL_SHARDS.slice(0, NUM_SHARDS / 2);
-    fabricate(placement, [['peer-a', []], ['peer-b', []], ['peer-x', []], ['peer-y', held]]);
+    fabricate(placement, [
+      ['peer-a', []],
+      ['peer-b', []],
+      ['peer-x', []],
+      ['peer-y', held],
+    ]);
     const { coordinator } = placement;
 
     // Not while the set settles: the window holds for these shards as for any.
@@ -743,8 +775,7 @@ describe('rebalancing moves a shard off a registered region that is no candidate
     // Over the two candidates that are up, in address order — none onto the
     // parked one, which is a candidate too.
     const owners = ownersByShard(coordinator);
-    expect(held.map((shardId) => owners.get(shardId)))
-      .toEqual(held.map((shardId) => (shardId % 2 === 0 ? 'peer-a' : 'peer-b')));
+    expect(held.map((shardId) => owners.get(shardId))).toEqual(held.map((shardId) => (shardId % 2 === 0 ? 'peer-a' : 'peer-b')));
   });
 
   test('a region refused over its shard count gives up the shards a snapshot seeded it with', async () => {
@@ -756,13 +787,20 @@ describe('rebalancing moves a shard off a registered region that is no candidate
     // prevent.
     const placement = await startPlacement('rebalance-off-refused');
     for (const host of ['peer-a', 'peer-b', 'peer-r']) stageMember(placement, host, 'up');
-    fabricate(placement, [['peer-a', []], ['peer-b', []], ['peer-r', [3, 5]]]);
+    fabricate(placement, [
+      ['peer-a', []],
+      ['peer-b', []],
+      ['peer-r', [3, 5]],
+    ]);
     const { coordinator } = placement;
     coordinator.refusedRegions.add(keyOf(placement, 'peer-r'));
 
     letTheSetSettle(coordinator);
     coordinator.rebalanceTick();
-    expect(inFlight(coordinator)).toEqual([[3, 'peer-r'], [5, 'peer-r']]);
+    expect(inFlight(coordinator)).toEqual([
+      [3, 'peer-r'],
+      [5, 'peer-r'],
+    ]);
 
     // A refused region gave its shards up when it was refused, so it does not
     // answer the hand-off: each one ends at its timeout, forced the way the
@@ -784,7 +822,11 @@ describe('rebalancing moves a shard off a registered region that is no candidate
     stageMember(placement, 'peer-y', 'up');
     // And a region on an address that is no member at all: not up either.
     fabricate(placement, [
-      ['peer-a', [0, 1]], ['peer-r', [2, 3]], ['peer-x', [4, 5]], ['peer-y', [6, 7]], ['peer-z', [8, 9]],
+      ['peer-a', [0, 1]],
+      ['peer-r', [2, 3]],
+      ['peer-x', [4, 5]],
+      ['peer-y', [6, 7]],
+      ['peer-z', [8, 9]],
     ]);
     const { coordinator } = placement;
     coordinator.refusedRegions.add(keyOf(placement, 'peer-r'));
@@ -793,25 +835,27 @@ describe('rebalancing moves a shard off a registered region that is no candidate
 
     coordinator.rebalanceTick();
 
-    expect(strategy.calls).toEqual([{
-      method: 'rebalance',
-      shardId: null,
-      // The candidates are the eligible regions: up, not refused, with the role.
-      candidates: ['peer-a'],
-      // The map is every region on an up member, candidate or not, and nothing
-      // of the parked one or the absent one: neither is a member that is up.
-      shards: { 'peer-a': [0, 1], 'peer-r': [2, 3], 'peer-y': [6, 7] },
-    }]);
+    expect(strategy.calls).toEqual([
+      {
+        method: 'rebalance',
+        shardId: null,
+        // The candidates are the eligible regions: up, not refused, with the role.
+        candidates: ['peer-a'],
+        // The map is every region on an up member, candidate or not, and nothing
+        // of the parked one or the absent one: neither is a member that is up.
+        shards: { 'peer-a': [0, 1], 'peer-r': [2, 3], 'peer-y': [6, 7] },
+      },
+    ]);
   });
 });
 
-describe('LeastShardAllocationStrategy moves a non-candidate region\'s shards too (#1467)', () => {
+describe("LeastShardAllocationStrategy moves a non-candidate region's shards too (#1467)", () => {
   // It balances by the candidates' loads alone, so a shard on a node that is no
   // candidate never weighed in, and it stayed there for good — the refused
   // region's shards included.  Now it proposes those first, whatever the
   // candidates' spread, out of the same per-pass budget.
 
-  test('without the role: the shards go to the candidates that are up, a pass\'s budget at a time', async () => {
+  test("without the role: the shards go to the candidates that are up, a pass's budget at a time", async () => {
     const placement = await startPlacement('least-shard-off-role-less', {
       role: ROLE,
       strategy: new LeastShardAllocationStrategy(1, 3),
@@ -821,7 +865,12 @@ describe('LeastShardAllocationStrategy moves a non-candidate region\'s shards to
     stageMember(placement, 'peer-x', 'unreachable', [ROLE]);
     stageMember(placement, 'peer-y', 'up');
     const held = [0, 1, 2, 3, 4, 5];
-    fabricate(placement, [['peer-a', []], ['peer-b', []], ['peer-x', []], ['peer-y', held]]);
+    fabricate(placement, [
+      ['peer-a', []],
+      ['peer-b', []],
+      ['peer-x', []],
+      ['peer-y', held],
+    ]);
     const { coordinator } = placement;
 
     // Not while the set settles.
@@ -832,17 +881,24 @@ describe('LeastShardAllocationStrategy moves a non-candidate region\'s shards to
     // move nothing: the shards are proposed ahead of the threshold, three a pass.
     letTheSetSettle(coordinator);
     coordinator.rebalanceTick();
-    expect(inFlight(coordinator)).toEqual([[0, 'peer-y'], [1, 'peer-y'], [2, 'peer-y']]);
+    expect(inFlight(coordinator)).toEqual([
+      [0, 'peer-y'],
+      [1, 'peer-y'],
+      [2, 'peer-y'],
+    ]);
     completeEveryHandOff(placement);
     coordinator.rebalanceTick();
-    expect(inFlight(coordinator)).toEqual([[3, 'peer-y'], [4, 'peer-y'], [5, 'peer-y']]);
+    expect(inFlight(coordinator)).toEqual([
+      [3, 'peer-y'],
+      [4, 'peer-y'],
+      [5, 'peer-y'],
+    ]);
     completeEveryHandOff(placement);
 
     // Each allocated to the least-loaded candidate that is up: three apiece,
     // none on the parked one.
     const owners = ownersByShard(coordinator);
-    expect(held.map((shardId) => owners.get(shardId)))
-      .toEqual(['peer-a', 'peer-b', 'peer-a', 'peer-b', 'peer-a', 'peer-b']);
+    expect(held.map((shardId) => owners.get(shardId))).toEqual(['peer-a', 'peer-b', 'peer-a', 'peer-b', 'peer-a', 'peer-b']);
     coordinator.rebalanceTick();
     expect(inFlight(coordinator), 'a balanced map still had something to move').toEqual([]);
   });
@@ -853,13 +909,20 @@ describe('LeastShardAllocationStrategy moves a non-candidate region\'s shards to
     });
     for (const host of ['peer-a', 'peer-b', 'peer-r']) stageMember(placement, host, 'up');
     // The candidates are level, so balancing them alone would move nothing.
-    fabricate(placement, [['peer-a', [0]], ['peer-b', [1]], ['peer-r', [3, 5]]]);
+    fabricate(placement, [
+      ['peer-a', [0]],
+      ['peer-b', [1]],
+      ['peer-r', [3, 5]],
+    ]);
     const { coordinator } = placement;
     coordinator.refusedRegions.add(keyOf(placement, 'peer-r'));
     letTheSetSettle(coordinator);
 
     coordinator.rebalanceTick();
-    expect(inFlight(coordinator)).toEqual([[3, 'peer-r'], [5, 'peer-r']]);
+    expect(inFlight(coordinator)).toEqual([
+      [3, 'peer-r'],
+      [5, 'peer-r'],
+    ]);
 
     // A refused region gave its shards up when it was refused, so each hand-off
     // ends at its timeout, forced the way the coordinator's own timer forces it.
@@ -874,9 +937,10 @@ describe('LeastShardAllocationStrategy moves a non-candidate region\'s shards to
 
 describe('a pick outside the candidates is never placed, and says so (#1467)', () => {
   /** The off-candidate warnings `logger` holds, in order. */
-  const offCandidateWarnings = (logger: RecordingLogger): string[] => logger.records
-    .filter((record) => record.level === 'warn' && record.message.includes('not one of the'))
-    .map((record) => record.message);
+  const offCandidateWarnings = (logger: RecordingLogger): string[] =>
+    logger.records
+      .filter((record) => record.level === 'warn' && record.message.includes('not one of the'))
+      .map((record) => record.message);
 
   test('it is logged once per shard, naming the pick and the candidates the strategy was handed', async () => {
     const logger = new RecordingLogger();
@@ -887,7 +951,11 @@ describe('a pick outside the candidates is never placed, and says so (#1467)', (
     // Up and registered, but without the role: a node a custom strategy may
     // well pin shards to, and one the coordinator never offers it.
     stageMember(placement, 'peer-y', 'up');
-    fabricate(placement, [['peer-a', []], ['peer-b', []], ['peer-y', []]]);
+    fabricate(placement, [
+      ['peer-a', []],
+      ['peer-b', []],
+      ['peer-y', []],
+    ]);
     const { coordinator } = placement;
     strategy.pick = peerAddress(placement, 'peer-y');
 
@@ -922,7 +990,11 @@ describe('a pick outside the candidates is never placed, and says so (#1467)', (
     stageMember(placement, 'peer-a', 'up');
     stageMember(placement, 'peer-b', 'up');
     stageMember(placement, 'peer-x', 'unreachable');
-    fabricate(placement, [['peer-a', []], ['peer-b', []], ['peer-x', []]]);
+    fabricate(placement, [
+      ['peer-a', []],
+      ['peer-b', []],
+      ['peer-x', []],
+    ]);
     const { coordinator } = placement;
 
     // Both hash onto the parked member over all three.
@@ -946,7 +1018,11 @@ describe('a pick outside the candidates is never placed, and says so (#1467)', (
     stageMember(placement, 'peer-x', 'unreachable');
     // A member that is up and hosts no region of the type at all.
     stageMember(placement, 'peer-z', 'up');
-    fabricate(placement, [['peer-a', []], ['peer-b', []], ['peer-x', []]]);
+    fabricate(placement, [
+      ['peer-a', []],
+      ['peer-b', []],
+      ['peer-x', []],
+    ]);
     const { coordinator } = placement;
     // The stray answer for the first ask, handed all three candidates; the
     // default strategy's for the second, handed the two that are up.
@@ -969,7 +1045,11 @@ describe('a pick outside the candidates is never placed, and says so (#1467)', (
     stageMember(placement, 'peer-a', 'up', [ROLE]);
     stageMember(placement, 'peer-b', 'up', [ROLE]);
     stageMember(placement, 'peer-y', 'up');
-    fabricate(placement, [['peer-a', []], ['peer-b', []], ['peer-y', []]]);
+    fabricate(placement, [
+      ['peer-a', []],
+      ['peer-b', []],
+      ['peer-y', []],
+    ]);
     const { coordinator } = placement;
 
     strategy.pick = peerAddress(placement, 'peer-y');
@@ -995,7 +1075,11 @@ describe('a pick outside the candidates is never placed, and says so (#1467)', (
     const logger = new RecordingLogger();
     const strategy = new PicksOneAddressStrategy();
     const placement = await startPlacement('off-candidate-term', { role: ROLE, logger, strategy });
-    const registry: Array<readonly [string, ReadonlyArray<number>]> = [['peer-a', []], ['peer-b', []], ['peer-y', []]];
+    const registry: Array<readonly [string, ReadonlyArray<number>]> = [
+      ['peer-a', []],
+      ['peer-b', []],
+      ['peer-y', []],
+    ];
     stageMember(placement, 'peer-a', 'up', [ROLE]);
     stageMember(placement, 'peer-b', 'up', [ROLE]);
     stageMember(placement, 'peer-y', 'up');
@@ -1024,12 +1108,17 @@ describe('a pick outside the candidates is never placed, and says so (#1467)', (
 });
 
 describe('what the strategy is shown while allocating (#1467)', () => {
-  test('settling, the first ask sees every registered region\'s shards and the second only the eligible ones; settled, one ask over those', async () => {
+  test("settling, the first ask sees every registered region's shards and the second only the eligible ones; settled, one ask over those", async () => {
     const strategy = new RecordsWhatItIsShown();
     const placement = await startPlacement('allocate-maps', { strategy });
     for (const host of ['peer-a', 'peer-b', 'peer-r']) stageMember(placement, host, 'up');
     stageMember(placement, 'peer-x', 'unreachable');
-    fabricate(placement, [['peer-a', [0]], ['peer-b', [1]], ['peer-r', [3]], ['peer-x', [2]]]);
+    fabricate(placement, [
+      ['peer-a', [0]],
+      ['peer-b', [1]],
+      ['peer-r', [3]],
+      ['peer-x', [2]],
+    ]);
     const { coordinator } = placement;
     coordinator.refusedRegions.add(keyOf(placement, 'peer-r'));
     strategy.calls.length = 0;
@@ -1060,12 +1149,14 @@ describe('what the strategy is shown while allocating (#1467)', () => {
     strategy.calls.length = 0;
     letTheSetSettle(coordinator);
     coordinator.tryAllocate(12);
-    expect(strategy.calls).toEqual([{
-      method: 'allocate',
-      shardId: 12,
-      candidates: ['peer-a', 'peer-b'],
-      shards: { 'peer-a': [0], 'peer-b': [1, 11] },
-    }]);
+    expect(strategy.calls).toEqual([
+      {
+        method: 'allocate',
+        shardId: 12,
+        candidates: ['peer-a', 'peer-b'],
+        shards: { 'peer-a': [0], 'peer-b': [1, 11] },
+      },
+    ]);
   });
 
   test('the eligible set is compared by which regions are in it, not by the order the registry lists them', async () => {
@@ -1073,7 +1164,11 @@ describe('what the strategy is shown while allocating (#1467)', () => {
     for (const host of ['peer-a', 'peer-b', 'peer-c']) stageMember(placement, host, 'up');
     // Every shard on the first member: over three the default strategy wants
     // two in three of them elsewhere, so a tick that consults it hands off 16.
-    fabricate(placement, [['peer-a', ALL_SHARDS], ['peer-b', []], ['peer-c', []]]);
+    fabricate(placement, [
+      ['peer-a', ALL_SHARDS],
+      ['peer-b', []],
+      ['peer-c', []],
+    ]);
     const { coordinator } = placement;
     letTheSetSettle(coordinator);
 
@@ -1098,18 +1193,23 @@ describe('a shard nobody can take waits for a member to come back (#1467)', () =
     // A member that is up but carries no role: registered, so the type is not
     // cold-starting, and filtered out by the role rather than by reachability.
     stageMember(placement, 'peer-y', 'up');
-    fabricate(placement, [['peer-x', []], ['peer-y', []]]);
+    fabricate(placement, [
+      ['peer-x', []],
+      ['peer-y', []],
+    ]);
     const { coordinator } = placement;
     const requester = placement.cluster.selfAddress.toJSON();
-    const ask = (shardId: number): void => coordinator.onGetShardHome({
-      kind: 'sharding.GetShardHome',
-      shardId,
-      requester: '/system/cluster-sharding/region-entity',
-      requesterNode: requester,
-    });
-    const warnings = (needle: string): string[] => logger.records
-      .filter((record) => record.level === 'warn' && record.message.includes(needle))
-      .map((record) => record.message);
+    const ask = (shardId: number): void =>
+      coordinator.onGetShardHome({
+        kind: 'sharding.GetShardHome',
+        shardId,
+        requester: '/system/cluster-sharding/region-entity',
+        requesterNode: requester,
+      });
+    const warnings = (needle: string): string[] =>
+      logger.records
+        .filter((record) => record.level === 'warn' && record.message.includes(needle))
+        .map((record) => record.message);
     const before = warnings('carries role').length;
 
     ask(5);
@@ -1157,7 +1257,10 @@ describe('the settle record belongs to one leader term (#1467)', () => {
     // Every shard on the first member: over two members the default strategy
     // wants half of them on the second, so a tick that consults it hands off
     // twelve.
-    fabricate(placement, [['peer-a', ALL_SHARDS], ['peer-b', []]]);
+    fabricate(placement, [
+      ['peer-a', ALL_SHARDS],
+      ['peer-b', []],
+    ]);
     const { coordinator } = placement;
     letTheSetSettle(coordinator);
 
@@ -1176,7 +1279,10 @@ describe('the settle record belongs to one leader term (#1467)', () => {
     // the new term still counts its first look at it as a change.
     members.set(usurper.toString(), members.get(usurper.toString())!.withStatus('removed'));
     coordinator.onLeaderChanged();
-    fabricate(placement, [['peer-a', ALL_SHARDS], ['peer-b', []]]);
+    fabricate(placement, [
+      ['peer-a', ALL_SHARDS],
+      ['peer-b', []],
+    ]);
     coordinator.rebalanceTick();
     expect(inFlight(coordinator), 'the first tick of a new term consulted the strategy').toEqual([]);
 
@@ -1187,13 +1293,15 @@ describe('the settle record belongs to one leader term (#1467)', () => {
 });
 
 describe('the membership settle window is derived from the downing timings (#1467)', () => {
-  test('with no downing provider it is the failure detector\'s down-after', async () => {
+  test("with no downing provider it is the failure detector's down-after", async () => {
     // Without a provider `down-after` is the detector's own verdict: auto-down
     // removes the member then, and with auto-down off it stays parked.  The
     // resolver's `stable-after` is still configured — 20 s from the shipped
     // file — and must not be what the answer follows, since nothing reads it.
     const { cluster } = await joinCluster('settle-window-no-provider', {
-      configure: (options) => { options.withFailureDetector(SHORT_FAILURE_DETECTOR); },
+      configure: (options) => {
+        options.withFailureDetector(SHORT_FAILURE_DETECTOR);
+      },
     });
 
     expect(cluster._membershipSettleWindowMs).toBe(SHORT_FAILURE_DETECTOR.downAfterMs);

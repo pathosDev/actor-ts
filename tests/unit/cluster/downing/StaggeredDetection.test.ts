@@ -5,11 +5,7 @@ import { KeepOldest } from '../../../../src/cluster/downing/KeepOldest.js';
 import { KeepReferee } from '../../../../src/cluster/downing/KeepReferee.js';
 import { StaticQuorum } from '../../../../src/cluster/downing/StaticQuorum.js';
 import { LeaseMajority, LeaseMajorityOptions } from '../../../../src/cluster/downing/index.js';
-import type {
-  ClusterPartitionView,
-  DowningDecision,
-  DowningProvider,
-} from '../../../../src/cluster/downing/DowningProvider.js';
+import type { ClusterPartitionView, DowningDecision, DowningProvider } from '../../../../src/cluster/downing/DowningProvider.js';
 import { InMemoryLease, inMemoryLeaseStore } from '../../../../src/coordination/leases/InMemoryLease.js';
 import { LeaseOptions } from '../../../../src/coordination/LeaseOptions.js';
 import { Member } from '../../../../src/cluster/Member.js';
@@ -68,8 +64,7 @@ function viewOf(self: Role, table: Table): ClusterPartitionView {
 }
 
 /** Which roles a decision names. */
-const rolesIn = (decision: DowningDecision): Role[] =>
-  ROLES.filter((role) => decision.has(keyOf(role)));
+const rolesIn = (decision: DowningDecision): Role[] => ROLES.filter((role) => decision.has(keyOf(role)));
 
 /**
  * What `evaluateDowning` does with a decision: force-down every named address
@@ -127,11 +122,7 @@ function leaseMajorityFor(role: Role): LeaseMajority {
     .withOwner(role)
     .withTtlMs(60_000)
     .withRenewalIntervalMs(80);
-  return new LeaseMajority(
-    LeaseMajorityOptions.create()
-      .withLease(new InMemoryLease(leaseOptions))
-      .withAcquireTimeoutMs(2_000),
-  );
+  return new LeaseMajority(LeaseMajorityOptions.create().withLease(new InMemoryLease(leaseOptions)).withAcquireTimeoutMs(2_000));
 }
 
 describe('a partition detected all at once reaches the equal-split path', () => {

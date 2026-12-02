@@ -39,8 +39,8 @@ type PgModule = {
   Pool: new (config: Record<string, unknown>) => PgPoolLike;
 };
 
-const pgLazy: Lazy<Promise<PgModule>> = Lazy.of(
-  () => lazyImportModule<PgModule>('pg', {
+const pgLazy: Lazy<Promise<PgModule>> = Lazy.of(() =>
+  lazyImportModule<PgModule>('pg', {
     context: 'The Postgres persistence backends',
     installHint: 'npm install pg',
   }),
@@ -148,22 +148,35 @@ export abstract class PostgresOptionsValidatorBase<T extends PostgresConnection>
 
     const poolConfig: Readonly<Record<string, unknown>> = s.poolConfig ?? {};
     this.notAlsoInPoolConfig('maxPoolSize', 'max-pool-size', s.maxPoolSize, poolConfig, ['max', 'poolSize'], 'the pool size');
-    this.notAlsoInPoolConfig('idleTimeoutMs', 'idle-timeout', s.idleTimeoutMs, poolConfig, ['idleTimeoutMillis'], 'the idle timeout');
     this.notAlsoInPoolConfig(
-      'connectTimeoutMs', 'connect-timeout', s.connectTimeoutMs, poolConfig, ['connectionTimeoutMillis'], 'the connect timeout',
+      'idleTimeoutMs',
+      'idle-timeout',
+      s.idleTimeoutMs,
+      poolConfig,
+      ['idleTimeoutMillis'],
+      'the idle timeout',
+    );
+    this.notAlsoInPoolConfig(
+      'connectTimeoutMs',
+      'connect-timeout',
+      s.connectTimeoutMs,
+      poolConfig,
+      ['connectionTimeoutMillis'],
+      'the connect timeout',
     );
 
     const connectionString = effectiveConnectionString(s);
     const parameters = connectionString === undefined ? [] : postgresSslParameters(connectionString);
-    const named = `${s.url !== undefined ? "the url's" : "poolConfig.connectionString's"} ssl `
+    const named =
+      `${s.url !== undefined ? "the url's" : "poolConfig.connectionString's"} ssl `
       + `parameter${parameters.length === 1 ? '' : 's'} (${parameters.join(', ')})`;
     if (s.caFile !== undefined) {
       if (parameters.length > 0) {
         this.fail(
           'caFile',
           `(the ca-file leaf) is set beside ${named}, and node-postgres assigns the TLS settings it parses from `
-          + 'the connection string over the config object, so the CA would be dropped — name the CA in one place: '
-          + 'caFile, or sslrootcert in the url',
+            + 'the connection string over the config object, so the CA would be dropped — name the CA in one place: '
+            + 'caFile, or sslrootcert in the url',
         );
       }
       this.checkCaFileAgainstPoolConfigSsl(poolConfig['ssl']);
@@ -172,7 +185,7 @@ export abstract class PostgresOptionsValidatorBase<T extends PostgresConnection>
       this.fail(
         'poolConfig.ssl',
         `is set beside ${named}, and node-postgres assigns the TLS settings it parses from the connection string `
-        + 'over the config object, so poolConfig.ssl would be dropped — configure TLS in one of the two places',
+          + 'over the config object, so poolConfig.ssl would be dropped — configure TLS in one of the two places',
       );
     }
   }
@@ -199,7 +212,11 @@ export abstract class PostgresOptionsValidatorBase<T extends PostgresConnection>
   private timerDelay(field: 'idleTimeoutMs' | 'connectTimeoutMs', value: number | undefined): void {
     this.positiveInt(field as never);
     if (value !== undefined && value > MAX_TIMER_DELAY_MS) {
-      this.fail(field, `must be at most ${MAX_TIMER_DELAY_MS} ms: the driver arms it as a timer, and a longer one fires at once`, value);
+      this.fail(
+        field,
+        `must be at most ${MAX_TIMER_DELAY_MS} ms: the driver arms it as a timer, and a longer one fires at once`,
+        value,
+      );
     }
   }
 
@@ -278,7 +295,11 @@ export function adaptPgPool(pool: PgPoolLike): SqlPool {
       } catch (e) {
         // Best-effort: the server may have aborted the transaction already,
         // and that failure must not mask the original error.
-        try { await client.query('ROLLBACK'); } catch { /* already rolled back */ }
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          /* already rolled back */
+        }
         throw e;
       } finally {
         client.release();

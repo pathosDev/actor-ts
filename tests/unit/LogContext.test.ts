@@ -33,7 +33,9 @@ describe('LogContext — basic scoping', () => {
 
     let insideEmptyScope = false;
     let insidePopulatedScope = true;
-    LogContext.run({}, () => { insideEmptyScope = LogContext.isEmpty(LogContext.get()); });
+    LogContext.run({}, () => {
+      insideEmptyScope = LogContext.isEmpty(LogContext.get());
+    });
     LogContext.run({ tenant: 'acme' }, () => {
       insidePopulatedScope = LogContext.isEmpty(LogContext.get());
     });
@@ -87,7 +89,7 @@ describe('LogContext — basic scoping', () => {
     expect(observed).toEqual({ phase: 'inner' });
   });
 
-  test('parallel branches don\'t leak context across promises', async () => {
+  test("parallel branches don't leak context across promises", async () => {
     // Equal delays on purpose: the two branches have to be suspended at the same
     // time for "don't leak across promises" to be exercised at all.  These are
     // the overlap, not a wait for either branch.
@@ -130,7 +132,9 @@ describe('LogContext — runFresh drops the ambient context (#129)', () => {
 
   test('the ambient context is restored after runFresh returns', () => {
     LogContext.run({ tenant: 'acme' }, () => {
-      LogContext.runFresh(() => { /* deliberately empty */ });
+      LogContext.runFresh(() => {
+        /* deliberately empty */
+      });
       expect(LogContext.get()).toEqual({ tenant: 'acme' });
     });
   });
@@ -162,7 +166,7 @@ describe('LogContext — runFresh drops the ambient context (#129)', () => {
     expect(observed).toEqual({ tenant: 'globex' });
   });
 
-  test('runFresh returns the callback\'s value', () => {
+  test("runFresh returns the callback's value", () => {
     expect(LogContext.runFresh(() => 42)).toBe(42);
   });
 
@@ -184,9 +188,8 @@ describe('LogContext — runFresh drops the ambient context (#129)', () => {
 });
 
 describe('LogContext — runEach replays per-item context (#129)', () => {
-  const entriesOf = <TItem>(
-    pairs: ReadonlyArray<readonly [Record<string, string>, TItem]>,
-  ): Array<LogContextEntry<TItem>> => pairs.map(([context, item]) => ({ context, item }));
+  const entriesOf = <TItem>(pairs: ReadonlyArray<readonly [Record<string, string>, TItem]>): Array<LogContextEntry<TItem>> =>
+    pairs.map(([context, item]) => ({ context, item }));
 
   test('each entry runs under the context captured with it', async () => {
     const observed: Array<Record<string, unknown>> = [];
@@ -213,7 +216,7 @@ describe('LogContext — runEach replays per-item context (#129)', () => {
     expect(observed).toEqual([{ tenant: 'acme' }]);
   });
 
-  test('an async callback completes under its own entry\'s context', async () => {
+  test("an async callback completes under its own entry's context", async () => {
     const observed: Array<Record<string, unknown>> = [];
     const entries = entriesOf([
       [{ tenant: 'acme' }, 'a'],
@@ -237,7 +240,10 @@ describe('LogContext — runEach replays per-item context (#129)', () => {
     await LogContext.runEach(entries, (item) => {
       observed.push([item, LogContext.get().tenant]);
     });
-    expect(observed).toEqual([['invoice-1', 'acme'], ['invoice-2', 'globex']]);
+    expect(observed).toEqual([
+      ['invoice-1', 'acme'],
+      ['invoice-2', 'globex'],
+    ]);
   });
 
   test('entries are processed sequentially, in iteration order', async () => {
@@ -261,7 +267,9 @@ describe('LogContext — runEach replays per-item context (#129)', () => {
   test('the ambient context survives the drain untouched', async () => {
     const entries = entriesOf([[{ tenant: 'acme' }, 'a']]);
     await LogContext.run({ tenant: 'globex' }, async () => {
-      await LogContext.runEach(entries, () => { /* deliberately empty */ });
+      await LogContext.runEach(entries, () => {
+        /* deliberately empty */
+      });
       expect(LogContext.get()).toEqual({ tenant: 'globex' });
     });
     expect(LogContext.get()).toEqual({});
@@ -269,7 +277,9 @@ describe('LogContext — runEach replays per-item context (#129)', () => {
 
   test('an empty iterable resolves without calling the callback', async () => {
     let calls = 0;
-    await LogContext.runEach([], () => { calls += 1; });
+    await LogContext.runEach([], () => {
+      calls += 1;
+    });
     expect(calls).toBe(0);
   });
 

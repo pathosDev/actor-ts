@@ -27,7 +27,9 @@ describe('subscribeRuntimeSocketPong', () => {
   test('registers a pong listener on a socket that reports pongs as events, and the callback runs on each', () => {
     const socket = new EmittingSocket();
     let pongs = 0;
-    subscribeRuntimeSocketPong(socket, () => { pongs += 1; });
+    subscribeRuntimeSocketPong(socket, () => {
+      pongs += 1;
+    });
 
     expect(socket.listenerCount('pong')).toBe(1);
     socket.emit('pong');
@@ -36,7 +38,9 @@ describe('subscribeRuntimeSocketPong', () => {
   });
 
   test('leaves a socket without an `on` method, and anything that is not an object, alone', () => {
-    const onPong = (): void => { throw new Error('nothing should subscribe'); };
+    const onPong = (): void => {
+      throw new Error('nothing should subscribe');
+    };
     expect(() => subscribeRuntimeSocketPong({ ping: () => {} }, onPong)).not.toThrow();
     expect(() => subscribeRuntimeSocketPong('a socket', onPong)).not.toThrow();
     expect(() => subscribeRuntimeSocketPong(undefined, onPong)).not.toThrow();
@@ -48,7 +52,7 @@ describe('subscribeRuntimeSocketPong', () => {
 });
 
 describe('runtimeSocketPingOf', () => {
-  test('hands on the socket\'s own ping(), bound to it', () => {
+  test("hands on the socket's own ping(), bound to it", () => {
     const socket = new EmittingSocket();
     const ping = runtimeSocketPingOf(socket);
     expect(ping).toBeDefined();

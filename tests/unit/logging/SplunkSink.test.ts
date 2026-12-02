@@ -24,7 +24,9 @@ const fetchFn: FetchLike = async (url, init) => {
   return { status: 200, ok: true, headers: { get: () => null }, text: async () => '' };
 };
 
-beforeEach(() => { captured = []; });
+beforeEach(() => {
+  captured = [];
+});
 
 const baseOptions = { url: 'https://splunk:8088', token: 'hec-token', fetchFn };
 
@@ -38,11 +40,23 @@ function sentEvents(index = 0): any[] {
   let escaped = false;
   for (let i = 0; i < body.length; i += 1) {
     const character = body[i]!;
-    if (escaped) { escaped = false; continue; }
-    if (character === '\\') { escaped = true; continue; }
-    if (character === '"') { inString = !inString; continue; }
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (character === '\\') {
+      escaped = true;
+      continue;
+    }
+    if (character === '"') {
+      inString = !inString;
+      continue;
+    }
     if (inString) continue;
-    if (character === '{') { if (depth === 0) start = i; depth += 1; }
+    if (character === '{') {
+      if (depth === 0) start = i;
+      depth += 1;
+    }
     if (character === '}') {
       depth -= 1;
       if (depth === 0) events.push(JSON.parse(body.slice(start, i + 1)));
@@ -166,7 +180,6 @@ describe('SplunkSinkOptions', () => {
   });
 
   it('validates the nested delivery block', () => {
-    expect(() => new SplunkSink({ ...baseOptions, delivery: { flushIntervalMs: 0 } }))
-      .toThrow(/delivery\.flushIntervalMs/);
+    expect(() => new SplunkSink({ ...baseOptions, delivery: { flushIntervalMs: 0 } })).toThrow(/delivery\.flushIntervalMs/);
   });
 });

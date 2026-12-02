@@ -1,10 +1,6 @@
 import { MAX_COUNTER_SLOT, MAX_CRDT_ENTRIES } from './Constants.js';
 import type { Crdt, ReplicaId } from './Crdt.js';
-import {
-  assertCounterValue,
-  assertPlainObject,
-  safeEntries,
-} from './CrdtWireValidation.js';
+import { assertCounterValue, assertPlainObject, safeEntries } from './CrdtWireValidation.js';
 
 /**
  * Grow-only counter.  Each replica tracks its own monotonic count and
@@ -33,7 +29,9 @@ export class GCounter implements Crdt<GCounter> {
   private constructor(private readonly state: ReadonlyMap<ReplicaId, number>) {}
 
   /** A counter at zero. */
-  static empty(): GCounter { return new GCounter(new Map()); }
+  static empty(): GCounter {
+    return new GCounter(new Map());
+  }
 
   /**
    * Bump the count for `replica` by `delta` (default `1`).  `delta`
@@ -59,7 +57,7 @@ export class GCounter implements Crdt<GCounter> {
     if (count > MAX_COUNTER_SLOT) {
       throw new Error(
         `GCounter.increment would put replica '${replica}' at ${count}, `
-        + `over the ${MAX_COUNTER_SLOT} ceiling a decoded slot may hold`,
+          + `over the ${MAX_COUNTER_SLOT} ceiling a decoded slot may hold`,
       );
     }
     next.set(replica, count);
@@ -161,7 +159,7 @@ export class GCounter implements Crdt<GCounter> {
     if (merged > MAX_COUNTER_SLOT) {
       throw new Error(
         `GCounter.prune would put replica '${into}' at ${merged}, `
-        + `over the ${MAX_COUNTER_SLOT} ceiling a decoded slot may hold`,
+          + `over the ${MAX_COUNTER_SLOT} ceiling a decoded slot may hold`,
       );
     }
     const next = new Map(this.state);

@@ -52,7 +52,8 @@ export function IpAllowlist(options: IpAllowlistOptions): Middleware {
   const parsed = settings.allow.map((cidr) => parseCidr(cidr, 'IpAllowlist'));
   const trustedProxies = settings.trustedProxies?.map((cidr) => parseCidr(cidr, 'IpAllowlist')) ?? [];
   const forwardedHeader = (settings.forwardedHeader ?? DEFAULT_FORWARDED_HEADER).toLowerCase();
-  const getClientIp = settings.getClientIp
+  const getClientIp =
+    settings.getClientIp
     ?? (trustedProxies.length > 0
       ? (request: HttpRequest) => resolveClientIpBehindProxies(request, forwardedHeader, trustedProxies)
       : (request: HttpRequest) => request.remoteAddress);

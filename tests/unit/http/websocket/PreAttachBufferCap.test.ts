@@ -51,7 +51,12 @@ function recorder(): { listeners: WebsocketListeners; replayed: Replayed[] } {
 
 function overflowCounter(): { onOverflow: () => void; count: () => number } {
   let count = 0;
-  return { onOverflow: () => { count += 1; }, count: () => count };
+  return {
+    onOverflow: () => {
+      count += 1;
+    },
+    count: () => count,
+  };
 }
 
 const generous: PreAttachBufferLimits = { maxFrames: 1_000, maxBytes: 1_000_000 };
@@ -164,8 +169,8 @@ describe('bufferWebsocketEvents — close and error are never metered (#570)', (
     const buffer = bufferWebsocketEvents({ maxFrames: 1, maxBytes: 1_000_000 }, onOverflow);
     buffer.onError(new Error('transport blew up'));
     buffer.onMessage('one');
-    buffer.onMessage('two');            // overflow — replaces the buffer
-    buffer.onClose(1006, 'peer gone');  // the answer to the close we just sent
+    buffer.onMessage('two'); // overflow — replaces the buffer
+    buffer.onClose(1006, 'peer gone'); // the answer to the close we just sent
 
     const { listeners, replayed } = recorder();
     buffer.attach(listeners);
@@ -193,8 +198,12 @@ function fakePackageSocket() {
   const closeCalls: Array<{ code?: number; reason?: string }> = [];
   const socket = {
     send: () => {},
-    close: (code?: number, reason?: string) => { closeCalls.push({ code, reason }); },
-    on: (event: string, listener: (...args: never[]) => void) => { handlers[event] = listener; },
+    close: (code?: number, reason?: string) => {
+      closeCalls.push({ code, reason });
+    },
+    on: (event: string, listener: (...args: never[]) => void) => {
+      handlers[event] = listener;
+    },
     readyState: 1,
   } as unknown as WebsocketPackageSocket;
   const deliver = (data: unknown, isBinary = false): void => {

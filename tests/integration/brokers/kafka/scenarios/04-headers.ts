@@ -50,14 +50,15 @@ export const scenario: BrokerScenario<KafkaContext> = {
           headers: {
             'x-trace-id': 'abc123',
             'x-source': 'integration-test',
-            'x-binary': new Uint8Array([0xAA, 0xBB, 0xCC]),
+            'x-binary': new Uint8Array([0xaa, 0xbb, 0xcc]),
           },
         },
       });
 
       // We may receive the warmup message first (fromBeginning: true).
       // Look specifically for the with-headers record.
-      await waitFor(`received the headers record on ${topic}`,
+      await waitFor(
+        `received the headers record on ${topic}`,
         () => inbox.received.some((record) => decode(record.value) === 'with-headers'),
         20_000,
       );
@@ -74,8 +75,12 @@ export const scenario: BrokerScenario<KafkaContext> = {
       }
       // kafkajs returns headers as Buffer (Uint8Array compatible).
       const bytes = bin instanceof Uint8Array ? bin : new TextEncoder().encode(bin);
-      if (bytes.length !== 3 || bytes[0] !== 0xAA || bytes[1] !== 0xBB || bytes[2] !== 0xCC) {
-        throw new Error(`x-binary bytes mismatch: ${Array.from(bytes).map((b) => b.toString(16)).join(',')}`);
+      if (bytes.length !== 3 || bytes[0] !== 0xaa || bytes[1] !== 0xbb || bytes[2] !== 0xcc) {
+        throw new Error(
+          `x-binary bytes mismatch: ${Array.from(bytes)
+            .map((b) => b.toString(16))
+            .join(',')}`,
+        );
       }
     } finally {
       producer.stop();

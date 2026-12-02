@@ -34,7 +34,7 @@ describe('MsSqlJournal — T-SQL statements and named parameters', () => {
     const pool = new FakeMsSqlPool();
     const journal = new MsSqlJournal(MsSqlJournalOptions.create().withPool(pool));
     await journal.append('account-1', [{ event: 'created', tags: ['ledger'] }], 0);
-    await journal.delete('account-1', 1);   // issues the high-water-mark MERGE
+    await journal.delete('account-1', 1); // issues the high-water-mark MERGE
     const issued = pool.log.join('\n');
     // T-SQL has no `IF NOT EXISTS` for tables, no upsert clause, no LIMIT.
     expect(issued).toContain("IF OBJECT_ID(N'events', N'U') IS NULL");
@@ -141,13 +141,9 @@ describe('MsSql* option validation', () => {
   });
 
   test('rejects a fractional keepN but accepts 0 as keep-all', () => {
-    const fractional = MsSqlSnapshotStoreOptions.create()
-      .withPool(new FakeMsSqlPool())
-      .withKeepN(2.5);
+    const fractional = MsSqlSnapshotStoreOptions.create().withPool(new FakeMsSqlPool()).withKeepN(2.5);
     expect(() => new MsSqlSnapshotStore(fractional)).toThrow(/keepN/);
-    const keepAll = MsSqlSnapshotStoreOptions.create()
-      .withPool(new FakeMsSqlPool())
-      .withKeepN(0);
+    const keepAll = MsSqlSnapshotStoreOptions.create().withPool(new FakeMsSqlPool()).withKeepN(0);
     expect(() => new MsSqlSnapshotStore(keepAll)).not.toThrow();
   });
 
@@ -165,7 +161,7 @@ describe('MsSql* pool ownership', () => {
     const journal = new MsSqlJournal(MsSqlJournalOptions.create().withPool(pool));
     const snapshots = new MsSqlSnapshotStore(MsSqlSnapshotStoreOptions.create().withPool(pool));
     const state = new MsSqlDurableStateStore(MsSqlDurableStateStoreOptions.create().withPool(pool));
-    await journal.append('account-1', [{ event: 'a' }], 0);   // force the stores open
+    await journal.append('account-1', [{ event: 'a' }], 0); // force the stores open
     await snapshots.save('account-1', 1, { v: 1 });
     await state.upsert('account-1', 0, { v: 1 });
 
@@ -186,9 +182,10 @@ describe('registerMsSqlPlugins', () => {
    * `registerMsSqlPlugins` only populates the factories (the two-step
    * registration #386 is meant to collapse).
    */
-  function bootSystem<Registered>(
-    register: (persistence: PersistenceExtension) => Registered,
-  ): { readonly system: ActorSystem; readonly registered: Registered } {
+  function bootSystem<Registered>(register: (persistence: PersistenceExtension) => Registered): {
+    readonly system: ActorSystem;
+    readonly registered: Registered;
+  } {
     const registrations: Registered[] = [];
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
@@ -201,15 +198,20 @@ describe('registerMsSqlPlugins', () => {
           },
         },
       })
-      .withPersistence({ plugins: [(persistence) => { registrations.push(register(persistence)); }] });
+      .withPersistence({
+        plugins: [
+          (persistence) => {
+            registrations.push(register(persistence));
+          },
+        ],
+      });
     const system = ActorSystem.create('mssql-plugins', systemOptions);
     return { system, registered: registrations[0]! };
   }
 
   test('a shared pool reaches all three stores', async () => {
     const pool = new FakeMsSqlPool();
-    const pluginOptions = RegisterMsSqlPluginsOptions.create()
-      .withPool(pool);
+    const pluginOptions = RegisterMsSqlPluginsOptions.create().withPool(pool);
     const { system, registered: handles } = bootSystem((persistence) => registerMsSqlPlugins(persistence, pluginOptions));
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -235,11 +237,8 @@ describe('registerMsSqlPlugins', () => {
 
   test('a leaf keeps its own table names while inheriting the shared pool', async () => {
     const pool = new FakeMsSqlPool();
-    const journalOptions = MsSqlJournalOptions.create()
-      .withEventsTable('ledger_events');
-    const pluginOptions = RegisterMsSqlPluginsOptions.create()
-      .withPool(pool)
-      .withJournal(journalOptions);
+    const journalOptions = MsSqlJournalOptions.create().withEventsTable('ledger_events');
+    const pluginOptions = RegisterMsSqlPluginsOptions.create().withPool(pool).withJournal(journalOptions);
     const { system } = bootSystem((persistence) => registerMsSqlPlugins(persistence, pluginOptions));
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -253,8 +252,7 @@ describe('registerMsSqlPlugins', () => {
 
   test('a shared typed connection field reaches every store that does not set its own', async () => {
     const missingCa = join(tmpdir(), `actor-ts-no-such-ca-${process.pid}-${Math.random().toString(36).slice(2)}.pem`);
-    const journalOptions = MsSqlJournalOptions.create()
-      .withPoolConfig({ server: 'journal-host', pool: { max: 4 } });
+    const journalOptions = MsSqlJournalOptions.create().withPoolConfig({ server: 'journal-host', pool: { max: 4 } });
     const pluginOptions = RegisterMsSqlPluginsOptions.create()
       .withUrl('Server=shared-host;Database=shared')
       .withMaxPoolSize(20)
@@ -284,8 +282,7 @@ describe('registerMsSqlPlugins', () => {
   });
 
   test('a shared poolConfig is a default that a leaf can override', async () => {
-    const journalOptions = MsSqlJournalOptions.create()
-      .withPoolConfig({ server: 'journal-host', database: 'journal' });
+    const journalOptions = MsSqlJournalOptions.create().withPoolConfig({ server: 'journal-host', database: 'journal' });
     const pluginOptions = RegisterMsSqlPluginsOptions.create()
       .withPoolConfig({ server: 'shared-host', database: 'shared' })
       .withJournal(journalOptions);

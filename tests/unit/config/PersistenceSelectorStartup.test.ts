@@ -64,7 +64,9 @@ async function stopped(system: ActorSystem): Promise<void> {
 /** `ActorSystem.create`, which must not throw: a refused key is the startup's to report. */
 function createdWithout(name: string, systemOptions: ActorSystemOptionsBuilder): ActorSystem {
   let system: ActorSystem | undefined;
-  expect(() => { system = ActorSystem.create(name, systemOptions); }).not.toThrow();
+  expect(() => {
+    system = ActorSystem.create(name, systemOptions);
+  }).not.toThrow();
   return system!;
 }
 
@@ -91,7 +93,11 @@ class StartCountingJournal extends InMemoryJournal {
 }
 
 /** A store of each kind, set in code: with all three in place no axis reads the selection. */
-function everyStoreInCode(): { journal: InMemoryJournal; snapshotStore: InMemorySnapshotStore; durableStateStore: InMemoryDurableStateStore } {
+function everyStoreInCode(): {
+  journal: InMemoryJournal;
+  snapshotStore: InMemorySnapshotStore;
+  durableStateStore: InMemoryDurableStateStore;
+} {
   return {
     journal: new InMemoryJournal(),
     snapshotStore: new InMemorySnapshotStore(),
@@ -208,7 +214,7 @@ const VALUES_WHERE_A_BLOCK_BELONGS: ValueWhereABlockBelongsCase[] = [
     mustBe: 'must be a block with a plugin field',
   },
   {
-    name: 'the persistence block replaced by a backend\'s name',
+    name: "the persistence block replaced by a backend's name",
     hocon: 'actor-ts.persistence = "postgres"',
     key: 'actor-ts.persistence',
     mustBe: 'must be a block',
@@ -243,7 +249,7 @@ describe('a value where a persistence block belongs fails the startup, naming th
     }
   });
 
-  test('a file that leaves every axis block at reference.conf\'s default starts on the in-memory stores', async () => {
+  test("a file that leaves every axis block at reference.conf's default starts on the in-memory stores", async () => {
     // Beside the axis blocks, not in place of one: reference.conf's selectors
     // are still there, so nothing is refused and nothing is selected.
     const system = systemOver('every-axis-at-its-default', 'actor-ts.persistence.snapshot-is-optional = on');
@@ -264,9 +270,11 @@ describe('a selected id reaches the lookup as written (#1425)', () => {
   const MIXED_CASE_ID = 'Acme.Persistence.Journal';
 
   /** A plug-in that registers `journal` under `id`. */
-  const registeringJournal = (id: string, journal: InMemoryJournal): PersistencePlugin => (persistence) => {
-    persistence.registerJournal(id, () => journal);
-  };
+  const registeringJournal =
+    (id: string, journal: InMemoryJournal): PersistencePlugin =>
+    (persistence) => {
+      persistence.registerJournal(id, () => journal);
+    };
 
   test('a mixed-case id selects the plug-in registered under exactly that id', async () => {
     const journal = new InMemoryJournal();
@@ -339,7 +347,7 @@ const UNKNOWN_KEYS: UnknownKeyCase[] = [
     key: 'actor-ts.persistence.durable-state.table',
   },
   {
-    name: 'a plug-in\'s id written as a value where its block belongs',
+    name: "a plug-in's id written as a value where its block belongs",
     hocon: 'actor-ts.persistence.snapshot-store.sqlite = "/var/lib/app/snapshots.db"',
     key: 'actor-ts.persistence.snapshot-store.sqlite',
   },
@@ -361,7 +369,7 @@ describe('a key under actor-ts.persistence that no reader takes fails the startu
       const refusal = (error.cause as Error).message;
       expect(refusal).toStartWith(`Config at "${key}" is not a key `);
       // Says what to do, not only what is wrong.
-      expect(refusal).toContain('correct the spelling, or move a plug-in\'s settings into its block');
+      expect(refusal).toContain("correct the spelling, or move a plug-in's settings into its block");
     } finally {
       await stopped(system);
     }
@@ -422,8 +430,9 @@ describe('a key under actor-ts.persistence that no reader takes fails the startu
   });
 
   test('every store set in code with the boot-time open off in the file still fails the startup on the key', async () => {
-    const systemOptions = quietOptionsOver('actor-ts.persistence { auto-start = off, recovery-timout = 5s }')
-      .withPersistence(everyStoreInCode());
+    const systemOptions = quietOptionsOver('actor-ts.persistence { auto-start = off, recovery-timout = 5s }').withPersistence(
+      everyStoreInCode(),
+    );
     const system = createdWithout('unknown-persistence-key-every-store-auto-start-off', systemOptions);
     try {
       await expectStartupRefusing(system, 'actor-ts.persistence.recovery-timout');
@@ -434,8 +443,10 @@ describe('a key under actor-ts.persistence that no reader takes fails the startu
 
   test('every store set in code with autoStart false set in code still fails the startup on the key', async () => {
     const behavior = PersistenceBehaviorOptions.create().withAutoStart(false);
-    const systemOptions = quietOptionsOver('actor-ts.persistence.recovery-timout = 5s')
-      .withPersistence({ ...everyStoreInCode(), behavior });
+    const systemOptions = quietOptionsOver('actor-ts.persistence.recovery-timout = 5s').withPersistence({
+      ...everyStoreInCode(),
+      behavior,
+    });
     const system = createdWithout('unknown-persistence-key-every-store-auto-start-false', systemOptions);
     try {
       await expectStartupRefusing(system, 'actor-ts.persistence.recovery-timout');
@@ -449,8 +460,9 @@ describe('a key under actor-ts.persistence that no reader takes fails the startu
     const plugin: PersistencePlugin = (persistence) => {
       persistence.registerJournal('acme.persistence.journal', () => new InMemoryJournal());
     };
-    const systemOptions = quietOptionsOver('actor-ts.persistence.jornal { plugin = "acme.persistence.journal" }')
-      .withPersistence({ plugins: [plugin], behavior });
+    const systemOptions = quietOptionsOver('actor-ts.persistence.jornal { plugin = "acme.persistence.journal" }').withPersistence(
+      { plugins: [plugin], behavior },
+    );
     const system = createdWithout('unknown-persistence-key-plugins-auto-start-false', systemOptions);
     try {
       await expectStartupRefusing(system, 'actor-ts.persistence.jornal');
@@ -459,13 +471,14 @@ describe('a key under actor-ts.persistence that no reader takes fails the startu
     }
   });
 
-  test('autoStart false set in code and nothing else, a WorkerMesh worker\'s whole withPersistence, still fails the startup on the key', async () => {
+  test("autoStart false set in code and nothing else, a WorkerMesh worker's whole withPersistence, still fails the startup on the key", async () => {
     // The one shape that builds no persistence inside `create` on a valid
     // file.  On a file holding a key nothing reads it builds the extension
     // after all, so the refusal is the startup's failure like everywhere else.
     const behavior = PersistenceBehaviorOptions.create().withAutoStart(false);
-    const systemOptions = quietOptionsOver('actor-ts.persistence.jornal { plugin = "actor-ts.persistence.journal.sqlite" }')
-      .withPersistence({ behavior });
+    const systemOptions = quietOptionsOver(
+      'actor-ts.persistence.jornal { plugin = "actor-ts.persistence.journal.sqlite" }',
+    ).withPersistence({ behavior });
     const system = createdWithout('unknown-persistence-key-auto-start-false-in-code', systemOptions);
     try {
       await expectStartupRefusing(system, 'actor-ts.persistence.jornal');
@@ -496,7 +509,9 @@ describe('what the refusal leaves alone (#1729)', () => {
     const system = systemWithPluginOver(
       'selects-a-registered-plugin',
       `actor-ts.persistence.journal.plugin = "${pluginId}"`,
-      (persistence) => { persistence.registerJournal(pluginId, () => journal); },
+      (persistence) => {
+        persistence.registerJournal(pluginId, () => journal);
+      },
     );
     try {
       await system.whenReady();
@@ -507,7 +522,7 @@ describe('what the refusal leaves alone (#1729)', () => {
     }
   });
 
-  test('a third-party plug-in\'s block inside an axis is its own: selected, the plug-in reads it', async () => {
+  test("a third-party plug-in's block inside an axis is its own: selected, the plug-in reads it", async () => {
     const pluginId = 'actor-ts.persistence.journal.my-plugin';
     const journal = new InMemoryJournal();
     let tableRead: string | undefined;
@@ -535,51 +550,58 @@ describe('what the refusal leaves alone (#1729)', () => {
   test.each([
     { name: 'autoStart false set in code', hocon: '', autoStartInCode: false as boolean | undefined },
     { name: 'the boot-time open off in the file', hocon: 'actor-ts.persistence.auto-start = off', autoStartInCode: undefined },
-  ])('every store set in code with $name, over a file with no such key, adds no startup task', async ({ hocon, autoStartInCode }) => {
-    const behavior = autoStartInCode === undefined
-      ? undefined
-      : PersistenceBehaviorOptions.create().withAutoStart(autoStartInCode);
-    // A journal that can be opened, so a warm-up that opened the stores under
-    // the switch would show as a task and a start.
-    const journal = new StartCountingJournal();
-    const systemOptions = quietOptionsOver(hocon).withPersistence({ ...everyStoreInCode(), journal, behavior });
-    const system = createdWithout('every-store-in-code-auto-start-off-no-such-key', systemOptions);
-    try {
-      expect(system.extension(CoordinatedStartupId).hasTasks).toBe(false);
-      await system.whenReady();
-      expect(journal.starts).toBe(0);
-    } finally {
-      await stopped(system);
-    }
-  });
+  ])(
+    'every store set in code with $name, over a file with no such key, adds no startup task',
+    async ({ hocon, autoStartInCode }) => {
+      const behavior =
+        autoStartInCode === undefined ? undefined : PersistenceBehaviorOptions.create().withAutoStart(autoStartInCode);
+      // A journal that can be opened, so a warm-up that opened the stores under
+      // the switch would show as a task and a start.
+      const journal = new StartCountingJournal();
+      const systemOptions = quietOptionsOver(hocon).withPersistence({ ...everyStoreInCode(), journal, behavior });
+      const system = createdWithout('every-store-in-code-auto-start-off-no-such-key', systemOptions);
+      try {
+        expect(system.extension(CoordinatedStartupId).hasTasks).toBe(false);
+        await system.whenReady();
+        expect(journal.starts).toBe(0);
+      } finally {
+        await stopped(system);
+      }
+    },
+  );
 
   test.each([
     { name: 'a plug-in selected', hocon: 'actor-ts.persistence.journal.plugin = "actor-ts.persistence.journal.sqlite"' },
     { name: 'an invalid behaviour value', hocon: 'actor-ts.persistence.max-concurrent-recoveries = -1' },
     { name: 'nothing at all', hocon: '' },
-  ])('autoStart false set in code and nothing else, over a valid file with $name, builds no persistence inside create', async ({ hocon }) => {
-    // The deferral a WorkerMesh worker relies on: its main thread wires the
-    // plug-ins its file selects, the worker inherits the file without them.
-    // Only a key nothing reads builds the extension here (#1729).
-    const behavior = PersistenceBehaviorOptions.create().withAutoStart(false);
-    const systemOptions = quietOptionsOver(hocon).withPersistence({ behavior });
-    const system = createdWithout('auto-start-false-alone-valid-file', systemOptions);
-    try {
-      await system.whenReady();
+  ])(
+    'autoStart false set in code and nothing else, over a valid file with $name, builds no persistence inside create',
+    async ({ hocon }) => {
+      // The deferral a WorkerMesh worker relies on: its main thread wires the
+      // plug-ins its file selects, the worker inherits the file without them.
+      // Only a key nothing reads builds the extension here (#1729).
+      const behavior = PersistenceBehaviorOptions.create().withAutoStart(false);
+      const systemOptions = quietOptionsOver(hocon).withPersistence({ behavior });
+      const system = createdWithout('auto-start-false-alone-valid-file', systemOptions);
+      try {
+        await system.whenReady();
 
-      expect(system.extensions.has(PersistenceExtensionId)).toBe(false);
-      expect(system.extension(CoordinatedStartupId).hasTasks).toBe(false);
-    } finally {
-      await stopped(system);
-    }
-  });
+        expect(system.extensions.has(PersistenceExtensionId)).toBe(false);
+        expect(system.extension(CoordinatedStartupId).hasTasks).toBe(false);
+      } finally {
+        await stopped(system);
+      }
+    },
+  );
 
   test('autoStart false set in code still asks nothing of the behaviour block inside create', async () => {
     // The refusal reads the names under actor-ts.persistence, not the values:
     // an invalid value is still refused on first use, as before (#1473).
     const behavior = PersistenceBehaviorOptions.create().withAutoStart(false);
-    const systemOptions = quietOptionsOver('actor-ts.persistence.max-concurrent-recoveries = -1')
-      .withPersistence({ ...everyStoreInCode(), behavior });
+    const systemOptions = quietOptionsOver('actor-ts.persistence.max-concurrent-recoveries = -1').withPersistence({
+      ...everyStoreInCode(),
+      behavior,
+    });
     const system = createdWithout('auto-start-false-invalid-behaviour-value', systemOptions);
     try {
       await system.whenReady();
@@ -591,13 +613,10 @@ describe('what the refusal leaves alone (#1729)', () => {
     }
   });
 
-  test('a misspelt leaf inside a plug-in\'s block is the plug-in\'s to refuse, not the framework\'s', async () => {
+  test("a misspelt leaf inside a plug-in's block is the plug-in's to refuse, not the framework's", async () => {
     // Nothing selects the plug-in, so nothing reads its block: the framework
     // checks the keys it reads itself and leaves a plug-in's block to it.
-    const system = systemOver(
-      'misspelt-leaf-in-a-plugin-block',
-      'actor-ts.persistence.journal.my-plugin { tabel = "events" }',
-    );
+    const system = systemOver('misspelt-leaf-in-a-plugin-block', 'actor-ts.persistence.journal.my-plugin { tabel = "events" }');
     try {
       await system.whenReady();
 

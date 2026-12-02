@@ -39,7 +39,9 @@ import { WebsocketServerActor } from '../../../src/http/websocket/WebsocketServe
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 
 class SilentServer extends WebsocketServerActor<never, never> {
-  onMessage(): void { /* never reached — nothing connects in this suite */ }
+  onMessage(): void {
+    /* never reached — nothing connects in this suite */
+  }
 }
 
 /**
@@ -67,9 +69,7 @@ class RecordingBackend implements HttpServerBackend {
 }
 
 async function withSystem<T>(name: string, body: (system: ActorSystem) => Promise<T>): Promise<T> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   try {
     return await body(system);
@@ -79,10 +79,7 @@ async function withSystem<T>(name: string, body: (system: ActorSystem) => Promis
 }
 
 function bindTo(system: ActorSystem, backend: HttpServerBackend, routes: Route): Promise<ServerBinding> {
-  return system.extension(HttpExtensionId)
-    .newServerAt('127.0.0.1', 0)
-    .useBackend(backend)
-    .bind(routes);
+  return system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).useBackend(backend).bind(routes);
 }
 
 const okHandler = (body: string) => () => complete(Status.OK, body);
@@ -90,12 +87,10 @@ const okHandler = (body: string) => () => complete(Status.OK, body);
 describe('HttpExtension.bind — duplicate HTTP method+pattern (#759)', () => {
   test('the same method and pattern declared twice is refused', async () => {
     await withSystem('route-conflicts-duplicate', async (system) => {
-      const routes = concat(
-        path('admin', get(okHandler('first'))),
-        path('admin', get(okHandler('second'))),
+      const routes = concat(path('admin', get(okHandler('first'))), path('admin', get(okHandler('second'))));
+      await expect(bindTo(system, new RecordingBackend(), routes)).rejects.toThrow(
+        'Route conflict: GET /admin is declared more than once',
       );
-      await expect(bindTo(system, new RecordingBackend(), routes))
-        .rejects.toThrow('Route conflict: GET /admin is declared more than once');
     });
   });
 
@@ -110,8 +105,7 @@ describe('HttpExtension.bind — duplicate HTTP method+pattern (#759)', () => {
       // which.  Both must now fail identically.
       for (const routes of [concat(guarded, unguarded), concat(unguarded, guarded)]) {
         const backend = new RecordingBackend();
-        await expect(bindTo(system, backend, routes))
-          .rejects.toThrow('Route conflict: GET /admin');
+        await expect(bindTo(system, backend, routes)).rejects.toThrow('Route conflict: GET /admin');
         expect(backend.httpRoutes).toHaveLength(0);
       }
     });
@@ -121,15 +115,21 @@ describe('HttpExtension.bind — duplicate HTTP method+pattern (#759)', () => {
     await withSystem('route-conflicts-no-over-reject', async (system) => {
       const backend = new RecordingBackend();
       const routes = concat(
-        path('orders', concat(
-          get(okHandler('list')),
-          post(() => complete(Status.Created, 'created')),
-        )),
+        path(
+          'orders',
+          concat(
+            get(okHandler('list')),
+            post(() => complete(Status.Created, 'created')),
+          ),
+        ),
         path('users', get(okHandler('users'))),
       );
       const binding = await bindTo(system, backend, routes);
-      expect(backend.httpRoutes.map((route) => `${route.method} ${route.pattern}`))
-        .toEqual(['GET /orders', 'POST /orders', 'GET /users']);
+      expect(backend.httpRoutes.map((route) => `${route.method} ${route.pattern}`)).toEqual([
+        'GET /orders',
+        'POST /orders',
+        'GET /users',
+      ]);
       await binding.unbind();
     });
   });
@@ -140,8 +140,9 @@ describe('HttpExtension.bind — websocket conflicts (#759 mirrors these)', () =
     await withSystem('route-conflicts-duplicate-websocket', async (system) => {
       const server = system.spawn(SilentServer, 'silent') as unknown as WebsocketServerRef<never, never, never>;
       const routes = concat(websocket('ws', server), websocket('ws', server));
-      await expect(bindTo(system, new RecordingBackend(), routes))
-        .rejects.toThrow('Duplicate websocket() route for pattern "/ws"');
+      await expect(bindTo(system, new RecordingBackend(), routes)).rejects.toThrow(
+        'Duplicate websocket() route for pattern "/ws"',
+      );
     });
   });
 
@@ -149,8 +150,9 @@ describe('HttpExtension.bind — websocket conflicts (#759 mirrors these)', () =
     await withSystem('route-conflicts-get-versus-websocket', async (system) => {
       const server = system.spawn(SilentServer, 'silent') as unknown as WebsocketServerRef<never, never, never>;
       const routes = concat(websocket('ws', server), path('ws', get(okHandler('plain'))));
-      await expect(bindTo(system, new RecordingBackend(), routes))
-        .rejects.toThrow('Route conflict: GET /ws collides with a websocket() route on the same path');
+      await expect(bindTo(system, new RecordingBackend(), routes)).rejects.toThrow(
+        'Route conflict: GET /ws collides with a websocket() route on the same path',
+      );
     });
   });
 });

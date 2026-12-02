@@ -32,8 +32,8 @@ describe('the property seed policy is wired, not just written', () => {
     expect(
       bunfig,
       `bunfig.toml no longer preloads ${PRELOAD_PATH}, so every property test is `
-      + 'back on a random seed and a failing case cannot be reproduced once the '
-      + 'run log ages out (#1372).',
+        + 'back on a random seed and a failing case cannot be reproduced once the '
+        + 'run log ages out (#1372).',
     ).toContain(`./${PRELOAD_PATH}`);
   });
 
@@ -46,15 +46,15 @@ describe('the property seed policy is wired, not just written', () => {
     expect(
       configured.seed,
       'fast-check is not running with the pinned seed, so the preload in '
-      + 'bunfig.toml is registered but not taking effect. Every property test is '
-      + 'on a random seed right now.',
+        + 'bunfig.toml is registered but not taking effect. Every property test is '
+        + 'on a random seed right now.',
     ).toBe(PROPERTY_SEED);
     expect(configured.numRuns).toBe(PROPERTY_RUNS);
     expect(
       configured.endOnFailure,
       'endOnFailure is off, so a failing property buries its first '
-      + 'counterexample — the one being copied into an example test — under the '
-      + 'rest of the run.',
+        + 'counterexample — the one being copied into an example test — under the '
+        + 'rest of the run.',
     ).toBe(true);
   });
 
@@ -68,8 +68,8 @@ describe('the property seed policy is wired, not just written', () => {
       expect(
         preloadSource.includes(derived),
         `${PRELOAD_PATH} derives its seed from ${derived}, which reproduces nothing. `
-        + 'The point of the pin is that the same arbitrary value is used on every '
-        + 'machine and every run.',
+          + 'The point of the pin is that the same arbitrary value is used on every '
+          + 'machine and every run.',
       ).toBe(false);
     }
   });
@@ -83,7 +83,7 @@ describe('the property seed policy is wired, not just written', () => {
     expect(
       fc.readConfigureGlobal().defaultSizeToMaxWhenMaxSpecified,
       'defaultSizeToMaxWhenMaxSpecified is off, so every `maxLength` above ten '
-      + 'without an explicit `size` is silently capped at ten elements (#1774).',
+        + 'without an explicit `size` is silently capped at ten elements (#1774).',
     ).toBe(true);
     const longest = Math.max(
       ...fc.sample(fc.array(fc.integer(), { maxLength: 250 }), PROPERTY_RUNS).map((value) => value.length),
@@ -91,13 +91,11 @@ describe('the property seed policy is wired, not just written', () => {
     expect(
       longest,
       'fc.array({ maxLength: 250 }) never generated more than ten elements under '
-      + 'the preload, so properties test far shorter inputs than they claim (#1774).',
+        + 'the preload, so properties test far shorter inputs than they claim (#1774).',
     ).toBeGreaterThan(100);
     // Unbounded arbitraries keep the default size: the option is about honouring
     // a bound a call site states, not about growing every input.
-    const unbounded = Math.max(
-      ...fc.sample(fc.array(fc.integer()), PROPERTY_RUNS).map((value) => value.length),
-    );
+    const unbounded = Math.max(...fc.sample(fc.array(fc.integer()), PROPERTY_RUNS).map((value) => value.length));
     expect(unbounded).toBeLessThanOrEqual(10);
   });
 

@@ -52,7 +52,9 @@ type Command = PingCommand | FailCommand;
 let started: string[] = [];
 
 class Entity extends Actor<Command> {
-  override preStart(): void { started.push(this.entityId); }
+  override preStart(): void {
+    started.push(this.entityId);
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -63,7 +65,9 @@ class Entity extends Actor<Command> {
 
   private onPing(): void {}
 
-  private onFail(): void { throw new Error(`entity ${this.entityId} failed on purpose`); }
+  private onFail(): void {
+    throw new Error(`entity ${this.entityId} failed on purpose`);
+  }
 }
 
 /** One restart a minute: the second failure exhausts the budget. */
@@ -75,8 +79,12 @@ let nodes: Node[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    await node.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await node.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await node.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await node.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
   }
   nodes = [];
   started = [];
@@ -112,8 +120,7 @@ async function startNode(name: string, port: number, journal: InMemoryJournal, b
 }
 
 function entityIsUp(node: Node, entityId: string): boolean {
-  return node.system._resolvePath([...regionSegments(node.system.name, TYPE_NAME), 'shard-0', `entity-${entityId}`])
-    .isSome();
+  return node.system._resolvePath([...regionSegments(node.system.name, TYPE_NAME), 'shard-0', `entity-${entityId}`]).isSome();
 }
 
 /** The registry the journal holds, folded — what a coordinator would load. */

@@ -101,10 +101,9 @@ describe('readAutoDiscoveryOptionsFromConfig', () => {
     // not assumed — the over-broad version was applied and this file stayed
     // green until the assertion compared own keys too.
     expectExactOptions(readAutoDiscoveryOptionsFromConfig(Config.parseString('actor-ts.discovery {}')), {});
-    expectExactOptions(
-      readAutoDiscoveryOptionsFromConfig(Config.parseString('actor-ts.discovery.dns.use-srv = false')),
-      { dnsUseSrv: false },
-    );
+    expectExactOptions(readAutoDiscoveryOptionsFromConfig(Config.parseString('actor-ts.discovery.dns.use-srv = false')), {
+      dnsUseSrv: false,
+    });
   });
 
   test('the shipped reference values are what an unconfigured node reads', () => {
@@ -128,14 +127,14 @@ describe('readAutoDiscoveryOptionsFromConfig', () => {
     // Asserted separately from the test above and with `Object.keys`, because
     // `toEqual` reads a present-but-undefined property as absent — the exact
     // hole the reader is written to avoid.
-    expect(Object.keys(readAutoDiscoveryOptionsFromConfig(Config.loadReference())))
-      .not.toContain('kubernetesNamespace');
+    expect(Object.keys(readAutoDiscoveryOptionsFromConfig(Config.loadReference()))).not.toContain('kubernetesNamespace');
 
     // And it is still a live key, not a deleted one: a node that names a
     // namespace is read as before.
-    expectExactOptions(readAutoDiscoveryOptionsFromConfig(
-      Config.parseString('actor-ts.discovery.kubernetes.namespace = "actors"'),
-    ), { kubernetesNamespace: 'actors' });
+    expectExactOptions(
+      readAutoDiscoveryOptionsFromConfig(Config.parseString('actor-ts.discovery.kubernetes.namespace = "actors"')),
+      { kubernetesNamespace: 'actors' },
+    );
   });
 });
 
@@ -170,14 +169,11 @@ describe('readClusterBootstrapDiscoveryFromConfig', () => {
     // defect the block was added to fix.  The formation switch is published
     // `on` and so always lands (#860), as does the formation override,
     // published `off` (#1549).
-    expectExactOptions(
-      readClusterBootstrapDiscoveryFromConfig(Config.loadReference()),
-      {
-        method: DEFAULT_DISCOVERY_METHOD,
-        newClusterEnabled: DEFAULT_NEW_CLUSTER_ENABLED,
-        allowNewCluster: DEFAULT_ALLOW_NEW_CLUSTER,
-      },
-    );
+    expectExactOptions(readClusterBootstrapDiscoveryFromConfig(Config.loadReference()), {
+      method: DEFAULT_DISCOVERY_METHOD,
+      newClusterEnabled: DEFAULT_NEW_CLUSTER_ENABLED,
+      allowNewCluster: DEFAULT_ALLOW_NEW_CLUSTER,
+    });
   });
 
   test('a new-cluster-enabled that is no boolean is refused, not guessed (#860)', () => {
@@ -186,8 +182,7 @@ describe('readClusterBootstrapDiscoveryFromConfig', () => {
     // first start never forms one.
     const config = Config.parseString('actor-ts.cluster.bootstrap.new-cluster-enabled = maybe');
     expect(() => readClusterBootstrapDiscoveryFromConfig(config)).toThrow(ConfigError);
-    expect(() => readClusterBootstrapDiscoveryFromConfig(config))
-      .toThrow(/actor-ts\.cluster\.bootstrap\.new-cluster-enabled/);
+    expect(() => readClusterBootstrapDiscoveryFromConfig(config)).toThrow(/actor-ts\.cluster\.bootstrap\.new-cluster-enabled/);
   });
 
   test('a method outside the published enum is refused, not ignored', () => {
@@ -195,10 +190,8 @@ describe('readClusterBootstrapDiscoveryFromConfig', () => {
     // discovering differently from its peers, which is the cold-start split
     // brain the bootstrap exists to close.
     const config = Config.parseString('actor-ts.cluster.bootstrap.discovery.method = "kubernetes-api"');
-    expect(() => readClusterBootstrapDiscoveryFromConfig(config))
-      .toThrow(ConfigError);
-    expect(() => readClusterBootstrapDiscoveryFromConfig(config))
-      .toThrow(/actor-ts\.cluster\.bootstrap\.discovery\.method/);
+    expect(() => readClusterBootstrapDiscoveryFromConfig(config)).toThrow(ConfigError);
+    expect(() => readClusterBootstrapDiscoveryFromConfig(config)).toThrow(/actor-ts\.cluster\.bootstrap\.discovery\.method/);
   });
 
   test('"auto" is expressible — the shipped default is nameable in config', () => {
@@ -228,10 +221,10 @@ describe('the config block reaches the providers', () => {
     const provider = singleProviderDiscovery('dns', discoveryOptionsFrom(aRecordMode, { serviceName: 'my-svc' }));
     expect(provider).toBeInstanceOf(DnsSeedProvider);
 
-    expect(() => singleProviderDiscovery('dns', discoveryOptionsFrom(srvMode, { serviceName: 'my-svc' })))
-      .toThrow(OptionsError);
-    expect(() => singleProviderDiscovery('dns', discoveryOptionsFrom(srvMode, { serviceName: 'my-svc' })))
-      .toThrow(/pinnedAddresses/);
+    expect(() => singleProviderDiscovery('dns', discoveryOptionsFrom(srvMode, { serviceName: 'my-svc' }))).toThrow(OptionsError);
+    expect(() => singleProviderDiscovery('dns', discoveryOptionsFrom(srvMode, { serviceName: 'my-svc' }))).toThrow(
+      /pinnedAddresses/,
+    );
   });
 
   test('a Kubernetes pin list from config is applied — suffixes are refused there', () => {
@@ -241,10 +234,12 @@ describe('the config block reaches the providers', () => {
     const suffixPin = Config.parseString('actor-ts.discovery.kubernetes.pinned-addresses = ["svc.cluster.local"]');
     const cidrPin = Config.parseString('actor-ts.discovery.kubernetes.pinned-addresses = ["10.0.0.0/8"]');
 
-    expect(() => singleProviderDiscovery('kubernetes', discoveryOptionsFrom(suffixPin, { serviceName: 'my-svc' })))
-      .toThrow(/CIDRs only/);
-    expect(singleProviderDiscovery('kubernetes', discoveryOptionsFrom(cidrPin, { serviceName: 'my-svc' })))
-      .toBeInstanceOf(KubernetesApiSeedProvider);
+    expect(() => singleProviderDiscovery('kubernetes', discoveryOptionsFrom(suffixPin, { serviceName: 'my-svc' }))).toThrow(
+      /CIDRs only/,
+    );
+    expect(singleProviderDiscovery('kubernetes', discoveryOptionsFrom(cidrPin, { serviceName: 'my-svc' }))).toBeInstanceOf(
+      KubernetesApiSeedProvider,
+    );
   });
 
   test('a Kubernetes request timeout from config reaches the provider — a non-positive one is refused there', () => {
@@ -254,18 +249,19 @@ describe('the config block reaches the providers', () => {
     const zero = Config.parseString('actor-ts.discovery.kubernetes.request-timeout = 0s');
     const positive = Config.parseString('actor-ts.discovery.kubernetes.request-timeout = 3s');
 
-    expect(() => singleProviderDiscovery('kubernetes', discoveryOptionsFrom(zero, { serviceName: 'my-svc' })))
-      .toThrow(/requestTimeoutMs/);
-    expect(singleProviderDiscovery('kubernetes', discoveryOptionsFrom(positive, { serviceName: 'my-svc' })))
-      .toBeInstanceOf(KubernetesApiSeedProvider);
+    expect(() => singleProviderDiscovery('kubernetes', discoveryOptionsFrom(zero, { serviceName: 'my-svc' }))).toThrow(
+      /requestTimeoutMs/,
+    );
+    expect(singleProviderDiscovery('kubernetes', discoveryOptionsFrom(positive, { serviceName: 'my-svc' }))).toBeInstanceOf(
+      KubernetesApiSeedProvider,
+    );
   });
 
   test('config.seeds feeds the config provider', async () => {
     const config = Config.parseString('actor-ts.discovery.config.seeds = ["10.0.0.1:2552"]');
     const provider = singleProviderDiscovery('config', discoveryOptionsFrom(config));
 
-    expect((await provider.lookup()).map((address) => address.toString()))
-      .toEqual(['app@10.0.0.1:2552']);
+    expect((await provider.lookup()).map((address) => address.toString())).toEqual(['app@10.0.0.1:2552']);
   });
 });
 
@@ -293,10 +289,7 @@ describe('where the environment sits (#860)', () => {
   });
 
   test('a config namespace outranks CLUSTER_NAMESPACE, which outranks the built-in default', () => {
-    const base = AutoDiscoveryOptions.create()
-      .withSystemName('app')
-      .withPort(2552)
-      .withServiceName('my-svc');
+    const base = AutoDiscoveryOptions.create().withSystemName('app').withPort(2552).withServiceName('my-svc');
 
     // Config wins: the bad environment value never reaches the validator.
     const configWins = AutoDiscoveryOptions.create()
@@ -335,9 +328,7 @@ describe('where the environment sits (#860)', () => {
   });
 
   test('unset, as the reference ships it, CLUSTER_SEEDS still answers (#1499)', async () => {
-    const provider = autoDiscovery(
-      discoveryOptionsFrom(Config.loadReference(), {}, { CLUSTER_SEEDS: '10.0.0.9:2552' }),
-    );
+    const provider = autoDiscovery(discoveryOptionsFrom(Config.loadReference(), {}, { CLUSTER_SEEDS: '10.0.0.9:2552' }));
 
     expect((await provider.lookup()).map((address) => address.toString())).toEqual(['app@10.0.0.9:2552']);
   });
@@ -351,13 +342,18 @@ describe('where the environment sits (#860)', () => {
 
     // Only the static rung goes: in a pod with a service name, the Kubernetes
     // and DNS rungs are built exactly as they would be without the key.
-    const inAPod = autoDiscovery(discoveryOptionsFrom(empty, {}, {
-      CLUSTER_SEEDS: '10.0.0.9:2552',
-      CLUSTER_SERVICE_NAME: 'actor-ts',
-      KUBERNETES_SERVICE_HOST: '10.0.0.1',
-    }));
-    expect(ladderOf(inAPod).map((rung) => rung.constructor.name))
-      .toEqual(['KubernetesApiSeedProvider', 'DnsSeedProvider']);
+    const inAPod = autoDiscovery(
+      discoveryOptionsFrom(
+        empty,
+        {},
+        {
+          CLUSTER_SEEDS: '10.0.0.9:2552',
+          CLUSTER_SERVICE_NAME: 'actor-ts',
+          KUBERNETES_SERVICE_HOST: '10.0.0.1',
+        },
+      ),
+    );
+    expect(ladderOf(inAPod).map((rung) => rung.constructor.name)).toEqual(['KubernetesApiSeedProvider', 'DnsSeedProvider']);
   });
 
   test('under method = "config" an empty list is refused rather than read as anything (#1499)', () => {
@@ -391,9 +387,16 @@ describe('bootstrapCluster reads the block', () => {
     // `method` bound: under the shipped `auto` this returns an empty aggregate
     // and the bootstrap succeeds, so a reader that ignored the key could not
     // produce this rejection at all.
-    await expect(Cluster.bootstrap(bootstrapOptions(50871, `
+    await expect(
+      Cluster.bootstrap(
+        bootstrapOptions(
+          50871,
+          `
       actor-ts.cluster.bootstrap.discovery.method = "kubernetes"
-    `))).rejects.toThrow(/service name must be set/);
+    `,
+        ),
+      ),
+    ).rejects.toThrow(/service name must be set/);
 
     // `service-name` bound: the same config plus a name gets past that refusal
     // and fails on the Kubernetes API instead, which is unreachable here.
@@ -401,12 +404,17 @@ describe('bootstrapCluster reads the block', () => {
     // which passes for a promise that never rejects at all.
     let caught: unknown;
     try {
-      await Cluster.bootstrap(bootstrapOptions(50872, `
+      await Cluster.bootstrap(
+        bootstrapOptions(
+          50872,
+          `
         actor-ts.cluster.bootstrap.discovery {
           method       = "kubernetes"
           service-name = "my-svc"
         }
-      `));
+      `,
+        ),
+      );
     } catch (error) {
       caught = error;
     }
@@ -493,12 +501,15 @@ describe('the discovery block reaches the providers through Cluster.bootstrap', 
     // test, so the refusal names which of the two arrived.
     process.env.CLUSTER_NAMESPACE = 'Not_A_Label';
 
-    const error = await bootstrapFailure(50873, `
+    const error = await bootstrapFailure(
+      50873,
+      `
       actor-ts.cluster.bootstrap.discovery {
         method       = "kubernetes"
         service-name = "my-svc"
       }
-    `);
+    `,
+    );
 
     expect(error.message).toMatch(NAMESPACE_REFUSAL);
     expect(error.message).toMatch(/Not_A_Label/);
@@ -510,13 +521,16 @@ describe('the discovery block reaches the providers through Cluster.bootstrap', 
     // wrote has to keep winning, `"default"` included.
     process.env.CLUSTER_NAMESPACE = 'actors';
 
-    const error = await bootstrapFailure(50874, `
+    const error = await bootstrapFailure(
+      50874,
+      `
       actor-ts.cluster.bootstrap.discovery {
         method       = "kubernetes"
         service-name = "my-svc"
       }
       actor-ts.discovery.kubernetes.namespace = "Not_A_Label"
-    `);
+    `,
+    );
 
     expect(error.message).toMatch(NAMESPACE_REFUSAL);
     expect(error.message).toMatch(/Not_A_Label/);
@@ -525,13 +539,16 @@ describe('the discovery block reaches the providers through Cluster.bootstrap', 
   test('the Kubernetes pin list reaches the provider', async () => {
     // A host suffix is refused there because Endpoints resolve to IPs, so the
     // rejection is proof the list travelled rather than proof of its contents.
-    const error = await bootstrapFailure(50875, `
+    const error = await bootstrapFailure(
+      50875,
+      `
       actor-ts.cluster.bootstrap.discovery {
         method       = "kubernetes"
         service-name = "my-svc"
       }
       actor-ts.discovery.kubernetes.pinned-addresses = ["svc.cluster.local"]
-    `);
+    `,
+    );
 
     expect(error.message).toMatch(/CIDRs only/);
   });
@@ -540,7 +557,9 @@ describe('the discovery block reaches the providers through Cluster.bootstrap', 
     // Two keys proved by one construction, as above: a CIDR-only list is legal
     // in A-record mode and illegal in SRV mode, so a bootstrap that dropped
     // either key would build this provider without complaint.
-    const error = await bootstrapFailure(50876, `
+    const error = await bootstrapFailure(
+      50876,
+      `
       actor-ts.cluster.bootstrap.discovery {
         method       = "dns"
         service-name = "my-svc"
@@ -549,7 +568,8 @@ describe('the discovery block reaches the providers through Cluster.bootstrap', 
         use-srv          = true
         pinned-addresses = ["10.0.0.0/8"]
       }
-    `);
+    `,
+    );
 
     expect(error.message).toMatch(/pinnedAddresses/);
     expect(error.message).toMatch(/SRV mode/);

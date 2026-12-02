@@ -66,9 +66,7 @@ export function acknowledgeDelivery(delivery: BrokerReplyableDelivery): void {
  * carries no `replyTo`.
  */
 export function negativelyAcknowledgeDelivery(delivery: BrokerReplyableDelivery, reason?: string): void {
-  delivery.replyTo?.tell(reason === undefined
-    ? { kind: 'negativeAcknowledgment' }
-    : { kind: 'negativeAcknowledgment', reason });
+  delivery.replyTo?.tell(reason === undefined ? { kind: 'negativeAcknowledgment' } : { kind: 'negativeAcknowledgment', reason });
 }
 
 /**
@@ -136,9 +134,9 @@ export class BrokerSilentTargetWatch {
     this.warned.add(path);
     this.warn(
       `${this.actorName}: target ${path} has not acknowledged a single delivery under acknowledgment `
-      + `'on-reply' (no reply within ${timeoutMs} ms) — every delivery to it is redelivered.  A target must `
-      + 'reply acknowledgeDelivery(delivery) once it has processed it; set acknowledgment = "on-delivery" '
-      + 'to keep the old behaviour',
+        + `'on-reply' (no reply within ${timeoutMs} ms) — every delivery to it is redelivered.  A target must `
+        + 'reply acknowledgeDelivery(delivery) once it has processed it; set acknowledgment = "on-delivery" '
+        + 'to keep the old behaviour',
     );
   }
 
@@ -173,10 +171,14 @@ export class BrokerAcknowledgmentTracker {
   ) {}
 
   /** Replies still outstanding — exposed for tests. */
-  get outstandingCount(): number { return this.outstanding.size; }
+  get outstandingCount(): number {
+    return this.outstanding.size;
+  }
 
   /** Whether deliveries wait for a reply — `'on-reply'` mode. */
-  get awaitsReply(): boolean { return this.mode === 'on-reply'; }
+  get awaitsReply(): boolean {
+    return this.mode === 'on-reply';
+  }
 
   /**
    * Hand `delivery` to `target`.  Resolves once the delivery may be
@@ -202,7 +204,10 @@ export class BrokerAcknowledgmentTracker {
         (reply) => {
           if (settled) return;
           const refusal = refusalOf(reply);
-          if (refusal !== null) { fail(refusal); return; }
+          if (refusal !== null) {
+            fail(refusal);
+            return;
+          }
           settled = true;
           this.outstanding.delete(fail);
           this.silentTargets?.recordAcknowledged(target);
@@ -213,10 +218,12 @@ export class BrokerAcknowledgmentTracker {
           // Only a delivery still waiting: one `cancelAll` already gave up on
           // was not left unanswered by the target.
           if (timedOut && !settled) this.silentTargets?.recordTimeout(target, this.timeoutMs);
-          fail(new BrokerDeliveryNotAcknowledgedError(
-            `no reply from ${target.path.toString()} within ${this.timeoutMs} ms`
-            + (error instanceof Error && !timedOut ? ` (${error.message})` : ''),
-          ));
+          fail(
+            new BrokerDeliveryNotAcknowledgedError(
+              `no reply from ${target.path.toString()} within ${this.timeoutMs} ms`
+                + (error instanceof Error && !timedOut ? ` (${error.message})` : ''),
+            ),
+          );
         },
       );
     });

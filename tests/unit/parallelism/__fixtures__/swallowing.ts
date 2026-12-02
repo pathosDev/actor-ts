@@ -9,5 +9,7 @@ export { Where } from './actors.js';
  * without a worker that is genuinely hung.
  */
 export function setup(context: WorkerMeshSetupContext): void {
-  context.cluster._onWire('parallelism-spawn', () => { /* swallowed */ });
+  context.cluster._onWire('parallelism-spawn', () => {
+    /* swallowed */
+  });
 }

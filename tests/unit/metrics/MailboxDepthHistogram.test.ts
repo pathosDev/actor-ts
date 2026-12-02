@@ -55,16 +55,16 @@ function bucketBoundaries(registry: MetricsRegistry): ReadonlyArray<number> {
 }
 
 function newSystem(name: string): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, options);
 }
 
 /** Handles everything instantly, so a queue only builds while it is starting. */
 class Counting extends Actor<number> {
   handled = 0;
-  override onReceive(_message: number): void { this.handled++; }
+  override onReceive(_message: number): void {
+    this.handled++;
+  }
 }
 
 /**
@@ -77,10 +77,16 @@ class Counting extends Actor<number> {
  */
 class Gated extends Actor<string> {
   private static release: (() => void) | null = null;
-  static gate: Promise<void> = new Promise<void>((resolve) => { Gated.release = resolve; });
-  static open(): void { Gated.release?.(); }
+  static gate: Promise<void> = new Promise<void>((resolve) => {
+    Gated.release = resolve;
+  });
+  static open(): void {
+    Gated.release?.();
+  }
   static reset(): void {
-    Gated.gate = new Promise<void>((resolve) => { Gated.release = resolve; });
+    Gated.gate = new Promise<void>((resolve) => {
+      Gated.release = resolve;
+    });
   }
   override async onReceive(message: string): Promise<void> {
     if (message === 'hold') await Gated.gate;
@@ -88,7 +94,7 @@ class Gated extends Actor<string> {
 }
 
 describe('actor_mailbox_depth', () => {
-  test('has its own ladder, topped at the gauge\'s reporting floor', async () => {
+  test("has its own ladder, topped at the gauge's reporting floor", async () => {
     const system = newSystem('depth-buckets');
     const registry = system.extension(MetricsExtensionId).enable();
     try {

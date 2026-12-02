@@ -41,31 +41,47 @@ class LineRecordingLogger implements Logger {
 
   constructor(readonly lines: LoggedLine[] = []) {}
 
-  debug(message: string, ...args: unknown[]): void { this.lines.push({ level: 'debug', message, args }); }
-  info(message: string, ...args: unknown[]): void { this.lines.push({ level: 'info', message, args }); }
-  warn(message: string, ...args: unknown[]): void { this.lines.push({ level: 'warn', message, args }); }
-  error(message: string, ...args: unknown[]): void { this.lines.push({ level: 'error', message, args }); }
-  withSource(_source: string): Logger { return new LineRecordingLogger(this.lines); }
-  withFields(_fields: LogContextData): Logger { return new LineRecordingLogger(this.lines); }
+  debug(message: string, ...args: unknown[]): void {
+    this.lines.push({ level: 'debug', message, args });
+  }
+  info(message: string, ...args: unknown[]): void {
+    this.lines.push({ level: 'info', message, args });
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.lines.push({ level: 'warn', message, args });
+  }
+  error(message: string, ...args: unknown[]): void {
+    this.lines.push({ level: 'error', message, args });
+  }
+  withSource(_source: string): Logger {
+    return new LineRecordingLogger(this.lines);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new LineRecordingLogger(this.lines);
+  }
 }
 
 /** One send's settlement: its body, and the error message it was told or `null` for delivered. */
 type Settlement = readonly [string, string | null];
 
 /** The error lines the producer wrote about a confirm callback, in the order it wrote them. */
-const confirmFailures = (logger: LineRecordingLogger): LoggedLine[] => logger.lines
-  .filter((line) => line.level === 'error' && line.message.includes('confirm callback'));
+const confirmFailures = (logger: LineRecordingLogger): LoggedLine[] =>
+  logger.lines.filter((line) => line.level === 'error' && line.message.includes('confirm callback'));
 
 /** A callback that records its settlement and returns. */
-const recording = (settled: Settlement[], body: string): ConfirmationCallback => (err) => {
-  settled.push([body, err === null ? null : err.message]);
-};
+const recording =
+  (settled: Settlement[], body: string): ConfirmationCallback =>
+  (err) => {
+    settled.push([body, err === null ? null : err.message]);
+  };
 
 /** A callback that records its settlement and then throws `thrown`, as a buggy caller's would. */
-const throwing = (settled: Settlement[], body: string, thrown: unknown): ConfirmationCallback => (err) => {
-  settled.push([body, err === null ? null : err.message]);
-  throw thrown;
-};
+const throwing =
+  (settled: Settlement[], body: string, thrown: unknown): ConfirmationCallback =>
+  (err) => {
+    settled.push([body, err === null ? null : err.message]);
+    throw thrown;
+  };
 
 /** Acknowledge a delivery the way a consumer does, echoing the incarnation it was sent under. */
 const acknowledge = (delivery: Delivery<string>): void => {
@@ -101,8 +117,8 @@ describe('ProducerController — a confirm callback that throws (#1230)', () => 
     producer.tell('b', recording(settled, 'b'));
     producer.tell('c', throwing(settled, 'c', thrownByC));
     producer.tell('d', recording(settled, 'd'));
-    const first = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
-    const second = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
+    const first = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
+    const second = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
     expect([first.body, second.body]).toEqual(['a', 'b']);
 
     producer.stop();
@@ -156,15 +172,15 @@ describe('ProducerController — a confirm callback that throws (#1230)', () => 
     producer.tell('a', throwing(settled, 'a', thrownByA));
     producer.tell('b', recording(settled, 'b'));
     producer.tell('c', recording(settled, 'c'));
-    const first = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
-    const second = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
+    const first = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
+    const second = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
     expect([first.body, second.body]).toEqual(['a', 'b']);
 
     acknowledge(first);
     // The slot `a` freed is filled from the queue, numbered on from the same
     // counter under the same incarnation.  A restart would have settled `b`
     // and `c` with `producer stopped` and dispatched nothing at all.
-    const third = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
+    const third = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
     expect(third.body).toBe('c');
     expect(third.seq).toBe(3);
     expect(third.incarnation).toBe(first.incarnation);
@@ -178,11 +194,14 @@ describe('ProducerController — a confirm callback that throws (#1230)', () => 
       timeoutMs: 4_000,
       label: 'the acknowledgment of b, under the first incarnation, settled it',
     });
-    expect(settled).toEqual([['a', null], ['b', null]]);
+    expect(settled).toEqual([
+      ['a', null],
+      ['b', null],
+    ]);
 
     // Later sends keep numbering on, and are delivered and confirmed.
     producer.tell('d', recording(settled, 'd'));
-    const fourth = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
+    const fourth = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
     expect(fourth.body).toBe('d');
     expect(fourth.seq).toBe(4);
     expect(fourth.incarnation).toBe(first.incarnation);
@@ -192,7 +211,12 @@ describe('ProducerController — a confirm callback that throws (#1230)', () => 
       timeoutMs: 4_000,
       label: 'c and d were confirmed as delivered',
     });
-    expect(settled).toEqual([['a', null], ['b', null], ['c', null], ['d', null]]);
+    expect(settled).toEqual([
+      ['a', null],
+      ['b', null],
+      ['c', null],
+      ['d', null],
+    ]);
 
     // No restart was published, and the throw is in the log with its seq and
     // with the error itself.
@@ -239,7 +263,7 @@ describe('ProducerController — a confirm callback that throws (#1230)', () => 
     producer.tell('c', async (err) => {
       settled.push(['c', err === null ? null : err.message]);
     });
-    const first = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
+    const first = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
     await neverAcknowledges.receiveOne(4_000);
 
     // On the acknowledgment path: `a` is told it was delivered, then rejects.
@@ -258,7 +282,11 @@ describe('ProducerController — a confirm callback that throws (#1230)', () => 
       timeoutMs: 4_000,
       label: 'the rejection of the confirm for seq 2 was logged',
     });
-    expect(settled).toEqual([['a', null], ['b', 'producer stopped'], ['c', 'producer stopped']]);
+    expect(settled).toEqual([
+      ['a', null],
+      ['b', 'producer stopped'],
+      ['c', 'producer stopped'],
+    ]);
 
     const failures = confirmFailures(logger);
     expect(failures).toHaveLength(2);
@@ -293,7 +321,9 @@ describe('ProducerController — a confirm callback that throws (#1230)', () => 
 describe('ProducerController — a confirm failure the logger cannot render (#1230)', () => {
   /** An error whose `message` cannot be read — so its `toString` throws, and so does a fragile logger. */
   class UnrenderableError extends Error {
-    override get message(): string { throw new Error('the message of this error cannot be read'); }
+    override get message(): string {
+      throw new Error('the message of this error cannot be read');
+    }
   }
 
   /** A revoked proxy: every operation on it throws, `toString` and `instanceof` included. */
@@ -319,68 +349,86 @@ describe('ProducerController — a confirm failure the logger cannot render (#12
       for (const arg of args) String(arg);
       super.error(message, ...args);
     }
-    override withSource(_source: string): Logger { return this; }
-    override withFields(_fields: LogContextData): Logger { return this; }
+    override withSource(_source: string): Logger {
+      return this;
+    }
+    override withFields(_fields: LogContextData): Logger {
+      return this;
+    }
   }
 
   /** A fragile JSON logger, writing into memory instead of stdout. */
   const jsonLogger = (): { readonly logger: JsonLogger; readonly records: () => Array<{ level: string; msg: string }> } => {
     const lines: string[] = [];
-    const logger = new FragileJsonLogger(LogLevel.Error, '', {}, { write: (line) => { lines.push(line); } });
+    const logger = new FragileJsonLogger(
+      LogLevel.Error,
+      '',
+      {},
+      {
+        write: (line) => {
+          lines.push(line);
+        },
+      },
+    );
     return { logger, records: () => lines.map((line) => JSON.parse(line) as { level: string; msg: string }) };
   };
 
   /** The error lines about a confirm callback, in the order they were written. */
-  const confirmFailureMessages = (records: Array<{ level: string; msg: string }>): string[] => records
-    .filter((record) => record.msg.includes('confirm callback'))
-    .map((record) => record.msg);
+  const confirmFailureMessages = (records: Array<{ level: string; msg: string }>): string[] =>
+    records.filter((record) => record.msg.includes('confirm callback')).map((record) => record.msg);
 
   test('the fixture values cannot be rendered — `String()` itself throws on them', () => {
     for (const [, value] of unrenderableValues) expect(() => String(value())).toThrow();
   });
 
-  test.each(unrenderableValues)('a confirm that throws %s on its acknowledgment leaves the producer running', async (_label, value) => {
-    const { logger, records } = jsonLogger();
-    const kit = TestKit.create('confirm-unrenderable-ack', TestKitOptions.create().withLogger(logger));
-    const restarts = kit.createTestProbe();
-    kit.system.eventStream.subscribe(restarts, ActorRestarted);
-    const settled: Settlement[] = [];
+  test.each(unrenderableValues)(
+    'a confirm that throws %s on its acknowledgment leaves the producer running',
+    async (_label, value) => {
+      const { logger, records } = jsonLogger();
+      const kit = TestKit.create('confirm-unrenderable-ack', TestKitOptions.create().withLogger(logger));
+      const restarts = kit.createTestProbe();
+      kit.system.eventStream.subscribe(restarts, ActorRestarted);
+      const settled: Settlement[] = [];
 
-    const neverAcknowledges = kit.createTestProbe();
-    const producerOptions = ProducerControllerOptions.create<string>()
-      .withConsumer(neverAcknowledges as never)
-      .withProducerId('unrenderable-ack')
-      .withResendTimeout(10_000)
-      .withWindowSize(2);
-    const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
-    producer.tell('a', throwing(settled, 'a', value()));
-    producer.tell('b', recording(settled, 'b'));
-    producer.tell('c', recording(settled, 'c'));
-    const first = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
-    const second = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
+      const neverAcknowledges = kit.createTestProbe();
+      const producerOptions = ProducerControllerOptions.create<string>()
+        .withConsumer(neverAcknowledges as never)
+        .withProducerId('unrenderable-ack')
+        .withResendTimeout(10_000)
+        .withWindowSize(2);
+      const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
+      producer.tell('a', throwing(settled, 'a', value()));
+      producer.tell('b', recording(settled, 'b'));
+      producer.tell('c', recording(settled, 'c'));
+      const first = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
+      const second = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
 
-    acknowledge(first);
-    // Still the producer that sent `a`: the freed slot goes to `c`, numbered on.
-    const third = await neverAcknowledges.receiveOne(2_000) as Delivery<string>;
-    expect([third.body, third.seq, third.incarnation]).toEqual(['c', 3, first.incarnation]);
-    acknowledge(second);
-    await awaitCondition(() => settled.length === 2, {
-      timeoutMs: 2_000,
-      label: 'b was confirmed by the producer that sent it',
-    });
-    expect(settled).toEqual([['a', null], ['b', null]]);
-    expect(restarts.messageCount).toBe(0);
+      acknowledge(first);
+      // Still the producer that sent `a`: the freed slot goes to `c`, numbered on.
+      const third = (await neverAcknowledges.receiveOne(2_000)) as Delivery<string>;
+      expect([third.body, third.seq, third.incarnation]).toEqual(['c', 3, first.incarnation]);
+      acknowledge(second);
+      await awaitCondition(() => settled.length === 2, {
+        timeoutMs: 2_000,
+        label: 'b was confirmed by the producer that sent it',
+      });
+      expect(settled).toEqual([
+        ['a', null],
+        ['b', null],
+      ]);
+      expect(restarts.messageCount).toBe(0);
 
-    // Reported all the same — the line, without the value it could not render.
-    const failures = confirmFailureMessages(records());
-    expect(failures).toHaveLength(1);
-    expect(failures[0]).toContain('producer unrenderable-ack');
-    expect(failures[0]).toContain('seq=1');
-    expect(failures[0]).toContain('could not be rendered');
+      // Reported all the same — the line, without the value it could not render.
+      const failures = confirmFailureMessages(records());
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toContain('producer unrenderable-ack');
+      expect(failures[0]).toContain('seq=1');
+      expect(failures[0]).toContain('could not be rendered');
 
-    producer.stop();
-    await kit.system.terminate();
-  });
+      producer.stop();
+      await kit.system.terminate();
+    },
+  );
 
   test('confirms that throw such values in postStop cost no other send its settlement', async () => {
     const { logger, records } = jsonLogger();
@@ -428,9 +476,15 @@ describe('ProducerController — a confirm failure the logger cannot render (#12
     // logger that throws on every error line there is nothing left to report
     // with, and the containment still holds.
     class UnwritableErrorLogger extends LineRecordingLogger {
-      override error(): void { throw new Error('this logger cannot write an error line'); }
-      override withSource(_source: string): Logger { return new UnwritableErrorLogger(this.lines); }
-      override withFields(_fields: LogContextData): Logger { return new UnwritableErrorLogger(this.lines); }
+      override error(): void {
+        throw new Error('this logger cannot write an error line');
+      }
+      override withSource(_source: string): Logger {
+        return new UnwritableErrorLogger(this.lines);
+      }
+      override withFields(_fields: LogContextData): Logger {
+        return new UnwritableErrorLogger(this.lines);
+      }
     }
     const kit = TestKit.create('confirm-unwritable-log', TestKitOptions.create().withLogger(new UnwritableErrorLogger()));
     const restarts = kit.createTestProbe();
@@ -447,11 +501,11 @@ describe('ProducerController — a confirm failure the logger cannot render (#12
     producer.tell('a', throwing(settled, 'a', new Error('an ordinary failure')));
     producer.tell('b', recording(settled, 'b'));
     producer.tell('c', recording(settled, 'c'));
-    const first = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
+    const first = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
     await neverAcknowledges.receiveOne(4_000);
 
     acknowledge(first);
-    const third = await neverAcknowledges.receiveOne(2_000) as Delivery<string>;
+    const third = (await neverAcknowledges.receiveOne(2_000)) as Delivery<string>;
     expect([third.body, third.seq, third.incarnation]).toEqual(['c', 3, first.incarnation]);
     expect(settled).toEqual([['a', null]]);
     expect(restarts.messageCount).toBe(0);
@@ -460,44 +514,51 @@ describe('ProducerController — a confirm failure the logger cannot render (#12
     await kit.system.terminate();
   });
 
-  test.each(unrenderableValues)('a confirm whose promise rejects with %s is reported, not left unhandled', async (_label, value) => {
-    const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
-    process.on('unhandledRejection', onUnhandled);
-    const { logger, records } = jsonLogger();
-    const kit = TestKit.create('confirm-unrenderable-async', TestKitOptions.create().withLogger(logger));
-    try {
-      const settled: Settlement[] = [];
-      const neverAcknowledges = kit.createTestProbe();
-      const producerOptions = ProducerControllerOptions.create<string>()
-        .withConsumer(neverAcknowledges as never)
-        .withProducerId('unrenderable-async')
-        .withResendTimeout(10_000)
-        .withWindowSize(2);
-      const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
-      const rejected = value();
-      producer.tell('a', async (err) => {
-        settled.push(['a', err === null ? null : err.message]);
-        throw rejected;
-      });
-      acknowledge(await neverAcknowledges.receiveOne(4_000) as Delivery<string>);
-      await awaitCondition(() => confirmFailureMessages(records()).length === 1, {
-        timeoutMs: 2_000,
-        label: 'the rejection was reported',
-      });
-      // One macrotask turn, because the rejection tracker reports once the
-      // microtask queue has drained — not a wait for anything to happen.
-      await new Promise<void>((resolve) => { setImmediate(resolve); });
+  test.each(unrenderableValues)(
+    'a confirm whose promise rejects with %s is reported, not left unhandled',
+    async (_label, value) => {
+      const unhandled: unknown[] = [];
+      const onUnhandled = (reason: unknown): void => {
+        unhandled.push(reason);
+      };
+      process.on('unhandledRejection', onUnhandled);
+      const { logger, records } = jsonLogger();
+      const kit = TestKit.create('confirm-unrenderable-async', TestKitOptions.create().withLogger(logger));
+      try {
+        const settled: Settlement[] = [];
+        const neverAcknowledges = kit.createTestProbe();
+        const producerOptions = ProducerControllerOptions.create<string>()
+          .withConsumer(neverAcknowledges as never)
+          .withProducerId('unrenderable-async')
+          .withResendTimeout(10_000)
+          .withWindowSize(2);
+        const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
+        const rejected = value();
+        producer.tell('a', async (err) => {
+          settled.push(['a', err === null ? null : err.message]);
+          throw rejected;
+        });
+        acknowledge((await neverAcknowledges.receiveOne(4_000)) as Delivery<string>);
+        await awaitCondition(() => confirmFailureMessages(records()).length === 1, {
+          timeoutMs: 2_000,
+          label: 'the rejection was reported',
+        });
+        // One macrotask turn, because the rejection tracker reports once the
+        // microtask queue has drained — not a wait for anything to happen.
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
 
-      expect(settled).toEqual([['a', null]]);
-      const [failure] = confirmFailureMessages(records());
-      expect(failure).toContain('seq=1');
-      expect(failure).toContain('returned a promise that rejected');
-      expect(failure).toContain('could not be rendered');
-    } finally {
-      process.off('unhandledRejection', onUnhandled);
-      await kit.system.terminate();
-    }
-    expect(unhandled).toEqual([]);
-  });
+        expect(settled).toEqual([['a', null]]);
+        const [failure] = confirmFailureMessages(records());
+        expect(failure).toContain('seq=1');
+        expect(failure).toContain('returned a promise that rejected');
+        expect(failure).toContain('could not be rendered');
+      } finally {
+        process.off('unhandledRejection', onUnhandled);
+        await kit.system.terminate();
+      }
+      expect(unhandled).toEqual([]);
+    },
+  );
 });

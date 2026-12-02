@@ -40,9 +40,7 @@ export class HealthCheckRegistryOptionsBuilder extends OptionsBuilder<HealthChec
  * {@link HealthCheckRegistryOptionsBuilder} OR a plain
  * {@link HealthCheckRegistryOptionsType} object.
  */
-export type HealthCheckRegistryOptions =
-  | HealthCheckRegistryOptionsBuilder
-  | Partial<HealthCheckRegistryOptionsType>;
+export type HealthCheckRegistryOptions = HealthCheckRegistryOptionsBuilder | Partial<HealthCheckRegistryOptionsType>;
 /** Value alias so `HealthCheckRegistryOptions.create()` resolves to the builder. */
 export const HealthCheckRegistryOptions = HealthCheckRegistryOptionsBuilder;
 
@@ -75,12 +73,10 @@ export class HealthCheckRegistryOptionsValidator extends OptionsValidator<Health
  * builds a route tree, and the two consumers therefore read at different
  * moments in a system's life.
  */
-export function readHealthCheckRegistryOptionsFromConfig(
-  config: Config,
-): Partial<HealthCheckRegistryOptionsType> {
+export function readHealthCheckRegistryOptionsFromConfig(config: Config): Partial<HealthCheckRegistryOptionsType> {
   const keys = ConfigKeys.management.healthChecks;
   const out: {
-    -readonly [K in keyof HealthCheckRegistryOptionsType]?: HealthCheckRegistryOptionsType[K]
+    -readonly [K in keyof HealthCheckRegistryOptionsType]?: HealthCheckRegistryOptionsType[K];
   } = {};
   if (config.hasPath(keys.checkTimeout)) out.checkTimeoutMs = config.getDuration(keys.checkTimeout);
   return out;

@@ -33,6 +33,5 @@ export function markFrameworkMessage(...classes: ReadonlyArray<Markable>): void 
 }
 
 export function isFrameworkMessage(value: unknown): boolean {
-  return typeof value === 'object' && value !== null
-    && (value as { [FRAMEWORK_MESSAGE]?: unknown })[FRAMEWORK_MESSAGE] === true;
+  return typeof value === 'object' && value !== null && (value as { [FRAMEWORK_MESSAGE]?: unknown })[FRAMEWORK_MESSAGE] === true;
 }

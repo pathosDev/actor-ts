@@ -100,15 +100,19 @@ async function runUnderNode(node: string): Promise<NodeRun> {
     const entry = join(directory, 'entry.ts');
     const materialFile = join(directory, 'material.json');
     writeFileSync(materialFile, JSON.stringify(material), 'utf8');
-    writeFileSync(entry, [
-      `import { readFileSync } from 'node:fs';`,
-      `import { dialIpLiteralPeer } from '${repositoryFixture}';`,
-      `const material = JSON.parse(readFileSync(process.argv[2], 'utf8'));`,
-      `const withIpSan = await dialIpLiteralPeer(material, material.withIpSan, ${DIAL_DEADLINE_MS});`,
-      `const withoutIpSan = await dialIpLiteralPeer(material, material.withoutIpSan, ${DIAL_DEADLINE_MS});`,
-      `console.log('report=' + JSON.stringify({ withIpSan, withoutIpSan }));`,
-      '',
-    ].join('\n'), 'utf8');
+    writeFileSync(
+      entry,
+      [
+        `import { readFileSync } from 'node:fs';`,
+        `import { dialIpLiteralPeer } from '${repositoryFixture}';`,
+        `const material = JSON.parse(readFileSync(process.argv[2], 'utf8'));`,
+        `const withIpSan = await dialIpLiteralPeer(material, material.withIpSan, ${DIAL_DEADLINE_MS});`,
+        `const withoutIpSan = await dialIpLiteralPeer(material, material.withoutIpSan, ${DIAL_DEADLINE_MS});`,
+        `console.log('report=' + JSON.stringify({ withIpSan, withoutIpSan }));`,
+        '',
+      ].join('\n'),
+      'utf8',
+    );
     const built = await Bun.build({ entrypoints: [entry], target: 'node', format: 'esm' });
     if (!built.success) {
       return { status: null, signal: null, stderr: `bundling failed: ${built.logs.map(String).join('\n')}`, report: null };
@@ -123,7 +127,7 @@ async function runUnderNode(node: string): Promise<NodeRun> {
       status: child.status,
       signal: child.signal,
       stderr: child.stderr ?? '',
-      report: line === undefined ? null : JSON.parse(line.slice('report='.length)) as NodeRun['report'],
+      report: line === undefined ? null : (JSON.parse(line.slice('report='.length)) as NodeRun['report']),
     };
   } finally {
     // An empty path here would empty the working directory on Bun 1.4.2.
@@ -141,8 +145,10 @@ describeUnderNode(`TcpTransport dials an IP-literal TLS peer without a serverNam
   });
 
   test('the dial is refused when the certificate does not carry the IP', () => {
-    expect(nodeRun?.report?.withoutIpSan, `node reported nothing; stderr: ${nodeRun?.stderr}`)
-      .toMatchObject({ kind: 'refused', code: NAME_MISMATCH });
+    expect(nodeRun?.report?.withoutIpSan, `node reported nothing; stderr: ${nodeRun?.stderr}`).toMatchObject({
+      kind: 'refused',
+      code: NAME_MISMATCH,
+    });
   });
 
   test('the process exits on its own once both transports are shut down', () => {
@@ -156,7 +162,9 @@ describeUnderNode(`TcpTransport dials an IP-literal TLS peer without a serverNam
 
 /** A TLS socket that reports its handshake done the moment it is asked to. */
 class HandshakenSocket extends EventEmitter {
-  write(): boolean { return true; }
+  write(): boolean {
+    return true;
+  }
   end(): void {}
   destroy(): void {}
 }
@@ -172,7 +180,9 @@ async function tlsConnectOptions(host: string, serverName?: string): Promise<Rec
   const dialled: Record<string, unknown>[] = [];
   const socket = new HandshakenSocket();
   const module = {
-    createServer: (): never => { throw new Error('no listener in this test'); },
+    createServer: (): never => {
+      throw new Error('no listener in this test');
+    },
     connect: (options: Record<string, unknown>): HandshakenSocket => {
       dialled.push(options);
       queueMicrotask(() => socket.emit('secureConnect'));
@@ -207,7 +217,8 @@ describe('NodeTcpBackend announces a server name only when there is one to annou
   });
 
   test('a configured serverName is announced as configured, whatever the host', async () => {
-    expect(await tlsConnectOptions('10.0.0.5', 'node-a.cluster.internal'))
-      .toMatchObject({ servername: 'node-a.cluster.internal' });
+    expect(await tlsConnectOptions('10.0.0.5', 'node-a.cluster.internal')).toMatchObject({
+      servername: 'node-a.cluster.internal',
+    });
   });
 });

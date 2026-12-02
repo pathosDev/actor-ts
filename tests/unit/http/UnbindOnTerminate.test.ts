@@ -26,7 +26,10 @@ import { complete, get, path } from '../../../src/http/Route.js';
 import { Status } from '../../../src/http/Types.js';
 import { NoopLogger } from '../../../src/Logger.js';
 
-const routes = path('alive', get(() => complete(Status.OK, 'yes')));
+const routes = path(
+  'alive',
+  get(() => complete(Status.OK, 'yes')),
+);
 
 async function answers(port: number): Promise<boolean> {
   try {

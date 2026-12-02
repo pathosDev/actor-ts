@@ -28,7 +28,6 @@
 import { match } from 'ts-pattern';
 import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../src/Actor.js';
-import { ClusterSharding } from '../../src/cluster/sharding/ClusterSharding.js';
 import { StartShardingOptions } from '../../src/cluster/sharding/StartShardingOptions.js';
 import { DistributedDataCoordinatorStateStore } from '../../src/cluster/sharding/CoordinatorState.js';
 import { ShardCoordinator } from '../../src/cluster/sharding/ShardCoordinator.js';
@@ -77,9 +76,7 @@ function shardHomeCount(coord: ShardCoordinator | null): number {
   return internal.shardHome.size;
 }
 
-function findCoordinator(
-  spec: MultiNodeSpec, role: string, typeName: string,
-): ShardCoordinator | null {
+function findCoordinator(spec: MultiNodeSpec, role: string, typeName: string): ShardCoordinator | null {
   const sys = spec.systemFor(role);
   const refOption = sys._resolvePath(coordinatorSegments(sys.name, typeName));
   if (refOption.isNone()) return null;
@@ -112,12 +109,9 @@ describe('ShardCoordinator state persistence — leader failover', () => {
       for (const role of ['a', 'b', 'c'] as const) {
         const sys = spec.systemFor(role);
         const cluster = spec.clusterFor(role);
-        const ddOptions = DistributedDataOptions.create()
-          .withGossipInterval(80);
+        const ddOptions = DistributedDataOptions.create().withGossipInterval(80);
         const dd = sys.extension(DistributedDataId).start(cluster, ddOptions);
-        const store = new DistributedDataCoordinatorStateStore(
-          dd, cluster.selfAddress.toString(),
-        );
+        const store = new DistributedDataCoordinatorStateStore(dd, cluster.selfAddress.toString());
         stores.set(role, store);
         const shardingOptions = StartShardingOptions.create<Command>()
           .withTypeName('entity')
@@ -177,10 +171,7 @@ describe('ShardCoordinator state persistence — leader failover', () => {
 
       // Crash the leader — failover begins.
       await spec.crash('a');
-      await Promise.all([
-        spec.awaitMembers('b', 2, 5_000),
-        spec.awaitMembers('c', 2, 5_000),
-      ]);
+      await Promise.all([spec.awaitMembers('b', 2, 5_000), spec.awaitMembers('c', 2, 5_000)]);
 
       // Wait for a new leader on the survivors.
       const survivors = ['b', 'c'] as const;

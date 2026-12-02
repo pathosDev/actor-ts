@@ -37,9 +37,7 @@ describe('ActorSystem.http bind host (#1408)', () => {
   });
 
   async function bind(options?: { readonly host?: string }): Promise<ServerBinding> {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-shortcut-bind-host', systemOptions);
     // Port 0 rather than a number: this repository's Windows machines carry
     // excluded port ranges that turn a fixed port into an EACCES nobody

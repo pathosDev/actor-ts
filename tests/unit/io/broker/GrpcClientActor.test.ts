@@ -76,9 +76,15 @@ class FakeWritableCall {
   ended = false;
   cancelled = 0;
 
-  write(chunk: unknown): void { this.writes.push(chunk); }
-  end(): void { this.ended = true; }
-  cancel(): void { this.cancelled++; }
+  write(chunk: unknown): void {
+    this.writes.push(chunk);
+  }
+  end(): void {
+    this.ended = true;
+  }
+  cancel(): void {
+    this.cancelled++;
+  }
 }
 
 type RecordedClientStreamCall = {
@@ -108,15 +114,27 @@ class FakeDuplexCall {
     else this.errorListeners.push(listener as (error: Error) => void);
   }
 
-  write(chunk: unknown): void { this.writes.push(chunk); }
-  end(): void { this.ended = true; }
+  write(chunk: unknown): void {
+    this.writes.push(chunk);
+  }
+  end(): void {
+    this.ended = true;
+  }
   /** Counted, not latched: an idle reap must cancel a call exactly once. */
   cancelled = 0;
-  cancel(): void { this.cancelled++; }
+  cancel(): void {
+    this.cancelled++;
+  }
 
-  pushData(chunk: unknown): void { for (const listener of this.dataListeners) listener(chunk); }
-  pushEnd(): void { for (const listener of this.endListeners) listener(); }
-  pushError(error: Error): void { for (const listener of this.errorListeners) listener(error); }
+  pushData(chunk: unknown): void {
+    for (const listener of this.dataListeners) listener(chunk);
+  }
+  pushEnd(): void {
+    for (const listener of this.endListeners) listener();
+  }
+  pushError(error: Error): void {
+    for (const listener of this.errorListeners) listener(error);
+  }
 }
 
 /**
@@ -136,19 +154,15 @@ class FakeServiceClient {
   readonly bidiCalls: FakeDuplexCall[] = [];
   closeCount = 0;
 
-  close = (): void => { this.closeCount++; };
+  close = (): void => {
+    this.closeCount++;
+  };
 
-  Echo = (
-    request: unknown,
-    options: GrpcCallOptions,
-    callback: (error: Error | null, response: unknown) => void,
-  ): void => {
+  Echo = (request: unknown, options: GrpcCallOptions, callback: (error: Error | null, response: unknown) => void): void => {
     this.unaryCalls.push({ request, options, callback });
   };
 
-  ReportReadings = (
-    callback: (error: Error | null, response: unknown) => void,
-  ): FakeWritableCall => {
+  ReportReadings = (callback: (error: Error | null, response: unknown) => void): FakeWritableCall => {
     const call = new FakeWritableCall();
     this.clientStreamCalls.push({ call, callback });
     return call;
@@ -197,18 +211,11 @@ class FakeGrpcClientActor extends GrpcClientActor {
     // module — which is why it is a hook at all.
     const recorded = this.constructions;
     class RecordingServiceConstructor {
-      constructor(
-        endpoint: string,
-        _credentials: GrpcCredentialsLike,
-        channelOptions?: GrpcChannelOptions,
-      ) {
+      constructor(endpoint: string, _credentials: GrpcCredentialsLike, channelOptions?: GrpcChannelOptions) {
         recorded.push({ endpoint, channelOptions });
       }
     }
-    this.instantiateServiceClient(
-      RecordingServiceConstructor as unknown as GrpcServiceConstructor,
-      {},
-    );
+    this.instantiateServiceClient(RecordingServiceConstructor as unknown as GrpcServiceConstructor, {});
     return this.fakeClient;
   }
 
@@ -219,7 +226,9 @@ class FakeGrpcClientActor extends GrpcClientActor {
    * before it schedules anything.  Waiting on a reconnect instead would
    * race the message that provoked it.
    */
-  publicConnectionState(): string { return this.connectionState; }
+  publicConnectionState(): string {
+    return this.connectionState;
+  }
 
   /**
    * Ditto `outboundBufferSize`.  A throw out of `dispatchOutgoing` also
@@ -227,12 +236,16 @@ class FakeGrpcClientActor extends GrpcClientActor {
    * a non-zero size after the pipeline has settled is the re-dispatch loop
    * itself, not a symptom of it.
    */
-  publicOutboundBufferSize(): number { return this.outboundBufferSize; }
+  publicOutboundBufferSize(): number {
+    return this.outboundBufferSize;
+  }
 }
 
 class CollectingTarget extends Actor<GrpcInbound> {
   readonly received: GrpcInbound[] = [];
-  override onReceive(message: GrpcInbound): void { this.received.push(message); }
+  override onReceive(message: GrpcInbound): void {
+    this.received.push(message);
+  }
 }
 
 /* ------------------------------ Harness ------------------------------- */
@@ -245,19 +258,18 @@ type Harness = {
 };
 
 function newSystem(name: string, config?: ConfigObject, scheduler?: ManualScheduler): ActorSystem {
-  let systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  let systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (config) systemOptions = systemOptions.withConfig(config);
   if (scheduler) systemOptions = systemOptions.withScheduler(scheduler);
   return ActorSystem.create(name, systemOptions);
 }
 
-const baseOptions = (): GrpcClientOptionsBuilder => GrpcClientOptions.create()
-  .withProtoPath('./fake.proto')
-  .withPackageName('fake.v1')
-  .withServiceName('FakeService')
-  .withEndpoint('fake-host:50051');
+const baseOptions = (): GrpcClientOptionsBuilder =>
+  GrpcClientOptions.create()
+    .withProtoPath('./fake.proto')
+    .withPackageName('fake.v1')
+    .withServiceName('FakeService')
+    .withEndpoint('fake-host:50051');
 
 async function boot(system: ActorSystem, options: GrpcClientOptionsBuilder): Promise<Harness> {
   const target = new CollectingTarget();
@@ -291,7 +303,9 @@ async function captureDeadLetters(system: ActorSystem): Promise<DeadLetter[]> {
       this.system.eventStream.subscribe(this.self, DeadLetter);
       subscribed.value = true;
     }
-    override onReceive(letter: DeadLetter): void { captured.push(letter); }
+    override onReceive(letter: DeadLetter): void {
+      captured.push(letter);
+    }
   }
   system.spawn(DeadLetterCollector, 'dead-letter-collector');
   await awaitCondition(() => subscribed.value, {
@@ -564,7 +578,11 @@ async function openBidiStream(name: string): Promise<{
     label: 'the bidi handshake reached the target actor',
   });
   return {
-    system, clientRef, actor, target, targetRef,
+    system,
+    clientRef,
+    actor,
+    target,
+    targetRef,
     handle: publishedHandle(target),
     call: actor.fakeClient.bidiCalls[0]!,
   };
@@ -783,10 +801,7 @@ describe('GrpcClientActor — a finished bidi stream leaves the registry (#788)'
  * string keys only, so state parked on a symbol, a `WeakMap` or a closure is
  * outside what it can promise.
  */
-function registryEntryFields(
-  actor: FakeGrpcClientActor,
-  registry: 'bidiStreams' | 'clientStreams',
-): string[][] {
+function registryEntryFields(actor: FakeGrpcClientActor, registry: 'bidiStreams' | 'clientStreams'): string[][] {
   const registries = actor as unknown as Record<string, Map<string, object> | undefined>;
   const map = registries[registry];
   if (!map) throw new Error(`GrpcClientActor has no '${registry}' registry to read`);
@@ -937,8 +952,10 @@ describe('GrpcClientActor — an owner close evicts the entry (#1510)', () => {
  */
 describe('GrpcClientActor — a malformed stream command', () => {
   /** Both worlds' prompt answer to a malformed command; exactly one arrives. */
-  const answered = (actor: FakeGrpcClientActor, deadLetters: DeadLetter[], expected = 1) =>
-    (): boolean => deadLetters.length >= expected || actor.publicConnectionState() !== 'connected';
+  const answered =
+    (actor: FakeGrpcClientActor, deadLetters: DeadLetter[], expected = 1) =>
+    (): boolean =>
+      deadLetters.length >= expected || actor.publicConnectionState() !== 'connected';
 
   test('a bidiSend with no handle is not a lost connection', async () => {
     const opened = await openBidiStream('grpc-bidi-malformed-send');
@@ -1109,8 +1126,10 @@ async function bootIdle(name: string, options: GrpcClientOptionsBuilder, config?
 }
 
 function terminalFrames(target: CollectingTarget): GrpcInbound[] {
-  return target.received.filter((frame) =>
-    frame.kind === 'stream-error' || frame.kind === 'stream-end' || frame.kind === 'rpc-error' || frame.kind === 'reply');
+  return target.received.filter(
+    (frame) =>
+      frame.kind === 'stream-error' || frame.kind === 'stream-end' || frame.kind === 'rpc-error' || frame.kind === 'reply',
+  );
 }
 
 describe('GrpcClientActor — a silent stream is reaped (#1222)', () => {
@@ -1149,7 +1168,7 @@ describe('GrpcClientActor — a silent stream is reaped (#1222)', () => {
     }
   });
 
-  test('inbound data and the caller\'s own writes both push a bidi deadline back', async () => {
+  test("inbound data and the caller's own writes both push a bidi deadline back", async () => {
     const h = await bootIdle('grpc-idle-bidi-activity', baseOptions().withStreamIdleTimeoutMs(1_000));
     try {
       h.clientRef.tell({ kind: 'bidiStart', method: 'Chat', target: h.targetRef });
@@ -1354,7 +1373,11 @@ describe('GrpcClientActor — a stream that finishes releases its idle deadline 
       h.actor.fakeClient.bidiCalls[0]!.pushEnd();
       await awaitCondition(() => terminalFrames(h.target).length === 3, { label: 'all three streams finished' });
 
-      expect(terminalFrames(h.target).map((frame) => frame.kind).sort()).toEqual(['reply', 'stream-end', 'stream-end']);
+      expect(
+        terminalFrames(h.target)
+          .map((frame) => frame.kind)
+          .sort(),
+      ).toEqual(['reply', 'stream-end', 'stream-end']);
       expect(armedIdleWatchCount(h.actor)).toBe(0);
     } finally {
       await h.system.terminate();

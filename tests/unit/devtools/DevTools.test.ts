@@ -47,15 +47,31 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
-  private record(level: string, message: string): void { this.sink.records.push({ level, message }); }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
+  private record(level: string, message: string): void {
+    this.sink.records.push({ level, message });
+  }
 
-  debug(message: string): void { this.record('debug', message); }
-  info(message: string): void { this.record('info', message); }
-  warn(message: string): void { this.record('warn', message); }
-  error(message: string): void { this.record('error', message); }
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  debug(message: string): void {
+    this.record('debug', message);
+  }
+  info(message: string): void {
+    this.record('info', message);
+  }
+  warn(message: string): void {
+    this.record('warn', message);
+  }
+  error(message: string): void {
+    this.record('error', message);
+  }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 /** Attach on an ephemeral port so parallel test files never collide. */
@@ -121,7 +137,7 @@ describe('DevTools.attach', () => {
   test('exposes the handshake as plain JSON for curl', async () => {
     const system = newSystem('info-system');
     const devtools = await attach(system);
-    const info = await (await fetch(`${devtools.url}/api/info`)).json() as {
+    const info = (await (await fetch(`${devtools.url}/api/info`)).json()) as {
       protocolVersion: number;
       systemName: string;
       panels: { id: string; status: string }[];
@@ -134,7 +150,7 @@ describe('DevTools.attach', () => {
   test('reports a panel the operator switched off as disabled', async () => {
     const system = newSystem();
     const devtools = await attach(system, { panels: { timeTravel: false } });
-    const info = await (await fetch(`${devtools.url}/api/info`)).json() as {
+    const info = (await (await fetch(`${devtools.url}/api/info`)).json()) as {
       panels: { id: string; status: string; reason?: string }[];
     };
     const timeTravel = info.panels.find((panel) => panel.id === 'time-travel');
@@ -281,17 +297,13 @@ describe('DevTools tap handshake', () => {
 describe('DevTools.mount', () => {
   test('produces routes an existing server can host under a prefix', async () => {
     const system = newSystem('mounted-system');
-    const devtoolsOptions = DevToolsOptions.create()
-      .withServeUi(false)
-      .withAllowUngatedMount();
+    const devtoolsOptions = DevToolsOptions.create().withServeUi(false).withAllowUngatedMount();
     const routes = DevTools.mount(system, devtoolsOptions);
     const { path } = await import('../../../src/http/Route.js');
     const { HttpExtensionId } = await import('../../../src/http/HttpExtension.js');
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(path('devtools', routes));
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(path('devtools', routes));
     try {
-      const info = await (await fetch(`http://127.0.0.1:${binding.port}/devtools/api/info`)).json() as {
+      const info = (await (await fetch(`http://127.0.0.1:${binding.port}/devtools/api/info`)).json()) as {
         systemName: string;
       };
       expect(info.systemName).toBe('mounted-system');
@@ -334,9 +346,7 @@ describe('DevTools.mount — the gate the bind path has', () => {
     expect(() => DevTools.mount(system)).toThrow(OptionsError);
     expect(devtoolsOf(system).isAttached()).toBe(false);
 
-    const devtoolsOptions = DevToolsOptions.create()
-      .withServeUi(false)
-      .withAllowUngatedMount();
+    const devtoolsOptions = DevToolsOptions.create().withServeUi(false).withAllowUngatedMount();
     expect(() => DevTools.mount(system, devtoolsOptions)).not.toThrow();
     expect(devtoolsOf(system).isAttached()).toBe(true);
   });
@@ -351,9 +361,7 @@ describe('DevTools.mount — the gate the bind path has', () => {
     const routes = DevTools.mount(system, devtoolsOptions);
     const { path } = await import('../../../src/http/Route.js');
     const { HttpExtensionId } = await import('../../../src/http/HttpExtension.js');
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(path('devtools', routes));
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(path('devtools', routes));
     try {
       const url = `http://127.0.0.1:${binding.port}/devtools/api/info`;
       expect((await fetch(url)).status).toBe(401);
@@ -371,18 +379,19 @@ describe('DevTools.mount — the gate the bind path has', () => {
     // on is how the one that matters gets ignored.
     const logger = new RecordingLogger();
     const system = newSystemWith(logger, 'ungated-mount');
-    DevTools.mount(system, DevToolsOptions.create()
-      .withServeUi(false)
-      .withAllowUngatedMount());
+    DevTools.mount(system, DevToolsOptions.create().withServeUi(false).withAllowUngatedMount());
     const warnings = logger.records.filter((record) => record.level === 'warn');
     expect(warnings.length).toBeGreaterThanOrEqual(1);
     expect(warnings.some((record) => record.message.includes('allowUngatedMount'))).toBe(true);
 
     const gatedLogger = new RecordingLogger();
     const gated = newSystemWith(gatedLogger, 'gated-mount-quiet');
-    DevTools.mount(gated, DevToolsOptions.create()
-      .withServeUi(false)
-      .withAuth(BearerTokenAuth({ tokens: ['secret'] })));
+    DevTools.mount(
+      gated,
+      DevToolsOptions.create()
+        .withServeUi(false)
+        .withAuth(BearerTokenAuth({ tokens: ['secret'] })),
+    );
     expect(gatedLogger.records.filter((record) => record.level === 'warn')).toEqual([]);
   });
 });
@@ -394,8 +403,7 @@ describe('DevTools.attach — a failed bind leaves nothing behind', () => {
 
     const system = newSystem('devtools-retry');
     // Same port, already held by the other system's DevTools.
-    await expect(DevTools.attach(system, DevToolsOptions.create().withPort(taken.port)))
-      .rejects.toThrow();
+    await expect(DevTools.attach(system, DevToolsOptions.create().withPort(taken.port))).rejects.toThrow();
     // The failed attempt must not count as an attachment, or the retry
     // below would be handed back a binding whose port never opened.
     expect(devtoolsOf(system).isAttached()).toBe(false);
@@ -438,9 +446,7 @@ describe('DevTools.attach — refused on a system DevTools is mounted into', () 
   test('mount then attach is refused, and the mounted server is untouched', async () => {
     const system = newSystem('mounted-then-attached');
     const tracing = system.extension(TracingExtensionId);
-    DevTools.mount(system, DevToolsOptions.create()
-      .withServeUi(false)
-      .withAllowUngatedMount());
+    DevTools.mount(system, DevToolsOptions.create().withServeUi(false).withAllowUngatedMount());
     expect(devtoolsOf(system).isAttached()).toBe(true);
     expect(tracing.isRecordingRootSpans()).toBe(true);
 
@@ -466,9 +472,7 @@ describe('DevTools.attach — refused on a system DevTools is mounted into', () 
     // once the mounted server is gone the system is free for a port of
     // its own.
     const system = newSystem('mount-then-attach-cycle');
-    DevTools.mount(system, DevToolsOptions.create()
-      .withServeUi(false)
-      .withAllowUngatedMount());
+    DevTools.mount(system, DevToolsOptions.create().withServeUi(false).withAllowUngatedMount());
     await DevTools.detach(system);
     const devtools = await attach(system);
     expect(devtools.port).toBeGreaterThan(0);

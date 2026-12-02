@@ -83,8 +83,14 @@ describe('sharding across the worker-mesh rig (#1564)', () => {
     const third = await startNode(3, broker, [seed.address.toString()]);
     const nodes = [seed, second, third];
     try {
-      await awaitCondition(() => nodes.every((node) => node.cluster.upMembers().length === 3), { timeoutMs: 8_000, label: 'three members up' });
-      await awaitCondition(() => nodes.every((node) => node.cluster.sharding.isRegistered('entity')), { timeoutMs: 8_000, label: 'every region registered' });
+      await awaitCondition(() => nodes.every((node) => node.cluster.upMembers().length === 3), {
+        timeoutMs: 8_000,
+        label: 'three members up',
+      });
+      await awaitCondition(() => nodes.every((node) => node.cluster.sharding.isRegistered('entity')), {
+        timeoutMs: 8_000,
+        label: 'every region registered',
+      });
 
       const before = await homesOf(seed);
       const hosts = new Set(before.values());
@@ -99,7 +105,10 @@ describe('sharding across the worker-mesh rig (#1564)', () => {
       const evicted = [...before.entries()].filter(([, host]) => host === third.address.toString()).map(([id]) => id);
       expect(evicted.length).toBeGreaterThan(0);
       await stopNode(third);
-      await awaitCondition(() => [seed, second].every((node) => node.cluster.upMembers().length === 2), { timeoutMs: 8_000, label: 'two members left' });
+      await awaitCondition(() => [seed, second].every((node) => node.cluster.upMembers().length === 2), {
+        timeoutMs: 8_000,
+        label: 'two members left',
+      });
 
       // Every entity answers again — the ones the departed node hosted are
       // re-created on a survivor — and nothing points at the node that left.

@@ -44,15 +44,31 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
-  private record(level: string, message: string): void { this.sink.records.push({ level, message }); }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
+  private record(level: string, message: string): void {
+    this.sink.records.push({ level, message });
+  }
 
-  debug(message: string): void { this.record('debug', message); }
-  info(message: string): void { this.record('info', message); }
-  warn(message: string): void { this.record('warn', message); }
-  error(message: string): void { this.record('error', message); }
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  debug(message: string): void {
+    this.record('debug', message);
+  }
+  info(message: string): void {
+    this.record('info', message);
+  }
+  warn(message: string): void {
+    this.record('warn', message);
+  }
+  error(message: string): void {
+    this.record('error', message);
+  }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 /**
@@ -76,7 +92,9 @@ class FakeSocket {
     for (const listener of [...(this.listeners.get(event) ?? [])]) listener(payload);
   }
 
-  get isOpen(): boolean { return (this.listeners.get('message') ?? []).length > 0; }
+  get isOpen(): boolean {
+    return (this.listeners.get('message') ?? []).length > 0;
+  }
 }
 
 /** The URL under test: userinfo AND a query token, both of which must go. */
@@ -84,9 +102,7 @@ const URL_WITH_SECRETS = 'wss://reader:hunter2@feed.example.com/ws/orders?token=
 
 class OversizeClient extends WebsocketClientActor<string, string> {
   constructor() {
-    const clientOptions = WebsocketClientOptions.create<string, string>()
-      .withUrl(URL_WITH_SECRETS)
-      .withMaxFrameBytes(8);
+    const clientOptions = WebsocketClientOptions.create<string, string>().withUrl(URL_WITH_SECRETS).withMaxFrameBytes(8);
     super(clientOptions);
   }
   onMessage(_message: string): void {}
@@ -114,9 +130,7 @@ describe('WebsocketClientActor — oversize-frame warning (#592)', () => {
     websocketClientConstructor.setOverride(Promise.resolve(constructor));
 
     const log = new RecordingLogger();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create(name, systemOptions);
     systems.push(system);
     system.spawn(OversizeClient, 'client');
@@ -140,15 +154,14 @@ describe('WebsocketClientActor — oversize-frame warning (#592)', () => {
     const { socket, log } = await connectedClient('ws-oversize');
     socket.fire('message', { data: 'x'.repeat(64) });
 
-    await awaitCondition(
-      () => log.records.some((r) => r.message.includes('oversize inbound frame')),
-      { timeoutMs: 4_000, label: 'the oversize-frame warning was logged' },
-    );
+    await awaitCondition(() => log.records.some((r) => r.message.includes('oversize inbound frame')), {
+      timeoutMs: 4_000,
+      label: 'the oversize-frame warning was logged',
+    });
     const warning = oversizeWarning(log);
     expect(warning.level).toBe('warn');
     expect(warning.message).toBe(
-      'WebsocketClientActor: oversize inbound frame (> 8 bytes) '
-      + 'from wss://feed.example.com/ws/orders — closing with 1009',
+      'WebsocketClientActor: oversize inbound frame (> 8 bytes) ' + 'from wss://feed.example.com/ws/orders — closing with 1009',
     );
   });
 
@@ -156,10 +169,10 @@ describe('WebsocketClientActor — oversize-frame warning (#592)', () => {
     const { socket, log } = await connectedClient('ws-oversize-secrets');
     socket.fire('message', { data: 'x'.repeat(64) });
 
-    await awaitCondition(
-      () => log.records.some((r) => r.message.includes('oversize inbound frame')),
-      { timeoutMs: 4_000, label: 'the oversize-frame warning was logged' },
-    );
+    await awaitCondition(() => log.records.some((r) => r.message.includes('oversize inbound frame')), {
+      timeoutMs: 4_000,
+      label: 'the oversize-frame warning was logged',
+    });
     // Every line, not just the warning: the point is that this connection
     // produced no copy of the secret anywhere in the log.
     const everything = log.records.map((record) => record.message).join('\n');
@@ -174,10 +187,10 @@ describe('WebsocketClientActor — oversize-frame warning (#592)', () => {
     const { socket, log } = await connectedClient('ws-oversize-identity');
     socket.fire('message', { data: 'x'.repeat(64) });
 
-    await awaitCondition(
-      () => log.records.some((r) => r.message.includes('oversize inbound frame')),
-      { timeoutMs: 4_000, label: 'the oversize-frame warning was logged' },
-    );
+    await awaitCondition(() => log.records.some((r) => r.message.includes('oversize inbound frame')), {
+      timeoutMs: 4_000,
+      label: 'the oversize-frame warning was logged',
+    });
     const warning = oversizeWarning(log);
     expect(warning.message).toContain('feed.example.com');
     expect(warning.message).toContain('/ws/orders');

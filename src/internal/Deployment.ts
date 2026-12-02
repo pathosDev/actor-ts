@@ -107,7 +107,7 @@ function refuseUnusableKey(key: string): void {
   if (segments.length < 2 && !segments.includes('**')) {
     throw new ConfigError(
       `${name} can name only the root or a guardian, whose own actors no entry reaches — `
-      + "name the actors below it instead ('/user/**' for every one of them)",
+        + "name the actors below it instead ('/user/**' for every one of them)",
     );
   }
 }
@@ -169,8 +169,7 @@ function integerLeaf(entry: Config, name: string, leaf: string, raw: Readonly<Re
 function unknownLeafMessage(name: string, leaf: string): string {
   const kebab = leaf.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
   const hint = kebab !== leaf && ENTRY_LEAVES.has(kebab) ? ` — HOCON keys are kebab-case: write ${kebab}` : '';
-  return `${name}.${leaf} is not a deployment setting — expected one of `
-    + `${[...ENTRY_LEAVES].join(', ')}${hint}`;
+  return `${name}.${leaf} is not a deployment setting — expected one of ` + `${[...ENTRY_LEAVES].join(', ')}${hint}`;
 }
 
 /** The three policies a `BoundedMailbox` takes — the list its validator checks. */
@@ -208,10 +207,12 @@ type CompiledKey = {
  * depends on the order the configuration happened to list them in.
  */
 function byPrecedence(a: CompiledKey, b: CompiledKey): number {
-  return a.rank - b.rank
+  return (
+    a.rank - b.rank
     || b.literalPrefix.length - a.literalPrefix.length
     || b.literalCharacters - a.literalCharacters
-    || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+  );
 }
 
 function compileKey(key: string, entry: DeploymentEntry): CompiledKey {

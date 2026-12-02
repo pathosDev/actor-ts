@@ -53,7 +53,7 @@ const UNIT_MS: Readonly<Record<string, number>> = Object.freeze(
       nanosecond: 1e-6,
       nanoseconds: 1e-6,
       us: 1e-3,
-      'μs': 1e-3,
+      μs: 1e-3,
       micro: 1e-3,
       micros: 1e-3,
       microsecond: 1e-3,

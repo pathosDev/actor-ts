@@ -239,7 +239,7 @@ describe('the factories refuse a query or a tag filter that every poll would fai
     });
   }
 
-  test('a query that has only the other factory\'s poll method', async () => {
+  test("a query that has only the other factory's poll method", async () => {
     // Each factory checks the method its own polls call — not "one of the two".
     const fixture = newFixture('proj-shape-query-crossed');
     const byPersistenceIdOnly = { currentEventsByPersistenceId: async () => [] } as never;

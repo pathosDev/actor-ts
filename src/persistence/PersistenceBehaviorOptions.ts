@@ -354,12 +354,10 @@ export class PersistenceBehaviorOptionsValidator extends OptionsValidator<Persis
  * included, and its bootstrap's explicit `withAutoStart(false)` is what keeps
  * the worker from opening the stores the main thread selected.
  */
-export function readPersistenceBehaviorOptionsFromConfig(
-  config: Config,
-): Partial<PersistenceBehaviorOptionsType> {
+export function readPersistenceBehaviorOptionsFromConfig(config: Config): Partial<PersistenceBehaviorOptionsType> {
   const keys = ConfigKeys.persistence;
   const out: {
-    -readonly [K in keyof PersistenceBehaviorOptionsType]?: PersistenceBehaviorOptionsType[K]
+    -readonly [K in keyof PersistenceBehaviorOptionsType]?: PersistenceBehaviorOptionsType[K];
   } = {};
   if (config.hasPath(keys.maxConcurrentRecoveries)) {
     out.maxConcurrentRecoveries = config.getInt(keys.maxConcurrentRecoveries);
@@ -396,8 +394,6 @@ export function readPersistenceBehaviorOptionsFromConfig(
  * fluent {@link PersistenceBehaviorOptionsBuilder} OR a plain
  * {@link PersistenceBehaviorOptionsType} object.
  */
-export type PersistenceBehaviorOptions =
-  | PersistenceBehaviorOptionsBuilder
-  | Partial<PersistenceBehaviorOptionsType>;
+export type PersistenceBehaviorOptions = PersistenceBehaviorOptionsBuilder | Partial<PersistenceBehaviorOptionsType>;
 /** Value alias so `PersistenceBehaviorOptions.create()` resolves to the builder. */
 export const PersistenceBehaviorOptions = PersistenceBehaviorOptionsBuilder;

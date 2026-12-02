@@ -26,15 +26,8 @@
  * The extractors stay pure functions over a window of bytes; what lives here
  * is only the ownership of that window.
  */
-import {
-  TCP_INITIAL_INBOUND_BUFFER_BYTES,
-  TCP_RETAINED_INBOUND_BUFFER_BYTES,
-} from '../Constants.js';
-import {
-  DEFAULT_MAX_FRAME_BYTES,
-  DEFAULT_MAX_LINE_BYTES,
-  extractFrames,
-} from './TcpFraming.js';
+import { TCP_INITIAL_INBOUND_BUFFER_BYTES, TCP_RETAINED_INBOUND_BUFFER_BYTES } from '../Constants.js';
+import { DEFAULT_MAX_FRAME_BYTES, DEFAULT_MAX_LINE_BYTES, extractFrames } from './TcpFraming.js';
 import type { FrameExtraction, TcpFraming } from './TcpFraming.js';
 
 export class TcpInboundBuffer {
@@ -144,9 +137,7 @@ export class TcpInboundBuffer {
     } else {
       let capacity = Math.max(this.slab.byteLength, TCP_INITIAL_INBOUND_BUFFER_BYTES);
       while (capacity < needed) capacity *= 2;
-      this.slab = replaceSlab(
-        this.slab, this.readOffset, this.writeOffset, Math.min(capacity, Math.max(needed, ceilingBytes)),
-      );
+      this.slab = replaceSlab(this.slab, this.readOffset, this.writeOffset, Math.min(capacity, Math.max(needed, ceilingBytes)));
     }
     // Both branches moved the pending window to offset 0.  `scanOffset` is
     // relative to it, so it needs no adjustment.

@@ -69,8 +69,12 @@ const settle = (ms = 120): Promise<void> => new Promise((resolve) => setTimeout(
 
 /** The extras the panel reads off a wallclock profile. */
 function bucketsOf(result: ProfilerStopResult): ReadonlyArray<{
-  actorPath: string; className: string; messageType: string;
-  count: number; totalMs: number; errors: number;
+  actorPath: string;
+  className: string;
+  messageType: string;
+  count: number;
+  totalMs: number;
+  errors: number;
 }> {
   return (result.profile as { actorTs: { buckets: never[] } }).actorTs.buckets;
 }
@@ -279,8 +283,7 @@ describe('ProfilerTap — lifecycle', () => {
     tap.installMethods(server);
     try {
       await expect(invoke('profiler.start', { durationMs: 0 })).rejects.toThrow(/durationMs/);
-      await expect(invoke('profiler.start', { durationMs: 60 * 60 * 1000 }))
-        .rejects.toThrow(/durationMs/);
+      await expect(invoke('profiler.start', { durationMs: 60 * 60 * 1000 })).rejects.toThrow(/durationMs/);
     } finally {
       tap.uninstall();
     }
@@ -340,7 +343,7 @@ describe('ProfilerTap — capabilities', () => {
     }
   });
 
-  test('starting an unsupported CPU profile fails with our message, not the runtime\'s', async () => {
+  test("starting an unsupported CPU profile fails with our message, not the runtime's", async () => {
     const system = newSystem('prof-cpu-refusal');
     const tap = new ProfilerTap(system);
     const { server, invoke } = fakeServer();
@@ -349,10 +352,11 @@ describe('ProfilerTap — capabilities', () => {
     try {
       const capabilities = await invoke<ProfilerCapabilitiesResult>('profiler.capabilities');
       const cpu = capabilities.modes.find((m) => m.mode === 'cpu')!;
-      if (cpu.available) return;   // Nothing to assert on a host that has an inspector.
+      if (cpu.available) return; // Nothing to assert on a host that has an inspector.
 
-      await expect(invoke<ProfilerStartResult>('profiler.start', { mode: 'cpu' }))
-        .rejects.toThrow('CPU profiling is not available here');
+      await expect(invoke<ProfilerStartResult>('profiler.start', { mode: 'cpu' })).rejects.toThrow(
+        'CPU profiling is not available here',
+      );
       // The failed start must not leave a session behind.
       await expect(invoke('profiler.stop')).rejects.toThrow('no profiling session is running');
     } finally {

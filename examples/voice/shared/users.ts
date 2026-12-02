@@ -15,8 +15,8 @@ export type TestUser = {
 };
 
 export const TEST_USERS: ReadonlyArray<TestUser> = [
-  { username: 'alice',   password: 'wonderland', displayName: 'Alice'   },
-  { username: 'bob',     password: 'builder',    displayName: 'Bob'     },
-  { username: 'charlie', password: 'chaplin',    displayName: 'Charlie' },
-  { username: 'diana',   password: 'prince',     displayName: 'Diana'   },
+  { username: 'alice', password: 'wonderland', displayName: 'Alice' },
+  { username: 'bob', password: 'builder', displayName: 'Bob' },
+  { username: 'charlie', password: 'chaplin', displayName: 'Charlie' },
+  { username: 'diana', password: 'prince', displayName: 'Diana' },
 ] as const;

@@ -1,9 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  CircuitBreaker,
-  CircuitBreakerOpenError,
-  CircuitBreakerTimeoutError,
-} from '../../../src/pattern/CircuitBreaker.js';
+import { CircuitBreaker, CircuitBreakerOpenError, CircuitBreakerTimeoutError } from '../../../src/pattern/CircuitBreaker.js';
 import { CircuitBreakerOptions } from '../../../src/pattern/CircuitBreakerOptions.js';
 import { Scheduler } from '../../../src/Scheduler.js';
 import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
@@ -24,17 +20,32 @@ describe('CircuitBreaker — basics', () => {
   test('opens after maxFailures consecutive failures', async () => {
     const breaker = new CircuitBreaker({ maxFailures: 2, resetTimeoutMs: 1_000 });
     for (let i = 0; i < 2; i++) {
-      try { await breaker.call(async () => { throw new Error('boom'); }); }
-      catch { /* expected */ }
+      try {
+        await breaker.call(async () => {
+          throw new Error('boom');
+        });
+      } catch {
+        /* expected */
+      }
     }
     expect(breaker.state).toBe('open');
   });
 
   test('open breaker rejects immediately with CircuitBreakerOpenError', async () => {
     const breaker = new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 1_000 });
-    try { await breaker.call(async () => { throw new Error('x'); }); } catch { /* */ }
+    try {
+      await breaker.call(async () => {
+        throw new Error('x');
+      });
+    } catch {
+      /* */
+    }
     let caught: unknown = null;
-    try { await breaker.call(async () => 'never called'); } catch (e) { caught = e; }
+    try {
+      await breaker.call(async () => 'never called');
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(CircuitBreakerOpenError);
   });
 
@@ -44,7 +55,11 @@ describe('CircuitBreaker — basics', () => {
     // is the clock it runs on (#1478).
     const scheduler = new ManualScheduler();
     const breaker = new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 30_000, scheduler });
-    await expect(breaker.call(async () => { throw new Error('upstream'); })).rejects.toThrow('upstream');
+    await expect(
+      breaker.call(async () => {
+        throw new Error('upstream');
+      }),
+    ).rejects.toThrow('upstream');
     scheduler.advance(10_000);
 
     const refusal: unknown = await breaker.call(async () => 'never called').catch((e: unknown) => e);
@@ -56,7 +71,13 @@ describe('CircuitBreaker — basics', () => {
 
   test('half-opens after resetTimeoutMs; a success closes it', async () => {
     const breaker = new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 40 });
-    try { await breaker.call(async () => { throw new Error('x'); }); } catch { /* */ }
+    try {
+      await breaker.call(async () => {
+        throw new Error('x');
+      });
+    } catch {
+      /* */
+    }
     expect(breaker.state).toBe('open');
 
     // The elapsed time IS the assertion: 60 ms outlasts the 40 ms reset timeout,
@@ -72,11 +93,23 @@ describe('CircuitBreaker — basics', () => {
 
   test('half-open failure re-opens the breaker', async () => {
     const breaker = new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 30 });
-    try { await breaker.call(async () => { throw new Error('x'); }); } catch { /* */ }
+    try {
+      await breaker.call(async () => {
+        throw new Error('x');
+      });
+    } catch {
+      /* */
+    }
     // The elapsed time IS the assertion: 50 ms outlasts the 30 ms reset timeout, so
     // the failing call below is a half-open trial rather than a rejection.
     await sleep(50);
-    try { await breaker.call(async () => { throw new Error('still flaky'); }); } catch { /* */ }
+    try {
+      await breaker.call(async () => {
+        throw new Error('still flaky');
+      });
+    } catch {
+      /* */
+    }
     expect(breaker.state).toBe('open');
   });
 });
@@ -85,8 +118,16 @@ describe('CircuitBreaker — call timeout', () => {
   test('callTimeoutMs converts slow calls into failures', async () => {
     const breaker = new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 1_000, callTimeoutMs: 20 });
     let caught: unknown = null;
-    try { await breaker.call(() => new Promise(() => { /* never resolves */ })); }
-    catch (e) { caught = e; }
+    try {
+      await breaker.call(
+        () =>
+          new Promise(() => {
+            /* never resolves */
+          }),
+      );
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(CircuitBreakerTimeoutError);
     expect(breaker.state).toBe('open');
   });
@@ -134,7 +175,10 @@ describe('CircuitBreaker — a call timeout past the host timer ceiling', () => 
   }
 
   /** One full turn of the event loop, so a rejection already queued has landed. */
-  const nextTurn = (): Promise<void> => new Promise<void>((resolve) => { setImmediate(resolve); });
+  const nextTurn = (): Promise<void> =>
+    new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
 
   test.each([
     { label: 'no scheduler', options: {} },
@@ -142,7 +186,12 @@ describe('CircuitBreaker — a call timeout past the host timer ceiling', () => 
   ])('with $label, a call has not timed out long after the overflow would have', async ({ options }) => {
     const breaker = new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 1_000, callTimeoutMs: CEILING_PLUS_ONE_MS, ...options });
     let release!: (value: string) => void;
-    const pending = breaker.call(() => new Promise<string>((resolve) => { release = resolve; }));
+    const pending = breaker.call(
+      () =>
+        new Promise<string>((resolve) => {
+          release = resolve;
+        }),
+    );
     // An absence, so it needs a window; it only has to outlast the ~2 ms the
     // overflow took by a wide margin.
     await assertDoesNotCompleteWithin(pending, 150, 'a breaker call with a 2^31 ms timeout');
@@ -156,20 +205,34 @@ describe('CircuitBreaker — a call timeout past the host timer ceiling', () => 
     const breaker = new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 1_000, callTimeoutMs: THIRTY_DAYS_MS });
     const parked: ParkedTimeout[] = [];
     let outcome = 'pending';
-    const settled = parkingLongTimeouts(parked, () => breaker.call(() => new Promise<never>(() => { /* never settles */ })))
-      .then(
-        () => { outcome = 'resolved'; },
-        (error: unknown) => { outcome = error instanceof CircuitBreakerTimeoutError ? 'timed out' : 'rejected'; },
-      );
+    const settled = parkingLongTimeouts(parked, () =>
+      breaker.call(
+        () =>
+          new Promise<never>(() => {
+            /* never settles */
+          }),
+      ),
+    ).then(
+      () => {
+        outcome = 'resolved';
+      },
+      (error: unknown) => {
+        outcome = error instanceof CircuitBreakerTimeoutError ? 'timed out' : 'rejected';
+      },
+    );
     expect(parked.map((link) => link.delayMs)).toEqual([MAX_TIMER_DELAY_MS]);
 
     // 24.9 days pass: the first link elapses and arms the rest of the timeout.
-    parkingLongTimeouts(parked, () => { parked[0]!.callback(); });
+    parkingLongTimeouts(parked, () => {
+      parked[0]!.callback();
+    });
     await nextTurn();
     expect(outcome).toBe('pending');
     expect(parked.map((link) => link.delayMs)).toEqual([MAX_TIMER_DELAY_MS, THIRTY_DAYS_MS - MAX_TIMER_DELAY_MS]);
 
-    parkingLongTimeouts(parked, () => { parked[1]!.callback(); });
+    parkingLongTimeouts(parked, () => {
+      parked[1]!.callback();
+    });
     await settled;
     expect(outcome).toBe('timed out');
     expect(breaker.state).toBe('open');
@@ -178,8 +241,14 @@ describe('CircuitBreaker — a call timeout past the host timer ceiling', () => 
   test('a timeout under the ceiling still fails a slow call on time', async () => {
     // The chain must not have moved the ordinary case: one link, the delay asked for.
     const breaker = new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 1_000, callTimeoutMs: 20 });
-    await expect(breaker.call(() => new Promise<never>(() => { /* never settles */ })))
-      .rejects.toBeInstanceOf(CircuitBreakerTimeoutError);
+    await expect(
+      breaker.call(
+        () =>
+          new Promise<never>(() => {
+            /* never settles */
+          }),
+      ),
+    ).rejects.toBeInstanceOf(CircuitBreakerTimeoutError);
     expect(breaker.state).toBe('open');
   });
 });
@@ -187,10 +256,17 @@ describe('CircuitBreaker — a call timeout past the host timer ceiling', () => 
 describe('CircuitBreaker — filtering', () => {
   test('isFailure=false skips the failure count', async () => {
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
       isFailure: (err) => !(err.message === 'expected'),
     });
-    try { await breaker.call(async () => { throw new Error('expected'); }); } catch { /* */ }
+    try {
+      await breaker.call(async () => {
+        throw new Error('expected');
+      });
+    } catch {
+      /* */
+    }
     expect(breaker.state).toBe('closed'); // error was not counted
   });
 
@@ -199,7 +275,13 @@ describe('CircuitBreaker — filtering', () => {
     const states: string[] = [];
     breaker.onStateChange((s) => states.push(s));
 
-    try { await breaker.call(async () => { throw new Error('x'); }); } catch { /* */ }
+    try {
+      await breaker.call(async () => {
+        throw new Error('x');
+      });
+    } catch {
+      /* */
+    }
     // The elapsed time IS the assertion: 30 ms outlasts the 20 ms reset timeout, so
     // the exact transition sequence below includes 'half-open'.
     await sleep(30);
@@ -214,10 +296,14 @@ describe('CircuitBreaker — filtering', () => {
 // previously-unvalidated callTimeoutMs and missing required fields.
 describe('CircuitBreaker — options validation', () => {
   test('builder form is equivalent to a plain object', async () => {
-    const breaker = new CircuitBreaker(CircuitBreakerOptions.create()
-      .withMaxFailures(1)
-      .withResetTimeoutMs(1_000));
-    try { await breaker.call(async () => { throw new Error('x'); }); } catch { /* */ }
+    const breaker = new CircuitBreaker(CircuitBreakerOptions.create().withMaxFailures(1).withResetTimeoutMs(1_000));
+    try {
+      await breaker.call(async () => {
+        throw new Error('x');
+      });
+    } catch {
+      /* */
+    }
     expect(breaker.state).toBe('open');
   });
 
@@ -248,55 +334,51 @@ describe('CircuitBreaker — options validation', () => {
   });
 
   test('rejects a backoffFactor below 1 or non-finite with OptionsError', () => {
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, backoffFactor: 0.5 }))
-      .toThrow(OptionsError);
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, backoffFactor: 0 }))
-      .toThrow(/backoffFactor/);
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, backoffFactor: Infinity }))
-      .toThrow(/backoffFactor/);
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, backoffFactor: 0.5 })).toThrow(OptionsError);
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, backoffFactor: 0 })).toThrow(/backoffFactor/);
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, backoffFactor: Infinity })).toThrow(/backoffFactor/);
     // 1 is the neutral value and has to stay legal — it is what reference.conf
     // publishes.
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, backoffFactor: 1 }))
-      .not.toThrow();
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, backoffFactor: 1 })).not.toThrow();
   });
 
   test('rejects a randomFactor outside [0, 1] with OptionsError', () => {
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, randomFactor: -0.1 }))
-      .toThrow(OptionsError);
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, randomFactor: 1.5 }))
-      .toThrow(/randomFactor/);
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, randomFactor: 1 }))
-      .not.toThrow();
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, randomFactor: -0.1 })).toThrow(OptionsError);
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, randomFactor: 1.5 })).toThrow(/randomFactor/);
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, randomFactor: 1 })).not.toThrow();
   });
 
   test('rejects a non-positive maxResetTimeoutMs, and one below resetTimeoutMs', () => {
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, maxResetTimeoutMs: 0 }))
-      .toThrow(/maxResetTimeoutMs/);
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, maxResetTimeoutMs: Infinity }))
-      .toThrow(/maxResetTimeoutMs/);
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, maxResetTimeoutMs: 0 })).toThrow(/maxResetTimeoutMs/);
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, maxResetTimeoutMs: Infinity })).toThrow(
+      /maxResetTimeoutMs/,
+    );
     // The cross-field rule: a ceiling under the base window would silently
     // shorten the very first open, so it is refused rather than applied.
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 5_000, maxResetTimeoutMs: 1_000 }))
-      .toThrow(/maxResetTimeoutMs/);
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 5_000, maxResetTimeoutMs: 1_000 })).toThrow(
+      /maxResetTimeoutMs/,
+    );
     // And against the EFFECTIVE ceiling, so an unset one is checked too — the
     // built-in ceiling is 60 s, and this window is longer.
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 300_000 }))
-      .toThrow(/maxResetTimeoutMs/);
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 300_000, maxResetTimeoutMs: 600_000 }))
-      .not.toThrow();
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 300_000 })).toThrow(/maxResetTimeoutMs/);
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 300_000, maxResetTimeoutMs: 600_000 })).not.toThrow();
   });
 
   test('rejects an ignoredErrorNames member that is not a non-empty string', () => {
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, ignoredErrorNames: [''] }))
-      .toThrow(/ignoredErrorNames\[0\]/);
-    expect(() => new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 10,
-      ignoredErrorNames: ['Ok', 7 as unknown as string],
-    })).toThrow(/ignoredErrorNames\[1\]/);
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, ignoredErrorNames: [''] })).toThrow(
+      /ignoredErrorNames\[0\]/,
+    );
+    expect(
+      () =>
+        new CircuitBreaker({
+          maxFailures: 1,
+          resetTimeoutMs: 10,
+          ignoredErrorNames: ['Ok', 7 as unknown as string],
+        }),
+    ).toThrow(/ignoredErrorNames\[1\]/);
     // `[]` is the neutral value and the one reference.conf publishes, so
     // `nonEmptyArray` would have been the wrong rule.
-    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, ignoredErrorNames: [] }))
-      .not.toThrow();
+    expect(() => new CircuitBreaker({ maxFailures: 1, resetTimeoutMs: 10, ignoredErrorNames: [] })).not.toThrow();
   });
 });
 
@@ -339,7 +421,10 @@ describe('CircuitBreaker — reopen backoff', () => {
 
   test('the window grows by backoffFactor once per consecutive open', () => {
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, backoffFactor: 2, maxResetTimeoutMs: 60_000,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      backoffFactor: 2,
+      maxResetTimeoutMs: 60_000,
     });
     expectDelay(scheduleNextOpen(breaker), 1_000);
     expect(breaker.consecutiveOpens).toBe(1);
@@ -350,16 +435,22 @@ describe('CircuitBreaker — reopen backoff', () => {
 
   test('maxResetTimeoutMs is the ceiling the growth stops at', () => {
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, backoffFactor: 10, maxResetTimeoutMs: 5_000,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      backoffFactor: 10,
+      maxResetTimeoutMs: 5_000,
     });
     expectDelay(scheduleNextOpen(breaker), 1_000);
-    expectDelay(scheduleNextOpen(breaker), 5_000);  // 10_000, clamped
-    expectDelay(scheduleNextOpen(breaker), 5_000);  // 100_000, clamped
+    expectDelay(scheduleNextOpen(breaker), 5_000); // 10_000, clamped
+    expectDelay(scheduleNextOpen(breaker), 5_000); // 100_000, clamped
   });
 
   test('closing resets the exponent, so a recovered dependency starts over', () => {
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, backoffFactor: 4, maxResetTimeoutMs: 60_000,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      backoffFactor: 4,
+      maxResetTimeoutMs: 60_000,
     });
     expectDelay(scheduleNextOpen(breaker), 1_000);
     expectDelay(scheduleNextOpen(breaker), 4_000);
@@ -373,13 +464,19 @@ describe('CircuitBreaker — reopen backoff', () => {
 
   test('a failing half-open probe is what grows the window in normal operation', async () => {
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 0, backoffFactor: 2, maxResetTimeoutMs: 60_000,
+      maxFailures: 1,
+      resetTimeoutMs: 0,
+      backoffFactor: 2,
+      maxResetTimeoutMs: 60_000,
     });
     // resetTimeoutMs 0 means the next call always probes, so three failures
     // walk the state machine open -> half-open -> open twice with no waiting.
     for (let attempt = 0; attempt < 3; attempt++) {
-      await expect(breaker.call(async () => { throw new Error('still down'); }))
-        .rejects.toThrow('still down');
+      await expect(
+        breaker.call(async () => {
+          throw new Error('still down');
+        }),
+      ).rejects.toThrow('still down');
     }
     expect(breaker.state).toBe('open');
     expect(breaker.consecutiveOpens).toBe(3);
@@ -390,28 +487,41 @@ describe('CircuitBreaker — reopen backoff', () => {
     // 1 + randomFactor); two exact points pin that affine map, and a third
     // catches a sign or a halving error.
     const lower = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, randomFactor: 0.5, random: () => 0,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      randomFactor: 0.5,
+      random: () => 0,
     });
     expectDelay(scheduleNextOpen(lower), 500);
 
     const middle = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, randomFactor: 0.5, random: () => 0.5,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      randomFactor: 0.5,
+      random: () => 0.5,
     });
     expectDelay(scheduleNextOpen(middle), 1_000);
 
     const upper = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, randomFactor: 0.5, random: () => 0.75,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      randomFactor: 0.5,
+      random: () => 0.75,
     });
     expectDelay(scheduleNextOpen(upper), 1_250);
   });
 
   test('jitter applies to the grown window, not to the base one', () => {
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, backoffFactor: 2,
-      maxResetTimeoutMs: 60_000, randomFactor: 0.5, random: () => 0,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      backoffFactor: 2,
+      maxResetTimeoutMs: 60_000,
+      randomFactor: 0.5,
+      random: () => 0,
     });
-    expectDelay(scheduleNextOpen(breaker), 500);    // 1_000 grown by 2^0, then halved
-    expectDelay(scheduleNextOpen(breaker), 1_000);  // 2_000 grown by 2^1, then halved
+    expectDelay(scheduleNextOpen(breaker), 500); // 1_000 grown by 2^0, then halved
+    expectDelay(scheduleNextOpen(breaker), 1_000); // 2_000 grown by 2^1, then halved
   });
 });
 
@@ -449,18 +559,27 @@ describe('CircuitBreaker — the reopen window stays finite', () => {
     // a second — and `Math.pow(2, 1024)` is `Infinity`, `0 * Infinity` is
     // `NaN`, and `Math.min` propagates that instead of clamping it (#864).
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 0, backoffFactor: 2, maxResetTimeoutMs: 60_000,
+      maxFailures: 1,
+      resetTimeoutMs: 0,
+      backoffFactor: 2,
+      maxResetTimeoutMs: 60_000,
     });
     for (let attempt = 0; attempt < 1_200; attempt++) {
-      await expect(breaker.call(async () => { throw new Error('still down'); }))
-        .rejects.toThrow('still down');
+      await expect(
+        breaker.call(async () => {
+          throw new Error('still down');
+        }),
+      ).rejects.toThrow('still down');
     }
     expect(breaker.consecutiveOpens).toBeGreaterThan(1_024);
 
     // The upstream recovers.  A zero window means the very next call is a
     // probe, so this factory has to actually run.
     let attempted = false;
-    const value = await breaker.call(async () => { attempted = true; return 'recovered'; });
+    const value = await breaker.call(async () => {
+      attempted = true;
+      return 'recovered';
+    });
     expect(attempted).toBe(true);
     expect(value).toBe('recovered');
     expect(breaker.state).toBe('closed');
@@ -475,14 +594,18 @@ describe('CircuitBreaker — the reopen window stays finite', () => {
       for (const backoffFactor of [1, 1.5, 2, 10]) {
         for (const randomFactor of [0, 0.5]) {
           const breaker = new CircuitBreaker({
-            maxFailures: 1, resetTimeoutMs, backoffFactor, randomFactor,
-            maxResetTimeoutMs: 60_000, random: () => 0.75,
+            maxFailures: 1,
+            resetTimeoutMs,
+            backoffFactor,
+            randomFactor,
+            maxResetTimeoutMs: 60_000,
+            random: () => 0.75,
           });
           for (const [index, probeAt] of walkOpenCycles(breaker, 2_100).entries()) {
             if (!Number.isFinite(probeAt)) {
               wedged.push(
                 `resetTimeoutMs=${resetTimeoutMs} backoffFactor=${backoffFactor}`
-                + ` randomFactor=${randomFactor} firstWedgedAtOpen=${index + 1}`,
+                  + ` randomFactor=${randomFactor} firstWedgedAtOpen=${index + 1}`,
               );
               break;
             }
@@ -500,14 +623,22 @@ describe('CircuitBreaker — ignored error names', () => {
     const thrown = new Error(`${name} happened`);
     thrown.name = name;
     let caught: unknown;
-    try { await breaker.call(async () => { throw thrown; }); } catch (e) { caught = e; }
+    try {
+      await breaker.call(async () => {
+        throw thrown;
+      });
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBe(thrown);
     return thrown;
   }
 
   test('a listed name never counts, and still rejects to the caller', async () => {
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, ignoredErrorNames: ['ValidationError'],
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      ignoredErrorNames: ['ValidationError'],
     });
     await callThrowing(breaker, 'ValidationError');
     await callThrowing(breaker, 'ValidationError');
@@ -516,7 +647,9 @@ describe('CircuitBreaker — ignored error names', () => {
 
   test('an unlisted name still opens the breaker', async () => {
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, ignoredErrorNames: ['ValidationError'],
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      ignoredErrorNames: ['ValidationError'],
     });
     await callThrowing(breaker, 'SocketError');
     expect(breaker.state).toBe('open');
@@ -528,7 +661,8 @@ describe('CircuitBreaker — ignored error names', () => {
     // not be able to overrule it — otherwise the leaf goes inert for exactly
     // the deployments that set it.
     const listedButCounted = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
       ignoredErrorNames: ['ValidationError'],
       isFailure: () => true,
     });
@@ -537,7 +671,8 @@ describe('CircuitBreaker — ignored error names', () => {
 
     // And in the other direction: for an UNlisted name isFailure still decides.
     const unlistedAndExcused = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
       ignoredErrorNames: ['ValidationError'],
       isFailure: () => false,
     });
@@ -547,12 +682,22 @@ describe('CircuitBreaker — ignored error names', () => {
 
   test('CircuitBreakerTimeoutError is listable, and then a slow call is free', async () => {
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, callTimeoutMs: 20,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      callTimeoutMs: 20,
       ignoredErrorNames: ['CircuitBreakerTimeoutError'],
     });
     let caught: unknown = null;
-    try { await breaker.call(() => new Promise(() => { /* never resolves */ })); }
-    catch (e) { caught = e; }
+    try {
+      await breaker.call(
+        () =>
+          new Promise(() => {
+            /* never resolves */
+          }),
+      );
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(CircuitBreakerTimeoutError);
     // Surprising, coherent, and documented: a call that blew its own deadline
     // does not count against the breaker.
@@ -572,15 +717,17 @@ describe('CircuitBreaker — ignored error names', () => {
  */
 describe('CircuitBreaker — a per-call classifier', () => {
   /** Throw `name` from a breaker call, optionally with a per-call classifier. */
-  async function callThrowingWith(
-    breaker: CircuitBreaker,
-    name: string,
-    isFailure?: (error: Error) => boolean,
-  ): Promise<Error> {
+  async function callThrowingWith(breaker: CircuitBreaker, name: string, isFailure?: (error: Error) => boolean): Promise<Error> {
     const thrown = new Error(`${name} happened`);
     thrown.name = name;
     let caught: unknown;
-    try { await breaker.call(async () => { throw thrown; }, isFailure); } catch (e) { caught = e; }
+    try {
+      await breaker.call(async () => {
+        throw thrown;
+      }, isFailure);
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBe(thrown);
     return thrown;
   }
@@ -602,13 +749,17 @@ describe('CircuitBreaker — a per-call classifier', () => {
     // Last word rather than conjunction: the caller knows what *this* call
     // means, while a shared instance's option was chosen by whoever built it.
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, isFailure: () => false,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      isFailure: () => false,
     });
     await callThrowingWith(breaker, 'SocketError', () => true);
     expect(breaker.state).toBe('open');
 
     const excusedByOption = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, isFailure: () => false,
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      isFailure: () => false,
     });
     await callThrowingWith(excusedByOption, 'SocketError');
     expect(excusedByOption.state).toBe('closed');
@@ -618,7 +769,9 @@ describe('CircuitBreaker — a per-call classifier', () => {
     // The operator's half of the classifier arrives from a config file and
     // cannot be overruled by a compiled predicate — per-call or not.
     const breaker = new CircuitBreaker({
-      maxFailures: 1, resetTimeoutMs: 1_000, ignoredErrorNames: ['ValidationError'],
+      maxFailures: 1,
+      resetTimeoutMs: 1_000,
+      ignoredErrorNames: ['ValidationError'],
     });
     await callThrowingWith(breaker, 'ValidationError', () => true);
     expect(breaker.state).toBe('closed');

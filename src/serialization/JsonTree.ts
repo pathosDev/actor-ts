@@ -110,9 +110,19 @@ export const SERIALIZED_TAG = '__serialized__';
  * other fails the suite instead of silently losing data (#1036).
  */
 export const TYPE_TAGS: ReadonlySet<string> = new Set([
-  DATE_TAG, BYTES_TAG, MAP_TAG, SET_TAG, BIDIRECTIONAL_MAP_TAG,
-  BIDIRECTIONAL_MULTI_MAP_TAG, BIGINT_TAG,
-  NUMBER_TAG, UNDEFINED_TAG, REGEXP_TAG, URL_TAG, ERROR_TAG, TYPEDARRAY_TAG,
+  DATE_TAG,
+  BYTES_TAG,
+  MAP_TAG,
+  SET_TAG,
+  BIDIRECTIONAL_MAP_TAG,
+  BIDIRECTIONAL_MULTI_MAP_TAG,
+  BIGINT_TAG,
+  NUMBER_TAG,
+  UNDEFINED_TAG,
+  REGEXP_TAG,
+  URL_TAG,
+  ERROR_TAG,
+  TYPEDARRAY_TAG,
 ]);
 
 /**
@@ -135,18 +145,18 @@ const RESERVED_TAGS: ReadonlySet<string> = new Set([...TYPE_TAGS, ...FRAMING_TAG
  * they are written by people, in code and in HOCON.
  */
 const TAG_BY_NAME: Readonly<Record<JsonTreeTagName, string>> = {
-  'date': DATE_TAG,
-  'bytes': BYTES_TAG,
-  'map': MAP_TAG,
-  'set': SET_TAG,
+  date: DATE_TAG,
+  bytes: BYTES_TAG,
+  map: MAP_TAG,
+  set: SET_TAG,
   'bidirectional-map': BIDIRECTIONAL_MAP_TAG,
   'bidirectional-multi-map': BIDIRECTIONAL_MULTI_MAP_TAG,
-  'bigint': BIGINT_TAG,
-  'number': NUMBER_TAG,
-  'undefined': UNDEFINED_TAG,
-  'regexp': REGEXP_TAG,
-  'url': URL_TAG,
-  'error': ERROR_TAG,
+  bigint: BIGINT_TAG,
+  number: NUMBER_TAG,
+  undefined: UNDEFINED_TAG,
+  regexp: REGEXP_TAG,
+  url: URL_TAG,
+  error: ERROR_TAG,
   'typed-array': TYPEDARRAY_TAG,
 };
 
@@ -348,9 +358,7 @@ function encodeNode(value: unknown, context: EncodeContext, allowToJson: boolean
   }
   if (value instanceof Promise || value instanceof WeakMap || value instanceof WeakSet) {
     // Inherently non-serialisable — refuse loudly instead of storing `{}`.
-    throw new SerializationError(
-      `Unsupported value of type ${value.constructor.name} at ${formatPath(context.path)}`,
-    );
+    throw new SerializationError(`Unsupported value of type ${value.constructor.name} at ${formatPath(context.path)}`);
   }
   if (Array.isArray(value)) return encodeArray(value, context);
   if (typeof value === 'object') return encodeObject(value, context, allowToJson);
@@ -397,10 +405,7 @@ function enterContainer(container: object, context: EncodeContext): void {
  * loop would be a second place for the `undefined`-in-value-position rule to
  * drift.  The caller owns `enterContainer` / `ancestors.delete`.
  */
-function encodeEntryPairs(
-  entries: Iterable<readonly [unknown, unknown]>,
-  context: EncodeContext,
-): Array<[unknown, unknown]> {
+function encodeEntryPairs(entries: Iterable<readonly [unknown, unknown]>, context: EncodeContext): Array<[unknown, unknown]> {
   const encoded: Array<[unknown, unknown]> = [];
   let index = 0;
   for (const [key, entryValue] of entries) {
@@ -431,10 +436,7 @@ function encodeMap(map: ReadonlyMap<unknown, unknown>, context: EncodeContext): 
  * by it, so storing both would double the row for nothing and give a decoder
  * two sources of truth to disagree about.
  */
-function encodeBidirectionalMap(
-  map: BidirectionalMap<unknown, unknown>,
-  context: EncodeContext,
-): unknown {
+function encodeBidirectionalMap(map: BidirectionalMap<unknown, unknown>, context: EncodeContext): unknown {
   enterContainer(map, context);
   try {
     return { [BIDIRECTIONAL_MAP_TAG]: encodeEntryPairs(map.entries(), context) };
@@ -453,10 +455,7 @@ function encodeBidirectionalMap(
  * one value, where here a row's second half is a list whose members each need
  * the `undefined`-in-value-position rule applied individually.
  */
-function encodeBidirectionalMultiMap(
-  map: BidirectionalMultiMap<unknown, unknown>,
-  context: EncodeContext,
-): unknown {
+function encodeBidirectionalMultiMap(map: BidirectionalMultiMap<unknown, unknown>, context: EncodeContext): unknown {
   enterContainer(map, context);
   try {
     const rows: Array<[unknown, unknown[]]> = [];
@@ -620,20 +619,13 @@ function decodeNode(value: unknown, context: DecodeContext, depth: number): unkn
  * would recurse without ever charging for it, and the cap would be silently
  * absent for exactly that shape.
  */
-function decodeTagged(
-  key: string,
-  obj: Record<string, unknown>,
-  context: DecodeContext,
-  depth: number,
-): unknown {
+function decodeTagged(key: string, obj: Record<string, unknown>, context: DecodeContext, depth: number): unknown {
   const childDepth = depth + 1;
   // Ahead of the switch, so a refused tag's content is never read: a refused
   // `__regexp__` is not compiled, a refused `__bigint__` never reaches
   // `BigInt()`.  `NAME_BY_TAG` holds type tags only, so `__literal__` and any
   // non-tag key fall through to the switch as before.
-  const refusedName = context.admittedTags === null || context.admittedTags.has(key)
-    ? undefined
-    : NAME_BY_TAG.get(key);
+  const refusedName = context.admittedTags === null || context.admittedTags.has(key) ? undefined : NAME_BY_TAG.get(key);
   if (refusedName !== undefined) throw new RefusedTagError(refusedName);
   switch (key) {
     case DATE_TAG: {
@@ -649,13 +641,12 @@ function decodeTagged(
     case MAP_TAG: {
       const entries = obj[MAP_TAG];
       if (!Array.isArray(entries)) throw malformedTag(MAP_TAG, 'an array of entry pairs');
-      return new Map(entries.map((entry) => {
-        if (!Array.isArray(entry) || entry.length !== 2) throw malformedTag(MAP_TAG, 'an array of entry pairs');
-        return [
-          decodeNode(entry[0], context, childDepth),
-          decodeNode(entry[1], context, childDepth),
-        ] as [unknown, unknown];
-      }));
+      return new Map(
+        entries.map((entry) => {
+          if (!Array.isArray(entry) || entry.length !== 2) throw malformedTag(MAP_TAG, 'an array of entry pairs');
+          return [decodeNode(entry[0], context, childDepth), decodeNode(entry[1], context, childDepth)] as [unknown, unknown];
+        }),
+      );
     }
     case BIDIRECTIONAL_MAP_TAG: {
       const entries = obj[BIDIRECTIONAL_MAP_TAG];
@@ -665,15 +656,14 @@ function decodeTagged(
       // The constructor rebuilds the reverse direction from these pairs, so a
       // row that somehow carries a duplicate value resolves last-wins rather
       // than restoring a map whose two halves disagree.
-      return new BidirectionalMap(entries.map((entry) => {
-        if (!Array.isArray(entry) || entry.length !== 2) {
-          throw malformedTag(BIDIRECTIONAL_MAP_TAG, 'an array of entry pairs');
-        }
-        return [
-          decodeNode(entry[0], context, childDepth),
-          decodeNode(entry[1], context, childDepth),
-        ] as [unknown, unknown];
-      }));
+      return new BidirectionalMap(
+        entries.map((entry) => {
+          if (!Array.isArray(entry) || entry.length !== 2) {
+            throw malformedTag(BIDIRECTIONAL_MAP_TAG, 'an array of entry pairs');
+          }
+          return [decodeNode(entry[0], context, childDepth), decodeNode(entry[1], context, childDepth)] as [unknown, unknown];
+        }),
+      );
     }
     case BIDIRECTIONAL_MULTI_MAP_TAG: {
       const rows = obj[BIDIRECTIONAL_MULTI_MAP_TAG];
@@ -705,11 +695,16 @@ function decodeTagged(
     }
     case NUMBER_TAG: {
       switch (obj[NUMBER_TAG]) {
-        case 'nan': return NaN;
-        case 'infinity': return Infinity;
-        case '-infinity': return -Infinity;
-        case '-0': return -0;
-        default: throw malformedTag(NUMBER_TAG, "'nan', 'infinity', '-infinity' or '-0'");
+        case 'nan':
+          return NaN;
+        case 'infinity':
+          return Infinity;
+        case '-infinity':
+          return -Infinity;
+        case '-0':
+          return -0;
+        default:
+          throw malformedTag(NUMBER_TAG, "'nan', 'infinity', '-infinity' or '-0'");
       }
     }
     case UNDEFINED_TAG: {
@@ -800,9 +795,7 @@ function decodeError(inner: unknown, context: DecodeContext, depth: number): Err
   if (typeof payload.name !== 'string' || typeof payload.message !== 'string') {
     throw malformedTag(ERROR_TAG, 'a { name, message } object');
   }
-  const errors = Array.isArray(payload.errors)
-    ? (decodeNode(payload.errors, context, depth + 1) as unknown[])
-    : undefined;
+  const errors = Array.isArray(payload.errors) ? (decodeNode(payload.errors, context, depth + 1) as unknown[]) : undefined;
   const out = rebuildError(payload.name, payload.message, errors);
   if ('cause' in payload) {
     (out as { cause?: unknown }).cause = decodeNode(payload.cause, context, depth + 1);
@@ -835,11 +828,7 @@ function decodeLiteral(inner: unknown, context: DecodeContext, depth: number): u
 }
 
 /** `depth` is the level of `obj` itself; its property values sit one below. */
-function decodePlainObject(
-  obj: Record<string, unknown>,
-  context: DecodeContext,
-  depth: number,
-): Record<string, unknown> {
+function decodePlainObject(obj: Record<string, unknown>, context: DecodeContext, depth: number): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, entryValue] of Object.entries(obj)) {
     defineOwnProperty(out, key, decodeNode(entryValue, context, depth + 1));

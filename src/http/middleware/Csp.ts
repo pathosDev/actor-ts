@@ -78,7 +78,9 @@ function serialize(directives: CspDirectives): string {
 export function contentSecurityPolicy(options: CspOptions = {}): Middleware {
   const resolvedOptions = options as Partial<CspOptionsType>;
   const useDefaults = resolvedOptions.useDefaults ?? true;
-  const merged: CspDirectives = useDefaults ? { ...BASELINE, ...(resolvedOptions.directives ?? {}) } : (resolvedOptions.directives ?? {});
+  const merged: CspDirectives = useDefaults
+    ? { ...BASELINE, ...(resolvedOptions.directives ?? {}) }
+    : (resolvedOptions.directives ?? {});
   const value = serialize(merged);
   const header = (resolvedOptions.reportOnly ?? false) ? 'content-security-policy-report-only' : 'content-security-policy';
   return headerDecorator({ [header]: value });

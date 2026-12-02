@@ -1,15 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { match, P } from 'ts-pattern';
-import {
-  None,
-  Some,
-  firstSome,
-  fromNullable,
-  fromPredicate,
-  none,
-  some,
-  type Option,
-} from '../../../src/util/Option.js';
+import { None, Some, firstSome, fromNullable, fromPredicate, none, some, type Option } from '../../../src/util/Option.js';
 
 describe('Option — constructors', () => {
   test('some wraps a value', () => {
@@ -50,7 +41,11 @@ describe('Option — constructors', () => {
 
 describe('Option — map/flatMap/filter/forEach', () => {
   test('map transforms the inner value on Some', () => {
-    expect(some(3).map((n) => n * 2).getOrElse(0)).toBe(6);
+    expect(
+      some(3)
+        .map((n) => n * 2)
+        .getOrElse(0),
+    ).toBe(6);
   });
 
   test('map is a no-op on None', () => {
@@ -59,20 +54,35 @@ describe('Option — map/flatMap/filter/forEach', () => {
   });
 
   test('flatMap chains through to a new Option', () => {
-    const divideByHalving = (n: number): Option<number> =>
-      n % 2 === 0 ? some(n / 2) : none;
+    const divideByHalving = (n: number): Option<number> => (n % 2 === 0 ? some(n / 2) : none);
     expect(some(8).flatMap(divideByHalving).flatMap(divideByHalving).getOrElse(-1)).toBe(2);
     expect(some(7).flatMap(divideByHalving).isNone()).toBe(true);
   });
 
   test('filter keeps Some only when predicate holds', () => {
-    expect(some(5).filter((n) => n > 0).isSome()).toBe(true);
-    expect(some(-1).filter((n) => n > 0).isNone()).toBe(true);
+    expect(
+      some(5)
+        .filter((n) => n > 0)
+        .isSome(),
+    ).toBe(true);
+    expect(
+      some(-1)
+        .filter((n) => n > 0)
+        .isNone(),
+    ).toBe(true);
   });
 
   test('filterNot is the inverse of filter', () => {
-    expect(some(5).filterNot((n) => n > 0).isNone()).toBe(true);
-    expect(some(-1).filterNot((n) => n > 0).isSome()).toBe(true);
+    expect(
+      some(5)
+        .filterNot((n) => n > 0)
+        .isNone(),
+    ).toBe(true);
+    expect(
+      some(-1)
+        .filterNot((n) => n > 0)
+        .isSome(),
+    ).toBe(true);
     expect((none as Option<number>).filterNot((n) => n > 0).isNone()).toBe(true);
   });
 
@@ -83,10 +93,14 @@ describe('Option — map/flatMap/filter/forEach', () => {
     // and `expect(seen).toBe(42)` fails to typecheck under
     // `tsconfig.dev.json` (#17).
     const box: { seen: number | null } = { seen: null };
-    some(42).forEach((n) => { box.seen = n; });
+    some(42).forEach((n) => {
+      box.seen = n;
+    });
     expect(box.seen).toBe(42);
 
-    (none as Option<number>).forEach((n) => { box.seen = n; });
+    (none as Option<number>).forEach((n) => {
+      box.seen = n;
+    });
     expect(box.seen).toBe(42); // unchanged
   });
 });
@@ -94,7 +108,11 @@ describe('Option — map/flatMap/filter/forEach', () => {
 describe('Option — getOrElse / orElse', () => {
   test('Some.getOrElse returns its value, ignoring the fallback', () => {
     expect(some(10).getOrElse(0)).toBe(10);
-    expect(some(10).getOrElse(() => { throw new Error('not called'); })).toBe(10);
+    expect(
+      some(10).getOrElse(() => {
+        throw new Error('not called');
+      }),
+    ).toBe(10);
   });
 
   test('None.getOrElse returns the fallback', () => {
@@ -103,7 +121,10 @@ describe('Option — getOrElse / orElse', () => {
 
   test('None.getOrElse calls the thunk only when needed', () => {
     let calls = 0;
-    const val = (none as Option<string>).getOrElse(() => { calls++; return 'fallback'; });
+    const val = (none as Option<string>).getOrElse(() => {
+      calls++;
+      return 'fallback';
+    });
     expect(val).toBe('fallback');
     expect(calls).toBe(1);
   });
@@ -111,7 +132,13 @@ describe('Option — getOrElse / orElse', () => {
   test('Some.orElse keeps itself, ignoring the alternative', () => {
     const result = some(1).orElse(some(2));
     expect(result.getOrElse(-1)).toBe(1);
-    expect(some(1).orElse(() => { throw new Error('not called'); }).getOrElse(-1)).toBe(1);
+    expect(
+      some(1)
+        .orElse(() => {
+          throw new Error('not called');
+        })
+        .getOrElse(-1),
+    ).toBe(1);
   });
 
   test('None.orElse returns the alternative (eager or lazy)', () => {
@@ -151,8 +178,18 @@ describe('Option — exists / forall / contains / fold', () => {
   });
 
   test('fold collapses to a single value', () => {
-    expect(some(7).fold(() => -1, (n) => n * 2)).toBe(14);
-    expect((none as Option<number>).fold(() => -1, (n) => n * 2)).toBe(-1);
+    expect(
+      some(7).fold(
+        () => -1,
+        (n) => n * 2,
+      ),
+    ).toBe(14);
+    expect(
+      (none as Option<number>).fold(
+        () => -1,
+        (n) => n * 2,
+      ),
+    ).toBe(-1);
   });
 });
 

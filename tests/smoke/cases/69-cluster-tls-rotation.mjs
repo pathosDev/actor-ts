@@ -42,23 +42,28 @@ export async function run({ actorTs, loadEntry }) {
   });
 
   const sockets = [];
-  const presented = () => new Promise((resolve, reject) => {
-    const socket = connect({ host: HOST, port, ca, servername: 'localhost' }, () => {
-      resolve({ name: String(socket.getPeerCertificate().subject?.CN), socket });
+  const presented = () =>
+    new Promise((resolve, reject) => {
+      const socket = connect({ host: HOST, port, ca, servername: 'localhost' }, () => {
+        resolve({ name: String(socket.getPeerCertificate().subject?.CN), socket });
+      });
+      sockets.push(socket);
+      socket.once('error', reject);
     });
-    sockets.push(socket);
-    socket.once('error', reject);
-  });
 
   const transport = new TcpTransport(new NodeAddress('smoke-rotation', HOST, port, 'run-1'), new NoopLogger(), {
-    tls: await material('first'), bindHost: HOST, bindPort: port,
+    tls: await material('first'),
+    bindHost: HOST,
+    bindPort: port,
   });
   await transport.start();
   try {
     const before = await presented();
     if (before.name !== 'first') throw new Error(`expected the first certificate, got ${before.name}`);
     let closedEarly = false;
-    before.socket.once('close', () => { closedEarly = true; });
+    before.socket.once('close', () => {
+      closedEarly = true;
+    });
 
     await transport.reloadTls(await material('second'));
 

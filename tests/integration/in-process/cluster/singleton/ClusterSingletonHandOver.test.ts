@@ -28,16 +28,10 @@ import { Actor } from '../../../../../src/Actor.js';
 import type { ActorRef } from '../../../../../src/ActorRef.js';
 import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../../src/cluster/ClusterOptions.js';
-import {
-  singletonManagerPath,
-  StartSingletonOptions,
-} from '../../../../../src/cluster/singleton/index.js';
+import { singletonManagerPath, StartSingletonOptions } from '../../../../../src/cluster/singleton/index.js';
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
-import {
-  InMemoryLease,
-  inMemoryLeaseStore,
-} from '../../../../../src/coordination/leases/InMemoryLease.js';
+import { InMemoryLease, inMemoryLeaseStore } from '../../../../../src/coordination/leases/InMemoryLease.js';
 import { LeaseOptions } from '../../../../../src/coordination/LeaseOptions.js';
 import type { LogContextData } from '../../../../../src/LogContext.js';
 import { LogLevel, type Logger } from '../../../../../src/Logger.js';
@@ -60,12 +54,24 @@ class WarningCollector implements Logger {
   readonly level = LogLevel.Debug;
   readonly warnings: string[] = [];
 
-  debug(): void { /* discarded */ }
-  info(): void { /* discarded */ }
-  error(): void { /* discarded */ }
-  warn(message: string): void { this.warnings.push(message); }
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  debug(): void {
+    /* discarded */
+  }
+  info(): void {
+    /* discarded */
+  }
+  error(): void {
+    /* discarded */
+  }
+  warn(message: string): void {
+    this.warnings.push(message);
+  }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 
   /** Whether any collected warning contains `fragment`. */
   saw(fragment: string): boolean {
@@ -122,7 +128,9 @@ class SingletonCensus {
   readonly received: string[] = [];
   peak = 0;
 
-  liveOn(where: string): number { return this.live.get(where) ?? 0; }
+  liveOn(where: string): number {
+    return this.live.get(where) ?? 0;
+  }
 
   total(): number {
     let sum = 0;
@@ -152,9 +160,13 @@ class SlowStoppingMarker extends Actor<string> {
     private readonly census: SingletonCensus,
     private readonly where: string,
     private readonly stopDelayMs: number,
-  ) { super(); }
+  ) {
+    super();
+  }
 
-  override preStart(): void { this.census._started(this.where); }
+  override preStart(): void {
+    this.census._started(this.where);
+  }
 
   override async postStop(): Promise<void> {
     // The elapsed time IS the property: the instance has to still be live here,
@@ -180,14 +192,18 @@ class DeadLetterCollector extends Actor<DeadLetter> {
   constructor(
     private readonly seen: unknown[],
     private readonly subscribed: { value: boolean },
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override preStart(): void {
     this.system.eventStream.subscribe(this.self, DeadLetter);
     this.subscribed.value = true;
   }
 
-  override onReceive(message: DeadLetter): void { this.seen.push(message.message); }
+  override onReceive(message: DeadLetter): void {
+    this.seen.push(message.message);
+  }
 }
 
 describe('ClusterSingleton — hand-over on a leader move (#949)', () => {
@@ -210,16 +226,16 @@ describe('ClusterSingleton — hand-over on a leader move (#949)', () => {
 
     const nodeA = await startNode({ systemName, port: 53_101, seeds: [`${systemName}@h:53102`] });
     startOn(nodeA, 'a');
-    await awaitCondition(
-      () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      { timeoutMs: 5_000, label: 'both nodes are up' },
-    );
+    await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+      timeoutMs: 5_000,
+      label: 'both nodes are up',
+    });
 
     // A sorts first, so A is the leader and therefore the host.
-    await awaitCondition(
-      () => census.liveOn('a') === 1 && census.liveOn('b') === 0,
-      { timeoutMs: 8_000, label: 'the singleton has moved to A' },
-    );
+    await awaitCondition(() => census.liveOn('a') === 1 && census.liveOn('b') === 0, {
+      timeoutMs: 8_000,
+      label: 'the singleton has moved to A',
+    });
 
     // The assertion this issue exists for.  Without the hand-over, A spawns off
     // its own `SelfUp` while B's instance is still 400 ms into `postStop`, so
@@ -259,16 +275,13 @@ describe('ClusterSingleton — hand-over on a leader move (#949)', () => {
     // Mid-hand-over: A is the elected host and has no instance yet, because B
     // is still draining.  Pre-fix this state does not exist at all — A spawns
     // immediately — so this wait is itself part of the binding.
-    await awaitCondition(
-      () => nodeA.cluster.isLeader() && census.liveOn('a') === 0 && census.liveOn('b') === 1,
-      { timeoutMs: 5_000, label: 'A is the elected host and is still waiting for B' },
-    );
+    await awaitCondition(() => nodeA.cluster.isLeader() && census.liveOn('a') === 0 && census.liveOn('b') === 1, {
+      timeoutMs: 5_000,
+      label: 'A is the elected host and is still waiting for B',
+    });
     fromA.tell('during-the-handover');
 
-    await awaitCondition(
-      () => census.received.length > 0,
-      { timeoutMs: 8_000, label: 'the held message reached an instance' },
-    );
+    await awaitCondition(() => census.received.length > 0, { timeoutMs: 8_000, label: 'the held message reached an instance' });
     // It reached the *new* instance, not a torn-down old one.
     expect(census.received).toEqual(['a:during-the-handover']);
     expect(census.peak).toBe(1);
@@ -287,10 +300,10 @@ describe('ClusterSingleton — hand-over on a leader move (#949)', () => {
     const census = new SingletonCensus();
     const nodeB = await startNode({ systemName, port: 53_302, seeds: [] });
     const nodeA = await startNode({ systemName, port: 53_301, seeds: [`${systemName}@h:53302`] });
-    await awaitCondition(
-      () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      { timeoutMs: 5_000, label: 'both nodes are up' },
-    );
+    await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+      timeoutMs: 5_000,
+      label: 'both nodes are up',
+    });
 
     const singletonOptions = StartSingletonOptions.create<string>()
       .withTypeName('unanswered')
@@ -298,10 +311,10 @@ describe('ClusterSingleton — hand-over on a leader move (#949)', () => {
       .withActor(() => new SlowStoppingMarker(census, 'a', 0));
     nodeA.cluster.singleton.start(singletonOptions);
 
-    await awaitCondition(
-      () => census.liveOn('a') === 1,
-      { timeoutMs: 5_000, label: 'A hosted anyway once the hand-over timed out' },
-    );
+    await awaitCondition(() => census.liveOn('a') === 1, {
+      timeoutMs: 5_000,
+      label: 'A hosted anyway once the hand-over timed out',
+    });
     expect(nodeA.log.saw('did not acknowledge the hand-over')).toBe(true);
     expect(nodeA.log.saw('Availability was chosen over uniqueness')).toBe(true);
 
@@ -323,10 +336,10 @@ describe('ClusterSingleton — hand-over on a leader move (#949)', () => {
     const census = new SingletonCensus();
     const nodeB = await startNode({ systemName, port: 53_1002, seeds: [] });
     const nodeA = await startNode({ systemName, port: 53_1001, seeds: [`${systemName}@h:531002`] });
-    await awaitCondition(
-      () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      { timeoutMs: 5_000, label: 'both nodes are up' },
-    );
+    await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+      timeoutMs: 5_000,
+      label: 'both nodes are up',
+    });
 
     const singletonOptions = StartSingletonOptions.create<string>()
       .withTypeName('departing')
@@ -341,10 +354,10 @@ describe('ClusterSingleton — hand-over on a leader move (#949)', () => {
     expect(census.liveOn('a')).toBe(0);
 
     await stopNode(nodeB);
-    await awaitCondition(
-      () => census.liveOn('a') === 1,
-      { timeoutMs: 6_000, label: 'A hosts once the silent peer has left the cluster' },
-    );
+    await awaitCondition(() => census.liveOn('a') === 1, {
+      timeoutMs: 6_000,
+      label: 'A hosts once the silent peer has left the cluster',
+    });
     expect(nodeA.log.saw('did not acknowledge the hand-over')).toBe(false);
 
     await stopNode(nodeA);
@@ -360,10 +373,10 @@ describe('ClusterSingleton — hand-over on a leader move (#949)', () => {
     const census = new SingletonCensus();
     const nodeB = await startNode({ systemName, port: 53_402, seeds: [] });
     const nodeA = await startNode({ systemName, port: 53_401, seeds: [`${systemName}@h:53402`] });
-    await awaitCondition(
-      () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      { timeoutMs: 5_000, label: 'both nodes are up' },
-    );
+    await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+      timeoutMs: 5_000,
+      label: 'both nodes are up',
+    });
     nodeB.cluster.singleton.ref<string>('proxied');
 
     const singletonOptions = StartSingletonOptions.create<string>()
@@ -373,10 +386,10 @@ describe('ClusterSingleton — hand-over on a leader move (#949)', () => {
       .withActor(() => new SlowStoppingMarker(census, 'a', 0));
     nodeA.cluster.singleton.start(singletonOptions);
 
-    await awaitCondition(
-      () => census.liveOn('a') === 1,
-      { timeoutMs: 1_500, label: 'A hosts once the proxy-only node acknowledged' },
-    );
+    await awaitCondition(() => census.liveOn('a') === 1, {
+      timeoutMs: 1_500,
+      label: 'A hosts once the proxy-only node acknowledged',
+    });
     expect(nodeA.log.saw('did not acknowledge the hand-over')).toBe(false);
 
     await stopNode(nodeA);
@@ -413,15 +426,15 @@ describe('ClusterSingleton — nodes whose systems are named differently (#949)'
     // 'alpha' sorts before 'beta' in the address string, so alpha leads.
     const nodeAlpha = await startNode({ systemName: 'alpha', port: 53_901, seeds: ['beta@h:53902'] });
     startOn(nodeAlpha, 'alpha');
-    await awaitCondition(
-      () => nodeAlpha.cluster.upMembers().length === 2 && nodeBeta.cluster.upMembers().length === 2,
-      { timeoutMs: 5_000, label: 'both differently-named nodes are up' },
-    );
+    await awaitCondition(() => nodeAlpha.cluster.upMembers().length === 2 && nodeBeta.cluster.upMembers().length === 2, {
+      timeoutMs: 5_000,
+      label: 'both differently-named nodes are up',
+    });
 
-    await awaitCondition(
-      () => census.liveOn('alpha') === 1 && census.liveOn('beta') === 0,
-      { timeoutMs: 5_000, label: 'the singleton moved to alpha' },
-    );
+    await awaitCondition(() => census.liveOn('alpha') === 1 && census.liveOn('beta') === 0, {
+      timeoutMs: 5_000,
+      label: 'the singleton moved to alpha',
+    });
     expect(census.peak).toBe(1);
     expect(census.timeline).toEqual(['beta:started', 'beta:stopped', 'alpha:started']);
     // Reached by acknowledgment and not by running out of patience — the whole
@@ -441,10 +454,10 @@ describe('ClusterSingleton — nodes whose systems are named differently (#949)'
     const census = new SingletonCensus();
     const nodeAlpha = await startNode({ systemName: 'alpha', port: 53_911, seeds: [] });
     const nodeBeta = await startNode({ systemName: 'beta', port: 53_912, seeds: ['alpha@h:53911'] });
-    await awaitCondition(
-      () => nodeAlpha.cluster.upMembers().length === 2 && nodeBeta.cluster.upMembers().length === 2,
-      { timeoutMs: 5_000, label: 'both differently-named nodes are up' },
-    );
+    await awaitCondition(() => nodeAlpha.cluster.upMembers().length === 2 && nodeBeta.cluster.upMembers().length === 2, {
+      timeoutMs: 5_000,
+      label: 'both differently-named nodes are up',
+    });
 
     // beta takes its proxy first, so its manager path is claimed and it can
     // answer alpha's hand-over request at once rather than making alpha wait out
@@ -459,10 +472,10 @@ describe('ClusterSingleton — nodes whose systems are named differently (#949)'
     await awaitCondition(() => census.liveOn('alpha') === 1, { label: 'alpha hosts the singleton' });
 
     fromBeta.tell('from-beta');
-    await awaitCondition(
-      () => census.received.length > 0,
-      { timeoutMs: 5_000, label: 'the message crossed to the differently-named host' },
-    );
+    await awaitCondition(() => census.received.length > 0, {
+      timeoutMs: 5_000,
+      label: 'the message crossed to the differently-named host',
+    });
     expect(census.received).toEqual(['alpha:from-beta']);
 
     await stopNode(nodeBeta);
@@ -484,10 +497,10 @@ describe('ClusterSingleton — routed to a node that never called start() (#949)
     const census = new SingletonCensus();
     const nodeA = await startNode({ systemName, port: 53_1101, seeds: [] });
     const nodeB = await startNode({ systemName, port: 53_1102, seeds: [`${systemName}@h:531101`] });
-    await awaitCondition(
-      () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      { timeoutMs: 5_000, label: 'both nodes are up' },
-    );
+    await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+      timeoutMs: 5_000,
+      label: 'both nodes are up',
+    });
 
     // A sorts first and is therefore the elected host — and A only ever takes a
     // `ref()`, so nothing anywhere is hosting.  The deployment mistake, seen
@@ -504,10 +517,10 @@ describe('ClusterSingleton — routed to a node that never called start() (#949)
     const fromB = nodeB.cluster.singleton.start(singletonOptions);
     fromB.tell('nowhere-to-go');
 
-    await awaitCondition(
-      () => seenOnA.length > 0,
-      { timeoutMs: 5_000, label: "the undeliverable message reached A's dead letters" },
-    );
+    await awaitCondition(() => seenOnA.length > 0, {
+      timeoutMs: 5_000,
+      label: "the undeliverable message reached A's dead letters",
+    });
     expect(seenOnA).toEqual(['nowhere-to-go']);
     expect(nodeA.log.saw('never called')).toBe(true);
     expect(census.total()).toBe(0);
@@ -529,10 +542,10 @@ describe('ClusterSingleton — who may ask for a hand-over (#949)', () => {
     const census = new SingletonCensus();
     const nodeA = await startNode({ systemName, port: 53_501, seeds: [] });
     const nodeB = await startNode({ systemName, port: 53_502, seeds: [`${systemName}@h:53501`] });
-    await awaitCondition(
-      () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      { timeoutMs: 5_000, label: 'both nodes are up' },
-    );
+    await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+      timeoutMs: 5_000,
+      label: 'both nodes are up',
+    });
 
     const singletonOptions = StartSingletonOptions.create<string>()
       .withTypeName('guarded')
@@ -548,10 +561,10 @@ describe('ClusterSingleton — who may ask for a hand-over (#949)', () => {
       from: null,
       body: { kind: 'singleton.HandOverRequest', typeName: 'guarded' },
     });
-    await awaitCondition(
-      () => nodeA.log.saw('refusing a hand-over request'),
-      { timeoutMs: 3_000, label: 'A refused the request' },
-    );
+    await awaitCondition(() => nodeA.log.saw('refusing a hand-over request'), {
+      timeoutMs: 3_000,
+      label: 'A refused the request',
+    });
     // The assertion is an *absence* — the instance must still be there — and an
     // absence cannot be polled for: it already holds at t=0 and has to still
     // hold after the frame has had every chance to be acted on.
@@ -585,10 +598,10 @@ describe('ClusterSingleton — who may ask for a hand-over (#949)', () => {
       body: { kind: 'singleton.HandOverRequest', typeName: 'closed' },
     });
 
-    await awaitCondition(
-      () => nodeA.log.saw('not a member of this cluster'),
-      { timeoutMs: 3_000, label: 'A refused the outsider' },
-    );
+    await awaitCondition(() => nodeA.log.saw('not a member of this cluster'), {
+      timeoutMs: 3_000,
+      label: 'A refused the outsider',
+    });
     // Absence again: the singleton has to survive the frame, so there is nothing
     // to poll for — only a turn to give the manager and a state to re-read.
     await sleep(150);
@@ -612,13 +625,13 @@ describe('ClusterSingleton — the lease waits for the instance, not for the Poi
     const order: string[] = [];
 
     const leaseFor = (owner: string): InMemoryLease => {
-      const leaseOptions = LeaseOptions.create()
-        .withName('sng-handover-lease-release')
-        .withOwner(owner)
-        .withTtlMs(5_000);
+      const leaseOptions = LeaseOptions.create().withName('sng-handover-lease-release').withOwner(owner).withTtlMs(5_000);
       const lease = new InMemoryLease(leaseOptions);
       const release = lease.release.bind(lease);
-      lease.release = async (): Promise<void> => { order.push(`${owner}:release`); return release(); };
+      lease.release = async (): Promise<void> => {
+        order.push(`${owner}:release`);
+        return release();
+      };
       return lease;
     };
 
@@ -646,10 +659,10 @@ describe('ClusterSingleton — the lease waits for the instance, not for the Poi
       .withAcquireRetryIntervalMs(100);
     nodeA.cluster.singleton.start(aSingletonOptions);
 
-    await awaitCondition(
-      () => census.liveOn('a') === 1 && census.liveOn('b') === 0,
-      { timeoutMs: 10_000, label: 'the leased singleton has moved to A' },
-    );
+    await awaitCondition(() => census.liveOn('a') === 1 && census.liveOn('b') === 0, {
+      timeoutMs: 10_000,
+      label: 'the leased singleton has moved to A',
+    });
     // The ordering is the assertion: B's instance is gone before B lets go of
     // the lease that is A's permission to spawn.
     expect(order.indexOf('b:terminated')).toBeGreaterThanOrEqual(0);
@@ -681,7 +694,10 @@ describe('ClusterSingleton — the lease waits for the instance, not for the Poi
       .withRenewalIntervalMs(60);
     const lease = new InMemoryLease(leaseOptions);
     const acquire = lease.acquire.bind(lease);
-    lease.acquire = async (): Promise<boolean> => { order.push('acquire'); return acquire(); };
+    lease.acquire = async (): Promise<boolean> => {
+      order.push('acquire');
+      return acquire();
+    };
 
     class RecordingMarker extends SlowStoppingMarker {
       override async postStop(): Promise<void> {
@@ -704,18 +720,15 @@ describe('ClusterSingleton — the lease waits for the instance, not for the Poi
     // fails either way, so `onLost` fires, and the re-acquire that follows can
     // succeed immediately — which is precisely what used to strand the manager.
     inMemoryLeaseStore._clear();
-    const usurperOptions = LeaseOptions.create()
-      .withName('sng-handover-lease-lost')
-      .withOwner('usurper')
-      .withTtlMs(5_000);
+    const usurperOptions = LeaseOptions.create().withName('sng-handover-lease-lost').withOwner('usurper').withTtlMs(5_000);
     const usurper = new InMemoryLease(usurperOptions);
     expect(await usurper.acquire()).toBe(true);
     await usurper.release();
 
-    await awaitCondition(
-      () => census.liveOn('a') === 1 && census.timeline.length >= 3,
-      { timeoutMs: 8_000, label: 'the singleton is running again after the lease loss' },
-    );
+    await awaitCondition(() => census.liveOn('a') === 1 && census.timeline.length >= 3, {
+      timeoutMs: 8_000,
+      label: 'the singleton is running again after the lease loss',
+    });
     expect(census.timeline).toEqual(['a:started', 'a:stopped', 'a:started']);
     expect(census.peak).toBe(1);
     // The re-acquire happened *after* the instance was gone, which is the AC's

@@ -46,10 +46,8 @@ export class SqliteDurableStateStore extends RelationalDurableStateStore {
       // No SQLite journal or snapshot store shares it: they open their own
       // handle (#491).
       ownsPool: resolvedOptions.database === undefined,
-      openPool: async () => adaptSqliteDatabase(
-        await buildSqliteDatabase(resolvedOptions),
-        resolvedOptions.database === undefined,
-      ),
+      openPool: async () =>
+        adaptSqliteDatabase(await buildSqliteDatabase(resolvedOptions), resolvedOptions.database === undefined),
     });
   }
 }

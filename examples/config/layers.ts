@@ -33,7 +33,7 @@ async function main(): Promise<void> {
   try {
     const config = system.config;
     console.log('GREETING        :', config.getString('my-app.greeting'));
-    console.log('POOL SIZE       :', config.getInt('my-app.pool-size'), '(no value in application.conf, so reference.conf\'s)');
+    console.log('POOL SIZE       :', config.getInt('my-app.pool-size'), "(no value in application.conf, so reference.conf's)");
     console.log('DB HOST         :', config.getString('my-app.db.host'));
     console.log('PASSWORD LENGTH :', config.getString('my-app.db.password').length, 'characters, never printed');
     console.log();

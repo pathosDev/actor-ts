@@ -19,15 +19,12 @@ export async function run({ actorTs }) {
 
   // DevTools is a separate entry point on purpose (the package root must
   // not carry the UI bundle), so the harness's `actorTs` does not have it.
-  const fromBuild = globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1'
-    || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
+  const fromBuild =
+    globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1' || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
   const devtoolsPath = fromBuild ? '../../../dist/devtools/index.js' : '../../../src/devtools/index.ts';
-  const { DevTools, DevToolsOptions, DEVTOOLS_PROTOCOL_VERSION } =
-    await import(new URL(devtoolsPath, import.meta.url).href);
+  const { DevTools, DevToolsOptions, DEVTOOLS_PROTOCOL_VERSION } = await import(new URL(devtoolsPath, import.meta.url).href);
 
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('smoke-devtools', systemOptions);
 
   let devtools;

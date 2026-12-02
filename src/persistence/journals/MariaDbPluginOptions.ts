@@ -87,9 +87,7 @@ export class RegisterMariaDbPluginsOptionsBuilder extends OptionsBuilder<Registe
  * {@link RegisterMariaDbPluginsOptionsBuilder} OR a plain
  * {@link RegisterMariaDbPluginsOptionsType} object.
  */
-export type RegisterMariaDbPluginsOptions =
-  | RegisterMariaDbPluginsOptionsBuilder
-  | Partial<RegisterMariaDbPluginsOptionsType>;
+export type RegisterMariaDbPluginsOptions = RegisterMariaDbPluginsOptionsBuilder | Partial<RegisterMariaDbPluginsOptionsType>;
 /** Value alias so `RegisterMariaDbPluginsOptions.create()` / `new RegisterMariaDbPluginsOptions()` resolve to the builder. */
 export const RegisterMariaDbPluginsOptions = RegisterMariaDbPluginsOptionsBuilder;
 
@@ -110,8 +108,11 @@ export function readMariaDbJournalOptionsFromConfig(
   if (!config.hasPath(blockRoot)) return {};
   const keys = ConfigKeys.persistence.journal.mariadb;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
-  const out: { -readonly [K in keyof MariaDbJournalOptionsType]?: MariaDbJournalOptionsType[K] } =
-    readMariaDbConnection(config, at, keys);
+  const out: { -readonly [K in keyof MariaDbJournalOptionsType]?: MariaDbJournalOptionsType[K] } = readMariaDbConnection(
+    config,
+    at,
+    keys,
+  );
   const eventsTable = readStoreIdentifier(config, at(keys.eventsTable));
   if (eventsTable !== undefined) out.eventsTable = eventsTable;
   const tagsTable = readStoreIdentifier(config, at(keys.tagsTable));
@@ -130,7 +131,7 @@ export function readMariaDbSnapshotStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.snapshotStore.mariadb;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof MariaDbSnapshotStoreOptionsType]?: MariaDbSnapshotStoreOptionsType[K]
+    -readonly [K in keyof MariaDbSnapshotStoreOptionsType]?: MariaDbSnapshotStoreOptionsType[K];
   } = readMariaDbConnection(config, at, keys);
   const snapshotsTable = readStoreIdentifier(config, at(keys.snapshotsTable));
   if (snapshotsTable !== undefined) out.snapshotsTable = snapshotsTable;
@@ -150,7 +151,7 @@ export function readMariaDbDurableStateStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.durableState.mariadb;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof MariaDbDurableStateStoreOptionsType]?: MariaDbDurableStateStoreOptionsType[K]
+    -readonly [K in keyof MariaDbDurableStateStoreOptionsType]?: MariaDbDurableStateStoreOptionsType[K];
   } = readMariaDbConnection(config, at, keys);
   const table = readStoreIdentifier(config, at(keys.table));
   if (table !== undefined) out.table = table;

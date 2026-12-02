@@ -49,7 +49,11 @@ const PAGES: readonly PageClaim[] = [
   { page: 'docs/src/content/docs/persistence/overview.mdx', refused: JOURNAL_KEYS, remedy: 'Correct the spelling' },
   { page: 'docs/src/content/docs/de/persistence/overview.mdx', refused: JOURNAL_KEYS, remedy: 'Korrigiere die Schreibweise' },
   { page: 'docs/src/content/docs/persistence/durable-state.mdx', refused: DURABLE_STATE_KEYS, remedy: 'Correct the spelling' },
-  { page: 'docs/src/content/docs/de/persistence/durable-state.mdx', refused: DURABLE_STATE_KEYS, remedy: 'Korrigiere die Schreibweise' },
+  {
+    page: 'docs/src/content/docs/de/persistence/durable-state.mdx',
+    refused: DURABLE_STATE_KEYS,
+    remedy: 'Korrigiere die Schreibweise',
+  },
 ];
 
 /**
@@ -72,11 +76,13 @@ const RETIRED_WARNINGS: readonly RegExp[] = [
 const NO_EXCEPTION_CLAIMS: ReadonlyArray<{ readonly page: string; readonly claim: string }> = [
   {
     page: 'docs/src/content/docs/persistence/overview.mdx',
-    claim: 'over a valid file it builds nothing of persistence inside `create`, and over a file with such a key its startup fails',
+    claim:
+      'over a valid file it builds nothing of persistence inside `create`, and over a file with such a key its startup fails',
   },
   {
     page: 'docs/src/content/docs/de/persistence/overview.mdx',
-    claim: 'Über einer gültigen Datei baut es innerhalb von `create` nichts von der Persistence auf, und über einer Datei mit einem solchen Schlüssel scheitert sein Start',
+    claim:
+      'Über einer gültigen Datei baut es innerhalb von `create` nichts von der Persistence auf, und über einer Datei mit einem solchen Schlüssel scheitert sein Start',
   },
 ];
 
@@ -84,22 +90,27 @@ const NO_EXCEPTION_CLAIMS: ReadonlyArray<{ readonly page: string; readonly claim
 const SWITCH_OFF_CLAIMS: ReadonlyArray<{ readonly page: string; readonly claim: string }> = [
   {
     page: 'docs/src/content/docs/persistence/overview.mdx',
-    claim: 'A key under `actor-ts.persistence` that nothing reads still fails the startup, with the switch off in the file or in code and with every store set in code',
+    claim:
+      'A key under `actor-ts.persistence` that nothing reads still fails the startup, with the switch off in the file or in code and with every store set in code',
   },
   {
     page: 'docs/src/content/docs/de/persistence/overview.mdx',
-    claim: 'Ein Schlüssel unter `actor-ts.persistence`, den nichts liest, lässt den Start trotzdem scheitern, mit dem Schalter in der Datei oder im Code abgeschaltet und mit jedem Store im Code gesetzt',
+    claim:
+      'Ein Schlüssel unter `actor-ts.persistence`, den nichts liest, lässt den Start trotzdem scheitern, mit dem Schalter in der Datei oder im Code abgeschaltet und mit jedem Store im Code gesetzt',
   },
 ];
 
 describe('the persistence pages say a key nothing reads fails the startup (#1729)', () => {
-  test.each([...PAGES])('$page names the keys it says are refused, the ConfigError and the remedy', ({ page, refused, remedy }) => {
-    const text = prose(readFileSync(join(REPOSITORY_ROOT, page), 'utf8'));
+  test.each([...PAGES])(
+    '$page names the keys it says are refused, the ConfigError and the remedy',
+    ({ page, refused, remedy }) => {
+      const text = prose(readFileSync(join(REPOSITORY_ROOT, page), 'utf8'));
 
-    for (const { key } of refused) expect(text, `${page} names ${key}`).toContain(`\`${key}\``);
-    expect(text).toContain('`ConfigError`');
-    expect(text).toContain(remedy);
-  });
+      for (const { key } of refused) expect(text, `${page} names ${key}`).toContain(`\`${key}\``);
+      expect(text).toContain('`ConfigError`');
+      expect(text).toContain(remedy);
+    },
+  );
 
   test.each([...PAGES])('$page no longer says such a key is left alone', ({ page }) => {
     const text = prose(readFileSync(join(REPOSITORY_ROOT, page), 'utf8'));
@@ -137,14 +148,18 @@ describe('the persistence pages say a key nothing reads fails the startup (#1729
     expect('A misspelt key is not refused, because nothing reads it.').toMatch(RETIRED_WARNINGS[0]!);
     expect('Ein vertippter Schlüssel gehört nicht dazu.').toMatch(RETIRED_WARNINGS[1]!);
     expect('Ein vertippter Schlüssel wird nicht abgelehnt, weil niemand ihn liest.').toMatch(RETIRED_WARNINGS[1]!);
-    expect('Off, nothing is resolved or opened until the first operation asks — the mistakes above then fail that operation rather than the startup')
-      .toMatch(RETIRED_WARNINGS[2]!);
-    expect('bis die erste Operation danach fragt — die Fehler oben lassen dann diese Operation scheitern statt des Starts')
-      .toMatch(RETIRED_WARNINGS[3]!);
-    expect('refusing the key opens none.  The one exception is a system that turns the switch off in code and sets no store')
-      .toMatch(RETIRED_WARNINGS[4]!);
-    expect('öffnet keinen.  Die eine Ausnahme ist ein System, das den Schalter im Code abschaltet und dort weder einen Store')
-      .toMatch(RETIRED_WARNINGS[5]!);
+    expect(
+      'Off, nothing is resolved or opened until the first operation asks — the mistakes above then fail that operation rather than the startup',
+    ).toMatch(RETIRED_WARNINGS[2]!);
+    expect(
+      'bis die erste Operation danach fragt — die Fehler oben lassen dann diese Operation scheitern statt des Starts',
+    ).toMatch(RETIRED_WARNINGS[3]!);
+    expect(
+      'refusing the key opens none.  The one exception is a system that turns the switch off in code and sets no store',
+    ).toMatch(RETIRED_WARNINGS[4]!);
+    expect(
+      'öffnet keinen.  Die eine Ausnahme ist ein System, das den Schalter im Code abschaltet und dort weder einen Store',
+    ).toMatch(RETIRED_WARNINGS[5]!);
     // And none of them refuses the sentences that replaced them.
     expect('— the other mistakes above then fail that operation').not.toMatch(RETIRED_WARNINGS[2]!);
     expect('— die übrigen Fehler oben lassen dann diese Operation').not.toMatch(RETIRED_WARNINGS[3]!);

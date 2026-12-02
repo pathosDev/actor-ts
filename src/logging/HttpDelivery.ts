@@ -17,12 +17,15 @@ import { SinkDeliveryError } from './BatchingSink.js';
  */
 
 /** A minimal structural view of `fetch` — the only part a sink uses. */
-export type FetchLike = (input: string, init: {
-  method: string;
-  headers: Record<string, string>;
-  body: Uint8Array | string;
-  signal?: AbortSignal;
-}) => Promise<{
+export type FetchLike = (
+  input: string,
+  init: {
+    method: string;
+    headers: Record<string, string>;
+    body: Uint8Array | string;
+    signal?: AbortSignal;
+  },
+) => Promise<{
   readonly status: number;
   readonly ok: boolean;
   readonly headers: { get(name: string): string | null };
@@ -125,7 +128,7 @@ function globalFetch(): FetchLike {
   if (typeof fetchImpl !== 'function') {
     throw new SinkDeliveryError(
       'this log sink needs a global `fetch` (Bun, Node and Deno all provide one); '
-      + 'in a bundled environment, make sure `globalThis.fetch` is not stripped',
+        + 'in a bundled environment, make sure `globalThis.fetch` is not stripped',
       false,
     );
   }

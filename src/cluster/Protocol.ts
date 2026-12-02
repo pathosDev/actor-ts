@@ -39,15 +39,7 @@ import { NodeAddress, type NodeAddressData } from './NodeAddress.js';
  *     to check the status explicitly.  See #75 + the
  *     {@link MemberRemoved} JSDoc.
  */
-export const MEMBER_STATUSES = [
-  'joining',
-  'weakly-up',
-  'up',
-  'unreachable',
-  'leaving',
-  'down',
-  'removed',
-] as const;
+export const MEMBER_STATUSES = ['joining', 'weakly-up', 'up', 'unreachable', 'leaving', 'down', 'removed'] as const;
 
 /**
  * The type is *derived* from {@link MEMBER_STATUSES} rather than declared
@@ -66,8 +58,7 @@ export type MemberStatus = (typeof MEMBER_STATUSES)[number];
 
 /** Whether an arbitrary value is one of the seven legal member statuses. */
 export function isMemberStatus(value: unknown): value is MemberStatus {
-  return typeof value === 'string'
-    && (MEMBER_STATUSES as readonly string[]).includes(value);
+  return typeof value === 'string' && (MEMBER_STATUSES as readonly string[]).includes(value);
 }
 
 /**
@@ -186,10 +177,9 @@ export const APP_VERSION_PATTERN = /^[\x21-\x7E]+$/;
  * can never publish a label that every peer would then silently discard.
  */
 export function isAppVersion(value: unknown): value is string {
-  return typeof value === 'string'
-    && value.length > 0
-    && value.length <= MAX_APP_VERSION_LENGTH
-    && APP_VERSION_PATTERN.test(value);
+  return (
+    typeof value === 'string' && value.length > 0 && value.length <= MAX_APP_VERSION_LENGTH && APP_VERSION_PATTERN.test(value)
+  );
 }
 
 export type MemberData = {
@@ -659,16 +649,14 @@ export class FrameDecoder {
     const out: WireMessage[] = [];
     const decoder = new TextDecoder();
     while (this.pendingBytes() >= HEADER_SIZE) {
-      const length = new DataView(
-        this.slab.buffer, this.slab.byteOffset + this.readOffset, HEADER_SIZE,
-      ).getUint32(0, false);
+      const length = new DataView(this.slab.buffer, this.slab.byteOffset + this.readOffset, HEADER_SIZE).getUint32(0, false);
       if (length > this.maxFrameBytes) {
         // Reject BEFORE buffering — the attacker can't force an OOM
         // by claiming a 4 GiB frame.  Throwing here triggers
         // connection-shutdown in the transport layer.
         throw new FrameDecodeError(
           `wire frame claims length ${length} > maxFrameBytes ${this.maxFrameBytes} — `
-          + `connection terminated to prevent OOM/DoS`,
+            + `connection terminated to prevent OOM/DoS`,
         );
       }
       // The second bound on the same prefix, and the earliest point in the
@@ -687,7 +675,7 @@ export class FrameDecoder {
       if (documentCeiling > 0 && length > documentCeiling) {
         throw new FrameDecodeError(
           `wire frame of ${length} bytes exceeds maxDocumentBytes ${documentCeiling} — `
-          + `connection terminated before the document is buffered`,
+            + `connection terminated before the document is buffered`,
         );
       }
       if (this.pendingBytes() < HEADER_SIZE + length) break;
@@ -715,10 +703,12 @@ export class FrameDecoder {
       // bytes here, and closing the link would hand either a cheap way to cost
       // a healthy peer every frame batched beside the one it sent.
       try {
-        out.push(decodeJsonTree(parsed, {
-          maxNestingDepth: this.readConstraints.maxNestingDepth,
-          tags: this.wireDecode.admittedTags,
-        }) as WireMessage);
+        out.push(
+          decodeJsonTree(parsed, {
+            maxNestingDepth: this.readConstraints.maxNestingDepth,
+            tags: this.wireDecode.admittedTags,
+          }) as WireMessage,
+        );
       } catch (e) {
         if (e instanceof RefusedTagError) {
           this.refusals.push(e);

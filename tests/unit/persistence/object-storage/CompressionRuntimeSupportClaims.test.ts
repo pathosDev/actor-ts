@@ -40,8 +40,7 @@ const GERMAN_PAGE = 'docs/src/content/docs/de/persistence/object-storage/compres
  * match nothing — and "matches nothing" is the failure mode a guard over prose
  * cannot afford, because it looks like the prose being fine.
  */
-const read = (path: string): string =>
-  readFileSync(join(REPOSITORY_ROOT, path), 'utf8').replace(/\r\n/g, '\n');
+const read = (path: string): string => readFileSync(join(REPOSITORY_ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 
 /**
  * The body of a top-level `const <name>: … = Lazy.of…` declaration, from its
@@ -78,7 +77,7 @@ function declarationBody(source: string, name: string): string {
   if (start < 0) {
     throw new Error(
       `${COMPRESSION_SOURCE}: \`${name}\` is gone, so this guard can no longer see what it `
-      + 'claims to. Re-point it at whatever replaced it rather than deleting the assertion.',
+        + 'claims to. Re-point it at whatever replaced it rather than deleting the assertion.',
     );
   }
   const next = source.indexOf('\nconst ', start + 1);
@@ -95,10 +94,7 @@ describe('compression docs — how a decompress candidate is accepted (#1507)', 
     // too, and the pages' "the fzstd rung is the one that is not call-checked"
     // would be stale — which is the sentence this asserts, from the other side.
     const canaryCalls = [...resolver.matchAll(/await decodesZstdCanary\(/g)].length;
-    expect(
-      canaryCalls,
-      'the number of canary-called rungs moved; the Runtime-support section names two',
-    ).toBe(2);
+    expect(canaryCalls, 'the number of canary-called rungs moved; the Runtime-support section names two').toBe(2);
   });
 
   test('the fzstd rung is accepted on a successful import instead', () => {
@@ -109,8 +105,7 @@ describe('compression docs — how a decompress candidate is accepted (#1507)', 
     ).toBeGreaterThan(0);
     expect(
       resolver.slice(peerImportAt),
-      'a canary call appeared below the peer import, so the peer IS call-checked now and the '
-      + 'pages say it is not',
+      'a canary call appeared below the peer import, so the peer IS call-checked now and the ' + 'pages say it is not',
     ).not.toContain('await decodesZstdCanary(');
   });
 });
@@ -123,7 +118,7 @@ describe('compression docs — a zstd reader on a runtime without native zstd (#
     expect(
       zstdArm.slice(0, zstdArm.indexOf('\n', zstdArm.indexOf('})'))),
       'the zstd arm stopped probing the compress lazy, so a runtime that can only READ zstd '
-      + 'would now start with `zstd` configured — and both pages say it cannot',
+        + 'would now start with `zstd` configured — and both pages say it cannot',
     ).toContain('zstdCompressLazy');
   });
 
@@ -139,8 +134,7 @@ describe('compression docs — a zstd reader on a runtime without native zstd (#
     const zstdBody = await decodeBody(await encodeBody(payload, { compression: 'zstd' }));
     expect(
       zstdBody.compression,
-      'the body no longer reports the algorithm it was written with, so nothing tells a reader '
-      + 'how to decode it',
+      'the body no longer reports the algorithm it was written with, so nothing tells a reader ' + 'how to decode it',
     ).toBe('zstd');
     expect(zstdBody.payload).toEqual(payload);
 
@@ -164,7 +158,7 @@ function sectionUnder(path: string, page: string, heading: string): string {
   if (start < 0) {
     throw new Error(
       `${path}: the "${heading}" heading is gone, so this guard no longer reads the section it `
-      + 'names. Re-point it rather than deleting the assertions.',
+        + 'names. Re-point it rather than deleting the assertions.',
     );
   }
   const next = page.indexOf('\n## ', start + 1);
@@ -177,25 +171,16 @@ describe('compression docs — both languages carry both claims', () => {
     ['German', GERMAN_PAGE, '## Runtime-Unterstützung', /fzstd[\s\S]{0,300}\*\*Import\*\*/],
   ] as const;
 
-  test.each(pages)('%s: the fzstd rung is accepted on an import, said so', (
-    language,
-    path,
-    heading,
-    importMarker,
-  ) => {
+  test.each(pages)('%s: the fzstd rung is accepted on an import, said so', (language, path, heading, importMarker) => {
     expect(
       sectionUnder(path, read(path), heading),
       `${language} (${path}): the section no longer says the fzstd rung is accepted on an import. `
-      + 'Either the resolver started call-checking it — then the assertions above change in the '
-      + 'same commit — or the page went back to claiming all three rungs are called.',
+        + 'Either the resolver started call-checking it — then the assertions above change in the '
+        + 'same commit — or the page went back to claiming all three rungs are called.',
     ).toMatch(importMarker);
   });
 
-  test.each(pages)('%s: the reader on such a runtime is told to configure gzip or none', (
-    language,
-    path,
-    heading,
-  ) => {
+  test.each(pages)('%s: the reader on such a runtime is told to configure gzip or none', (language, path, heading) => {
     // `none` appearing in a section about zstd runtime support is the marker:
     // it has no other business there, and its absence is exactly the state this
     // change fixed — the section named the read fallback and never said what
@@ -204,7 +189,7 @@ describe('compression docs — both languages carry both claims', () => {
     expect(
       section,
       `${language} (${path}): the section stopped naming the algorithm a non-native reader must `
-      + 'be configured with, which is the advice the two bullets above it imply and do not state.',
+        + 'be configured with, which is the advice the two bullets above it imply and do not state.',
     ).toContain('`none`');
     expect(section).toContain('`gzip`');
   });

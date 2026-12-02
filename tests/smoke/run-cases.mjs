@@ -47,9 +47,7 @@ try {
 // same src/dist switch as the root import above (pattern from the devtools
 // case, which needed it before the split).
 const loadEntry = (subsystem) => {
-  const entryPath = importFromBuild
-    ? `../../dist/${subsystem}/index.js`
-    : `../../src/${subsystem}/index.ts`;
+  const entryPath = importFromBuild ? `../../dist/${subsystem}/index.js` : `../../src/${subsystem}/index.ts`;
   return import(new URL(entryPath, import.meta.url).href);
 };
 
@@ -58,9 +56,7 @@ const casesDir = join(__dirname, 'cases');
 let caseFiles;
 try {
   const entries = await readdir(casesDir);
-  caseFiles = entries
-    .filter((caseFile) => caseFile.endsWith('.mjs'))
-    .sort();
+  caseFiles = entries.filter((caseFile) => caseFile.endsWith('.mjs')).sort();
 } catch (e) {
   console.error(`✗ failed to read cases directory: ${e.message}`);
   process.exit(1);
@@ -108,9 +104,7 @@ for (const caseFile of caseFiles) {
 // resolves under node16/bundler rules at pack time; this proves the emitted
 // files actually load on bun, node and deno.
 if (importFromBuild && failed === 0) {
-  const manifest = JSON.parse(
-    await readFile(new URL('../../package.json', import.meta.url), 'utf8'),
-  );
+  const manifest = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   const entries = Object.entries(manifest.exports).filter(([subpath]) => subpath !== './package.json');
   for (const [subpath, target] of entries) {
     const relative = typeof target === 'string' ? target : target.import;
@@ -130,7 +124,9 @@ if (importFromBuild && failed === 0) {
 try {
   const dispatcher = globalThis[Symbol.for('undici.globalDispatcher.1')];
   if (dispatcher && typeof dispatcher.close === 'function') await dispatcher.close();
-} catch { /* no undici global dispatcher on this runtime */ }
+} catch {
+  /* no undici global dispatcher on this runtime */
+}
 
 /**
  * How long to wait for the natural exit below before declaring a leaked
@@ -169,9 +165,7 @@ if (failed === 0) {
  */
 function armExitWatchdog(status) {
   const timer = setTimeout(() => {
-    console.error(
-      `! ${runtime}: still alive ${EXIT_WATCHDOG_MS / 1000}s after the last case — something leaked a`,
-    );
+    console.error(`! ${runtime}: still alive ${EXIT_WATCHDOG_MS / 1000}s after the last case — something leaked a`);
     console.error('  handle (an unclosed socket, server or timer).  Exiting anyway so the run reports');
     console.error('  a status; on Deno, `deno test -A --trace-leaks` over the suspect case names the op.');
     process.exit(status);

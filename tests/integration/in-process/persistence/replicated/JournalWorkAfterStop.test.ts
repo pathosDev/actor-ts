@@ -39,13 +39,12 @@ import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
 import type { ConfigObject } from '../../../../../src/index.js';
 import { LogLevel, NoopLogger } from '../../../../../src/Logger.js';
 import { gracefulStop } from '../../../../../src/pattern/GracefulStop.js';
-import { REPLICATED_JOURNAL_RETRY_ATTEMPTS, REPLICATED_JOURNAL_RETRY_BACKOFF_MS } from '../../../../../src/persistence/Constants.js';
-import type { Journal } from '../../../../../src/persistence/Journal.js';
 import {
-  JournalConcurrencyError,
-  type JournalEntry,
-  type PersistentEvent,
-} from '../../../../../src/persistence/JournalTypes.js';
+  REPLICATED_JOURNAL_RETRY_ATTEMPTS,
+  REPLICATED_JOURNAL_RETRY_BACKOFF_MS,
+} from '../../../../../src/persistence/Constants.js';
+import type { Journal } from '../../../../../src/persistence/Journal.js';
+import { JournalConcurrencyError, type JournalEntry, type PersistentEvent } from '../../../../../src/persistence/JournalTypes.js';
 import { InMemoryJournal } from '../../../../../src/persistence/journals/InMemoryJournal.js';
 import { PersistenceExtensionId, type PersistenceExtension } from '../../../../../src/persistence/PersistenceExtension.js';
 import {
@@ -96,7 +95,9 @@ class BackoffClock {
   private holding = false;
 
   /** Hold every backoff from now on until {@link release}. */
-  hold(): void { this.holding = true; }
+  hold(): void {
+    this.holding = true;
+  }
 
   /** Fire the held backoffs, and fire every later one at once. */
   release(): void {
@@ -104,7 +105,9 @@ class BackoffClock {
     for (const fire of this.held.splice(0, this.held.length)) fire();
   }
 
-  get heldCount(): number { return this.held.length; }
+  get heldCount(): number {
+    return this.held.length;
+  }
 
   request(delayMs: number, fire: () => void): void {
     this.requested.push(delayMs);
@@ -145,19 +148,30 @@ type Observations = {
 class Counter extends ReplicatedEventSourcedActor<Command, Event, State> {
   readonly persistenceId: string;
 
-  constructor(persistenceId: string, private readonly observations: Observations) {
+  constructor(
+    persistenceId: string,
+    private readonly observations: Observations,
+  ) {
     super();
     this.persistenceId = persistenceId;
     observations.current = this;
   }
 
-  get value(): number { return this.state.value; }
+  get value(): number {
+    return this.state.value;
+  }
 
-  initialState(): State { return { value: 0 }; }
+  initialState(): State {
+    return { value: 0 };
+  }
 
-  onEvent(state: State, event: Event): State { return { value: state.value + event.amount }; }
+  onEvent(state: State, event: Event): State {
+    return { value: state.value + event.amount };
+  }
 
-  override onRecoveryComplete(state: State): void { this.observations.recovered.push(state); }
+  override onRecoveryComplete(state: State): void {
+    this.observations.recovered.push(state);
+  }
 
   async onCommand(_state: State, command: Command): Promise<void> {
     try {
@@ -171,19 +185,28 @@ class Counter extends ReplicatedEventSourcedActor<Command, Event, State> {
 
 /** Records every dead letter the system publishes. */
 class DeadLetterProbe extends Actor<DeadLetter> {
-  constructor(private readonly received: DeadLetter[]) { super(); }
+  constructor(private readonly received: DeadLetter[]) {
+    super();
+  }
 
-  override onReceive(message: DeadLetter): void { this.received.push(message); }
+  override onReceive(message: DeadLetter): void {
+    this.received.push(message);
+  }
 }
 
 /** The first `losses` appends are refused as lost conditional appends — nothing written, so each is retried. */
 class LosesFirstAppendsJournal implements Journal {
   appendCalls = 0;
 
-  constructor(private readonly inner: Journal, private losses: number) {}
+  constructor(
+    private readonly inner: Journal,
+    private losses: number,
+  ) {}
 
   /** Lose the next `losses` appends as well. */
-  lose(losses: number): void { this.losses += losses; }
+  lose(losses: number): void {
+    this.losses += losses;
+  }
 
   async append<E = unknown>(
     persistenceId: string,
@@ -202,9 +225,15 @@ class LosesFirstAppendsJournal implements Journal {
     return this.inner.read<E>(persistenceId, fromSeq, toSeq);
   }
 
-  highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.inner.highestSeq(persistenceId);
+  }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 }
 
 /**
@@ -251,9 +280,15 @@ class LostAnswerJournal implements Journal {
     return this.inner.read<E>(persistenceId, fromSeq, toSeq);
   }
 
-  highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.inner.highestSeq(persistenceId);
+  }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 }
 
 type Replica = {
@@ -295,7 +330,11 @@ async function startReplica(
 
 async function stopReplica(replica: Replica): Promise<void> {
   await assertCompletesWithin(replica.cluster.leave(), TEARDOWN_BUDGET_MS, `${replica.system.name}: cluster.leave() settled`);
-  await assertCompletesWithin(replica.system.terminate(), TEARDOWN_BUDGET_MS, `${replica.system.name}: system.terminate() settled`);
+  await assertCompletesWithin(
+    replica.system.terminate(),
+    TEARDOWN_BUDGET_MS,
+    `${replica.system.name}: system.terminate() settled`,
+  );
 }
 
 function peerEnvelope(persistenceId: string, seqAtReplica: number, amount: number): ReplicatedEventEnvelope<Event> {
@@ -338,7 +377,8 @@ async function ownMessagesInDeadLetters(replica: Replica, stopped: ActorRef<unkn
   const marker = { kind: 'dead-letter-marker' } as const;
   stopped.tell(marker as unknown as never);
   await awaitCondition(() => replica.deadLetters.some((letter) => letter.message === marker), {
-    ...WAIT, label: 'the marker reached the dead-letter probe',
+    ...WAIT,
+    label: 'the marker reached the dead-letter probe',
   });
   return replica.deadLetters
     .map((letter) => (letter.message as { constructor?: { name?: string } } | null)?.constructor?.name ?? '')
@@ -438,7 +478,8 @@ describe('ReplicatedEventSourcedActor — journal work still running when the ac
     try {
       replica.ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-        ...WAIT, label: 'the held append was cut at the call-timeout',
+        ...WAIT,
+        label: 'the held append was cut at the call-timeout',
       });
       expect(await gracefulStop(replica.ref, TEARDOWN_BUDGET_MS)).toBe(true);
 
@@ -486,7 +527,8 @@ describe('ReplicatedEventSourcedActor — journal work still running when the ac
     try {
       replica.ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-        ...WAIT, label: 'the held append was cut at the call-timeout',
+        ...WAIT,
+        label: 'the held append was cut at the call-timeout',
       });
       expect(await gracefulStop(replica.ref, TEARDOWN_BUDGET_MS)).toBe(true);
 
@@ -512,7 +554,8 @@ describe('ReplicatedEventSourcedActor — the journal retry schedule', () => {
       const envelope = peerEnvelope(replica.persistenceId, 1, 3);
       deliver(replica, envelope);
       await awaitCondition(async () => (await storedEventIds(journal, replica.persistenceId)).length === 1, {
-        ...WAIT, label: 'the last attempt wrote the event',
+        ...WAIT,
+        label: 'the last attempt wrote the event',
       });
       expect(journal.appendCalls).toBe(REPLICATED_JOURNAL_RETRY_ATTEMPTS);
       expect(clock.requested).toEqual(FULL_SCHEDULE);
@@ -544,13 +587,15 @@ describe('ReplicatedEventSourcedActor — the journal retry schedule', () => {
       const envelope = peerEnvelope(replica.persistenceId, 1, 3);
       deliver(replica, envelope);
       await awaitCondition(() => journal.readsSinceArmed === REPLICATED_JOURNAL_RETRY_ATTEMPTS, {
-        ...WAIT, label: 'the last settling read got an answer',
+        ...WAIT,
+        label: 'the last settling read got an answer',
       });
       // A presence to wait on: a second peer event queues behind the settling.
       const next = peerEnvelope(replica.persistenceId, 2, 4);
       deliver(replica, next);
       await awaitCondition(async () => (await storedEventIds(store, replica.persistenceId)).length === 2, {
-        ...WAIT, label: 'the next event was written behind the settled one',
+        ...WAIT,
+        label: 'the next event was written behind the settled one',
       });
       // Settled as written: neither re-appended nor escalated.
       expect(journal.appendCalls).toBe(2);

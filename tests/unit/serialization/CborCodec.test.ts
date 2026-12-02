@@ -1,10 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  CborDecoder,
-  CborDecodeError,
-  CborEncodeError,
-  CborEncoder,
-} from '../../../src/serialization/CborCodec.js';
+import { CborDecoder, CborDecodeError, CborEncodeError, CborEncoder } from '../../../src/serialization/CborCodec.js';
 import { BidirectionalMap } from '../../../src/util/BidirectionalMap.js';
 import { BidirectionalMultiMap } from '../../../src/util/BidirectionalMultiMap.js';
 
@@ -99,8 +94,7 @@ describe('CBOR arrays & maps', () => {
   });
 
   test('round-trips nested objects', () => {
-    expect(rt({ a: { bytes: { c: [1, 2, { date: 'x' }] } } }))
-      .toEqual({ a: { bytes: { c: [1, 2, { date: 'x' }] } } });
+    expect(rt({ a: { bytes: { c: [1, 2, { date: 'x' }] } } })).toEqual({ a: { bytes: { c: [1, 2, { date: 'x' }] } } });
   });
 
   test('empty array and empty object', () => {
@@ -171,8 +165,8 @@ describe('CBOR hostile input', () => {
   /** `tag` (major 6) applied to a byte string of `length` 0xff bytes. */
   function bignumPayload(tag: 2 | 3, length: number): Uint8Array {
     const out = new Uint8Array(1 + 5 + length);
-    out[0] = 0xc0 | tag;          // major 6, additional info = tag number
-    out[1] = 0x5a;                // major 2 (bytes), 4-byte length follows
+    out[0] = 0xc0 | tag; // major 6, additional info = tag number
+    out[1] = 0x5a; // major 2 (bytes), 4-byte length follows
     new DataView(out.buffer).setUint32(2, length, false);
     out.fill(0xff, 6);
     return out;
@@ -217,11 +211,13 @@ describe('CBOR hostile input', () => {
   test('a __proto__ map key cannot re-parent the decoded object (#581)', () => {
     // Map of one pair: "__proto__" -> { polluted: true }.
     const payload = new Uint8Array([
-      0xa1,                                            // map(1)
-      0x69, ...[...'__proto__'].map((c) => c.charCodeAt(0)), // text(9) "__proto__"
-      0xa1,                                            // map(1)
-      0x68, ...[...'polluted'].map((c) => c.charCodeAt(0)),  // text(8) "polluted"
-      0xf5,                                            // true
+      0xa1, // map(1)
+      0x69,
+      ...[...'__proto__'].map((c) => c.charCodeAt(0)), // text(9) "__proto__"
+      0xa1, // map(1)
+      0x68,
+      ...[...'polluted'].map((c) => c.charCodeAt(0)), // text(8) "polluted"
+      0xf5, // true
     ]);
 
     const decoded = dec.decode(payload) as Record<string, unknown>;
@@ -273,7 +269,10 @@ describe('CBOR error paths', () => {
 
 describe('CBOR Map and Set (tags 259 / 258, #1036)', () => {
   test('a Map round-trips as a Map, with its entries', () => {
-    const source = new Map<string, unknown>([['ada', 1], ['grace', { rank: 2 }]]);
+    const source = new Map<string, unknown>([
+      ['ada', 1],
+      ['grace', { rank: 2 }],
+    ]);
     const decoded = rt(source);
     expect(decoded).toBeInstanceOf(Map);
     expect(decoded.size).toBe(2);
@@ -363,7 +362,10 @@ describe('CBOR Map and Set (tags 259 / 258, #1036)', () => {
 
 describe('CBOR BidirectionalMap (tag 27, #1036)', () => {
   test('round-trips as a BidirectionalMap, both directions usable', () => {
-    const source = new BidirectionalMap<string, number>([['ada', 1], ['grace', 2]]);
+    const source = new BidirectionalMap<string, number>([
+      ['ada', 1],
+      ['grace', 2],
+    ]);
     const decoded = rt(source);
     expect(decoded).toBeInstanceOf(BidirectionalMap);
     expect(decoded.get('ada')).toBe(1);
@@ -375,13 +377,18 @@ describe('CBOR BidirectionalMap (tag 27, #1036)', () => {
   test('only the forward pairs are written, under 27(["BidirectionalMap", 259(map)])', () => {
     const bytes = enc.encode(new BidirectionalMap([['ada', 1]]));
     expect(Array.from(bytes)).toEqual([
-      0xd8, 0x1b,                                            // tag 27
-      0x82,                                                  // array(2)
-      0x70, ...[...'BidirectionalMap'].map((c) => c.charCodeAt(0)), // text(16)
-      0xd9, 0x01, 0x03,                                      // tag 259
-      0xa1,                                                  // map(1) — one pair, not two
-      0x63, ...[...'ada'].map((c) => c.charCodeAt(0)),       // text(3) "ada"
-      0x01,                                                  // 1
+      0xd8,
+      0x1b, // tag 27
+      0x82, // array(2)
+      0x70,
+      ...[...'BidirectionalMap'].map((c) => c.charCodeAt(0)), // text(16)
+      0xd9,
+      0x01,
+      0x03, // tag 259
+      0xa1, // map(1) — one pair, not two
+      0x63,
+      ...[...'ada'].map((c) => c.charCodeAt(0)), // text(3) "ada"
+      0x01, // 1
     ]);
   });
 
@@ -415,20 +422,12 @@ describe('CBOR BidirectionalMap (tag 27, #1036)', () => {
     // Tag 27 over a text string instead of [name, ...arguments].
     expect(() => dec.decode(new Uint8Array([0xd8, 0x1b, 0x61, 0x78]))).toThrow(CborDecodeError);
     // Tag 27, array(2), "BidirectionalMap", 1 — the argument is not a map.
-    const wrongArgument = new Uint8Array([
-      0xd8, 0x1b, 0x82, 0x70,
-      ...[...'BidirectionalMap'].map((c) => c.charCodeAt(0)),
-      0x01,
-    ]);
+    const wrongArgument = new Uint8Array([0xd8, 0x1b, 0x82, 0x70, ...[...'BidirectionalMap'].map((c) => c.charCodeAt(0)), 0x01]);
     expect(() => dec.decode(wrongArgument)).toThrow(CborDecodeError);
 
     // An unrecognised name degrades to plain data rather than failing the
     // message — a newer node's class must not break an older reader.
-    const unknownClass = new Uint8Array([
-      0xd8, 0x1b, 0x82, 0x64,
-      ...[...'Whom'].map((c) => c.charCodeAt(0)),
-      0x01,
-    ]);
+    const unknownClass = new Uint8Array([0xd8, 0x1b, 0x82, 0x64, ...[...'Whom'].map((c) => c.charCodeAt(0)), 0x01]);
     expect(dec.decode(unknownClass)).toEqual(['Whom', 1]);
   });
 });
@@ -436,7 +435,9 @@ describe('CBOR BidirectionalMap (tag 27, #1036)', () => {
 describe('CBOR BidirectionalMultiMap (tag 27, #1037)', () => {
   test('round-trips as a BidirectionalMultiMap, both directions usable', () => {
     const source = new BidirectionalMultiMap<string, number>([
-      ['ada', 1], ['ada', 2], ['grace', 2],
+      ['ada', 1],
+      ['ada', 2],
+      ['grace', 2],
     ]);
     const decoded = rt(source);
     expect(decoded).toBeInstanceOf(BidirectionalMultiMap);
@@ -449,15 +450,22 @@ describe('CBOR BidirectionalMultiMap (tag 27, #1037)', () => {
   test('the forward adjacency is written as a tag-259 map of tag-258 sets', () => {
     const bytes = enc.encode(new BidirectionalMultiMap([['a', 1]]));
     expect(Array.from(bytes)).toEqual([
-      0xd8, 0x1b,                                                  // tag 27
-      0x82,                                                        // array(2)
-      0x75, ...[...'BidirectionalMultiMap'].map((c) => c.charCodeAt(0)), // text(21)
-      0xd9, 0x01, 0x03,                                            // tag 259
-      0xa1,                                                        // map(1) — one left
-      0x61, 0x61,                                                  // text(1) "a"
-      0xd9, 0x01, 0x02,                                            // tag 258
-      0x81,                                                        // array(1) — one partner
-      0x01,                                                        // 1
+      0xd8,
+      0x1b, // tag 27
+      0x82, // array(2)
+      0x75,
+      ...[...'BidirectionalMultiMap'].map((c) => c.charCodeAt(0)), // text(21)
+      0xd9,
+      0x01,
+      0x03, // tag 259
+      0xa1, // map(1) — one left
+      0x61,
+      0x61, // text(1) "a"
+      0xd9,
+      0x01,
+      0x02, // tag 258
+      0x81, // array(1) — one partner
+      0x01, // 1
     ]);
   });
 
@@ -466,9 +474,7 @@ describe('CBOR BidirectionalMultiMap (tag 27, #1037)', () => {
     expect(empty).toBeInstanceOf(BidirectionalMultiMap);
     expect(empty.size).toBe(0);
 
-    const rich = rt(new BidirectionalMultiMap<unknown, unknown>([
-      [new Date('2024-05-05T00:00:00Z'), 7n],
-    ]));
+    const rich = rt(new BidirectionalMultiMap<unknown, unknown>([[new Date('2024-05-05T00:00:00Z'), 7n]]));
     expect([...rich.lefts()][0]).toBeInstanceOf(Date);
     expect([...rich.rights()][0]).toBe(7n);
   });
@@ -476,17 +482,29 @@ describe('CBOR BidirectionalMultiMap (tag 27, #1037)', () => {
   test('a malformed adjacency payload is rejected', () => {
     // 27(["BidirectionalMultiMap", 1]) — the argument is not a map.
     const wrongArgument = new Uint8Array([
-      0xd8, 0x1b, 0x82,
-      0x75, ...[...'BidirectionalMultiMap'].map((c) => c.charCodeAt(0)),
+      0xd8,
+      0x1b,
+      0x82,
+      0x75,
+      ...[...'BidirectionalMultiMap'].map((c) => c.charCodeAt(0)),
       0x01,
     ]);
     expect(() => dec.decode(wrongArgument)).toThrow(CborDecodeError);
 
     // 27(["BidirectionalMultiMap", 259({"a": 1})]) — a row that is not a set.
     const wrongRow = new Uint8Array([
-      0xd8, 0x1b, 0x82,
-      0x75, ...[...'BidirectionalMultiMap'].map((c) => c.charCodeAt(0)),
-      0xd9, 0x01, 0x03, 0xa1, 0x61, 0x61, 0x01,
+      0xd8,
+      0x1b,
+      0x82,
+      0x75,
+      ...[...'BidirectionalMultiMap'].map((c) => c.charCodeAt(0)),
+      0xd9,
+      0x01,
+      0x03,
+      0xa1,
+      0x61,
+      0x61,
+      0x01,
     ]);
     expect(() => dec.decode(wrongRow)).toThrow(CborDecodeError);
   });
@@ -544,11 +562,15 @@ describe('CBOR RegExp, URL and Error (#1036)', () => {
   });
 
   test('malformed payloads are decode errors, not raw constructor throws', () => {
-    const generic = (name: string, ...rest: number[]): Uint8Array => new Uint8Array([
-      0xd8, 0x1b, 0x80 | (1 + rest.length),
-      0x60 | name.length, ...[...name].map((c) => c.charCodeAt(0)),
-      ...rest,
-    ]);
+    const generic = (name: string, ...rest: number[]): Uint8Array =>
+      new Uint8Array([
+        0xd8,
+        0x1b,
+        0x80 | (1 + rest.length),
+        0x60 | name.length,
+        ...[...name].map((c) => c.charCodeAt(0)),
+        ...rest,
+      ]);
     // 27(["RegExp", 1, 2]) — arguments are not strings.
     expect(() => dec.decode(generic('RegExp', 0x01, 0x02))).toThrow(CborDecodeError);
     // 27(["Error", 1]) — the payload is not an object.
@@ -561,12 +583,7 @@ describe('CBOR RegExp, URL and Error (#1036)', () => {
 
   test('an unbuildable RegExp payload is a decode error', () => {
     // 27(["RegExp", "(", ""]) — an unbalanced group.
-    const bytes = new Uint8Array([
-      0xd8, 0x1b, 0x83,
-      0x66, ...[...'RegExp'].map((c) => c.charCodeAt(0)),
-      0x61, 0x28,
-      0x60,
-    ]);
+    const bytes = new Uint8Array([0xd8, 0x1b, 0x83, 0x66, ...[...'RegExp'].map((c) => c.charCodeAt(0)), 0x61, 0x28, 0x60]);
     expect(() => dec.decode(bytes)).toThrow(CborDecodeError);
   });
 });
@@ -592,7 +609,7 @@ describe('CBOR typed arrays, DataView and ArrayBuffer (tag 27, #1036)', () => {
       expect(decoded).toEqual(view);
     }
     // -0 inside a typed array is bit-exact, since the array travels as bytes.
-    expect(Object.is((rt(new Float64Array([-0])))[0], -0)).toBe(true);
+    expect(Object.is(rt(new Float64Array([-0]))[0], -0)).toBe(true);
   });
 
   test('DataView and ArrayBuffer round-trip too', () => {
@@ -625,11 +642,8 @@ describe('CBOR typed arrays, DataView and ArrayBuffer (tag 27, #1036)', () => {
   });
 
   test('a truncated or unknown binary payload is a decode error', () => {
-    const generic = (name: string, ...rest: number[]): Uint8Array => new Uint8Array([
-      0xd8, 0x1b, 0x82,
-      0x60 | name.length, ...[...name].map((c) => c.charCodeAt(0)),
-      ...rest,
-    ]);
+    const generic = (name: string, ...rest: number[]): Uint8Array =>
+      new Uint8Array([0xd8, 0x1b, 0x82, 0x60 | name.length, ...[...name].map((c) => c.charCodeAt(0)), ...rest]);
     // 27(["Int32Array", h'000000']) — three bytes is not a whole element.
     expect(() => dec.decode(generic('Int32Array', 0x43, 0, 0, 0))).toThrow(CborDecodeError);
     // 27(["Float64Array", 1]) — the argument is not a byte string.
@@ -641,12 +655,13 @@ describe('CBOR toJSON (#1036)', () => {
   test('a toJSON() result is what gets encoded', () => {
     class Money {
       constructor(private readonly cents: number) {}
-      toJSON(): unknown { return { amount: this.cents / 100, currency: 'EUR' }; }
+      toJSON(): unknown {
+        return { amount: this.cents / 100, currency: 'EUR' };
+      }
     }
     // `expect<unknown>`: `rt<T>(v: T): T` is exactly what a `toJSON` breaks —
     // a `Money` goes in and its JSON shape comes back, which is the claim.
-    expect<unknown>(rt({ price: new Money(1250) }))
-      .toEqual({ price: { amount: 12.5, currency: 'EUR' } });
+    expect<unknown>(rt({ price: new Money(1250) })).toEqual({ price: { amount: 12.5, currency: 'EUR' } });
   });
 
   test('nested values inside a toJSON() result still get the full treatment', () => {

@@ -22,10 +22,7 @@ import {
 import { TagLookbackWindow } from './TagLookbackWindow.js';
 
 /** Reads one ascending page of ids after a cursor — see `readPersistenceIdPage`. */
-type PersistenceIdPageReader = (
-  afterPersistenceId: string | undefined,
-  limit: number,
-) => Promise<string[]>;
+type PersistenceIdPageReader = (afterPersistenceId: string | undefined, limit: number) => Promise<string[]>;
 
 /**
  * Reference query implementation that walks any `Journal` via its
@@ -60,14 +57,14 @@ export class InMemoryQuery implements PersistenceQuery {
 
   /* ------------------------------ by persistenceId -------------------------------- */
 
-  async currentEventsByPersistenceId<E>(
-    persistenceId: string, fromSeq: number, toSeq?: number,
-  ): Promise<PersistentEvent<E>[]> {
+  async currentEventsByPersistenceId<E>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]> {
     return this.journal.read<E>(persistenceId, fromSeq, toSeq);
   }
 
   eventsByPersistenceId<E>(
-    persistenceId: string, fromSeq: number, options: LiveQueryOptions = {},
+    persistenceId: string,
+    fromSeq: number,
+    options: LiveQueryOptions = {},
   ): AsyncIterable<PersistentEvent<E>> {
     const journal = this.journal;
     const bus = journal.events;
@@ -84,9 +81,7 @@ export class InMemoryQuery implements PersistenceQuery {
 
   /* ------------------------------ by tag -------------------------------- */
 
-  async currentEventsByTag<E>(
-    filter: TagFilter, fromOffset: Offset,
-  ): Promise<TaggedEvent<E>[]> {
+  async currentEventsByTag<E>(filter: TagFilter, fromOffset: Offset): Promise<TaggedEvent<E>[]> {
     const spec = normalizeTagFilter(filter);
     const out: TaggedEvent<E>[] = [];
     const persistenceIds = await this.journal.persistenceIds();
@@ -112,9 +107,7 @@ export class InMemoryQuery implements PersistenceQuery {
    * on all of them; a backend's own `currentEventsByTag` only has to answer
    * from an earlier offset, which every one does.
    */
-  eventsByTag<E>(
-    filter: TagFilter, fromOffset: Offset, options: LiveQueryOptions = {},
-  ): AsyncIterable<TaggedEvent<E>> {
+  eventsByTag<E>(filter: TagFilter, fromOffset: Offset, options: LiveQueryOptions = {}): AsyncIterable<TaggedEvent<E>> {
     const spec = normalizeTagFilter(filter);
     const windowMs = options.lookbackWindowMs ?? DEFAULT_TAG_LOOKBACK_WINDOW_MS;
     const bus = this.journal.events;
@@ -134,9 +127,7 @@ export class InMemoryQuery implements PersistenceQuery {
     return this.journal.persistenceIds();
   }
 
-  async *currentPersistenceIdsPaginated(
-    options: PaginationOptions = {},
-  ): AsyncIterable<string> {
+  async *currentPersistenceIdsPaginated(options: PaginationOptions = {}): AsyncIterable<string> {
     const pageSize = resolvePageSize(options.pageSize);
     let afterPersistenceId = options.afterPersistenceId;
     for (;;) {
@@ -169,10 +160,7 @@ export class InMemoryQuery implements PersistenceQuery {
    * than having to re-implement both public id methods to change where a page
    * comes from.
    */
-  protected async readPersistenceIdPage(
-    afterPersistenceId: string | undefined,
-    limit: number,
-  ): Promise<string[]> {
+  protected async readPersistenceIdPage(afterPersistenceId: string | undefined, limit: number): Promise<string[]> {
     const paginated = this.journal.persistenceIdsPaginated;
     if (paginated) return paginated.call(this.journal, afterPersistenceId, limit);
     return persistenceIdPage(await this.journal.persistenceIds(), afterPersistenceId, limit);
@@ -193,7 +181,10 @@ export class InMemoryQuery implements PersistenceQuery {
  * fromSeq, exactly once" hold in the face of concurrent appends.
  */
 function pushStreamByPersistenceId<E>(
-  journal: Journal, persistenceId: string, fromSeq: number, bus: JournalEventBus,
+  journal: Journal,
+  persistenceId: string,
+  fromSeq: number,
+  bus: JournalEventBus,
 ): AsyncIterable<PersistentEvent<E>> {
   return {
     [Symbol.asyncIterator](): AsyncIterator<PersistentEvent<E>> {
@@ -235,14 +226,17 @@ function pushStreamByPersistenceId<E>(
         heldDuringCatchUp = null;
         for (const ev of held) emit(ev);
       };
-      void journal.read<E>(persistenceId, fromSeq).then((events) => {
-        for (const ev of events) emit(ev);
-        releaseHeld();
-      }).catch((err) => {
-        // eslint-disable-next-line no-console
-        console.warn('pushStreamByPersistenceId: catch-up read failed', err);
-        releaseHeld();
-      });
+      void journal
+        .read<E>(persistenceId, fromSeq)
+        .then((events) => {
+          for (const ev of events) emit(ev);
+          releaseHeld();
+        })
+        .catch((err) => {
+          // eslint-disable-next-line no-console
+          console.warn('pushStreamByPersistenceId: catch-up read failed', err);
+          releaseHeld();
+        });
 
       return {
         next(): Promise<IteratorResult<PersistentEvent<E>>> {
@@ -326,14 +320,17 @@ function pushStreamByTag<E>(
         heldDuringCatchUp = null;
         for (const te of held) emit(te);
       };
-      void query.currentEventsByTag<E>(spec, window.readFrom()).then((all) => {
-        for (const te of window.admit(all)) emit(te);
-        releaseHeld();
-      }).catch((err) => {
-        // eslint-disable-next-line no-console
-        console.warn('pushStreamByTag: catch-up read failed', err);
-        releaseHeld();
-      });
+      void query
+        .currentEventsByTag<E>(spec, window.readFrom())
+        .then((all) => {
+          for (const te of window.admit(all)) emit(te);
+          releaseHeld();
+        })
+        .catch((err) => {
+          // eslint-disable-next-line no-console
+          console.warn('pushStreamByTag: catch-up read failed', err);
+          releaseHeld();
+        });
 
       return {
         next(): Promise<IteratorResult<TaggedEvent<E>>> {
@@ -397,7 +394,9 @@ function pollStreamByTag<E>(
  * is no single scalar that both are monotonic in.
  */
 function pushStreamOfPersistenceIds(
-  readPage: PersistenceIdPageReader, pageSize: number, bus: JournalEventBus,
+  readPage: PersistenceIdPageReader,
+  pageSize: number,
+  bus: JournalEventBus,
 ): AsyncIterable<string> {
   return {
     [Symbol.asyncIterator](): AsyncIterator<string> {
@@ -419,7 +418,9 @@ function pushStreamOfPersistenceIds(
         }
       };
 
-      const onPublish = (ev: PersistentEvent<unknown>): void => { emit(ev.persistenceId); };
+      const onPublish = (ev: PersistentEvent<unknown>): void => {
+        emit(ev.persistenceId);
+      };
       const unsubscribe = bus.subscribe(onPublish);
 
       // Catch-up sweep off-mainline: bus events arriving while it runs queue
@@ -473,7 +474,9 @@ function pushStreamOfPersistenceIds(
  * `pageSize` entries however large the journal is.
  */
 function pollStreamOfPersistenceIds(
-  readPage: PersistenceIdPageReader, pageSize: number, pollIntervalMs: number,
+  readPage: PersistenceIdPageReader,
+  pageSize: number,
+  pollIntervalMs: number,
 ): AsyncIterable<string> {
   return {
     [Symbol.asyncIterator](): AsyncIterator<string> {
@@ -490,7 +493,13 @@ function pollStreamOfPersistenceIds(
           // Clamped: a poll interval past the host-timer ceiling would fire after
           // 1 ms and turn the poll into a busy loop (#1764).  Polling at the
           // ceiling instead is harmless.
-          const timer = setTimeout(() => { pendingTimer = null; resolve(); }, Math.min(ms, MAX_TIMER_DELAY_MS));
+          const timer = setTimeout(
+            () => {
+              pendingTimer = null;
+              resolve();
+            },
+            Math.min(ms, MAX_TIMER_DELAY_MS),
+          );
           pendingTimer = { resolve, timer };
         });
       }
@@ -548,15 +557,12 @@ function pollStreamOfPersistenceIds(
  * resolves the timer immediately so we exit the loop on the next
  * iteration.
  */
-function liveStream<T>(
-  pollIntervalMs: number,
-  fetchSince: (lastEmitted: T | null) => Promise<T[]>,
-): AsyncIterable<T> {
+function liveStream<T>(pollIntervalMs: number, fetchSince: (lastEmitted: T | null) => Promise<T[]>): AsyncIterable<T> {
   return {
     [Symbol.asyncIterator](): AsyncIterator<T> {
       let cancelled = false;
       let pendingTimer: { resolve: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
-      let buffer: T[] = [];
+      const buffer: T[] = [];
       let lastEmitted: T | null = null;
 
       async function pump(): Promise<void> {
@@ -572,7 +578,13 @@ function liveStream<T>(
           // Clamped: a poll interval past the host-timer ceiling would fire after
           // 1 ms and turn the poll into a busy loop (#1764).  Polling at the
           // ceiling instead is harmless.
-          const timer = setTimeout(() => { pendingTimer = null; resolve(); }, Math.min(ms, MAX_TIMER_DELAY_MS));
+          const timer = setTimeout(
+            () => {
+              pendingTimer = null;
+              resolve();
+            },
+            Math.min(ms, MAX_TIMER_DELAY_MS),
+          );
           pendingTimer = { resolve, timer };
         });
       }

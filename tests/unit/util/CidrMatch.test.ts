@@ -45,8 +45,7 @@ describe('CidrMatch — parseCidr / cidrMatches', () => {
   });
 
   test('the error source names the caller in every parse failure', () => {
-    expect(() => parseCidr('10.0.0.0', 'DnsSeedProviderOptions'))
-      .toThrow(/^DnsSeedProviderOptions: missing prefix length/);
+    expect(() => parseCidr('10.0.0.0', 'DnsSeedProviderOptions')).toThrow(/^DnsSeedProviderOptions: missing prefix length/);
     expect(() => parseCidr('10.0.0.0/33', 'IpAllowlist')).toThrow(/^IpAllowlist: prefix \/33 exceeds 32 bits/);
     expect(() => parseCidr('::1/200', 'IpAllowlist')).toThrow(/128 bits/);
     expect(() => parseCidr('999.0.0.1/8', 'IpAllowlist')).toThrow(/invalid IPv4 octet/);

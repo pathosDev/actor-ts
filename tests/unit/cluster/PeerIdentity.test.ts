@@ -11,12 +11,8 @@ import { certificateVouchesFor } from '../../../src/cluster/PeerIdentity.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import type { PeerCertificate } from '../../../src/runtime/tcp/index.js';
 
-const certificate = (
-  commonName: string | undefined,
-  ...subjectAlternativeNames: string[]
-): PeerCertificate => (commonName === undefined
-  ? { subjectAlternativeNames }
-  : { commonName, subjectAlternativeNames });
+const certificate = (commonName: string | undefined, ...subjectAlternativeNames: string[]): PeerCertificate =>
+  commonName === undefined ? { subjectAlternativeNames } : { commonName, subjectAlternativeNames };
 
 const nodeA = new NodeAddress('node-a', '10.0.0.7', 2552);
 const nodeB = new NodeAddress('node-b', '10.0.0.8', 2552);
@@ -53,13 +49,11 @@ describe('certificateVouchesFor', () => {
 
   test('the port is not part of the match', () => {
     // A CA certifies names, not ports; two ports on one host share a cert.
-    expect(certificateVouchesFor(certificate('10.0.0.7'), new NodeAddress('node-a', '10.0.0.7', 9999)))
-      .toBe(true);
+    expect(certificateVouchesFor(certificate('10.0.0.7'), new NodeAddress('node-a', '10.0.0.7', 9999))).toBe(true);
   });
 
   test('matching is case-insensitive, as DNS is', () => {
-    expect(certificateVouchesFor(certificate('NODE-A.INTERNAL'), new NodeAddress('node-a', 'node-a.internal', 1)))
-      .toBe(true);
+    expect(certificateVouchesFor(certificate('NODE-A.INTERNAL'), new NodeAddress('node-a', 'node-a.internal', 1))).toBe(true);
   });
 
   test('a wildcard covers exactly one leftmost label', () => {
@@ -72,8 +66,7 @@ describe('certificateVouchesFor', () => {
   });
 
   test('a wildcard does not match an empty label', () => {
-    expect(certificateVouchesFor(certificate('*.internal'), new NodeAddress('s', '.internal', 1)))
-      .toBe(false);
+    expect(certificateVouchesFor(certificate('*.internal'), new NodeAddress('s', '.internal', 1))).toBe(false);
   });
 
   test('a certificate with no usable names admits nothing', () => {
@@ -82,8 +75,7 @@ describe('certificateVouchesFor', () => {
 
   test('a substring of a certified name is not a match', () => {
     // Guards against a `.includes`-style implementation.
-    expect(certificateVouchesFor(certificate('node-a.internal'), new NodeAddress('s', 'node-a', 1)))
-      .toBe(false);
+    expect(certificateVouchesFor(certificate('node-a.internal'), new NodeAddress('s', 'node-a', 1))).toBe(false);
     expect(certificateVouchesFor(certificate('a'), new NodeAddress('s', 'node-a', 1))).toBe(false);
   });
 
@@ -100,16 +92,13 @@ describe('certificateVouchesFor — wildcards are DNS-only', () => {
     // wildcard host certificate would admit any system claiming any host in
     // the tree — reinstating the impersonation the check exists to stop.
     const wildcard = certificate('*.internal');
-    expect(certificateVouchesFor(wildcard, new NodeAddress('node-b', 'node-a.internal', 1)))
-      .toBe(true); // host itself is certified — this is legitimate
-    expect(certificateVouchesFor(wildcard, new NodeAddress('node-b', 'elsewhere.example', 1)))
-      .toBe(false);
+    expect(certificateVouchesFor(wildcard, new NodeAddress('node-b', 'node-a.internal', 1))).toBe(true); // host itself is certified — this is legitimate
+    expect(certificateVouchesFor(wildcard, new NodeAddress('node-b', 'elsewhere.example', 1))).toBe(false);
   });
 
   test('a wildcard never satisfies the systemName@host form on its own', () => {
     // `*.example` must not stand in for `node-b@node-a.example` by way of the
     // identity string; only the host arm may match it, and here it does not.
-    expect(certificateVouchesFor(certificate('*.example'), new NodeAddress('node-b', 'other.test', 1)))
-      .toBe(false);
+    expect(certificateVouchesFor(certificate('*.example'), new NodeAddress('node-b', 'other.test', 1))).toBe(false);
   });
 });

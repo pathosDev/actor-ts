@@ -50,7 +50,9 @@ export type SingletonMessage = SingletonIncrement | SingletonWho;
  */
 export class CounterSingleton extends Actor<SingletonMessage> {
   private value = 0;
-  constructor(private readonly nodeName: string) { super(); }
+  constructor(private readonly nodeName: string) {
+    super();
+  }
   override onReceive(message: SingletonMessage): void {
     match(message)
       .with({ kind: 'increment' }, () => this.onIncrement())

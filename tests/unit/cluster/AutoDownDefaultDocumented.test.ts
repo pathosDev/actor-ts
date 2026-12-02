@@ -101,7 +101,12 @@ const page = (language: Language, path: string): string => `${DOCUMENTATION}/${l
 
 /** The cells of a Markdown table row, outer pipes dropped. */
 function cellsOf(row: string): string[] {
-  return row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  return row
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim());
 }
 
 /** The table rows of a page whose first cell matches `firstCell`. */
@@ -122,16 +127,18 @@ describe('#1426 — the pages state the shipped auto-down default', () => {
       const path = page(language, 'reference/configuration.mdx');
       const sample = Config.parseString(firstHoconFenceAfter(path, read(path), language.sampleHeading));
       expect(sample.hasPath(AUTO_DOWN), `${path}: the sample's failure-detector block names no auto-down key.`).toBe(true);
-      expect(sample.getBoolean(AUTO_DOWN), `${path}: the sample sets ${AUTO_DOWN} to the opposite of what ships.`)
-        .toBe(SHIPPED_AUTO_DOWN);
+      expect(sample.getBoolean(AUTO_DOWN), `${path}: the sample sets ${AUTO_DOWN} to the opposite of what ships.`).toBe(
+        SHIPPED_AUTO_DOWN,
+      );
     });
 
     test(`${language.name}: the configuration reference's key table gives auto-down the shipped default`, () => {
       const path = page(language, 'reference/configuration.mdx');
       const rows = rowsWhere(read(path), /^`cluster\.failure-detector\.auto-down`$/);
       expect(rows.length, `${path}: the key table has no single row for cluster.failure-detector.auto-down.`).toBe(1);
-      expect(rows[0]![1], `${path}: the key table's default for auto-down is not the shipped one.`)
-        .toBe(SHIPPED_AUTO_DOWN ? '`on`' : '`off`');
+      expect(rows[0]![1], `${path}: the key table's default for auto-down is not the shipped one.`).toBe(
+        SHIPPED_AUTO_DOWN ? '`on`' : '`off`',
+      );
     });
 
     test(`${language.name}: the failure-detector decision table marks the shipped row as the default`, () => {
@@ -141,11 +148,12 @@ describe('#1426 — the pages state the shipped auto-down default', () => {
       expect(
         defaults.map((cells) => cells[0]),
         `${path}: the decision table has to mark exactly one \`down\` row as the default, and it is the `
-        + `row for the shipped \`${SHIPPED_SPELLING}\`.`,
+          + `row for the shipped \`${SHIPPED_SPELLING}\`.`,
       ).toEqual([expect.stringContaining(`\`${SHIPPED_SPELLING}\``)]);
       for (const cells of rows.filter((row) => row[0]!.includes(`\`${OPT_OUT_SPELLING}\``))) {
-        expect(cells[0], `${path}: the \`${OPT_OUT_SPELLING}\` row is the opt-out, not the default.`)
-          .toMatch(language.optOutMarker);
+        expect(cells[0], `${path}: the \`${OPT_OUT_SPELLING}\` row is the opt-out, not the default.`).toMatch(
+          language.optOutMarker,
+        );
       }
     });
 
@@ -179,7 +187,8 @@ type OldPhrasing = {
 const ABOUT_AUTO_DOWN = /auto-?down/i;
 
 /** Where a sentence names the opt-out or a strategy, "parks" is the corrected claim, not the old one. */
-const QUALIFIED = /opt-out|auto-down`?\s*=\s*`?off|\bwith (?:one|a strategy|a downing strategy) configured\b|ist eine konfiguriert|mit konfigurierter Strategie/i;
+const QUALIFIED =
+  /opt-out|auto-down`?\s*=\s*`?off|\bwith (?:one|a strategy|a downing strategy) configured\b|ist eine konfiguriert|mit konfigurierter Strategie/i;
 
 const OLD_PHRASINGS: readonly OldPhrasing[] = [
   // English.
@@ -217,7 +226,10 @@ const OLD_PHRASINGS: readonly OldPhrasing[] = [
   { pattern: /\bby default\b[\s\S]{0,80}?auto-down`?\s*=\s*`?off\b/i, unless: /\bopt-out\b/i },
   // The startup refusal of `auto-down` beside a strategy is gone: a configured
   // strategy decides every removal whatever the switch says.
-  { pattern: /\brefused\b\**(?: at startup)? beside a (?:configured )?strategy\b|\bbeside a (?:configured )?strategy is refused\b/i },
+  {
+    pattern:
+      /\brefused\b\**(?: at startup)? beside a (?:configured )?strategy\b|\bbeside a (?:configured )?strategy is refused\b/i,
+  },
   // About a crashed *node*: the same words about a restarting actor and the
   // default supervisor strategy are true and stay.
   {
@@ -351,13 +363,14 @@ describe('#1426 — no page or example says the detector parks by default', () =
     expect(
       SHIPPED_AUTO_DOWN,
       `reference.conf ships ${AUTO_DOWN} = off, and this phrase list refuses exactly the sentences `
-      + 'that describe that default.  Rewrite the list for the shipped value before trusting it.',
+        + 'that describe that default.  Rewrite the list for the shipped value before trusting it.',
     ).toBe(true);
     const found: string[] = [];
     for (const path of GUARDED_FILES) {
       for (const sentence of unitsOf(path, read(path))) {
         const phrasing = OLD_PHRASINGS.find(
-          (old) => old.pattern.test(sentence)
+          (old) =>
+            old.pattern.test(sentence)
             && (old.alongside === undefined || old.alongside.test(sentence))
             && (old.unless === undefined || !old.unless.test(sentence)),
         );
@@ -367,9 +380,9 @@ describe('#1426 — no page or example says the detector parks by default', () =
     expect(
       found,
       `${found.length} sentence(s) describe parking as the default or the detector's removal as an opt-in:\n`
-      + `${found.join('\n')}\n`
-      + 'With no strategy configured the detector removes a peer silent past down-after — '
-      + '`failure-detector.auto-down = on` is the default, and `off` is the opt-out that parks it.',
+        + `${found.join('\n')}\n`
+        + 'With no strategy configured the detector removes a peer silent past down-after — '
+        + '`failure-detector.auto-down = on` is the default, and `off` is the opt-out that parks it.',
     ).toEqual([]);
   });
 });
@@ -444,25 +457,25 @@ describe('#1426 — the readiness page says a parked peer is not an expected pee
       expect(
         sentences.some((sentence) => text.definition.every((marker) => marker.test(sentence))),
         `${text.path}: no sentence in "${text.section}" defines the peers cluster-transport still expects `
-        + 'and excepts one parked past down-after under failure-detector.auto-down = off with no strategy. '
-        + 'expectedPeers in src/cluster/ClusterHealthChecks.ts leaves such a peer out.',
+          + 'and excepts one parked past down-after under failure-detector.auto-down = off with no strategy. '
+          + 'expectedPeers in src/cluster/ClusterHealthChecks.ts leaves such a peer out.',
       ).toBe(true);
       expect(
         sentences.some((sentence) => text.readyAgain.test(sentence)),
         `${text.path}: no sentence in "${text.section}" says the survivor of a crash is ready again at `
-        + 'down-after — under the opt-out it parks the dead peer then and stops expecting it.',
+          + 'down-after — under the opt-out it parks the dead peer then and stops expecting it.',
       ).toBe(true);
       expect(
         sentences.some((sentence) => text.stillCounts.every((marker) => marker.test(sentence))),
         `${text.path}: no sentence in "${text.section}" says that a peer unreachable short of down-after `
-        + 'still counts — the exception is the parked peer only, and a short blip still takes a lone '
-        + 'survivor out of rotation.',
+          + 'still counts — the exception is the parked peer only, and a short blip still takes a lone '
+          + 'survivor out of rotation.',
       ).toBe(true);
       const contradicting = sentences.filter((sentence) => text.contradictions.some((pattern) => pattern.test(sentence)));
       expect(
         contradicting,
         `${text.path}: ${contradicting.length} sentence(s) in "${text.section}" contradict expectedPeers: a `
-        + 'parked peer is not expected, and a peer a configured strategy is holding still is.',
+          + 'parked peer is not expected, and a peer a configured strategy is holding still is.',
       ).toEqual([]);
     });
   }

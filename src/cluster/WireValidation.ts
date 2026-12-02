@@ -36,9 +36,7 @@ import { NodeAddress, type NodeAddressData } from './NodeAddress.js';
 
 /** The floor every frame must clear before anything may read it. */
 export function isWireFrame(value: unknown): value is { kind: string } {
-  return typeof value === 'object'
-    && value !== null
-    && typeof (value as { kind?: unknown }).kind === 'string';
+  return typeof value === 'object' && value !== null && typeof (value as { kind?: unknown }).kind === 'string';
 }
 
 /**
@@ -64,10 +62,14 @@ export function isWireFrame(value: unknown): value is { kind: string } {
 export function isNodeAddressData(value: unknown): value is NodeAddressData {
   if (typeof value !== 'object' || value === null) return false;
   const { systemName, host, port, incarnation } = value as Partial<NodeAddressData>;
-  return typeof systemName === 'string' && systemName.length > 0
-    && typeof host === 'string' && host.length > 0
+  return (
+    typeof systemName === 'string'
+    && systemName.length > 0
+    && typeof host === 'string'
+    && host.length > 0
     && NodeAddress.isPort(port)
-    && (incarnation === undefined || NodeAddress.isIncarnation(incarnation));
+    && (incarnation === undefined || NodeAddress.isIncarnation(incarnation))
+  );
 }
 
 /**
@@ -93,11 +95,14 @@ export function isRunAddressData(value: unknown): value is NodeAddressData {
 export function isMemberData(value: unknown): value is MemberData {
   if (typeof value !== 'object' || value === null) return false;
   const { address, status, version, roles, removedAt } = value as Partial<MemberData>;
-  return isNodeAddressData(address)
+  return (
+    isNodeAddressData(address)
     && isMemberStatus(status)
-    && typeof version === 'number' && Number.isFinite(version)
+    && typeof version === 'number'
+    && Number.isFinite(version)
     && (roles === undefined || isStringArray(roles))
-    && (removedAt === undefined || (typeof removedAt === 'number' && Number.isFinite(removedAt)));
+    && (removedAt === undefined || (typeof removedAt === 'number' && Number.isFinite(removedAt)))
+  );
 }
 
 /** A member entry as cluster wire v2 gossips it: its address names its run (#823). */
@@ -136,7 +141,9 @@ export function wireFrameProblem(frame: { kind: string }): string | null {
     case 'hello':
     case 'hello-ack': {
       const { self, wireVersion, minWireVersion } = frame as {
-        self?: unknown; wireVersion?: unknown; minWireVersion?: unknown;
+        self?: unknown;
+        wireVersion?: unknown;
+        minWireVersion?: unknown;
       };
       if (!isNodeAddressData(self)) return '`self` is not a valid node address';
       if (!isAnnouncedWireVersion(wireVersion)) return '`wireVersion` is not a wire version';
@@ -145,7 +152,10 @@ export function wireFrameProblem(frame: { kind: string }): string | null {
 
     case 'hello-refused': {
       const { self, wireVersion, minWireVersion, reason } = frame as {
-        self?: unknown; wireVersion?: unknown; minWireVersion?: unknown; reason?: unknown;
+        self?: unknown;
+        wireVersion?: unknown;
+        minWireVersion?: unknown;
+        reason?: unknown;
       };
       if (!isNodeAddressData(self)) return '`self` is not a valid node address';
       if (wireVersion === undefined || !isAnnouncedWireVersion(wireVersion)) return '`wireVersion` is not a wire version';
@@ -153,7 +163,8 @@ export function wireFrameProblem(frame: { kind: string }): string | null {
         return '`minWireVersion` is not a wire version';
       }
       return typeof reason === 'string' && reason.length <= MAX_HELLO_REFUSAL_REASON_LENGTH
-        ? null : '`reason` is not a bounded string';
+        ? null
+        : '`reason` is not a bounded string';
     }
 
     case 'heartbeat':
@@ -171,7 +182,10 @@ export function wireFrameProblem(frame: { kind: string }): string | null {
 
     case 'gossip': {
       const { from, sequence, members, islandProbe } = frame as {
-        from?: unknown; sequence?: unknown; members?: unknown; islandProbe?: unknown;
+        from?: unknown;
+        sequence?: unknown;
+        members?: unknown;
+        islandProbe?: unknown;
       };
       if (!isRunAddressData(from)) return '`from` is not a node address with its incarnation';
       if (islandProbe !== undefined && islandProbe !== true) return '`islandProbe` is neither absent nor true';
@@ -187,7 +201,11 @@ export function wireFrameProblem(frame: { kind: string }): string | null {
 
     case 'envelope': {
       const { to, from, body, serializerId, manifest } = frame as {
-        to?: unknown; from?: unknown; body?: unknown; serializerId?: unknown; manifest?: unknown;
+        to?: unknown;
+        from?: unknown;
+        body?: unknown;
+        serializerId?: unknown;
+        manifest?: unknown;
       };
       if (typeof to !== 'string' || to.length === 0) return '`to` is not a non-empty path string';
       if (from !== null && typeof from !== 'string') return '`from` is neither a path string nor null';
@@ -197,22 +215,22 @@ export function wireFrameProblem(frame: { kind: string }): string | null {
       if (typeof serializerId !== 'number' || !Number.isSafeInteger(serializerId) || serializerId < 0) {
         return '`serializerId` is not a non-negative integer';
       }
-      if (manifest !== undefined
-        && (typeof manifest !== 'string' || manifest.length > MAX_ENVELOPE_MANIFEST_LENGTH)) {
+      if (manifest !== undefined && (typeof manifest !== 'string' || manifest.length > MAX_ENVELOPE_MANIFEST_LENGTH)) {
         return '`manifest` is not a bounded string';
       }
       return body instanceof Uint8Array ? null : '`body` beside a `serializerId` is not bytes';
     }
 
     case 'leave':
-      return isRunAddressData((frame as { node?: unknown }).node)
-        ? null : '`node` is not a node address with its incarnation';
+      return isRunAddressData((frame as { node?: unknown }).node) ? null : '`node` is not a node address with its incarnation';
 
     case 'watch':
     case 'unwatch':
     case 'watch-terminated': {
       const { watcher, watchee, existenceConfirmed } = frame as {
-        watcher?: unknown; watchee?: unknown; existenceConfirmed?: unknown;
+        watcher?: unknown;
+        watchee?: unknown;
+        existenceConfirmed?: unknown;
       };
       if (typeof watcher !== 'string' || watcher.length === 0) return '`watcher` is not a non-empty path string';
       if (typeof watchee !== 'string' || watchee.length === 0) return '`watchee` is not a non-empty path string';
@@ -275,7 +293,7 @@ export function sanitizeWireLogContext(
     } else if (typeof value === 'string') {
       if (value.length > MAX_CONTEXT_VALUE_LENGTH || hasControlCharacters(value)) continue;
     } else if (typeof value !== 'boolean') {
-      continue;  // objects, arrays, null — not a `LogContextData` value
+      continue; // objects, arrays, null — not a `LogContextData` value
     }
     safe[key] = value;
     kept += 1;
@@ -366,10 +384,10 @@ function escapeForLog(value: string, maxLength: number): string {
   let safe = '';
   for (const character of clipped) {
     const code = character.codePointAt(0)!;
-    safe += code <= LAST_C0_CONTROL || code === DELETE || code === NEXT_LINE
-      || code === LINE_SEPARATOR || code === PARAGRAPH_SEPARATOR
-      ? `\\u${code.toString(16).padStart(4, '0')}`
-      : character;
+    safe +=
+      code <= LAST_C0_CONTROL || code === DELETE || code === NEXT_LINE || code === LINE_SEPARATOR || code === PARAGRAPH_SEPARATOR
+        ? `\\u${code.toString(16).padStart(4, '0')}`
+        : character;
   }
   return safe;
 }
@@ -392,8 +410,14 @@ const LAST_C0_CONTROL = 0x1f;
 function hasControlCharacters(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {
     const code = value.charCodeAt(i);
-    if (code <= LAST_C0_CONTROL || code === DELETE || code === NEXT_LINE
-      || code === LINE_SEPARATOR || code === PARAGRAPH_SEPARATOR) return true;
+    if (
+      code <= LAST_C0_CONTROL
+      || code === DELETE
+      || code === NEXT_LINE
+      || code === LINE_SEPARATOR
+      || code === PARAGRAPH_SEPARATOR
+    )
+      return true;
   }
   return false;
 }

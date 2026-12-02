@@ -6,10 +6,7 @@ import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { SendMethods } from '../../../src/devtools/send/SendMethods.js';
 import { SEND_MESSAGE_MAX_BYTES } from '../../../src/devtools/protocol/index.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
-import type {
-  DevToolsRequestMethod,
-  SendMessageResult,
-} from '../../../src/devtools/protocol/index.js';
+import type { DevToolsRequestMethod, SendMessageResult } from '../../../src/devtools/protocol/index.js';
 import type { DevToolsRequestHandler, DevToolsServer } from '../../../src/devtools/DevToolsServer.js';
 
 type Received = { readonly message: unknown; readonly hadSender: boolean };
@@ -53,9 +50,7 @@ afterEach(async () => {
 });
 
 function newSystem(name: string): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, options);
   systems.push(system);
   return system;
@@ -73,8 +68,7 @@ describe('SendMethods', () => {
       body: JSON.stringify({ kind: 'increment', by: 2 }),
     });
 
-    await awaitCondition(() => RecordingActor.received.length >= 1,
-      { label: 'the message was handled' });
+    await awaitCondition(() => RecordingActor.received.length >= 1, { label: 'the message was handled' });
     expect(RecordingActor.received[0]!.message).toEqual({ kind: 'increment', by: 2 });
     expect(result.path).toContain('/user/target');
     // Named by its `kind`, which is this project's discriminant — every
@@ -90,8 +84,7 @@ describe('SendMethods', () => {
     new SendMethods(system).install(server);
 
     await invoke({ path: '/user/target', body: '{"kind":"ping"}' });
-    await awaitCondition(() => RecordingActor.received.length >= 1,
-      { label: 'the message was handled' });
+    await awaitCondition(() => RecordingActor.received.length >= 1, { label: 'the message was handled' });
 
     // A forged sender would point the recipient's `sender` at an actor that
     // never sent anything, and a reply would go somewhere nobody expects.
@@ -105,8 +98,7 @@ describe('SendMethods', () => {
 
     // System actors are the framework's own machinery, and this is a write
     // endpoint reachable from a browser.
-    await expect(invoke({ path: '/system/devtools', body: '{"kind":"x"}' }))
-      .rejects.toThrow('only actors under /user');
+    await expect(invoke({ path: '/system/devtools', body: '{"kind":"x"}' })).rejects.toThrow('only actors under /user');
   });
 
   test('refuses an actor that does not exist', async () => {
@@ -114,8 +106,7 @@ describe('SendMethods', () => {
     const { server, invoke } = fakeServer();
     new SendMethods(system).install(server);
 
-    await expect(invoke({ path: '/user/nobody', body: '{"kind":"x"}' }))
-      .rejects.toThrow('no such actor');
+    await expect(invoke({ path: '/user/nobody', body: '{"kind":"x"}' })).rejects.toThrow('no such actor');
   });
 
   test('refuses a body that is not valid JSON', async () => {
@@ -124,8 +115,7 @@ describe('SendMethods', () => {
     const { server, invoke } = fakeServer();
     new SendMethods(system).install(server);
 
-    await expect(invoke({ path: '/user/target', body: '{not json' }))
-      .rejects.toThrow('not valid JSON');
+    await expect(invoke({ path: '/user/target', body: '{not json' })).rejects.toThrow('not valid JSON');
     expect(RecordingActor.received).toEqual([]);
   });
 
@@ -135,12 +125,9 @@ describe('SendMethods', () => {
     const { server, invoke } = fakeServer();
     new SendMethods(system).install(server);
 
-    await expect(invoke({ path: '/user/target', body: '42' }))
-      .rejects.toThrow('must be a JSON object or array');
-    await expect(invoke({ path: '/user/target', body: '"hello"' }))
-      .rejects.toThrow('must be a JSON object or array');
-    await expect(invoke({ path: '/user/target', body: 'null' }))
-      .rejects.toThrow('must be a JSON object or array');
+    await expect(invoke({ path: '/user/target', body: '42' })).rejects.toThrow('must be a JSON object or array');
+    await expect(invoke({ path: '/user/target', body: '"hello"' })).rejects.toThrow('must be a JSON object or array');
+    await expect(invoke({ path: '/user/target', body: 'null' })).rejects.toThrow('must be a JSON object or array');
   });
 
   test('refuses a body past the size cap', async () => {
@@ -152,8 +139,7 @@ describe('SendMethods', () => {
     // An unbounded field on a write endpoint is a way to push arbitrary
     // amounts of memory into a mailbox from a browser.
     const body = JSON.stringify({ kind: 'big', filler: 'x'.repeat(SEND_MESSAGE_MAX_BYTES) });
-    await expect(invoke({ path: '/user/target', body }))
-      .rejects.toThrow('the limit is');
+    await expect(invoke({ path: '/user/target', body })).rejects.toThrow('the limit is');
     expect(RecordingActor.received).toEqual([]);
   });
 

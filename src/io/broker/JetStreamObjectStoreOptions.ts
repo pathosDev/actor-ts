@@ -139,8 +139,6 @@ export class JetStreamObjectStoreOptionsValidator extends BrokerOptionsValidator
  * the fluent {@link JetStreamObjectStoreOptionsBuilder} OR a plain
  * {@link JetStreamObjectStoreOptionsType} object.
  */
-export type JetStreamObjectStoreOptions =
-  | JetStreamObjectStoreOptionsBuilder
-  | Partial<JetStreamObjectStoreOptionsType>;
+export type JetStreamObjectStoreOptions = JetStreamObjectStoreOptionsBuilder | Partial<JetStreamObjectStoreOptionsType>;
 /** Value alias so `JetStreamObjectStoreOptions.create()` resolves to the builder. */
 export const JetStreamObjectStoreOptions = JetStreamObjectStoreOptionsBuilder;

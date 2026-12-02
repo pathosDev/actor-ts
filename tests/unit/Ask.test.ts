@@ -13,16 +13,16 @@ import { assertDoesNotCompleteWithin } from '../util/AsyncAssertions.js';
 import { sleep } from '../util/AwaitCondition.js';
 
 const newSystem = (name = 'ask-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
 describe('ref.ask()', () => {
   test('resolves with the first reply', async () => {
     class Echo extends Actor<string> {
-      override onReceive(m: string): void { this.sender.forEach((__s) => __s.tell(`echo:${m}`)); }
+      override onReceive(m: string): void {
+        this.sender.forEach((__s) => __s.tell(`echo:${m}`));
+      }
     }
     const sys = newSystem();
     const ref = sys.spawn(Echo, 'echo');
@@ -32,11 +32,17 @@ describe('ref.ask()', () => {
   });
 
   test('rejects with AskTimeoutError after the timeout', async () => {
-    class Silent extends Actor<string> { override onReceive(_: string): void {} }
+    class Silent extends Actor<string> {
+      override onReceive(_: string): void {}
+    }
     const sys = newSystem();
     const ref = sys.spawn(Silent, 's');
     let caught: unknown = null;
-    try { await ref.ask('hi', 20); } catch (e) { caught = e; }
+    try {
+      await ref.ask('hi', 20);
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(AskTimeoutError);
     await sys.terminate();
   });
@@ -66,7 +72,11 @@ describe('ref.ask()', () => {
     const sys = newSystem();
     const ref = sys.spawn(Rejector, 'r');
     let err: Error | null = null;
-    try { await ref.ask('hi', 500); } catch (e) { err = e as Error; }
+    try {
+      await ref.ask('hi', 500);
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).not.toBeNull();
     expect(err!.message).toBe('boom');
     await sys.terminate();
@@ -99,7 +109,9 @@ describe('ref.ask()', () => {
   // 0 is now refused rather than reinterpreted, and the deadline the docs call
   // "mandatory in spirit" is mandatory in fact.
   test('a deadline that would arm no timer is refused, not left to hang forever (#765)', async () => {
-    class Silent extends Actor<string> { override onReceive(_: string): void {} }
+    class Silent extends Actor<string> {
+      override onReceive(_: string): void {}
+    }
     const sys = newSystem();
     const ref = sys.spawn(Silent, 'silent-no-timer');
 
@@ -112,14 +124,19 @@ describe('ref.ask()', () => {
       let outcome = 'ask was refused before it started';
       try {
         outcome = await Promise.race([
-          ref.ask<string>('hi', badTimeout).then(() => 'settled', () => 'settled'),
+          ref.ask<string>('hi', badTimeout).then(
+            () => 'settled',
+            () => 'settled',
+          ),
           // The elapsed time IS the assertion, so this cannot become an
           // `awaitCondition`: a ref that armed no timer settles on nothing, and
           // an absence has no state to poll.  Only letting time pass separates
           // "never going to settle" from "has not settled yet".
           sleep(120).then(() => 'still pending — the ref armed no timer'),
         ]);
-      } catch (e) { caught = e; }
+      } catch (e) {
+        caught = e;
+      }
       expect(caught).toBeInstanceOf(OptionsError);
       expect((caught as OptionsError).field).toBe('timeoutMs');
       expect(outcome).toBe('ask was refused before it started');
@@ -128,7 +145,9 @@ describe('ref.ask()', () => {
   });
 
   test('a non-finite deadline is refused (#765)', async () => {
-    class Silent extends Actor<string> { override onReceive(_: string): void {} }
+    class Silent extends Actor<string> {
+      override onReceive(_: string): void {}
+    }
     const sys = newSystem();
     const ref = sys.spawn(Silent, 'silent-non-finite');
     for (const badTimeout of [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
@@ -140,7 +159,9 @@ describe('ref.ask()', () => {
         // at once.  Swallowing it keeps a failure here a failed assertion
         // rather than an unhandled rejection somewhere else in the run.
         void ref.ask<string>('hi', badTimeout).catch(() => undefined);
-      } catch (e) { caught = e; }
+      } catch (e) {
+        caught = e;
+      }
       expect(caught).toBeInstanceOf(OptionsError);
       expect((caught as OptionsError).field).toBe('timeoutMs');
     }
@@ -149,7 +170,9 @@ describe('ref.ask()', () => {
 
   test('an omitted deadline still falls through to the default', async () => {
     class Echo extends Actor<string> {
-      override onReceive(m: string): void { this.sender.forEach((__s) => __s.tell(m)); }
+      override onReceive(m: string): void {
+        this.sender.forEach((__s) => __s.tell(m));
+      }
     }
     const sys = newSystem();
     const ref = sys.spawn(Echo, 'e');
@@ -203,7 +226,10 @@ describe('ask — reply-ref naming (#119)', () => {
     const names: string[] = [];
     class Peek extends Actor<string> {
       override onReceive(_: string): void {
-        this.sender.forEach((s) => { names.push(s.path.name); s.tell('ok'); });
+        this.sender.forEach((s) => {
+          names.push(s.path.name);
+          s.tell('ok');
+        });
       }
     }
     const sys = newSystem();
@@ -221,7 +247,7 @@ describe('ask — reply-ref naming (#119)', () => {
     // Deliberately not "no suffix is all digits" — hex digits include 0-9, so
     // a legitimate random suffix is all-digits about once in 139 draws, which
     // over 50 samples would fail roughly a third of runs.
-    const asNumbers = names.map(n => parseInt(n.slice('askResp-'.length), 16));
+    const asNumbers = names.map((n) => parseInt(n.slice('askResp-'.length), 16));
     const consecutive = asNumbers.every((value, index) => index === 0 || value === asNumbers[index - 1]! + 1);
     expect(consecutive).toBe(false);
 
@@ -234,7 +260,10 @@ describe('ask — reply-ref naming (#119)', () => {
     const seen: string[] = [];
     class Peek extends Actor<string> {
       override onReceive(_: string): void {
-        this.sender.forEach((s) => { seen.push(s.path.name); s.tell('ok'); });
+        this.sender.forEach((s) => {
+          seen.push(s.path.name);
+          s.tell('ok');
+        });
       }
     }
     const first = newSystem('ask-names-a');
@@ -267,7 +296,9 @@ describe('ask — the configured default deadline (#863)', () => {
     return ActorSystem.create(name, sysOptions);
   };
 
-  class Silent extends Actor<string> { override onReceive(_: string): void {} }
+  class Silent extends Actor<string> {
+    override onReceive(_: string): void {}
+  }
 
   test('an omitted deadline on a local ref arms the configured value', async () => {
     const sys = configuredSystem('40ms');
@@ -278,14 +309,22 @@ describe('ask — the configured default deadline (#863)', () => {
     // that fell back to the 5 000 ms constant fails here in milliseconds
     // instead of failing five seconds later, or passing on a slow machine.
     let caught: unknown = null;
-    try { await ref.ask('hi'); } catch (e) { caught = e; }
+    try {
+      await ref.ask('hi');
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(AskTimeoutError);
     expect((caught as Error).message).toContain('after 40ms');
 
     // `undefined` takes the same road as an omitted argument — the parameter
     // is optional now rather than defaulted, and `??` is what resolves it.
     let caughtUndefined: unknown = null;
-    try { await ref.ask('hi', undefined); } catch (e) { caughtUndefined = e; }
+    try {
+      await ref.ask('hi', undefined);
+    } catch (e) {
+      caughtUndefined = e;
+    }
     expect((caughtUndefined as Error).message).toContain('after 40ms');
 
     await sys.terminate();
@@ -295,7 +334,11 @@ describe('ask — the configured default deadline (#863)', () => {
     const sys = configuredSystem('40ms', 'ask-explicit-wins');
     const ref = sys.spawn(Silent, 's');
     let caught: unknown = null;
-    try { await ref.ask('hi', 90); } catch (e) { caught = e; }
+    try {
+      await ref.ask('hi', 90);
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(AskTimeoutError);
     expect((caught as Error).message).toContain('after 90ms');
     await sys.terminate();
@@ -308,7 +351,11 @@ describe('ask — the configured default deadline (#863)', () => {
     const sys = configuredSystem('40ms', 'ask-explicit-zero');
     const ref = sys.spawn(Silent, 's');
     let caught: unknown = null;
-    try { void ref.ask('hi', 0).catch(() => undefined); } catch (e) { caught = e; }
+    try {
+      void ref.ask('hi', 0).catch(() => undefined);
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(OptionsError);
     expect((caught as OptionsError).field).toBe('timeoutMs');
     await sys.terminate();
@@ -365,10 +412,14 @@ describe('ask — a deadline past the host timer ceiling', () => {
   /** Long enough that nothing the system arms for itself is mistaken for a link. */
   const ONE_DAY_MS = 24 * 60 * 60 * 1_000;
 
-  class Silent extends Actor<string> { override onReceive(_: string): void {} }
+  class Silent extends Actor<string> {
+    override onReceive(_: string): void {}
+  }
 
   class Echo extends Actor<string> {
-    override onReceive(m: string): void { this.sender.forEach((s) => s.tell(m)); }
+    override onReceive(m: string): void {
+      this.sender.forEach((s) => s.tell(m));
+    }
   }
 
   /** Holds the first asker and answers it once told to, so a test can settle its ask. */
@@ -409,7 +460,10 @@ describe('ask — a deadline past the host timer ceiling', () => {
   }
 
   /** One full turn of the event loop, so a rejection already queued has landed. */
-  const nextTurn = (): Promise<void> => new Promise<void>((resolve) => { setImmediate(resolve); });
+  const nextTurn = (): Promise<void> =>
+    new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
 
   test('has not timed out on the wall clock long after the overflow would have', async () => {
     const sys = newSystem('ask-long-wall-clock');
@@ -434,18 +488,26 @@ describe('ask — a deadline past the host timer ceiling', () => {
     let outcome = 'pending';
     try {
       const settled = parkingLongTimeouts(parked, () => silent.ask<string>('hi', THIRTY_DAYS_MS)).then(
-        () => { outcome = 'replied'; },
-        (error: unknown) => { outcome = error instanceof AskTimeoutError ? 'timed out' : 'rejected'; },
+        () => {
+          outcome = 'replied';
+        },
+        (error: unknown) => {
+          outcome = error instanceof AskTimeoutError ? 'timed out' : 'rejected';
+        },
       );
       expect(parked.map((link) => link.delayMs)).toEqual([MAX_TIMER_DELAY_MS]);
 
       // 24.9 days pass: the first link elapses and arms the rest of the deadline.
-      parkingLongTimeouts(parked, () => { parked[0]!.callback(); });
+      parkingLongTimeouts(parked, () => {
+        parked[0]!.callback();
+      });
       await nextTurn();
       expect(outcome).toBe('pending');
       expect(parked.map((link) => link.delayMs)).toEqual([MAX_TIMER_DELAY_MS, THIRTY_DAYS_MS - MAX_TIMER_DELAY_MS]);
 
-      parkingLongTimeouts(parked, () => { parked[1]!.callback(); });
+      parkingLongTimeouts(parked, () => {
+        parked[1]!.callback();
+      });
       await settled;
       expect(outcome).toBe('timed out');
     } finally {

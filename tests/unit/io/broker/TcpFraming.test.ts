@@ -46,14 +46,20 @@ function makeActor(maxLineBytes = 8) {
   const delivered: unknown[] = [];
   const state = { lost: null as Error | null };
   actor.deliver = (f) => delivered.push(f);
-  actor.handleConnectionLost = (e) => { state.lost = e; };
+  actor.handleConnectionLost = (e) => {
+    state.lost = e;
+  };
   /**
    * One inbound chunk, the way `handleData` sees it: append, then extract.
    * Bytes, not a string, because a chunk boundary is free to fall inside a
    * multi-byte character — which is the whole point of the tests below.
    */
-  const feedChunk = (chunk: Uint8Array): void => { actor.handleData(chunk); };
-  const feed = (s: string): void => { feedChunk(new TextEncoder().encode(s)); };
+  const feedChunk = (chunk: Uint8Array): void => {
+    actor.handleData(chunk);
+  };
+  const feed = (s: string): void => {
+    feedChunk(new TextEncoder().encode(s));
+  };
   /**
    * Bytes still buffered.  A count rather than their content: the buffer keeps
    * them in a slab it reuses across chunks (#610), and what the tests are
@@ -66,9 +72,15 @@ function makeActor(maxLineBytes = 8) {
     const socket: FakeSocket = {
       listenersRemoved: false,
       destroyed: false,
-      removeAllListeners() { this.listenersRemoved = true; },
-      destroy() { this.destroyed = true; },
-      end(callback?: () => void) { callback?.(); },
+      removeAllListeners() {
+        this.listenersRemoved = true;
+      },
+      destroy() {
+        this.destroyed = true;
+      },
+      end(callback?: () => void) {
+        callback?.();
+      },
     };
     actor.socket = socket;
     return socket;
@@ -81,7 +93,7 @@ function makeActor(maxLineBytes = 8) {
 describe('TcpSocketActor — lines framing bounds (BRK-1)', () => {
   test('an over-long UNTERMINATED line is not buffered — connection lost', () => {
     const harness = makeActor();
-    harness.feed('x'.repeat(32));           // no delimiter, 32 > maxLineBytes 8
+    harness.feed('x'.repeat(32)); // no delimiter, 32 > maxLineBytes 8
     expect(harness.state.lost).not.toBeNull();
     expect(harness.delivered.length).toBe(0);
   });
@@ -98,14 +110,14 @@ describe('TcpSocketActor — lines framing bounds (BRK-1)', () => {
     harness.feed('a\nbb\nccc');
     expect(harness.state.lost).toBeNull();
     expect(harness.delivered).toEqual(['a', 'bb']);
-    expect(harness.pendingBytes()).toBe(3);  // 3 ≤ 8 — kept for the next chunk
-    harness.feed('\n');                      // and kept intact, not just counted
+    expect(harness.pendingBytes()).toBe(3); // 3 ≤ 8 — kept for the next chunk
+    harness.feed('\n'); // and kept intact, not just counted
     expect(harness.delivered).toEqual(['a', 'bb', 'ccc']);
   });
 
   test('a short unterminated buffer is retained without error', () => {
     const harness = makeActor();
-    harness.feed('partial');                 // 7 ≤ 8
+    harness.feed('partial'); // 7 ≤ 8
     expect(harness.state.lost).toBeNull();
     expect(harness.delivered.length).toBe(0);
   });
@@ -119,10 +131,10 @@ describe('TcpSocketActor — what a breached cap actually costs (#578)', () => {
   test('an over-long UNTERMINATED line drains the buffer and destroys the socket', () => {
     const harness = makeActor();
     const socket = harness.attachSocket();
-    harness.feed('x'.repeat(32));            // no delimiter, 32 > maxLineBytes 8
+    harness.feed('x'.repeat(32)); // no delimiter, 32 > maxLineBytes 8
     expect(harness.state.lost).not.toBeNull();
-    expect(harness.pendingBytes()).toBe(0);   // the oversized bytes are gone
-    expect(socket.destroyed).toBe(true);      // and so is the socket
+    expect(harness.pendingBytes()).toBe(0); // the oversized bytes are gone
+    expect(socket.destroyed).toBe(true); // and so is the socket
     // Listeners first: 'close' fires from destroy() and would otherwise
     // report 'socket closed' over the real cause.
     expect(socket.listenersRemoved).toBe(true);
@@ -174,9 +186,9 @@ describe('TcpSocketActor — lines framing across chunks (#610)', () => {
   test('a character split across two chunks is not corrupted', () => {
     const harness = makeActor(64);
     // 'ä' is C3 A4 — the chunk boundary falls between the two bytes.
-    harness.feedChunk(new Uint8Array([0x61, 0x0a, 0xc3]));   // 'a\n' + lead byte
+    harness.feedChunk(new Uint8Array([0x61, 0x0a, 0xc3])); // 'a\n' + lead byte
     expect(harness.delivered).toEqual(['a']);
-    harness.feedChunk(new Uint8Array([0xa4, 0x0a]));         // continuation + '\n'
+    harness.feedChunk(new Uint8Array([0xa4, 0x0a])); // continuation + '\n'
     expect(harness.delivered).toEqual(['a', 'ä']);
     expect(harness.state.lost).toBeNull();
     expect(harness.pendingBytes()).toBe(0);
@@ -189,7 +201,7 @@ describe('TcpSocketActor — lines framing across chunks (#610)', () => {
     for (const part of ['ab', 'cd', 'ef', 'gh']) {
       harness.feedChunk(encoder.encode(part));
       chunks++;
-      expect(harness.delivered.length).toBe(0);   // no delimiter yet
+      expect(harness.delivered.length).toBe(0); // no delimiter yet
     }
     expect(chunks).toBe(4);
     harness.feedChunk(encoder.encode('\n'));

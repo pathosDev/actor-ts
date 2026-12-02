@@ -45,7 +45,11 @@ const sockets: TcpSocketLike[] = [];
 
 afterEach(async () => {
   for (const socket of sockets.splice(0)) {
-    try { socket.destroy?.(); } catch { /* already gone */ }
+    try {
+      socket.destroy?.();
+    } catch {
+      /* already gone */
+    }
   }
   for (const listener of listeners.splice(0)) await listener.close();
 });
@@ -72,12 +76,17 @@ async function recordingListener(answer = false): Promise<RecordingListener> {
     host: '127.0.0.1',
     port: 0,
     handlers: {
-      onOpen: (socket) => { accepted.push(socket); sockets.push(socket); },
+      onOpen: (socket) => {
+        accepted.push(socket);
+        sockets.push(socket);
+      },
       onData: (socket) => {
         spoke.push(socket);
         if (answer) socket.write(Uint8Array.of(0x79));
       },
-      onClose: (socket) => { closed.push(socket); },
+      onClose: (socket) => {
+        closed.push(socket);
+      },
       onError: () => {},
     },
   });
@@ -89,17 +98,28 @@ async function recordingListener(answer = false): Promise<RecordingListener> {
 function countingHandlers(): {
   readonly calls: string[];
   readonly handlers: {
-    onOpen(): void; onData(): void; onClose(): void; onError(): void;
+    onOpen(): void;
+    onData(): void;
+    onClose(): void;
+    onError(): void;
   };
 } {
   const calls: string[] = [];
   return {
     calls,
     handlers: {
-      onOpen: () => { calls.push('open'); },
-      onData: () => { calls.push('data'); },
-      onClose: () => { calls.push('close'); },
-      onError: () => { calls.push('error'); },
+      onOpen: () => {
+        calls.push('open');
+      },
+      onData: () => {
+        calls.push('data');
+      },
+      onClose: () => {
+        calls.push('close');
+      },
+      onError: () => {
+        calls.push('error');
+      },
     },
   };
 }
@@ -119,15 +139,22 @@ type Settlement = { wait(): Promise<unknown>; readonly settled: boolean };
 function settlement(dial: Promise<TcpSocketLike>): Settlement {
   const seen: { outcome: { readonly value: unknown } | null } = { outcome: null };
   dial.then(
-    (socket) => { sockets.push(socket); seen.outcome = { value: null }; },
-    (reason: unknown) => { seen.outcome = { value: reason }; },
+    (socket) => {
+      sockets.push(socket);
+      seen.outcome = { value: null };
+    },
+    (reason: unknown) => {
+      seen.outcome = { value: reason };
+    },
   );
   return {
     async wait(): Promise<unknown> {
       await awaitCondition(() => seen.outcome !== null, { label: 'the dial settled' });
       return seen.outcome?.value;
     },
-    get settled(): boolean { return seen.outcome !== null; },
+    get settled(): boolean {
+      return seen.outcome !== null;
+    },
   };
 }
 
@@ -138,15 +165,22 @@ describe('NodeTcpBackend honours the signal, on real sockets', () => {
     controller.abort();
     const { calls, handlers } = countingHandlers();
 
-    const outcome = await settlement(new NodeTcpBackend().connect({
-      host: '127.0.0.1', port: listener.port, handlers, signal: controller.signal,
-    })).wait();
+    const outcome = await settlement(
+      new NodeTcpBackend().connect({
+        host: '127.0.0.1',
+        port: listener.port,
+        handlers,
+        signal: controller.signal,
+      }),
+    ).wait();
 
     // A control dial is the clock.  The aborted one was started first, and a
     // loopback connect lands in a millisecond, so had it dialled at all it
     // would have been accepted before the control's byte arrived.
     const control = await new NodeTcpBackend().connect({
-      host: '127.0.0.1', port: listener.port, handlers: countingHandlers().handlers,
+      host: '127.0.0.1',
+      port: listener.port,
+      handlers: countingHandlers().handlers,
     });
     sockets.push(control);
     control.write(Uint8Array.of(0x78));
@@ -162,13 +196,15 @@ describe('NodeTcpBackend honours the signal, on real sockets', () => {
     const controller = new AbortController();
     const { calls, handlers } = countingHandlers();
 
-    const outcome = settlement(new NodeTcpBackend().connect({
-      host: '127.0.0.1',
-      port: listener.port,
-      tls: { ca: CA, serverName: 'localhost' },
-      handlers,
-      signal: controller.signal,
-    }));
+    const outcome = settlement(
+      new NodeTcpBackend().connect({
+        host: '127.0.0.1',
+        port: listener.port,
+        tls: { ca: CA, serverName: 'localhost' },
+        handlers,
+        signal: controller.signal,
+      }),
+    );
     await awaitCondition(() => listener.accepted.length === 1, { label: 'the TCP connect landed' });
     controller.abort();
 
@@ -187,7 +223,10 @@ describe('NodeTcpBackend honours the signal, on real sockets', () => {
     const controller = new AbortController();
     const { calls, handlers } = countingHandlers();
     const client = await new NodeTcpBackend().connect({
-      host: '127.0.0.1', port: listener.port, handlers, signal: controller.signal,
+      host: '127.0.0.1',
+      port: listener.port,
+      handlers,
+      signal: controller.signal,
     });
     sockets.push(client);
 
@@ -218,29 +257,49 @@ class FakeNodeSocket {
     for (const listener of this.listeners.get(event) ?? []) listener(...args);
   }
 
-  write(): boolean { return true; }
-  end(): void { this.ended = true; }
-  destroy(): void { this.destroyed = true; }
+  write(): boolean {
+    return true;
+  }
+  end(): void {
+    this.ended = true;
+  }
+  destroy(): void {
+    this.destroyed = true;
+  }
 }
 
 /**
  * Socket modules that hand out `socket` and record what was dialled, behind an
  * optional gate standing in for the first-use `import()` of the real ones.
  */
-function fakeModules(socket: FakeNodeSocket, gate: Promise<void> = Promise.resolve()): {
+function fakeModules(
+  socket: FakeNodeSocket,
+  gate: Promise<void> = Promise.resolve(),
+): {
   readonly modules: NodeSocketModules;
   readonly dialled: unknown[];
 } {
   const dialled: unknown[] = [];
   const module = {
-    createServer: (): never => { throw new Error('no listener in this test'); },
-    connect: (options: unknown): FakeNodeSocket => { dialled.push(options); return socket; },
+    createServer: (): never => {
+      throw new Error('no listener in this test');
+    },
+    connect: (options: unknown): FakeNodeSocket => {
+      dialled.push(options);
+      return socket;
+    },
   };
   return {
     dialled,
     modules: {
-      net: async () => { await gate; return module as never; },
-      tls: async () => { await gate; return module as never; },
+      net: async () => {
+        await gate;
+        return module as never;
+      },
+      tls: async () => {
+        await gate;
+        return module as never;
+      },
     },
   };
 }
@@ -252,9 +311,14 @@ describe('NodeTcpBackend honours the signal, through its module seam', () => {
     const controller = new AbortController();
     const { calls, handlers } = countingHandlers();
 
-    const outcome = settlement(new NodeTcpBackend(modules).connect({
-      host: NOWHERE, port: 2_552, handlers, signal: controller.signal,
-    }));
+    const outcome = settlement(
+      new NodeTcpBackend(modules).connect({
+        host: NOWHERE,
+        port: 2_552,
+        handlers,
+        signal: controller.signal,
+      }),
+    );
     await awaitCondition(() => dialled.length === 1, { label: 'the adapter dialled' });
     controller.abort();
 
@@ -273,13 +337,20 @@ describe('NodeTcpBackend honours the signal, through its module seam', () => {
     // which the abort lands and no socket exists yet.  Dialling and then
     // destroying would still send a SYN to a peer that was given up on.
     let release: () => void = () => {};
-    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const { modules, dialled } = fakeModules(new FakeNodeSocket(), gate);
     const controller = new AbortController();
 
-    const outcome = settlement(new NodeTcpBackend(modules).connect({
-      host: NOWHERE, port: 2_552, handlers: countingHandlers().handlers, signal: controller.signal,
-    }));
+    const outcome = settlement(
+      new NodeTcpBackend(modules).connect({
+        host: NOWHERE,
+        port: 2_552,
+        handlers: countingHandlers().handlers,
+        signal: controller.signal,
+      }),
+    );
     controller.abort();
     release();
 
@@ -287,7 +358,7 @@ describe('NodeTcpBackend honours the signal, through its module seam', () => {
     expect(dialled).toEqual([]);
   });
 
-  test('a dial that fails before it opens rejects with the runtime\'s error, and nothing else fires', async () => {
+  test("a dial that fails before it opens rejects with the runtime's error, and nothing else fires", async () => {
     const socket = new FakeNodeSocket();
     const { modules, dialled } = fakeModules(socket);
     const { calls, handlers } = countingHandlers();
@@ -308,9 +379,14 @@ describe('NodeTcpBackend honours the signal, through its module seam', () => {
     const controller = new AbortController();
     const { calls, handlers } = countingHandlers();
 
-    const outcome = settlement(new NodeTcpBackend(modules).connect({
-      host: NOWHERE, port: 2_552, handlers, signal: controller.signal,
-    }));
+    const outcome = settlement(
+      new NodeTcpBackend(modules).connect({
+        host: NOWHERE,
+        port: 2_552,
+        handlers,
+        signal: controller.signal,
+      }),
+    );
     await awaitCondition(() => dialled.length === 1, { label: 'the adapter dialled' });
     socket.emit('connect');
     expect(await outcome.wait()).toBeNull();
@@ -337,13 +413,15 @@ describe('BunTcpBackend honours the signal', () => {
     const controller = new AbortController();
     const { calls, handlers } = countingHandlers();
 
-    const outcome = settlement(new BunTcpBackend().connect({
-      host: '127.0.0.1',
-      port: listener.port,
-      tls: { ca: CA, serverName: 'localhost' },
-      handlers,
-      signal: controller.signal,
-    }));
+    const outcome = settlement(
+      new BunTcpBackend().connect({
+        host: '127.0.0.1',
+        port: listener.port,
+        tls: { ca: CA, serverName: 'localhost' },
+        handlers,
+        signal: controller.signal,
+      }),
+    );
     await awaitCondition(() => listener.accepted.length === 1, { label: 'the TCP connect landed' });
     controller.abort();
 
@@ -358,12 +436,19 @@ describe('BunTcpBackend honours the signal', () => {
     controller.abort();
     const { calls, handlers } = countingHandlers();
 
-    const outcome = await settlement(new BunTcpBackend().connect({
-      host: '127.0.0.1', port: listener.port, handlers, signal: controller.signal,
-    })).wait();
+    const outcome = await settlement(
+      new BunTcpBackend().connect({
+        host: '127.0.0.1',
+        port: listener.port,
+        handlers,
+        signal: controller.signal,
+      }),
+    ).wait();
 
     const control = await new BunTcpBackend().connect({
-      host: '127.0.0.1', port: listener.port, handlers: countingHandlers().handlers,
+      host: '127.0.0.1',
+      port: listener.port,
+      handlers: countingHandlers().handlers,
     });
     sockets.push(control);
     control.write(Uint8Array.of(0x78));
@@ -387,15 +472,22 @@ describe('BunTcpBackend honours the signal', () => {
     const backend = new BunTcpBackend(cancellable);
     const controller = new AbortController();
 
-    const signalled = settlement(backend.connect({
-      host: NOWHERE, port: 2_552, handlers: countingHandlers().handlers, signal: controller.signal,
-    }));
+    const signalled = settlement(
+      backend.connect({
+        host: NOWHERE,
+        port: 2_552,
+        handlers: countingHandlers().handlers,
+        signal: controller.signal,
+      }),
+    );
     await awaitCondition(() => routed.length === 1, { label: 'the signalled dial reached the cancellable dialer' });
     expect(await signalled.wait()).toBeInstanceOf(Error);
 
     const listener = await recordingListener();
     const native = await backend.connect({
-      host: '127.0.0.1', port: listener.port, handlers: countingHandlers().handlers,
+      host: '127.0.0.1',
+      port: listener.port,
+      handlers: countingHandlers().handlers,
     });
     sockets.push(native);
     expect(routed).toHaveLength(1);
@@ -407,7 +499,9 @@ class FakeDenoConnection {
   closed = false;
   private finish: () => void = () => {};
   readonly readable = new ReadableStream<Uint8Array>({
-    start: (controller) => { this.finish = () => controller.close(); },
+    start: (controller) => {
+      this.finish = () => controller.close();
+    },
   });
   readonly writable = new WritableStream<Uint8Array>();
   readonly remoteAddr = { hostname: '127.0.0.1', port: 2_552 };
@@ -443,9 +537,13 @@ class FakeDenoTlsConnection extends FakeDenoConnection {
     return this.handshaken;
   }
 
-  completeHandshake(): void { this.settle.resolve(); }
+  completeHandshake(): void {
+    this.settle.resolve();
+  }
 
-  failHandshake(error: Error): void { this.settle.reject(error); }
+  failHandshake(error: Error): void {
+    this.settle.reject(error);
+  }
 
   override close(): void {
     super.close();
@@ -475,7 +573,9 @@ describe('DenoTcpBackend honours the signal', () => {
   const setDeno = (value: unknown): void => {
     Object.defineProperty(globalThis, 'Deno', { value, configurable: true, writable: true });
   };
-  afterEach(() => { setDeno(realDeno); });
+  afterEach(() => {
+    setDeno(realDeno);
+  });
 
   /**
    * Install a `Deno` whose dials hang until the test settles them.  The
@@ -489,7 +589,10 @@ describe('DenoTcpBackend honours the signal', () => {
     const hold = (options: HeldDenoDial['options'], into: HeldDenoDial[], honoursSignal: boolean) => {
       let open: (connection: FakeDenoConnection) => void = () => {};
       let fail: (error: Error) => void = () => {};
-      const connected = new Promise<FakeDenoConnection>((resolve, reject) => { open = resolve; fail = reject; });
+      const connected = new Promise<FakeDenoConnection>((resolve, reject) => {
+        open = resolve;
+        fail = reject;
+      });
       if (honoursSignal) {
         options.signal?.addEventListener('abort', () => fail(options.signal?.reason as Error), { once: true });
       }
@@ -508,9 +611,14 @@ describe('DenoTcpBackend honours the signal', () => {
     const controller = new AbortController();
     const { calls, handlers } = countingHandlers();
 
-    const outcome = settlement(new DenoTcpBackend().connect({
-      host: NOWHERE, port: 2_552, handlers, signal: controller.signal,
-    }));
+    const outcome = settlement(
+      new DenoTcpBackend().connect({
+        host: NOWHERE,
+        port: 2_552,
+        handlers,
+        signal: controller.signal,
+      }),
+    );
     await awaitCondition(() => dials.length === 1, { label: 'Deno.connect was called' });
     expect(dials[0]!.options.signal).toBe(controller.signal);
     controller.abort();
@@ -524,9 +632,14 @@ describe('DenoTcpBackend honours the signal', () => {
     const controller = new AbortController();
     const { calls, handlers } = countingHandlers();
 
-    const outcome = settlement(new DenoTcpBackend().connect({
-      host: NOWHERE, port: 2_552, handlers, signal: controller.signal,
-    }));
+    const outcome = settlement(
+      new DenoTcpBackend().connect({
+        host: NOWHERE,
+        port: 2_552,
+        handlers,
+        signal: controller.signal,
+      }),
+    );
     await awaitCondition(() => dials.length === 1, { label: 'Deno.connect was called' });
     controller.abort();
     const late = new FakeDenoConnection();
@@ -542,9 +655,15 @@ describe('DenoTcpBackend honours the signal', () => {
     const controller = new AbortController();
     const { calls, handlers } = countingHandlers();
 
-    const outcome = settlement(new DenoTcpBackend().connect({
-      host: NOWHERE, port: 2_552, tls: { ca: CA }, handlers, signal: controller.signal,
-    }));
+    const outcome = settlement(
+      new DenoTcpBackend().connect({
+        host: NOWHERE,
+        port: 2_552,
+        tls: { ca: CA },
+        handlers,
+        signal: controller.signal,
+      }),
+    );
     await awaitCondition(() => tlsDials.length === 1, { label: 'Deno.connectTls was called' });
     controller.abort();
 
@@ -562,12 +681,20 @@ describe('DenoTcpBackend honours the signal', () => {
     const { tlsDials } = stubDeno();
     const controller = new AbortController();
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
     process.on('unhandledRejection', onUnhandled);
     try {
-      const outcome = settlement(new DenoTcpBackend().connect({
-        host: NOWHERE, port: 2_552, tls: { ca: CA }, handlers: countingHandlers().handlers, signal: controller.signal,
-      }));
+      const outcome = settlement(
+        new DenoTcpBackend().connect({
+          host: NOWHERE,
+          port: 2_552,
+          tls: { ca: CA },
+          handlers: countingHandlers().handlers,
+          signal: controller.signal,
+        }),
+      );
       await awaitCondition(() => tlsDials.length === 1, { label: 'Deno.connectTls was called' });
       controller.abort();
       expect(await outcome.wait()).toBe(controller.signal.reason);
@@ -575,7 +702,9 @@ describe('DenoTcpBackend honours the signal', () => {
       tlsDials[0]!.fail(new Error('TimedOut: the OS gave up on the connect'));
       // One full turn of the loop: an unhandled rejection is reported once
       // the microtask queue drains, before the next macrotask runs.
-      await new Promise<void>((resolve) => { setImmediate(resolve); });
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
       expect(unhandled).toEqual([]);
     } finally {
       process.off('unhandledRejection', onUnhandled);
@@ -596,9 +725,14 @@ describe('DenoTcpBackend honours the signal', () => {
   test('a TLS dial opens when its handshake completes, not when connectTls resolves', async () => {
     const { tlsDials } = stubDeno();
     const { calls, handlers } = countingHandlers();
-    const outcome = settlement(new DenoTcpBackend().connect({
-      host: NOWHERE, port: 2_552, tls: { ca: CA }, handlers,
-    }));
+    const outcome = settlement(
+      new DenoTcpBackend().connect({
+        host: NOWHERE,
+        port: 2_552,
+        tls: { ca: CA },
+        handlers,
+      }),
+    );
     await awaitCondition(() => tlsDials.length === 1, { label: 'Deno.connectTls was called' });
     const connection = new FakeDenoTlsConnection();
     tlsDials[0]!.open(connection);
@@ -616,9 +750,14 @@ describe('DenoTcpBackend honours the signal', () => {
   test('a TLS dial whose handshake fails rejects with that failure, fires no handler, and closes its connection', async () => {
     const { tlsDials } = stubDeno();
     const { calls, handlers } = countingHandlers();
-    const outcome = settlement(new DenoTcpBackend().connect({
-      host: NOWHERE, port: 2_552, tls: { ca: CA }, handlers,
-    }));
+    const outcome = settlement(
+      new DenoTcpBackend().connect({
+        host: NOWHERE,
+        port: 2_552,
+        tls: { ca: CA },
+        handlers,
+      }),
+    );
     await awaitCondition(() => tlsDials.length === 1, { label: 'Deno.connectTls was called' });
     const connection = new FakeDenoTlsConnection();
     tlsDials[0]!.open(connection);
@@ -638,9 +777,15 @@ describe('DenoTcpBackend honours the signal', () => {
     const { tlsDials } = stubDeno();
     const controller = new AbortController();
     const { calls, handlers } = countingHandlers();
-    const outcome = settlement(new DenoTcpBackend().connect({
-      host: NOWHERE, port: 2_552, tls: { ca: CA }, handlers, signal: controller.signal,
-    }));
+    const outcome = settlement(
+      new DenoTcpBackend().connect({
+        host: NOWHERE,
+        port: 2_552,
+        tls: { ca: CA },
+        handlers,
+        signal: controller.signal,
+      }),
+    );
     await awaitCondition(() => tlsDials.length === 1, { label: 'Deno.connectTls was called' });
     const connection = new FakeDenoTlsConnection();
     tlsDials[0]!.open(connection);
@@ -658,12 +803,23 @@ describe('DenoTcpBackend honours the signal', () => {
     const controller = new AbortController();
     controller.abort();
 
-    const plain = settlement(new DenoTcpBackend().connect({
-      host: NOWHERE, port: 2_552, handlers: countingHandlers().handlers, signal: controller.signal,
-    }));
-    const secure = settlement(new DenoTcpBackend().connect({
-      host: NOWHERE, port: 2_552, tls: { ca: CA }, handlers: countingHandlers().handlers, signal: controller.signal,
-    }));
+    const plain = settlement(
+      new DenoTcpBackend().connect({
+        host: NOWHERE,
+        port: 2_552,
+        handlers: countingHandlers().handlers,
+        signal: controller.signal,
+      }),
+    );
+    const secure = settlement(
+      new DenoTcpBackend().connect({
+        host: NOWHERE,
+        port: 2_552,
+        tls: { ca: CA },
+        handlers: countingHandlers().handlers,
+        signal: controller.signal,
+      }),
+    );
 
     expect(await plain.wait()).toBe(controller.signal.reason);
     expect(await secure.wait()).toBe(controller.signal.reason);

@@ -22,9 +22,7 @@ import type { SqliteDb, SqliteDriver, SqliteStatement } from './SqliteDriver.js'
 export class NodeSqliteDriver implements SqliteDriver {
   open(path: string): SqliteDb {
     if (!constructorLazy.isEvaluated) {
-      throw new Error(
-        'NodeSqliteDriver: call `await NodeSqliteDriver.preload()` once before opening a database.',
-      );
+      throw new Error('NodeSqliteDriver: call `await NodeSqliteDriver.preload()` once before opening a database.');
     }
     return new NodeSqliteDb(new (constructorLazy.get())(path));
   }
@@ -45,8 +43,8 @@ export class NodeSqliteDriver implements SqliteDriver {
     } catch (e) {
       throw new Error(
         'NodeSqliteDriver requires the built-in "node:sqlite" module, which needs '
-        + 'Node.js >= 22.13, Deno >= 2.2, or a recent Bun.\nOriginal error: '
-        + (e instanceof Error ? e.message : String(e)),
+          + 'Node.js >= 22.13, Deno >= 2.2, or a recent Bun.\nOriginal error: '
+          + (e instanceof Error ? e.message : String(e)),
       );
     }
   }
@@ -81,15 +79,15 @@ type NodeSqliteConstructor = new (path: string) => NodeSqliteNative;
 // The real constructor is installed by `preload()`; `open()` guards on
 // `isEvaluated`, so this thunk is only reached defensively.
 const constructorLazy: Lazy<NodeSqliteConstructor> = Lazy.of<NodeSqliteConstructor>(() => {
-  throw new Error(
-    'NodeSqliteDriver: call `await NodeSqliteDriver.preload()` before opening a database.',
-  );
+  throw new Error('NodeSqliteDriver: call `await NodeSqliteDriver.preload()` before opening a database.');
 });
 
 class NodeSqliteDb implements SqliteDb {
   constructor(private readonly native: NodeSqliteNative) {}
 
-  exec(sql: string): void { this.native.exec(sql); }
+  exec(sql: string): void {
+    this.native.exec(sql);
+  }
 
   prepare(sql: string): SqliteStatement {
     const statement = this.native.prepare(sql);
@@ -124,11 +122,17 @@ class NodeSqliteDb implements SqliteDb {
       } catch (e) {
         // Best-effort: if the rollback itself fails, the original error is the
         // one worth reporting.
-        try { native.exec('ROLLBACK'); } catch { /* already rolled back */ }
+        try {
+          native.exec('ROLLBACK');
+        } catch {
+          /* already rolled back */
+        }
         throw e;
       }
     }) as F;
   }
 
-  close(): void { this.native.close(); }
+  close(): void {
+    this.native.close();
+  }
 }

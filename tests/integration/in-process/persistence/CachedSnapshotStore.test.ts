@@ -37,23 +37,17 @@ class CountingStore implements SnapshotStore {
    * `Snapshot<unknown>` where the interface promises `Snapshot<S>`, and
    * this fake stopped being assignable to the thing it fakes.
    */
-  async save<S = unknown>(
-    persistenceId: string, seq: number, state: S, options?: PersistenceOptions,
-  ): Promise<Snapshot<S>> {
+  async save<S = unknown>(persistenceId: string, seq: number, state: S, options?: PersistenceOptions): Promise<Snapshot<S>> {
     this.saveCalls++;
     return this.inner.save<S>(persistenceId, seq, state, options);
   }
 
-  async loadLatest<S = unknown>(
-    persistenceId: string, options?: PersistenceOptions,
-  ): Promise<Option<Snapshot<S>>> {
+  async loadLatest<S = unknown>(persistenceId: string, options?: PersistenceOptions): Promise<Option<Snapshot<S>>> {
     this.loadLatestCalls++;
     return this.inner.loadLatest<S>(persistenceId, options);
   }
 
-  async loadBefore<S = unknown>(
-    persistenceId: string, seq: number, options?: PersistenceOptions,
-  ): Promise<Option<Snapshot<S>>> {
+  async loadBefore<S = unknown>(persistenceId: string, seq: number, options?: PersistenceOptions): Promise<Option<Snapshot<S>>> {
     this.loadBeforeCalls++;
     return this.inner.loadBefore<S>(persistenceId, seq, options);
   }
@@ -68,9 +62,7 @@ describe('CachedSnapshotStore — read-through behaviour', () => {
   test('first loadLatest hits underlying store; second hits cache', async () => {
     const counting = new CountingStore(new InMemorySnapshotStore());
     const cache = new InMemoryCache();
-    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create()
-      .withCache(cache)
-      .withTtlMs(5_000);
+    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create().withCache(cache).withTtlMs(5_000);
     const store = new CachedSnapshotStore(counting, cachedSnapshotStoreOptions);
     await store.save('pid-1', 5, { x: 1 });
     expect(counting.saveCalls).toBe(1);
@@ -79,15 +71,13 @@ describe('CachedSnapshotStore — read-through behaviour', () => {
     const r2 = await store.loadLatest<{ x: number }>('pid-1');
     expect(r1.toNullable()?.state).toEqual({ x: 1 });
     expect(r2.toNullable()?.state).toEqual({ x: 1 });
-    expect(counting.loadLatestCalls).toBe(1);  // second call served from cache
+    expect(counting.loadLatestCalls).toBe(1); // second call served from cache
   });
 
   test('cache miss returns None when there is no snapshot', async () => {
     const counting = new CountingStore(new InMemorySnapshotStore());
     const cache = new InMemoryCache();
-    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create()
-      .withCache(cache)
-      .withTtlMs(5_000);
+    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create().withCache(cache).withTtlMs(5_000);
     const store = new CachedSnapshotStore(counting, cachedSnapshotStoreOptions);
     expect((await store.loadLatest('absent')).isNone()).toBe(true);
     expect(counting.loadLatestCalls).toBe(1);
@@ -96,9 +86,7 @@ describe('CachedSnapshotStore — read-through behaviour', () => {
   test('TTL: cache entry expires and the underlying store is queried again', async () => {
     const counting = new CountingStore(new InMemorySnapshotStore());
     const cache = new InMemoryCache();
-    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create()
-      .withCache(cache)
-      .withTtlMs(30);
+    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create().withCache(cache).withTtlMs(30);
     const store = new CachedSnapshotStore(counting, cachedSnapshotStoreOptions);
     await store.save('p', 1, { v: 1 });
     await store.loadLatest('p');
@@ -115,25 +103,21 @@ describe('CachedSnapshotStore — invalidation on save / delete', () => {
   test('save invalidates the cache entry (next loadLatest re-fetches)', async () => {
     const counting = new CountingStore(new InMemorySnapshotStore());
     const cache = new InMemoryCache();
-    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create()
-      .withCache(cache)
-      .withTtlMs(60_000);
+    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create().withCache(cache).withTtlMs(60_000);
     const store = new CachedSnapshotStore(counting, cachedSnapshotStoreOptions);
     await store.save('p', 1, { v: 1 });
-    await store.loadLatest('p');                // populate cache
+    await store.loadLatest('p'); // populate cache
     expect(counting.loadLatestCalls).toBe(1);
-    await store.save('p', 2, { v: 2 });          // ← invalidates
+    await store.save('p', 2, { v: 2 }); // ← invalidates
     const after = await store.loadLatest<{ v: number }>('p');
     expect(after.toNullable()?.state).toEqual({ v: 2 });
-    expect(counting.loadLatestCalls).toBe(2);    // had to re-fetch
+    expect(counting.loadLatestCalls).toBe(2); // had to re-fetch
   });
 
   test('delete also invalidates the cache', async () => {
     const counting = new CountingStore(new InMemorySnapshotStore());
     const cache = new InMemoryCache();
-    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create()
-      .withCache(cache)
-      .withTtlMs(60_000);
+    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create().withCache(cache).withTtlMs(60_000);
     const store = new CachedSnapshotStore(counting, cachedSnapshotStoreOptions);
     await store.save('p', 1, { v: 1 });
     await store.loadLatest('p');
@@ -147,9 +131,7 @@ describe('CachedSnapshotStore — bypass paths', () => {
   test('loadBefore is NOT cached (always goes to underlying)', async () => {
     const counting = new CountingStore(new InMemorySnapshotStore());
     const cache = new InMemoryCache();
-    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create()
-      .withCache(cache)
-      .withTtlMs(60_000);
+    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create().withCache(cache).withTtlMs(60_000);
     const store = new CachedSnapshotStore(counting, cachedSnapshotStoreOptions);
     await store.save('p', 1, {});
     await store.save('p', 2, {});
@@ -164,13 +146,9 @@ describe('CachedSnapshotStore — config guards', () => {
   test('rejects invalid ttl', () => {
     const cache = new InMemoryCache();
     const inner = new InMemorySnapshotStore();
-    const ttlZeroOptions = CachedSnapshotStoreOptions.create()
-      .withCache(cache)
-      .withTtlMs(0);
+    const ttlZeroOptions = CachedSnapshotStoreOptions.create().withCache(cache).withTtlMs(0);
     expect(() => new CachedSnapshotStore(inner, ttlZeroOptions)).toThrow(OptionsError);
-    const ttlNegativeOptions = CachedSnapshotStoreOptions.create()
-      .withCache(cache)
-      .withTtlMs(-1);
+    const ttlNegativeOptions = CachedSnapshotStoreOptions.create().withCache(cache).withTtlMs(-1);
     expect(() => new CachedSnapshotStore(inner, ttlNegativeOptions)).toThrow(OptionsError);
   });
 
@@ -191,7 +169,7 @@ describe('CachedSnapshotStore — config guards', () => {
       .withKeyPrefix('env-prod:snap:');
     const store = new CachedSnapshotStore(inner, cachedSnapshotStoreOptions);
     await store.save('p', 1, { v: 1 });
-    await store.loadLatest('p');  // populate
+    await store.loadLatest('p'); // populate
     // Direct cache probe with the expected key:
     expect((await cache.get('env-prod:snap:p')).isSome()).toBe(true);
   });
@@ -216,17 +194,14 @@ describe('CachedSnapshotStore — capability delegation', () => {
    * Note this reports the *inner store's* at-rest behaviour and says nothing
    * about what the cache itself holds — see #782.
    */
-  const cachedOptions = (): CachedSnapshotStoreOptions =>
-    CachedSnapshotStoreOptions.create().withCache(new InMemoryCache());
+  const cachedOptions = (): CachedSnapshotStoreOptions => CachedSnapshotStoreOptions.create().withCache(new InMemoryCache());
 
   test('reports what the wrapped store reports', () => {
     const plaintext = new CachedSnapshotStore(new InMemorySnapshotStore(), cachedOptions());
-    expect(plaintext.persistenceOptionSupport)
-      .toEqual({ encryption: false, compression: false, integrity: false });
+    expect(plaintext.persistenceOptionSupport).toEqual({ encryption: false, compression: false, integrity: false });
 
     const honouring = new CachedSnapshotStore(new HonouringStore(), cachedOptions());
-    expect(honouring.persistenceOptionSupport)
-      .toEqual({ encryption: true, compression: true, integrity: true });
+    expect(honouring.persistenceOptionSupport).toEqual({ encryption: true, compression: true, integrity: true });
   });
 
   test('an undeclared inner store stays undeclared rather than becoming a confident answer', () => {
@@ -244,7 +219,9 @@ describe('CachedSnapshotStore — capability delegation', () => {
  */
 class OpeningStore extends InMemorySnapshotStore {
   starts = 0;
-  constructor(private readonly refusal?: Error) { super(); }
+  constructor(private readonly refusal?: Error) {
+    super();
+  }
 
   async start(): Promise<void> {
     this.starts++;
@@ -259,8 +236,7 @@ describe('CachedSnapshotStore — start() reaches the wrapped store (#1473)', ()
    * `start?.()` on.  Without its own `start()` the call found nothing and the
    * wrapped store opened at its first load instead.
    */
-  const cachedOptions = (): CachedSnapshotStoreOptions =>
-    CachedSnapshotStoreOptions.create().withCache(new InMemoryCache());
+  const cachedOptions = (): CachedSnapshotStoreOptions => CachedSnapshotStoreOptions.create().withCache(new InMemoryCache());
 
   test('a warm-up through the decorator opens the wrapped store', async () => {
     const wrapped = new OpeningStore();
@@ -309,8 +285,14 @@ describe('CachedSnapshotStore — start() reaches the wrapped store (#1473)', ()
 const captureWarnings = async (body: () => Promise<void>): Promise<string[]> => {
   const captured: string[] = [];
   const original = console.warn;
-  console.warn = (...args: unknown[]): void => { captured.push(String(args[0])); };
-  try { await body(); } finally { console.warn = original; }
+  console.warn = (...args: unknown[]): void => {
+    captured.push(String(args[0]));
+  };
+  try {
+    await body();
+  } finally {
+    console.warn = original;
+  }
   return captured;
 };
 
@@ -354,9 +336,7 @@ describe('CachedSnapshotStore — plaintext cache guard', () => {
   test('withAllowPlaintextCache(true) is the acknowledgement — caching resumes, silently', async () => {
     const counting = new CountingStore(new HonouringStore());
     const cache = new InMemoryCache();
-    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create()
-      .withCache(cache)
-      .withAllowPlaintextCache(true);
+    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create().withCache(cache).withAllowPlaintextCache(true);
     const store = new CachedSnapshotStore(counting, cachedSnapshotStoreOptions);
     await store.save('pid-secret', 1, { balance: 42 }, encryptedOptions);
 
@@ -365,7 +345,7 @@ describe('CachedSnapshotStore — plaintext cache guard', () => {
       await store.loadLatest('pid-secret', encryptedOptions);
     });
 
-    expect(counting.loadLatestCalls).toBe(1);  // second call served from cache
+    expect(counting.loadLatestCalls).toBe(1); // second call served from cache
     expect((await cache.get('snap:pid-secret')).isSome()).toBe(true);
     expect(warnings).toEqual([]);
   });
@@ -403,7 +383,7 @@ describe('CachedSnapshotStore — plaintext cache guard', () => {
     const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create().withCache(cache);
     const store = new CachedSnapshotStore(counting, cachedSnapshotStoreOptions);
     await store.save('pid-mixed', 1, { ssn: '078-05-1120' });
-    await store.loadLatest('pid-mixed');  // unguarded: populates the cache
+    await store.loadLatest('pid-mixed'); // unguarded: populates the cache
     expect((await cache.get('snap:pid-mixed')).isSome()).toBe(true);
 
     const warnings = await captureWarnings(async () => {
@@ -431,8 +411,8 @@ describe('CachedSnapshotStore — plaintext cache guard', () => {
     await store.loadLatest('pid-second');
 
     const warnings = await captureWarnings(async () => {
-      await store.loadLatest('pid-first', encryptedOptions);   // warns, and evicts
-      await store.loadLatest('pid-second', encryptedOptions);  // silent, and must still evict
+      await store.loadLatest('pid-first', encryptedOptions); // warns, and evicts
+      await store.loadLatest('pid-second', encryptedOptions); // silent, and must still evict
     });
 
     expect(warnings).toHaveLength(1);
@@ -473,7 +453,13 @@ describe('CachedSnapshotStore — encryption configured on the wrapped store (#7
     backend = new FilesystemObjectStorageBackend(FilesystemObjectStorageOptions.create().withDir(directory));
   });
 
-  afterEach(() => { try { rmSync(directory, { recursive: true, force: true }); } catch { /* ignore */ } });
+  afterEach(() => {
+    try {
+      rmSync(directory, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
+  });
 
   const clientSideEncryption: EncryptionConfig = {
     mode: 'client-aes256-gcm',
@@ -487,9 +473,7 @@ describe('CachedSnapshotStore — encryption configured on the wrapped store (#7
   ): ObjectStorageSnapshotStore => {
     const objectStorageOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const configured = encryption === undefined ? objectStorageOptions : objectStorageOptions.withEncryption(encryption);
-    return new ObjectStorageSnapshotStore(
-      allowUnencryptedBodies ? configured.withAllowUnencryptedBodies(true) : configured,
-    );
+    return new ObjectStorageSnapshotStore(allowUnencryptedBodies ? configured.withAllowUnencryptedBodies(true) : configured);
   };
 
   test('the plaintext never enters the cache, and the refusal warns once', async () => {
@@ -535,13 +519,13 @@ describe('CachedSnapshotStore — encryption configured on the wrapped store (#7
 
   test('withAllowPlaintextCache(true) is the acknowledgement here too', async () => {
     const cache = new InMemoryCache();
-    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create()
-      .withCache(cache)
-      .withAllowPlaintextCache(true);
+    const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create().withCache(cache).withAllowPlaintextCache(true);
     const store = new CachedSnapshotStore(storeConfigured(clientSideEncryption), cachedSnapshotStoreOptions);
     await store.save('pid-secret', 1, { iban: SECRET });
 
-    const warnings = await captureWarnings(async () => { await store.loadLatest('pid-secret'); });
+    const warnings = await captureWarnings(async () => {
+      await store.loadLatest('pid-secret');
+    });
 
     expect((await cache.get('snap:pid-secret')).isSome()).toBe(true);
     expect(warnings).toEqual([]);
@@ -553,7 +537,9 @@ describe('CachedSnapshotStore — encryption configured on the wrapped store (#7
     const store = new CachedSnapshotStore(storeConfigured(), cachedSnapshotStoreOptions);
     await store.save('pid-open', 1, { balance: 7 });
 
-    const warnings = await captureWarnings(async () => { await store.loadLatest('pid-open'); });
+    const warnings = await captureWarnings(async () => {
+      await store.loadLatest('pid-open');
+    });
 
     expect((await cache.get('snap:pid-open')).isSome()).toBe(true);
     expect(warnings).toEqual([]);
@@ -565,25 +551,25 @@ describe('CachedSnapshotStore — encryption configured on the wrapped store (#7
     const store = new CachedSnapshotStore(storeConfigured({ mode: 'none' }), cachedSnapshotStoreOptions);
     await store.save('pid-open', 1, { balance: 7 });
 
-    const warnings = await captureWarnings(async () => { await store.loadLatest('pid-open'); });
+    const warnings = await captureWarnings(async () => {
+      await store.loadLatest('pid-open');
+    });
 
     expect((await cache.get('snap:pid-open')).isSome()).toBe(true);
     expect(warnings).toEqual([]);
   });
 
   test('encryptsAtRest is delegated, and an undeclared store stays undeclared', () => {
-    const cachedOptions = (): CachedSnapshotStoreOptions =>
-      CachedSnapshotStoreOptions.create().withCache(new InMemoryCache());
+    const cachedOptions = (): CachedSnapshotStoreOptions => CachedSnapshotStoreOptions.create().withCache(new InMemoryCache());
 
-    expect(new CachedSnapshotStore(storeConfigured(clientSideEncryption), cachedOptions())
-      .encryptsAtRest('pid-secret')).toBe(true);
-    expect(new CachedSnapshotStore(storeConfigured(), cachedOptions())
-      .encryptsAtRest('pid-open')).toBe(false);
+    expect(new CachedSnapshotStore(storeConfigured(clientSideEncryption), cachedOptions()).encryptsAtRest('pid-secret')).toBe(
+      true,
+    );
+    expect(new CachedSnapshotStore(storeConfigured(), cachedOptions()).encryptsAtRest('pid-open')).toBe(false);
     // `InMemorySnapshotStore` cannot encrypt and says so once, through
     // `persistenceOptionSupport`; it declares nothing here, and a decorator
     // that answered `false` for it would launder unknown into a claim.
-    expect(new CachedSnapshotStore(new InMemorySnapshotStore(), cachedOptions())
-      .encryptsAtRest('pid-open')).toBeUndefined();
+    expect(new CachedSnapshotStore(new InMemorySnapshotStore(), cachedOptions()).encryptsAtRest('pid-open')).toBeUndefined();
     // Stacked decorators see through, because each one delegates.
     const inner = new CachedSnapshotStore(storeConfigured(clientSideEncryption), cachedOptions());
     expect(new CachedSnapshotStore(inner, cachedOptions()).encryptsAtRest('pid-secret')).toBe(true);
@@ -594,9 +580,8 @@ describe('CachedSnapshotStore — encryption configured on the wrapped store (#7
     // else not.  A coarse "this store has a resolver, assume encrypted" would
     // pass the first assertion and kill the cache for `open-`, which is the
     // whole population the cache exists for.
-    const byPrefix: EncryptionResolver = (persistenceId) => (
-      persistenceId.startsWith('secret-') ? clientSideEncryption : { mode: 'none' }
-    );
+    const byPrefix: EncryptionResolver = (persistenceId) =>
+      persistenceId.startsWith('secret-') ? clientSideEncryption : { mode: 'none' };
     const cache = new InMemoryCache();
     const cachedSnapshotStoreOptions = CachedSnapshotStoreOptions.create().withCache(cache);
     const store = new CachedSnapshotStore(storeConfigured(byPrefix), cachedSnapshotStoreOptions);

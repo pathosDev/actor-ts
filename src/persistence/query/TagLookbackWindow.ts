@@ -204,9 +204,7 @@ export class TagLookbackWindow {
     for (const mark of this.marks.values()) {
       if (mark.timestamp >= horizon) delivered.push(mark);
     }
-    return this.floor === null
-      ? { ...this.highWater, delivered }
-      : { ...this.highWater, delivered, floor: this.floor };
+    return this.floor === null ? { ...this.highWater, delivered } : { ...this.highWater, delivered, floor: this.floor };
   }
 
   /** Stamps before this are never read again. */
@@ -253,10 +251,10 @@ function inSequenceOrderPerPersistenceId<E>(events: ReadonlyArray<TaggedEvent<E>
   if (!disordered) return events;
   const reordered = [...events];
   for (const slots of slotsByPersistenceId.values()) {
-    const bySequence = slots
-      .map((slot) => events[slot]!)
-      .sort((a, b) => a.event.sequenceNr - b.event.sequenceNr);
-    slots.forEach((slot, position) => { reordered[slot] = bySequence[position]!; });
+    const bySequence = slots.map((slot) => events[slot]!).sort((a, b) => a.event.sequenceNr - b.event.sequenceNr);
+    slots.forEach((slot, position) => {
+      reordered[slot] = bySequence[position]!;
+    });
   }
   return reordered;
 }
@@ -276,15 +274,11 @@ function plainOffset(offset: Offset): Offset {
 function isMark(value: unknown): value is DeliveredEventMark {
   if (value === null || typeof value !== 'object') return false;
   const mark = value as Record<string, unknown>;
-  return typeof mark.persistenceId === 'string'
-    && Number.isFinite(mark.sequenceNr)
-    && Number.isFinite(mark.timestamp);
+  return typeof mark.persistenceId === 'string' && Number.isFinite(mark.sequenceNr) && Number.isFinite(mark.timestamp);
 }
 
 function isOffset(value: unknown): value is Offset {
   if (value === null || typeof value !== 'object') return false;
   const offset = value as Record<string, unknown>;
-  return typeof offset.persistenceId === 'string'
-    && Number.isFinite(offset.sequenceNr)
-    && Number.isFinite(offset.timestamp);
+  return typeof offset.persistenceId === 'string' && Number.isFinite(offset.sequenceNr) && Number.isFinite(offset.timestamp);
 }

@@ -21,7 +21,11 @@ const ENTRY_WITHOUT_ACTORS = new URL('./PathPattern.test.ts', import.meta.url);
 function withEntry<T>(entry: URL, body: () => T): T {
   const argv = process.argv;
   process.argv = [argv[0]!, fileURLToPath(entry)];
-  try { return body(); } finally { process.argv = argv; }
+  try {
+    return body();
+  } finally {
+    process.argv = argv;
+  }
 }
 
 function systemOptions(backend: FakeWorkerBackend): ReturnType<typeof ActorSystemOptions.create> {
@@ -35,7 +39,11 @@ function systemOptions(backend: FakeWorkerBackend): ReturnType<typeof ActorSyste
 describe('actor module by convention (#1563)', () => {
   test('actors.ts beside the entry module is the actor module when none is named', async () => {
     const importer = (href: string): Promise<Record<string, unknown>> => import(href) as Promise<Record<string, unknown>>;
-    const backend = new FakeWorkerBackend({ onSpawn: (worker) => { hostMeshNode(worker, importer); } });
+    const backend = new FakeWorkerBackend({
+      onSpawn: (worker) => {
+        hostMeshNode(worker, importer);
+      },
+    });
     const system = withEntry(ENTRY_WITH_ACTORS, () => ActorSystem.create('conv', systemOptions(backend)));
     try {
       const extension = system.extension(ParallelismExtensionId);

@@ -45,7 +45,7 @@ describe('the docs reproduce reference.conf verbatim', () => {
     expect(
       block,
       'The published reference configuration has drifted from src/config/Reference.ts. '
-      + 'Copy REFERENCE_CONF into the hocon block on both language pages.',
+        + 'Copy REFERENCE_CONF into the hocon block on both language pages.',
     ).toBe(REFERENCE_CONF.replace(/\r\n/g, '\n'));
   });
 });
@@ -107,7 +107,7 @@ describe('what the page says reference.conf leaves out', () => {
     expect(
       named!.filter((candidate) => reference.hasPath(candidate)),
       `"${heading}" in ${path} cites these as having no entry, but REFERENCE_CONF ships them.  `
-      + 'Take them out of that section: it lists only what has no entry above.',
+        + 'Take them out of that section: it lists only what has no entry above.',
     ).toEqual([]);
   });
 

@@ -158,9 +158,7 @@ afterEach(async () => {
 });
 
 function newSystem(name: string, defaultMailboxCapacity?: number): ActorSystem {
-  let systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  let systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (defaultMailboxCapacity !== undefined) {
     systemOptions = systemOptions.withConfig({
       'actor-ts': { mailbox: { default: { capacity: defaultMailboxCapacity } } },
@@ -172,8 +170,12 @@ function newSystem(name: string, defaultMailboxCapacity?: number): ActorSystem {
 }
 
 function newRecord(): { record: ActorRecord; openGate: () => void } {
-  let openGate = (): void => { /* replaced below */ };
-  const opened = new Promise<void>((resolve) => { openGate = () => resolve(); });
+  let openGate = (): void => {
+    /* replaced below */
+  };
+  const opened = new Promise<void>((resolve) => {
+    openGate = () => resolve();
+  });
   openGates.push(openGate);
   return { record: { starts: 0, declarations: 0, parked: false, handled: [], gate: opened }, openGate };
 }
@@ -191,9 +193,14 @@ async function handledCount(record: ActorRecord, count: number): Promise<void> {
 
 /** `actor_mailbox_dropped_total` for one class and reason. */
 function droppedFor(registry: MetricsRegistry, className: string, reason: string): number {
-  return registry.collect()
-    .filter((sample) => sample.name === 'actor_mailbox_dropped_total'
-      && sample.labels['class'] === className && sample.labels['reason'] === reason)
+  return registry
+    .collect()
+    .filter(
+      (sample) =>
+        sample.name === 'actor_mailbox_dropped_total'
+        && sample.labels['class'] === className
+        && sample.labels['reason'] === reason,
+    )
     .reduce((total, sample) => total + sample.value, 0);
 }
 
@@ -249,9 +256,7 @@ describe('an actor that declares control messages gets a control-aware queue (#1
     const system = newSystem('control-lane-bound');
     const registry = system.extension(MetricsExtensionId).enable();
     const { record, openGate } = newRecord();
-    const options = ActorOptions.create<TestMessage>()
-      .withMailboxCapacity(2)
-      .withMailboxOverflow('drop-new');
+    const options = ActorOptions.create<TestMessage>().withMailboxCapacity(2).withMailboxOverflow('drop-new');
     const ref = system.spawn(() => new DeclaringActor(record), 'declaring', options) as LocalActorRef<TestMessage>;
     const cell = ref.getCell();
     expect(cell._mailboxForTest()).toBeInstanceOf(BoundedMailbox);
@@ -273,9 +278,7 @@ describe('an actor that declares control messages gets a control-aware queue (#1
   test('nothing the old queue admitted is shed on the way across', async () => {
     const system = newSystem('control-lane-transfer');
     const { record } = newRecord();
-    const options = ActorOptions.create<TestMessage>()
-      .withMailboxCapacity(2)
-      .withMailboxOverflow('drop-head');
+    const options = ActorOptions.create<TestMessage>().withMailboxCapacity(2).withMailboxOverflow('drop-head');
     const ref = system.spawn(() => new DeclaringActor(record), 'declaring', options) as LocalActorRef<TestMessage>;
     const cell = ref.getCell();
 
@@ -381,7 +384,9 @@ class MockSocket implements WebsocketSocketAdapter {
   private listeners: WebsocketListeners | null = null;
   private readonly pending: Array<(l: WebsocketListeners) => void> = [];
 
-  send(): void { /* nothing under test writes outbound */ }
+  send(): void {
+    /* nothing under test writes outbound */
+  }
   close(code?: number, reason?: string): void {
     if (this.readyState === 3) return;
     this.readyState = 3;
@@ -490,14 +495,23 @@ class ClassFormHub extends RecordingHub {
 }
 
 function newHubRecord(): { record: HubRecord; openGate: () => void } {
-  let openGate = (): void => { /* replaced below */ };
-  const opened = new Promise<void>((resolve) => { openGate = () => resolve(); });
+  let openGate = (): void => {
+    /* replaced below */
+  };
+  const opened = new Promise<void>((resolve) => {
+    openGate = () => resolve();
+  });
   openGates.push(openGate);
   return { record: { events: [], parkNext: false, parked: false, gate: opened, clients: null }, openGate };
 }
 
 const request: HttpRequest = {
-  method: 'GET', path: '/ws', headers: {}, query: {}, params: {}, body: null,
+  method: 'GET',
+  path: '/ws',
+  headers: {},
+  query: {},
+  params: {},
+  body: null,
 };
 
 type HubHarness = {
@@ -525,7 +539,12 @@ function spawnHub(system: ActorSystem, form: HubForm, options?: ActorOptions<Hub
 function wire(h: HubHarness): MockSocket {
   const socket = new MockSocket();
   wireConnection<PongMessage, PingMessage, ListClientsCommand>(
-    h.system, h.hub, request, socket, jsonCodec<PongMessage, PingMessage>(), DEFAULT_WEBSOCKET_POLICY,
+    h.system,
+    h.hub,
+    request,
+    socket,
+    jsonCodec<PongMessage, PingMessage>(),
+    DEFAULT_WEBSOCKET_POLICY,
   );
   return socket;
 }
@@ -534,10 +553,10 @@ function wire(h: HubHarness): MockSocket {
 async function connect(h: HubHarness): Promise<{ socket: MockSocket; id: string }> {
   const before = h.record.events.filter((event) => event.startsWith('connected:')).length;
   const socket = wire(h);
-  await awaitCondition(
-    () => h.record.events.filter((event) => event.startsWith('connected:')).length > before,
-    { timeoutMs: 4_000, label: 'the hub announced the new connection' },
-  );
+  await awaitCondition(() => h.record.events.filter((event) => event.startsWith('connected:')).length > before, {
+    timeoutMs: 4_000,
+    label: 'the hub announced the new connection',
+  });
   const connected = h.record.events.filter((event) => event.startsWith('connected:'));
   return { socket, id: connected[connected.length - 1]!.slice('connected:'.length) };
 }
@@ -629,7 +648,8 @@ describe("the WebSocket hub's accept and connected ride the control lane (#1431)
   const bounds: ReadonlyArray<{ readonly name: string; readonly spawn: () => HubHarness }> = [
     {
       name: 'withMailboxCapacity(4)',
-      spawn: () => spawnHub(newSystem('hub-lane-bound-spawn'), 'factory', ActorOptions.create<HubMessage>().withMailboxCapacity(4)),
+      spawn: () =>
+        spawnHub(newSystem('hub-lane-bound-spawn'), 'factory', ActorOptions.create<HubMessage>().withMailboxCapacity(4)),
     },
     {
       name: 'actor-ts.mailbox.default.capacity = 4 alone',
@@ -722,9 +742,7 @@ describe("the WebSocket hub's accept and connected ride the control lane (#1431)
    */
   test('a hub spawned with withMailbox(() => new BoundedMailbox(…)) keeps arrival order and that bound, and the global default does not reach it', async () => {
     const system = newSystem('hub-lane-own-bounded-mailbox', 64);
-    const hubMailboxOptions = BoundedMailboxOptions.create()
-      .withCapacity(4)
-      .withOverflow('drop-head');
+    const hubMailboxOptions = BoundedMailboxOptions.create().withCapacity(4).withOverflow('drop-head');
     const hubOptions = ActorOptions.create().withMailbox(() => new BoundedMailbox(hubMailboxOptions));
     const { record, openGate } = newHubRecord();
     classFormRecord.current = record;

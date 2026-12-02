@@ -49,7 +49,9 @@ export function webWorkerScope(): WorkerScope | null {
   if (typeof post !== 'function') return null;
   const handlers = new Set<(data: unknown) => void>();
   return {
-    post: (value) => { post.call(scope, value); },
+    post: (value) => {
+      post.call(scope, value);
+    },
     onMessage: (handler) => {
       if (handlers.size === 0) {
         // No origin check, and none is possible: this is a dedicated worker's
@@ -57,7 +59,9 @@ export function webWorkerScope(): WorkerScope | null {
         // and the port is private to the parent that spawned the thread, so
         // there is nothing to compare against; consumers discriminate on
         // `kind` instead.  CodeQL js/missing-origin-check — dismissed (#1593).
-        scope.onmessage = (event) => { for (const h of [...handlers]) h(event?.data); };
+        scope.onmessage = (event) => {
+          for (const h of [...handlers]) h(event?.data);
+        };
       }
       handlers.add(handler);
     },
@@ -92,9 +96,15 @@ export async function nodeWorkerScope(): Promise<WorkerScope | null> {
   if (port === null) return null;
   const parentPort = port;
   return {
-    post: (value) => { parentPort.postMessage(value); },
-    onMessage: (handler) => { parentPort.on('message', handler); },
-    offMessage: (handler) => { parentPort.off('message', handler); },
+    post: (value) => {
+      parentPort.postMessage(value);
+    },
+    onMessage: (handler) => {
+      parentPort.on('message', handler);
+    },
+    offMessage: (handler) => {
+      parentPort.off('message', handler);
+    },
   };
 }
 

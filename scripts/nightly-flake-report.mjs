@@ -82,18 +82,20 @@ export function readSummary(path) {
  */
 export function isGreen(summary) {
   if (summary === MISSING) return false;
-  return summary.greenRuns === summary.runs
+  return (
+    summary.greenRuns === summary.runs
     && (summary.runsTimedOut?.length ?? 0) === 0
     && (summary.runsWithoutReport?.length ?? 0) === 0
     && (summary.runsRedWithoutFailures?.length ?? 0) === 0
-    && (summary.unexplainedRedRuns?.length ?? 0) === 0;
+    && (summary.unexplainedRedRuns?.length ?? 0) === 0
+  );
 }
 
 /** `identity — failed N of M runs`, worst first, capped so an issue stays readable. */
 function offenderLines(entries, runs, limit = 20) {
-  const shown = entries.slice(0, limit).map(
-    (entry) => `- \`${entry.identity}\` — failed ${entry.failedRuns?.length ?? 0} of ${runs}`,
-  );
+  const shown = entries
+    .slice(0, limit)
+    .map((entry) => `- \`${entry.identity}\` — failed ${entry.failedRuns?.length ?? 0} of ${runs}`);
   if (entries.length > limit) {
     shown.push(`- …and ${entries.length - limit} more, in the uploaded report.`);
   }
@@ -124,8 +126,7 @@ function offenderLines(entries, runs, limit = 20) {
  */
 export function offendersOf(summary) {
   if (!Array.isArray(summary.offenders)) return undefined;
-  const isConsistent = (entry) => entry.consistent
-    ?? (entry.failedRuns?.length ?? 0) >= summary.runs;
+  const isConsistent = (entry) => entry.consistent ?? (entry.failedRuns?.length ?? 0) >= summary.runs;
   return {
     consistent: summary.offenders.filter((entry) => isConsistent(entry)),
     flaky: summary.offenders.filter((entry) => !isConsistent(entry)),
@@ -151,7 +152,7 @@ function sectionFor(label, summary) {
   if (summary.runsTimedOut?.length) {
     lines.push(
       `- **${summary.runsTimedOut.length} run(s) never exited** (${summary.runsTimedOut.join(', ')}) —`
-      + ' the suite stopped making progress, so nothing can be said about its tests.',
+        + ' the suite stopped making progress, so nothing can be said about its tests.',
     );
   }
   if (summary.runsWithoutReport?.length) {
@@ -160,14 +161,14 @@ function sectionFor(label, summary) {
   if (summary.runsRedWithoutFailures?.length) {
     lines.push(
       `- ${summary.runsRedWithoutFailures.length} run(s) exited non-zero with no failing test`
-      + ` (${summary.runsRedWithoutFailures.join(', ')}) — an unreleased handle, a crash in teardown,`
-      + ' or a bun-level error.',
+        + ` (${summary.runsRedWithoutFailures.join(', ')}) — an unreleased handle, a crash in teardown,`
+        + ' or a bun-level error.',
     );
   }
   if (summary.unexplainedRedRuns?.length) {
     lines.push(
       `- ${summary.unexplainedRedRuns.length} red run(s) that no offender explains`
-      + ` (${summary.unexplainedRedRuns.join(', ')}) — the #1359 shape, one level up.`,
+        + ` (${summary.unexplainedRedRuns.join(', ')}) — the #1359 shape, one level up.`,
     );
   }
 
@@ -190,8 +191,7 @@ function sectionFor(label, summary) {
       'report no longer understands. The failing tests are in the uploaded',
       'JUnit reports either way; this report could not read them.',
     );
-  } else if (offenders?.consistent.length === 0 && offenders.flaky.length === 0
-    && !isGreen(summary)) {
+  } else if (offenders?.consistent.length === 0 && offenders.flaky.length === 0 && !isGreen(summary)) {
     lines.push(
       '',
       'No test was named by any run, which is why the terms above matter: the',
@@ -207,17 +207,14 @@ export function buildReport(sections, { runUrl = '', bunVersion = '' } = {}) {
   const red = sections.some(({ summary }) => !isGreen(summary));
   const failing = sections.filter(({ summary }) => !isGreen(summary)).map(({ label }) => label);
 
-  const title = red
-    ? `${ISSUE_TITLE_PREFIX} ${failing.join(', ')}`
-    : `${ISSUE_TITLE_PREFIX} all green`;
+  const title = red ? `${ISSUE_TITLE_PREFIX} ${failing.join(', ')}` : `${ISSUE_TITLE_PREFIX} all green`;
 
   // Built by pushing rather than filtering blanks out of a literal: the blank
   // lines here are Markdown's block separators, and a `.filter(l => l !== '')`
   // over the whole thing runs every heading into the paragraph below it.
   const lines = [
     red
-      ? 'A nightly flake run was not green. The detail below is tonight\'s;'
-        + ' earlier nights are in this issue\'s comments.'
+      ? "A nightly flake run was not green. The detail below is tonight's;" + " earlier nights are in this issue's comments."
       : 'Every nightly flake job was green.',
     '',
   ];

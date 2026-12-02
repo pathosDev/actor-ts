@@ -12,7 +12,7 @@ import { OptionsValidator } from '../util/OptionsValidator.js';
  * loop — when the question is "does this hold for many networks" rather than
  * "does this hold for the network that broke".
  */
-export const DEFAULT_TRANSPORT_FAULT_SEED = 0x5EED_1023;
+export const DEFAULT_TRANSPORT_FAULT_SEED = 0x5eed_1023;
 
 /** No faults at all: the transport behaves exactly as it did undecorated. */
 export const DEFAULT_TRANSPORT_DROP_PROBABILITY = 0;
@@ -165,8 +165,7 @@ export class FaultyTransportOptionsValidator extends OptionsValidator<FaultyTran
     if ((settings.latencyMs ?? 0) > 0 && settings.scheduler === undefined) {
       this.fail(
         'latencyMs',
-        'needs a scheduler to measure it on — pass withScheduler(...), '
-        + 'normally the same ManualScheduler the spec advances',
+        'needs a scheduler to measure it on — pass withScheduler(...), ' + 'normally the same ManualScheduler the spec advances',
         settings.latencyMs,
       );
     }

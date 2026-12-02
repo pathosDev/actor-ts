@@ -66,7 +66,11 @@ export class TimeoutOptionsValidator extends OptionsValidator<TimeoutOptionsType
   protected rules(s: Partial<TimeoutOptionsType>): void {
     this.positiveNumber('deadlineMs');
     if (s.deadlineMs !== undefined && s.deadlineMs > MAX_TIMER_DELAY_MS) {
-      this.fail('deadlineMs', `must be at most ${MAX_TIMER_DELAY_MS} — a timer cannot hold a longer delay, and a runtime arms it as 1 ms instead`, s.deadlineMs);
+      this.fail(
+        'deadlineMs',
+        `must be at most ${MAX_TIMER_DELAY_MS} — a timer cannot hold a longer delay, and a runtime arms it as 1 ms instead`,
+        s.deadlineMs,
+      );
     }
   }
 }

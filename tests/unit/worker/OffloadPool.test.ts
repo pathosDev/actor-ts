@@ -61,7 +61,11 @@ const realImport = (href: string): Promise<Record<string, unknown>> => import(hr
 
 function rig(configure: (o: OffloadPoolOptionsBuilder) => OffloadPoolOptionsBuilder = (o) => o, name = 'offload'): Rig {
   const hosts: Array<ReturnType<typeof hostOffloadWorker>> = [];
-  const backend = new FakeWorkerBackend({ onSpawn: (worker) => { hosts.push(hostOffloadWorker(worker, realImport)); } });
+  const backend = new FakeWorkerBackend({
+    onSpawn: (worker) => {
+      hosts.push(hostOffloadWorker(worker, realImport));
+    },
+  });
   const system = ActorSystem.create(name, ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
   const pool = OffloadPool.start(system, configure(OffloadPoolOptions.create().withSize(2).withBackend(backend)));
   return { system, backend, hosts, pool };
@@ -87,7 +91,11 @@ describe('OffloadPool — pure functions on worker threads (#1558)', () => {
     const r = rig();
     try {
       let caught: unknown;
-      try { await r.pool.run(boom, ['bang']); } catch (error) { caught = error; }
+      try {
+        await r.pool.run(boom, ['bang']);
+      } catch (error) {
+        caught = error;
+      }
       expect(caught).toBeInstanceOf(OffloadTaskError);
       expect((caught as OffloadTaskError).remoteName).toBe('RangeError');
       expect((caught as OffloadTaskError).message).toContain('bang');
@@ -95,7 +103,11 @@ describe('OffloadPool — pure functions on worker threads (#1558)', () => {
       await expect(r.pool.run(missing, [])).rejects.toThrow(/no function export named 'nope'/);
       await expect(r.pool.run(notAFunction, [])).rejects.toThrow(/no function export named 'NOT_A_FUNCTION'/);
       let plain: unknown;
-      try { await r.pool.run(throwsPlain, []); } catch (error) { plain = error; }
+      try {
+        await r.pool.run(throwsPlain, []);
+      } catch (error) {
+        plain = error;
+      }
       expect((plain as OffloadTaskError).remoteName).toBe('Error');
       expect((plain as OffloadTaskError).message).toContain('not an error object');
       // The worker survived all three: a throwing task is not a crash.
@@ -114,7 +126,9 @@ describe('OffloadPool — pure functions on worker threads (#1558)', () => {
     const r = rig((o) => o.withSize(1).withMaxRestarts(0));
     const registry = r.system.extension(MetricsExtensionId).enable();
     const uncaught: unknown[] = [];
-    const record = (error: unknown): void => { uncaught.push(error); };
+    const record = (error: unknown): void => {
+      uncaught.push(error);
+    };
     process.on('uncaughtException', record);
     try {
       expect(await r.pool.run(add, [1, 1])).toBe(2);
@@ -126,7 +140,11 @@ describe('OffloadPool — pure functions on worker threads (#1558)', () => {
       // The common mistake: the view where its buffer was meant.
       const bytes = new Uint8Array([1, 2, 3, 4]);
       let refused: unknown;
-      try { await r.pool.run(sumBuffer, [bytes.buffer], { transfer: [bytes] }); } catch (error) { refused = error; }
+      try {
+        await r.pool.run(sumBuffer, [bytes.buffer], { transfer: [bytes] });
+      } catch (error) {
+        refused = error;
+      }
       expect(refused).toBeInstanceOf(OffloadArgumentsError);
       expect((refused as OffloadArgumentsError).task).toBe('sumBuffer (offload-tasks.ts)');
       expect((refused as OffloadArgumentsError).message).toContain('DataCloneError');
@@ -141,7 +159,10 @@ describe('OffloadPool — pure functions on worker threads (#1558)', () => {
       expect(r.backend.spawned[0]!.terminated).toBe(false);
       expect(uncaught).toEqual([]);
       // Counted as the caller's fault, not as the task throwing.
-      const outcomes = registry.collect().filter((s) => s.name === 'offload_tasks_total').map((s) => [s.labels.outcome, s.value]);
+      const outcomes = registry
+        .collect()
+        .filter((s) => s.name === 'offload_tasks_total')
+        .map((s) => [s.labels.outcome, s.value]);
       expect(outcomes).toContainEqual(['invalid-arguments', 1]);
       expect(outcomes.find(([outcome]) => outcome === 'threw')).toBeUndefined();
     } finally {
@@ -158,7 +179,9 @@ describe('OffloadPool — pure functions on worker threads (#1558)', () => {
     // uncaught exception on the main thread.
     const r = rig((o) => o.withSize(1).withTaskTimeoutMs(1_500).withMaxRestarts(0));
     const uncaught: unknown[] = [];
-    const record = (error: unknown): void => { uncaught.push(error); };
+    const record = (error: unknown): void => {
+      uncaught.push(error);
+    };
     process.on('uncaughtException', record);
     try {
       expect(await r.pool.run(add, [1, 1])).toBe(2);
@@ -170,7 +193,11 @@ describe('OffloadPool — pure functions on worker threads (#1558)', () => {
       expect(r.pool.queueDepth).toBe(1);
       expect(await busy).toBe(42);
       let refused: unknown;
-      try { await queued; } catch (error) { refused = error; }
+      try {
+        await queued;
+      } catch (error) {
+        refused = error;
+      }
       expect(refused).toBeInstanceOf(OffloadArgumentsError);
       expect(r.pool.queueDepth).toBe(0);
       expect(r.hosts[0]!.handled).toBe(2);
@@ -222,7 +249,10 @@ describe('OffloadPool — pure functions on worker threads (#1558)', () => {
       await awaitCondition(() => r.pool.workerCount === 1 && r.pool.queueDepth === 0, { label: 'first task dispatched' });
       const queued = r.pool.run(add, [1, 1]);
       let settled = false;
-      const waiting = r.pool.run(add, [2, 2]).then((value) => { settled = true; return value; });
+      const waiting = r.pool.run(add, [2, 2]).then((value) => {
+        settled = true;
+        return value;
+      });
       await Promise.resolve();
       expect(settled).toBe(false);
       expect(r.pool.queueDepth).toBe(1);
@@ -269,7 +299,11 @@ describe('OffloadPool — pure functions on worker threads (#1558)', () => {
       await expect(waiting).rejects.toThrow(OffloadAbortedError);
       running.abort(new Error('stop'));
       let caught: unknown;
-      try { await hanging; } catch (error) { caught = error; }
+      try {
+        await hanging;
+      } catch (error) {
+        caught = error;
+      }
       expect(caught).toBeInstanceOf(OffloadAbortedError);
       expect((caught as OffloadAbortedError).message).toContain('stop');
       await awaitCondition(() => r.backend.spawned[0]!.terminated, { label: 'worker terminated' });
@@ -298,12 +332,13 @@ describe('OffloadPool — pure functions on worker threads (#1558)', () => {
     // `RestartBudget` records nothing under an unlimited allowance, so the
     // tally the line used to quote stayed 0 for every replacement.
     const logger = new RecordingLogger();
-    const backend = new FakeWorkerBackend({ onSpawn: (worker) => { hostOffloadWorker(worker, realImport); } });
+    const backend = new FakeWorkerBackend({
+      onSpawn: (worker) => {
+        hostOffloadWorker(worker, realImport);
+      },
+    });
     const system = ActorSystem.create('offload-unlimited', ActorSystemOptions.create().withLogger(logger));
-    const poolOptions = OffloadPoolOptions.create()
-      .withSize(1)
-      .withMaxRestarts(-1)
-      .withBackend(backend);
+    const poolOptions = OffloadPoolOptions.create().withSize(1).withMaxRestarts(-1).withBackend(backend);
     const pool = OffloadPool.start(system, poolOptions);
     try {
       const doomed = pool.run(hang, []);
@@ -326,7 +361,9 @@ describe('OffloadPool — pure functions on worker threads (#1558)', () => {
       expect(r.pool.workerCount).toBe(2);
       await awaitCondition(() => r.pool.workerCount === 1, { label: 'one idle worker retired' });
       // The slot leaves the pool synchronously; the fake's terminate lands a turn later.
-      await awaitCondition(() => r.backend.spawned.filter((w) => w.terminated).length === 1, { label: 'retired worker terminated' });
+      await awaitCondition(() => r.backend.spawned.filter((w) => w.terminated).length === 1, {
+        label: 'retired worker terminated',
+      });
       // The survivor still works, and the pool grows again when it has to.
       expect(await r.pool.run(add, [1, 1])).toBe(2);
     } finally {
@@ -369,7 +406,11 @@ class Summer extends Actor<Command> {
 describe('context.offload and the default pool from config', () => {
   test('an actor offloads through the extension’s pool, built from actor-ts.offload-pool.* on first use', async () => {
     const hosts: Array<ReturnType<typeof hostOffloadWorker>> = [];
-    const backend = new FakeWorkerBackend({ onSpawn: (worker) => { hosts.push(hostOffloadWorker(worker, realImport)); } });
+    const backend = new FakeWorkerBackend({
+      onSpawn: (worker) => {
+        hosts.push(hostOffloadWorker(worker, realImport));
+      },
+    });
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
       .withLogLevel(LogLevel.Off)
@@ -404,7 +445,10 @@ describe('OffloadPool — backend containment declaration (#1288)', () => {
   const uncontainedLines = (logger: RecordingLogger): string[] =>
     logger.records.filter((record) => /containsWorkerErrors=false/.test(record.message)).map((record) => record.message);
 
-  function reportingRig(containsWorkerErrors: boolean, size: number): Rig & {
+  function reportingRig(
+    containsWorkerErrors: boolean,
+    size: number,
+  ): Rig & {
     readonly logger: RecordingLogger;
     /** How many diagnostic lines the log held when the first worker was spawned; `-1` until then. */
     readonly linesAtFirstSpawn: () => number;
@@ -434,8 +478,8 @@ describe('OffloadPool — backend containment declaration (#1288)', () => {
       // Two workers, one line: the declaration is about the backend.
       expect(uncontainedLines(r.logger)).toEqual([
         '[offload] worker backend FakeWorkerBackend declares containsWorkerErrors=false — an uncaught throw inside '
-        + "a worker will terminate this process instead of reaching the framework's error handler; wire error "
-        + 'containment into its WorkerLike adapter (see cluster/worker-mesh, Failure containment)',
+          + "a worker will terminate this process instead of reaching the framework's error handler; wire error "
+          + 'containment into its WorkerLike adapter (see cluster/worker-mesh, Failure containment)',
       ]);
       expect(r.logger.records.find((record) => /containsWorkerErrors=false/.test(record.message))?.level).toBe('error');
       // And it preceded the first worker — the one that can take the host down
@@ -506,8 +550,15 @@ describe('OffloadPoolOptions', () => {
       }
     `);
     expectExactOptions(readOffloadPoolOptionsFromConfig(config), {
-      size: 3, minSize: 1, maxQueue: 7, overflow: 'wait',
-      idleTimeoutMs: 2_000, taskTimeoutMs: 1_000, maxRestarts: 4, restartWindowMs: 30_000, warmUp: true,
+      size: 3,
+      minSize: 1,
+      maxQueue: 7,
+      overflow: 'wait',
+      idleTimeoutMs: 2_000,
+      taskTimeoutMs: 1_000,
+      maxRestarts: 4,
+      restartWindowMs: 30_000,
+      warmUp: true,
     });
     expect(readOffloadPoolOptionsFromConfig(Config.parseString('actor-ts.offload-pool.size = auto')).size).toBe('auto');
   });
@@ -517,8 +568,15 @@ describe('OffloadPoolOptions', () => {
     // not appear, not even as an own `undefined`, which `toEqual` alone would
     // pass.
     expectExactOptions(readOffloadPoolOptionsFromConfig(Config.loadReference()), {
-      size: 'auto', minSize: 0, maxQueue: 10_000, overflow: 'reject',
-      idleTimeoutMs: 60_000, taskTimeoutMs: 0, maxRestarts: 10, restartWindowMs: 60_000, warmUp: false,
+      size: 'auto',
+      minSize: 0,
+      maxQueue: 10_000,
+      overflow: 'reject',
+      idleTimeoutMs: 60_000,
+      taskTimeoutMs: 0,
+      maxRestarts: 10,
+      restartWindowMs: 60_000,
+      warmUp: false,
     });
   });
 

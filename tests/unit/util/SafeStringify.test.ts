@@ -29,7 +29,11 @@ describe('safeStringify (#146)', () => {
   });
 
   test('survives a getter that throws', () => {
-    const hostile = { get boom(): never { throw new Error('getter exploded'); } };
+    const hostile = {
+      get boom(): never {
+        throw new Error('getter exploded');
+      },
+    };
     expect(() => JSON.stringify(hostile)).toThrow();
     const out = safeStringify(hostile);
     expect(out).toContain('unserializable');
@@ -48,13 +52,7 @@ describe('safeStringify (#146)', () => {
   test('leaves ordinary values byte-identical to JSON.stringify', () => {
     // The point is a total function, not a different format — normal values
     // must not render differently just because the safe path is in use.
-    for (const value of [
-      { a: 1, b: 'two', c: [1, 2, 3], d: null, e: true },
-      [1, 'a', null],
-      'plain string',
-      42,
-      null,
-    ]) {
+    for (const value of [{ a: 1, b: 'two', c: [1, 2, 3], d: null, e: true }, [1, 'a', null], 'plain string', 42, null]) {
       expect(safeStringify(value)).toBe(JSON.stringify(value));
     }
   });
@@ -72,9 +70,25 @@ describe('safeStringify (#146)', () => {
 
   test('never throws, whatever it is handed', () => {
     const values: unknown[] = [
-      undefined, null, Number.NaN, Number.POSITIVE_INFINITY, -0,
-      new Map([[1, 2]]), new Set([1]), new Date(0), /re/g, new Error('e'),
-      Object.create(null), new Proxy({}, { get() { throw new Error('nope'); } }),
+      undefined,
+      null,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      -0,
+      new Map([[1, 2]]),
+      new Set([1]),
+      new Date(0),
+      /re/g,
+      new Error('e'),
+      Object.create(null),
+      new Proxy(
+        {},
+        {
+          get() {
+            throw new Error('nope');
+          },
+        },
+      ),
     ];
     // Labelled by index, not by value: `String(value)` on the hostile Proxy
     // below throws while building the label — the exact failure mode this

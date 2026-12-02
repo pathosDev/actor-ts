@@ -127,9 +127,7 @@ const ABSENT_LEASE_MAJORITY_KEYS: AbsentLeaseKeys = {
 /** Narrow the raw value, refusing anything else by name with the legal list. */
 function asStrategy(raw: string, key: string): SplitBrainResolverStrategy {
   if (!isStrategy(raw)) {
-    throw new ConfigError(
-      `${key} must be one of ${CONFIG_SELECTABLE_STRATEGIES.join(' | ')} (got "${raw}")`,
-    );
+    throw new ConfigError(`${key} must be one of ${CONFIG_SELECTABLE_STRATEGIES.join(' | ')} (got "${raw}")`);
   }
   return raw;
 }
@@ -170,15 +168,13 @@ function keepReferee(config: Config): KeepReferee {
   if (!config.hasPath(keys.refereeAddress)) {
     throw new ConfigError(
       `${ConfigKeys.cluster.splitBrainResolver.activeStrategy} = keep-referee needs `
-      + `${keys.refereeAddress}, which ships comment-only in reference.conf: the referee is `
-      + 'a specific node\'s address and there is no default that could stand for one.',
+        + `${keys.refereeAddress}, which ships comment-only in reference.conf: the referee is `
+        + "a specific node's address and there is no default that could stand for one.",
     );
   }
   const options: KeepRefereeOptionsType = {
     refereeAddress: config.getString(keys.refereeAddress),
-    ...(config.hasPath(keys.downAllIfBelowQuorum)
-      ? { downAllIfBelowQuorum: config.getInt(keys.downAllIfBelowQuorum) }
-      : {}),
+    ...(config.hasPath(keys.downAllIfBelowQuorum) ? { downAllIfBelowQuorum: config.getInt(keys.downAllIfBelowQuorum) } : {}),
   };
   return buildNamingTheConfigKey(() => new KeepReferee(options), {
     refereeAddress: keys.refereeAddress,
@@ -191,8 +187,8 @@ function staticQuorum(config: Config): StaticQuorum {
   if (!config.hasPath(keys.quorumSize)) {
     throw new ConfigError(
       `${ConfigKeys.cluster.splitBrainResolver.activeStrategy} = static-quorum needs `
-      + `${keys.quorumSize}, which ships comment-only in reference.conf: the quorum is the `
-      + 'size this deployment refuses to run below, and no default can guess it.',
+        + `${keys.quorumSize}, which ships comment-only in reference.conf: the quorum is the `
+        + 'size this deployment refuses to run below, and no default can guess it.',
     );
   }
   const options: StaticQuorumOptionsType = {
@@ -211,13 +207,8 @@ function staticQuorum(config: Config): StaticQuorum {
  * lease itself waits, for the reason {@link LeaseMajorityFromConfig} gives.
  */
 function leaseMajority(config: Config): DowningProvider {
-  const configured = configuredLeaseFor(
-    config,
-    `${ConfigKeys.cluster.splitBrainResolver.activeStrategy} = lease-majority`,
-  );
-  return new LeaseMajorityFromConfig(
-    (self, scheduler) => configured.build({ kind: 'split-brain-resolver' }, self, scheduler),
-  );
+  const configured = configuredLeaseFor(config, `${ConfigKeys.cluster.splitBrainResolver.activeStrategy} = lease-majority`);
+  return new LeaseMajorityFromConfig((self, scheduler) => configured.build({ kind: 'split-brain-resolver' }, self, scheduler));
 }
 
 /**

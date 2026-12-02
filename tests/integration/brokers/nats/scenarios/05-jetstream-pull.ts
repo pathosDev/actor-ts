@@ -14,7 +14,9 @@ import { jetStreamNames, type NatsContext } from '../Runner.js';
 
 class Inbox extends Actor<JetStreamMessage> {
   readonly received: JetStreamMessage[] = [];
-  override onReceive(message: JetStreamMessage): void { this.received.push(message); }
+  override onReceive(message: JetStreamMessage): void {
+    this.received.push(message);
+  }
 }
 
 export const scenario: BrokerScenario<NatsContext> = {
@@ -41,7 +43,8 @@ export const scenario: BrokerScenario<NatsContext> = {
       // `deliver_subject`, so if this consumer had been provisioned as a push
       // consumer the handle would never have been created and no fetch would
       // ever deliver.  Arriving below *is* the proof it is a pull consumer.
-      await waitFor('the fetch delivered the batch',
+      await waitFor(
+        'the fetch delivered the batch',
         () => {
           actor.tell({ kind: 'publish', publish: { subject: `${subject}.one`, payload: 'pull-payload' } });
           actor.tell({ kind: 'fetch', batch: 10 });

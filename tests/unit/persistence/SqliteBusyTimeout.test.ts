@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { DEFAULT_SQLITE_BUSY_TIMEOUT_MS } from '../../../src/persistence/Constants.js';
-import {
-  applySqliteBusyTimeout,
-  buildSqliteDatabase,
-} from '../../../src/persistence/journals/SqliteClient.js';
+import { applySqliteBusyTimeout, buildSqliteDatabase } from '../../../src/persistence/journals/SqliteClient.js';
 import { SqliteJournal } from '../../../src/persistence/journals/SqliteJournal.js';
 import { SqliteJournalOptions } from '../../../src/persistence/journals/SqliteJournalOptions.js';
 import { SqliteSnapshotStore } from '../../../src/persistence/snapshot-stores/SqliteSnapshotStore.js';
@@ -71,9 +68,7 @@ describe('SQLite busy timeout — the package default (#124)', () => {
 
   test('the journal opens its connection with the default', async () => {
     const driver = await recordingDriver();
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:')
-      .withDriver(driver);
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:').withDriver(driver);
     const journal = new SqliteJournal(journalOptions);
     try {
       await journal.append('account-1', [{ event: 'created' }], 0);
@@ -86,9 +81,7 @@ describe('SQLite busy timeout — the package default (#124)', () => {
 
   test('the snapshot store opens its connection with the default', async () => {
     const driver = await recordingDriver();
-    const storeOptions = SqliteSnapshotStoreOptions.create()
-      .withPath(':memory:')
-      .withDriver(driver);
+    const storeOptions = SqliteSnapshotStoreOptions.create().withPath(':memory:').withDriver(driver);
     const store = new SqliteSnapshotStore(storeOptions);
     try {
       await store.save('account-1', 1, { balance: 10 });
@@ -131,10 +124,7 @@ describe('SQLite busy timeout — explicit values (#124)', () => {
 
   test('the journal honours an explicit value', async () => {
     const driver = await recordingDriver();
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:')
-      .withDriver(driver)
-      .withBusyTimeoutMs(750);
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:').withDriver(driver).withBusyTimeoutMs(750);
     const journal = new SqliteJournal(journalOptions);
     try {
       await journal.append('account-1', [{ event: 'created' }], 0);
@@ -146,10 +136,7 @@ describe('SQLite busy timeout — explicit values (#124)', () => {
 
   test('the snapshot store honours an explicit value', async () => {
     const driver = await recordingDriver();
-    const storeOptions = SqliteSnapshotStoreOptions.create()
-      .withPath(':memory:')
-      .withDriver(driver)
-      .withBusyTimeoutMs(0);
+    const storeOptions = SqliteSnapshotStoreOptions.create().withPath(':memory:').withDriver(driver).withBusyTimeoutMs(0);
     const store = new SqliteSnapshotStore(storeOptions);
     try {
       await store.save('account-1', 1, { balance: 10 });
@@ -192,27 +179,24 @@ describe('SQLite busy timeout — validation (#124)', () => {
   // that is an unbounded event-loop freeze, so it is rejected rather than
   // clamped — a silently-corrected value would hide the mistake.
   test('the journal rejects a negative busyTimeoutMs', () => {
-    expect(() => new SqliteJournal({ path: ':memory:', busyTimeoutMs: -1 }))
-      .toThrow(OptionsError);
+    expect(() => new SqliteJournal({ path: ':memory:', busyTimeoutMs: -1 })).toThrow(OptionsError);
   });
 
   test('the snapshot store rejects a negative busyTimeoutMs', () => {
-    expect(() => new SqliteSnapshotStore({ path: ':memory:', busyTimeoutMs: -1 }))
-      .toThrow(OptionsError);
+    expect(() => new SqliteSnapshotStore({ path: ':memory:', busyTimeoutMs: -1 })).toThrow(OptionsError);
   });
 
   test('the durable-state store rejects a negative busyTimeoutMs', () => {
     // Validated through the validator directly: the store's own constructor
     // path is covered by the shared durable-state suites, and the rule under
     // test is the same object either way.
-    expect(() => new SqliteDurableStateStoreOptionsValidator()
-      .validate({ path: ':memory:', busyTimeoutMs: -1 }))
-      .toThrow(OptionsError);
+    expect(() => new SqliteDurableStateStoreOptionsValidator().validate({ path: ':memory:', busyTimeoutMs: -1 })).toThrow(
+      OptionsError,
+    );
   });
 
   test('a fractional busyTimeoutMs is rejected rather than truncated', () => {
-    expect(() => new SqliteJournal({ path: ':memory:', busyTimeoutMs: 12.5 }))
-      .toThrow(/must be an integer >= 0/);
+    expect(() => new SqliteJournal({ path: ':memory:', busyTimeoutMs: 12.5 })).toThrow(/must be an integer >= 0/);
   });
 
   test('the error names the offending field', () => {

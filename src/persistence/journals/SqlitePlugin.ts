@@ -25,10 +25,7 @@ import {
   readSqliteJournalOptionsFromConfig,
   readSqliteSnapshotStoreOptionsFromConfig,
 } from './SqlitePluginOptions.js';
-import type {
-  RegisterSqlitePluginsOptions,
-  RegisterSqlitePluginsOptionsType,
-} from './SqlitePluginOptions.js';
+import type { RegisterSqlitePluginsOptions, RegisterSqlitePluginsOptionsType } from './SqlitePluginOptions.js';
 
 /** Canonical plug-in IDs for the SQLite journal, snapshot, and durable-state stores. */
 export const SQLITE_JOURNAL_PLUGIN_ID = 'actor-ts.persistence.journal.sqlite';
@@ -104,32 +101,33 @@ export const SQLITE_DURABLE_STATE_PLUGIN_ID = 'actor-ts.persistence.durable-stat
  * the other two, reached through `ext.durableStateStore` (or simply by leaving
  * `DurableStateOptions.store` unset) rather than handed back as an instance.
  */
-export function registerSqlitePlugins(
-  ext: PersistenceExtension,
-  options: RegisterSqlitePluginsOptions = {},
-): void {
-  const resolvedOptions = (options as RegisterSqlitePluginsOptionsType);
+export function registerSqlitePlugins(ext: PersistenceExtension, options: RegisterSqlitePluginsOptions = {}): void {
+  const resolvedOptions = options as RegisterSqlitePluginsOptionsType;
   const { database, serializer, path } = resolvedOptions;
   const sharedDefaults = { path };
 
-  const mergeJournalOptions = (): SqliteJournalOptionsType => mergeOptions<SqliteJournalOptionsType>(
-    ext.storeSerializerDefaults(),
-    readSqliteJournalOptionsFromConfig(ext.config, SQLITE_JOURNAL_PLUGIN_ID),
-    // The journal drives `SqliteDb` directly and has no `database` field, so
-    // only the serializer is shared into it (#491 would change that).
-    mergeLeafOptions<Partial<SqliteJournalOptionsType>>(resolvedOptions.journal, { serializer }, sharedDefaults),
-  );
-  const mergeSnapshotStoreOptions = (): SqliteSnapshotStoreOptionsType => mergeOptions<SqliteSnapshotStoreOptionsType>(
-    ext.storeSerializerDefaults(),
-    readSqliteSnapshotStoreOptionsFromConfig(ext.config, SQLITE_SNAPSHOT_PLUGIN_ID),
-    mergeLeafOptions<Partial<SqliteSnapshotStoreOptionsType>>(resolvedOptions.snapshotStore, { serializer }, sharedDefaults),
-  );
+  const mergeJournalOptions = (): SqliteJournalOptionsType =>
+    mergeOptions<SqliteJournalOptionsType>(
+      ext.storeSerializerDefaults(),
+      readSqliteJournalOptionsFromConfig(ext.config, SQLITE_JOURNAL_PLUGIN_ID),
+      // The journal drives `SqliteDb` directly and has no `database` field, so
+      // only the serializer is shared into it (#491 would change that).
+      mergeLeafOptions<Partial<SqliteJournalOptionsType>>(resolvedOptions.journal, { serializer }, sharedDefaults),
+    );
+  const mergeSnapshotStoreOptions = (): SqliteSnapshotStoreOptionsType =>
+    mergeOptions<SqliteSnapshotStoreOptionsType>(
+      ext.storeSerializerDefaults(),
+      readSqliteSnapshotStoreOptionsFromConfig(ext.config, SQLITE_SNAPSHOT_PLUGIN_ID),
+      mergeLeafOptions<Partial<SqliteSnapshotStoreOptionsType>>(resolvedOptions.snapshotStore, { serializer }, sharedDefaults),
+    );
   const mergeDurableStateStoreOptions = (): SqliteDurableStateStoreOptionsType =>
     mergeOptions<SqliteDurableStateStoreOptionsType>(
       ext.storeSerializerDefaults(),
       readSqliteDurableStateStoreOptionsFromConfig(ext.config, SQLITE_DURABLE_STATE_PLUGIN_ID),
       mergeLeafOptions<Partial<SqliteDurableStateStoreOptionsType>>(
-        resolvedOptions.durableStateStore, { database, serializer }, sharedDefaults,
+        resolvedOptions.durableStateStore,
+        { database, serializer },
+        sharedDefaults,
       ),
     );
 
@@ -140,34 +138,41 @@ export function registerSqlitePlugins(
   // is the explicit layer over the selection, which is then never built
   // (#1492).
   const selection = selectionOf(ext.config);
-  const journalOptions = selection?.journal === SQLITE_JOURNAL_PLUGIN_ID && !ext._isSetInCode('journal')
-    ? mergeJournalOptions()
-    : undefined;
-  const snapshotStoreOptions = selection?.snapshotStore === SQLITE_SNAPSHOT_PLUGIN_ID
-    && !ext._isSetInCode('snapshotStore')
-    ? mergeSnapshotStoreOptions()
-    : undefined;
-  const durableStateStoreOptions = selection?.durableState === SQLITE_DURABLE_STATE_PLUGIN_ID
-    && !ext._isSetInCode('durableStateStore')
-    ? mergeDurableStateStoreOptions()
-    : undefined;
+  const journalOptions =
+    selection?.journal === SQLITE_JOURNAL_PLUGIN_ID && !ext._isSetInCode('journal') ? mergeJournalOptions() : undefined;
+  const snapshotStoreOptions =
+    selection?.snapshotStore === SQLITE_SNAPSHOT_PLUGIN_ID && !ext._isSetInCode('snapshotStore')
+      ? mergeSnapshotStoreOptions()
+      : undefined;
+  const durableStateStoreOptions =
+    selection?.durableState === SQLITE_DURABLE_STATE_PLUGIN_ID && !ext._isSetInCode('durableStateStore')
+      ? mergeDurableStateStoreOptions()
+      : undefined;
 
   if (journalOptions !== undefined) {
     refuseUnusablePath(
-      SQLITE_JOURNAL_PLUGIN_ID, ConfigKeys.persistence.journal.sqlite.path, 'SqliteJournalOptions', 'journal',
+      SQLITE_JOURNAL_PLUGIN_ID,
+      ConfigKeys.persistence.journal.sqlite.path,
+      'SqliteJournalOptions',
+      'journal',
       () => new SqliteJournalOptionsValidator().validate(journalOptions),
     );
   }
   if (snapshotStoreOptions !== undefined) {
     refuseUnusablePath(
-      SQLITE_SNAPSHOT_PLUGIN_ID, ConfigKeys.persistence.snapshotStore.sqlite.path, 'SqliteSnapshotStoreOptions',
-      'snapshot store', () => new SqliteSnapshotStoreOptionsValidator().validate(snapshotStoreOptions),
+      SQLITE_SNAPSHOT_PLUGIN_ID,
+      ConfigKeys.persistence.snapshotStore.sqlite.path,
+      'SqliteSnapshotStoreOptions',
+      'snapshot store',
+      () => new SqliteSnapshotStoreOptionsValidator().validate(snapshotStoreOptions),
     );
   }
   if (durableStateStoreOptions !== undefined) {
     refuseUnusablePath(
-      SQLITE_DURABLE_STATE_PLUGIN_ID, ConfigKeys.persistence.durableState.sqlite.path,
-      'SqliteDurableStateStoreOptions', null,
+      SQLITE_DURABLE_STATE_PLUGIN_ID,
+      ConfigKeys.persistence.durableState.sqlite.path,
+      'SqliteDurableStateStoreOptions',
+      null,
       () => new SqliteDurableStateStoreOptionsValidator().validate(durableStateStoreOptions),
     );
   }
@@ -218,9 +223,10 @@ function refuseUnusablePath(
     validate();
   } catch (error) {
     if (!(error instanceof OptionsError) || error.field !== 'path') throw error;
-    const handle = ownHandleStore === null
-      ? ''
-      : ` A database passed in code does not reach the SQLite ${ownHandleStore}, which opens its own (#491).`;
+    const handle =
+      ownHandleStore === null
+        ? ''
+        : ` A database passed in code does not reach the SQLite ${ownHandleStore}, which opens its own (#491).`;
     throw new OptionsError(
       `registerSqlitePlugins: the selected plugin '${pluginId}' has no usable path (${error.message}). `
         + `Set ${pathKey}, or pass a path in code through RegisterSqlitePluginsOptions.withPath or `

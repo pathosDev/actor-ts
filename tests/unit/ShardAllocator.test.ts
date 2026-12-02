@@ -1,10 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { NodeAddress } from '../../src/cluster/NodeAddress.js';
-import {
-  hashShardId,
-  moduloAllocator,
-  rendezvousAllocator,
-} from '../../src/cluster/sharding/ShardAllocator.js';
+import { hashShardId, moduloAllocator, rendezvousAllocator } from '../../src/cluster/sharding/ShardAllocator.js';
 
 const n1 = new NodeAddress('s', 'h', 1);
 const n2 = new NodeAddress('s', 'h', 2);

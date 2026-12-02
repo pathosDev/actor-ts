@@ -45,8 +45,7 @@ describe('ClusterMailboxDepthAgent.serve — names the path it serves (#1042)', 
   ])('refuses %s', (_label, routeePath) => {
     // Refused before the cluster is touched, so a bare stand-in is enough.
     const cluster = {} as Cluster;
-    expect(() => ClusterMailboxDepthAgent.serve(cluster, routeePath as unknown as string))
-      .toThrow(/routeePath/);
+    expect(() => ClusterMailboxDepthAgent.serve(cluster, routeePath as unknown as string)).toThrow(/routeePath/);
   });
 });
 
@@ -79,7 +78,9 @@ function agentHarness(): { cluster: Cluster; ask: (routeePath: string) => number
     system,
     _registerEnvelopeHandler(_path: string, registered: typeof handler): () => void {
       handler = registered;
-      return () => { handler = null; };
+      return () => {
+        handler = null;
+      };
     },
     _sendEnvelope(): boolean {
       answers++;
@@ -88,8 +89,10 @@ function agentHarness(): { cluster: Cluster; ask: (routeePath: string) => number
   } as unknown as Cluster;
   const ask = (routeePath: string): number => {
     const before = answers;
-    handler?.({ body: { kind: 'mailbox-depth-query', replyTo: '/user/sink', routeePath } },
-      new NodeAddress('depth-guard', 'h', 2));
+    handler?.(
+      { body: { kind: 'mailbox-depth-query', replyTo: '/user/sink', routeePath } },
+      new NodeAddress('depth-guard', 'h', 2),
+    );
     return answers - before;
   };
   return { cluster, ask };
@@ -110,7 +113,7 @@ describe('ClusterMailboxDepthAgent — served paths are counted per holder (#104
 
     // The two spellings are one served path held twice.
     releaseFirst();
-    releaseFirst();   // idempotent: does not take the second holder's share
+    releaseFirst(); // idempotent: does not take the second holder's share
     expect(ask('/user/worker')).toBe(1);
 
     releaseSecond();

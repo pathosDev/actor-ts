@@ -40,9 +40,15 @@ const started: ActorSystem[] = [];
 
 afterEach(async () => {
   const systems = started.splice(0, started.length);
-  await Promise.all(systems.map(async (system) => {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
-  }));
+  await Promise.all(
+    systems.map(async (system) => {
+      try {
+        await system.terminate();
+      } catch {
+        /* teardown is best-effort */
+      }
+    }),
+  );
 });
 
 const transportFor = (port: number) => new InMemoryTransport(new NodeAddress(NAME, HOST, port));
@@ -63,10 +69,11 @@ async function formCluster(): Promise<Cluster> {
     clusters.push(await Cluster.join(system, clusterOptions));
   }
   const first = clusters[0]!;
-  await awaitCondition(
-    () => first.upMembers().length === CLUSTER_SIZE,
-    { timeoutMs: 20_000, intervalMs: 20, label: 'the seed sees the whole cluster up' },
-  );
+  await awaitCondition(() => first.upMembers().length === CLUSTER_SIZE, {
+    timeoutMs: 20_000,
+    intervalMs: 20,
+    label: 'the seed sees the whole cluster up',
+  });
   return first;
 }
 
@@ -74,25 +81,27 @@ describe('#1747 — a bootstrapped joiner hears of its own promotion', () => {
   test(`${JOINERS} joiners started together against ${CLUSTER_SIZE} nodes are all ready on the default budget`, async () => {
     const first = await formCluster();
 
-    const outcomes = await Promise.all(Array.from({ length: JOINERS }, async (_, index) => {
-      const port = FIRST_PORT + CLUSTER_SIZE + index;
-      const bootstrapOptions = ClusterBootstrapOptions.create(NAME)
-        .withHost(HOST)
-        .withPort(port)
-        .withTransport(transportFor(port))
-        .withSeeds([seed])
-        .withReceptionist(false)
-        .withShutdownOnSignals(false)
-        .withLogger(new NoopLogger());
-      const startedAt = performance.now();
-      try {
-        const bootstrapped = await bootstrapCluster(bootstrapOptions);
-        started.push(bootstrapped.system);
-        return { ready: true, elapsedMs: performance.now() - startedAt };
-      } catch (error) {
-        return { ready: false, elapsedMs: performance.now() - startedAt, error: (error as Error).name };
-      }
-    }));
+    const outcomes = await Promise.all(
+      Array.from({ length: JOINERS }, async (_, index) => {
+        const port = FIRST_PORT + CLUSTER_SIZE + index;
+        const bootstrapOptions = ClusterBootstrapOptions.create(NAME)
+          .withHost(HOST)
+          .withPort(port)
+          .withTransport(transportFor(port))
+          .withSeeds([seed])
+          .withReceptionist(false)
+          .withShutdownOnSignals(false)
+          .withLogger(new NoopLogger());
+        const startedAt = performance.now();
+        try {
+          const bootstrapped = await bootstrapCluster(bootstrapOptions);
+          started.push(bootstrapped.system);
+          return { ready: true, elapsedMs: performance.now() - startedAt };
+        } catch (error) {
+          return { ready: false, elapsedMs: performance.now() - startedAt, error: (error as Error).name };
+        }
+      }),
+    );
 
     // No joiner is rejected once the leader has promoted it.
     expect(outcomes.filter((outcome) => !outcome.ready)).toEqual([]);
@@ -126,9 +135,10 @@ describe('#1747 — a bootstrapped joiner hears of its own promotion', () => {
         .withTransport(transportFor(port));
       clusters.push(await Cluster.join(system, clusterOptions));
     }
-    await awaitCondition(
-      () => clusters.every((cluster) => cluster.selfMember()?.status === 'up'),
-      { timeoutMs: 3_000, intervalMs: 10, label: 'every node promoted in the threshold round sees itself up' },
-    );
+    await awaitCondition(() => clusters.every((cluster) => cluster.selfMember()?.status === 'up'), {
+      timeoutMs: 3_000,
+      intervalMs: 10,
+      label: 'every node promoted in the threshold round sees itself up',
+    });
   }, 30_000);
 });

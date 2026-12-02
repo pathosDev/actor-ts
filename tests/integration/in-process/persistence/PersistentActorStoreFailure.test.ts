@@ -61,8 +61,13 @@ type Observations = {
   recoveryFailures: Error[];
 };
 
-const newObservations = (): Observations =>
-  ({ incarnations: 0, recovered: [], handled: [], callbacks: [], recoveryFailures: [] });
+const newObservations = (): Observations => ({
+  incarnations: 0,
+  recovered: [],
+  handled: [],
+  callbacks: [],
+  recoveryFailures: [],
+});
 
 class Account extends PersistentActor<Command, Event, State> {
   constructor(
@@ -72,10 +77,18 @@ class Account extends PersistentActor<Command, Event, State> {
   ) {
     super();
   }
-  initialState(): State { return { balance: 0 }; }
-  onEvent(state: State, event: Event): State { return { balance: state.balance + event.amount }; }
-  override snapshotPolicy(): SnapshotPolicy<State, Event> { return this.policy; }
-  override onRecoveryComplete(state: State): void { this.observations.recovered.push(state); }
+  initialState(): State {
+    return { balance: 0 };
+  }
+  onEvent(state: State, event: Event): State {
+    return { balance: state.balance + event.amount };
+  }
+  override snapshotPolicy(): SnapshotPolicy<State, Event> {
+    return this.policy;
+  }
+  override onRecoveryComplete(state: State): void {
+    this.observations.recovered.push(state);
+  }
   /** Records the reason and rethrows, so supervision still decides. */
   override onRecoveryFailure(reason: Error): void {
     this.observations.recoveryFailures.push(reason);
@@ -90,7 +103,9 @@ class Account extends PersistentActor<Command, Event, State> {
   private async onDeposit(command: DepositCommand): Promise<void> {
     this.observations.handled.push(command.amounts);
     const events = command.amounts.map((amount): Event => ({ kind: 'deposited', amount }));
-    await this.persistAll(events, (state) => { this.observations.callbacks.push(state); });
+    await this.persistAll(events, (state) => {
+      this.observations.callbacks.push(state);
+    });
   }
 }
 
@@ -106,12 +121,19 @@ class SwallowingAccount extends Account {
 type ListenerReady = { value: boolean };
 
 class LifecycleListener extends Actor<ActorLifecycleEvent> {
-  constructor(private readonly seen: ActorLifecycleEvent[], private readonly ready: ListenerReady) { super(); }
+  constructor(
+    private readonly seen: ActorLifecycleEvent[],
+    private readonly ready: ListenerReady,
+  ) {
+    super();
+  }
   override preStart(): void {
     this.system.eventStream.subscribe(this.self, ActorLifecycleEvent);
     this.ready.value = true;
   }
-  override onReceive(event: ActorLifecycleEvent): void { this.seen.push(event); }
+  override onReceive(event: ActorLifecycleEvent): void {
+    this.seen.push(event);
+  }
 }
 
 type Harness = {
@@ -161,9 +183,7 @@ async function amountsIn(journal: InMemoryJournal, persistenceId: string): Promi
 describe('PersistentActor — an append that throws inside persistAll', () => {
   test('restarts the actor from the journal, skips the callback, and the next incarnation takes the queued command', async () => {
     let faulty: FaultInjectingJournal | undefined;
-    const journalFaults = FaultInjectingJournalOptions.create()
-      .withFailOn('append')
-      .withFailOnce();
+    const journalFaults = FaultInjectingJournalOptions.create().withFailOn('append').withFailOnce();
     const { system, journal, lifecycle } = await makeHarness('append-fails', {
       journal: (inner) => (faulty = new FaultInjectingJournal(inner, journalFaults)),
     });
@@ -245,7 +265,9 @@ class HeldAppendJournal implements Journal {
   constructor(private readonly inner: Journal) {}
 
   /** Let the held append proceed to the wrapped journal. */
-  releaseAppend(): void { this.release?.(); }
+  releaseAppend(): void {
+    this.release?.();
+  }
 
   async append<E = unknown>(
     persistenceId: string,
@@ -255,7 +277,9 @@ class HeldAppendJournal implements Journal {
     if (!this.held) {
       this.held = true;
       this.holding = true;
-      await new Promise<void>((resolve) => { this.release = resolve; });
+      await new Promise<void>((resolve) => {
+        this.release = resolve;
+      });
     }
     return this.inner.append(persistenceId, entries, expectedSeq);
   }
@@ -264,11 +288,17 @@ class HeldAppendJournal implements Journal {
     return this.inner.read<E>(persistenceId, fromSeq, toSeq);
   }
 
-  highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.inner.highestSeq(persistenceId);
+  }
 
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
 
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 }
 
 type PersistFailedCommand = { kind: 'persist-failed'; error: Error };
@@ -292,12 +322,21 @@ const newStashObservations = (): StashObservations => ({ ...newObservations(), r
  * still reaches supervision.
  */
 class FireAndForgetAccount extends PersistentActor<FireAndForgetCommand, Event, State> {
-  constructor(readonly persistenceId: string, private readonly observations: StashObservations) {
+  constructor(
+    readonly persistenceId: string,
+    private readonly observations: StashObservations,
+  ) {
     super();
   }
-  initialState(): State { return { balance: 0 }; }
-  onEvent(state: State, event: Event): State { return { balance: state.balance + event.amount }; }
-  override onRecoveryComplete(state: State): void { this.observations.recovered.push(state); }
+  initialState(): State {
+    return { balance: 0 };
+  }
+  onEvent(state: State, event: Event): State {
+    return { balance: state.balance + event.amount };
+  }
+  override onRecoveryComplete(state: State): void {
+    this.observations.recovered.push(state);
+  }
   override async onReceive(message: FireAndForgetCommand): Promise<void> {
     this.observations.received.push(message);
     await super.onReceive(message);
@@ -312,10 +351,11 @@ class FireAndForgetAccount extends PersistentActor<FireAndForgetCommand, Event, 
   private onDeposit(command: DepositCommand): void {
     this.observations.handled.push(command.amounts);
     const events = command.amounts.map((amount): Event => ({ kind: 'deposited', amount }));
-    this.persistAll(events, (state) => { this.observations.callbacks.push(state); })
-      .catch((error: unknown) => {
-        this.self.tell({ kind: 'persist-failed', error: error instanceof Error ? error : new Error(String(error)) });
-      });
+    this.persistAll(events, (state) => {
+      this.observations.callbacks.push(state);
+    }).catch((error: unknown) => {
+      this.self.tell({ kind: 'persist-failed', error: error instanceof Error ? error : new Error(String(error)) });
+    });
   }
 
   private onPersistFailed(command: PersistFailedCommand): never {
@@ -357,9 +397,7 @@ describe('PersistentActor — a command that arrives while persistAll is in flig
 
   test('stashed behind an append that then fails, is handled exactly once and survives the restart', async () => {
     let held: HeldAppendJournal | undefined;
-    const journalFaults = FaultInjectingJournalOptions.create()
-      .withFailOn('append')
-      .withFailOnce();
+    const journalFaults = FaultInjectingJournalOptions.create().withFailOn('append').withFailOnce();
     const { system, journal, lifecycle } = await makeHarness('stash-during-failed-persist', {
       journal: (inner) => (held = new HeldAppendJournal(new FaultInjectingJournal(inner, journalFaults))),
     });
@@ -399,9 +437,7 @@ describe('PersistentActor — a command that arrives while persistAll is in flig
 describe('PersistentActor — a snapshot save that fails after the append succeeded', () => {
   test('completes the command, runs its callback, warns, and the next snapshot retries', async () => {
     let faulty: FaultInjectingSnapshotStore | undefined;
-    const snapshotFaults = FaultInjectingSnapshotStoreOptions.create()
-      .withFailOn('save')
-      .withFailOnce();
+    const snapshotFaults = FaultInjectingSnapshotStoreOptions.create().withFailOn('save').withFailOnce();
     const logger = new RecordingLogger(LogLevel.Warn);
     const { system, journal, snapshots, lifecycle } = await makeHarness('snapshot-save-fails', {
       snapshots: (inner) => (faulty = new FaultInjectingSnapshotStore(inner, snapshotFaults)),
@@ -452,7 +488,11 @@ describe('PersistentActor — recovery over a stream with a sequence gap', () =>
     const { system, journal, lifecycle } = await makeHarness('gapped-stream', {
       journal: (inner) => new FaultInjectingJournal(inner, journalFaults),
     });
-    await journal.append<Event>('acct-gap', [1, 2, 3, 4].map((amount) => ({ event: { kind: 'deposited', amount } })), 0);
+    await journal.append<Event>(
+      'acct-gap',
+      [1, 2, 3, 4].map((amount) => ({ event: { kind: 'deposited', amount } })),
+      0,
+    );
     const observations = newObservations();
     const ref = system.spawn(() => {
       observations.incarnations++;
@@ -477,13 +517,15 @@ describe('PersistentActor — recovery over a stream with a sequence gap', () =>
 describe('PersistentActor — a journal read that fails part-way through recovery', () => {
   test('fails the recovery after the snapshot loaded, and the restart recovers in full', async () => {
     let faulty: FaultInjectingJournal | undefined;
-    const journalFaults = FaultInjectingJournalOptions.create()
-      .withFailOn('read')
-      .withFailOnce();
+    const journalFaults = FaultInjectingJournalOptions.create().withFailOn('read').withFailOnce();
     const { system, journal, snapshots } = await makeHarness('read-fails', {
       journal: (inner) => (faulty = new FaultInjectingJournal(inner, journalFaults)),
     });
-    await journal.append<Event>('acct-read', [10, 20, 30].map((amount) => ({ event: { kind: 'deposited', amount } })), 0);
+    await journal.append<Event>(
+      'acct-read',
+      [10, 20, 30].map((amount) => ({ event: { kind: 'deposited', amount } })),
+      0,
+    );
     await snapshots.save<State>('acct-read', 2, { balance: 30 });
     const observations = newObservations();
     system.spawn(() => {

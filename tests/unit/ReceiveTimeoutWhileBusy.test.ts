@@ -26,7 +26,9 @@ type Gate = { readonly promise: Promise<void>; readonly open: () => void };
 
 function gate(): Gate {
   let open = (): void => {};
-  const promise = new Promise<void>((resolve) => { open = resolve; });
+  const promise = new Promise<void>((resolve) => {
+    open = resolve;
+  });
   return { promise, open };
 }
 
@@ -56,8 +58,12 @@ describe('ReceiveTimeout does not count time spent working (#922)', () => {
   test('a handler longer than the timeout is not followed by ReceiveTimeout', async () => {
     const work = gate();
     class Busy extends Actor<unknown> {
-      override preStart(): void { this.context.setReceiveTimeout(TIMEOUT_MS); }
-      override onReceiveTimeout(): void { events.push('timeout'); }
+      override preStart(): void {
+        this.context.setReceiveTimeout(TIMEOUT_MS);
+      }
+      override onReceiveTimeout(): void {
+        events.push('timeout');
+      }
       override async onReceive(_message: unknown): Promise<void> {
         events.push('work');
         await work.promise;
@@ -90,7 +96,9 @@ describe('ReceiveTimeout does not count time spent working (#922)', () => {
         events.push('started');
       }
       override onReceive(_message: unknown): void {}
-      override onReceiveTimeout(): void { events.push('timeout'); }
+      override onReceiveTimeout(): void {
+        events.push('timeout');
+      }
     }
     const { kit, scheduler } = start('rt-slow-start');
     kit.system.spawn(SlowStart, 'slow');
@@ -109,13 +117,17 @@ describe('ReceiveTimeout does not count time spent working (#922)', () => {
   test('a restart longer than the timeout does not trip it', async () => {
     const restart = gate();
     class SlowRestart extends Actor<unknown> {
-      override preStart(): void { this.context.setReceiveTimeout(TIMEOUT_MS); }
+      override preStart(): void {
+        this.context.setReceiveTimeout(TIMEOUT_MS);
+      }
       override async postRestart(): Promise<void> {
         this.preStart();
         await restart.promise;
         events.push('restarted');
       }
-      override onReceiveTimeout(): void { events.push('timeout'); }
+      override onReceiveTimeout(): void {
+        events.push('timeout');
+      }
       override onReceive(_message: unknown): void {
         throw new Error('boom');
       }

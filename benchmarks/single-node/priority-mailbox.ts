@@ -13,15 +13,7 @@
  *
  *   bun run benchmarks/single-node/priority-mailbox.ts
  */
-import {
-  Actor,
-  ActorSystem,
-  ActorSystemOptions,
-  LogLevel,
-  NoopLogger,
-  PriorityMailbox,
-  ActorOptions,
-} from '../../src/index.js';
+import { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger, PriorityMailbox, ActorOptions } from '../../src/index.js';
 import { runGroup } from '../lib/harness.js';
 
 type Message = { pri: number; id: number } | { kind: 'count' };
@@ -35,17 +27,17 @@ class Worker extends Actor<Message> {
 }
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-pri', systemOptions);
   const batch = 5_000;
 
   const worker = (): Worker => new Worker();
-  const priorityOptions = ActorOptions.create<Message>()
-    .withMailbox(() => new PriorityMailbox<Message>({
-      priorityFor: (m) => ('pri' in m ? m.pri : 0),
-    }) as never);
+  const priorityOptions = ActorOptions.create<Message>().withMailbox(
+    () =>
+      new PriorityMailbox<Message>({
+        priorityFor: (m) => ('pri' in m ? m.pri : 0),
+      }) as never,
+  );
 
   const drain = async (options?: ActorOptions<Message>): Promise<void> => {
     const ref = system.spawnAnonymous(worker, options);
@@ -55,7 +47,7 @@ async function main(): Promise<void> {
   };
 
   await runGroup('single-node · priority-mailbox (batch=5k)', [
-    { name: 'default mailbox',  unit: 'msg', iterations: 30, opsPerIteration: batch, run: () => drain() },
+    { name: 'default mailbox', unit: 'msg', iterations: 30, opsPerIteration: batch, run: () => drain() },
     { name: 'priority mailbox', unit: 'msg', iterations: 30, opsPerIteration: batch, run: () => drain(priorityOptions) },
   ]);
 

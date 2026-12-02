@@ -9,8 +9,14 @@ export class ServiceKey<TMessage = unknown> {
 
   constructor(public readonly id: string) {}
 
-  static of<T>(id: string): ServiceKey<T> { return new ServiceKey<T>(id); }
+  static of<T>(id: string): ServiceKey<T> {
+    return new ServiceKey<T>(id);
+  }
 
-  equals(other: ServiceKey): boolean { return this.id === other.id; }
-  toString(): string { return `ServiceKey(${this.id})`; }
+  equals(other: ServiceKey): boolean {
+    return this.id === other.id;
+  }
+  toString(): string {
+    return `ServiceKey(${this.id})`;
+  }
 }

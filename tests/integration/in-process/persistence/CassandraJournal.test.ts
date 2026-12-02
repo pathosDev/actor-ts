@@ -63,15 +63,23 @@ class LifecycleClient extends FakeCassandraClient {
   readonly firstCreate: Promise<void>;
   private readonly failingConnects: ReadonlySet<number>;
   private failNextCreate: boolean;
-  private markConnecting: () => void = () => { /* replaced below */ };
-  private markCreating: () => void = () => { /* replaced below */ };
+  private markConnecting: () => void = () => {
+    /* replaced below */
+  };
+  private markCreating: () => void = () => {
+    /* replaced below */
+  };
 
   constructor(failures: LifecycleClientFailures = {}) {
     super();
     this.failingConnects = new Set(failures.connects ?? []);
     this.failNextCreate = failures.firstCreate === true;
-    this.firstConnect = new Promise<void>((resolve) => { this.markConnecting = resolve; });
-    this.firstCreate = new Promise<void>((resolve) => { this.markCreating = resolve; });
+    this.firstConnect = new Promise<void>((resolve) => {
+      this.markConnecting = resolve;
+    });
+    this.firstCreate = new Promise<void>((resolve) => {
+      this.markCreating = resolve;
+    });
   }
 
   override async connect(): Promise<void> {
@@ -199,7 +207,9 @@ const owningStores = [
 /** A promise the test settles by hand — how a connect is held in flight without a timer. */
 function heldOpen(): { readonly held: Promise<void>; readonly release: () => void } {
   let release!: () => void;
-  const held = new Promise<void>((resolve) => { release = resolve; });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   return { held, release };
 }
 
@@ -212,7 +222,11 @@ describe('CassandraJournal — append / read', () => {
       .withClient(client)
       .withAutoCreateKeyspace(true);
     const journal = new CassandraJournal(journalOptions);
-    const written = await journal.append('acc-1', [{ event: 'created' }, { event: 'deposited:10' }, { event: 'deposited:20' }], 0);
+    const written = await journal.append(
+      'acc-1',
+      [{ event: 'created' }, { event: 'deposited:10' }, { event: 'deposited:20' }],
+      0,
+    );
     expect(written.map((e) => e.sequenceNr)).toEqual([1, 2, 3]);
 
     const read = await journal.read<string>('acc-1', 1);
@@ -230,7 +244,11 @@ describe('CassandraJournal — append / read', () => {
     const journal = new CassandraJournal(journalOptions);
     await journal.append('acc-2', [{ event: 'a' }], 0);
     let caught: unknown = null;
-    try { await journal.append('acc-2', [{ event: 'b' }], 0); } catch (e) { caught = e; }
+    try {
+      await journal.append('acc-2', [{ event: 'b' }], 0);
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(JournalConcurrencyError);
     await journal.close();
   });
@@ -255,18 +273,22 @@ describe('CassandraJournal — append / read', () => {
       .withKeyspace('ks')
       .withClient(new FakeCassandraClient());
     const journal = new CassandraJournal(journalOptions);
-    await journal.append('acc-4', [
-      { event: 1 },
-      { event: 2 },
-      { event: 3 },
-      { event: 4 },
-      { event: 5 },
-      { event: 6 },
-      { event: 7 },
-      { event: 8 },
-      { event: 9 },
-      { event: 10 },
-    ], 0);
+    await journal.append(
+      'acc-4',
+      [
+        { event: 1 },
+        { event: 2 },
+        { event: 3 },
+        { event: 4 },
+        { event: 5 },
+        { event: 6 },
+        { event: 7 },
+        { event: 8 },
+        { event: 9 },
+        { event: 10 },
+      ],
+      0,
+    );
     const slice = await journal.read<number>('acc-4', 3, 6);
     expect(slice.map((e) => e.event)).toEqual([3, 4, 5, 6]);
     await journal.close();
@@ -386,12 +408,8 @@ describe('CassandraSnapshotStore', () => {
 describe('registerCassandraPlugins — config-driven selection', () => {
   test('extension picks up Cassandra plug-ins when the config path names them', async () => {
     const client = new FakeCassandraClient();
-    const journalOptions = CassandraJournalOptions.create()
-      .withContactPoints(['fake'])
-      .withKeyspace('app');
-    const snapshotStoreOptions = CassandraSnapshotStoreOptions.create()
-      .withContactPoints(['fake'])
-      .withKeyspace('app');
+    const journalOptions = CassandraJournalOptions.create().withContactPoints(['fake']).withKeyspace('app');
+    const snapshotStoreOptions = CassandraSnapshotStoreOptions.create().withContactPoints(['fake']).withKeyspace('app');
     const registerOptions = RegisterCassandraPluginsOptions.create()
       .withClient(client)
       .withJournal(journalOptions)
@@ -430,10 +448,7 @@ describe('registerCassandraPlugins — config-driven selection', () => {
 describe('CassandraJournal + SnapshotStore — integration', () => {
   test('typical recovery path: snapshot + subsequent events', async () => {
     const client = new FakeCassandraClient();
-    const journalOptions = CassandraJournalOptions.create()
-      .withContactPoints(['fake'])
-      .withKeyspace('ks')
-      .withClient(client);
+    const journalOptions = CassandraJournalOptions.create().withContactPoints(['fake']).withKeyspace('ks').withClient(client);
     const journal = new CassandraJournal(journalOptions);
     const snapshotStoreOptions = CassandraSnapshotStoreOptions.create()
       .withContactPoints(['fake'])
@@ -458,10 +473,7 @@ describe('CassandraJournal + SnapshotStore — integration', () => {
 describe('Cassandra storage identity (#1358)', () => {
   test('one keyspace, one identity: shared by both stores, stable across store instances', async () => {
     const client = new FakeCassandraClient();
-    const journalOptions = CassandraJournalOptions.create()
-      .withContactPoints(['fake'])
-      .withKeyspace('ks')
-      .withClient(client);
+    const journalOptions = CassandraJournalOptions.create().withContactPoints(['fake']).withKeyspace('ks').withClient(client);
     const journal = new CassandraJournal(journalOptions);
     const identity = await journal.storageIdentity();
     expect(identity).toMatch(/^[0-9a-f-]{36}$/);
@@ -478,10 +490,7 @@ describe('Cassandra storage identity (#1358)', () => {
 
     // A fresh store over the same database loses the LWT claim and adopts
     // the stored row — minted once, never re-minted.
-    const reopenedOptions = CassandraJournalOptions.create()
-      .withContactPoints(['fake'])
-      .withKeyspace('ks')
-      .withClient(client);
+    const reopenedOptions = CassandraJournalOptions.create().withContactPoints(['fake']).withKeyspace('ks').withClient(client);
     const reopened = new CassandraJournal(reopenedOptions);
     expect(await reopened.storageIdentity()).toBe(identity);
 
@@ -504,10 +513,7 @@ describe('Cassandra stores — start() and close() (#1473)', () => {
     expect(neverStarted.connects).toBe(0);
 
     const started = new LifecycleClient();
-    const startedOptions = CassandraJournalOptions.create()
-      .withContactPoints(['fake'])
-      .withKeyspace('ks')
-      .withClient(started);
+    const startedOptions = CassandraJournalOptions.create().withContactPoints(['fake']).withKeyspace('ks').withClient(started);
     const closedAfterStart = new CassandraJournal(startedOptions);
     await closedAfterStart.start();
     await closedAfterStart.close();
@@ -517,10 +523,7 @@ describe('Cassandra stores — start() and close() (#1473)', () => {
 
   test('journal: an operation after close() rejects instead of reaching the client', async () => {
     const client = new LifecycleClient();
-    const journalOptions = CassandraJournalOptions.create()
-      .withContactPoints(['fake'])
-      .withKeyspace('ks')
-      .withClient(client);
+    const journalOptions = CassandraJournalOptions.create().withContactPoints(['fake']).withKeyspace('ks').withClient(client);
     const journal = new CassandraJournal(journalOptions);
     await journal.append('acc', [{ event: 'a' }], 0);
     await journal.close();
@@ -576,10 +579,7 @@ describe('Cassandra stores — start() and close() (#1473)', () => {
 
   test('journal: close() leaves an injected client running, whether or not a start failed', async () => {
     const client = new LifecycleClient({ connects: [1] });
-    const journalOptions = CassandraJournalOptions.create()
-      .withContactPoints(['fake'])
-      .withKeyspace('ks')
-      .withClient(client);
+    const journalOptions = CassandraJournalOptions.create().withContactPoints(['fake']).withKeyspace('ks').withClient(client);
     const journal = new CassandraJournal(journalOptions);
 
     await expect(journal.start()).rejects.toThrow('cassandra not up yet');
@@ -616,7 +616,6 @@ describe('Cassandra stores — start() and close() (#1473)', () => {
     expect(client.shutdowns).toBe(1);
     expect(client.holdsConnection).toBe(false);
   });
-
 });
 
 describe('CassandraQuery — a tag-index read opens the journal first (#1473)', () => {
@@ -708,7 +707,10 @@ for (const owning of owningStores) {
       const store = owning.make(client, creating.held);
 
       // `created` counts synchronously: the start is inside createClient now.
-      const starting = store.start().then(() => 'started', (e: unknown) => (e as Error).message);
+      const starting = store.start().then(
+        () => 'started',
+        (e: unknown) => (e as Error).message,
+      );
       expect(store.created).toBe(1);
       const closing = store.close();
       creating.release();
@@ -725,7 +727,10 @@ for (const owning of owningStores) {
       client.heldConnect = connecting.held;
       const store = owning.make(client);
 
-      const starting = store.start().then(() => 'started', (e: unknown) => (e as Error).message);
+      const starting = store.start().then(
+        () => 'started',
+        (e: unknown) => (e as Error).message,
+      );
       // Close only once the start has created the client and reached its connect.
       await client.firstConnect;
       const closing = store.close();
@@ -748,7 +753,10 @@ for (const owning of owningStores) {
       client.heldCreate = schema.held;
       const store = owning.make(client);
 
-      const starting = store.start().then(() => 'started', (e: unknown) => (e as Error).message);
+      const starting = store.start().then(
+        () => 'started',
+        (e: unknown) => (e as Error).message,
+      );
       await client.firstCreate;
       const closing = store.close();
       schema.release();
@@ -766,7 +774,10 @@ for (const owning of owningStores) {
       client.heldCreate = keyspace.held;
       const store = owning.make(client, undefined, true);
 
-      const starting = store.start().then(() => 'started', (e: unknown) => (e as Error).message);
+      const starting = store.start().then(
+        () => 'started',
+        (e: unknown) => (e as Error).message,
+      );
       await client.firstCreate;
       const closing = store.close();
       keyspace.release();

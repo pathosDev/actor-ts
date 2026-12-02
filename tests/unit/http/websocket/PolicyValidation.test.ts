@@ -4,24 +4,15 @@ import { ActorSystemOptions } from '../../../../src/ActorSystemOptions.js';
 import type { ConfigObject } from '../../../../src/config/HoconParser.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import { OptionsError } from '../../../../src/util/OptionsValidator.js';
-import {
-  resolveWebsocketPolicy,
-  WebsocketPolicyOptionsValidator,
-} from '../../../../src/http/websocket/WebsocketPolicy.js';
-import {
-  WebsocketRouteOptions,
-  WebsocketRouteOptionsValidator,
-} from '../../../../src/http/websocket/WebsocketRouteOptions.js';
+import { resolveWebsocketPolicy, WebsocketPolicyOptionsValidator } from '../../../../src/http/websocket/WebsocketPolicy.js';
+import { WebsocketRouteOptions, WebsocketRouteOptionsValidator } from '../../../../src/http/websocket/WebsocketRouteOptions.js';
 import { websocket } from '../../../../src/http/websocket/WebsocketRoute.js';
 import type { WebsocketServerRef } from '../../../../src/http/websocket/WebsocketMessages.js';
 
 const target = {} as unknown as WebsocketServerRef<unknown, unknown, never>;
 
 function systemWith(config: ConfigObject): ActorSystem {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig(config);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
   return ActorSystem.create('ws-policy-validation', sysOptions);
 }
 
@@ -86,12 +77,14 @@ describe('WebsocketPolicyOptionsValidator', () => {
 
   test('connectionMailboxOverflow is one of the three policies, and only beside a capacity', () => {
     const validator = new WebsocketPolicyOptionsValidator();
-    expect(() => validator.validate({ connectionMailboxCapacity: 8, connectionMailboxOverflow: 'drop-oldest' as never }))
-      .toThrow(/connectionMailboxOverflow/);
+    expect(() => validator.validate({ connectionMailboxCapacity: 8, connectionMailboxOverflow: 'drop-oldest' as never })).toThrow(
+      /connectionMailboxOverflow/,
+    );
     // Alone it is refused — and the message names the field it is missing,
     // because "restate the capacity" is the fix.
-    expect(() => validator.validate({ connectionMailboxOverflow: 'drop-new' }))
-      .toThrow(/connectionMailboxOverflow[\s\S]*connectionMailboxCapacity/);
+    expect(() => validator.validate({ connectionMailboxOverflow: 'drop-new' })).toThrow(
+      /connectionMailboxOverflow[\s\S]*connectionMailboxCapacity/,
+    );
     for (const overflow of ['drop-head', 'drop-new', 'reject'] as const) {
       expect(() => validator.validate({ connectionMailboxCapacity: 8, connectionMailboxOverflow: overflow })).not.toThrow();
     }
@@ -194,7 +187,7 @@ describe('WebsocketRouteOptionsValidator — allowedOrigins', () => {
     const validator = new WebsocketRouteOptionsValidator();
     expect(() => validator.validate({ allowedOrigins: 'https://x' as never })).toThrow(/allowedOrigins/);
     expect(() => validator.validate({ allowedOrigins: ['https://x', ''] })).toThrow(OptionsError);
-    expect(() => validator.validate({ allowedOrigins: [] })).not.toThrow();          // empty = no guard
+    expect(() => validator.validate({ allowedOrigins: [] })).not.toThrow(); // empty = no guard
     expect(() => validator.validate({ allowedOrigins: ['https://x'] })).not.toThrow();
   });
 

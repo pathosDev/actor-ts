@@ -55,10 +55,7 @@ export type ResolvedStreamedBody = {
 export function streamedBody(handler: StreamedBodyHandler): StreamedBodyRoute;
 /** Opt a route into a streamed request body, with its own limit. */
 export function streamedBody(options: StreamedBodyOptions, handler: StreamedBodyHandler): StreamedBodyRoute;
-export function streamedBody(
-  first: StreamedBodyOptions | StreamedBodyHandler,
-  second?: StreamedBodyHandler,
-): StreamedBodyRoute {
+export function streamedBody(first: StreamedBodyOptions | StreamedBodyHandler, second?: StreamedBodyHandler): StreamedBodyRoute {
   if (typeof first === 'function') return { kind: 'streamed-body', options: {}, handler: first };
   if (second === undefined) throw new TypeError('streamedBody(options, handler): the handler is missing.');
   // A snapshot: the route is compiled at bind(), and a builder the caller

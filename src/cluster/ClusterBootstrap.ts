@@ -1,12 +1,9 @@
 import type { ActorRef } from '../ActorRef.js';
 import { ActorSystem } from '../ActorSystem.js';
 import { ActorSystemOptions } from '../ActorSystemOptions.js';
-import {
-  ReceptionistId,
-  type SeedProvider,
-} from '../discovery/index.js';
+import { ReceptionistId, type SeedProvider } from '../discovery/index.js';
 import { autoDiscovery, singleProviderDiscovery } from '../discovery/AutoDiscovery.js';
-import { AutoDiscoveryOptions, readAutoDiscoveryOptionsFromConfig } from '../discovery/AutoDiscoveryOptions.js';
+import { readAutoDiscoveryOptionsFromConfig } from '../discovery/AutoDiscoveryOptions.js';
 import type { AutoDiscoveryOptionsType } from '../discovery/AutoDiscoveryOptions.js';
 import { AggregateSeedProvider } from '../discovery/AggregateSeedProvider.js';
 import { ConfigSeedProvider } from '../discovery/ConfigSeedProvider.js';
@@ -99,9 +96,7 @@ const EMPTY_SEED_PROVIDER: SeedProvider = { lookup: async () => [] };
  * See the {@link ClusterBootstrapOptionsType} doc for what each field
  * controls and which env vars steer the defaults.
  */
-export async function bootstrapCluster(
-  options: ClusterBootstrapOptions,
-): Promise<BootstrappedCluster> {
+export async function bootstrapCluster(options: ClusterBootstrapOptions): Promise<BootstrappedCluster> {
   const resolvedOptions = options as ClusterBootstrapOptionsType;
   new ClusterBootstrapOptionsValidator().validate(resolvedOptions);
   // Created before anything about the address is resolved, because the
@@ -111,9 +106,8 @@ export async function bootstrapCluster(
   // nothing, while resolving first is what kept `actor-ts.remote.tcp.*` out
   // of every decision the bootstrap takes before the join (#1435).
   const system = ActorSystem.create(resolvedOptions.name, extractSystemOptions(resolvedOptions));
-  const log = (message: string, err?: unknown): void => system.log.warn(
-    `bootstrap discovery: ${message}${err ? ` (${(err as Error).message ?? err})` : ''}`,
-  );
+  const log = (message: string, err?: unknown): void =>
+    system.log.warn(`bootstrap discovery: ${message}${err ? ` (${(err as Error).message ?? err})` : ''}`);
 
   // A refused bootstrap must not leave the system (and its scheduler) running:
   // the stable-observation phase fails *by design* when discovery cannot be
@@ -160,14 +154,11 @@ export async function bootstrapCluster(
     // Whether "nobody to join" may mean "found a cluster" (#860) — decided
     // before the plan, so a refusal costs no discovery round, and applied to
     // the plan after it, so both branches are covered by one line.
-    const newClusterEnabled = resolvedOptions.newClusterEnabled
-      ?? discoveryDefaults.newClusterEnabled
-      ?? DEFAULT_NEW_CLUSTER_ENABLED;
+    const newClusterEnabled =
+      resolvedOptions.newClusterEnabled ?? discoveryDefaults.newClusterEnabled ?? DEFAULT_NEW_CLUSTER_ENABLED;
     if (newClusterEnabled) system.log.warn(newClusterEnabledWarning());
     else refuseFoundingSeedList(resolvedOptions.seeds);
-    const allowNewCluster = resolvedOptions.allowNewCluster
-      ?? discoveryDefaults.allowNewCluster
-      ?? DEFAULT_ALLOW_NEW_CLUSTER;
+    const allowNewCluster = resolvedOptions.allowNewCluster ?? discoveryDefaults.allowNewCluster ?? DEFAULT_ALLOW_NEW_CLUSTER;
     if (allowNewCluster) system.log.warn(allowNewClusterWarning());
     remembered = memory === null ? null : await memory.read();
     // A remembered cluster forbids founding another unless the override says
@@ -191,22 +182,22 @@ export async function bootstrapCluster(
     }
     joinPlan = resolvedOptions.stableObservation
       ? await observeStableSeeds({
-        tuning: resolvedOptions.stableObservation === true ? {} : resolvedOptions.stableObservation,
-        fromConfig: readStableObservationOptionsFromConfig(system.config),
-        seedProvider: buildSeedProviderFor(resolvedOptions, address.advertisedPort, log, discoverySettings),
-        selfAddress: new NodeAddress(resolvedOptions.name, address.advertisedHost, address.advertisedPort),
-        log: (message) => system.log.info(message),
-      })
+          tuning: resolvedOptions.stableObservation === true ? {} : resolvedOptions.stableObservation,
+          fromConfig: readStableObservationOptionsFromConfig(system.config),
+          seedProvider: buildSeedProviderFor(resolvedOptions, address.advertisedPort, log, discoverySettings),
+          selfAddress: new NodeAddress(resolvedOptions.name, address.advertisedHost, address.advertisedPort),
+          log: (message) => system.log.info(message),
+        })
       : {
-        seeds: await resolveSeeds({
-          explicit: resolvedOptions.seeds,
-          systemName: resolvedOptions.name,
-          port: address.advertisedPort,
-          selfHost: address.advertisedHost,
-          log,
-          discoverySettings,
-        }),
-      };
+          seeds: await resolveSeeds({
+            explicit: resolvedOptions.seeds,
+            systemName: resolvedOptions.name,
+            port: address.advertisedPort,
+            selfHost: address.advertisedHost,
+            log,
+            discoverySettings,
+          }),
+        };
     // Both branches, one rule: the plain path would leave the policy unset,
     // which the join reads as `'immediate'`, and stable observation hands its
     // winner a deferred self-election.  Either one founds a cluster when
@@ -240,9 +231,7 @@ export async function bootstrapCluster(
   }
 
   const startReceptionist = resolvedOptions.receptionist ?? true;
-  const receptionist = startReceptionist
-    ? (system.extension(ReceptionistId).start(cluster) as ActorRef<unknown>)
-    : null;
+  const receptionist = startReceptionist ? (system.extension(ReceptionistId).start(cluster) as ActorRef<unknown>) : null;
 
   // Wire shutdown.  The pipeline is the whole implementation now: `leave()`
   // is a `cluster-leave` task registered by `Cluster.join`, and terminating
@@ -296,7 +285,9 @@ export async function bootstrapCluster(
     cluster,
     receptionist,
     shutdown,
-    get formedNewCluster(): boolean { return cluster.selfElected; },
+    get formedNewCluster(): boolean {
+      return cluster.selfElected;
+    },
   };
 }
 
@@ -327,10 +318,7 @@ export async function bootstrapCluster(
  * under a StatefulSet with a headless service and nowhere else.  Naming it
  * after `CLUSTER_PORT` keeps the pair symmetric.
  */
-function namedBindHost(
-  resolvedOptions: ClusterBootstrapOptionsType,
-  fromConfig: ClusterConfigDefaults,
-): string | undefined {
+function namedBindHost(resolvedOptions: ClusterBootstrapOptionsType, fromConfig: ClusterConfigDefaults): string | undefined {
   if (resolvedOptions.host) return resolvedOptions.host;
   if (fromConfig.host !== undefined) return fromConfig.host;
   const clusterHost = (process.env.CLUSTER_HOST ?? '').trim();
@@ -347,10 +335,7 @@ function namedBindHost(
  * {@link namedBindHost}: option, `actor-ts.remote.tcp.port`, `CLUSTER_PORT`.
  * A variable that is not a positive integer names nothing, as before.
  */
-function namedBindPort(
-  resolvedOptions: ClusterBootstrapOptionsType,
-  fromConfig: ClusterConfigDefaults,
-): number | undefined {
+function namedBindPort(resolvedOptions: ClusterBootstrapOptionsType, fromConfig: ClusterConfigDefaults): number | undefined {
   if (typeof resolvedOptions.port === 'number' && Number.isFinite(resolvedOptions.port)) return resolvedOptions.port;
   if (fromConfig.port !== undefined) return fromConfig.port;
   const raw = (process.env.CLUSTER_PORT ?? '').trim();
@@ -389,10 +374,7 @@ type ResolvedAddress = {
   readonly advertisedPort: number;
 };
 
-function resolveAddress(
-  resolvedOptions: ClusterBootstrapOptionsType,
-  fromConfig: ClusterConfigDefaults,
-): ResolvedAddress {
+function resolveAddress(resolvedOptions: ClusterBootstrapOptionsType, fromConfig: ClusterConfigDefaults): ResolvedAddress {
   const namedHost = namedBindHost(resolvedOptions, fromConfig);
   const namedPort = namedBindPort(resolvedOptions, fromConfig);
   // The join's own defaults, which it applies to whatever arrives without a
@@ -484,7 +466,8 @@ function joinOptionsFor(
   // Only when set, for the rule above: an explicit option outranks the
   // file's actor-ts.remote.tls, so forwarding an unset one would shadow it.
   if (resolvedOptions.tls !== undefined) clusterOptions.withTls(resolvedOptions.tls);
-  if (resolvedOptions.requirePeerIdentity !== undefined) clusterOptions.withRequirePeerIdentity(resolvedOptions.requirePeerIdentity);
+  if (resolvedOptions.requirePeerIdentity !== undefined)
+    clusterOptions.withRequirePeerIdentity(resolvedOptions.requirePeerIdentity);
   if (resolvedOptions.transport) clusterOptions.withTransport(resolvedOptions.transport);
   if (resolvedOptions.failureDetector) clusterOptions.withFailureDetector(resolvedOptions.failureDetector);
   if (resolvedOptions.gossipIntervalMs !== undefined) clusterOptions.withGossipIntervalMs(resolvedOptions.gossipIntervalMs);
@@ -523,8 +506,10 @@ function joinOptionsFor(
  */
 function allowNewClusterWarning(): string {
   const key = ConfigKeys.cluster.bootstrap.allowNewCluster;
-  return `bootstrap: ${key} is on — a node that remembers a cluster may found a new one on this start.  `
-    + 'Turn it off again once the new cluster is up: left on, it removes the protection formation memory gives (#1549).';
+  return (
+    `bootstrap: ${key} is on — a node that remembers a cluster may found a new one on this start.  `
+    + 'Turn it off again once the new cluster is up: left on, it removes the protection formation memory gives (#1549).'
+  );
 }
 
 /**
@@ -570,17 +555,22 @@ function rememberMembershipOnceUp(
     const selfAddress = cluster.selfAddress;
     const leader = cluster.leader();
     const formedBy = cluster.selfElected || !leader.isSome() ? selfAddress : leader.value.address;
-    memory.rememberMembership({
-      previous,
-      selfElected: cluster.selfElected,
-      selfAddress: selfAddress.toString(),
-      formedBy: formedBy.toString(),
-      now: system.clock.now(),
-    }).then((written) => {
-      if (cluster.selfElected) cluster._publishClusterEvent(new ClusterFormed(written.epoch, selfAddress));
-    }).catch((error: unknown) => {
-      system.log.warn(`bootstrap: could not record this node's cluster membership — its next start is not guarded against founding a second cluster (${(error as Error).message ?? error})`);
-    });
+    memory
+      .rememberMembership({
+        previous,
+        selfElected: cluster.selfElected,
+        selfAddress: selfAddress.toString(),
+        formedBy: formedBy.toString(),
+        now: system.clock.now(),
+      })
+      .then((written) => {
+        if (cluster.selfElected) cluster._publishClusterEvent(new ClusterFormed(written.epoch, selfAddress));
+      })
+      .catch((error: unknown) => {
+        system.log.warn(
+          `bootstrap: could not record this node's cluster membership — its next start is not guarded against founding a second cluster (${(error as Error).message ?? error})`,
+        );
+      });
   };
   unsubscribe = cluster.subscribe((event) => {
     if (event instanceof SelfUp) record();
@@ -594,9 +584,11 @@ function rememberMembershipOnceUp(
 
 function newClusterEnabledWarning(): string {
   const key = ConfigKeys.cluster.bootstrap.newClusterEnabled;
-  return `cluster bootstrap: ${key} is on, so this node founds a new cluster whenever it finds nobody to join. `
+  return (
+    `cluster bootstrap: ${key} is on, so this node founds a new cluster whenever it finds nobody to join. `
     + `That is right for a deployment's first start only: set ${key} = off once the cluster exists, or a node `
-    + 'cut off from its peers at start-up comes up as the founder of a second one.';
+    + 'cut off from its peers at start-up comes up as the founder of a second one.'
+  );
 }
 
 /**
@@ -613,7 +605,7 @@ function refuseFoundingSeedList(seeds: ClusterBootstrapOptionsType['seeds']): vo
   const key = ConfigKeys.cluster.bootstrap.newClusterEnabled;
   throw new OptionsError(
     `ClusterBootstrapOptions: seeds must name a peer while ${key} is off — an empty list says this node is `
-    + `the first, which is founding a cluster (got ${OptionsError.renderValue(seeds)})`,
+      + `the first, which is founding a cluster (got ${OptionsError.renderValue(seeds)})`,
     'ClusterBootstrapOptions',
     'seeds',
     seeds,
@@ -655,10 +647,10 @@ function refuseGiveUpInsideElectionBudget(giveUpMs: number | undefined, plan: Jo
   const graceKey = ConfigKeys.cluster.bootstrap.selfElectionGrace;
   throw new OptionsError(
     `ClusterOptions: shutdownAfterUnsuccessfulJoinMs (${ConfigKeys.cluster.shutdownAfterUnsuccessfulJoin}) must `
-    + `exceed ${graceKey} + ${DEFAULT_AWAIT_READY_MS} ms behind stable observation — here `
-    + `${plan.selfElectionGraceMs} + ${DEFAULT_AWAIT_READY_MS} = ${budgetMs} ms.  Every node but the elected one `
-    + 'waits to be promoted until that grace has run out, and a shorter deadline gives them up on a cluster '
-    + `about to form (got ${OptionsError.renderValue(giveUpMs)})`,
+      + `exceed ${graceKey} + ${DEFAULT_AWAIT_READY_MS} ms behind stable observation — here `
+      + `${plan.selfElectionGraceMs} + ${DEFAULT_AWAIT_READY_MS} = ${budgetMs} ms.  Every node but the elected one `
+      + 'waits to be promoted until that grace has run out, and a shorter deadline gives them up on a cluster '
+      + `about to form (got ${OptionsError.renderValue(giveUpMs)})`,
     'ClusterOptions',
     'shutdownAfterUnsuccessfulJoinMs',
     giveUpMs,
@@ -725,11 +717,13 @@ async function resolveSeeds(args: {
   // returning [] is what turned a DNS blip into a self-elected one-node
   // cluster: an empty list reads as "we are the first node" (#943).
   const addrs = await provider.lookup();
-  return addrs
-    // Filter out our own address — gossiping at ourselves is harmless but
-    // adds noise to the log.
-    .filter((a) => !(a.host === args.selfHost && a.port === args.port))
-    .map((a) => a.toString());
+  return (
+    addrs
+      // Filter out our own address — gossiping at ourselves is harmless but
+      // adds noise to the log.
+      .filter((a) => !(a.host === args.selfHost && a.port === args.port))
+      .map((a) => a.toString())
+  );
 }
 
 /** What the seed-resolution step decided, whichever branch produced it. */
@@ -803,20 +797,15 @@ function resolveAwaitReady(
   fromConfig: ClusterBootstrapConfigDefaults,
   plan: JoinPlan,
 ): ClusterReadinessOptions | null {
-  const computedTimeoutMs = (): number => (
-    plan.selfElectionGraceMs !== undefined
-      ? plan.selfElectionGraceMs + DEFAULT_AWAIT_READY_MS
-      : DEFAULT_AWAIT_READY_MS
-  );
+  const computedTimeoutMs = (): number =>
+    plan.selfElectionGraceMs !== undefined ? plan.selfElectionGraceMs + DEFAULT_AWAIT_READY_MS : DEFAULT_AWAIT_READY_MS;
   if (option === false || option === 0) return null;
-  const timeoutMs = typeof option === 'number'
-    ? option
-    : (typeof option === 'object' ? option.timeoutMs : undefined)
-      ?? fromConfig.awaitReadyMs
-      ?? computedTimeoutMs();
+  const timeoutMs =
+    typeof option === 'number'
+      ? option
+      : ((typeof option === 'object' ? option.timeoutMs : undefined) ?? fromConfig.awaitReadyMs ?? computedTimeoutMs());
   if (timeoutMs === 0) return null;
-  const minimumMembers = (typeof option === 'object' ? option.minimumMembers : undefined)
-    ?? fromConfig.minimumMembers;
+  const minimumMembers = (typeof option === 'object' ? option.minimumMembers : undefined) ?? fromConfig.minimumMembers;
   return minimumMembers !== undefined ? { timeoutMs, minimumMembers } : { timeoutMs };
 }
 
@@ -874,9 +863,10 @@ function buildSeedProvider(
     if ('providers' in spec) return new AggregateSeedProvider([...spec.providers], base.log);
     return spec;
   }
-  const fromConfig: Partial<AutoDiscoveryOptionsType> = discoverySettings.serviceName !== undefined
-    ? { ...discoverySettings.fromConfig, serviceName: discoverySettings.serviceName }
-    : discoverySettings.fromConfig;
+  const fromConfig: Partial<AutoDiscoveryOptionsType> =
+    discoverySettings.serviceName !== undefined
+      ? { ...discoverySettings.fromConfig, serviceName: discoverySettings.serviceName }
+      : discoverySettings.fromConfig;
   const discoveryOptions = mergeOptions<AutoDiscoveryOptionsType>({}, fromConfig, {
     // The caller's own provider settings (the pins, #1107) outrank the
     // config; `stripUndefined` keeps an unset one from shadowing it.

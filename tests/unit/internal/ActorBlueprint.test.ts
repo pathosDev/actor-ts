@@ -10,12 +10,16 @@ class ZeroArgumentActor extends Actor<string> {
 }
 
 class DependencyActor extends Actor<string> {
-  constructor(readonly database: string) { super(); }
+  constructor(readonly database: string) {
+    super();
+  }
   override onReceive(_m: string): void {}
 }
 
 class DefaultedActor extends Actor<string> {
-  constructor(readonly database = 'default') { super(); }
+  constructor(readonly database = 'default') {
+    super();
+  }
   override onReceive(_m: string): void {}
 }
 
@@ -38,18 +42,18 @@ describe('actorFactoryOf', () => {
     // `function` has a `prototype.constructor === itself`, so it takes the
     // class branch — harmless, because a constructor returning an object wins
     // over `this`.
-    function makeActor(): DependencyActor { return new DependencyActor('redis'); }
+    function makeActor(): DependencyActor {
+      return new DependencyActor('redis');
+    }
     const actor = actorFactoryOf(makeActor)();
     expect(actor).toBeInstanceOf(DependencyActor);
     expect((actor as DependencyActor).database).toBe('redis');
   });
 
   test('a class with a required constructor argument is rejected by name', () => {
-    expect(() => actorFactoryOf(DependencyActor as never))
-      .toThrow(/DependencyActor needs 1 constructor argument/);
+    expect(() => actorFactoryOf(DependencyActor as never)).toThrow(/DependencyActor needs 1 constructor argument/);
     // The message has to point at the way out, not just the problem.
-    expect(() => actorFactoryOf(DependencyActor as never))
-      .toThrow(/\(\) => new DependencyActor/);
+    expect(() => actorFactoryOf(DependencyActor as never)).toThrow(/\(\) => new DependencyActor/);
   });
 
   test('a defaulted constructor argument is accepted — Function.length is 0', () => {
@@ -73,10 +77,7 @@ describe('actorBlueprintOf', () => {
     const factory = () => new ZeroArgumentActor();
     const fromBuilder = actorBlueprintOf(
       factory,
-      ActorOptions.create<string>()
-        .withDispatcher(dispatcher)
-        .withMailboxCapacity(64)
-        .withMailboxOverflow('drop-new'),
+      ActorOptions.create<string>().withDispatcher(dispatcher).withMailboxCapacity(64).withMailboxOverflow('drop-new'),
     );
     const fromPlain = actorBlueprintOf(factory, {
       dispatcher,
@@ -100,7 +101,6 @@ describe('actorBlueprintOf', () => {
   });
 
   test('invalid options are rejected here, at the spawn call', () => {
-    expect(() => actorBlueprintOf(ZeroArgumentActor, { mailboxCapacity: -1 }))
-      .toThrow(OptionsError);
+    expect(() => actorBlueprintOf(ZeroArgumentActor, { mailboxCapacity: -1 })).toThrow(OptionsError);
   });
 });

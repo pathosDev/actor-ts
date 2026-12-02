@@ -33,21 +33,44 @@ const DOOR = 'ActorCell.postSignalEnvelope';
 const RULE_LEAD = '**The door decides undroppability, never position (#1431).**';
 
 const COUNT_WORDS: ReadonlyMap<string, number> = new Map([
-  ['one', 1], ['two', 2], ['three', 3], ['four', 4], ['five', 5],
-  ['six', 6], ['seven', 7], ['eight', 8], ['nine', 9], ['ten', 10],
+  ['one', 1],
+  ['two', 2],
+  ['three', 3],
+  ['four', 4],
+  ['five', 5],
+  ['six', 6],
+  ['seven', 7],
+  ['eight', 8],
+  ['nine', 9],
+  ['ten', 10],
 ]);
 
 /** Words that open a block without declaring anything a caller could be named after. */
 const KEYWORDS: ReadonlySet<string> = new Set([
-  'if', 'for', 'while', 'switch', 'catch', 'return', 'await', 'throw', 'new',
-  'typeof', 'void', 'do', 'else', 'try', 'finally', 'case', 'super', 'this',
+  'if',
+  'for',
+  'while',
+  'switch',
+  'catch',
+  'return',
+  'await',
+  'throw',
+  'new',
+  'typeof',
+  'void',
+  'do',
+  'else',
+  'try',
+  'finally',
+  'case',
+  'super',
+  'this',
 ]);
 
 /** A method, a function, or an arrow bound to a name — the line that opens one. */
 const DECLARATION =
   /^(?:export\s+)?(?:(?:private|protected|public|static|async|override|readonly)\s+)*(?:function\s*\*?\s*)?(?:(?:get|set)\s+)?([A-Za-z_$][\w$]*)\s*(?:<[^()]*>)?\(/;
-const ARROW_DECLARATION =
-  /^(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]*)?=\s*(?:async\s*)?(?:<[^()]*>)?\(/;
+const ARROW_DECLARATION = /^(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]*)?=\s*(?:async\s*)?(?:<[^()]*>)?\(/;
 
 /** A use of the door: a member access, which its own declaration is not. */
 const USE = /\.postSignalEnvelope\b/;
@@ -146,7 +169,7 @@ const callSiteCountIn = (passage: string): number | undefined => {
 };
 
 describe('the exempt door names its real callers — #1431', () => {
-  test('the scan finds the door\'s callers where they are', () => {
+  test("the scan finds the door's callers where they are", () => {
     // Pinned so a broken scan cannot pass the comparisons below by finding
     // nothing on both sides.  Update it together with the JSDoc.
     expect(callersInSource()).toEqual([

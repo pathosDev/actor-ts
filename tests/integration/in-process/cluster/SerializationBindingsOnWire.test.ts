@@ -29,8 +29,13 @@ import { RecordingLogger } from '../../../util/RecordingLogger.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
 
 class Order {
-  constructor(readonly id: string, readonly quantity: number) {}
-  describe(): string { return `${this.quantity} × ${this.id}`; }
+  constructor(
+    readonly id: string,
+    readonly quantity: number,
+  ) {}
+  describe(): string {
+    return `${this.quantity} × ${this.id}`;
+  }
 }
 
 /** Writes an `Order` as `id|quantity` — a format the tagged tree would never produce. */
@@ -39,7 +44,9 @@ class OrderSerializer implements Serializer<Order> {
   readonly name = 'order-text';
   includesManifest = true;
   written = 0;
-  manifest(): string { return 'Order.v1'; }
+  manifest(): string {
+    return 'Order.v1';
+  }
   toBinary(order: Order): Uint8Array {
     this.written++;
     return new TextEncoder().encode(`${order.id}|${order.quantity}`);
@@ -55,7 +62,9 @@ const systemName = 'bindings-on-wire';
 const delivered: unknown[] = [];
 
 class Sink extends Actor<unknown> {
-  override onReceive(message: unknown): void { delivered.push(message); }
+  override onReceive(message: unknown): void {
+    delivered.push(message);
+  }
 }
 
 type Node = { readonly system: ActorSystem; readonly cluster: Cluster; readonly log: RecordingLogger; readonly port: number };
@@ -89,11 +98,7 @@ async function startNode(seeds: string[], bind: boolean): Promise<Node> {
     registry.register(serializer);
     registry.bind(Order, serializer.id);
   }
-  const clusterOptions = ClusterOptions.create()
-    .withHost('127.0.0.1')
-    .withPort(port)
-    .withSeeds(seeds)
-    .withGossipIntervalMs(50);
+  const clusterOptions = ClusterOptions.create().withHost('127.0.0.1').withPort(port).withSeeds(seeds).withGossipIntervalMs(50);
   const cluster = await Cluster.join(system, clusterOptions);
   const node = { system, cluster, log, port };
   nodes.push(node);
@@ -104,10 +109,10 @@ async function startNode(seeds: string[], bind: boolean): Promise<Node> {
 async function pair(receiverBinds: boolean): Promise<{ sender: Node; receiver: Node }> {
   const sender = await startNode([], true);
   const receiver = await startNode([`${systemName}@127.0.0.1:${sender.port}`], receiverBinds);
-  await awaitCondition(
-    () => sender.cluster.upMembers().length === 2 && receiver.cluster.upMembers().length === 2,
-    { label: 'the two nodes converged over TCP', timeoutMs: 10_000 },
-  );
+  await awaitCondition(() => sender.cluster.upMembers().length === 2 && receiver.cluster.upMembers().length === 2, {
+    label: 'the two nodes converged over TCP',
+    timeoutMs: 10_000,
+  });
   return { sender, receiver };
 }
 
@@ -162,17 +167,22 @@ describe('an envelope naming a serializer is shape-checked like every other fram
 
   test('the id has to be a non-negative integer', () => {
     for (const serializerId of [-1, 1.5, '4501', Number.NaN]) {
-      expect(problemOf({ ...base, body: new Uint8Array([1]), serializerId })).toBe('`serializerId` is not a non-negative integer');
+      expect(problemOf({ ...base, body: new Uint8Array([1]), serializerId })).toBe(
+        '`serializerId` is not a non-negative integer',
+      );
     }
   });
 
   test('the body beside an id has to be bytes, not a tree the serializer would misread', () => {
-    expect(problemOf({ ...base, body: { id: 'sku-7' }, serializerId: 4_501 })).toBe('`body` beside a `serializerId` is not bytes');
+    expect(problemOf({ ...base, body: { id: 'sku-7' }, serializerId: 4_501 })).toBe(
+      '`body` beside a `serializerId` is not bytes',
+    );
   });
 
   test('a manifest is bounded, and means nothing without an id', () => {
-    expect(problemOf({ ...base, body: new Uint8Array([1]), serializerId: 4_501, manifest: 'x'.repeat(513) }))
-      .toBe('`manifest` is not a bounded string');
+    expect(problemOf({ ...base, body: new Uint8Array([1]), serializerId: 4_501, manifest: 'x'.repeat(513) })).toBe(
+      '`manifest` is not a bounded string',
+    );
     expect(problemOf({ ...base, body: 1, manifest: 'Order.v1' })).toBe('`manifest` is set without a `serializerId`');
   });
 });

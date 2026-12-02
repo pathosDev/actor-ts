@@ -19,14 +19,20 @@ const received: string[] = [];
 /** Declares its own key and constructs with no arguments. */
 class EchoActor extends Actor<string> {
   static readonly singleton = SingletonKey.of<string>('echo');
-  override onReceive(message: string): void { received.push(`echo:${message}`); }
+  override onReceive(message: string): void {
+    received.push(`echo:${message}`);
+  }
 }
 
 /** Declares its own key but needs a dependency — the factory overload. */
 class LabelledActor extends Actor<string> {
   static readonly singleton = SingletonKey.of<string>('labelled');
-  constructor(private readonly label: string) { super(); }
-  override onReceive(message: string): void { received.push(`${this.label}:${message}`); }
+  constructor(private readonly label: string) {
+    super();
+  }
+  override onReceive(message: string): void {
+    received.push(`${this.label}:${message}`);
+  }
 }
 
 type Node = { system: ActorSystem; cluster: Cluster; kit: TestKit };
@@ -55,30 +61,26 @@ async function stopNode(node: Node): Promise<void> {
  * the shared helper (#418), which names the awaited state in its timeout message
  * and — unlike the deadline loop it replaces — cannot fall through silently.
  */
-const waitFor = (
-  predicate: () => boolean,
-  timeoutMs = 3_000,
-  label = 'the awaited singleton-API state',
-): Promise<void> => awaitCondition(predicate, { timeoutMs, intervalMs: 20, label });
+const waitFor = (predicate: () => boolean, timeoutMs = 3_000, label = 'the awaited singleton-API state'): Promise<void> =>
+  awaitCondition(predicate, { timeoutMs, intervalMs: 20, label });
 
 describe('ClusterSingleton — calling shapes', () => {
   test('all four start() forms land on the same manager path', async () => {
     const node = await startNode('sng-api-forms', 54001);
     const singleton = node.cluster.singleton;
-    const managerPath = (typeName: string): string =>
-      `actor-ts://sng-api-forms/system/cluster/singleton/manager-${typeName}`;
+    const managerPath = (typeName: string): string => `actor-ts://sng-api-forms/system/cluster/singleton/manager-${typeName}`;
 
     // 1. class with a zero-argument constructor
     singleton.start(EchoActor);
     // 2. class + factory (dependency injection)
     singleton.start(LabelledActor, () => new LabelledActor('eu'));
     // 3. bare key + class
-    class Plain extends Actor<string> { override onReceive(): void {} }
+    class Plain extends Actor<string> {
+      override onReceive(): void {}
+    }
     singleton.start(SingletonKey.of<string>('bare'), Plain);
     // 4. full options — builder
-    singleton.start(StartSingletonOptions.create<string>()
-      .withTypeName('built')
-      .withActor(Plain));
+    singleton.start(StartSingletonOptions.create<string>().withTypeName('built').withActor(Plain));
     // 4b. full options — plain object, which must read identically
     singleton.start({ typeName: 'plain', actor: Plain });
 
@@ -94,10 +96,11 @@ describe('ClusterSingleton — calling shapes', () => {
 
   test('a class with no singleton static is rejected by name', async () => {
     const node = await startNode('sng-api-undeclared', 54002);
-    class Undeclared extends Actor<string> { override onReceive(): void {} }
+    class Undeclared extends Actor<string> {
+      override onReceive(): void {}
+    }
 
-    expect(() => node.cluster.singleton.start(Undeclared as never))
-      .toThrow(/Undeclared does not declare a singleton key/);
+    expect(() => node.cluster.singleton.start(Undeclared as never)).toThrow(/Undeclared does not declare a singleton key/);
 
     await stopNode(node);
   });
@@ -161,12 +164,19 @@ describe('ClusterSingleton — ref()', () => {
     const deadLetters: unknown[] = [];
     const warnings: string[] = [];
     node.system.eventStream.subscribe(
-      node.system.spawnAnonymous(() => new (class extends Actor<DeadLetter> {
-        override onReceive(letter: DeadLetter): void { deadLetters.push(letter.message); }
-      })()),
+      node.system.spawnAnonymous(
+        () =>
+          new (class extends Actor<DeadLetter> {
+            override onReceive(letter: DeadLetter): void {
+              deadLetters.push(letter.message);
+            }
+          })(),
+      ),
       DeadLetter,
     );
-    node.system.log.warn = ((message: string): void => { warnings.push(message); }) as typeof node.system.log.warn;
+    node.system.log.warn = ((message: string): void => {
+      warnings.push(message);
+    }) as typeof node.system.log.warn;
 
     // This node is the sole member, so it is the leader — and it hosts no
     // manager, which means nothing anywhere is hosting the singleton.
@@ -179,7 +189,7 @@ describe('ClusterSingleton — ref()', () => {
     await waitFor(() => deadLetters.length === 3);
     expect(deadLetters).toEqual(['a', 'b', 'c']);
     // Latched: three sends, one warning — a hot path must not flood the log.
-    expect(warnings.filter(w => w.includes('never-started')).length).toBe(1);
+    expect(warnings.filter((w) => w.includes('never-started')).length).toBe(1);
 
     await stopNode(node);
   });
@@ -190,7 +200,9 @@ describe('ClusterSingleton — lifecycle guards', () => {
     received.length = 0;
     const node = await startNode('sng-api-stopguard', 54007);
     const warnings: string[] = [];
-    node.system.log.warn = ((message: string): void => { warnings.push(message); }) as typeof node.system.log.warn;
+    node.system.log.warn = ((message: string): void => {
+      warnings.push(message);
+    }) as typeof node.system.log.warn;
 
     const ref = node.cluster.singleton.start(EchoActor);
     await waitFor(() => node.cluster.leader().nonEmpty);
@@ -198,7 +210,7 @@ describe('ClusterSingleton — lifecycle guards', () => {
     // `ActorRef.stop()` means "PoisonPill the target" everywhere else; on a
     // singleton ref that would kill whatever the leader is hosting.
     ref.stop();
-    expect(warnings.some(w => w.includes('stop() on the ref is a no-op'))).toBe(true);
+    expect(warnings.some((w) => w.includes('stop() on the ref is a no-op'))).toBe(true);
     expect(node.cluster.singleton.isStarted(EchoActor)).toBe(true);
 
     ref.tell('still-alive');
@@ -221,8 +233,7 @@ describe('ClusterSingleton — lifecycle guards', () => {
         .withTransport(new InMemoryTransport(new NodeAddress('sng-api-bind-other', 'h', 54009))),
     );
 
-    expect(() => ClusterSingleton.get(nodeA.system, other))
-      .toThrow(/already bound to a different cluster/);
+    expect(() => ClusterSingleton.get(nodeA.system, other)).toThrow(/already bound to a different cluster/);
 
     await other.leave();
     await other.system.terminate();
@@ -248,9 +259,7 @@ describe('ClusterSingleton — proxy-only node', () => {
     received.length = 0;
     const nodeA = await startNode('sng-proxyonly', 54101);
     const nodeB = await startNode('sng-proxyonly', 54102, ['sng-proxyonly@h:54101']);
-    await waitFor(() =>
-      nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-    );
+    await waitFor(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2);
 
     // Only A hosts.  A is the lower address, so A is the leader and the host.
     nodeA.cluster.singleton.start(LabelledActor, () => new LabelledActor('a'));

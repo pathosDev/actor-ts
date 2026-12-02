@@ -64,8 +64,7 @@ describe('InMemoryQuery — currentEventsByPersistenceId', () => {
     const query = new InMemoryQuery(journal);
 
     const events = await query.currentEventsByPersistenceId<{ kind: string; amount: number }>('alice', 1);
-    expect(events.map((e) => `${e.sequenceNr}:${e.event.kind}:${e.event.amount}`))
-      .toEqual(['1:in:10', '2:in:20', '3:out:5']);
+    expect(events.map((e) => `${e.sequenceNr}:${e.event.kind}:${e.event.amount}`)).toEqual(['1:in:10', '2:in:20', '3:out:5']);
   });
 
   test('fromSeq filters out earlier events', async () => {
@@ -136,7 +135,8 @@ describe('InMemoryQuery — eventsByPersistenceId (live)', () => {
     // makes all four arrive as one batch, and the test — whose whole claim is
     // "past first, then new" — passes without ever exercising the live path.
     await awaitCondition(() => got.length === 2, {
-      timeoutMs: 4_000, label: 'the consumer drained the two pre-existing events',
+      timeoutMs: 4_000,
+      label: 'the consumer drained the two pre-existing events',
     });
     await journal.append('a', [{ event: { n: 3 } }, { event: { n: 4 } }], 2);
     await consumer;
@@ -159,12 +159,11 @@ describe('InMemoryQuery — eventsByPersistenceId (live)', () => {
 
 describe('SqliteQuery — currentEventsByTag uses SQL filter', () => {
   test('filters comma-separated tags without false positives', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:');
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
     await journal.append('a', [{ event: { x: 1 }, tags: ['foo'] }], 0);
     await separateOffsetTimestamps();
-    await journal.append('b', [{ event: { x: 2 }, tags: ['foobar'] }], 0);  // must NOT match 'foo'
+    await journal.append('b', [{ event: { x: 2 }, tags: ['foobar'] }], 0); // must NOT match 'foo'
     await separateOffsetTimestamps();
     await journal.append('c', [{ event: { x: 3 }, tags: ['foo', 'extra'] }], 0);
     const query = new SqliteQuery(journal);
@@ -179,8 +178,7 @@ describe('SqliteQuery — currentEventsByTag uses SQL filter', () => {
   });
 
   test('per-pid path delegates to journal.read', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:');
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
     await journal.append('z', [{ event: { k: 1 } }, { event: { k: 2 } }, { event: { k: 3 } }], 0);
     const query = new SqliteQuery(journal);
@@ -218,18 +216,20 @@ describe('PersistenceQuery — currentPersistenceIds', () => {
  *   5  | inv-2   | type:Invoice, tenant:t2, archived
  *   6  | event-1 | type:Event,  tenant:t1
  */
-async function seedFilterCorpus(journal: { append(persistenceId: string, entries: ReadonlyArray<{ event: unknown; tags?: string[] }>, expected: number): Promise<unknown> }): Promise<void> {
-  await journal.append('order-1', [{ event: { id: 1 }, tags: ['type:Order',   'tenant:t1'] }], 0);
+async function seedFilterCorpus(journal: {
+  append(persistenceId: string, entries: ReadonlyArray<{ event: unknown; tags?: string[] }>, expected: number): Promise<unknown>;
+}): Promise<void> {
+  await journal.append('order-1', [{ event: { id: 1 }, tags: ['type:Order', 'tenant:t1'] }], 0);
   await separateOffsetTimestamps();
-  await journal.append('order-2', [{ event: { id: 2 }, tags: ['type:Order',   'tenant:t2'] }], 0);
+  await journal.append('order-2', [{ event: { id: 2 }, tags: ['type:Order', 'tenant:t2'] }], 0);
   await separateOffsetTimestamps();
-  await journal.append('order-3', [{ event: { id: 3 }, tags: ['type:Order',   'tenant:t1', 'archived'] }], 0);
+  await journal.append('order-3', [{ event: { id: 3 }, tags: ['type:Order', 'tenant:t1', 'archived'] }], 0);
   await separateOffsetTimestamps();
   await journal.append('inv-1', [{ event: { id: 4 }, tags: ['type:Invoice', 'tenant:t1'] }], 0);
   await separateOffsetTimestamps();
   await journal.append('inv-2', [{ event: { id: 5 }, tags: ['type:Invoice', 'tenant:t2', 'archived'] }], 0);
   await separateOffsetTimestamps();
-  await journal.append('event-1', [{ event: { id: 6 }, tags: ['type:Event',   'tenant:t1'] }], 0);
+  await journal.append('event-1', [{ event: { id: 6 }, tags: ['type:Event', 'tenant:t1'] }], 0);
 }
 
 const ids = (events: ReadonlyArray<{ event: { event: { id: number } } }>): number[] =>
@@ -241,9 +241,7 @@ describe('Multi-tag filter — operator semantics (InMemoryQuery)', () => {
     await seedFilterCorpus(journal);
     const query = new InMemoryQuery(journal);
 
-    const orders_t1 = await query.currentEventsByTag<{ id: number }>(
-      { all: ['type:Order', 'tenant:t1'] }, offsetStart,
-    );
+    const orders_t1 = await query.currentEventsByTag<{ id: number }>({ all: ['type:Order', 'tenant:t1'] }, offsetStart);
     expect(ids(orders_t1)).toEqual([1, 3]);
   });
 
@@ -252,9 +250,7 @@ describe('Multi-tag filter — operator semantics (InMemoryQuery)', () => {
     await seedFilterCorpus(journal);
     const query = new InMemoryQuery(journal);
 
-    const t1_or_t2 = await query.currentEventsByTag<{ id: number }>(
-      { any: ['tenant:t1', 'tenant:t2'] }, offsetStart,
-    );
+    const t1_or_t2 = await query.currentEventsByTag<{ id: number }>({ any: ['tenant:t1', 'tenant:t2'] }, offsetStart);
     expect(ids(t1_or_t2)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
@@ -263,9 +259,7 @@ describe('Multi-tag filter — operator semantics (InMemoryQuery)', () => {
     await seedFilterCorpus(journal);
     const query = new InMemoryQuery(journal);
 
-    const live = await query.currentEventsByTag<{ id: number }>(
-      { not: ['archived'] }, offsetStart,
-    );
+    const live = await query.currentEventsByTag<{ id: number }>({ not: ['archived'] }, offsetStart);
     expect(ids(live)).toEqual([1, 2, 4, 6]);
   });
 
@@ -274,9 +268,7 @@ describe('Multi-tag filter — operator semantics (InMemoryQuery)', () => {
     await seedFilterCorpus(journal);
     const query = new InMemoryQuery(journal);
 
-    const live_orders = await query.currentEventsByTag<{ id: number }>(
-      { all: ['type:Order'], not: ['archived'] }, offsetStart,
-    );
+    const live_orders = await query.currentEventsByTag<{ id: number }>({ all: ['type:Order'], not: ['archived'] }, offsetStart);
     expect(ids(live_orders)).toEqual([1, 2]);
   });
 
@@ -286,7 +278,8 @@ describe('Multi-tag filter — operator semantics (InMemoryQuery)', () => {
     const query = new InMemoryQuery(journal);
 
     const t1_doctype = await query.currentEventsByTag<{ id: number }>(
-      { any: ['type:Order', 'type:Invoice'], all: ['tenant:t1'] }, offsetStart,
+      { any: ['type:Order', 'type:Invoice'], all: ['tenant:t1'] },
+      offsetStart,
     );
     expect(ids(t1_doctype)).toEqual([1, 3, 4]);
   });
@@ -321,30 +314,24 @@ describe('Multi-tag filter — operator semantics (InMemoryQuery)', () => {
 
 describe('Multi-tag filter — SqliteQuery parity', () => {
   test('all: intersection uses indexed pre-filter + JS refine', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:');
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
     await seedFilterCorpus(journal);
     const query = new SqliteQuery(journal);
 
-    const orders_t1 = await query.currentEventsByTag<{ id: number }>(
-      { all: ['type:Order', 'tenant:t1'] }, offsetStart,
-    );
+    const orders_t1 = await query.currentEventsByTag<{ id: number }>({ all: ['type:Order', 'tenant:t1'] }, offsetStart);
     expect(ids(orders_t1)).toEqual([1, 3]);
 
     await journal.close();
   });
 
   test('any: union via t.tag IN (?, ?, …) with DISTINCT', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:');
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
     await seedFilterCorpus(journal);
     const query = new SqliteQuery(journal);
 
-    const t1_or_t2 = await query.currentEventsByTag<{ id: number }>(
-      { any: ['tenant:t1', 'tenant:t2'] }, offsetStart,
-    );
+    const t1_or_t2 = await query.currentEventsByTag<{ id: number }>({ any: ['tenant:t1', 'tenant:t2'] }, offsetStart);
     // DISTINCT must keep each event exactly once even though every
     // event has one of the two tenant tags — without it order-3
     // (tenant:t1) would still be unique, but events tagged with both
@@ -355,30 +342,24 @@ describe('Multi-tag filter — SqliteQuery parity', () => {
   });
 
   test('not-only: falls back to the journal scan and applies exclusion', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:');
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
     await seedFilterCorpus(journal);
     const query = new SqliteQuery(journal);
 
-    const live = await query.currentEventsByTag<{ id: number }>(
-      { not: ['archived'] }, offsetStart,
-    );
+    const live = await query.currentEventsByTag<{ id: number }>({ not: ['archived'] }, offsetStart);
     expect(ids(live)).toEqual([1, 2, 4, 6]);
 
     await journal.close();
   });
 
   test('combined all+not on SQLite matches the InMemory result exactly', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:');
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
     await seedFilterCorpus(journal);
     const query = new SqliteQuery(journal);
 
-    const live_orders = await query.currentEventsByTag<{ id: number }>(
-      { all: ['type:Order'], not: ['archived'] }, offsetStart,
-    );
+    const live_orders = await query.currentEventsByTag<{ id: number }>({ all: ['type:Order'], not: ['archived'] }, offsetStart);
     expect(ids(live_orders)).toEqual([1, 2]);
 
     await journal.close();
@@ -389,8 +370,7 @@ describe('Multi-tag filter — SqliteQuery parity', () => {
     // under 100 ms on SQLite.  We assert a generous 1 s ceiling to
     // avoid CI flakes — the index path should beat that by an order
     // of magnitude on a development machine.
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:');
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
     const N = 10_000;
     const batch: { id: number }[] = [];
@@ -407,8 +387,7 @@ describe('Multi-tag filter — SqliteQuery parity', () => {
     // and the by-tag counts below meaningless (#631).
     let seq = 0;
     for (let i = 0; i < N; i += 100) {
-      const slice = batch.slice(i, i + 100)
-        .map((second) => ({ event: { id: second.id }, tags: tags[second.id]!.split(',') }));
+      const slice = batch.slice(i, i + 100).map((second) => ({ event: { id: second.id }, tags: tags[second.id]!.split(',') }));
       await journal.append('bulk', slice, seq);
       seq += slice.length;
     }
@@ -444,15 +423,14 @@ describe('Multi-tag filter — SqliteQuery parity', () => {
     // fail and must produce identical results.  (Direct cache-hit
     // counting would couple tests to internals; result equality is a
     // robust proxy.)
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:');
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
     await seedFilterCorpus(journal);
     const query = new SqliteQuery(journal);
 
-    const first  = await query.currentEventsByTag<{ id: number }>({ any: ['tenant:t1', 'tenant:t2'] }, offsetStart);
+    const first = await query.currentEventsByTag<{ id: number }>({ any: ['tenant:t1', 'tenant:t2'] }, offsetStart);
     // tenant:t1 → 1, 3, 4, 6 ; archived → 3, 5 ; union → 1, 3, 4, 5, 6.
-    const second = await query.currentEventsByTag<{ id: number }>({ any: ['tenant:t1', 'archived'] },  offsetStart);
+    const second = await query.currentEventsByTag<{ id: number }>({ any: ['tenant:t1', 'archived'] }, offsetStart);
     expect(ids(first)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(ids(second)).toEqual([1, 3, 4, 5, 6]);
 

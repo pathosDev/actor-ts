@@ -28,23 +28,23 @@ import { addressMatchesPins, addressPinRejection, cidrMatches, parseAddressPin, 
  * numerically `10.0.0.1` to the old parser and a DNS name to the socket.
  */
 const SMUGGLED_SPELLINGS = [
-  '1e1.0.0.1',      // exponent notation
-  '010.0.0.1',      // leading zero
-  '0x0a.0.0.1',     // hex, padded
-  '0xa.0.0.1',      // hex, short
-  '10.0.0.0x1',     // hex in the last octet
+  '1e1.0.0.1', // exponent notation
+  '010.0.0.1', // leading zero
+  '0x0a.0.0.1', // hex, padded
+  '0xa.0.0.1', // hex, short
+  '10.0.0.0x1', // hex in the last octet
 ] as const;
 
 /** Further `Number()` leniencies the same fix has to cover. */
 const MORE_SMUGGLED_SPELLINGS = [
-  ' 10.0.0.1',      // leading whitespace
-  '10.0.0.1 ',      // trailing whitespace
-  '10.0.0.1\n',     // trailing newline
-  '+10.0.0.1',      // explicit sign
-  '10.0.0.1e0',     // exponent on the last octet
-  '10.0.0.0b1',     // binary literal
-  '10.0.0.0o1',     // octal literal
-  '10..0.1',        // empty octet reads as 0
+  ' 10.0.0.1', // leading whitespace
+  '10.0.0.1 ', // trailing whitespace
+  '10.0.0.1\n', // trailing newline
+  '+10.0.0.1', // explicit sign
+  '10.0.0.1e0', // exponent on the last octet
+  '10.0.0.0b1', // binary literal
+  '10.0.0.0o1', // octal literal
+  '10..0.1', // empty octet reads as 0
 ] as const;
 
 const ALL_SMUGGLED = [...SMUGGLED_SPELLINGS, ...MORE_SMUGGLED_SPELLINGS];
@@ -174,7 +174,9 @@ describe('caller 1: seed pinning — a smuggled address is not a pinned seed', (
       .withPort(2552)
       .withCacheTtlMs(0)
       .withPinnedAddresses(['10.0.0.0/8', 'svc.cluster.local'])
-      .withLog((message) => { dropped.push(message); })
+      .withLog((message) => {
+        dropped.push(message);
+      })
       .withResolve(async () => ['10.0.0.1', ...ALL_SMUGGLED]);
     const provider = new DnsSeedProvider(dnsOptions);
 
@@ -195,8 +197,10 @@ describe('caller 2: HTTP IP allowlist — a smuggled X-Forwarded-For is not allo
     allow: ['10.0.0.0/8'],
     trustedProxies: ['203.0.113.0/24'],
   });
-  const behindProxy = (headers: Record<string, string>): HttpRequest =>
-    ({ ...httpRequest(headers), remoteAddress: '203.0.113.7' });
+  const behindProxy = (headers: Record<string, string>): HttpRequest => ({
+    ...httpRequest(headers),
+    remoteAddress: '203.0.113.7',
+  });
 
   test('every smuggled spelling gets a 403', async () => {
     for (const spelling of SMUGGLED_SPELLINGS) {
@@ -214,8 +218,7 @@ describe('caller 2: HTTP IP allowlist — a smuggled X-Forwarded-For is not allo
     // test: before #715 this file asserted that a bare `x-forwarded-for:
     // 10.1.2.3` with no peer at all *passed*.  A canonical spelling was
     // never the hole; believing an unanchored chain was.
-    await expect(allowlist(httpRequest({ 'x-forwarded-for': '10.1.2.3' }), next))
-      .rejects.toThrow(/no client address/);
+    await expect(allowlist(httpRequest({ 'x-forwarded-for': '10.1.2.3' }), next)).rejects.toThrow(/no client address/);
   });
 
   test('a socket peer is checked the same way', async () => {

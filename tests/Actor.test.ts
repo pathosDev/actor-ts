@@ -17,16 +17,16 @@ import {
 import { awaitCondition, sleep } from './util/AwaitCondition.js';
 
 function newSystem(name = 'test'): ActorSystem {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 }
 
 test('delivers messages in order, one at a time', async () => {
   const received: number[] = [];
   class Collect extends Actor<number> {
-    override onReceive(n: number): void { received.push(n); }
+    override onReceive(n: number): void {
+      received.push(n);
+    }
   }
   const sys = newSystem();
   const ref = sys.spawn(Collect, 'c');
@@ -60,9 +60,15 @@ test('awaiting onReceive serializes subsequent messages', async () => {
 test('preStart runs before first message, postStop runs after', async () => {
   const events: string[] = [];
   class Lifecycle extends Actor<string> {
-    override preStart(): void { events.push('preStart'); }
-    override postStop(): void { events.push('postStop'); }
-    override onReceive(m: string): void { events.push(`recv:${m}`); }
+    override preStart(): void {
+      events.push('preStart');
+    }
+    override postStop(): void {
+      events.push('postStop');
+    }
+    override onReceive(m: string): void {
+      events.push(`recv:${m}`);
+    }
   }
   const sys = newSystem();
   const ref = sys.spawn(Lifecycle, 'l');
@@ -76,7 +82,9 @@ test('preStart runs before first message, postStop runs after', async () => {
 
 test('ask resolves with the reply', async () => {
   class Echo extends Actor<string> {
-    override onReceive(m: string): void { this.sender.forEach((__s) => __s.tell(`echo:${m}`)); }
+    override onReceive(m: string): void {
+      this.sender.forEach((__s) => __s.tell(`echo:${m}`));
+    }
   }
   const sys = newSystem();
   const ref = sys.spawn(Echo, 'echo');
@@ -87,20 +95,27 @@ test('ask resolves with the reply', async () => {
 
 test('ask rejects when target replies with an Error', async () => {
   class Rejector extends Actor<string> {
-    override onReceive(_: string): void { this.sender.forEach((__s) => __s.tell(new Error('nope'))); }
+    override onReceive(_: string): void {
+      this.sender.forEach((__s) => __s.tell(new Error('nope')));
+    }
   }
   const sys = newSystem();
   const ref = sys.spawn(Rejector, 'r');
   let err: Error | null = null;
-  try { await ref.ask('hi', 500); }
-  catch (e) { err = e as Error; }
+  try {
+    await ref.ask('hi', 500);
+  } catch (e) {
+    err = e as Error;
+  }
   expect(err).not.toBeNull();
   expect(err!.message).toBe('nope');
   await sys.terminate();
 });
 
 test('ask times out', async () => {
-  class Silent extends Actor<string> { override onReceive(_: string): void {} }
+  class Silent extends Actor<string> {
+    override onReceive(_: string): void {}
+  }
   const sys = newSystem();
   const ref = sys.spawn(Silent, 's');
   await expect(ref.ask('hi', 20)).rejects.toBeInstanceOf(AskTimeoutError);
@@ -110,8 +125,12 @@ test('ask times out', async () => {
 test('supervisor restarts child on exception, default strategy', async () => {
   const starts: number[] = [];
   class Flaky extends Actor<number> {
-    override preStart(): void { starts.push(1); }
-    override onReceive(n: number): void { if (n < 0) throw new Error('neg'); }
+    override preStart(): void {
+      starts.push(1);
+    }
+    override onReceive(n: number): void {
+      if (n < 0) throw new Error('neg');
+    }
   }
   const sys = newSystem();
   const ref = sys.spawn(Flaky, 'f');
@@ -126,8 +145,12 @@ test('supervisor restarts child on exception, default strategy', async () => {
 test('stoppingStrategy stops a failing child', async () => {
   let stopped = false;
   class Failer extends Actor<string> {
-    override postStop(): void { stopped = true; }
-    override onReceive(_: string): void { throw new Error('bad'); }
+    override postStop(): void {
+      stopped = true;
+    }
+    override onReceive(_: string): void {
+      throw new Error('bad');
+    }
   }
   class Parent extends Actor<'go'> {
     override supervisorStrategy() {
@@ -149,7 +172,9 @@ test('stoppingStrategy stops a failing child', async () => {
 test('watch delivers Terminated when target stops', async () => {
   const seen: string[] = [];
   class Watched extends Actor<string> {
-    override onReceive(_: string): void { this.self.stop(); }
+    override onReceive(_: string): void {
+      this.self.stop();
+    }
   }
   class Watcher extends Actor<string> {
     override preStart(): void {
@@ -174,7 +199,9 @@ test('become swaps behaviour', async () => {
   class B extends Actor<string> {
     override onReceive(m: string): void {
       out.push(`a:${m}`);
-      this.context.become((next: string) => { out.push(`b:${next}`); });
+      this.context.become((next: string) => {
+        out.push(`b:${next}`);
+      });
     }
   }
   const sys = newSystem();
@@ -208,7 +235,9 @@ test('router.roundRobin distributes evenly', async () => {
 test('Broadcast delivers to every routee', async () => {
   let count = 0;
   class W extends Actor<string> {
-    override onReceive(_: string): void { count++; }
+    override onReceive(_: string): void {
+      count++;
+    }
   }
   const sys = newSystem();
   const pool = sys.spawn(Router.roundRobin(4, W), 'p');
@@ -221,8 +250,12 @@ test('Broadcast delivers to every routee', async () => {
 test('PoisonPill stops the actor after processing earlier messages', async () => {
   const out: string[] = [];
   class S extends Actor<string> {
-    override onReceive(m: string): void { out.push(m); }
-    override postStop(): void { out.push('stopped'); }
+    override onReceive(m: string): void {
+      out.push(m);
+    }
+    override postStop(): void {
+      out.push('stopped');
+    }
   }
   const sys = newSystem();
   const ref = sys.spawn(S, 's');
@@ -238,8 +271,12 @@ test('PoisonPill stops the actor after processing earlier messages', async () =>
 test('dead-letter event stream sees undeliverable messages', async () => {
   const seen: unknown[] = [];
   class Listener extends Actor<DeadLetter> {
-    override preStart(): void { this.system.eventStream.subscribe(this.self, DeadLetter); }
-    override onReceive(m: DeadLetter): void { seen.push(m.message); }
+    override preStart(): void {
+      this.system.eventStream.subscribe(this.self, DeadLetter);
+    }
+    override onReceive(m: DeadLetter): void {
+      seen.push(m.message);
+    }
   }
   class Nothing extends Actor<string> {
     override onReceive(_: string): void {}
@@ -260,9 +297,14 @@ test('dead-letter event stream sees undeliverable messages', async () => {
 test('setReceiveTimeout fires ReceiveTimeout', async () => {
   let fired = false;
   class T extends Actor<unknown> {
-    override preStart(): void { this.context.setReceiveTimeout(20); }
+    override preStart(): void {
+      this.context.setReceiveTimeout(20);
+    }
     override onReceive(_: unknown): void {}
-    override onReceiveTimeout(): void { fired = true; this.self.stop(); }
+    override onReceiveTimeout(): void {
+      fired = true;
+      this.self.stop();
+    }
   }
   const sys = newSystem();
   sys.spawn(T, 't');
@@ -274,9 +316,10 @@ test('setReceiveTimeout fires ReceiveTimeout', async () => {
 test('system.terminate() resolves and marks system terminated', async () => {
   const sys = newSystem();
   sys.spawn(
-    () => new (class extends Actor<string> {
-      override onReceive(_: string): void {}
-    })(),
+    () =>
+      new (class extends Actor<string> {
+        override onReceive(_: string): void {}
+      })(),
     'x',
   );
   await sys.terminate();

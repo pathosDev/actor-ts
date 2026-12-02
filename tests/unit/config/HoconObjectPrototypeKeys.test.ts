@@ -72,8 +72,10 @@ describe('a key named after an Object.prototype member that an optional substitu
       expect({ name, tree: resolve(deepMerge(base, overlay)) }).toEqual({ name, tree: { app: { kept: 1 } } });
       // The same pair as one document, where the second block reaches the merge
       // through the parser's own key-path write.
-      expect({ name, tree: parse(`app { kept = 1 }\napp { ${name} = \${?UNSET} }`) })
-        .toEqual({ name, tree: { app: { kept: 1 } } });
+      expect({ name, tree: parse(`app { kept = 1 }\napp { ${name} = \${?UNSET} }`) }).toEqual({
+        name,
+        tree: { app: { kept: 1 } },
+      });
     }
   });
 

@@ -37,19 +37,27 @@ describe('awaitAssert', () => {
   test('retries a throwing assertion until it holds, and returns its value', async () => {
     let calls = 0;
 
-    const value = await awaitAssert(() => {
-      calls++;
-      expect(calls).toBeGreaterThanOrEqual(3);
-      return calls;
-    }, { timeoutMs: 1_000, intervalMs: 1 });
+    const value = await awaitAssert(
+      () => {
+        calls++;
+        expect(calls).toBeGreaterThanOrEqual(3);
+        return calls;
+      },
+      { timeoutMs: 1_000, intervalMs: 1 },
+    );
 
     expect(value).toBe(3);
   });
 
   test('a timeout carries the last failure as its cause and in its message', async () => {
-    const failure = await failureOf(awaitAssert(() => {
-      expect('pending').toBe('shipped');
-    }, { timeoutMs: 30, intervalMs: 5, label: 'the order shipped' }));
+    const failure = await failureOf(
+      awaitAssert(
+        () => {
+          expect('pending').toBe('shipped');
+        },
+        { timeoutMs: 30, intervalMs: 5, label: 'the order shipped' },
+      ),
+    );
 
     expect(failure.message).toContain('awaitAssert: the order shipped still failed after 30ms');
     expect(failure.message).toContain('shipped');
@@ -58,10 +66,15 @@ describe('awaitAssert', () => {
 
   test('unlike awaitCondition, which fails at once on a throwing predicate', async () => {
     let calls = 0;
-    const failure = await failureOf(awaitCondition(() => {
-      calls++;
-      throw new Error('broken check');
-    }, { timeoutMs: 1_000 }));
+    const failure = await failureOf(
+      awaitCondition(
+        () => {
+          calls++;
+          throw new Error('broken check');
+        },
+        { timeoutMs: 1_000 },
+      ),
+    );
 
     expect(failure.message).toBe('broken check');
     expect(calls).toBe(1);
@@ -97,13 +110,19 @@ describe('RecordingLogger', () => {
     const logger = new RecordingLogger();
     logger.warn('before the block');
 
-    const failure = await failureOf(logger.expectLogged('warn', 'before', () => {
-      logger.info('inside');
-    }));
+    const failure = await failureOf(
+      logger.expectLogged('warn', 'before', () => {
+        logger.info('inside');
+      }),
+    );
     expect(failure.message).toContain('during the block');
 
-    await logger.expectLogged('warn', 'inside', async () => { logger.warn('inside, at last'); });
-    await logger.expectNotLogged('error', undefined, () => { logger.warn('still no error'); });
+    await logger.expectLogged('warn', 'inside', async () => {
+      logger.warn('inside, at last');
+    });
+    await logger.expectNotLogged('error', undefined, () => {
+      logger.warn('still no error');
+    });
   });
 
   test('expectNotLogged fails on a matching record', async () => {
@@ -119,7 +138,9 @@ describe('RecordingLogger', () => {
     const logger = new RecordingLogger();
     const system = ActorSystem.create('recording', ActorSystemOptions.create().withLogger(logger));
     class Grumpy extends Actor<string> {
-      override onReceive(message: string): void { this.log.warn(`refusing ${message}`); }
+      override onReceive(message: string): void {
+        this.log.warn(`refusing ${message}`);
+      }
     }
     try {
       await logger.expectLogged('warn', 'refusing tea', async () => {

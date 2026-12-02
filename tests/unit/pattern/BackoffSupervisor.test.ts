@@ -51,16 +51,16 @@ class RecordingPolicy implements BackoffPolicy {
 
 /* ---------------------- Test child actors --------------------- */
 
-type FlakyMessage =
-  | { kind: 'crash' }
-  | { kind: 'echo'; value: number };
+type FlakyMessage = { kind: 'crash' } | { kind: 'echo'; value: number };
 
 let crashesObserved = 0;
 /** Counts child incarnations, so a test can wait for a respawn to complete. */
 let flakyStarts = 0;
 
 class Flaky extends Actor<FlakyMessage> {
-  override preStart(): void { flakyStarts += 1; }
+  override preStart(): void {
+    flakyStarts += 1;
+  }
   override onReceive(message: FlakyMessage): void {
     if (message.kind === 'crash') {
       crashesObserved += 1;
@@ -90,15 +90,11 @@ class FailingPreStart extends Actor<{ kind: 'echo'; value: number }> {
 /* ---------------------- Helpers --------------------- */
 
 function newSystem(name: string): ActorSystem {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 }
 
-function withDefaults<T>(
-  over: Partial<BackoffSupervisorOptionsType<T>>,
-): BackoffSupervisorOptionsType<T> {
+function withDefaults<T>(over: Partial<BackoffSupervisorOptionsType<T>>): BackoffSupervisorOptionsType<T> {
   return {
     child: (() => new Flaky()) as unknown as ActorClassOrFactory<T>,
     minBackoff: 50,
@@ -114,16 +110,19 @@ function withDefaults<T>(
 
 describe('BackoffSupervisor — restart cadence', () => {
   test('first crash waits the first policy delay; second crash waits the next', async () => {
-    crashesObserved = 0; flakyStarts = 0;
+    crashesObserved = 0;
+    flakyStarts = 0;
     const sys = newSystem('backoff-cadence');
     const policy = new RecordingPolicy([40, 80, 160]);
     const supervisor = sys.spawn(
-      BackoffSupervisor.factory(withDefaults({
-        child: Flaky,
-        policy,
-        // disable the time-based reset so consecutive crashes accumulate
-        resetCounter: 'never',
-      })),
+      BackoffSupervisor.factory(
+        withDefaults({
+          child: Flaky,
+          policy,
+          // disable the time-based reset so consecutive crashes accumulate
+          resetCounter: 'never',
+        }),
+      ),
       'sup-cadence',
     );
     try {
@@ -153,17 +152,20 @@ describe('BackoffSupervisor — restart cadence', () => {
   }, 5_000);
 
   test('after a stable run >= minBackoff, the counter resets to 0', async () => {
-    crashesObserved = 0; flakyStarts = 0;
+    crashesObserved = 0;
+    flakyStarts = 0;
     const sys = newSystem('backoff-reset');
     const policy = new RecordingPolicy([20, 40, 80, 160]);
     const supervisor = sys.spawn(
-      BackoffSupervisor.factory(withDefaults({
-        child: Flaky,
-        policy,
-        // 'after-min-stable' threshold = minBackoff (50ms).  We let the
-        // child run for 200ms before crashing again.
-        resetCounter: 'after-min-stable',
-      })),
+      BackoffSupervisor.factory(
+        withDefaults({
+          child: Flaky,
+          policy,
+          // 'after-min-stable' threshold = minBackoff (50ms).  We let the
+          // child run for 200ms before crashing again.
+          resetCounter: 'after-min-stable',
+        }),
+      ),
       'sup-reset',
     );
     try {
@@ -194,17 +196,20 @@ describe('BackoffSupervisor — restart cadence', () => {
 
 describe('BackoffSupervisor — message forwarding', () => {
   test('stash mode buffers messages during backoff and forwards them with original senders', async () => {
-    crashesObserved = 0; flakyStarts = 0;
+    crashesObserved = 0;
+    flakyStarts = 0;
     const sys = newSystem('backoff-stash');
     // Slow the respawn down so we have a clear backoff window.
     const policy = new RecordingPolicy([120]);
     const supervisor = sys.spawn(
-      BackoffSupervisor.factory(withDefaults({
-        child: Flaky,
-        policy,
-        forward: 'stash',
-        resetCounter: 'never',
-      })),
+      BackoffSupervisor.factory(
+        withDefaults({
+          child: Flaky,
+          policy,
+          forward: 'stash',
+          resetCounter: 'never',
+        }),
+      ),
       'sup-stash',
     );
     try {
@@ -229,16 +234,19 @@ describe('BackoffSupervisor — message forwarding', () => {
   }, 5_000);
 
   test('drop mode discards messages during the backoff window', async () => {
-    crashesObserved = 0; flakyStarts = 0;
+    crashesObserved = 0;
+    flakyStarts = 0;
     const sys = newSystem('backoff-drop');
     const policy = new RecordingPolicy([100]);
     const supervisor = sys.spawn(
-      BackoffSupervisor.factory(withDefaults({
-        child: Flaky,
-        policy,
-        forward: 'drop',
-        resetCounter: 'never',
-      })),
+      BackoffSupervisor.factory(
+        withDefaults({
+          child: Flaky,
+          policy,
+          forward: 'drop',
+          resetCounter: 'never',
+        }),
+      ),
       'sup-drop',
     );
     try {
@@ -250,8 +258,11 @@ describe('BackoffSupervisor — message forwarding', () => {
       });
       // Now: this ask hits drop mode and never reaches a child.
       let timedOut = false;
-      try { await supervisor.ask<number>({ kind: 'echo', value: 1 }, 50); }
-      catch { timedOut = true; }
+      try {
+        await supervisor.ask<number>({ kind: 'echo', value: 1 }, 50);
+      } catch {
+        timedOut = true;
+      }
       expect(timedOut).toBe(true);
 
       // After the backoff completes, a fresh ask gets through.
@@ -270,15 +281,17 @@ describe('BackoffSupervisor — message forwarding', () => {
 
 describe('BackoffSupervisor — preStart failures', () => {
   test('a child that crashes in preStart still triggers the backoff path', async () => {
-    preStartCrashCounter = { left: 2 };  // crash twice, then succeed
+    preStartCrashCounter = { left: 2 }; // crash twice, then succeed
     const sys = newSystem('backoff-prestart');
     const policy = new RecordingPolicy([40, 80]);
     const supervisor = sys.spawn(
-      BackoffSupervisor.factory(withDefaults({
-        child: FailingPreStart,
-        policy,
-        resetCounter: 'never',
-      })),
+      BackoffSupervisor.factory(
+        withDefaults({
+          child: FailingPreStart,
+          policy,
+          resetCounter: 'never',
+        }),
+      ),
       'sup-prestart',
     );
     try {
@@ -289,7 +302,7 @@ describe('BackoffSupervisor — preStart failures', () => {
         timeoutMs: 4_000,
         label: 'both preStart failures were absorbed by the backoff',
       });
-      const reply = await supervisor.ask<number>({ kind: 'echo', value: 7 }, 500,);
+      const reply = await supervisor.ask<number>({ kind: 'echo', value: 7 }, 500);
       expect(reply).toBe(7);
       // Two restarts were scheduled: first at count=0, second at count=1.
       expect(policy.calls).toEqual([0, 1]);
@@ -304,12 +317,14 @@ describe('BackoffSupervisor — lifecycle', () => {
   test('stopping the supervisor cancels the pending respawn timer', async () => {
     crashesObserved = 0;
     const sys = newSystem('backoff-cancel');
-    const policy = new RecordingPolicy([300]);  // long backoff
+    const policy = new RecordingPolicy([300]); // long backoff
     const supervisor = sys.spawn(
-      BackoffSupervisor.factory(withDefaults({
-        child: Flaky,
-        policy,
-      })),
+      BackoffSupervisor.factory(
+        withDefaults({
+          child: Flaky,
+          policy,
+        }),
+      ),
       'sup-cancel',
     );
 
@@ -348,11 +363,13 @@ describe('BackoffSupervisor — lifecycle', () => {
     const validator = new BackoffSupervisorOptionsValidator();
     expect(() => validator.validate({ minBackoff: 0, maxBackoff: 100 })).toThrow(/minBackoff/);
     expect(() => validator.validate({ minBackoff: 100, maxBackoff: 50 })).toThrow(/maxBackoff/);
-    expect(() => validator.validate({
-      minBackoff: 100,
-      maxBackoff: 1000,
-      resetCounter: { kind: 'after-time', ms: -1 },
-    })).toThrow(/resetCounter/);
+    expect(() =>
+      validator.validate({
+        minBackoff: 100,
+        maxBackoff: 1000,
+        resetCounter: { kind: 'after-time', ms: -1 },
+      }),
+    ).toThrow(/resetCounter/);
     // `OptionsError`, not a bare `Error`: the type is what names the field a
     // caller has to go and fix, and it is the same type every other options
     // family in the framework throws.
@@ -366,15 +383,13 @@ describe('BackoffSupervisor — lifecycle', () => {
     const sys = newSystem('backoff-illegal-options');
     // `stoppingStrategy` so the failure is observable as a terminated
     // supervisor rather than as the default strategy's restart loop.
-    const supervisor = sys.spawn(
-      BackoffSupervisor.factory(withDefaults({ child: Flaky, minBackoff: 0 })),
-      'illegal-options',
-      { supervisorStrategy: stoppingStrategy },
-    );
-    await awaitCondition(
-      () => (supervisor as unknown as LocalActorRef).getCell().isTerminated(),
-      { timeoutMs: 4_000, label: 'the supervisor failed to start' },
-    );
+    const supervisor = sys.spawn(BackoffSupervisor.factory(withDefaults({ child: Flaky, minBackoff: 0 })), 'illegal-options', {
+      supervisorStrategy: stoppingStrategy,
+    });
+    await awaitCondition(() => (supervisor as unknown as LocalActorRef).getCell().isTerminated(), {
+      timeoutMs: 4_000,
+      label: 'the supervisor failed to start',
+    });
     // preStart resolves before it spawns, so a refused setting costs the child
     // its existence rather than leaving it running under a broken policy.
     expect(flakyStarts).toBe(0);
@@ -395,7 +410,10 @@ let lifecycleSpawns = 0;
 let lifecycleCrashes = 0;
 
 class SelfStopChild extends Actor<SelfStopMessage> {
-  constructor() { super(); lifecycleSpawns += 1; }
+  constructor() {
+    super();
+    lifecycleSpawns += 1;
+  }
   override onReceive(m: SelfStopMessage): void {
     if (m.kind === 'stop') {
       lifecycleStops += 1;
@@ -415,7 +433,8 @@ class SelfStopChild extends Actor<SelfStopMessage> {
 
 describe('BackoffSupervisor — triggerOn modes (#68)', () => {
   test('triggerOn=failure: child crash respawns; clean self-stop does NOT', async () => {
-    lifecycleSpawns = 0; lifecycleStops = 0;
+    lifecycleSpawns = 0;
+    lifecycleStops = 0;
     const sys = newSystem('backoff-trigger-failure');
     const supervisor = sys.spawn(
       BackoffSupervisor.factory({
@@ -459,7 +478,8 @@ describe('BackoffSupervisor — triggerOn modes (#68)', () => {
   }, 5_000);
 
   test('triggerOn=stop: clean self-stop respawns; child crash does NOT', async () => {
-    lifecycleSpawns = 0; lifecycleStops = 0;
+    lifecycleSpawns = 0;
+    lifecycleStops = 0;
     const sys = newSystem('backoff-trigger-stop');
     const supervisor = sys.spawn(
       BackoffSupervisor.factory({
@@ -524,14 +544,14 @@ describe('BackoffSupervisor — triggerOn modes (#68)', () => {
       // anything that lands while currentChild is set but unconfirmed
       // gets stashed — and stays there across subsequent crashes —
       // until the eventually-successful child drains the queue.
-      const firstAsk = supervisor.ask<number>({ kind: 'echo', value: 1 }, 4_000,).then((r) => replies.push(r));
+      const firstAsk = supervisor.ask<number>({ kind: 'echo', value: 1 }, 4_000).then((r) => replies.push(r));
       // Staggering the asks IS the fixture: each one has to land at a different
       // point of the crash/respawn cascade for the stash to be exercised at all.
       await sleep(50);
-      const secondAsk = supervisor.ask<number>({ kind: 'echo', value: 2 }, 4_000,).then((r) => replies.push(r));
+      const secondAsk = supervisor.ask<number>({ kind: 'echo', value: 2 }, 4_000).then((r) => replies.push(r));
       // Same: the third ask has to arrive a cascade step later than the second.
       await sleep(50);
-      const thirdAsk = supervisor.ask<number>({ kind: 'echo', value: 3 }, 4_000,).then((r) => replies.push(r));
+      const thirdAsk = supervisor.ask<number>({ kind: 'echo', value: 3 }, 4_000).then((r) => replies.push(r));
 
       await Promise.all([firstAsk, secondAsk, thirdAsk]);
       expect(replies.sort((a, b) => a - b)).toEqual([1, 2, 3]);
@@ -559,7 +579,7 @@ describe('BackoffSupervisor — triggerOn modes (#68)', () => {
       'sup-grace-default',
     );
     try {
-      const reply = await supervisor.ask<number>({ kind: 'echo', value: 7 }, 1_000,);
+      const reply = await supervisor.ask<number>({ kind: 'echo', value: 7 }, 1_000);
       expect(reply).toBe(7);
     } finally {
       supervisor.stop();
@@ -568,7 +588,8 @@ describe('BackoffSupervisor — triggerOn modes (#68)', () => {
   }, 5_000);
 
   test('triggerOn=any (default): both crash AND clean self-stop respawn', async () => {
-    lifecycleSpawns = 0; lifecycleStops = 0;
+    lifecycleSpawns = 0;
+    lifecycleStops = 0;
     const sys = newSystem('backoff-trigger-any');
     const supervisor = sys.spawn(
       BackoffSupervisor.factory({
@@ -617,7 +638,8 @@ describe('BackoffSupervisor — Terminated provenance', () => {
     (supervisor as unknown as LocalActorRef).getCell().children[0] as ActorRef;
 
   test('a fabricated Terminated neither orphans the live child nor drives a respawn', async () => {
-    crashesObserved = 0; flakyStarts = 0;
+    crashesObserved = 0;
+    flakyStarts = 0;
     const sys = newSystem('backoff-forged-terminated');
     const policy = new RecordingPolicy([10]);
     const supervisor = sys.spawn(
@@ -652,7 +674,8 @@ describe('BackoffSupervisor — Terminated provenance', () => {
   }, 5_000);
 
   test('a runtime-emitted Terminated naming a child that is still running is refused', async () => {
-    crashesObserved = 0; flakyStarts = 0;
+    crashesObserved = 0;
+    flakyStarts = 0;
     const sys = newSystem('backoff-live-terminated');
     const policy = new RecordingPolicy([10]);
     const supervisor = sys.spawn(
@@ -698,7 +721,8 @@ describe('BackoffSupervisor — Terminated provenance', () => {
     // which a terminated cell turns into a dead letter.  So the liveness
     // check inside that backstop is the whole reason an ordinary respawn
     // stays silent, and this is what says so.
-    crashesObserved = 0; flakyStarts = 0;
+    crashesObserved = 0;
+    flakyStarts = 0;
     const letters: unknown[] = [];
     const subscribed = { value: false };
     class Listener extends Actor<DeadLetter> {
@@ -706,7 +730,9 @@ describe('BackoffSupervisor — Terminated provenance', () => {
         this.system.eventStream.subscribe(this.self, DeadLetter);
         subscribed.value = true;
       }
-      override onReceive(letter: DeadLetter): void { letters.push(letter.message); }
+      override onReceive(letter: DeadLetter): void {
+        letters.push(letter.message);
+      }
     }
 
     const sys = newSystem('backoff-respawn-silent');
@@ -753,12 +779,24 @@ class WarnCollector implements Logger {
   readonly level = LogLevel.Warn;
   readonly warnings: Array<{ readonly message: string; readonly args: unknown[] }> = [];
 
-  debug(): void { /* discarded */ }
-  info(): void { /* discarded */ }
-  error(): void { /* discarded */ }
-  warn(message: string, ...args: unknown[]): void { this.warnings.push({ message, args }); }
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  debug(): void {
+    /* discarded */
+  }
+  info(): void {
+    /* discarded */
+  }
+  error(): void {
+    /* discarded */
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.warnings.push({ message, args });
+  }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 
   /** The warnings whose message mentions `fragment`. */
   about(fragment: string): Array<{ readonly message: string; readonly args: unknown[] }> {
@@ -772,7 +810,8 @@ describe('BackoffSupervisor — stash overflow (#773)', () => {
     // threw the entry away and emitted one `log.warn` per message, so a flood
     // against a supervisor in a backoff window destroyed the payload and
     // amplified into the log at the same rate.
-    crashesObserved = 0; flakyStarts = 0;
+    crashesObserved = 0;
+    flakyStarts = 0;
     const log = new WarnCollector();
     const letters: unknown[] = [];
     const subscribed = { value: false };
@@ -781,25 +820,27 @@ describe('BackoffSupervisor — stash overflow (#773)', () => {
         this.system.eventStream.subscribe(this.self, DeadLetter);
         subscribed.value = true;
       }
-      override onReceive(letter: DeadLetter): void { letters.push(letter.message); }
+      override onReceive(letter: DeadLetter): void {
+        letters.push(letter.message);
+      }
     }
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withLogLevel(LogLevel.Warn);
+    const sysOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Warn);
     const sys = ActorSystem.create('backoff-stash-overflow', sysOptions);
     // Long enough that the respawn timer never fires inside this test: the
     // stash has to still be the only place those messages live when the
     // assertions run.
     const policy = new RecordingPolicy([30_000]);
     const supervisor = sys.spawn(
-      BackoffSupervisor.factory(withDefaults({
-        child: Flaky,
-        policy,
-        forward: 'stash',
-        maxStashSize: 2,
-        resetCounter: 'never',
-      })),
+      BackoffSupervisor.factory(
+        withDefaults({
+          child: Flaky,
+          policy,
+          forward: 'stash',
+          maxStashSize: 2,
+          resetCounter: 'never',
+        }),
+      ),
       'sup-stash-overflow',
     );
     try {
@@ -851,7 +892,8 @@ describe('BackoffSupervisor — stash overflow (#773)', () => {
     // runs while the supervisor is handling a *later* one.  A `LogContext.get()`
     // read inside `evictOldestStashed` would therefore stamp every letter with
     // the context of whichever message triggered the overflow.
-    crashesObserved = 0; flakyStarts = 0;
+    crashesObserved = 0;
+    flakyStarts = 0;
     const letters: DeadLetter[] = [];
     const subscribed = { value: false };
     class Listener extends Actor<DeadLetter> {
@@ -859,22 +901,24 @@ describe('BackoffSupervisor — stash overflow (#773)', () => {
         this.system.eventStream.subscribe(this.self, DeadLetter);
         subscribed.value = true;
       }
-      override onReceive(letter: DeadLetter): void { letters.push(letter); }
+      override onReceive(letter: DeadLetter): void {
+        letters.push(letter);
+      }
     }
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('backoff-stash-attribution', sysOptions);
     const policy = new RecordingPolicy([30_000]);
     const supervisor = sys.spawn(
-      BackoffSupervisor.factory(withDefaults({
-        child: Flaky,
-        policy,
-        forward: 'stash',
-        maxStashSize: 2,
-        resetCounter: 'never',
-      })),
+      BackoffSupervisor.factory(
+        withDefaults({
+          child: Flaky,
+          policy,
+          forward: 'stash',
+          maxStashSize: 2,
+          resetCounter: 'never',
+        }),
+      ),
       'sup-stash-attribution',
     );
     try {
@@ -892,10 +936,7 @@ describe('BackoffSupervisor — stash overflow (#773)', () => {
 
       // 1 and 2 fill the stash; 3 evicts 1 and 4 evicts 2.
       for (const value of [1, 2, 3, 4]) {
-        LogContext.run(
-          { requestId: `request-${value}` },
-          () => supervisor.tell({ kind: 'echo', value }),
-        );
+        LogContext.run({ requestId: `request-${value}` }, () => supervisor.tell({ kind: 'echo', value }));
       }
       await awaitCondition(() => letters.length >= 2, {
         timeoutMs: 4_000,
@@ -908,10 +949,7 @@ describe('BackoffSupervisor — stash overflow (#773)', () => {
       ]);
       // Each letter names the request that sent the message it lost — not the
       // one whose arrival made room.
-      expect(letters.map((l) => l.attribution.context)).toEqual([
-        { requestId: 'request-1' },
-        { requestId: 'request-2' },
-      ]);
+      expect(letters.map((l) => l.attribution.context)).toEqual([{ requestId: 'request-1' }, { requestId: 'request-2' }]);
       // No span: nothing exposes the arriving envelope's `trace` to actor
       // code, so the supervisor has none to copy.  Asserting it keeps the
       // limitation visible rather than letting a later change fill the field
@@ -937,7 +975,8 @@ describe('BackoffSupervisor — stash overflow (#773)', () => {
     // that never existed.  It is the same rule `LocalActorRef.tell` applies to
     // the envelope, so a letter and an envelope agree about what "no context"
     // looks like.
-    crashesObserved = 0; flakyStarts = 0;
+    crashesObserved = 0;
+    flakyStarts = 0;
     const letters: DeadLetter[] = [];
     const subscribed = { value: false };
     class Listener extends Actor<DeadLetter> {
@@ -945,22 +984,24 @@ describe('BackoffSupervisor — stash overflow (#773)', () => {
         this.system.eventStream.subscribe(this.self, DeadLetter);
         subscribed.value = true;
       }
-      override onReceive(letter: DeadLetter): void { letters.push(letter); }
+      override onReceive(letter: DeadLetter): void {
+        letters.push(letter);
+      }
     }
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('backoff-stash-no-context', sysOptions);
     const policy = new RecordingPolicy([30_000]);
     const supervisor = sys.spawn(
-      BackoffSupervisor.factory(withDefaults({
-        child: Flaky,
-        policy,
-        forward: 'stash',
-        maxStashSize: 2,
-        resetCounter: 'never',
-      })),
+      BackoffSupervisor.factory(
+        withDefaults({
+          child: Flaky,
+          policy,
+          forward: 'stash',
+          maxStashSize: 2,
+          resetCounter: 'never',
+        }),
+      ),
       'sup-stash-no-context',
     );
     try {
@@ -1023,7 +1064,9 @@ let forgedStarts = 0;
 
 /** Records what reaches the child, and crashes on demand to open a window. */
 class ForgeTarget extends Actor<unknown> {
-  override preStart(): void { forgedStarts += 1; }
+  override preStart(): void {
+    forgedStarts += 1;
+  }
   override onReceive(message: unknown): void {
     if (message === 'crash') throw new Error('forge-target boom');
     forgedInbox.push(message);
@@ -1032,7 +1075,8 @@ class ForgeTarget extends Actor<unknown> {
 
 describe('BackoffSupervisor — forged control ticks (#770)', () => {
   test('a reconstructed global respawn sentinel cannot collapse the backoff window', async () => {
-    forgedStarts = 0; forgedInbox.length = 0;
+    forgedStarts = 0;
+    forgedInbox.length = 0;
     const sys = newSystem('backoff-forged-respawn');
     // A long window, so "held" and "collapsed" are hundreds of milliseconds
     // apart rather than a judgement call about scheduler jitter.
@@ -1096,7 +1140,8 @@ describe('BackoffSupervisor — forged control ticks (#770)', () => {
   }, 20_000);
 
   test('a reconstructed global drain sentinel cannot cut the post-respawn grace short', async () => {
-    forgedStarts = 0; forgedInbox.length = 0;
+    forgedStarts = 0;
+    forgedInbox.length = 0;
     const sys = newSystem('backoff-forged-drain');
     const supervisor = sys.spawn(
       BackoffSupervisor.factory<unknown>({

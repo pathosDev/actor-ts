@@ -61,7 +61,11 @@ afterEach(async () => {
 });
 
 /** Four converged nodes on one virtual clock, each running a region for `Entity`. */
-async function startCluster(): Promise<{ spec: MultiNodeSpec; scheduler: ManualScheduler; regions: Map<string, ActorRef<Command>> }> {
+async function startCluster(): Promise<{
+  spec: MultiNodeSpec;
+  scheduler: ManualScheduler;
+  regions: Map<string, ActorRef<Command>>;
+}> {
   const regions = new Map<string, ActorRef<Command>>();
   const scheduler = new ManualScheduler();
   const shardingOptions = StartShardingOptions.create<Command>()
@@ -92,12 +96,20 @@ function askEveryEntity(region: ActorRef<Command>, from: string): Asks {
   let settled = 0;
   const failures: string[] = [];
   const asks = Array.from({ length: ENTITIES }, (_unused, index) => `e${String(index)}`).map((id) =>
-    region.ask<string>({ kind: 'ping', id }, ASK_TIMEOUT_MS)
+    region
+      .ask<string>({ kind: 'ping', id }, ASK_TIMEOUT_MS)
       .then(
-        (reply) => { if (!reply.startsWith(`${id}@`)) failures.push(`${from} → ${id}: ${reply}`); },
-        (error: unknown) => { failures.push(`${from} → ${id}: ${(error as Error).message}`); },
+        (reply) => {
+          if (!reply.startsWith(`${id}@`)) failures.push(`${from} → ${id}: ${reply}`);
+        },
+        (error: unknown) => {
+          failures.push(`${from} → ${id}: ${(error as Error).message}`);
+        },
       )
-      .finally(() => { settled += 1; }));
+      .finally(() => {
+        settled += 1;
+      }),
+  );
   return { settled: () => settled, failures, done: Promise.all(asks) };
 }
 

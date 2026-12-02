@@ -17,13 +17,16 @@ let backend: FilesystemObjectStorageBackend;
 
 beforeEach(() => {
   tmpRoot = mkdtempSync(join(tmpdir(), 'actor-ts-objstore-'));
-  const backendOptions = FilesystemObjectStorageOptions.create()
-    .withDir(tmpRoot);
+  const backendOptions = FilesystemObjectStorageOptions.create().withDir(tmpRoot);
   backend = new FilesystemObjectStorageBackend(backendOptions);
 });
 
 afterEach(() => {
-  try { rmSync(tmpRoot, { recursive: true, force: true }); } catch { /* ignore */ }
+  try {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
 });
 
 const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
@@ -48,7 +51,7 @@ describe('FilesystemObjectStorageBackend — basic CRUD', () => {
   test('delete is idempotent', async () => {
     await backend.put('to-go', bytes('x'));
     await backend.delete('to-go');
-    await backend.delete('to-go');                  // no throw
+    await backend.delete('to-go'); // no throw
     expect((await backend.get('to-go')).isNone()).toBe(true);
   });
 
@@ -57,7 +60,7 @@ describe('FilesystemObjectStorageBackend — basic CRUD', () => {
     await backend.put('foo/1', bytes('1'));
     await backend.put('bar/1', bytes('x'));
     const items = await backend.list({ prefix: 'foo/' });
-    expect(items.map(i => i.key)).toEqual(['foo/1', 'foo/2']);
+    expect(items.map((i) => i.key)).toEqual(['foo/1', 'foo/2']);
   });
 
   test('list honours the limit', async () => {
@@ -67,7 +70,7 @@ describe('FilesystemObjectStorageBackend — basic CRUD', () => {
     // subset instead of the first two keys.
     for (let i = 0; i < 5; i++) await backend.put(`p/${i}`, bytes(String(i)));
     const items = await backend.list({ prefix: 'p/', limit: 2 });
-    expect(items.map(i => i.key)).toEqual(['p/0', 'p/1']);
+    expect(items.map((i) => i.key)).toEqual(['p/0', 'p/1']);
   });
 
   test('content-encoding metadata is round-tripped', async () => {
@@ -96,7 +99,7 @@ describe('FilesystemObjectStorageBackend — basic CRUD', () => {
     writeFileSync(join(tmpRoot, `real.tmp.${process.pid}.${randomId(12)}`), 'partial');
     writeFileSync(join(tmpRoot, 'real.meta.json'), '{}');
     const items = await backend.list({ prefix: '' });
-    expect(items.map(i => i.key)).toEqual(['real']);
+    expect(items.map((i) => i.key)).toEqual(['real']);
   });
 
   test('list still ignores temp files left by an older version', async () => {
@@ -106,7 +109,7 @@ describe('FilesystemObjectStorageBackend — basic CRUD', () => {
     await backend.put('real', bytes('value'));
     writeFileSync(join(tmpRoot, 'real.tmp.99.1700000000.42'), 'partial');
     const items = await backend.list({ prefix: '' });
-    expect(items.map(i => i.key)).toEqual(['real']);
+    expect(items.map((i) => i.key)).toEqual(['real']);
   });
 
   test('a real key that merely looks temp-ish is still listed', () => {
@@ -115,8 +118,8 @@ describe('FilesystemObjectStorageBackend — basic CRUD', () => {
     // segment, is not the shape `put` emits.
     writeFileSync(join(tmpRoot, 'notes.tmp'), 'a real object');
     writeFileSync(join(tmpRoot, 'notes.tmp.draft.beef'), 'also real');
-    return backend.list({ prefix: '' }).then(items => {
-      expect(items.map(i => i.key).sort()).toEqual(['notes.tmp', 'notes.tmp.draft.beef']);
+    return backend.list({ prefix: '' }).then((items) => {
+      expect(items.map((i) => i.key).sort()).toEqual(['notes.tmp', 'notes.tmp.draft.beef']);
     });
   });
 });
@@ -124,24 +127,22 @@ describe('FilesystemObjectStorageBackend — basic CRUD', () => {
 describe('FilesystemObjectStorageBackend — CAS', () => {
   test('ifNoneMatch=* succeeds on first write, fails on second', async () => {
     await backend.put('cas/key', bytes('first'), { ifNoneMatch: '*' });
-    await expect(
-      backend.put('cas/key', bytes('second'), { ifNoneMatch: '*' }),
-    ).rejects.toBeInstanceOf(ObjectStorageConcurrencyError);
+    await expect(backend.put('cas/key', bytes('second'), { ifNoneMatch: '*' })).rejects.toBeInstanceOf(
+      ObjectStorageConcurrencyError,
+    );
   });
 
   test('ifMatch with the correct etag succeeds; with a stale etag fails', async () => {
     const { etag: etagV1 } = await backend.put('cas/key', bytes('v1'));
     const { etag: etagV2 } = await backend.put('cas/key', bytes('v2'), { ifMatch: etagV1 });
     expect(etagV2).not.toBe(etagV1);
-    await expect(
-      backend.put('cas/key', bytes('v3'), { ifMatch: etagV1 }),
-    ).rejects.toBeInstanceOf(ObjectStorageConcurrencyError);
+    await expect(backend.put('cas/key', bytes('v3'), { ifMatch: etagV1 })).rejects.toBeInstanceOf(ObjectStorageConcurrencyError);
   });
 
   test('ifMatch on a non-existent key fails (no current etag)', async () => {
-    await expect(
-      backend.put('absent', bytes('x'), { ifMatch: '"fs-deadbeef-1"' }),
-    ).rejects.toBeInstanceOf(ObjectStorageConcurrencyError);
+    await expect(backend.put('absent', bytes('x'), { ifMatch: '"fs-deadbeef-1"' })).rejects.toBeInstanceOf(
+      ObjectStorageConcurrencyError,
+    );
   });
 
   test('etag is content-derived: equal bytes → equal etag across instances', async () => {
@@ -151,8 +152,7 @@ describe('FilesystemObjectStorageBackend — CAS', () => {
     const { etag: e1 } = await backend.put('stable', bytes('hello'));
     await backend.close();
 
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(tmpRoot);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(tmpRoot);
     const fresh = new FilesystemObjectStorageBackend(backendOptions);
     const fetched = await fresh.get('stable');
     expect(fetched.isSome()).toBe(true);
@@ -173,14 +173,10 @@ describe('FilesystemObjectStorageBackend — concurrency', () => {
     // OS-level atomic-create on the lock file is what serializes them.
     const N = 12;
     const results = await Promise.allSettled(
-      Array.from({ length: N }, (_, i) =>
-        backend.put('cas/race', bytes(`v${i}`), { ifNoneMatch: '*' }),
-      ),
+      Array.from({ length: N }, (_, i) => backend.put('cas/race', bytes(`v${i}`), { ifNoneMatch: '*' })),
     );
-    const wins = results.filter(r => r.status === 'fulfilled').length;
-    const cas = results.filter(
-      r => r.status === 'rejected' && r.reason instanceof ObjectStorageConcurrencyError,
-    ).length;
+    const wins = results.filter((r) => r.status === 'fulfilled').length;
+    const cas = results.filter((r) => r.status === 'rejected' && r.reason instanceof ObjectStorageConcurrencyError).length;
     expect(wins).toBe(1);
     expect(cas).toBe(N - 1);
 
@@ -201,14 +197,10 @@ describe('FilesystemObjectStorageBackend — concurrency', () => {
     const { etag: e0 } = await backend.put('cas/race', bytes('v0'));
     const N = 10;
     const results = await Promise.allSettled(
-      Array.from({ length: N }, (_, i) =>
-        backend.put('cas/race', bytes(`v${i + 1}`), { ifMatch: e0 }),
-      ),
+      Array.from({ length: N }, (_, i) => backend.put('cas/race', bytes(`v${i + 1}`), { ifMatch: e0 })),
     );
-    const wins = results.filter(r => r.status === 'fulfilled').length;
-    const cas = results.filter(
-      r => r.status === 'rejected' && r.reason instanceof ObjectStorageConcurrencyError,
-    ).length;
+    const wins = results.filter((r) => r.status === 'fulfilled').length;
+    const cas = results.filter((r) => r.status === 'rejected' && r.reason instanceof ObjectStorageConcurrencyError).length;
     expect(wins).toBe(1);
     expect(cas).toBe(N - 1);
   });
@@ -218,9 +210,7 @@ describe('FilesystemObjectStorageBackend — concurrency', () => {
     // distinct keys must all succeed independently — none of them
     // contend for the same lock file.
     const N = 20;
-    const results = await Promise.all(
-      Array.from({ length: N }, (_, i) => backend.put(`key/${i}`, bytes(`v${i}`))),
-    );
+    const results = await Promise.all(Array.from({ length: N }, (_, i) => backend.put(`key/${i}`, bytes(`v${i}`))));
     expect(results).toHaveLength(N);
     const list = await backend.list({ prefix: 'key/' });
     expect(list).toHaveLength(N);
@@ -250,23 +240,19 @@ describe('FilesystemObjectStorageBackend — path-traversal hardening', () => {
    * resolved path stays under the configured root.
    */
   test('exploit: relative `..` traversal in key is rejected (put)', async () => {
-    await expect(backend.put('../escape.txt', bytes('evil')))
-      .rejects.toThrow(/path-traversal/);
+    await expect(backend.put('../escape.txt', bytes('evil'))).rejects.toThrow(/path-traversal/);
   });
 
   test('exploit: deeply-nested `..` traversal is rejected (put)', async () => {
-    await expect(backend.put('a/b/../../../../escape.txt', bytes('evil')))
-      .rejects.toThrow(/path-traversal/);
+    await expect(backend.put('a/b/../../../../escape.txt', bytes('evil'))).rejects.toThrow(/path-traversal/);
   });
 
   test('exploit: absolute POSIX path is rejected (put)', async () => {
-    await expect(backend.put('/etc/passwd', bytes('evil')))
-      .rejects.toThrow(/absolute paths/);
+    await expect(backend.put('/etc/passwd', bytes('evil'))).rejects.toThrow(/absolute paths/);
   });
 
   test('exploit: absolute Windows path is rejected (put)', async () => {
-    await expect(backend.put('C:\\Windows\\System32\\evil.txt', bytes('evil')))
-      .rejects.toThrow(/absolute paths/);
+    await expect(backend.put('C:\\Windows\\System32\\evil.txt', bytes('evil'))).rejects.toThrow(/absolute paths/);
   });
 
   test('exploit: NUL byte in key is rejected (put)', async () => {
@@ -274,8 +260,7 @@ describe('FilesystemObjectStorageBackend — path-traversal hardening', () => {
     // #747 tightened the write path — `rejectControlChars` subsumes NUL and
     // reports the sharper index/charCode.  The read paths below still take
     // the NUL branch, which is the whole point of the split.
-    await expect(backend.put('safe\0../escape', bytes('evil')))
-      .rejects.toThrow(/control character at index 4 \(charCode=0\)/);
+    await expect(backend.put('safe\0../escape', bytes('evil'))).rejects.toThrow(/control character at index 4 \(charCode=0\)/);
   });
 
   test('exploit: NUL byte in key is still rejected on the read paths (get/delete)', async () => {
@@ -311,8 +296,7 @@ describe('FilesystemObjectStorageBackend — path-traversal hardening', () => {
       // Relative key that would resolve to the victim path.
       // The check rejects before the write happens.
       const relativeToVictim = `../${sibling.split(/[/\\]/).pop()}/sacred.txt`;
-      await expect(backend.put(relativeToVictim, bytes('overwritten')))
-        .rejects.toThrow(/path-traversal|absolute/);
+      await expect(backend.put(relativeToVictim, bytes('overwritten'))).rejects.toThrow(/path-traversal|absolute/);
       // Victim file is unchanged.
       expect(readFileSync(victimPath, 'utf8')).toBe('untouched');
     } finally {
@@ -334,7 +318,7 @@ describe('FilesystemObjectStorageBackend — path-traversal hardening', () => {
     await backend.put('a', bytes('1'));
     await backend.put('b', bytes('2'));
     const items = await backend.list({ prefix: '' });
-    expect(items.map(i => i.key).sort()).toEqual(['a', 'b']);
+    expect(items.map((i) => i.key).sort()).toEqual(['a', 'b']);
   });
 
   test('invalid keys: empty string, non-string, NUL byte all rejected', async () => {
@@ -360,17 +344,21 @@ describe('FilesystemObjectStorageBackend — control characters on the write pat
    * tool that rewrites the file.  Same reasoning `PersistenceIdValidator`
    * gives for scanning code points instead of matching a character class.
    */
-  const keyWithControlChar = (charCode: number): string =>
-    `pid${String.fromCharCode(charCode)}x/snap.json`;
+  const keyWithControlChar = (charCode: number): string => `pid${String.fromCharCode(charCode)}x/snap.json`;
 
   // 0x01 and 0x0A are legal in a POSIX filename, which is exactly why the
   // backend used to write them: nothing below it objected.  (NTFS rejects
   // 0x01–0x1F itself, so on Windows only the 0x7F case could ever have been
   // written — the rule closes the gap on every platform regardless.)
-  for (const [label, charCode] of [['SOH (0x01)', 1], ['newline (0x0A)', 10], ['DEL (0x7F)', 127]] as const) {
+  for (const [label, charCode] of [
+    ['SOH (0x01)', 1],
+    ['newline (0x0A)', 10],
+    ['DEL (0x7F)', 127],
+  ] as const) {
     test(`put rejects a key containing ${label}`, async () => {
-      await expect(backend.put(keyWithControlChar(charCode), bytes('body')))
-        .rejects.toThrow(new RegExp(`control character at index 3 [(]charCode=${charCode}[)]`));
+      await expect(backend.put(keyWithControlChar(charCode), bytes('body'))).rejects.toThrow(
+        new RegExp(`control character at index 3 [(]charCode=${charCode}[)]`),
+      );
     });
   }
 
@@ -487,13 +475,20 @@ describeIfDirectoryLinks('FilesystemObjectStorageBackend — a linked key segmen
   afterEach(() => {
     // Remove the link before the outer `afterEach` walks `tmpRoot`, so the
     // recursive delete can never reach through it to the fixture.
-    try { rmSync(join(tmpRoot, 'escape'), { recursive: true, force: true }); } catch { /* ignore */ }
-    try { rmSync(outside, { recursive: true, force: true }); } catch { /* ignore */ }
+    try {
+      rmSync(join(tmpRoot, 'escape'), { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
+    try {
+      rmSync(outside, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
   });
 
   test('put through the link is refused and the target file is untouched', async () => {
-    await expect(backend.put(`escape/${victimName}`, bytes('overwritten')))
-      .rejects.toThrow(/path-traversal/);
+    await expect(backend.put(`escape/${victimName}`, bytes('overwritten'))).rejects.toThrow(/path-traversal/);
     expect(readFileSync(join(outside, victimName), 'utf8')).toBe('untouched');
   });
 
@@ -544,8 +539,7 @@ describeIfDirectoryLinks('FilesystemObjectStorageBackend — a linked root still
     const alias = join(tmpRoot, 'alias');
     mkdirSync(data);
     await linkDirectory(data, alias);
-    const aliasOptions = FilesystemObjectStorageOptions.create()
-      .withDir(alias);
+    const aliasOptions = FilesystemObjectStorageOptions.create().withDir(alias);
     const aliased = new FilesystemObjectStorageBackend(aliasOptions);
 
     await aliased.put('nested/key.json', bytes('first'), { contentType: 'application/json' });
@@ -591,7 +585,11 @@ describeIfFileSymlinks('FilesystemObjectStorageBackend — a linked file (#748)'
   });
 
   afterEach(() => {
-    try { rmSync(outside, { recursive: true, force: true }); } catch { /* ignore */ }
+    try {
+      rmSync(outside, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
   });
 
   test('put does not follow a pre-planted `<key>.meta.json` link', async () => {
@@ -640,7 +638,9 @@ describe('FilesystemObjectStorageBackend — sidecar and root resolution (#748)'
   // One test below seeds `fsLazy`; clearing it unconditionally keeps that
   // from leaking into whatever runs next, which is cheap because the next
   // `get()` just re-imports the real modules.
-  afterEach(() => { fsLazy.reset(); });
+  afterEach(() => {
+    fsLazy.reset();
+  });
 
   test('a re-put replaces the metadata sidecar rather than failing on it', async () => {
     // `{ flag: 'wx' }`, the exclusive create #748 suggested for the sidecar,
@@ -671,15 +671,13 @@ describe('FilesystemObjectStorageBackend — sidecar and root resolution (#748)'
   test('get on a root that does not exist answers None', async () => {
     // Resolving the root is now the first thing `get` does, so an absent root
     // has to keep reading as "nothing stored" instead of becoming an error.
-    const missingOptions = FilesystemObjectStorageOptions.create()
-      .withDir(join(tmpRoot, 'never-created'));
+    const missingOptions = FilesystemObjectStorageOptions.create().withDir(join(tmpRoot, 'never-created'));
     const missing = new FilesystemObjectStorageBackend(missingOptions);
     expect((await missing.get('anything')).isNone()).toBe(true);
   });
 
   test('a prefixed list on a root that does not exist answers empty', async () => {
-    const missingOptions = FilesystemObjectStorageOptions.create()
-      .withDir(join(tmpRoot, 'never-created'));
+    const missingOptions = FilesystemObjectStorageOptions.create().withDir(join(tmpRoot, 'never-created'));
     const missing = new FilesystemObjectStorageBackend(missingOptions);
     expect(await missing.list({ prefix: 'a/b' })).toEqual([]);
   });
@@ -697,24 +695,26 @@ describe('FilesystemObjectStorageBackend — sidecar and root resolution (#748)'
     const real = await fsLazy.get();
     const written: string[] = [];
     const renamedTo: string[] = [];
-    fsLazy.setOverride(Promise.resolve({
-      path: real.path,
-      fs: {
-        ...real.fs,
-        writeFile: (
-          p: string,
-          body: Uint8Array | string,
-          writeOptions?: { flag?: string; encoding?: string },
-        ): Promise<void> => {
-          written.push(p);
-          return real.fs.writeFile(p, body, writeOptions);
+    fsLazy.setOverride(
+      Promise.resolve({
+        path: real.path,
+        fs: {
+          ...real.fs,
+          writeFile: (
+            p: string,
+            body: Uint8Array | string,
+            writeOptions?: { flag?: string; encoding?: string },
+          ): Promise<void> => {
+            written.push(p);
+            return real.fs.writeFile(p, body, writeOptions);
+          },
+          rename: (oldPath: string, newPath: string): Promise<void> => {
+            renamedTo.push(newPath);
+            return real.fs.rename(oldPath, newPath);
+          },
         },
-        rename: (oldPath: string, newPath: string): Promise<void> => {
-          renamedTo.push(newPath);
-          return real.fs.rename(oldPath, newPath);
-        },
-      },
-    }));
+      }),
+    );
 
     await backend.put('obj', bytes('body'), { contentType: 'application/json' });
 
@@ -768,7 +768,7 @@ describe('FilesystemObjectStorageBackend — sidecar and root resolution (#748)'
 describe('FilesystemObjectStorageBackend — put and a linked `<key>` (#748)', () => {
   let outside: string;
   let secretPath: string;
-  const secretBody = 'outside the root: not this backend\'s to read.';
+  const secretBody = "outside the root: not this backend's to read.";
 
   beforeEach(() => {
     outside = mkdtempSync(join(tmpdir(), 'actor-ts-objstore-put-link-'));
@@ -778,15 +778,20 @@ describe('FilesystemObjectStorageBackend — put and a linked `<key>` (#748)', (
 
   afterEach(() => {
     fsLazy.reset();
-    try { rmSync(outside, { recursive: true, force: true }); } catch { /* ignore */ }
+    try {
+      rmSync(outside, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
   });
 
   test('put refuses a key that resolves outside the root instead of reading it', async () => {
     const observed = plantFinalComponentLink(await fsLazy.get(), join(tmpRoot, 'obj'), secretPath);
 
-    const thrown = await backend
-      .put('obj', bytes('overwritten'), { ifMatch: '"fs-00000000-0"' })
-      .then(() => null, (e: unknown) => e as Error);
+    const thrown = await backend.put('obj', bytes('overwritten'), { ifMatch: '"fs-00000000-0"' }).then(
+      () => null,
+      (e: unknown) => e as Error,
+    );
 
     expect(thrown).not.toBeNull();
     expect(thrown!.message).toMatch(/path-traversal/);
@@ -808,8 +813,7 @@ describe('FilesystemObjectStorageBackend — put and a linked `<key>` (#748)', (
     // backend, which is what makes the path routine rather than exotic.
     plantFinalComponentLink(await fsLazy.get(), join(tmpRoot, 'obj'), secretPath);
 
-    await expect(backend.put('obj', bytes('claim'), { ifNoneMatch: '*' }))
-      .rejects.toThrow(/path-traversal/);
+    await expect(backend.put('obj', bytes('claim'), { ifNoneMatch: '*' })).rejects.toThrow(/path-traversal/);
   });
 
   test('a refused key writes no body and no sidecar, and releases its lock', async () => {
@@ -902,37 +906,32 @@ function plantFinalComponentLink(real: FsModule, linkPath: string, targetPath: s
   const follow = (p: string): string => (p === linkPath ? targetPath : p);
   const readFile = ((p: string, encoding?: 'utf8') => {
     log.push({ op: 'readFile', path: p });
-    return encoding === undefined
-      ? real.fs.readFile(follow(p))
-      : real.fs.readFile(follow(p), encoding);
+    return encoding === undefined ? real.fs.readFile(follow(p)) : real.fs.readFile(follow(p), encoding);
   }) as FsModule['fs']['readFile'];
-  fsLazy.setOverride(Promise.resolve({
-    path: real.path,
-    fs: {
-      ...real.fs,
-      readFile,
-      realpath: (p: string): Promise<string> => {
-        log.push({ op: 'realpath', path: p });
-        return real.fs.realpath(follow(p));
+  fsLazy.setOverride(
+    Promise.resolve({
+      path: real.path,
+      fs: {
+        ...real.fs,
+        readFile,
+        realpath: (p: string): Promise<string> => {
+          log.push({ op: 'realpath', path: p });
+          return real.fs.realpath(follow(p));
+        },
+        writeFile: (p: string, body: Uint8Array | string, writeOptions?: { flag?: string; encoding?: string }): Promise<void> => {
+          log.push({ op: 'writeFile', path: p });
+          return real.fs.writeFile(p, body, writeOptions);
+        },
       },
-      writeFile: (
-        p: string,
-        body: Uint8Array | string,
-        writeOptions?: { flag?: string; encoding?: string },
-      ): Promise<void> => {
-        log.push({ op: 'writeFile', path: p });
-        return real.fs.writeFile(p, body, writeOptions);
-      },
-    },
-  }));
+    }),
+  );
   return {
     readsOf: (name: string): string[] =>
       log.filter((c) => c.op === 'readFile' && c.path === join(tmpRoot, name)).map((c) => c.path),
     // The body's temp file carries a CSPRNG suffix, so it is normalised to the
     // stem it will be renamed onto — otherwise the expectation could not be
     // written down at all.
-    writes: (): string[] =>
-      log.filter((c) => c.op === 'writeFile').map((c) => c.path.replace(/\.tmp\.\d+\.[0-9a-f]+$/, '')),
+    writes: (): string[] => log.filter((c) => c.op === 'writeFile').map((c) => c.path.replace(/\.tmp\.\d+\.[0-9a-f]+$/, '')),
     indexOf: (op: string, path: string): number => log.findIndex((c) => c.op === op && c.path === path),
   };
 }
@@ -961,14 +960,14 @@ function plantFinalComponentLink(real: FsModule, linkPath: string, targetPath: s
  */
 describe('FilesystemObjectStorageBackend — the lock reclaim and a planted entry (#1360)', () => {
   /** A backend whose lock times out fast enough to reach the reclaim in a test. */
-  const impatient = (): FilesystemObjectStorageBackend => new FilesystemObjectStorageBackend(
-    FilesystemObjectStorageOptions.create()
-      .withDir(tmpRoot)
-      .withLockTimeoutMs(30)
-      .withStaleLockMs(1_000),
-  );
+  const impatient = (): FilesystemObjectStorageBackend =>
+    new FilesystemObjectStorageBackend(
+      FilesystemObjectStorageOptions.create().withDir(tmpRoot).withLockTimeoutMs(30).withStaleLockMs(1_000),
+    );
 
-  afterEach(() => { fsLazy.reset(); });
+  afterEach(() => {
+    fsLazy.reset();
+  });
 
   test('a symbolic link at `<key>.lock` is refused, not reclaimed', async () => {
     // The link is fresh (planted just now) but points at something ancient —
@@ -1026,10 +1025,7 @@ describe('FilesystemObjectStorageBackend — the lock reclaim and a planted entr
 });
 
 /** What {@link plantLockEntry} models at the lock path. */
-type PlantedLockEntry =
-  | { kind: 'symlink'; targetMtime: Date }
-  | { kind: 'stale-file'; mtime: Date }
-  | { kind: 'phantom' };
+type PlantedLockEntry = { kind: 'symlink'; targetMtime: Date } | { kind: 'stale-file'; mtime: Date } | { kind: 'phantom' };
 
 /**
  * Occupy `lockPath` with `entry` for the four calls the reclaim makes about it.
@@ -1053,61 +1049,59 @@ function plantLockEntry(
   const statted: string[] = [];
   const notFound = (): NodeJS.ErrnoException =>
     Object.assign(new Error(`ENOENT: no such file or directory, '${lockPath}'`), { code: 'ENOENT' });
-  fsLazy.setOverride(Promise.resolve({
-    path: real.path,
-    fs: {
-      ...real.fs,
-      writeFile: (
-        p: string,
-        body: Uint8Array | string,
-        writeOptions?: { flag?: string; encoding?: string },
-      ): Promise<void> => {
-        if (p === lockPath && present && writeOptions?.flag === 'wx') {
-          // Generous next to what a bounded reclaim needs (the acquire, plus
-          // one retry per reclaim round), and far below what an unbounded one
-          // reaches.  Past it the fixture stops playing along and reports the
-          // spin as a value the test can assert on, instead of letting the
-          // runner wedge.
-          if (++attempts > 8) {
-            spun = true;
-            return Promise.reject(Object.assign(
-              new Error(`fixture: acquireLock retried ${attempts} times without terminating`),
-              { code: 'EIO' },
-            ));
+  fsLazy.setOverride(
+    Promise.resolve({
+      path: real.path,
+      fs: {
+        ...real.fs,
+        writeFile: (p: string, body: Uint8Array | string, writeOptions?: { flag?: string; encoding?: string }): Promise<void> => {
+          if (p === lockPath && present && writeOptions?.flag === 'wx') {
+            // Generous next to what a bounded reclaim needs (the acquire, plus
+            // one retry per reclaim round), and far below what an unbounded one
+            // reaches.  Past it the fixture stops playing along and reports the
+            // spin as a value the test can assert on, instead of letting the
+            // runner wedge.
+            if (++attempts > 8) {
+              spun = true;
+              return Promise.reject(
+                Object.assign(new Error(`fixture: acquireLock retried ${attempts} times without terminating`), { code: 'EIO' }),
+              );
+            }
+            return Promise.reject(Object.assign(new Error(`EEXIST: file already exists, '${p}'`), { code: 'EEXIST' }));
           }
-          return Promise.reject(Object.assign(new Error(`EEXIST: file already exists, '${p}'`), { code: 'EEXIST' }));
-        }
-        return real.fs.writeFile(p, body, writeOptions);
+          return real.fs.writeFile(p, body, writeOptions);
+        },
+        stat: (p: string): Promise<{ size: number; mtime: Date }> => {
+          // Recorded, never answered for the lock path: the fixed reclaim must
+          // not ask this question at all, and `statted()` is what pins that.
+          if (p === lockPath && present) {
+            statted.push(p);
+            return entry.kind === 'symlink' ? Promise.resolve({ size: 0, mtime: entry.targetMtime }) : Promise.reject(notFound());
+          }
+          return real.fs.stat(p);
+        },
+        lstat: (p: string): Promise<{ mtime: Date; isFile(): boolean; isSymbolicLink(): boolean }> => {
+          if (p === lockPath && present) {
+            if (entry.kind === 'phantom') return Promise.reject(notFound());
+            const isLink = entry.kind === 'symlink';
+            return Promise.resolve({
+              mtime: isLink ? new Date() : entry.mtime,
+              isFile: () => !isLink,
+              isSymbolicLink: () => isLink,
+            });
+          }
+          return real.fs.lstat(p);
+        },
+        unlink: (p: string): Promise<void> => {
+          unlinked.push(p);
+          if (p === lockPath && present) {
+            present = false;
+            return Promise.resolve();
+          }
+          return real.fs.unlink(p);
+        },
       },
-      stat: (p: string): Promise<{ size: number; mtime: Date }> => {
-        // Recorded, never answered for the lock path: the fixed reclaim must
-        // not ask this question at all, and `statted()` is what pins that.
-        if (p === lockPath && present) {
-          statted.push(p);
-          return entry.kind === 'symlink'
-            ? Promise.resolve({ size: 0, mtime: entry.targetMtime })
-            : Promise.reject(notFound());
-        }
-        return real.fs.stat(p);
-      },
-      lstat: (p: string): Promise<{ mtime: Date; isFile(): boolean; isSymbolicLink(): boolean }> => {
-        if (p === lockPath && present) {
-          if (entry.kind === 'phantom') return Promise.reject(notFound());
-          const isLink = entry.kind === 'symlink';
-          return Promise.resolve({
-            mtime: isLink ? new Date() : entry.mtime,
-            isFile: () => !isLink,
-            isSymbolicLink: () => isLink,
-          });
-        }
-        return real.fs.lstat(p);
-      },
-      unlink: (p: string): Promise<void> => {
-        unlinked.push(p);
-        if (p === lockPath && present) { present = false; return Promise.resolve(); }
-        return real.fs.unlink(p);
-      },
-    },
-  }));
+    }),
+  );
   return { unlinked: () => unlinked, statted: () => statted, spun: () => spun };
 }

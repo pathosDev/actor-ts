@@ -70,9 +70,7 @@ function sectionAround(path: string, anchor: string): string {
   }
   const start = page.lastIndexOf('\n### ', anchorAt);
   const next = page.slice(anchorAt).search(/\n#{2,3} /);
-  return page
-    .slice(start < 0 ? 0 : start, next < 0 ? page.length : anchorAt + next)
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ');
+  return page.slice(start < 0 ? 0 : start, next < 0 ? page.length : anchorAt + next).replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ');
 }
 
 function sentencesOf(text: string): string[] {
@@ -86,12 +84,13 @@ describe('#1477 — the phantom passage says the sender door is closed', () => {
   for (const text of DOOR_TEXTS) {
     test(`${text.path}: the sender field is named as no way in, with #939`, () => {
       const sentences = sentencesOf(sectionAround(text.path, text.anchor));
-      const closing = sentences
-        .filter((sentence) => text.door.test(sentence) && text.closed.test(sentence) && /#939/.test(sentence));
+      const closing = sentences.filter(
+        (sentence) => text.door.test(sentence) && text.closed.test(sentence) && /#939/.test(sentence),
+      );
       expect(
         closing.length,
         `${text.path}: no sentence in the two-caps section says, with #939, that a frame's sender field `
-        + 'no longer files a member. Since #939 a sender is introduced only by its own record, through the merge.',
+          + 'no longer files a member. Since #939 a sender is introduced only by its own record, through the merge.',
       ).toBeGreaterThan(0);
     });
   }
@@ -130,8 +129,8 @@ describe('#939 — the version-skew section says a refusal keeps the node out', 
       expect(
         stale,
         `${text.path}: the version-skew section still says a refused node is filed at version 1 without roles. `
-        + 'That was the gossip sender door, which #939 removed: a node is introduced only by its own record, '
-        + 'so a refusal keeps it out of the member list until its clock is back inside maxVersionSkewMs.',
+          + 'That was the gossip sender door, which #939 removed: a node is introduced only by its own record, '
+          + 'so a refusal keeps it out of the member list until its clock is back inside maxVersionSkewMs.',
       ).toEqual([]);
     });
 
@@ -140,7 +139,7 @@ describe('#939 — the version-skew section says a refusal keeps the node out', 
       expect(
         sentences.some((sentence) => text.exclusion.test(sentence)),
         `${text.path}: no sentence in the version-skew section says a refusal is exclusion. Since #939 a node `
-        + 'whose own record is refused for version skew is not filed at all.',
+          + 'whose own record is refused for version skew is not filed at all.',
       ).toBe(true);
     });
   }

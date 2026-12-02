@@ -71,11 +71,13 @@ describe('the reference.conf page describes the dead-key gate as it is (#1425)',
 
   for (const { language } of SECTIONS) {
     test(`it names the gate, its registry and the consumer pin (${language})`, () => {
-      expect([...spans.get(language)!]).toEqual(expect.arrayContaining([
-        'tests/unit/config/NoDeadConfigKeys.test.ts',
-        'tests/util/ConfigReaderRegistry.ts',
-        'tests/unit/config/ConsumersReadThroughRegisteredReaders.test.ts',
-      ]));
+      expect([...spans.get(language)!]).toEqual(
+        expect.arrayContaining([
+          'tests/unit/config/NoDeadConfigKeys.test.ts',
+          'tests/util/ConfigReaderRegistry.ts',
+          'tests/unit/config/ConsumersReadThroughRegisteredReaders.test.ts',
+        ]),
+      );
     });
 
     test(`it names what the gate leaves out (${language})`, () => {
@@ -84,10 +86,13 @@ describe('the reference.conf page describes the dead-key gate as it is (#1425)',
   }
 
   test.each([...OUTSIDE_THE_GATE])('%s is outside the gate, as the page says', (setting) => {
-    const gated = gatedKeys.filter((key) => key === `actor-ts.${setting}` || key.endsWith(`.${setting}`)
-      || key.startsWith(`actor-ts.${setting}.`));
-    expect(gated, `the gate changes ${gated.join(', ')} now: drop ${setting} from both pages' list of what it leaves out`)
-      .toEqual([]);
+    const gated = gatedKeys.filter(
+      (key) => key === `actor-ts.${setting}` || key.endsWith(`.${setting}`) || key.startsWith(`actor-ts.${setting}.`),
+    );
+    expect(
+      gated,
+      `the gate changes ${gated.join(', ')} now: drop ${setting} from both pages' list of what it leaves out`,
+    ).toEqual([]);
   });
 
   test('the gate still has keys to change', () => {

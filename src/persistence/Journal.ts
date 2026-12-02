@@ -54,11 +54,7 @@ export interface Journal {
    * never existed and then fails every later `persist` with a
    * `JournalConcurrencyError` that has no visible cause.
    */
-  read<E = unknown>(
-    persistenceId: string,
-    fromSeq: number,
-    toSeq?: number,
-  ): Promise<PersistentEvent<E>[]>;
+  read<E = unknown>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]>;
 
   /** Current highest sequence number for `persistenceId` — 0 if no events exist. */
   highestSeq(persistenceId: string): Promise<number>;
@@ -183,10 +179,7 @@ export interface Journal {
    * journal must not do is mix two orders across calls, which would make the
    * cursor skip ids.
    */
-  persistenceIdsPaginated?(
-    afterPersistenceId: string | undefined,
-    limit: number,
-  ): Promise<string[]>;
+  persistenceIdsPaginated?(afterPersistenceId: string | undefined, limit: number): Promise<string[]>;
 
   /**
    * Optional in-process notification bus.  When present, the read-side
@@ -299,15 +292,9 @@ export interface Journal {
  * enumeration repeats an id, and it costs one pass over a list already being
  * sorted.
  */
-export function persistenceIdPage(
-  all: ReadonlyArray<string>,
-  afterPersistenceId: string | undefined,
-  limit: number,
-): string[] {
+export function persistenceIdPage(all: ReadonlyArray<string>, afterPersistenceId: string | undefined, limit: number): string[] {
   const sorted = [...new Set(all)].sort();
-  const start = afterPersistenceId === undefined
-    ? 0
-    : sorted.findIndex((persistenceId) => persistenceId > afterPersistenceId);
+  const start = afterPersistenceId === undefined ? 0 : sorted.findIndex((persistenceId) => persistenceId > afterPersistenceId);
   // `findIndex` returning -1 means every id is at or before the cursor.
   if (start < 0) return [];
   return sorted.slice(start, start + limit);

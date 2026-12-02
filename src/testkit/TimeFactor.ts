@@ -80,8 +80,8 @@ export function testTimeFactor(): number {
   if (!Number.isFinite(parsed) || parsed <= 0) {
     throw new Error(
       `${TEST_TIME_FACTOR_VARIABLE}=${raw} is not a positive number. `
-      + 'It multiplies every testkit deadline; 1 is no scaling, 3 makes every '
-      + 'budget three times as long.',
+        + 'It multiplies every testkit deadline; 1 is no scaling, 3 makes every '
+        + 'budget three times as long.',
     );
   }
   cached = parsed;

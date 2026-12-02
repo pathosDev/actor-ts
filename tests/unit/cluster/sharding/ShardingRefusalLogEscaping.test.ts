@@ -51,7 +51,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 type Victim = {
@@ -65,10 +67,20 @@ let running: Victim | null = null;
 const transports: InMemoryTransport[] = [];
 
 afterEach(async () => {
-  await Promise.all(transports.splice(0).map((t) => t.shutdown().catch(() => { /* best-effort */ })));
+  await Promise.all(
+    transports.splice(0).map((t) =>
+      t.shutdown().catch(() => {
+        /* best-effort */
+      }),
+    ),
+  );
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   delivered = 0;
@@ -109,7 +121,9 @@ async function startVictim(systemName: string, port: number): Promise<Victim> {
 
 async function attacker(name: string, port: number): Promise<InMemoryTransport> {
   const transport = new InMemoryTransport(new NodeAddress(name, 'h', port));
-  transport.setHandler(() => { /* replies are not read */ });
+  transport.setHandler(() => {
+    /* replies are not read */
+  });
   await transport.start();
   transports.push(transport);
   return transport;

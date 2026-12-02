@@ -35,13 +35,9 @@ afterEach(async () => {
 });
 
 async function start(routes: Route): Promise<string> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('devtools-assets-test', systemOptions);
-  const binding = await system.extension(HttpExtensionId)
-    .newServerAt('127.0.0.1', 0)
-    .bind(routes);
+  const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
   live.push({ binding, system });
   return `http://${binding.host}:${binding.port}`;
 }

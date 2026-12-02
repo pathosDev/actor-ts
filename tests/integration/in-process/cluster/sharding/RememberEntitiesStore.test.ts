@@ -7,10 +7,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { InMemoryJournal } from '../../../../../src/persistence/journals/InMemoryJournal.js';
-import {
-  JournalRememberEntitiesStore,
-  type RememberEvent,
-} from '../../../../../src/cluster/sharding/RememberEntitiesStore.js';
+import { JournalRememberEntitiesStore, type RememberEvent } from '../../../../../src/cluster/sharding/RememberEntitiesStore.js';
 
 describe('JournalRememberEntitiesStore', () => {
   test('1. round-trip: append a few events, load returns them in order', async () => {
@@ -46,8 +43,6 @@ describe('JournalRememberEntitiesStore', () => {
 
     expect(await store.load('a')).toEqual([]);
     // Other typeName untouched.
-    expect(await store.load('b')).toEqual([
-      { kind: 'started', shardId: 1, entityId: 'y' },
-    ]);
+    expect(await store.load('b')).toEqual([{ kind: 'started', shardId: 1, entityId: 'y' }]);
   });
 });

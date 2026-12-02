@@ -133,9 +133,7 @@ function stripReproduction(): {
  * the release process from the structured entries a change reports, so it is
  * corrected there rather than by a hand edit a test demands.
  */
-const CLAIM_SITES: ReadonlyArray<
-  readonly [label: string, path: string, stale: RegExp, corrected: RegExp]
-> = [
+const CLAIM_SITES: ReadonlyArray<readonly [label: string, path: string, stale: RegExp, corrected: RegExp]> = [
   [
     'escapeLabelValue JSDoc',
     'src/metrics/PrometheusExporter.ts',
@@ -164,13 +162,13 @@ const CLAIM_SITES: ReadonlyArray<
  */
 const STALE_SENTENCES: ReadonlyArray<string> = [
   'they stay two children, and the body\nthen carries the same series twice — two rows '
-  + 'whose name and label set are\nbyte-identical, carrying different values.',
+    + 'whose name and label set are\nbyte-identical, carrying different values.',
   'values that differ only in control characters stay two series — and the\n'
-  + 'body then carries the same series twice: two rows whose metric name and\n'
-  + 'label set are byte-identical, carrying different values.',
+    + 'body then carries the same series twice: two rows whose metric name and\n'
+    + 'label set are byte-identical, carrying different values.',
   'zwei Werte, die sich nur in Steuerzeichen unterscheiden, bleiben\ndeshalb zwei Serien '
-  + '— und der Body trägt dieselbe Serie dann zweimal:\nzwei Zeilen, deren Metrikname und '
-  + 'Label-Menge Byte für Byte gleich sind.',
+    + '— und der Body trägt dieselbe Serie dann zweimal:\nzwei Zeilen, deren Metrikname und '
+    + 'Label-Menge Byte für Byte gleich sind.',
 ];
 
 /**
@@ -197,9 +195,7 @@ const STALE_SENTENCES: ReadonlyArray<string> = [
  * start of a line — is untouched.
  */
 function unwrapped(text: string): string {
-  return text
-    .replace(/\r\n/g, '\n')
-    .replace(/[ \t]*\n[ \t]*(?:(?:\*|\/\/)(?=[ \t]|\n|$))?[ \t]*/g, ' ');
+  return text.replace(/\r\n/g, '\n').replace(/[ \t]*\n[ \t]*(?:(?:\*|\/\/)(?=[ \t]|\n|$))?[ \t]*/g, ' ');
 }
 
 function readSurface(relativePath: string): string {
@@ -218,14 +214,11 @@ describe('the C0 strip merges two tuples into one series, and every surface says
     expect(
       outcome,
       'the exposition stopped merging the two tuples: move CLAIM_SITES and '
-      + 'STALE_SENTENCES back to the duplicate wording in the same commit that '
-      + 'changed the mint path',
+        + 'STALE_SENTENCES back to the duplicate wording in the same commit that '
+        + 'changed the mint path',
     ).toBe('merged');
     expect(seriesHeldByRegistry, 'the registry went back to keeping the two tuples apart').toBe(1);
-    expect(body).toBe(
-      '# TYPE m_total counter\n'
-      + 'm_total{msg="ab"} 3\n',
-    );
+    expect(body).toBe('# TYPE m_total counter\n' + 'm_total{msg="ab"} 3\n');
   });
 
   test('a gauge and a histogram reach the same merge, so it is not a counter quirk', () => {
@@ -257,20 +250,14 @@ describe('the C0 strip merges two tuples into one series, and every surface says
     expect(outcomeOf(['m{a="x"}', 'm{a="y"}'])).toBe('distinct');
   });
 
-  test.each(CLAIM_SITES)(
-    '%s describes the outcome the exporter actually produces',
-    (label, path, stale, corrected) => {
-      const text = readSurface(path);
-      // A mistyped path reads '' and would satisfy every `not` assertion in
-      // this file at once.
-      expect(text.length, `${label}: nothing was read from ${path}`).toBeGreaterThan(500);
-      expect(stale.test(text), `${label} still claims the strip duplicates a series`).toBe(false);
-      expect(
-        corrected.test(text),
-        `${label} does not state that the two tuples become one series whose counter sums`,
-      ).toBe(true);
-    },
-  );
+  test.each(CLAIM_SITES)('%s describes the outcome the exporter actually produces', (label, path, stale, corrected) => {
+    const text = readSurface(path);
+    // A mistyped path reads '' and would satisfy every `not` assertion in
+    // this file at once.
+    expect(text.length, `${label}: nothing was read from ${path}`).toBeGreaterThan(500);
+    expect(stale.test(text), `${label} still claims the strip duplicates a series`).toBe(false);
+    expect(corrected.test(text), `${label} does not state that the two tuples become one series whose counter sums`).toBe(true);
+  });
 
   test('the unwrap survives both gutters and CRLF, and joins nothing it should not', () => {
     // The unwrap is what lets a pattern span a line break, so a hole in it is
@@ -285,9 +272,7 @@ describe('the C0 strip merges two tuples into one series, and every surface says
     // And it must not eat a `//` that is not a gutter, nor an MDX bold
     // marker, or the `corrected` patterns would match text that is not there.
     expect(unwrapped('see https://x\r\ny')).toBe('see https://x y');
-    expect(unwrapped('a **one series\r\nwhose counter sums**')).toBe(
-      'a **one series whose counter sums**',
-    );
+    expect(unwrapped('a **one series\r\nwhose counter sums**')).toBe('a **one series whose counter sums**');
   });
 
   test('the stale patterns match the sentences that shipped, and the corrected ones do not', () => {
@@ -296,10 +281,7 @@ describe('the C0 strip merges two tuples into one series, and every surface says
       const [label, , stale, corrected] = CLAIM_SITES[i]!;
       const shipped = unwrapped(STALE_SENTENCES[i]!);
       expect(stale.test(shipped), `${label}: the stale pattern matches nothing`).toBe(true);
-      expect(
-        corrected.test(shipped),
-        `${label}: the corrected pattern is satisfied by the wording it replaces`,
-      ).toBe(false);
+      expect(corrected.test(shipped), `${label}: the corrected pattern is satisfied by the wording it replaces`).toBe(false);
     }
   });
 });

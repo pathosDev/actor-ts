@@ -32,14 +32,15 @@ const frontends = readdirSync(EXAMPLES, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && entry.name.startsWith('frontend-'))
       .map((entry) => `${app.name}/${entry.name}`),
   )
-  .filter((directory) =>
-    existsSync(join(EXAMPLES, directory, 'package-lock.json')) || existsSync(join(EXAMPLES, directory, 'bun.lock')),
+  .filter(
+    (directory) =>
+      existsSync(join(EXAMPLES, directory, 'package-lock.json')) || existsSync(join(EXAMPLES, directory, 'bun.lock')),
   )
   .sort();
 
 const set = (...versions: string[]): Set<string> => new Set(versions);
 
-describe('the example frontends\' two lockfiles agree (#1402)', () => {
+describe("the example frontends' two lockfiles agree (#1402)", () => {
   test('the scan finds the eight frontends, each with both lockfiles', () => {
     // A directory that drops one lockfile leaves nothing to compare, and a
     // scan that found nothing would pass the test below in silence.
@@ -58,8 +59,8 @@ describe('the example frontends\' two lockfiles agree (#1402)', () => {
     expect(
       majorDisagreements(npm, bun),
       'package-lock.json and bun.lock resolve a package to different major lines. Sync the stale '
-      + 'half (`bun update <package> --lockfile-only`, or `npm install --package-lock-only`); the '
-      + 'tolerance rule is in scripts/example-lockfile-agreement.mjs.',
+        + 'half (`bun update <package> --lockfile-only`, or `npm install --package-lock-only`); the '
+        + 'tolerance rule is in scripts/example-lockfile-agreement.mjs.',
     ).toEqual([]);
   });
 
@@ -84,8 +85,14 @@ describe('rule 1: the major line', () => {
   });
 
   test('patch and minor differences are tolerated', () => {
-    const npm = new Map([['react', set('19.2.8')], ['fast-uri', set('3.1.9')]]);
-    const bun = new Map([['react', set('19.3.0')], ['fast-uri', set('3.1.7')]]);
+    const npm = new Map([
+      ['react', set('19.2.8')],
+      ['fast-uri', set('3.1.9')],
+    ]);
+    const bun = new Map([
+      ['react', set('19.3.0')],
+      ['fast-uri', set('3.1.7')],
+    ]);
     expect(majorDisagreements(npm, bun)).toEqual([]);
   });
 
@@ -107,16 +114,18 @@ describe('rule 1: the major line', () => {
 
 describe('the lockfile parsers', () => {
   test('package-lock.json: aliases under the real name, the root and links skipped', () => {
-    const resolutions = npmResolutions(JSON.stringify({
-      lockfileVersion: 3,
-      packages: {
-        '': { name: 'app', version: '0.0.0' },
-        'node_modules/a': { version: '1.0.0' },
-        'node_modules/b/node_modules/a': { version: '2.0.0' },
-        'node_modules/string-width-cjs': { name: 'string-width', version: '4.2.3' },
-        'node_modules/local': { resolved: '../local', link: true },
-      },
-    }));
+    const resolutions = npmResolutions(
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          '': { name: 'app', version: '0.0.0' },
+          'node_modules/a': { version: '1.0.0' },
+          'node_modules/b/node_modules/a': { version: '2.0.0' },
+          'node_modules/string-width-cjs': { name: 'string-width', version: '4.2.3' },
+          'node_modules/local': { resolved: '../local', link: true },
+        },
+      }),
+    );
     expect([...resolutions.keys()].sort()).toEqual(['a', 'string-width']);
     expect(resolutions.get('a')).toEqual(set('1.0.0', '2.0.0'));
   });
@@ -143,9 +152,9 @@ describe('rule 2: an advisory naming one lockfile only', () => {
     auditReportVersion: 2,
     vulnerabilities: flagged
       ? {
-        'fast-uri': { name: 'fast-uri', via: [{ source: 1, name: 'fast-uri', url: advisory, range: '<3.1.9' }] },
-        ajv: { name: 'ajv', via: ['fast-uri'] },
-      }
+          'fast-uri': { name: 'fast-uri', via: [{ source: 1, name: 'fast-uri', url: advisory, range: '<3.1.9' }] },
+          ajv: { name: 'ajv', via: ['fast-uri'] },
+        }
       : {},
   });
   const lockfiles = (npmVersion: string, bunVersion: string) => ({
@@ -155,36 +164,44 @@ describe('rule 2: an advisory naming one lockfile only', () => {
 
   test('flagged in bun.lock while package-lock.json resolves it clear: a disagreement', () => {
     const { npm, bun } = lockfiles('3.1.9', '3.1.7');
-    expect(advisoryDisagreements(
-      { resolutions: npm, advisories: npmAuditAdvisories(npmReport(false)) },
-      { resolutions: bun, advisories: bunAuditAdvisories(bunReport) },
-    )).toEqual([{ name: 'fast-uri', advisory, vulnerable: 'bun', npm: ['3.1.9'], bun: ['3.1.7'] }]);
+    expect(
+      advisoryDisagreements(
+        { resolutions: npm, advisories: npmAuditAdvisories(npmReport(false)) },
+        { resolutions: bun, advisories: bunAuditAdvisories(bunReport) },
+      ),
+    ).toEqual([{ name: 'fast-uri', advisory, vulnerable: 'bun', npm: ['3.1.9'], bun: ['3.1.7'] }]);
   });
 
   test('flagged in package-lock.json only: a disagreement the other way', () => {
     const { npm, bun } = lockfiles('3.1.7', '3.1.9');
-    expect(advisoryDisagreements(
-      { resolutions: npm, advisories: npmAuditAdvisories(npmReport(true)) },
-      { resolutions: bun, advisories: bunAuditAdvisories({}) },
-    ).map(({ vulnerable }) => vulnerable)).toEqual(['npm']);
+    expect(
+      advisoryDisagreements(
+        { resolutions: npm, advisories: npmAuditAdvisories(npmReport(true)) },
+        { resolutions: bun, advisories: bunAuditAdvisories({}) },
+      ).map(({ vulnerable }) => vulnerable),
+    ).toEqual(['npm']);
   });
 
   test('flagged in both is agreement, and a package the other file lacks is not compared', () => {
     const both = lockfiles('3.1.7', '3.1.7');
-    expect(advisoryDisagreements(
-      { resolutions: both.npm, advisories: npmAuditAdvisories(npmReport(true)) },
-      { resolutions: both.bun, advisories: bunAuditAdvisories(bunReport) },
-    )).toEqual([]);
+    expect(
+      advisoryDisagreements(
+        { resolutions: both.npm, advisories: npmAuditAdvisories(npmReport(true)) },
+        { resolutions: both.bun, advisories: bunAuditAdvisories(bunReport) },
+      ),
+    ).toEqual([]);
 
     // bun.lock resolves the flagged package, package-lock.json does not at all:
     // there is no second version to be clear, so nothing to disagree about.
-    expect(advisoryDisagreements(
-      { resolutions: new Map(), advisories: npmAuditAdvisories(npmReport(false)) },
-      { resolutions: new Map([['fast-uri', set('3.1.7')]]), advisories: bunAuditAdvisories(bunReport) },
-    )).toEqual([]);
+    expect(
+      advisoryDisagreements(
+        { resolutions: new Map(), advisories: npmAuditAdvisories(npmReport(false)) },
+        { resolutions: new Map([['fast-uri', set('3.1.7')]]), advisories: bunAuditAdvisories(bunReport) },
+      ),
+    ).toEqual([]);
   });
 
-  test('npm\'s via names are not advisories, and a report that is not one is refused', () => {
+  test("npm's via names are not advisories, and a report that is not one is refused", () => {
     expect([...npmAuditAdvisories(npmReport(true)).keys()]).toEqual(['fast-uri']);
     expect(() => npmAuditAdvisories({ error: { code: 'ENOAUDIT' } })).toThrow(/not an npm audit report/);
     expect(() => npmAuditAdvisories({})).toThrow(/not an npm audit report/);

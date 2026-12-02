@@ -335,8 +335,7 @@ export function aggregateLineCoverage(records) {
  * the wrong column.
  */
 export function parseAggregateLineCoverage(output) {
-  const match = /^All files\s+\|\s+[0-9]+(?:\.[0-9]+)?\s+\|\s+([0-9]+(?:\.[0-9]+)?)/m
-    .exec(output);
+  const match = /^All files\s+\|\s+[0-9]+(?:\.[0-9]+)?\s+\|\s+([0-9]+(?:\.[0-9]+)?)/m.exec(output);
   if (match === null) return undefined;
   const percentage = Number(match[1]);
   return Number.isFinite(percentage) ? percentage : undefined;
@@ -394,12 +393,16 @@ function publishBadgeOutput(percentage) {
 export function describeModuleVerdict(verdict) {
   const { prefix, floor, files, linesFound, linesHit, percentage, kind } = verdict;
   if (kind === 'no-records') {
-    return `${prefix} — NO RECORDS in the lcov report (floor ${floor}%);`
+    return (
+      `${prefix} — NO RECORDS in the lcov report (floor ${floor}%);`
       + ' the prefix, the report or the path normalisation is wrong.'
-      + '  Refusing to pass a floor that measured nothing.';
+      + '  Refusing to pass a floor that measured nothing.'
+    );
   }
-  return `${prefix} ${percentage.toFixed(2)}% (${linesHit}/${linesFound} lines,`
-    + ` ${files} files) vs floor ${floor}% — ${kind === 'pass' ? 'PASS' : 'FAIL'}`;
+  return (
+    `${prefix} ${percentage.toFixed(2)}% (${linesHit}/${linesFound} lines,`
+    + ` ${files} files) vs floor ${floor}% — ${kind === 'pass' ? 'PASS' : 'FAIL'}`
+  );
 }
 
 function main() {
@@ -411,8 +414,10 @@ function main() {
 
   const { logPath, lcovPath } = parseArguments(process.argv.slice(2));
   if (logPath !== undefined && lcovPath === undefined) {
-    console.error('coverage-gate: --log needs --lcov — every floor is read from the lcov report,'
-      + ' so a log alone would gate nothing.  Pass --lcov, or neither to run the suite here.');
+    console.error(
+      'coverage-gate: --log needs --lcov — every floor is read from the lcov report,'
+        + ' so a log alone would gate nothing.  Pass --lcov, or neither to run the suite here.',
+    );
     process.exit(2);
   }
 
@@ -430,13 +435,7 @@ function main() {
   } else {
     const result = spawnSync(
       'bun',
-      [
-        'test',
-        '--coverage',
-        '--coverage-reporter=text',
-        '--coverage-reporter=lcov',
-        `--coverage-dir=${COVERAGE_DIRECTORY}`,
-      ],
+      ['test', '--coverage', '--coverage-reporter=text', '--coverage-reporter=lcov', `--coverage-dir=${COVERAGE_DIRECTORY}`],
       { cwd: REPOSITORY_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     );
     output = (result.stdout ?? '') + (result.stderr ?? '');
@@ -450,9 +449,11 @@ function main() {
   }
 
   if (!existsSync(lcovFile)) {
-    console.error(`coverage-gate: no lcov report at ${lcovFile}.`
-      + '  Every floor is read from it, and skipping them would report a PASS for'
-      + ' checks that never ran.');
+    console.error(
+      `coverage-gate: no lcov report at ${lcovFile}.`
+        + '  Every floor is read from it, and skipping them would report a PASS for'
+        + ' checks that never ran.',
+    );
     process.exit(2);
   }
   const records = parseLcovRecords(readFileSync(lcovFile, 'utf8'));
@@ -464,8 +465,10 @@ function main() {
   const aggregateRollup = aggregateLineCoverage(records);
   const aggregate = aggregateRollup.percentage;
   if (aggregate === undefined) {
-    console.error(`coverage-gate: no lcov record under ${AGGREGATE_PREFIX} — the aggregate`
-      + ' measured nothing, and a figure taken from nothing is not one to publish.');
+    console.error(
+      `coverage-gate: no lcov record under ${AGGREGATE_PREFIX} — the aggregate`
+        + ' measured nothing, and a figure taken from nothing is not one to publish.',
+    );
     process.exit(2);
   }
   // Before any verdict.  A run that fails a floor is exactly the run whose real
@@ -474,14 +477,18 @@ function main() {
   // what let a green run rewrite the README to "0 of 0" in #1194.
   publishBadgeOutput(aggregate);
 
-  console.log(`\ncoverage-gate: aggregate line coverage = ${aggregate.toFixed(2)}%`
-    + ` (${aggregateRollup.linesHit}/${aggregateRollup.linesFound} lines,`
-    + ` ${aggregateRollup.files} files under ${AGGREGATE_PREFIX}), floor = ${floor}%`);
+  console.log(
+    `\ncoverage-gate: aggregate line coverage = ${aggregate.toFixed(2)}%`
+      + ` (${aggregateRollup.linesHit}/${aggregateRollup.linesFound} lines,`
+      + ` ${aggregateRollup.files} files under ${AGGREGATE_PREFIX}), floor = ${floor}%`,
+  );
   if (output !== undefined) {
     const mean = parseAggregateLineCoverage(output);
-    console.log(mean === undefined
-      ? 'coverage-gate: (no "All files" row in the log; bun\'s per-file mean not shown)'
-      : `coverage-gate: (bun's unweighted per-file mean, not gated: ${mean.toFixed(2)}%)`);
+    console.log(
+      mean === undefined
+        ? 'coverage-gate: (no "All files" row in the log; bun\'s per-file mean not shown)'
+        : `coverage-gate: (bun's unweighted per-file mean, not gated: ${mean.toFixed(2)}%)`,
+    );
   }
   const verdicts = evaluateModuleFloors(records);
   for (const verdict of verdicts) console.log(`coverage-gate: ${describeModuleVerdict(verdict)}`);
@@ -490,8 +497,10 @@ function main() {
   // six-minute suite to discover the second failure will fix one and push.
   const reasons = [];
   if (aggregate < floor) {
-    reasons.push(`aggregate line coverage ${aggregate.toFixed(2)}% < floor ${floor}%.`
-      + '  Add tests for under-covered files (see the per-file table above).');
+    reasons.push(
+      `aggregate line coverage ${aggregate.toFixed(2)}% < floor ${floor}%.`
+        + '  Add tests for under-covered files (see the per-file table above).',
+    );
   }
   const unmeasured = verdicts.filter((verdict) => verdict.kind === 'no-records');
   if (unmeasured.length > 0) {
@@ -505,8 +514,9 @@ function main() {
     for (const reason of reasons) console.error(`coverage-gate: ${reason}`);
     process.exit(1);
   }
-  console.log(`coverage-gate: PASS (aggregate ${aggregate.toFixed(2)}% ≥ ${floor}%,`
-    + ` ${verdicts.length} module floor(s) met)`);
+  console.log(
+    `coverage-gate: PASS (aggregate ${aggregate.toFixed(2)}% ≥ ${floor}%,` + ` ${verdicts.length} module floor(s) met)`,
+  );
 }
 
 if (import.meta.main) main();

@@ -65,12 +65,12 @@ export class NodeAddress {
     public readonly incarnation?: string,
   ) {}
 
-  toString(): string { return `${this.systemName}@${this.host}:${this.port}`; }
+  toString(): string {
+    return `${this.systemName}@${this.host}:${this.port}`;
+  }
 
   equals(other: NodeAddress): boolean {
-    return this.systemName === other.systemName
-      && this.host === other.host
-      && this.port === other.port;
+    return this.systemName === other.systemName && this.host === other.host && this.port === other.port;
   }
 
   /** Ordering used by the leader election: lexicographic on the string form. */
@@ -89,7 +89,9 @@ export class NodeAddress {
    * nothing may compare two of them for age; the member `version` remains the
    * cluster's logical clock.
    */
-  static mintIncarnation(): string { return randomUuid(); }
+  static mintIncarnation(): string {
+    return randomUuid();
+  }
 
   /**
    * Whether `value` is an incarnation this node will accept off the wire.
@@ -101,9 +103,7 @@ export class NodeAddress {
    * incarnation is.
    */
   static isIncarnation(value: unknown): value is string {
-    return typeof value === 'string'
-      && value.length > 0
-      && value.length <= MAX_NODE_INCARNATION_LENGTH;
+    return typeof value === 'string' && value.length > 0 && value.length <= MAX_NODE_INCARNATION_LENGTH;
   }
 
   /**
@@ -173,15 +173,19 @@ export class NodeAddress {
    */
   static fromJSON(data: NodeAddressData): NodeAddress {
     const { systemName, host, port, incarnation } = data ?? {};
-    if (typeof systemName !== 'string' || systemName.length === 0
-      || typeof host !== 'string' || host.length === 0
+    if (
+      typeof systemName !== 'string'
+      || systemName.length === 0
+      || typeof host !== 'string'
+      || host.length === 0
       || !NodeAddress.isPort(port)
-      || (incarnation !== undefined && !NodeAddress.isIncarnation(incarnation))) {
+      || (incarnation !== undefined && !NodeAddress.isIncarnation(incarnation))
+    ) {
       throw new Error(
         `Invalid node address: expected { systemName: string, host: string, `
-        + `port: positive integer up to ${Number.MAX_SAFE_INTEGER}, `
-        + `incarnation?: string of 1..${MAX_NODE_INCARNATION_LENGTH} chars }, `
-        + `got ${JSON.stringify(data)}`,
+          + `port: positive integer up to ${Number.MAX_SAFE_INTEGER}, `
+          + `incarnation?: string of 1..${MAX_NODE_INCARNATION_LENGTH} chars }, `
+          + `got ${JSON.stringify(data)}`,
       );
     }
     return new NodeAddress(systemName, host, port, incarnation);
@@ -212,8 +216,8 @@ export class NodeAddress {
     if (scheme >= 0) {
       throw new Error(
         `Invalid node address: ${s} — a node address has the form system@host:port `
-        + `and carries no URI scheme ('${systemName.slice(0, scheme + 3)}' belongs to actor paths); `
-        + `write ${s.slice(scheme + 3)}`,
+          + `and carries no URI scheme ('${systemName.slice(0, scheme + 3)}' belongs to actor paths); `
+          + `write ${s.slice(scheme + 3)}`,
       );
     }
     const host = s.slice(at + 1, colon);
@@ -227,7 +231,7 @@ export class NodeAddress {
     if (digits.length < portText.length) {
       throw new Error(
         `Invalid port in node address: ${s} — a node address has the form system@host:port `
-        + `and ends at the port; '${portText.slice(digits.length)}' follows it (write ${s.slice(0, colon + 1 + digits.length)})`,
+          + `and ends at the port; '${portText.slice(digits.length)}' follows it (write ${s.slice(0, colon + 1 + digits.length)})`,
       );
     }
     return new NodeAddress(systemName, host, parseInt(digits, 10));

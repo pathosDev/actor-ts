@@ -89,9 +89,7 @@ export class MsSqlDurableStateStoreOptionsBuilder extends SealedPayloadOptionsBu
  * {@link MsSqlDurableStateStoreOptionsBuilder} OR a plain
  * {@link MsSqlDurableStateStoreOptionsType} object.
  */
-export type MsSqlDurableStateStoreOptions =
-  | MsSqlDurableStateStoreOptionsBuilder
-  | Partial<MsSqlDurableStateStoreOptionsType>;
+export type MsSqlDurableStateStoreOptions = MsSqlDurableStateStoreOptionsBuilder | Partial<MsSqlDurableStateStoreOptionsType>;
 /** Value alias so `MsSqlDurableStateStoreOptions.create()` resolves to the builder. */
 export const MsSqlDurableStateStoreOptions = MsSqlDurableStateStoreOptionsBuilder;
 
@@ -99,9 +97,10 @@ export const MsSqlDurableStateStoreOptions = MsSqlDurableStateStoreOptionsBuilde
  * Rejects empty strings where a name is expected; the connection rules every
  * SQL Server store shares are `MsSqlOptionsValidatorBase`'s.
  */
-export class MsSqlDurableStateStoreOptionsValidator
-  extends MsSqlOptionsValidatorBase<MsSqlDurableStateStoreOptionsType> {
-  constructor() { super('MsSqlDurableStateStoreOptions'); }
+export class MsSqlDurableStateStoreOptionsValidator extends MsSqlOptionsValidatorBase<MsSqlDurableStateStoreOptionsType> {
+  constructor() {
+    super('MsSqlDurableStateStoreOptions');
+  }
 
   protected rules(s: Partial<MsSqlDurableStateStoreOptionsType>): void {
     this.checkConnection(s);

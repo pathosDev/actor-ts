@@ -36,12 +36,12 @@ import { FakeD1Client } from './FakeD1Client.js';
  */
 
 const realFetch = globalThis.fetch;
-afterEach(() => { globalThis.fetch = realFetch; });
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
 
 /** Replace `fetch` with a recorder that answers with the given body/status. */
-function stubFetch(
-  reply: { status?: number; body: unknown },
-): { readonly calls: Array<{ url: string; init: RequestInit }> } {
+function stubFetch(reply: { status?: number; body: unknown }): { readonly calls: Array<{ url: string; init: RequestInit }> } {
   const calls: Array<{ url: string; init: RequestInit }> = [];
   globalThis.fetch = (async (url: string | URL, init: RequestInit = {}) => {
     calls.push({ url: String(url), init });
@@ -63,8 +63,7 @@ describe('buildD1Client — the REST envelope', () => {
     const result = await client.query('SELECT ? AS hi', [3]);
 
     expect(stub.calls).toHaveLength(1);
-    expect(stub.calls[0]!.url)
-      .toBe('https://api.cloudflare.com/client/v4/accounts/acct/d1/database/db-uuid/query');
+    expect(stub.calls[0]!.url).toBe('https://api.cloudflare.com/client/v4/accounts/acct/d1/database/db-uuid/query');
     expect(stub.calls[0]!.init.method).toBe('POST');
     const headers = stub.calls[0]!.init.headers as Record<string, string>;
     expect(headers.authorization).toBe('Bearer token');
@@ -117,8 +116,7 @@ describe('buildD1Client — the REST envelope', () => {
   });
 
   test('incomplete credentials fail at build time with all three named', async () => {
-    expect(() => buildD1Client({ accountId: 'acct' }))
-      .toThrow(/accountId.*databaseId.*apiToken/s);
+    expect(() => buildD1Client({ accountId: 'acct' })).toThrow(/accountId.*databaseId.*apiToken/s);
   });
 });
 
@@ -150,8 +148,7 @@ describe('buildD1Client — the response ceiling', () => {
     const client = buildD1Client(credentials);
     const result = await client.query('SELECT payload FROM events WHERE persistence_id = ?', ['account-1']);
     expect(result.rows).toHaveLength(1);
-    expect(String((result.rows[0] as { payload: string }).payload).length)
-      .toBeGreaterThan(GENERIC_HTTP_CLIENT_CEILING_BYTES);
+    expect(String((result.rows[0] as { payload: string }).payload).length).toBeGreaterThan(GENERIC_HTTP_CLIENT_CEILING_BYTES);
   });
 
   test('maxResponseBytes still bounds the transport when it is set', async () => {
@@ -163,13 +160,9 @@ describe('buildD1Client — the response ceiling', () => {
   });
 
   test('maxResponseBytes is validated like every other connection field', () => {
-    const zero = D1JournalOptions.create()
-      .withClient(new FakeD1Client())
-      .withMaxResponseBytes(0);
+    const zero = D1JournalOptions.create().withClient(new FakeD1Client()).withMaxResponseBytes(0);
     expect(() => new D1Journal(zero)).toThrow(/maxResponseBytes/);
-    const fractional = D1JournalOptions.create()
-      .withClient(new FakeD1Client())
-      .withMaxResponseBytes(1.5);
+    const fractional = D1JournalOptions.create().withClient(new FakeD1Client()).withMaxResponseBytes(1.5);
     expect(() => new D1Journal(fractional)).toThrow(/maxResponseBytes/);
   });
 });
@@ -214,34 +207,36 @@ describe('D1Journal — SQLite schema compatibility', () => {
 
 describe('D1* option validation', () => {
   test('rejects partial credentials — the forgotten-env-var case', () => {
-    const partial = D1JournalOptions.create()
-      .withAccountId('acct')
-      .withDatabaseId('db-uuid');
+    const partial = D1JournalOptions.create().withAccountId('acct').withDatabaseId('db-uuid');
     expect(() => new D1Journal(partial)).toThrow(/must all be set together/);
     // All three, or a client, is fine.
-    expect(() => new D1Journal(D1JournalOptions.create()
-      .withAccountId('acct').withDatabaseId('db').withApiToken('t'))).not.toThrow();
+    expect(
+      () => new D1Journal(D1JournalOptions.create().withAccountId('acct').withDatabaseId('db').withApiToken('t')),
+    ).not.toThrow();
     expect(() => new D1Journal(D1JournalOptions.create().withClient(new FakeD1Client()))).not.toThrow();
   });
 
   test('rejects an empty credential', () => {
-    expect(() => new D1Journal(D1JournalOptions.create()
-      .withAccountId('acct').withDatabaseId('db').withApiToken(''))).toThrow(/apiToken/);
+    expect(() => new D1Journal(D1JournalOptions.create().withAccountId('acct').withDatabaseId('db').withApiToken(''))).toThrow(
+      /apiToken/,
+    );
   });
 
   test('rejects a baseUrl that is not an http(s) URL', () => {
     // `new URL('api.example.com:443')` succeeds — it reads the host as a scheme —
     // so the protocol is checked explicitly.
     for (const baseUrl of ['api.example.com:443', 'ftp://example.com', 'nonsense']) {
-      expect(() => new D1Journal(D1JournalOptions.create().withClient(new FakeD1Client()).withBaseUrl(baseUrl)))
-        .toThrow(/baseUrl must be a valid http\(s\) URL/);
+      expect(() => new D1Journal(D1JournalOptions.create().withClient(new FakeD1Client()).withBaseUrl(baseUrl))).toThrow(
+        /baseUrl must be a valid http\(s\) URL/,
+      );
     }
   });
 
   test('rejects an unsafe table name', () => {
     // Table names are interpolated into DDL/DML, so they are guarded (#6).
-    expect(() => new D1Journal(D1JournalOptions.create()
-      .withClient(new FakeD1Client()).withEventsTable('events; DROP TABLE x'))).toThrow(/identifier/);
+    expect(
+      () => new D1Journal(D1JournalOptions.create().withClient(new FakeD1Client()).withEventsTable('events; DROP TABLE x')),
+    ).toThrow(/identifier/);
   });
 
   test('rejects a fractional keepN but accepts 0 as keep-all', () => {
@@ -283,9 +278,10 @@ describe('registerD1Plugins', () => {
    * returns, and so does what `register` handed back.  `registerD1Plugins` only
    * populates the factories (the two-step registration #386 is meant to collapse).
    */
-  function bootSystem<Registered>(
-    register: (persistence: PersistenceExtension) => Registered,
-  ): { readonly system: ActorSystem; readonly registered: Registered } {
+  function bootSystem<Registered>(register: (persistence: PersistenceExtension) => Registered): {
+    readonly system: ActorSystem;
+    readonly registered: Registered;
+  } {
     const registrations: Registered[] = [];
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
@@ -298,7 +294,13 @@ describe('registerD1Plugins', () => {
           },
         },
       })
-      .withPersistence({ plugins: [(persistence) => { registrations.push(register(persistence)); }] });
+      .withPersistence({
+        plugins: [
+          (persistence) => {
+            registrations.push(register(persistence));
+          },
+        ],
+      });
     const system = ActorSystem.create('d1-plugins', systemOptions);
     return { system, registered: registrations[0]! };
   }
@@ -329,9 +331,7 @@ describe('registerD1Plugins', () => {
   test('a leaf keeps its own table name while inheriting the shared credentials', async () => {
     const client = new FakeD1Client();
     const journalOptions = D1JournalOptions.create().withEventsTable('ledger_events');
-    const pluginOptions = RegisterD1PluginsOptions.create()
-      .withClient(client)
-      .withJournal(journalOptions);
+    const pluginOptions = RegisterD1PluginsOptions.create().withClient(client).withJournal(journalOptions);
     const { system } = bootSystem((persistence) => registerD1Plugins(persistence, pluginOptions));
     try {
       const persistence = system.extension(PersistenceExtensionId);

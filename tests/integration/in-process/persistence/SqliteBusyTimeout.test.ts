@@ -26,7 +26,11 @@ const tempDirectory = mkdtempSync(join(tmpdir(), 'actor-ts-sqlite-busy-timeout-'
 afterAll(() => {
   // Best-effort: on Windows the SQLite driver can release its file handle a
   // beat after close(), and a locked file must not fail the suite.
-  try { rmSync(tempDirectory, { recursive: true, force: true }); } catch { /* leave the temp dir to the OS */ }
+  try {
+    rmSync(tempDirectory, { recursive: true, force: true });
+  } catch {
+    /* leave the temp dir to the OS */
+  }
 });
 
 /**
@@ -37,9 +41,7 @@ afterAll(() => {
  * blocker holds it, or the test would be measuring the schema step instead.
  */
 async function timeBlockedAppend(fileName: string, busyTimeoutMs: number): Promise<number> {
-  const journalOptions = SqliteJournalOptions.create()
-    .withPath(join(tempDirectory, fileName))
-    .withBusyTimeoutMs(busyTimeoutMs);
+  const journalOptions = SqliteJournalOptions.create().withPath(join(tempDirectory, fileName)).withBusyTimeoutMs(busyTimeoutMs);
   const journal = new SqliteJournal(journalOptions);
   let blocker: SqliteDb | undefined;
   try {
@@ -54,7 +56,11 @@ async function timeBlockedAppend(fileName: string, busyTimeoutMs: number): Promi
     return Date.now() - startedAt;
   } finally {
     if (blocker) {
-      try { blocker.exec('ROLLBACK'); } catch { /* nothing to roll back */ }
+      try {
+        blocker.exec('ROLLBACK');
+      } catch {
+        /* nothing to roll back */
+      }
       blocker.close();
     }
     await journal.close();

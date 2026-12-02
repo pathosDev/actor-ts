@@ -8,11 +8,7 @@ import {
 } from '../Constants.js';
 import { JournalError, type Snapshot } from '../JournalTypes.js';
 import { DEFAULT_MAX_DECOMPRESSED_BYTES, encodeBody, decodeBody } from '../object-storage/BodyCodec.js';
-import {
-  activeEncryptKey,
-  isVersionedKeyShape,
-  resolveDecryptSubkey,
-} from '../object-storage/Encryption.js';
+import { activeEncryptKey, isVersionedKeyShape, resolveDecryptSubkey } from '../object-storage/Encryption.js';
 import type {
   CompressionConfig,
   CompressionResolver,
@@ -31,9 +27,11 @@ import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { none, some, type Option } from '../../util/Option.js';
 import { ObjectStorageSnapshotStoreOptionsValidator } from './ObjectStorageSnapshotStoreOptions.js';
-import type { ObjectStorageSnapshotStoreOptions, ObjectStorageSnapshotStoreOptionsType } from './ObjectStorageSnapshotStoreOptions.js';
+import type {
+  ObjectStorageSnapshotStoreOptions,
+  ObjectStorageSnapshotStoreOptionsType,
+} from './ObjectStorageSnapshotStoreOptions.js';
 import { assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
-
 
 const utf8 = new TextEncoder();
 const utf8Decoder = new TextDecoder();
@@ -82,7 +80,9 @@ export class ObjectStorageSnapshotStore implements SnapshotStore {
   private readonly serializer?: SerializerSource;
 
   /** Locality is the backend's property — a store wrapper adds none of its own (#1356). */
-  get storageLocality(): StorageLocality | undefined { return this.backend.storageLocality; }
+  get storageLocality(): StorageLocality | undefined {
+    return this.backend.storageLocality;
+  }
 
   /**
    * The one snapshot store that acts on all three fields, on both paths:
@@ -111,11 +111,7 @@ export class ObjectStorageSnapshotStore implements SnapshotStore {
    * that needs to weigh them — `CachedSnapshotStore` — already holds them.
    */
   encryptsAtRest(persistenceId: string): boolean {
-    return resolveEncryption(
-      this.encryption,
-      persistenceId,
-      { mode: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE },
-    ).mode !== 'none';
+    return resolveEncryption(this.encryption, persistenceId, { mode: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE }).mode !== 'none';
   }
 
   /** Identity is the backend's too — bucket/directory = database (#1358). */
@@ -127,8 +123,9 @@ export class ObjectStorageSnapshotStore implements SnapshotStore {
   }
 
   constructor(options: ObjectStorageSnapshotStoreOptions) {
-    const resolvedOptions = (options as ObjectStorageSnapshotStoreOptionsType);
-    if (resolvedOptions.backend === undefined) throw new Error('ObjectStorageSnapshotStore: backend is required (call withBackend()).');
+    const resolvedOptions = options as ObjectStorageSnapshotStoreOptionsType;
+    if (resolvedOptions.backend === undefined)
+      throw new Error('ObjectStorageSnapshotStore: backend is required (call withBackend()).');
     new ObjectStorageSnapshotStoreOptionsValidator().validate(resolvedOptions);
     this.backend = resolvedOptions.backend;
     this.ownsBackend = resolvedOptions.ownsBackend ?? true;
@@ -144,12 +141,7 @@ export class ObjectStorageSnapshotStore implements SnapshotStore {
     this.serializer = resolvedOptions.serializer;
   }
 
-  async save<S>(
-    persistenceId: string,
-    seq: number,
-    state: S,
-    options?: PersistenceOptions,
-  ): Promise<Snapshot<S>> {
+  async save<S>(persistenceId: string, seq: number, state: S, options?: PersistenceOptions): Promise<Snapshot<S>> {
     assertValidPersistenceId(persistenceId, 'ObjectStorageSnapshotStore.save');
     // `isSafeInteger`, not `isFinite`, and that is the reader's rule rather
     // than a new one (#716): {@link snapshotSequenceOf} accepts a leaf only
@@ -170,12 +162,12 @@ export class ObjectStorageSnapshotStore implements SnapshotStore {
     // plugin-level resolver / default.  An actor that sets nothing falls
     // through to the plugin config; an actor that sets compression but
     // not encryption only overrides compression.
-    const compression = options?.compression
+    const compression =
+      options?.compression
       ?? resolveCompression(this.compression, persistenceId, { algorithm: DEFAULT_OBJECT_STORAGE_COMPRESSION_ALGORITHM });
-    const encryption = options?.encryption
-      ?? resolveEncryption(this.encryption, persistenceId, { mode: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE });
-    const integrity = options?.integrity
-      ?? resolveIntegrity(this.integrity, persistenceId, { mode: 'none' });
+    const encryption =
+      options?.encryption ?? resolveEncryption(this.encryption, persistenceId, { mode: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE });
+    const integrity = options?.integrity ?? resolveIntegrity(this.integrity, persistenceId, { mode: 'none' });
 
     const now = Date.now();
     const key = this.snapshotKey(persistenceId, seq);
@@ -196,33 +188,40 @@ export class ObjectStorageSnapshotStore implements SnapshotStore {
               ...(stampVersion ? { keyVersion: active.keyVersion } : {}),
             }
           : undefined,
-        ...(integrity.mode === 'hmac-sha256'
-          ? { integrity: { integrityKey: integrity.integrityKey } }
-          : {}),
+        ...(integrity.mode === 'hmac-sha256' ? { integrity: { integrityKey: integrity.integrityKey } } : {}),
         // The key carries both the persistenceId and the sequence
         // number, so binding it stops an authentic snapshot from being
         // replayed at another pid's key or at another sequence (#612).
         context: key,
       });
     } catch (e) {
-      throw new JournalError(`ObjectStorageSnapshotStore.save: encode failed for ${persistenceId}@${seq}: ${(e as Error).message}`, e);
+      throw new JournalError(
+        `ObjectStorageSnapshotStore.save: encode failed for ${persistenceId}@${seq}: ${(e as Error).message}`,
+        e,
+      );
     }
 
     try {
       await this.backend.put(key, body, {
         contentType: 'application/json',
         contentEncoding: compression.algorithm === 'none' ? undefined : compression.algorithm,
-        sse: encryption.mode === 'sse-s3' ? 'AES256'
-           : encryption.mode === 'sse-kms' ? { kmsKeyId: encryption.kmsKeyId }
-           : undefined,
+        sse:
+          encryption.mode === 'sse-s3' ? 'AES256' : encryption.mode === 'sse-kms' ? { kmsKeyId: encryption.kmsKeyId } : undefined,
       });
     } catch (e) {
-      throw new JournalError(`ObjectStorageSnapshotStore.save: backend put failed for ${persistenceId}@${seq}: ${(e as Error).message}`, e);
+      throw new JournalError(
+        `ObjectStorageSnapshotStore.save: backend put failed for ${persistenceId}@${seq}: ${(e as Error).message}`,
+        e,
+      );
     }
 
     // Best-effort prune.  Failures here MUST NOT fail the save.
     if (this.keepN > 0) {
-      try { await this.pruneToKeepN(persistenceId); } catch { /* swallow */ }
+      try {
+        await this.pruneToKeepN(persistenceId);
+      } catch {
+        /* swallow */
+      }
     }
 
     return { persistenceId: persistenceId, sequenceNr: seq, state, timestamp: now };
@@ -265,8 +264,10 @@ export class ObjectStorageSnapshotStore implements SnapshotStore {
   /* ----------------------------- internals ------------------------------ */
 
   private snapshotKey(persistenceId: string, seq: number): string {
-    return `${this.persistenceIdPrefix(persistenceId)}`
-      + `${String(seq).padStart(SEQ_PADDING, '0')}${OBJECT_STORAGE_SNAPSHOT_LEAF_SUFFIX}`;
+    return (
+      `${this.persistenceIdPrefix(persistenceId)}`
+      + `${String(seq).padStart(SEQ_PADDING, '0')}${OBJECT_STORAGE_SNAPSHOT_LEAF_SUFFIX}`
+    );
   }
 
   private persistenceIdPrefix(persistenceId: string): string {
@@ -305,19 +306,14 @@ export class ObjectStorageSnapshotStore implements SnapshotStore {
     return entries;
   }
 
-  private async fetchSnapshot<S>(
-    persistenceId: string,
-    key: string,
-    options?: PersistenceOptions,
-  ): Promise<Option<Snapshot<S>>> {
+  private async fetchSnapshot<S>(persistenceId: string, key: string, options?: PersistenceOptions): Promise<Option<Snapshot<S>>> {
     const fetched = await this.backend.get(key);
     if (fetched.isNone()) return none;
     // Per-call encryption (from the actor) wins over plugin defaults — same
     // precedence order as the write path.
-    const encryption = options?.encryption
-      ?? resolveEncryption(this.encryption, persistenceId, { mode: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE });
-    const integrity = options?.integrity
-      ?? resolveIntegrity(this.integrity, persistenceId, { mode: 'none' });
+    const encryption =
+      options?.encryption ?? resolveEncryption(this.encryption, persistenceId, { mode: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE });
+    const integrity = options?.integrity ?? resolveIntegrity(this.integrity, persistenceId, { mode: 'none' });
     const subKeyFor = resolveDecryptSubkey(encryption, persistenceId);
     // Handing `decodeBody` the key is what demands a tag — an untagged
     // body is refused unless the operator opened the migration window
@@ -338,8 +334,7 @@ export class ObjectStorageSnapshotStore implements SnapshotStore {
         context: key,
         // Only demand the binding where something authenticates it —
         // see the same guard on the durable-state store (#612).
-        ...(this.requireContextBinding
-          && (encryption.mode === 'client-aes256-gcm' || integrity.mode === 'hmac-sha256')
+        ...(this.requireContextBinding && (encryption.mode === 'client-aes256-gcm' || integrity.mode === 'hmac-sha256')
           ? { requireContextBinding: true }
           : {}),
         maxOutputBytes: this.maxDecompressedBytes,
@@ -349,15 +344,13 @@ export class ObjectStorageSnapshotStore implements SnapshotStore {
       // cause: it is the part that names WHICH key or tag was missing,
       // and a wrapper that swallows it turns a diagnosable failure into
       // an unexplained "decode failed".
-      throw new JournalError(
-        `ObjectStorageSnapshotStore: integrity / decode failure at key ${key}: ${(e as Error).message}`,
-        e,
-      );
+      throw new JournalError(`ObjectStorageSnapshotStore: integrity / decode failure at key ${key}: ${(e as Error).message}`, e);
     }
     const json = utf8Decoder.decode(decoded.payload);
     let parsed: { persistenceId: string; sequenceNr: number; state: S; timestamp: number };
-    try { parsed = decodePayload(json, this.serializer) as { persistenceId: string; sequenceNr: number; state: S; timestamp: number }; }
-    catch (e) {
+    try {
+      parsed = decodePayload(json, this.serializer) as { persistenceId: string; sequenceNr: number; state: S; timestamp: number };
+    } catch (e) {
       throw new JournalError(`ObjectStorageSnapshotStore: malformed JSON at key ${key}`, e);
     }
     // The body names the entity it was written for, and until #716 that

@@ -13,26 +13,11 @@
  * and both the number of rows and one report's actor tree are capped
  * (#593).  A peer that lies now lies only about its own row.
  */
-import {
-  MAXIMUM_PEER_ACTORS,
-  MAXIMUM_PEER_REPORTS,
-  STALE_AFTER_MS,
-  TOP_MAILBOX_COUNT,
-} from '../Constants.js';
+import { MAXIMUM_PEER_ACTORS, MAXIMUM_PEER_REPORTS, STALE_AFTER_MS, TOP_MAILBOX_COUNT } from '../Constants.js';
 import type { Cluster } from '../../cluster/Cluster.js';
 import type { NodeAddress } from '../../cluster/NodeAddress.js';
-import {
-  CLUSTER_MEMBER_RETENTION_MS,
-  type ActorNode,
-  type NodeFigures,
-  type NodeSample,
-} from '../protocol/index.js';
-import {
-  DEVTOOLS_AGENT_PATH,
-  DEVTOOLS_COLLECTOR_PATH,
-  isNodeReport,
-  type NodeQueryMessage,
-} from './NodeProtocol.js';
+import { CLUSTER_MEMBER_RETENTION_MS, type ActorNode, type NodeFigures, type NodeSample } from '../protocol/index.js';
+import { DEVTOOLS_AGENT_PATH, DEVTOOLS_COLLECTOR_PATH, isNodeReport, type NodeQueryMessage } from './NodeProtocol.js';
 
 /** What one peer last told us. */
 type CachedReport = {
@@ -53,9 +38,8 @@ export class DevToolsFederation {
 
   start(): void {
     if (this.unregister !== null) return;
-    this.unregister = this.cluster._registerEnvelopeHandler(
-      DEVTOOLS_COLLECTOR_PATH,
-      (envelope, from) => this.onEnvelope(envelope.body, from),
+    this.unregister = this.cluster._registerEnvelopeHandler(DEVTOOLS_COLLECTOR_PATH, (envelope, from) =>
+      this.onEnvelope(envelope.body, from),
     );
   }
 
@@ -166,14 +150,9 @@ export class DevToolsFederation {
    * A round that did not ask for actors carries none, and forgetting the
    * cached tree then would blank the panel between the rounds that do ask.
    */
-  private cappedActors(
-    address: string,
-    reported: ReadonlyArray<ActorNode> | undefined,
-  ): ReadonlyArray<ActorNode> | null {
+  private cappedActors(address: string, reported: ReadonlyArray<ActorNode> | undefined): ReadonlyArray<ActorNode> | null {
     if (reported === undefined) return this.reports.get(address)?.actors ?? null;
-    return reported.length <= MAXIMUM_PEER_ACTORS
-      ? reported
-      : reported.slice(0, MAXIMUM_PEER_ACTORS);
+    return reported.length <= MAXIMUM_PEER_ACTORS ? reported : reported.slice(0, MAXIMUM_PEER_ACTORS);
   }
 
   /**

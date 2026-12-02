@@ -7,7 +7,6 @@ import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { ActorTreeTap } from '../../../src/devtools/taps/ActorTreeTap.js';
 import { MailboxSamplerTap } from '../../../src/devtools/taps/MailboxSamplerTap.js';
 import { StatsTap } from '../../../src/devtools/taps/StatsTap.js';
-import { MetricsExtensionId } from '../../../src/metrics/MetricsExtension.js';
 import { NodeSampler } from '../../../src/devtools/internal/NodeSampler.js';
 import type {
   ActorStartedPayload,
@@ -40,8 +39,12 @@ class StashingActor extends Actor<string> {
 /** Names itself, and renames on every message — the display-name path (#891). */
 class NamedActor extends Actor<string> {
   private label = 'first';
-  override displayName(): string { return this.label; }
-  override onReceive(message: string): void { this.label = message; }
+  override displayName(): string {
+    return this.label;
+  }
+  override onReceive(message: string): void {
+    this.label = message;
+  }
 }
 
 const systems: ActorSystem[] = [];
@@ -166,8 +169,9 @@ describe('ActorTreeTap', () => {
 
     system.spawn(IdleActor, 'after-uninstall');
     await settle();
-    expect(emitted.filter((p) => p.kind === 'actor-started')
-      .some((p) => (p as ActorStartedPayload).actor.name === 'after-uninstall')).toBe(false);
+    expect(
+      emitted.filter((p) => p.kind === 'actor-started').some((p) => (p as ActorStartedPayload).actor.name === 'after-uninstall'),
+    ).toBe(false);
   });
 });
 
@@ -183,7 +187,7 @@ describe('ActorTreeTap — live state', () => {
       // so anything that happens before it lands is already in that frame
       // and would not prove the ticker did anything.
       await settle();
-      tap.snapshot();          // seeds the baseline, as a subscription does
+      tap.snapshot(); // seeds the baseline, as a subscription does
       tap.subscribersChanged(1);
       for (let i = 0; i < 3; i++) ref.tell(`m${i}`);
       await settle(120);
@@ -265,8 +269,7 @@ describe('MailboxSamplerTap', () => {
       expect(sample.sampled).toBeGreaterThan(sample.entries.length);
       expect(sample.entries.some((entry) => entry.path.endsWith('/slow'))).toBe(true);
       // Idle actors (the guardians) must not pad the list.
-      expect(sample.entries.every((entry) => entry.size > 0 || entry.stashSize > 0 || entry.suspended))
-        .toBe(true);
+      expect(sample.entries.every((entry) => entry.size > 0 || entry.stashSize > 0 || entry.suspended)).toBe(true);
     } finally {
       tap.uninstall();
     }

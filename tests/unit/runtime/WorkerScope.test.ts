@@ -18,7 +18,9 @@ function withFakeSelf(): { self: FakeSelf; restore: () => void } {
   const self: FakeSelf = {
     posted: [],
     onmessage: null,
-    postMessage(value) { this.posted.push(value); },
+    postMessage(value) {
+      this.posted.push(value);
+    },
   };
   const globalScope = globalThis as { self?: unknown };
   const previous = globalScope.self;
@@ -42,8 +44,12 @@ describe('webWorkerScope', () => {
       expect(self.posted).toEqual([{ kind: 'hello' }]);
 
       const seen: unknown[][] = [[], []];
-      const first = (data: unknown): void => { seen[0]!.push(data); };
-      const second = (data: unknown): void => { seen[1]!.push(data); };
+      const first = (data: unknown): void => {
+        seen[0]!.push(data);
+      };
+      const second = (data: unknown): void => {
+        seen[1]!.push(data);
+      };
       scope!.onMessage(first);
       scope!.onMessage(second);
       self.onmessage!({ data: 'a' });

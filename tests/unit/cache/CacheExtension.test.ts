@@ -31,9 +31,7 @@ import { expectExactOptions } from '../../util/ExactOptions.js';
 
 describe('CacheExtension', () => {
   test('default cache is in-memory and works without configuration', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('cache-default', sysOptions);
     const ext = sys.extension(CacheExtensionId);
     const cache = ext.cache();
@@ -43,9 +41,7 @@ describe('CacheExtension', () => {
   });
 
   test('repeat lookups return the same instance per name', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('cache-same', sysOptions);
     const ext = sys.extension(CacheExtensionId);
     expect(ext.cache('foo')).toBe(ext.cache('foo'));
@@ -61,7 +57,10 @@ describe('CacheExtension', () => {
     const sys = ActorSystem.create('cache-cfg', sysOptions);
     const ext = sys.extension(CacheExtensionId);
     let factoryCalls = 0;
-    ext.registerCache('my-plugin', () => { factoryCalls++; return new InMemoryCache(); });
+    ext.registerCache('my-plugin', () => {
+      factoryCalls++;
+      return new InMemoryCache();
+    });
     const cache = ext.cache('custom');
     await cache.set('k', 1);
     expect(factoryCalls).toBe(1);
@@ -80,7 +79,7 @@ describe('CacheExtension', () => {
     const ext = sys.extension(CacheExtensionId);
     const cache = ext.cache('weird');
     await cache.set('k', 'v');
-    expect((await cache.get('k')).toNullable()).toBe('v');  // works via in-memory fallback
+    expect((await cache.get('k')).toNullable()).toBe('v'); // works via in-memory fallback
     await sys.terminate();
   });
 
@@ -94,7 +93,7 @@ describe('CacheExtension', () => {
     const cache = ext.cache() as InMemoryCache;
     await cache.set('a', 1);
     await cache.set('b', 2);
-    await cache.set('c', 3);   // over the configured cap of 2 → LRU eviction kicks in
+    await cache.set('c', 3); // over the configured cap of 2 → LRU eviction kicks in
     expect(cache.sizeForTest()).toBeLessThanOrEqual(2);
     await sys.terminate();
   });
@@ -138,8 +137,8 @@ describe('CacheExtension', () => {
       const idempotency = ext.cache('idempotency') as InMemoryCache;
       const responses = ext.cache('response-cache') as InMemoryCache;
 
-      expect(await sizeAfterFilling(idempotency, 20)).toBe(6);   // its own bound
-      expect(await sizeAfterFilling(responses, 20)).toBe(2);     // the global one
+      expect(await sizeAfterFilling(idempotency, 20)).toBe(6); // its own bound
+      expect(await sizeAfterFilling(responses, 20)).toBe(2); // the global one
       await sys.terminate();
     });
 
@@ -224,8 +223,7 @@ describe('CacheExtension', () => {
       // Every metacharacter, not only the dot: an escaper that handles one of
       // them is the incomplete sanitiser CodeQL flagged as alerts #18/#19 (#1593).
       const escapedRoot = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      expect(() => ext.cache('sessions'))
-        .toThrow(new RegExp(`${escapedRoot}\\.maxEntries[\\s\\S]*${escapedRoot}\\.max-entries`));
+      expect(() => ext.cache('sessions')).toThrow(new RegExp(`${escapedRoot}\\.maxEntries[\\s\\S]*${escapedRoot}\\.max-entries`));
       await sys.terminate();
     });
 
@@ -251,8 +249,9 @@ describe('CacheExtension', () => {
         .withLogLevel(LogLevel.Off)
         .withConfig(Config.parseString('actor-ts.cache.in-memory.cleanupMs = 30000'));
       const retiredSystem = ActorSystem.create('cache-cleanup-ms', retiredOptions);
-      expect(() => retiredSystem.extension(CacheExtensionId).cache())
-        .toThrow(/actor-ts\.cache\.in-memory\.cleanupMs[\s\S]*actor-ts\.cache\.in-memory\.cleanup-interval/);
+      expect(() => retiredSystem.extension(CacheExtensionId).cache()).toThrow(
+        /actor-ts\.cache\.in-memory\.cleanupMs[\s\S]*actor-ts\.cache\.in-memory\.cleanup-interval/,
+      );
 
       await sys.terminate();
       await retiredSystem.terminate();
@@ -304,10 +303,12 @@ describe('CacheExtension', () => {
         const sysOptions = ActorSystemOptions.create()
           .withLogger(new NoopLogger())
           .withLogLevel(LogLevel.Off)
-          .withConfig(Config.parseString(`
+          .withConfig(
+            Config.parseString(`
             actor-ts.cache.in-memory { max-entries = 4, cleanup-interval = 0 }
             actor-ts.cache.shared.in-memory.prefix-quotas { "rsp:" = 2, "idem:" = 2 }
-          `));
+          `),
+          );
         const sys = ActorSystem.create('cache-prefix-quotas-hocon', sysOptions);
         const ext = sys.extension(CacheExtensionId);
 
@@ -442,10 +443,13 @@ describe('CacheExtension', () => {
       // The reason `host` and `port` are comments in `reference.conf` and not
       // leaves: published, they would be set for every deployment, and
       // `RedisCacheOptionsValidator` would refuse every `url` ever written.
-      const sys = systemWith('cache-redis-url', `
+      const sys = systemWith(
+        'cache-redis-url',
+        `
         actor-ts.cache.sessions.plugin = "actor-ts.cache.redis"
         actor-ts.cache.redis.url = "redis://cache.internal:6379"
-      `);
+      `,
+      );
       expect(sys.extension(CacheExtensionId).cache('sessions')).toBeInstanceOf(RedisCache);
       await sys.terminate();
     });
@@ -453,10 +457,13 @@ describe('CacheExtension', () => {
     test('a url written together with a host still is', async () => {
       // The other half of the same rule, and what stops the test above from
       // passing because the reader silently threw the host away.
-      const sys = systemWith('cache-redis-url-and-host', `
+      const sys = systemWith(
+        'cache-redis-url-and-host',
+        `
         actor-ts.cache.sessions.plugin = "actor-ts.cache.redis"
         actor-ts.cache.redis { url = "redis://cache.internal:6379", host = "elsewhere" }
-      `);
+      `,
+      );
       const ext = sys.extension(CacheExtensionId);
       expect(() => ext.cache('sessions')).toThrow(/mutually exclusive/);
       await sys.terminate();
@@ -465,10 +472,13 @@ describe('CacheExtension', () => {
     test('the global block reaches the instance', async () => {
       // A bad value is the observable: a `db` the validator refuses can only
       // fail here if the block was actually read.
-      const sys = systemWith('cache-redis-global', `
+      const sys = systemWith(
+        'cache-redis-global',
+        `
         actor-ts.cache.sessions.plugin = "actor-ts.cache.redis"
         actor-ts.cache.redis.db = -1
-      `);
+      `,
+      );
       const ext = sys.extension(CacheExtensionId);
       expect(() => ext.cache('sessions')).toThrow(OptionsError);
       expect(() => ext.cache('sessions')).toThrow(/db/);
@@ -479,11 +489,14 @@ describe('CacheExtension', () => {
       // Both directions in one config: `rate-limit` overrides the refused
       // global `db` and builds; `idempotency` inherits it and does not.  One
       // without the other would pass on a reader that ignored either layer.
-      const sys = systemWith('cache-redis-per-name', `
+      const sys = systemWith(
+        'cache-redis-per-name',
+        `
         actor-ts.cache.redis.db = -1
         actor-ts.cache.rate-limit { plugin = "actor-ts.cache.redis", redis.db = 3 }
         actor-ts.cache.idempotency.plugin = "actor-ts.cache.redis"
-      `);
+      `,
+      );
       const ext = sys.extension(CacheExtensionId);
       expect(ext.cache('rate-limit')).toBeInstanceOf(RedisCache);
       expect(() => ext.cache('idempotency')).toThrow(/db/);
@@ -508,22 +521,24 @@ describe('CacheExtension', () => {
       const sysOptions = ActorSystemOptions.create()
         .withLogger(new NoopLogger())
         .withLogLevel(LogLevel.Off)
-        .withConfig(Config.parseString(`
+        .withConfig(
+          Config.parseString(`
           actor-ts.cache.in-memory { cleanup-interval = 0, time-to-live = 30ms }
           actor-ts.cache.sessions.in-memory.time-to-live = 60s
-        `));
+        `),
+        );
       const sys = ActorSystem.create('cache-time-to-live', sysOptions);
       const ext = sys.extension(CacheExtensionId);
 
       const global = ext.cache('anything') as InMemoryCache;
       await global.set('k', 'v');
-      await sleep(70);   // the elapsed window IS the assertion: 70 ms outlasts the configured 30 ms
+      await sleep(70); // the elapsed window IS the assertion: 70 ms outlasts the configured 30 ms
       expect((await global.get('k')).isNone()).toBe(true);
 
       // The per-name block wins: a minute, so the same write is still there.
       const sessions = ext.cache('sessions') as InMemoryCache;
       await sessions.set('k', 'v');
-      await sleep(70);   // an absence: the same window must NOT expire an entry sized for a minute
+      await sleep(70); // an absence: the same window must NOT expire an entry sized for a minute
       expect((await sessions.get('k')).toNullable()).toBe('v');
 
       await sys.terminate();
@@ -540,12 +555,8 @@ describe('CacheExtension', () => {
     });
   });
 
-
-
   test('setCache replaces the instance for a name (test hook)', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('cache-set', sysOptions);
     const ext = sys.extension(CacheExtensionId);
     const probe = new InMemoryCache();
@@ -588,7 +599,8 @@ function spyOnConstruction<Arguments extends unknown[], Instance>(
  * is captured and compared whole, with a distinct value on each layer.
  */
 describe('CacheExtension builds a named in-memory cache from its own block over the global one', () => {
-  const GLOBAL_BLOCK = 'actor-ts.cache.in-memory { max-entries = 50, cleanup-interval = 30s, time-to-live = 10m, time-to-idle = 5m }';
+  const GLOBAL_BLOCK =
+    'actor-ts.cache.in-memory { max-entries = 50, cleanup-interval = 30s, time-to-live = 10m, time-to-idle = 5m }';
 
   async function optionsBuiltWith(name: string, hocon: string): Promise<unknown> {
     const sysOptions = ActorSystemOptions.create()
@@ -612,26 +624,35 @@ describe('CacheExtension builds a named in-memory cache from its own block over 
   }
 
   test('every leaf of a per-name block reaches the instance, each over the global one', async () => {
-    const options = await optionsBuiltWith('sessions', `
+    const options = await optionsBuiltWith(
+      'sessions',
+      `
       ${GLOBAL_BLOCK}
       actor-ts.cache.sessions.in-memory { max-entries = 7, cleanup-interval = 45s, time-to-live = 2h, time-to-idle = 20m }
-    `);
+    `,
+    );
     expectExactOptions(options, { maxEntries: 7, cleanupMs: 45_000, timeToLiveMs: 7_200_000, timeToIdleMs: 1_200_000 });
   });
 
   test('a per-name cleanup-interval and time-to-idle reach the instance, and the rest comes from the global block', async () => {
-    const options = await optionsBuiltWith('sessions', `
+    const options = await optionsBuiltWith(
+      'sessions',
+      `
       ${GLOBAL_BLOCK}
       actor-ts.cache.sessions.in-memory { cleanup-interval = 45s, time-to-idle = 20m }
-    `);
+    `,
+    );
     expectExactOptions(options, { maxEntries: 50, cleanupMs: 45_000, timeToLiveMs: 600_000, timeToIdleMs: 1_200_000 });
   });
 
   test('another name keeps the global block whole', async () => {
-    const options = await optionsBuiltWith('orders', `
+    const options = await optionsBuiltWith(
+      'orders',
+      `
       ${GLOBAL_BLOCK}
       actor-ts.cache.sessions.in-memory { cleanup-interval = 45s, time-to-idle = 20m }
-    `);
+    `,
+    );
     expectExactOptions(options, { maxEntries: 50, cleanupMs: 30_000, timeToLiveMs: 600_000, timeToIdleMs: 300_000 });
   });
 });
@@ -725,13 +746,16 @@ describe('readInMemoryCacheOptionsFromConfig — the in-memory block, leaf by le
     expectExactOptions(readInMemoryCacheOptionsFromConfig(Config.parseString(hocon), keys), expected);
   });
 
-  test.each(roots)('max-entries in %s is a count: a duration there is refused, not read as milliseconds', (_where, root, keys) => {
-    // Every other fixture writes it as a bare integer, which `getDuration`
-    // returns unchanged as well — this is the case that tells the getters apart.
-    const config = Config.parseString(`${root}.max-entries = 2s`);
-    expect(() => readInMemoryCacheOptionsFromConfig(config, keys)).toThrow(ConfigError);
-    expect(() => readInMemoryCacheOptionsFromConfig(config, keys)).toThrow(keys.maxEntries);
-  });
+  test.each(roots)(
+    'max-entries in %s is a count: a duration there is refused, not read as milliseconds',
+    (_where, root, keys) => {
+      // Every other fixture writes it as a bare integer, which `getDuration`
+      // returns unchanged as well — this is the case that tells the getters apart.
+      const config = Config.parseString(`${root}.max-entries = 2s`);
+      expect(() => readInMemoryCacheOptionsFromConfig(config, keys)).toThrow(ConfigError);
+      expect(() => readInMemoryCacheOptionsFromConfig(config, keys)).toThrow(keys.maxEntries);
+    },
+  );
 
   test('an absent block yields nothing at all, on either root', () => {
     const config = Config.parseString('actor-ts.system.name = x');
@@ -773,16 +797,14 @@ describe('readInMemoryCacheOptionsFromConfig — the in-memory block, leaf by le
   )('the retired %s in %s is refused, naming both spellings', (retired, _where, root, keys, replacement, value) => {
     const config = Config.parseString(`${root}.${retired} = ${value}`);
     expect(() => readInMemoryCacheOptionsFromConfig(config, keys)).toThrow(ConfigError);
-    expect(() => readInMemoryCacheOptionsFromConfig(config, keys))
-      .toThrow(`${root}.${retired} has been renamed to ${root}.${replacement}`);
+    expect(() => readInMemoryCacheOptionsFromConfig(config, keys)).toThrow(
+      `${root}.${retired} has been renamed to ${root}.${replacement}`,
+    );
   });
 
   test('inMemoryCacheKeysUnder composes exactly the keys ConfigKeys declares for the global block', () => {
     // The per-name block is only ever composed, never declared; this is what
     // ties its suffixes to the leaves the global block publishes.
-    expectExactOptions(
-      inMemoryCacheKeysUnder(ConfigKeys.cache.inMemoryOptions.root),
-      ConfigKeys.cache.inMemoryOptions,
-    );
+    expectExactOptions(inMemoryCacheKeysUnder(ConfigKeys.cache.inMemoryOptions.root), ConfigKeys.cache.inMemoryOptions);
   });
 });

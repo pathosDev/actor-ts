@@ -159,8 +159,7 @@ export class ParallelMultiNodeSpecOptionsBuilder extends OptionsBuilder<Parallel
  * for the two spellings differing, and the rule costs one call now that the
  * allow-list is one shared helper instead of four copies (#1515).
  */
-export class ParallelMultiNodeSpecOptionsValidator
-  extends OptionsValidator<ParallelMultiNodeSpecOptionsType> {
+export class ParallelMultiNodeSpecOptionsValidator extends OptionsValidator<ParallelMultiNodeSpecOptionsType> {
   constructor() {
     super('ParallelMultiNodeSpecOptions');
   }
@@ -182,8 +181,6 @@ export class ParallelMultiNodeSpecOptionsValidator
  * {@link ParallelMultiNodeSpecOptionsBuilder} OR a plain
  * {@link ParallelMultiNodeSpecOptionsType}.
  */
-export type ParallelMultiNodeSpecOptions =
-  | ParallelMultiNodeSpecOptionsBuilder
-  | Partial<ParallelMultiNodeSpecOptionsType>;
+export type ParallelMultiNodeSpecOptions = ParallelMultiNodeSpecOptionsBuilder | Partial<ParallelMultiNodeSpecOptionsType>;
 /** Value alias so `ParallelMultiNodeSpecOptions.create()` resolves to the builder. */
 export const ParallelMultiNodeSpecOptions = ParallelMultiNodeSpecOptionsBuilder;

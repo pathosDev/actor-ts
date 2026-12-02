@@ -85,14 +85,17 @@ export class PostgresDurableStateStoreOptionsBuilder extends SealedPayloadOption
  * Accepted input for the Postgres durable-state-store constructor: the fluent
  * {@link PostgresDurableStateStoreOptionsBuilder} OR a plain {@link PostgresDurableStateStoreOptionsType} object.
  */
-export type PostgresDurableStateStoreOptions = PostgresDurableStateStoreOptionsBuilder | Partial<PostgresDurableStateStoreOptionsType>;
+export type PostgresDurableStateStoreOptions =
+  | PostgresDurableStateStoreOptionsBuilder
+  | Partial<PostgresDurableStateStoreOptionsType>;
 /** Value alias so `PostgresDurableStateStoreOptions.create()` / `new PostgresDurableStateStoreOptions()` resolve to the builder. */
 export const PostgresDurableStateStoreOptions = PostgresDurableStateStoreOptionsBuilder;
 
 /** The connection rules every Postgres store shares — see `PostgresOptionsValidatorBase`. */
-export class PostgresDurableStateStoreOptionsValidator
-  extends PostgresOptionsValidatorBase<PostgresDurableStateStoreOptionsType> {
-  constructor() { super('PostgresDurableStateStoreOptions'); }
+export class PostgresDurableStateStoreOptionsValidator extends PostgresOptionsValidatorBase<PostgresDurableStateStoreOptionsType> {
+  constructor() {
+    super('PostgresDurableStateStoreOptions');
+  }
 
   protected rules(s: Partial<PostgresDurableStateStoreOptionsType>): void {
     this.checkConnection(s);

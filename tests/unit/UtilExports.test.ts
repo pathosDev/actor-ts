@@ -68,9 +68,7 @@ describe('util helpers are reachable from the barrel (#1034)', () => {
     });
 
     test('randomUuid is a v4 UUID, not a dashed hex string (#1109)', () => {
-      expect(randomUuid()).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-      );
+      expect(randomUuid()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     });
 
     test('randomString honours the character-class options', () => {
@@ -123,23 +121,21 @@ describe('util helpers are reachable from the barrel (#1034)', () => {
 
   describe('RedactUrlCredentials (#590, #592)', () => {
     test('redactUrlCredentials masks the userinfo and touches nothing else', () => {
-      expect(redactUrlCredentials('amqp://user:pass@rabbit:5672/vhost'))
-        .toBe('amqp://***@rabbit:5672/vhost');
+      expect(redactUrlCredentials('amqp://user:pass@rabbit:5672/vhost')).toBe('amqp://***@rabbit:5672/vhost');
       expect(redactUrlCredentials('not a url')).toBe('not a url');
     });
 
     test('redactedUrlLabel drops the query as well as the userinfo', () => {
-      expect(redactedUrlLabel('wss://user:pass@example.com/ws/orders?token=abc'))
-        .toBe('wss://example.com/ws/orders');
+      expect(redactedUrlLabel('wss://user:pass@example.com/ws/orders?token=abc')).toBe('wss://example.com/ws/orders');
     });
 
     test('redactParsedUrlCredentials masks the credential of a parsed URL and keeps an @ past its host (found while #1458)', () => {
       // Both halves, because a re-export wired to `redactUrlCredentials` would
       // pass the first and mask the second to `https://***@types%2fnode`.
-      expect(redactParsedUrlCredentials(new URL('https://user:pass@registry.example/x')))
-        .toBe('https://***@registry.example/x');
-      expect(redactParsedUrlCredentials(new URL('https://registry.npmjs.org/@types%2fnode')))
-        .toBe('https://registry.npmjs.org/@types%2fnode');
+      expect(redactParsedUrlCredentials(new URL('https://user:pass@registry.example/x'))).toBe('https://***@registry.example/x');
+      expect(redactParsedUrlCredentials(new URL('https://registry.npmjs.org/@types%2fnode'))).toBe(
+        'https://registry.npmjs.org/@types%2fnode',
+      );
     });
   });
 
@@ -147,18 +143,14 @@ describe('util helpers are reachable from the barrel (#1034)', () => {
     test('a missing package rejects with the package name and an install command', async () => {
       const options: LazyImportOptions = { context: 'MyBrokerActor' };
       const attempt = lazyImportModule('actor-ts-no-such-peer-dependency', options);
-      await expect(attempt).rejects.toThrow(
-        /MyBrokerActor requires the 'actor-ts-no-such-peer-dependency' package/,
-      );
-      await expect(attempt).rejects.toThrow(
-        /npm install actor-ts-no-such-peer-dependency/,
-      );
+      await expect(attempt).rejects.toThrow(/MyBrokerActor requires the 'actor-ts-no-such-peer-dependency' package/);
+      await expect(attempt).rejects.toThrow(/npm install actor-ts-no-such-peer-dependency/);
     });
 
     test('installHint overrides the suggested command', async () => {
-      await expect(
-        lazyImportModule('actor-ts-no-such-peer-dependency', { installHint: 'bun add whatever' }),
-      ).rejects.toThrow(/bun add whatever/);
+      await expect(lazyImportModule('actor-ts-no-such-peer-dependency', { installHint: 'bun add whatever' })).rejects.toThrow(
+        /bun add whatever/,
+      );
     });
 
     test('a module that does exist resolves to it', async () => {
@@ -186,7 +178,10 @@ describe('BidirectionalMap is reachable from the barrel (#1035)', () => {
 
 describe('BidirectionalMultiMap is reachable from the barrel (#1037)', () => {
   test('the export is the class, not a look-alike', () => {
-    const map = new BidirectionalMultiMap([['news', 'ada'], ['sport', 'ada']]);
+    const map = new BidirectionalMultiMap([
+      ['news', 'ada'],
+      ['sport', 'ada'],
+    ]);
     expect(map).toBeInstanceOf(BidirectionalMultiMap);
     expect([...map.getKeys('ada')]).toEqual(['news', 'sport']);
     // The participant counts reach the barrel too (#1199), and here they differ
@@ -197,8 +192,7 @@ describe('BidirectionalMultiMap is reachable from the barrel (#1037)', () => {
   });
 
   test('the JSON type is exported alongside it', () => {
-    const wire: BidirectionalMultiMapJson<string, string> =
-      new BidirectionalMultiMap([['news', 'ada']]).toJSON();
+    const wire: BidirectionalMultiMapJson<string, string> = new BidirectionalMultiMap([['news', 'ada']]).toJSON();
     expect(BidirectionalMultiMap.fromJSON(wire).has('news', 'ada')).toBe(true);
   });
 });
@@ -286,9 +280,7 @@ describe('the rest of the util toolbox is reachable on actor-ts/util (#1404)', (
 
   describe('Html', () => {
     test('escapeHtml neutralises element content', () => {
-      expect(escapeHtml('<script>alert(1)</script>')).toBe(
-        '&lt;script&gt;alert(1)&lt;/script&gt;',
-      );
+      expect(escapeHtml('<script>alert(1)</script>')).toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
     });
 
     test('the html tag escapes interpolations and brands the result', () => {

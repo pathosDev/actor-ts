@@ -33,10 +33,7 @@ export const scenario: BrokerScenario<KafkaContext> = {
         });
       }
 
-      await waitFor(`combined inboxes received ${N} records`,
-        () => aInbox.received.length + bInbox.received.length >= N,
-        15_000,
-      );
+      await waitFor(`combined inboxes received ${N} records`, () => aInbox.received.length + bInbox.received.length >= N, 15_000);
       await new Promise((r) => setTimeout(r, 500)); // settle for duplicates
 
       // The protocol guarantee: within a single partition, exactly
@@ -45,7 +42,9 @@ export const scenario: BrokerScenario<KafkaContext> = {
       // consumer — that's fine for proving the group is honoured.
       const total = aInbox.received.length + bInbox.received.length;
       if (total !== N) {
-        throw new Error(`group fan-out: expected ${N} total deliveries, got ${total} (A=${aInbox.received.length}, B=${bInbox.received.length})`);
+        throw new Error(
+          `group fan-out: expected ${N} total deliveries, got ${total} (A=${aInbox.received.length}, B=${bInbox.received.length})`,
+        );
       }
       // Both consumers in the same group → one of them got all
       // messages (single-partition topic).  The OTHER must be empty.

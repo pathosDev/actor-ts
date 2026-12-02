@@ -68,7 +68,7 @@ function sectionAround(path: string, page: string, anchor: string): Section {
   if (anchorAt < 0) {
     throw new Error(
       `${path}: the replay section's anchor phrase "${anchor}" is gone, so this guard can no `
-      + 'longer find the section it is about — re-point it at the new wording.',
+        + 'longer find the section it is about — re-point it at the new wording.',
     );
   }
   const headingAt = page.lastIndexOf('\n### ', anchorAt);
@@ -93,7 +93,7 @@ function bulletAround(path: string, document: string, anchor: string, marker: st
   if (anchorAt < 0) {
     throw new Error(
       `${path}: the anchor phrase "${anchor}" is gone, so this guard can no longer find the `
-      + 'bullet it is about — re-point it at the new wording.',
+        + 'bullet it is about — re-point it at the new wording.',
     );
   }
   const openedAt = document.lastIndexOf(marker, anchorAt);
@@ -113,15 +113,9 @@ function documentationBefore(path: string, source: string, declaration: string):
 
 const englishPage = read(ENGLISH_PAGE);
 const germanPage = read(GERMAN_PAGE);
-const englishSection = sectionAround(
-  ENGLISH_PAGE, englishPage, 'Every gossip frame therefore carries a **sequence**',
-);
-const germanSection = sectionAround(
-  GERMAN_PAGE, germanPage, 'Jeder Gossip-Frame trägt deshalb eine **Sequence**',
-);
-const guardDocumentation = documentationBefore(
-  CLUSTER_SOURCE, read(CLUSTER_SOURCE), 'private admitsGossipSequence(',
-);
+const englishSection = sectionAround(ENGLISH_PAGE, englishPage, 'Every gossip frame therefore carries a **sequence**');
+const germanSection = sectionAround(GERMAN_PAGE, germanPage, 'Jeder Gossip-Frame trägt deshalb eine **Sequence**');
+const guardDocumentation = documentationBefore(CLUSTER_SOURCE, read(CLUSTER_SOURCE), 'private admitsGossipSequence(');
 const roadmap = read(ROADMAP);
 /** The wave retrospective, anchored on the subject rather than the claim. */
 const roadmapResidual = bulletAround(ROADMAP, roadmap, "#112's guard", '\n  - ');
@@ -311,13 +305,12 @@ describe('#112 — the replay bound is stated the way the tests measure it', () 
     expect(
       englishSection.heading,
       `${ENGLISH_PAGE}: the section is headed "${englishSection.heading}", which claims the guard `
-      + 'holds while the sender is a member. It does not — a member learned third-party is `up` '
-      + 'with no mark, and GossipReplayGuard.test.ts merges a recording through it.',
+        + 'holds while the sender is a member. It does not — a member learned third-party is `up` '
+        + 'with no mark, and GossipReplayGuard.test.ts merges a recording through it.',
     ).not.toMatch(/while its sender is (?:still )?a member/i);
-    expect(
-      germanSection.heading,
-      `${GERMAN_PAGE}: same claim, German side — "${germanSection.heading}".`,
-    ).not.toMatch(/solange sein Absender Member ist/i);
+    expect(germanSection.heading, `${GERMAN_PAGE}: same claim, German side — "${germanSection.heading}".`).not.toMatch(
+      /solange sein Absender Member ist/i,
+    );
     // The roadmap needs the same negative, and for a sharper reason than the
     // pages do: its guard is otherwise keyword presence alone, so a passage can
     // name all three ways the mark can be missing *while denying they matter*
@@ -326,8 +319,8 @@ describe('#112 — the replay bound is stated the way the tests measure it', () 
     expect(
       roadmapResidual,
       `${ROADMAP}: the retrospective claims the guard holds while the sender is `
-      + 'a member. It does not, and this file exists because that wording '
-      + 'survived two review passes in three places.',
+        + 'a member. It does not, and this file exists because that wording '
+        + 'survived two review passes in three places.',
     ).not.toMatch(/holds (?:only )?while (?:its |the )?sender is (?:still )?a member/i);
   });
 
@@ -343,10 +336,10 @@ describe('#112 — the replay bound is stated the way the tests measure it', () 
     expect(
       silent,
       `${silent.length} text(s) state #112's bound without naming every way a high-water mark can `
-      + `be absent:\n${silent.join('\n')}\n`
-      + 'All three ways admit a recording, and only the first was ever written down. The other '
-      + 'two are asserted by execution in tests/unit/cluster/GossipReplayGuard.test.ts — the prose '
-      + 'has to agree, or the next reader credits the guard with a hold it does not have.',
+        + `be absent:\n${silent.join('\n')}\n`
+        + 'All three ways admit a recording, and only the first was ever written down. The other '
+        + 'two are asserted by execution in tests/unit/cluster/GossipReplayGuard.test.ts — the prose '
+        + 'has to agree, or the next reader credits the guard with a hold it does not have.',
     ).toEqual([]);
   });
 
@@ -354,19 +347,19 @@ describe('#112 — the replay bound is stated the way the tests measure it', () 
     // The bilingual mirror is 1:1 by project rule, and a count is the cheapest
     // half of that to get wrong: the pages disagreed on "two" for a while
     // because only one of them had been re-measured.
-    const miscounted = BOUND_TEXTS
-      .filter((bound) => bound.residualCount !== undefined && !bound.residualCount.test(bound.text))
-      .map((bound) => `  ${bound.what}`);
+    const miscounted = BOUND_TEXTS.filter(
+      (bound) => bound.residualCount !== undefined && !bound.residualCount.test(bound.text),
+    ).map((bound) => `  ${bound.what}`);
     expect(
       miscounted,
       `${miscounted.length} text(s) no longer say there are three residuals:\n`
-      + `${miscounted.join('\n')}\n`
-      + 'If a required incarnation identity has landed (#823) the count genuinely drops — move '
-      + 'all three texts and the counterfactuals in GossipReplayGuard.test.ts together.',
+        + `${miscounted.join('\n')}\n`
+        + 'If a required incarnation identity has landed (#823) the count genuinely drops — move '
+        + 'all three texts and the counterfactuals in GossipReplayGuard.test.ts together.',
     ).toEqual([]);
   });
 
-  test('both pages name the prune as the one deleting path, and the detector\'s delete only as history', () => {
+  test("both pages name the prune as the one deleting path, and the detector's delete only as history", () => {
     // A deleted entry is where a recording lands, and an evicted sender's mark
     // goes with its entry — so which removal deletes is part of the bound.
     // Until #1834 that was the failure detector's own route under
@@ -389,14 +382,14 @@ describe('#112 — the replay bound is stated the way the tests measure it', () 
     expect(
       stale,
       `${stale.length} replay-section claim(s) about the deleting removal are stale:\n`
-      + `${stale.join('\n')}\n`
-      + 'Since #1834 every removal tombstones, the failure detector\'s own `auto-down` route included, '
-      + 'and keeps the mark until the prune (DowningRouteRefusal.test.ts); the prune is the one path '
-      + 'that deletes. A sentence saying the detector deletes may only be the history, citing #1834.',
+        + `${stale.join('\n')}\n`
+        + "Since #1834 every removal tombstones, the failure detector's own `auto-down` route included, "
+        + 'and keeps the mark until the prune (DowningRouteRefusal.test.ts); the prune is the one path '
+        + 'that deletes. A sentence saying the detector deletes may only be the history, citing #1834.',
     ).toEqual([]);
   });
 
-  test('both pages say per route when an evicted member\'s mark goes', () => {
+  test("both pages say per route when an evicted member's mark goes", () => {
     // Only at the prune behind a tombstone, the `auto-down` route included
     // since #1834 (it deleted, mark and all, at once before).  The wording
     // before #1477 — the mark "is dropped with it" — stated neither, and the
@@ -404,8 +397,9 @@ describe('#112 — the replay bound is stated the way the tests measure it', () 
     // restored verbatim.
     const silent: string[] = [];
     for (const deletion of DELETION_TEXTS) {
-      const markSentences = sentencesOf(deletion.section)
-        .filter((sentence) => deletion.markSentence.every((marker) => marker.test(sentence)));
+      const markSentences = sentencesOf(deletion.section).filter((sentence) =>
+        deletion.markSentence.every((marker) => marker.test(sentence)),
+      );
       if (markSentences.length === 0) {
         silent.push(`  ${deletion.what}:\n      no sentence says when an evicted member's mark goes with its entry`);
       }
@@ -419,9 +413,9 @@ describe('#112 — the replay bound is stated the way the tests measure it', () 
     expect(
       silent,
       `${silent.length} mark passage(s) do not say the mark lasts until the prune on every route:\n`
-      + `${silent.join('\n')}\n`
-      + 'A tombstone keeps the mark along with the entry until the prune, on every removal — the '
-      + 'auto-down route included since #1834.',
+        + `${silent.join('\n')}\n`
+        + 'A tombstone keeps the mark along with the entry until the prune, on every removal — the '
+        + 'auto-down route included since #1834.',
     ).toEqual([]);
   });
 
@@ -445,8 +439,8 @@ describe('#112 — the replay bound is stated the way the tests measure it', () 
     expect(
       justified,
       `${justified.length} sentence(s) justify deleting a member with a heal:\n${justified.join('\n')}\n`
-      + 'Deleting buys no partition-heal recovery: neither side heartbeats or gossips a peer it holds '
-      + 'unreachable, and a deleted one is not in the map at all (#930).',
+        + 'Deleting buys no partition-heal recovery: neither side heartbeats or gossips a peer it holds '
+        + 'unreachable, and a deleted one is not in the map at all (#930).',
     ).toEqual([]);
   });
 
@@ -461,14 +455,14 @@ describe('#112 — the replay bound is stated the way the tests measure it', () 
     expect(
       dependency,
       `${ROADMAP}: the open-items bullet says #112 waits on "${dependency.trim()}". The optional `
-      + 'incarnation #940 landed cannot carry a refusal; #823 is the wire break that makes it '
-      + 'required, and it is the issue a reader has to follow.',
+        + 'incarnation #940 landed cannot carry a refusal; #823 is the wire break that makes it '
+        + 'required, and it is the issue a reader has to follow.',
     ).toMatch(/#823/);
     expect(
       roadmapResidual,
       `${ROADMAP}: the wave retrospective on #112 exists so the conclusion is not re-derived, and `
-      + 'it does not name #823 — the reader is left with an incarnation identity and no way to '
-      + 'tell that the one on the wire today is optional and therefore inert.',
+        + 'it does not name #823 — the reader is left with an incarnation identity and no way to '
+        + 'tell that the one on the wire today is optional and therefore inert.',
     ).toMatch(/#823/);
   });
 });

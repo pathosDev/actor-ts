@@ -57,7 +57,11 @@ const bindings: ServerBinding[] = [];
 
 afterEach(async () => {
   while (bindings.length) {
-    try { await bindings.shift()!.unbind(); } catch { /* ignore */ }
+    try {
+      await bindings.shift()!.unbind();
+    } catch {
+      /* ignore */
+    }
   }
   await Promise.all(systems.splice(0).map((s) => s.terminate().catch(() => {})));
 });
@@ -69,9 +73,7 @@ const BACKENDS: ReadonlyArray<readonly [string, () => HttpServerBackend]> = [
 ];
 
 async function bindEchoServer(makeBackend: () => HttpServerBackend, accepted: number[], maxFrameBytes: number): Promise<string> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('ws-transport-frame-cap', systemOptions);
   systems.push(system);
   const server = system.spawn(() => new EchoServer(accepted), 'echo-server');
@@ -86,7 +88,11 @@ async function bindEchoServer(makeBackend: () => HttpServerBackend, accepted: nu
 }
 
 /** Same, but the cap comes only from HOCON — no route option at all. */
-async function bindEchoServerConfiguredOnly(makeBackend: () => HttpServerBackend, accepted: number[], maxFrameBytes: number): Promise<string> {
+async function bindEchoServerConfiguredOnly(
+  makeBackend: () => HttpServerBackend,
+  accepted: number[],
+  maxFrameBytes: number,
+): Promise<string> {
   const systemOptions = ActorSystemOptions.create()
     .withLogger(new NoopLogger())
     .withLogLevel(LogLevel.Off)
@@ -115,7 +121,10 @@ function wsOpen(url: string, timeoutMs = 5000): Promise<WebSocket> {
       socket.onerror = null;
       resolve(socket);
     };
-    socket.onerror = () => { clearTimeout(timer); reject(new Error('ws errored before open')); };
+    socket.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error('ws errored before open'));
+    };
   });
 }
 
@@ -123,8 +132,22 @@ function wsOpen(url: string, timeoutMs = 5000): Promise<WebSocket> {
 function replyOrClose(socket: WebSocket, timeoutMs = 5000): Promise<{ kind: 'message' } | { kind: 'close'; code: number }> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('timeout waiting for reply or close')), timeoutMs);
-    socket.addEventListener('message', () => { clearTimeout(timer); resolve({ kind: 'message' }); }, { once: true });
-    socket.addEventListener('close', (e: CloseEvent) => { clearTimeout(timer); resolve({ kind: 'close', code: e.code }); }, { once: true });
+    socket.addEventListener(
+      'message',
+      () => {
+        clearTimeout(timer);
+        resolve({ kind: 'message' });
+      },
+      { once: true },
+    );
+    socket.addEventListener(
+      'close',
+      (e: CloseEvent) => {
+        clearTimeout(timer);
+        resolve({ kind: 'close', code: e.code });
+      },
+      { once: true },
+    );
   });
 }
 
@@ -136,7 +159,7 @@ function probeFrame(bytes: number): string {
 }
 
 describe.each(BACKENDS)('%s backend — transport-level WebSocket frame cap (#586, #373)', (_name, makeBackend) => {
-  test('a frame above the route\'s own cap is cut off by the transport', async () => {
+  test("a frame above the route's own cap is cut off by the transport", async () => {
     const accepted: number[] = [];
     const url = await bindEchoServer(makeBackend, accepted, NARROW_ROUTE_FRAME_CAP_BYTES);
     const socket = await wsOpen(url);

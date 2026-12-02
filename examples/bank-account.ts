@@ -30,7 +30,10 @@ class AccountActor extends Actor<Command> {
   }
 
   private onDeposit(c: DepositCommand): void {
-    if (c.amount <= 0) { this.reply(new Error(`deposit must be > 0, got ${c.amount}`)); return; }
+    if (c.amount <= 0) {
+      this.reply(new Error(`deposit must be > 0, got ${c.amount}`));
+      return;
+    }
     this.balance += c.amount;
     this.reply({ balance: this.balance });
   }

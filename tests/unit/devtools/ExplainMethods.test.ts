@@ -5,10 +5,7 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { ExplainMethods } from '../../../src/devtools/taps/ExplainTap.js';
 import type { DevToolsRequestMethod } from '../../../src/devtools/protocol/index.js';
-import type {
-  ExplainEntriesPayload,
-  ExplainStatusResult,
-} from '../../../src/devtools/protocol/index.js';
+import type { ExplainEntriesPayload, ExplainStatusResult } from '../../../src/devtools/protocol/index.js';
 import type { DevToolsRequestHandler, DevToolsServer } from '../../../src/devtools/DevToolsServer.js';
 
 class WorkerActor extends Actor<string> {
@@ -164,9 +161,11 @@ describe('ExplainMethods', () => {
     const { server, invoke } = fakeServer();
     new ExplainMethods(system).install(server);
 
-    await expect(invoke('explain.enable', {
-      path: 'actor-ts://rpc-missing/user/nope',
-    })).rejects.toThrow(/no such actor/);
+    await expect(
+      invoke('explain.enable', {
+        path: 'actor-ts://rpc-missing/user/nope',
+      }),
+    ).rejects.toThrow(/no such actor/);
   });
 
   test('rejects a missing or malformed path', async () => {
@@ -184,9 +183,7 @@ describe('ExplainMethods', () => {
     const { server, invoke } = fakeServer();
     new ExplainMethods(system).install(server);
 
-    await expect(invoke('explain.enable', { path: ref.path.toString(), capacity: 0 }))
-      .rejects.toThrow(/capacity/);
-    await expect(invoke('explain.enable', { path: ref.path.toString(), capacity: 1.5 }))
-      .rejects.toThrow(/capacity/);
+    await expect(invoke('explain.enable', { path: ref.path.toString(), capacity: 0 })).rejects.toThrow(/capacity/);
+    await expect(invoke('explain.enable', { path: ref.path.toString(), capacity: 1.5 })).rejects.toThrow(/capacity/);
   });
 });

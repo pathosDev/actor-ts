@@ -46,17 +46,19 @@ const JAVASCRIPT_RUNTIMES: ReadonlySet<string> = new Set(['bun', 'node', 'deno']
 
 /** What each scenario actually measures, in one line, for the reader. */
 const SCENARIO_DESCRIPTIONS: Readonly<Record<ScenarioName, string>> = {
-  'spawn': 'Create a batch of actors and take them through their full lifecycle — '
-    + 'spawn, confirmed start, stop, confirmed stop.',
+  spawn:
+    'Create a batch of actors and take them through their full lifecycle — ' + 'spawn, confirmed start, stop, confirmed stop.',
   'tell-throughput': 'Fire-and-forget messages into one actor and read back how many it handled.',
-  'ask-round-trip': 'Sequential request/response round trips, depth 1 — a latency measurement, '
+  'ask-round-trip':
+    'Sequential request/response round trips, depth 1 — a latency measurement, '
     + 'so the percentiles are the point and throughput is derived.',
   'ping-pong': 'Two actors volleying — the scheduler with nothing else in the way.',
-  'parallel-workload': 'Sixty-four independent actors, one message each per iteration, every message '
+  'parallel-workload':
+    'Sixty-four independent actors, one message each per iteration, every message '
     + 'a fixed number of xorshift32 rounds — the one shape multithreading exists for. Each arm uses '
     + 'its natural parallelism: the JVM and .NET arms their default schedulers over every core, '
     + 'actor-ts worker threads through `actor-ts.parallelism.workers = auto`, nact and XState one '
-    + 'thread. Every reply carries the loop\'s result and the row\'s checksum is recomputed before '
+    + "thread. Every reply carries the loop's result and the row's checksum is recomputed before "
     + 'it is published, so the work is proven done, not assumed.',
 };
 
@@ -68,15 +70,14 @@ type LoadedResult = {
 function loadResults(): LoadedResult[] {
   let entries: string[];
   try {
-    entries = readdirSync(RESULTS_DIRECTORY).filter((f) => f.endsWith('.json')).sort();
+    entries = readdirSync(RESULTS_DIRECTORY)
+      .filter((f) => f.endsWith('.json'))
+      .sort();
   } catch {
     entries = [];
   }
   if (entries.length === 0) {
-    console.error(
-      `No result files in ${RESULTS_DIRECTORY}.\n`
-      + '  Measure something first:  bun run bench:compare',
-    );
+    console.error(`No result files in ${RESULTS_DIRECTORY}.\n` + '  Measure something first:  bun run bench:compare');
     process.exit(1);
   }
   return entries.map((fileName) => ({
@@ -97,7 +98,7 @@ function validate(results: ReadonlyArray<LoadedResult>): string[] {
     if (content.schemaVersion !== RESULT_SCHEMA_VERSION) {
       problems.push(
         `${fileName}: schemaVersion ${content.schemaVersion}, expected ${RESULT_SCHEMA_VERSION}. `
-        + 'Re-run the arm rather than reading it with the current reader.',
+          + 'Re-run the arm rather than reading it with the current reader.',
       );
       continue;
     }
@@ -108,55 +109,55 @@ function validate(results: ReadonlyArray<LoadedResult>): string[] {
       if (scenario.completedOperations !== scenario.expectedOperations) {
         problems.push(
           `${label}: completed ${scenario.completedOperations} of `
-          + `${scenario.expectedOperations} operations — a row may not be published for `
-          + 'work that did not happen (#1027).',
+            + `${scenario.expectedOperations} operations — a row may not be published for `
+            + 'work that did not happen (#1027).',
         );
       }
 
-      const canonical = WORKLOAD.find(
-        (w) => w.scenario === scenario.scenario && w.case === scenario.case,
-      );
+      const canonical = WORKLOAD.find((w) => w.scenario === scenario.scenario && w.case === scenario.case);
       if (canonical === undefined) {
         problems.push(
           `${label}: not a case in js/workload.ts. Either the workload moved and this `
-          + 'result is stale, or the arm invented a row nothing else measured.',
+            + 'result is stale, or the arm invented a row nothing else measured.',
         );
         continue;
       }
       if (canonical.opsPerIteration !== scenario.opsPerIteration) {
         problems.push(
           `${label}: opsPerIteration ${scenario.opsPerIteration}, but js/workload.ts says `
-          + `${canonical.opsPerIteration}. The arms are not running the same benchmark.`,
+            + `${canonical.opsPerIteration}. The arms are not running the same benchmark.`,
         );
       }
       if (canonical.warmupIterations !== scenario.warmupIterations) {
         problems.push(
           `${label}: warmupIterations ${scenario.warmupIterations}, but js/workload.ts says `
-          + `${canonical.warmupIterations}. An arm measured mid-compilation is not comparable.`,
+            + `${canonical.warmupIterations}. An arm measured mid-compilation is not comparable.`,
         );
       }
       if (canonical.scenario === 'parallel-workload') {
-        if (scenario.actorCount !== canonical.actorCount
-          || scenario.workIterationsPerMessage !== canonical.workIterationsPerMessage) {
+        if (
+          scenario.actorCount !== canonical.actorCount
+          || scenario.workIterationsPerMessage !== canonical.workIterationsPerMessage
+        ) {
           problems.push(
             `${label}: actorCount ${scenario.actorCount} × ${scenario.workIterationsPerMessage} rounds, `
-            + `but js/workload.ts says ${canonical.actorCount} × ${canonical.workIterationsPerMessage}. `
-            + 'The arms are not doing the same work.',
+              + `but js/workload.ts says ${canonical.actorCount} × ${canonical.workIterationsPerMessage}. `
+              + 'The arms are not doing the same work.',
           );
         }
         const expected = expectedChecksum(canonical);
         if (scenario.checksum !== expected) {
           problems.push(
             `${label}: checksum ${scenario.checksum}, but the workload's work sums to ${expected}. `
-            + 'The row was measured over work that did not happen — a skipped message, or a loop the '
-            + 'compiler elided — and may not be published (#1565).',
+              + 'The row was measured over work that did not happen — a skipped message, or a loop the '
+              + 'compiler elided — and may not be published (#1565).',
           );
         }
       }
       if (canonical.iterations !== scenario.iterations) {
         problems.push(
           `${label}: iterations ${scenario.iterations}, but js/workload.ts says `
-          + `${canonical.iterations}. The arms are not running the same benchmark.`,
+            + `${canonical.iterations}. The arms are not running the same benchmark.`,
         );
       }
     }
@@ -204,28 +205,22 @@ function footnoteMarker(registry: FootnoteRegistry, note: string): string {
   return `[^${index}]`;
 }
 
-function scenarioRow(
-  result: LoadedResult,
-  scenario: ScenarioResult,
-  registry: FootnoteRegistry,
-): string {
+function scenarioRow(result: LoadedResult, scenario: ScenarioResult, registry: FootnoteRegistry): string {
   const marker = scenario.notes === undefined ? '' : ` ${footnoteMarker(registry, scenario.notes)}`;
   const memory = scenario.rssDeltaBytes === undefined ? '—' : formatMemory(scenario.rssDeltaBytes);
-  return `| ${result.content.framework.name}${marker} `
+  return (
+    `| ${result.content.framework.name}${marker} `
     + `| ${result.content.runtime.name} ${result.content.runtime.version} `
     + `| ${formatRate(scenario.opsPerSecond, scenario.unit)} `
     + `| ${formatSpread(scenario)} `
     + `| ${formatNs(scenario.perOperationNs)} `
     + `| ${formatNs(scenario.p50Ns)} `
     + `| ${formatNs(scenario.p99Ns)} `
-    + `| ${memory} |`;
+    + `| ${memory} |`
+  );
 }
 
-function scenarioSection(
-  scenario: ScenarioName,
-  results: ReadonlyArray<LoadedResult>,
-  registry: FootnoteRegistry,
-): string {
+function scenarioSection(scenario: ScenarioName, results: ReadonlyArray<LoadedResult>, registry: FootnoteRegistry): string {
   const cases = WORKLOAD.filter((w) => w.scenario === scenario);
   const lines: string[] = [`## ${scenario}`, '', SCENARIO_DESCRIPTIONS[scenario], ''];
 
@@ -233,25 +228,24 @@ function scenarioSection(
     lines.push(`### ${workloadCase.case}`, '');
     lines.push(
       `${formatCount(workloadCase.iterations)} measured iterations of `
-      + `${formatCount(workloadCase.opsPerIteration)} ${workloadCase.unit}(s) each — `
-      + `${formatCount(workloadCase.iterations * workloadCase.opsPerIteration)} operations per arm, `
-      + 'every one of them completion-verified.',
+        + `${formatCount(workloadCase.opsPerIteration)} ${workloadCase.unit}(s) each — `
+        + `${formatCount(workloadCase.iterations * workloadCase.opsPerIteration)} operations per arm, `
+        + 'every one of them completion-verified.',
       '',
     );
 
     const groups: ReadonlyArray<readonly [string, ReadonlyArray<LoadedResult>]> = [
-      ['JavaScript — same machine, same harness',
-        results.filter((r) => JAVASCRIPT_RUNTIMES.has(r.content.runtime.name))],
-      ['Cross-language — different virtual machine, mirrored harness',
-        results.filter((r) => !JAVASCRIPT_RUNTIMES.has(r.content.runtime.name))],
+      ['JavaScript — same machine, same harness', results.filter((r) => JAVASCRIPT_RUNTIMES.has(r.content.runtime.name))],
+      [
+        'Cross-language — different virtual machine, mirrored harness',
+        results.filter((r) => !JAVASCRIPT_RUNTIMES.has(r.content.runtime.name)),
+      ],
     ];
 
     for (const [heading, groupResults] of groups) {
       const rows = groupResults
         .map((result) => {
-          const measured = result.content.scenarios.find(
-            (s) => s.scenario === scenario && s.case === workloadCase.case,
-          );
+          const measured = result.content.scenarios.find((s) => s.scenario === scenario && s.case === workloadCase.case);
           return measured === undefined ? null : scenarioRow(result, measured, registry);
         })
         .filter((row): row is string => row !== null);
@@ -284,13 +278,13 @@ function environmentSection(results: ReadonlyArray<LoadedResult>): string {
     const environment = content.environment;
     lines.push(
       `| ${content.framework.name} (${content.runtime.name}) `
-      + `| ${environment.date} `
-      + `| ${environment.actorTsVersion} `
-      + `| \`${environment.actorTsCommit}\` `
-      + `| ${environment.cpuModel} `
-      + `| ${environment.logicalCores} `
-      + `| ${(environment.memoryBytes / 1024 ** 3).toFixed(1)} GiB `
-      + `| ${environment.os} |`,
+        + `| ${environment.date} `
+        + `| ${environment.actorTsVersion} `
+        + `| \`${environment.actorTsCommit}\` `
+        + `| ${environment.cpuModel} `
+        + `| ${environment.logicalCores} `
+        + `| ${(environment.memoryBytes / 1024 ** 3).toFixed(1)} GiB `
+        + `| ${environment.os} |`,
     );
   }
   lines.push('');
@@ -311,8 +305,8 @@ function armsSection(results: ReadonlyArray<LoadedResult>): string {
   for (const { content } of results) {
     lines.push(
       `| ${content.framework.name} | ${content.framework.version} | ${content.framework.language} `
-      + `| ${content.framework.license} | ${content.runtime.name} ${content.runtime.version} `
-      + `| ${content.rounds ?? 1} |`,
+        + `| ${content.framework.license} | ${content.runtime.name} ${content.runtime.version} `
+        + `| ${content.rounds ?? 1} |`,
     );
   }
   lines.push('');
@@ -321,9 +315,12 @@ function armsSection(results: ReadonlyArray<LoadedResult>): string {
 
 function skippedSection(results: ReadonlyArray<LoadedResult>): string {
   const rows = results.flatMap(({ content }) =>
-    content.skippedScenarios.map((skipped) =>
-      `| ${content.framework.name} | ${skipped.scenario}${skipped.case === undefined ? '' : `/${skipped.case}`} `
-      + `| ${skipped.reason} |`));
+    content.skippedScenarios.map(
+      (skipped) =>
+        `| ${content.framework.name} | ${skipped.scenario}${skipped.case === undefined ? '' : `/${skipped.case}`} `
+        + `| ${skipped.reason} |`,
+    ),
+  );
 
   if (rows.length === 0) return '';
 
@@ -410,26 +407,23 @@ function renderMarkdown(results: ReadonlyArray<LoadedResult>): string {
     '- **The main benchmark suite still publishes no numbers**; its cluster',
     '  suites have no row here either, and `cluster/tcp-message-cost.ts` is the',
     '  one of them that crosses a real socket (#1177).',
-    ...unmeasured.map((scenario) =>
-      `- **\`${scenario}\` is defined and implemented in every arm but not yet measured.** `
-      + 'Its rows appear with the next full `bun run bench:compare` run (#1565, #1331); a '
-      + 'scenario is published whole or not at all.'),
+    ...unmeasured.map(
+      (scenario) =>
+        `- **\`${scenario}\` is defined and implemented in every arm but not yet measured.** `
+        + 'Its rows appear with the next full `bun run bench:compare` run (#1565, #1331); a '
+        + 'scenario is published whole or not at all.',
+    ),
     '',
   ].join('\n');
 
-  const footnotes = registry.texts.length === 0
-    ? ''
-    : ['## Notes', '', ...registry.texts.map((text, index) => `[^${index + 1}]: ${text}`), ''].join('\n');
+  const footnotes =
+    registry.texts.length === 0
+      ? ''
+      : ['## Notes', '', ...registry.texts.map((text, index) => `[^${index + 1}]: ${text}`), ''].join('\n');
 
-  return [
-    header,
-    environmentSection(results),
-    armsSection(results),
-    ...sections,
-    skippedSection(results),
-    footnotes,
-    footer,
-  ].filter((section) => section.length > 0).join('\n');
+  return [header, environmentSection(results), armsSection(results), ...sections, skippedSection(results), footnotes, footer]
+    .filter((section) => section.length > 0)
+    .join('\n');
 }
 
 /* --------------------------------- main ----------------------------------- */
@@ -456,14 +450,12 @@ function main(): void {
   for (const workloadCase of headline) {
     console.log(`  ${ansi.bold(`${workloadCase.scenario} · ${workloadCase.case}`)}`);
     for (const { content } of results) {
-      const measured = content.scenarios.find(
-        (s) => s.scenario === workloadCase.scenario && s.case === workloadCase.case,
-      );
+      const measured = content.scenarios.find((s) => s.scenario === workloadCase.scenario && s.case === workloadCase.case);
       if (measured === undefined) continue;
       console.log(
         `      ${content.framework.name.padEnd(12)} ${content.runtime.name.padEnd(5)} `
-        + `${formatRate(measured.opsPerSecond, measured.unit).padStart(20)}`
-        + `   p50 ${formatNs(measured.p50Ns).padStart(10)}`,
+          + `${formatRate(measured.opsPerSecond, measured.unit).padStart(20)}`
+          + `   p50 ${formatNs(measured.p50Ns).padStart(10)}`,
       );
     }
     console.log();

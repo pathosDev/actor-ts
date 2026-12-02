@@ -40,9 +40,7 @@ import {
   ORSet,
   decodeCrdt,
 } from '../../../src/crdt/index.js';
-import type {
-  CrdtIdentityFunction, CrdtJson, ORMapJson, ORSetJson,
-} from '../../../src/crdt/index.js';
+import type { CrdtIdentityFunction, CrdtJson, ORMapJson, ORSetJson } from '../../../src/crdt/index.js';
 import { CrdtDecodeError } from '../../../src/crdt/CrdtWireValidation.js';
 import { MAX_CRDT_ENTRIES } from '../../../src/crdt/Constants.js';
 import { InMemoryDurableStateStore } from '../../../src/persistence/durable-state-stores/InMemoryDurableStateStore.js';
@@ -150,9 +148,7 @@ describe('ORSet.fromJSON — files elements under the caller identity', () => {
     // holding the pre-remove state brings that tag — and with it a removed
     // element — back from the dead.
     const before = ORSet.empty<Item>().add('peer', BOOK_10).add('peer', BOOK_12);
-    const after = before
-      .remove(BOOK_10).remove(BOOK_12)
-      .add('peer', BOOK_10).add('peer', BOOK_12);
+    const after = before.remove(BOOK_10).remove(BOOK_12).add('peer', BOOK_10).add('peer', BOOK_12);
     expect(Object.keys(after.toJSON().tombstones)).toHaveLength(2);
 
     const decoded = ORSet.fromJSON<Item>(after.toJSON(), { identity: bySku });
@@ -228,8 +224,7 @@ describe('ORSet.fromJSON — files elements under the caller identity', () => {
   });
 
   test('the default path is byte-identical to what it always was', () => {
-    const set = ORSet.empty<string>().add('a', 'apple').add('b', 'banana')
-      .remove('apple').add('c', 'apple');
+    const set = ORSet.empty<string>().add('a', 'apple').add('b', 'banana').remove('apple').add('c', 'apple');
     const json = set.toJSON();
     expect(ORSet.fromJSON<string>(json).toJSON()).toEqual(json);
   });
@@ -326,8 +321,11 @@ describe('ORMap.fromJSON — re-keys entries and keyset together', () => {
   const decodeCounter = (inner: unknown): GCounter => GCounter.fromJSON(inner as never);
 
   test('membership, reads and writes all agree after the re-key', () => {
-    const remote = ORMap.empty<Tenant, GCounter>()
-      .put('peer', { id: 't-1', label: 'first' }, GCounter.empty().increment('peer', 3));
+    const remote = ORMap.empty<Tenant, GCounter>().put(
+      'peer',
+      { id: 't-1', label: 'first' },
+      GCounter.empty().increment('peer', 3),
+    );
     const decoded = ORMap.fromJSON<Tenant, GCounter>(remote.toJSON(), decodeCounter, { identity: byId });
 
     // `keyset` indexes the same ids as `entries`; re-keying one without the
@@ -338,8 +336,12 @@ describe('ORMap.fromJSON — re-keys entries and keyset together', () => {
     expect(decoded.get(sameTenant)?.value()).toBe(3);
     expect(decoded.size).toBe(1);
 
-    const grown = decoded.update('local', sameTenant, () => GCounter.empty(),
-      (counter) => counter.increment('local', 4));
+    const grown = decoded.update(
+      'local',
+      sameTenant,
+      () => GCounter.empty(),
+      (counter) => counter.increment('local', 4),
+    );
     expect(grown.size).toBe(1);
     expect(grown.get(sameTenant)?.value()).toBe(7);
   });
@@ -360,16 +362,15 @@ describe('ORMap.fromJSON — re-keys entries and keyset together', () => {
     // `ORMap.merge` delegates the veto to `keyset.merge` and inherits whatever
     // that does.  The removal is the only record of the key; a merge with a
     // peer still holding the pre-remove frame must not bring it back.
-    const shared = ORMap.empty<Tenant, GCounter>()
-      .put('peer', { id: 't-1', label: 'first' }, GCounter.empty().increment('peer', 1));
+    const shared = ORMap.empty<Tenant, GCounter>().put(
+      'peer',
+      { id: 't-1', label: 'first' },
+      GCounter.empty().increment('peer', 1),
+    );
     const removedThere = shared.remove({ id: 't-1', label: 'first' });
 
-    const seenRemoved = ORMap.fromJSON<Tenant, GCounter>(
-      removedThere.toJSON(), decodeCounter, { identity: byId },
-    );
-    const seenStale = ORMap.fromJSON<Tenant, GCounter>(
-      shared.toJSON(), decodeCounter, { identity: byId },
-    );
+    const seenRemoved = ORMap.fromJSON<Tenant, GCounter>(removedThere.toJSON(), decodeCounter, { identity: byId });
+    const seenStale = ORMap.fromJSON<Tenant, GCounter>(shared.toJSON(), decodeCounter, { identity: byId });
 
     expect(seenRemoved.merge(seenStale).size).toBe(0);
     expect(seenRemoved.merge(seenStale).has({ id: 't-1', label: 'anything' })).toBe(false);
@@ -406,9 +407,7 @@ describe('ORMap.fromJSON — re-keys entries and keyset together', () => {
       tombstones: frame.keyset.tombstones,
     };
 
-    const decoded = ORMap.fromJSON<Tenant, GCounter>(
-      { ...frame, keyset: legacyKeyset }, decodeCounter, { identity: byId },
-    );
+    const decoded = ORMap.fromJSON<Tenant, GCounter>({ ...frame, keyset: legacyKeyset }, decodeCounter, { identity: byId });
     const renamed: Tenant = { id: 't-1', label: 'renamed' };
     expect(decoded.has(renamed)).toBe(true);
     expect(decoded.get(renamed)?.value()).toBe(4);
@@ -430,8 +429,7 @@ describe('ORMap.fromJSON — re-keys entries and keyset together', () => {
       keyset: { ...frame.keyset, elements: null as unknown as Record<string, string[]> },
     };
 
-    expect(() => ORMap.fromJSON<Tenant, GCounter>(hostile, decodeCounter, { identity: byId }))
-      .toThrow(CrdtDecodeError);
+    expect(() => ORMap.fromJSON<Tenant, GCounter>(hostile, decodeCounter, { identity: byId })).toThrow(CrdtDecodeError);
   });
 
   test('a keyset element value that is not JSON does not throw out of the remap', () => {
@@ -455,7 +453,9 @@ describe('ORMap.fromJSON — re-keys entries and keyset together', () => {
     let thrown: unknown;
     try {
       ORMap.fromJSON<Tenant, GCounter>(hostile, decodeCounter, { identity: byId });
-    } catch (e) { thrown = e; }
+    } catch (e) {
+      thrown = e;
+    }
     expect(thrown).toBeInstanceOf(CrdtDecodeError);
     expect((thrown as Error).message).toContain("ORSet.elements['bad-key']");
   });
@@ -489,7 +489,9 @@ describe('ORMap.fromJSON — re-keys entries and keyset together', () => {
         let thrown: unknown;
         try {
           ORMap.fromJSON<Tenant, GCounter>(frame, decodeCounter, options);
-        } catch (e) { thrown = e; }
+        } catch (e) {
+          thrown = e;
+        }
         const calls = parse.mock.calls.length;
         expect(thrown).toBeInstanceOf(CrdtDecodeError);
         return calls;
@@ -517,14 +519,14 @@ describe('ORMap.fromJSON — re-keys entries and keyset together', () => {
 
     const decoded = ORMap.fromJSON<Tenant, GCounter>(
       { ...honest, keyset: { ...honest.keyset, elements: atCeiling } },
-      decodeCounter, { identity: byId },
+      decodeCounter,
+      { identity: byId },
     );
     expect(decoded.has({ id: 't-1', label: 'renamed' })).toBe(true);
   });
 
   test('the default path is byte-identical to what it always was', () => {
-    const json = ORMap.empty<string, GCounter>()
-      .put('a', 'k', GCounter.empty().increment('a', 1)).toJSON();
+    const json = ORMap.empty<string, GCounter>().put('a', 'k', GCounter.empty().increment('a', 1)).toJSON();
     expect(ORMap.fromJSON<string, GCounter>(json, decodeCounter).toJSON()).toEqual(json);
   });
 });
@@ -550,10 +552,7 @@ describe('decodeCrdt — the identity reaches every kind that has one', () => {
   });
 
   test('a GCounterMap decoded through the dispatcher files entries by the given identity', () => {
-    const json = GCounterMap.empty<Item>()
-      .increment('peer-a', BOOK_10, 2)
-      .increment('peer-b', BOOK_12, 3)
-      .toJSON() as CrdtJson;
+    const json = GCounterMap.empty<Item>().increment('peer-a', BOOK_10, 2).increment('peer-b', BOOK_12, 3).toJSON() as CrdtJson;
 
     expect((decodeCrdt(json) as GCounterMap<Item>).size).toBe(2);
     const told = decodeCrdt(json, bySku as CrdtIdentityFunction) as GCounterMap<Item>;
@@ -585,9 +584,7 @@ describe('decodeCrdt — the identity reaches every kind that has one', () => {
     const renamed: Tenant = { id: 't-1', label: 'renamed' };
 
     expect((decodeCrdt(json) as ORMap<Tenant, GCounter>).has(renamed)).toBe(false);
-    const told = decodeCrdt(
-      json, ((tenant: Tenant) => tenant.id) as CrdtIdentityFunction,
-    ) as ORMap<Tenant, GCounter>;
+    const told = decodeCrdt(json, ((tenant: Tenant) => tenant.id) as CrdtIdentityFunction) as ORMap<Tenant, GCounter>;
     expect(told.has(renamed)).toBe(true);
     expect(told.get(renamed)?.value()).toBe(3);
   });
@@ -609,10 +606,10 @@ describe('decodeCrdt — the identity reaches every kind that has one', () => {
     const cart = ORSet.empty<Item>().add('peer', BOOK_10).add('peer', COFFEE);
     const outer = ORMap.empty<Tenant, ORSet<Item>>().put('peer', { id: 't-1' }, cart);
 
-    const decoded = decodeCrdt(
-      outer.toJSON() as CrdtJson,
-      ((tenant: Tenant) => tenant.id) as CrdtIdentityFunction,
-    ) as ORMap<Tenant, ORSet<Item>>;
+    const decoded = decodeCrdt(outer.toJSON() as CrdtJson, ((tenant: Tenant) => tenant.id) as CrdtIdentityFunction) as ORMap<
+      Tenant,
+      ORSet<Item>
+    >;
 
     expect(decoded.get({ id: 't-1' })?.size).toBe(2);
   });
@@ -674,12 +671,10 @@ describe('DistributedData — a peer frame reaches the caller identity', () => {
 
     // Only now does the application say what the identity is — and it says it
     // the only way there is, through `update`'s factory.
-    data.update<ORSet<Item>>('cart', cartFactory,
-      (cart) => cart.add(data.selfReplicaId(), BOOK_12));
-    await awaitCondition(
-      () => (data.get<ORSet<Item>>('cart')?.value() ?? []).some((item) => item.price === 12),
-      { label: 'the local add was applied on top of the gossiped cart' },
-    );
+    data.update<ORSet<Item>>('cart', cartFactory, (cart) => cart.add(data.selfReplicaId(), BOOK_12));
+    await awaitCondition(() => (data.get<ORSet<Item>>('cart')?.value() ?? []).some((item) => item.price === 12), {
+      label: 'the local add was applied on top of the gossiped cart',
+    });
 
     expect(data.get<ORSet<Item>>('cart')!.size).toBe(1);
   });
@@ -691,8 +686,7 @@ describe('DistributedData — a peer frame reaches the caller identity', () => {
     // frame or the first update lands.
     await sleep(80);
 
-    data.update<ORSet<Item>>('cart', cartFactory,
-      (cart) => cart.add(data.selfReplicaId(), BOOK_10));
+    data.update<ORSet<Item>>('cart', cartFactory, (cart) => cart.add(data.selfReplicaId(), BOOK_10));
     await awaitCondition(() => data.get<ORSet<Item>>('cart') !== undefined, {
       label: 'the local cart exists and its identity has been learned',
     });
@@ -706,10 +700,9 @@ describe('DistributedData — a peer frame reaches the caller identity', () => {
       from: new NodeAddress('ddata-identity-peer-b', 'h', 48_312).toJSON(),
       entries: { cart: ORSet.empty<Item>().add('peer', BOOK_12).toJSON() },
     } as unknown as WireMessage);
-    await awaitCondition(
-      () => JSON.stringify(data.get<ORSet<Item>>('cart')!.toJSON()) !== before,
-      { label: "the peer's frame was merged into the local cart" },
-    );
+    await awaitCondition(() => JSON.stringify(data.get<ORSet<Item>>('cart')!.toJSON()) !== before, {
+      label: "the peer's frame was merged into the local cart",
+    });
 
     expect(data.get<ORSet<Item>>('cart')!.size).toBe(1);
     expect(data.get<ORSet<Item>>('cart')!.has(COFFEE)).toBe(false);
@@ -724,8 +717,7 @@ describe('DistributedData — a peer frame reaches the caller identity', () => {
     // one key collapse with their registers joined.
     type UserId = { readonly tenant: string; readonly id: string };
     const byTenantAndId = (user: UserId): string => `${user.tenant}:${user.id}`;
-    const themesFactory = (): LWWMap<UserId, string> =>
-      LWWMap.empty<UserId, string>({ identity: byTenantAndId });
+    const themesFactory = (): LWWMap<UserId, string> => LWWMap.empty<UserId, string>({ identity: byTenantAndId });
 
     const victim = await startNode('ddata-identity-f', 48_341);
     const data = victim.system.extension(DistributedDataId).start(victim);
@@ -747,12 +739,12 @@ describe('DistributedData — a peer frame reaches the caller identity', () => {
       label: "the peer's two spellings of one key landed under JSON.stringify",
     });
 
-    data.update<LWWMap<UserId, string>>('themes', themesFactory,
-      (themes) => themes.put(data.selfReplicaId(), { tenant: 'acme', id: '2' }, 'dark', 300));
-    await awaitCondition(
-      () => data.get<LWWMap<UserId, string>>('themes')!.has({ tenant: 'acme', id: '2' }),
-      { label: 'the local write landed on the repaired map' },
+    data.update<LWWMap<UserId, string>>('themes', themesFactory, (themes) =>
+      themes.put(data.selfReplicaId(), { tenant: 'acme', id: '2' }, 'dark', 300),
     );
+    await awaitCondition(() => data.get<LWWMap<UserId, string>>('themes')!.has({ tenant: 'acme', id: '2' }), {
+      label: 'the local write landed on the repaired map',
+    });
 
     const themes = data.get<LWWMap<UserId, string>>('themes')!;
     expect(themes.size).toBe(2);
@@ -765,8 +757,7 @@ describe('DistributedData — a peer frame reaches the caller identity', () => {
     // The same startup settle — see the first test in this block.
     await sleep(80);
 
-    data.update<ORSet<Item>>('cart', cartFactory,
-      (cart) => cart.add(data.selfReplicaId(), BOOK_10));
+    data.update<ORSet<Item>>('cart', cartFactory, (cart) => cart.add(data.selfReplicaId(), BOOK_10));
     await awaitCondition(() => data.get<ORSet<Item>>('cart') !== undefined, {
       label: 'the local cart exists and its identity has been learned',
     });
@@ -780,10 +771,9 @@ describe('DistributedData — a peer frame reaches the caller identity', () => {
       key: 'cart',
       value: ORSet.empty<Item>().add('peer', BOOK_12).toJSON(),
     } as unknown as WireMessage);
-    await awaitCondition(
-      () => JSON.stringify(data.get<ORSet<Item>>('cart')!.toJSON()) !== before,
-      { label: "the peer's quorum write was merged into the local cart" },
-    );
+    await awaitCondition(() => JSON.stringify(data.get<ORSet<Item>>('cart')!.toJSON()) !== before, {
+      label: "the peer's quorum write was merged into the local cart",
+    });
 
     expect(data.get<ORSet<Item>>('cart')!.size).toBe(1);
   });
@@ -800,8 +790,9 @@ describe('DurableDistributedDataStore.load — decodes under a supplied identity
     const blind = await new DurableDistributedDataStore(store, 'replica-a').load();
     expect((blind.get('cart') as ORSet<Item>).add('replica-a', BOOK_12).size).toBe(2);
 
-    const told = await new DurableDistributedDataStore(store, 'replica-a')
-      .load((key) => (key === 'cart' ? (bySku as CrdtIdentityFunction) : undefined));
+    const told = await new DurableDistributedDataStore(store, 'replica-a').load((key) =>
+      key === 'cart' ? (bySku as CrdtIdentityFunction) : undefined,
+    );
     expect((told.get('cart') as ORSet<Item>).add('replica-a', BOOK_12).size).toBe(1);
   });
 });
@@ -809,18 +800,15 @@ describe('DurableDistributedDataStore.load — decodes under a supplied identity
 describe('DistributedData — a durable reload keeps the caller identity', () => {
   test('a reloaded key dedupes by SKU again on the first update after the restart', async () => {
     const durable = new InMemoryDurableStateStore();
-    const options = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(durable);
+    const options = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(durable);
 
     const first = await startNode('ddata-identity-durable', 75_401);
     const dataFirst = first.system.extension(DistributedDataId).start(first, options);
-    dataFirst.update<ORSet<Item>>('cart', cartFactory,
-      (cart) => cart.add(dataFirst.selfReplicaId(), BOOK_10));
-    await awaitCondition(
-      async () => (await durable.load(`ddata|${first.selfAddress.toString()}`)).isSome(),
-      { label: 'the pre-restart cart reached the durable store', timeoutMs: 3_000 },
-    );
+    dataFirst.update<ORSet<Item>>('cart', cartFactory, (cart) => cart.add(dataFirst.selfReplicaId(), BOOK_10));
+    await awaitCondition(async () => (await durable.load(`ddata|${first.selfAddress.toString()}`)).isSome(), {
+      label: 'the pre-restart cart reached the durable store',
+      timeoutMs: 3_000,
+    });
     await first.leave();
     await first.system.terminate();
     clusters.length = 0;
@@ -836,12 +824,10 @@ describe('DistributedData — a durable reload keeps the caller identity', () =>
       label: 'the restarted replica loaded its durable view',
     });
 
-    dataSecond.update<ORSet<Item>>('cart', cartFactory,
-      (cart) => cart.add(dataSecond.selfReplicaId(), BOOK_12));
-    await awaitCondition(
-      () => (dataSecond.get<ORSet<Item>>('cart')?.value() ?? []).some((item) => item.price === 12),
-      { label: 'the post-restart add was applied' },
-    );
+    dataSecond.update<ORSet<Item>>('cart', cartFactory, (cart) => cart.add(dataSecond.selfReplicaId(), BOOK_12));
+    await awaitCondition(() => (dataSecond.get<ORSet<Item>>('cart')?.value() ?? []).some((item) => item.price === 12), {
+      label: 'the post-restart add was applied',
+    });
 
     expect(dataSecond.get<ORSet<Item>>('cart')!.size).toBe(1);
   }, 10_000);
@@ -894,18 +880,14 @@ describe('DistributedData — an element the identity refuses keeps the identity
     // not cost the key its identity: both books share a SKU, so under the
     // configured rule they are one entry and under `JSON.stringify` they are
     // two.
-    data.update<ORSet<Item>>('cart', strictCartFactory,
-      (cart) => cart.add(data.selfReplicaId(), BOOK_10));
-    await awaitCondition(
-      () => (data.get<ORSet<Item>>('cart')?.value() ?? []).some((item) => item?.price === 10),
-      { label: 'the first local add was applied' },
-    );
-    data.update<ORSet<Item>>('cart', strictCartFactory,
-      (cart) => cart.add(data.selfReplicaId(), BOOK_12));
-    await awaitCondition(
-      () => (data.get<ORSet<Item>>('cart')?.value() ?? []).some((item) => item?.price === 12),
-      { label: 'the second local add was applied' },
-    );
+    data.update<ORSet<Item>>('cart', strictCartFactory, (cart) => cart.add(data.selfReplicaId(), BOOK_10));
+    await awaitCondition(() => (data.get<ORSet<Item>>('cart')?.value() ?? []).some((item) => item?.price === 10), {
+      label: 'the first local add was applied',
+    });
+    data.update<ORSet<Item>>('cart', strictCartFactory, (cart) => cart.add(data.selfReplicaId(), BOOK_12));
+    await awaitCondition(() => (data.get<ORSet<Item>>('cart')?.value() ?? []).some((item) => item?.price === 12), {
+      label: 'the second local add was applied',
+    });
 
     const cart = data.get<ORSet<Item>>('cart')!;
     expect(cart.value().filter((item) => item?.sku === 'book-1')).toHaveLength(1);

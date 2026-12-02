@@ -33,10 +33,7 @@ export const scenario: BrokerScenario<RedisContext> = {
         });
       }
 
-      await waitFor(`consumer received ${N} entries`,
-        () => inbox.received.length >= N,
-        10_000,
-      );
+      await waitFor(`consumer received ${N} entries`, () => inbox.received.length >= N, 10_000);
       // Verify the fields round-trip.
       const labels = new Set(inbox.received.map((e) => e.fields['label']));
       for (let i = 0; i < N; i++) {

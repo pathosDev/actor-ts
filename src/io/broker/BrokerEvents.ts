@@ -81,9 +81,7 @@ export class BrokerBufferOverflow {
  * outbound buffer is sized `0` (fail-fast mode).
  */
 export class BrokerNotConnected {
-  constructor(
-    public readonly actorPath: string,
-  ) {}
+  constructor(public readonly actorPath: string) {}
 }
 
 /**

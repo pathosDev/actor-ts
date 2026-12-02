@@ -41,16 +41,10 @@ type SinkMailbox = 'bounded' | 'default';
 async function getDropped(host: string, controlPort: number): Promise<DroppedResponse> {
   const response = await fetch(`http://${host}:${controlPort}/test/backpressure/dropped`);
   if (!response.ok) throw new Error(`/test/backpressure/dropped on ${host} → ${response.status}`);
-  return await response.json() as DroppedResponse;
+  return (await response.json()) as DroppedResponse;
 }
 
-async function bombard(
-  host: string,
-  controlPort: number,
-  n: number,
-  sleepMs: number,
-  mailbox: SinkMailbox,
-): Promise<void> {
+async function bombard(host: string, controlPort: number, n: number, sleepMs: number, mailbox: SinkMailbox): Promise<void> {
   const response = await fetch(
     `http://${host}:${controlPort}/test/backpressure/bombard?n=${n}&sleepMs=${sleepMs}&mailbox=${mailbox}`,
     { method: 'POST' },
@@ -85,7 +79,7 @@ export const scenario: Scenario = {
     const target = live[0]!;
 
     const SEND = 15_000;
-    const CAPACITY = 10_000;          // the bounded sink's explicit capacity
+    const CAPACITY = 10_000; // the bounded sink's explicit capacity
     const OVERFLOW = SEND - CAPACITY;
 
     // ---- 1. an explicitly bounded mailbox still drops, and still counts ----
@@ -99,14 +93,14 @@ export const scenario: Scenario = {
     if (bounded.delta < MIN_EXPECTED) {
       throw new Error(
         `[14] expected at least ${MIN_EXPECTED} drops from the bounded sink, observed ${bounded.delta}.  `
-        + 'Likely regression: withMailboxCapacity no longer bounds the mailbox, OR '
-        + 'the BoundedMailbox.onDrop callback is no longer wired to the metric.',
+          + 'Likely regression: withMailboxCapacity no longer bounds the mailbox, OR '
+          + 'the BoundedMailbox.onDrop callback is no longer wired to the metric.',
       );
     }
     if (bounded.lines.length === 0) {
       throw new Error(
         '[14] no `actor_mailbox_dropped_total{...}` lines emitted by /metrics — '
-        + 'metric not registered with labels (class/reason).',
+          + 'metric not registered with labels (class/reason).',
       );
     }
 
@@ -119,14 +113,14 @@ export const scenario: Scenario = {
     if (dflt.delta !== 0) {
       throw new Error(
         `[14] the default mailbox dropped ${dflt.delta} messages; it must drop none.  `
-        + 'Likely regression: the default mailbox is bounded again — #1148 made it '
-        + 'unbounded, and #310 is not coming back by accident.',
+          + 'Likely regression: the default mailbox is bounded again — #1148 made it '
+          + 'unbounded, and #310 is not coming back by accident.',
       );
     }
 
     console.log(
       `[14] verified: ${bounded.delta} drops counted with labels intact on the bounded sink, `
-      + 'and none at all on the default one',
+        + 'and none at all on the default one',
     );
   },
 };

@@ -118,7 +118,10 @@ import {
  */
 
 /** In-process stores start empty, so a stable namespace is enough. */
-const namespacer = (label: string) => (name: string): string => `${label}:${name}`;
+const namespacer =
+  (label: string) =>
+  (name: string): string =>
+    `${label}:${name}`;
 
 /** Wrap a backend so the start cases can count what a store asked of it. */
 type ObserveBackend = <T extends object>(backend: T) => T;
@@ -319,8 +322,7 @@ const journalHarnesses: ReadonlyArray<JournalHarness & StartObservable<Journal>>
     // The fake accepts BEGIN / ROLLBACK and models neither (#959); the live suite runs that scenario.
     capabilities: { transactionRollback: false },
     make: async () => {
-      const journalOptions = PostgresJournalOptions.create()
-        .withPool(new FakePgPool());
+      const journalOptions = PostgresJournalOptions.create().withPool(new FakePgPool());
       return new PostgresJournal(journalOptions);
     },
     // A second table that `delete` has to compact in step with the events —
@@ -337,8 +339,7 @@ const journalHarnesses: ReadonlyArray<JournalHarness & StartObservable<Journal>>
     // The fake accepts BEGIN / ROLLBACK and models neither (#959); the live suite runs that scenario.
     capabilities: { transactionRollback: false },
     make: async () => {
-      const journalOptions = LibSqlJournalOptions.create()
-        .withClient(new FakeLibSqlClient());
+      const journalOptions = LibSqlJournalOptions.create().withClient(new FakeLibSqlClient());
       return new LibSqlJournal(journalOptions);
     },
     makeObserved: async (observe) => {
@@ -350,8 +351,7 @@ const journalHarnesses: ReadonlyArray<JournalHarness & StartObservable<Journal>>
     label: 'D1Journal',
     pid: namespacer('d1'),
     make: async () => {
-      const journalOptions = D1JournalOptions.create()
-        .withClient(new FakeD1Client());
+      const journalOptions = D1JournalOptions.create().withClient(new FakeD1Client());
       return new D1Journal(journalOptions);
     },
     makeObserved: async (observe) => {
@@ -363,8 +363,7 @@ const journalHarnesses: ReadonlyArray<JournalHarness & StartObservable<Journal>>
     label: 'DynamoDbJournal',
     pid: namespacer('dynamodb'),
     make: async () => {
-      const journalOptions = DynamoDbJournalOptions.create()
-        .withOperations(new FakeDynamoDb());
+      const journalOptions = DynamoDbJournalOptions.create().withOperations(new FakeDynamoDb());
       return new DynamoDbJournal(journalOptions);
     },
     makeObserved: async (observe) => {
@@ -376,8 +375,7 @@ const journalHarnesses: ReadonlyArray<JournalHarness & StartObservable<Journal>>
     label: 'MongoJournal',
     pid: namespacer('mongo'),
     make: async () => {
-      const journalOptions = MongoJournalOptions.create()
-        .withClient(new FakeMongoClient());
+      const journalOptions = MongoJournalOptions.create().withClient(new FakeMongoClient());
       return new MongoJournal(journalOptions);
     },
     // Multikey index over the event document itself — no second collection,
@@ -396,8 +394,7 @@ const journalHarnesses: ReadonlyArray<JournalHarness & StartObservable<Journal>>
     // The fake accepts BEGIN / ROLLBACK and models neither (#959); the live suite runs that scenario.
     capabilities: { transactionRollback: false },
     make: async () => {
-      const journalOptions = MsSqlJournalOptions.create()
-        .withPool(new FakeMsSqlPool());
+      const journalOptions = MsSqlJournalOptions.create().withPool(new FakeMsSqlPool());
       return new MsSqlJournal(journalOptions);
     },
     makeObserved: async (observe) => {
@@ -411,8 +408,7 @@ const journalHarnesses: ReadonlyArray<JournalHarness & StartObservable<Journal>>
     // The fake accepts BEGIN / ROLLBACK and models neither (#959); the live suite runs that scenario.
     capabilities: { transactionRollback: false },
     make: async () => {
-      const journalOptions = MariaDbJournalOptions.create()
-        .withPool(new FakeMariaDbPool());
+      const journalOptions = MariaDbJournalOptions.create().withPool(new FakeMariaDbPool());
       return new MariaDbJournal(journalOptions);
     },
     makeQuery: (journal) => new MariaDbQuery(journal as MariaDbJournal),
@@ -493,8 +489,7 @@ const snapshotHarnesses: ReadonlyArray<SnapshotHarness & StartObservable<Snapsho
     pid: namespacer('pg'),
     capabilities: { keepN: 'configurable', pruneFailure: 'injectable' },
     make: async (keepN) => {
-      const storeOptions = PostgresSnapshotStoreOptions.create()
-        .withPool(new FakePgPool());
+      const storeOptions = PostgresSnapshotStoreOptions.create().withPool(new FakePgPool());
       return new PostgresSnapshotStore(keepN === undefined ? storeOptions : storeOptions.withKeepN(keepN));
     },
     makeWithFailingPrune: async (keepN) => {
@@ -513,8 +508,7 @@ const snapshotHarnesses: ReadonlyArray<SnapshotHarness & StartObservable<Snapsho
     pid: namespacer('libsql'),
     capabilities: { keepN: 'configurable' },
     make: async (keepN) => {
-      const storeOptions = LibSqlSnapshotStoreOptions.create()
-        .withClient(new FakeLibSqlClient());
+      const storeOptions = LibSqlSnapshotStoreOptions.create().withClient(new FakeLibSqlClient());
       return new LibSqlSnapshotStore(keepN === undefined ? storeOptions : storeOptions.withKeepN(keepN));
     },
     makeObserved: async (observe) => {
@@ -527,8 +521,7 @@ const snapshotHarnesses: ReadonlyArray<SnapshotHarness & StartObservable<Snapsho
     pid: namespacer('d1'),
     capabilities: { keepN: 'configurable', pruneFailure: 'injectable' },
     make: async (keepN) => {
-      const storeOptions = D1SnapshotStoreOptions.create()
-        .withClient(new FakeD1Client());
+      const storeOptions = D1SnapshotStoreOptions.create().withClient(new FakeD1Client());
       return new D1SnapshotStore(keepN === undefined ? storeOptions : storeOptions.withKeepN(keepN));
     },
     makeWithFailingPrune: async (keepN) => {
@@ -547,8 +540,7 @@ const snapshotHarnesses: ReadonlyArray<SnapshotHarness & StartObservable<Snapsho
     pid: namespacer('dynamodb'),
     capabilities: { keepN: 'configurable', pruneFailure: 'injectable' },
     make: async (keepN) => {
-      const storeOptions = DynamoDbSnapshotStoreOptions.create()
-        .withOperations(new FakeDynamoDb());
+      const storeOptions = DynamoDbSnapshotStoreOptions.create().withOperations(new FakeDynamoDb());
       return new DynamoDbSnapshotStore(keepN === undefined ? storeOptions : storeOptions.withKeepN(keepN));
     },
     makeWithFailingPrune: async (keepN) => {
@@ -567,8 +559,7 @@ const snapshotHarnesses: ReadonlyArray<SnapshotHarness & StartObservable<Snapsho
     pid: namespacer('mongo'),
     capabilities: { keepN: 'configurable', pruneFailure: 'injectable' },
     make: async (keepN) => {
-      const storeOptions = MongoSnapshotStoreOptions.create()
-        .withClient(new FakeMongoClient());
+      const storeOptions = MongoSnapshotStoreOptions.create().withClient(new FakeMongoClient());
       return new MongoSnapshotStore(keepN === undefined ? storeOptions : storeOptions.withKeepN(keepN));
     },
     makeWithFailingPrune: async (keepN) => {
@@ -587,8 +578,7 @@ const snapshotHarnesses: ReadonlyArray<SnapshotHarness & StartObservable<Snapsho
     pid: namespacer('mssql'),
     capabilities: { keepN: 'configurable' },
     make: async (keepN) => {
-      const storeOptions = MsSqlSnapshotStoreOptions.create()
-        .withPool(new FakeMsSqlPool());
+      const storeOptions = MsSqlSnapshotStoreOptions.create().withPool(new FakeMsSqlPool());
       return new MsSqlSnapshotStore(keepN === undefined ? storeOptions : storeOptions.withKeepN(keepN));
     },
     makeObserved: async (observe) => {
@@ -601,8 +591,7 @@ const snapshotHarnesses: ReadonlyArray<SnapshotHarness & StartObservable<Snapsho
     pid: namespacer('mariadb'),
     capabilities: { keepN: 'configurable', pruneFailure: 'injectable' },
     make: async (keepN) => {
-      const storeOptions = MariaDbSnapshotStoreOptions.create()
-        .withPool(new FakeMariaDbPool());
+      const storeOptions = MariaDbSnapshotStoreOptions.create().withPool(new FakeMariaDbPool());
       return new MariaDbSnapshotStore(keepN === undefined ? storeOptions : storeOptions.withKeepN(keepN));
     },
     makeWithFailingPrune: async (keepN) => {
@@ -628,8 +617,7 @@ const durableStateHarnesses: ReadonlyArray<DurableStateHarness & StartObservable
     label: 'PostgresDurableStateStore',
     pid: namespacer('pg'),
     make: async () => {
-      const storeOptions = PostgresDurableStateStoreOptions.create()
-        .withPool(new FakePgPool());
+      const storeOptions = PostgresDurableStateStoreOptions.create().withPool(new FakePgPool());
       return new PostgresDurableStateStore(storeOptions);
     },
     makeObserved: async (observe) => {
@@ -661,8 +649,7 @@ const durableStateHarnesses: ReadonlyArray<DurableStateHarness & StartObservable
     label: 'LibSqlDurableStateStore',
     pid: namespacer('libsql'),
     make: async () => {
-      const storeOptions = LibSqlDurableStateStoreOptions.create()
-        .withClient(new FakeLibSqlClient());
+      const storeOptions = LibSqlDurableStateStoreOptions.create().withClient(new FakeLibSqlClient());
       return new LibSqlDurableStateStore(storeOptions);
     },
     makeObserved: async (observe) => {
@@ -674,8 +661,7 @@ const durableStateHarnesses: ReadonlyArray<DurableStateHarness & StartObservable
     label: 'D1DurableStateStore',
     pid: namespacer('d1'),
     make: async () => {
-      const storeOptions = D1DurableStateStoreOptions.create()
-        .withClient(new FakeD1Client());
+      const storeOptions = D1DurableStateStoreOptions.create().withClient(new FakeD1Client());
       return new D1DurableStateStore(storeOptions);
     },
     makeObserved: async (observe) => {
@@ -687,8 +673,7 @@ const durableStateHarnesses: ReadonlyArray<DurableStateHarness & StartObservable
     label: 'DynamoDbDurableStateStore',
     pid: namespacer('dynamodb'),
     make: async () => {
-      const storeOptions = DynamoDbDurableStateStoreOptions.create()
-        .withOperations(new FakeDynamoDb());
+      const storeOptions = DynamoDbDurableStateStoreOptions.create().withOperations(new FakeDynamoDb());
       return new DynamoDbDurableStateStore(storeOptions);
     },
     makeObserved: async (observe) => {
@@ -700,8 +685,7 @@ const durableStateHarnesses: ReadonlyArray<DurableStateHarness & StartObservable
     label: 'MongoDurableStateStore',
     pid: namespacer('mongo'),
     make: async () => {
-      const storeOptions = MongoDurableStateStoreOptions.create()
-        .withClient(new FakeMongoClient());
+      const storeOptions = MongoDurableStateStoreOptions.create().withClient(new FakeMongoClient());
       return new MongoDurableStateStore(storeOptions);
     },
     makeObserved: async (observe) => {
@@ -713,8 +697,7 @@ const durableStateHarnesses: ReadonlyArray<DurableStateHarness & StartObservable
     label: 'MsSqlDurableStateStore',
     pid: namespacer('mssql'),
     make: async () => {
-      const storeOptions = MsSqlDurableStateStoreOptions.create()
-        .withPool(new FakeMsSqlPool());
+      const storeOptions = MsSqlDurableStateStoreOptions.create().withPool(new FakeMsSqlPool());
       return new MsSqlDurableStateStore(storeOptions);
     },
     makeObserved: async (observe) => {
@@ -726,8 +709,7 @@ const durableStateHarnesses: ReadonlyArray<DurableStateHarness & StartObservable
     label: 'MariaDbDurableStateStore',
     pid: namespacer('mariadb'),
     make: async () => {
-      const storeOptions = MariaDbDurableStateStoreOptions.create()
-        .withPool(new FakeMariaDbPool());
+      const storeOptions = MariaDbDurableStateStoreOptions.create().withPool(new FakeMariaDbPool());
       return new MariaDbDurableStateStore(storeOptions);
     },
     makeObserved: async (observe) => {
@@ -747,10 +729,14 @@ function bind<Harness extends { readonly label: string }>(
       for (const scenario of scenarios) {
         const skipReason = scenario.skip?.(harness) ?? null;
         if (skipReason !== null) {
-          test.skip(`${scenario.name} (${skipReason})`, () => { /* capability gap */ });
+          test.skip(`${scenario.name} (${skipReason})`, () => {
+            /* capability gap */
+          });
           continue;
         }
-        test(scenario.name, async () => { await scenario.run(harness); });
+        test(scenario.name, async () => {
+          await scenario.run(harness);
+        });
       }
     });
   }
@@ -832,7 +818,9 @@ function bindStart<Store extends StartableStore>(
       const makeObserved = harness.makeObserved;
       if (makeObserved === undefined) {
         for (const name of [START_CASES.openOnce, START_CASES.reuse, START_CASES.closed]) {
-          test.skip(`${name} (no start(): nothing to open eagerly)`, () => { /* capability gap */ });
+          test.skip(`${name} (no start(): nothing to open eagerly)`, () => {
+            /* capability gap */
+          });
         }
         return;
       }
@@ -881,7 +869,10 @@ function bindStart<Store extends StartableStore>(
         await startOf(started)();
         await closeQuietly(started);
         const afterClose = counter.calls;
-        const failure = await startOf(started)().then(() => null, (e: unknown) => e);
+        const failure = await startOf(started)().then(
+          () => null,
+          (e: unknown) => e,
+        );
         expect(failure).toBeInstanceOf(JournalError);
         expect((failure as Error).message).toMatch(/is closed/);
         expect(counter.calls).toBe(afterClose);
@@ -890,7 +881,10 @@ function bindStart<Store extends StartableStore>(
         const untouched = new BackendCallCounter();
         const neverStarted = await makeObserved(untouched.observe);
         await closeQuietly(neverStarted);
-        const neverStartedFailure = await startOf(neverStarted)().then(() => null, (e: unknown) => e);
+        const neverStartedFailure = await startOf(neverStarted)().then(
+          () => null,
+          (e: unknown) => e,
+        );
         expect(neverStartedFailure).toBeInstanceOf(JournalError);
         expect(untouched.calls).toBe(0);
       });

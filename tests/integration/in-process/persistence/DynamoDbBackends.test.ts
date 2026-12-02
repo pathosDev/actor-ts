@@ -56,14 +56,14 @@ describe('DynamoDbJournal — table provisioning', () => {
 
   test('autoCreateTables=false creates nothing, and the open fails on a table that does not exist', async () => {
     const operations = new FakeDynamoDb();
-    const journalOptions = DynamoDbJournalOptions.create()
-      .withOperations(operations)
-      .withAutoCreateTables(false);
+    const journalOptions = DynamoDbJournalOptions.create().withOperations(operations).withAutoCreateTables(false);
     const journal = new DynamoDbJournal(journalOptions);
     // Nothing created the table, and the open describes it (#1473), so the
     // first use fails there, naming the table — the honest outcome of "I
     // provision my own tables" when nobody did.
-    await expect(journal.highestSeq('account-1')).rejects.toThrow(/DynamoDbJournal\.open failed: table actor_ts_events does not exist/);
+    await expect(journal.highestSeq('account-1')).rejects.toThrow(
+      /DynamoDbJournal\.open failed: table actor_ts_events does not exist/,
+    );
     expect(operations.log.some((entry) => entry.startsWith('createTable'))).toBe(false);
   });
 
@@ -71,11 +71,12 @@ describe('DynamoDbJournal — table provisioning', () => {
     const operations = new FakeDynamoDb();
     await operations.createTable({
       TableName: 'actor_ts_events',
-      KeySchema: [{ AttributeName: 'pid', KeyType: 'HASH' }, { AttributeName: 'seq', KeyType: 'RANGE' }],
+      KeySchema: [
+        { AttributeName: 'pid', KeyType: 'HASH' },
+        { AttributeName: 'seq', KeyType: 'RANGE' },
+      ],
     });
-    const journalOptions = DynamoDbJournalOptions.create()
-      .withOperations(operations)
-      .withAutoCreateTables(false);
+    const journalOptions = DynamoDbJournalOptions.create().withOperations(operations).withAutoCreateTables(false);
     const journal = new DynamoDbJournal(journalOptions);
 
     await journal.start();
@@ -105,7 +106,7 @@ describe('DynamoDbJournal — atomicity and service limits', () => {
     const operations = new FakeDynamoDb();
     const first = journalWith(operations);
     const second = journalWith(operations);
-    await first.append('account-1', [{ event: 'a' }], 0);         // head is now 1
+    await first.append('account-1', [{ event: 'a' }], 0); // head is now 1
 
     // `second` still believes the stream is empty, so its transaction tries
     // seq 1..3.  `TransactWriteItems` is all-or-nothing, so the fact that only
@@ -137,16 +138,20 @@ describe('DynamoDbJournal — atomicity and service limits', () => {
 
   test('the duplicate-key predicate reads both shapes DynamoDB produces', () => {
     expect(isConditionalCheckFailed({ name: 'ConditionalCheckFailedException' })).toBe(true);
-    expect(isConditionalCheckFailed({
-      name: 'TransactionCanceledException',
-      CancellationReasons: [{ Code: 'None' }, { Code: 'ConditionalCheckFailed' }],
-    })).toBe(true);
+    expect(
+      isConditionalCheckFailed({
+        name: 'TransactionCanceledException',
+        CancellationReasons: [{ Code: 'None' }, { Code: 'ConditionalCheckFailed' }],
+      }),
+    ).toBe(true);
     // A transaction cancelled for throttling or a conflict is retryable and must
     // NOT be mistaken for a concurrency conflict.
-    expect(isConditionalCheckFailed({
-      name: 'TransactionCanceledException',
-      CancellationReasons: [{ Code: 'ThrottlingError' }],
-    })).toBe(false);
+    expect(
+      isConditionalCheckFailed({
+        name: 'TransactionCanceledException',
+        CancellationReasons: [{ Code: 'ThrottlingError' }],
+      }),
+    ).toBe(false);
     expect(isConditionalCheckFailed({ name: 'ProvisionedThroughputExceededException' })).toBe(false);
     expect(isConditionalCheckFailed(new Error('boom'))).toBe(false);
   });
@@ -157,7 +162,7 @@ describe('DynamoDbJournal — the metadata item', () => {
     const operations = new FakeDynamoDb();
     const journal = journalWith(operations);
     await journal.append('account-1', [{ event: 'a' }, { event: 'b' }], 0);
-    await journal.delete('account-1', 2);   // writes the mark at seq 0
+    await journal.delete('account-1', 2); // writes the mark at seq 0
     // A caller reading from 0 must not get the metadata item back as an event.
     expect(await journal.read('account-1', 0)).toEqual([]);
     expect(await journal.highestSeq('account-1')).toBe(2);
@@ -185,7 +190,7 @@ describe('DynamoDbJournal — the metadata item', () => {
     const journal = journalWith(operations);
     await journal.append('account-1', [{ event: 'a' }], 0);
     await journal.append('account-2', [{ event: 'b' }], 0);
-    await journal.delete('account-2', 1);   // account-2 keeps only its mark
+    await journal.delete('account-2', 1); // account-2 keeps only its mark
     const ids = await journal.persistenceIds();
     expect(ids).toContain('account-1');
     // The scan sees the mark item, so the id is still known — asserted rather
@@ -204,7 +209,11 @@ describe('DynamoDbJournal — pagination', () => {
     const operations = new FakeDynamoDb({ pageSize: 2 });
     const journal = journalWith(operations);
     const events = Array.from({ length: 9 }, (_, index) => `event-${index}`);
-    await journal.append('account-1', events.map((event) => ({ event })), 0);
+    await journal.append(
+      'account-1',
+      events.map((event) => ({ event })),
+      0,
+    );
     const read = await journal.read<string>('account-1', 1);
     expect(read.map((event) => event.event)).toEqual(events);
     expect(read.map((event) => event.sequenceNr)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
@@ -214,7 +223,11 @@ describe('DynamoDbJournal — pagination', () => {
   test('a delete spanning several pages removes every event', async () => {
     const operations = new FakeDynamoDb({ pageSize: 2 });
     const journal = journalWith(operations);
-    await journal.append('account-1', Array.from({ length: 9 }, (_, index) => ({ event: `e${index}` })), 0);
+    await journal.append(
+      'account-1',
+      Array.from({ length: 9 }, (_, index) => ({ event: `e${index}` })),
+      0,
+    );
     await journal.delete('account-1', 9);
     expect(await journal.read('account-1', 1)).toEqual([]);
     expect(await journal.highestSeq('account-1')).toBe(9);
@@ -293,9 +306,17 @@ describe('DynamoDbJournal — read consistency (#736)', () => {
   test('a replay spanning pages is not truncated while a read replica lags', async () => {
     const operations = new FakeDynamoDb({ pageSize: 2 });
     const journal = journalWith(operations);
-    await journal.append('account-1', [1, 2, 3, 4, 5].map((event) => ({ event })), 0);
+    await journal.append(
+      'account-1',
+      [1, 2, 3, 4, 5].map((event) => ({ event })),
+      0,
+    );
     operations.freezeReadReplica();
-    await journal.append('account-1', [6, 7].map((event) => ({ event })), 5);
+    await journal.append(
+      'account-1',
+      [6, 7].map((event) => ({ event })),
+      5,
+    );
     // A missing *tail* is the one shape nothing downstream can catch:
     // `assertTrustworthyHistory` sees holes, order and window bounds, but has no
     // independent statement of where the stream ends.  Paged, because the flag
@@ -325,12 +346,10 @@ describe('DynamoDbJournal — read consistency (#736)', () => {
 describe('DynamoDbSnapshotStore — read consistency (#736)', () => {
   test('the two loads ask for a strong read; the retention queries deliberately do not', async () => {
     const operations = new FakeDynamoDb();
-    const storeOptions = DynamoDbSnapshotStoreOptions.create()
-      .withOperations(operations)
-      .withKeepN(1);
+    const storeOptions = DynamoDbSnapshotStoreOptions.create().withOperations(operations).withKeepN(1);
     const store = new DynamoDbSnapshotStore(storeOptions);
     await store.save('account-1', 1, { seq: 1 });
-    await store.save('account-1', 2, { seq: 2 });   // the second save prunes
+    await store.save('account-1', 2, { seq: 2 }); // the second save prunes
     // Everything so far is a write or a retention query, and none of those is
     // strong: a stale retention read can only shift the keep-window down, i.e.
     // under-delete, and doubling the capacity of every `save` to drop one row a
@@ -340,18 +359,13 @@ describe('DynamoDbSnapshotStore — read consistency (#736)', () => {
     const beforeLoads = operations.log.length;
     await store.loadLatest('account-1');
     await store.loadBefore('account-1', 2);
-    expect(operations.log.slice(beforeLoads)).toEqual([
-      'query actor_ts_snapshots strong',
-      'query actor_ts_snapshots strong',
-    ]);
+    expect(operations.log.slice(beforeLoads)).toEqual(['query actor_ts_snapshots strong', 'query actor_ts_snapshots strong']);
     await store.close();
   });
 
   test('loadLatest does not hand back a superseded snapshot while a replica lags', async () => {
     const operations = new FakeDynamoDb();
-    const store = new DynamoDbSnapshotStore(
-      DynamoDbSnapshotStoreOptions.create().withOperations(operations),
-    );
+    const store = new DynamoDbSnapshotStore(DynamoDbSnapshotStoreOptions.create().withOperations(operations));
     await store.save('account-1', 10, { seq: 10 });
     operations.freezeReadReplica();
     await store.save('account-1', 20, { seq: 20 });
@@ -373,9 +387,17 @@ describe('DynamoDb recovery under replica lag (#736)', () => {
   test('a replay under lag folds every event, not a silently truncated prefix', async () => {
     const operations = new FakeDynamoDb();
     const journal = journalWith(operations);
-    await journal.append('account-1', [1, 2, 3].map((event) => ({ event })), 0);
+    await journal.append(
+      'account-1',
+      [1, 2, 3].map((event) => ({ event })),
+      0,
+    );
     operations.freezeReadReplica();
-    await journal.append('account-1', [4, 5].map((event) => ({ event })), 3);
+    await journal.append(
+      'account-1',
+      [4, 5].map((event) => ({ event })),
+      3,
+    );
     const replayed = await replayState<number, number>({
       journal,
       persistenceId: 'account-1',
@@ -397,10 +419,18 @@ describe('DynamoDb recovery under replica lag (#736)', () => {
     const snapshotOperations = new FakeDynamoDb();
     const journal = journalWith(journalOperations);
     const snapshots = snapshotStoreWith(snapshotOperations);
-    await journal.append('account-1', [1, 2, 3].map((event) => ({ event })), 0);
+    await journal.append(
+      'account-1',
+      [1, 2, 3].map((event) => ({ event })),
+      0,
+    );
     journalOperations.freezeReadReplica();
-    await journal.append('account-1', [4, 5].map((event) => ({ event })), 3);
-    await snapshots.save('account-1', 5, 15);       // legitimate, taken at the true head
+    await journal.append(
+      'account-1',
+      [4, 5].map((event) => ({ event })),
+      3,
+    );
+    await snapshots.save('account-1', 5, 15); // legitimate, taken at the true head
     const replayed = await replayState<number, number>({
       journal,
       snapshotStore: snapshots,
@@ -423,11 +453,15 @@ describe('DynamoDb recovery under replica lag (#736)', () => {
     const snapshotOperations = new FakeDynamoDb();
     const journal = journalWith(journalOperations);
     const snapshots = snapshotStoreWith(snapshotOperations);
-    await journal.append('account-1', [1, 2, 3, 4, 5, 6, 7].map((event) => ({ event })), 0);
+    await journal.append(
+      'account-1',
+      [1, 2, 3, 4, 5, 6, 7].map((event) => ({ event })),
+      0,
+    );
     await snapshots.save('account-1', 3, 6);
     snapshotOperations.freezeReadReplica();
     await snapshots.save('account-1', 5, 15);
-    await journal.delete('account-1', 5);          // compact through the newest snapshot
+    await journal.delete('account-1', 5); // compact through the newest snapshot
     const replayed = await replayState<number, number>({
       journal,
       snapshotStore: snapshots,
@@ -450,9 +484,7 @@ describe('DynamoDb recovery under replica lag (#736)', () => {
 describe('DynamoDbSnapshotStore — pruning', () => {
   test('keepN keeps a bounded window and deletes the rest', async () => {
     const operations = new FakeDynamoDb();
-    const storeOptions = DynamoDbSnapshotStoreOptions.create()
-      .withOperations(operations)
-      .withKeepN(2);
+    const storeOptions = DynamoDbSnapshotStoreOptions.create().withOperations(operations).withKeepN(2);
     const store = new DynamoDbSnapshotStore(storeOptions);
     for (const seq of [1, 2, 3, 4, 5]) await store.save('account-1', seq, { seq });
     expect((await store.loadLatest<{ seq: number }>('account-1')).toNullable()?.sequenceNr).toBe(5);
@@ -464,13 +496,10 @@ describe('DynamoDbSnapshotStore — pruning', () => {
 
 describe('DynamoDb* option validation', () => {
   test('rejects a table name DynamoDB would refuse', () => {
-    expect(() => new DynamoDbJournal(DynamoDbJournalOptions.create().withEventsTable('ab')))
-      .toThrow(/eventsTable/);
-    expect(() => new DynamoDbJournal(DynamoDbJournalOptions.create().withEventsTable('has space')))
-      .toThrow(/eventsTable/);
+    expect(() => new DynamoDbJournal(DynamoDbJournalOptions.create().withEventsTable('ab'))).toThrow(/eventsTable/);
+    expect(() => new DynamoDbJournal(DynamoDbJournalOptions.create().withEventsTable('has space'))).toThrow(/eventsTable/);
     // Dots and dashes are legal.
-    expect(() => new DynamoDbJournal(DynamoDbJournalOptions.create().withEventsTable('app.events-v2')))
-      .not.toThrow();
+    expect(() => new DynamoDbJournal(DynamoDbJournalOptions.create().withEventsTable('app.events-v2'))).not.toThrow();
   });
 
   test('rejects an endpoint override that is not an http(s) URL', () => {
@@ -478,41 +507,33 @@ describe('DynamoDb* option validation', () => {
     // — so parsing alone would let a bare host:port through to fail at connect
     // time.  The protocol has to be checked explicitly.
     for (const endpoint of ['localhost:8000', 'ftp://localhost:8000', 'not a url']) {
-      expect(() => new DynamoDbJournal(DynamoDbJournalOptions.create().withEndpoint(endpoint)))
-        .toThrow(/endpoint must be a valid http\(s\) URL/);
+      expect(() => new DynamoDbJournal(DynamoDbJournalOptions.create().withEndpoint(endpoint))).toThrow(
+        /endpoint must be a valid http\(s\) URL/,
+      );
     }
     for (const endpoint of ['http://localhost:8000', 'https://dynamodb.eu-central-1.amazonaws.com']) {
-      expect(() => new DynamoDbJournal(DynamoDbJournalOptions.create().withEndpoint(endpoint)))
-        .not.toThrow();
+      expect(() => new DynamoDbJournal(DynamoDbJournalOptions.create().withEndpoint(endpoint))).not.toThrow();
     }
   });
 
   test('rejects provisioned throughput without provisioned billing', () => {
     // AWS silently ignores capacity under on-demand billing, which makes the
     // mistake invisible — so it is rejected here instead.
-    const mismatched = DynamoDbJournalOptions.create()
-      .withOperations(new FakeDynamoDb())
-      .withProvisionedThroughput(5, 5);
+    const mismatched = DynamoDbJournalOptions.create().withOperations(new FakeDynamoDb()).withProvisionedThroughput(5, 5);
     expect(() => new DynamoDbJournal(mismatched)).toThrow(/only used when billingMode is 'PROVISIONED'/);
   });
 
   test('rejects nonsensical capacity units and billing modes', () => {
-    const zeroCapacity = DynamoDbJournalOptions.create()
-      .withBillingMode('PROVISIONED')
-      .withProvisionedThroughput(0, 5);
+    const zeroCapacity = DynamoDbJournalOptions.create().withBillingMode('PROVISIONED').withProvisionedThroughput(0, 5);
     expect(() => new DynamoDbJournal(zeroCapacity)).toThrow(/readCapacityUnits/);
     const badMode = { billingMode: 'ON_DEMAND' } as never;
     expect(() => new DynamoDbJournal(badMode)).toThrow(/billingMode/);
   });
 
   test('rejects a fractional keepN but accepts 0 as keep-all', () => {
-    const fractional = DynamoDbSnapshotStoreOptions.create()
-      .withOperations(new FakeDynamoDb())
-      .withKeepN(2.5);
+    const fractional = DynamoDbSnapshotStoreOptions.create().withOperations(new FakeDynamoDb()).withKeepN(2.5);
     expect(() => new DynamoDbSnapshotStore(fractional)).toThrow(/keepN/);
-    const keepAll = DynamoDbSnapshotStoreOptions.create()
-      .withOperations(new FakeDynamoDb())
-      .withKeepN(0);
+    const keepAll = DynamoDbSnapshotStoreOptions.create().withOperations(new FakeDynamoDb()).withKeepN(0);
     expect(() => new DynamoDbSnapshotStore(keepAll)).not.toThrow();
   });
 });
@@ -521,12 +542,8 @@ describe('DynamoDb* client ownership', () => {
   test('an injected façade is left open — the caller shares and closes it', async () => {
     const operations = new FakeDynamoDb();
     const journal = journalWith(operations);
-    const snapshots = new DynamoDbSnapshotStore(
-      DynamoDbSnapshotStoreOptions.create().withOperations(operations),
-    );
-    const state = new DynamoDbDurableStateStore(
-      DynamoDbDurableStateStoreOptions.create().withOperations(operations),
-    );
+    const snapshots = new DynamoDbSnapshotStore(DynamoDbSnapshotStoreOptions.create().withOperations(operations));
+    const state = new DynamoDbDurableStateStore(DynamoDbDurableStateStoreOptions.create().withOperations(operations));
     await journal.append('account-1', [{ event: 'a' }], 0);
     await snapshots.save('account-1', 1, { v: 1 });
     await state.upsert('account-1', 0, { v: 1 });
@@ -548,9 +565,10 @@ describe('registerDynamoDbPlugins', () => {
    * `registerDynamoDbPlugins` only populates the factories (the two-step
    * registration #386 is meant to collapse).
    */
-  function bootSystem<Registered>(
-    register: (persistence: PersistenceExtension) => Registered,
-  ): { readonly system: ActorSystem; readonly registered: Registered } {
+  function bootSystem<Registered>(register: (persistence: PersistenceExtension) => Registered): {
+    readonly system: ActorSystem;
+    readonly registered: Registered;
+  } {
     const registrations: Registered[] = [];
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
@@ -563,19 +581,21 @@ describe('registerDynamoDbPlugins', () => {
           },
         },
       })
-      .withPersistence({ plugins: [(persistence) => { registrations.push(register(persistence)); }] });
+      .withPersistence({
+        plugins: [
+          (persistence) => {
+            registrations.push(register(persistence));
+          },
+        ],
+      });
     const system = ActorSystem.create('dynamodb-plugins', systemOptions);
     return { system, registered: registrations[0]! };
   }
 
   test('a shared façade reaches all three stores', async () => {
     const operations = new FakeDynamoDb();
-    const pluginOptions = RegisterDynamoDbPluginsOptions.create()
-      .withOperations(operations)
-      .withRegion('eu-central-1');
-    const { system, registered: handles } = bootSystem(
-      (persistence) => registerDynamoDbPlugins(persistence, pluginOptions),
-    );
+    const pluginOptions = RegisterDynamoDbPluginsOptions.create().withOperations(operations).withRegion('eu-central-1');
+    const { system, registered: handles } = bootSystem((persistence) => registerDynamoDbPlugins(persistence, pluginOptions));
     try {
       const persistence = system.extension(PersistenceExtensionId);
 
@@ -598,11 +618,8 @@ describe('registerDynamoDbPlugins', () => {
 
   test('a leaf keeps its own table name while inheriting the shared façade', async () => {
     const operations = new FakeDynamoDb();
-    const journalOptions = DynamoDbJournalOptions.create()
-      .withEventsTable('ledger_events');
-    const pluginOptions = RegisterDynamoDbPluginsOptions.create()
-      .withOperations(operations)
-      .withJournal(journalOptions);
+    const journalOptions = DynamoDbJournalOptions.create().withEventsTable('ledger_events');
+    const pluginOptions = RegisterDynamoDbPluginsOptions.create().withOperations(operations).withJournal(journalOptions);
     const { system } = bootSystem((persistence) => registerDynamoDbPlugins(persistence, pluginOptions));
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -627,9 +644,7 @@ describe('DynamoDB storage identity (#1358)', () => {
     expect(await journalWith(operations).storageIdentity()).toBe(identity);
 
     // The snapshot store's own table is its own unit of divergence.
-    const snapshotStore = new DynamoDbSnapshotStore(
-      DynamoDbSnapshotStoreOptions.create().withOperations(operations),
-    );
+    const snapshotStore = new DynamoDbSnapshotStore(DynamoDbSnapshotStoreOptions.create().withOperations(operations));
     expect(await snapshotStore.storageIdentity()).not.toBe(identity);
   });
 

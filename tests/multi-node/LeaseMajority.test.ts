@@ -82,8 +82,7 @@ function downedItself(spec: MultiNodeSpec, role: string): boolean {
 /** Which side the lease record's owner sits on. */
 function holderSide(spec: MultiNodeSpec, leaseName: string, scheduler: ManualScheduler): readonly string[] {
   const owner = inMemoryLeaseStore.peek(leaseName, scheduler.now())?.owner;
-  const holder = ROLES.find((role) =>
-    owner === role || owner?.startsWith(spec.addressFor(role).toString()) === true);
+  const holder = ROLES.find((role) => owner === role || owner?.startsWith(spec.addressFor(role).toString()) === true);
   expect(holder, `the lease record names a node of the cluster (owner ${owner})`).toBeDefined();
   return (LEFT as readonly string[]).includes(holder!) ? LEFT : RIGHT;
 }
@@ -103,10 +102,10 @@ async function runEvenSplit(
   const spec = new MultiNodeSpec(options);
   try {
     await spec.start();
-    await spec.advanceUntil(
-      () => ROLES.every((role) => spec.clusterFor(role).upMembers().length === ROLES.length),
-      { budgetMs: 30_000, description: 'every node sees all four members up' },
-    );
+    await spec.advanceUntil(() => ROLES.every((role) => spec.clusterFor(role).upMembers().length === ROLES.length), {
+      budgetMs: 30_000,
+      description: 'every node sees all four members up',
+    });
 
     for (const left of LEFT) {
       for (const right of RIGHT) spec.partition(left, right);
@@ -121,10 +120,10 @@ async function runEvenSplit(
     const survivors = holderSide(spec, leaseName(), scheduler);
     const losers = survivors === LEFT ? RIGHT : LEFT;
     // The tombstones reach the holder's side-mate one gossip round later.
-    await spec.advanceUntil(
-      () => survivors.every((role) => survivesWithItsSide(spec, role)),
-      { budgetMs: 10_000, description: 'the holder\'s whole side is up, seeing exactly its two members' },
-    );
+    await spec.advanceUntil(() => survivors.every((role) => survivesWithItsSide(spec, role)), {
+      budgetMs: 10_000,
+      description: "the holder's whole side is up, seeing exactly its two members",
+    });
     for (const role of survivors) {
       expect(survivesWithItsSide(spec, role), `${role} is on the lease holder's side`).toBe(true);
     }
@@ -138,7 +137,7 @@ async function runEvenSplit(
 }
 
 describe('LeaseMajority — end-to-end split-brain', () => {
-  test('a lease built from configuration: 2/2 partition leaves the holder\'s whole side up and downs the other', async () => {
+  test("a lease built from configuration: 2/2 partition leaves the holder's whole side up and downs the other", async () => {
     inMemoryLeaseStore._clear();
     const scheduler = new ManualScheduler();
     const leaseName = 'split-brain-resolver-1824';
@@ -164,7 +163,11 @@ describe('LeaseMajority — end-to-end split-brain', () => {
       actor-ts.cluster.split-brain-resolver.active-strategy = lease-majority
     `);
     try {
-      await runEvenSplit(() => readDowningFromConfig(configured), () => leaseName, scheduler);
+      await runEvenSplit(
+        () => readDowningFromConfig(configured),
+        () => leaseName,
+        scheduler,
+      );
       // Every node built its own lease, owned by its address and incarnation.
       expect(new Set(owners).size).toBe(ROLES.length);
       expect(owners.every((owner) => owner.includes('#'))).toBe(true);
@@ -174,23 +177,27 @@ describe('LeaseMajority — end-to-end split-brain', () => {
     }
   }, 60_000);
 
-  test('a lease passed in code, one owner per role: 2/2 partition leaves the holder\'s whole side up and downs the other', async () => {
+  test("a lease passed in code, one owner per role: 2/2 partition leaves the holder's whole side up and downs the other", async () => {
     inMemoryLeaseStore._clear();
     const scheduler = new ManualScheduler();
     const leaseName = 'lease-majority-test';
     try {
-      await runEvenSplit((role) => {
-        const leaseOptions = LeaseOptions.create()
-          .withName(leaseName)
-          .withOwner(role)
-          .withTtlMs(LEASE_TTL_MS)
-          .withRenewalIntervalMs(10_000)
-          .withScheduler(scheduler);
-        const leaseMajorityOptions = LeaseMajorityOptions.create()
-          .withLease(new InMemoryLease(leaseOptions))
-          .withAcquireTimeoutMs(2_000);
-        return new LeaseMajority(leaseMajorityOptions);
-      }, () => leaseName, scheduler);
+      await runEvenSplit(
+        (role) => {
+          const leaseOptions = LeaseOptions.create()
+            .withName(leaseName)
+            .withOwner(role)
+            .withTtlMs(LEASE_TTL_MS)
+            .withRenewalIntervalMs(10_000)
+            .withScheduler(scheduler);
+          const leaseMajorityOptions = LeaseMajorityOptions.create()
+            .withLease(new InMemoryLease(leaseOptions))
+            .withAcquireTimeoutMs(2_000);
+          return new LeaseMajority(leaseMajorityOptions);
+        },
+        () => leaseName,
+        scheduler,
+      );
     } finally {
       inMemoryLeaseStore._clear();
     }

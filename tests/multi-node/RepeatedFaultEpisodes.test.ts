@@ -38,7 +38,7 @@ import { bookkeepingViolations, converged, incarnationSeen, replicaSlotViolation
  */
 
 const ROLES = ['a', 'b', 'c', 'd'] as const;
-type Role = typeof ROLES[number];
+type Role = (typeof ROLES)[number];
 
 const GOSSIP_INTERVAL_MS = 100;
 const FAILURE_DETECTOR = {
@@ -65,15 +65,29 @@ async function advanceInGossipSteps(spec: MultiNodeSpec, ms: number): Promise<vo
 
 function statusOf(spec: MultiNodeSpec, observer: Role, subject: Role): string {
   const address = spec.addressFor(subject);
-  return spec.clusterFor(observer).getMembers().find((member) => member.address.equals(address))?.status ?? 'absent';
+  return (
+    spec
+      .clusterFor(observer)
+      .getMembers()
+      .find((member) => member.address.equals(address))?.status ?? 'absent'
+  );
 }
 
 function leaderSeenBy(spec: MultiNodeSpec, observer: Role): string {
-  return spec.clusterFor(observer).leader().fold(() => 'none', (member) => member.address.systemName);
+  return spec
+    .clusterFor(observer)
+    .leader()
+    .fold(
+      () => 'none',
+      (member) => member.address.systemName,
+    );
 }
 
 function incarnations(spec: MultiNodeSpec, observer: Role): Record<Role, string | undefined> {
-  return Object.fromEntries(ROLES.map((role) => [role, incarnationSeen(spec, observer, role)])) as Record<Role, string | undefined>;
+  return Object.fromEntries(ROLES.map((role) => [role, incarnationSeen(spec, observer, role)])) as Record<
+    Role,
+    string | undefined
+  >;
 }
 
 type Split = { readonly left: ReadonlyArray<Role>; readonly right: ReadonlyArray<Role> };
@@ -139,7 +153,9 @@ const entityOverlaps: string[] = [];
 const singletonHosts = new Set<string>();
 
 class Entity extends Actor<Command> {
-  private get node(): string { return this.context.system.name; }
+  private get node(): string {
+    return this.context.system.name;
+  }
 
   override preStart(): void {
     const nodes = liveOn.get(this.entityId) ?? new Set<string>();
@@ -167,10 +183,18 @@ class Entity extends Actor<Command> {
 }
 
 class SingletonMarker extends Actor<string> {
-  private get node(): string { return this.context.system.name; }
-  override preStart(): void { singletonHosts.add(this.node); }
-  override postStop(): void { singletonHosts.delete(this.node); }
-  override onReceive(): void { /* presence is the whole point */ }
+  private get node(): string {
+    return this.context.system.name;
+  }
+  override preStart(): void {
+    singletonHosts.add(this.node);
+  }
+  override postStop(): void {
+    singletonHosts.delete(this.node);
+  }
+  override onReceive(): void {
+    /* presence is the whole point */
+  }
 }
 
 const regions = new Map<string, ActorRef<Command>>();
@@ -242,12 +266,22 @@ async function pingEverything(spec: MultiNodeSpec, from: ReadonlyArray<Role>): P
   const failures: string[] = [];
   for (const role of from) {
     let settled = 0;
-    const asks = entityIds.map((id) => regions.get(role)!.ask<string>({ kind: 'ping', id }, ASK_TIMEOUT_MS)
-      .then(
-        (reply) => { if (!reply.startsWith(`${id}@`)) failures.push(`${role} → ${id}: ${reply}`); },
-        (error: unknown) => { failures.push(`${role} → ${id}: ${(error as Error).message}`); },
-      )
-      .finally(() => { settled += 1; }));
+    const asks = entityIds.map((id) =>
+      regions
+        .get(role)!
+        .ask<string>({ kind: 'ping', id }, ASK_TIMEOUT_MS)
+        .then(
+          (reply) => {
+            if (!reply.startsWith(`${id}@`)) failures.push(`${role} → ${id}: ${reply}`);
+          },
+          (error: unknown) => {
+            failures.push(`${role} → ${id}: ${(error as Error).message}`);
+          },
+        )
+        .finally(() => {
+          settled += 1;
+        }),
+    );
     // Past the deadline every ask has settled one way or the other.
     await settleUntil(spec, () => settled === asks.length, {
       budgetMs: ASK_TIMEOUT_MS + GOSSIP_INTERVAL_MS,
@@ -272,7 +306,10 @@ function shardHomesSeenBy(spec: MultiNodeSpec, observer: Role): Map<number, stri
 }
 
 function renderShardHomes(homes: Map<number, string>): string {
-  return [...homes].sort(([x], [y]) => x - y).map(([shard, home]) => `${shard}:${home}`).join(' ');
+  return [...homes]
+    .sort(([x], [y]) => x - y)
+    .map(([shard, home]) => `${shard}:${home}`)
+    .join(' ');
 }
 
 /**
@@ -303,10 +340,13 @@ function workloadViolations(spec: MultiNodeSpec, roles: ReadonlyArray<Role>): st
   const reference = renderShardHomes(homes);
   for (const role of roles) {
     const seen = renderShardHomes(shardHomesSeenBy(spec, role));
-    if (seen !== reference) violations.push(`${role} holds a different shard map than the leader ${leader}: ${seen} vs ${reference}`);
+    if (seen !== reference)
+      violations.push(`${role} holds a different shard map than the leader ${leader}: ${seen} vs ${reference}`);
   }
-  if (singletonHosts.size !== 1) violations.push(`the singleton runs on ${singletonHosts.size} nodes (${[...singletonHosts].join(', ')})`);
-  else if (!singletonHosts.has(leader)) violations.push(`the singleton runs on ${[...singletonHosts][0]}, the leader is ${leader}`);
+  if (singletonHosts.size !== 1)
+    violations.push(`the singleton runs on ${singletonHosts.size} nodes (${[...singletonHosts].join(', ')})`);
+  else if (!singletonHosts.has(leader))
+    violations.push(`the singleton runs on ${[...singletonHosts][0]}, the leader is ${leader}`);
   return violations;
 }
 
@@ -439,9 +479,7 @@ describe('repeated fault episodes against one cluster (#1379)', () => {
           .withPassivationIdleMs(0)
           .withRebalanceIntervalMs(600_000);
         regions.set(role, cluster.sharding.start<Command>(shardingOptions));
-        const singletonOptions = StartSingletonOptions.create()
-          .withTypeName('marker')
-          .withActor(SingletonMarker);
+        const singletonOptions = StartSingletonOptions.create().withTypeName('marker').withActor(SingletonMarker);
         cluster.singleton.start(singletonOptions);
       });
     const spec = new MultiNodeSpec(options);

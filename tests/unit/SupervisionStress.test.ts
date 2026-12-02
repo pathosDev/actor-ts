@@ -122,11 +122,13 @@ type RestartAttempt = {
 type Decision = { readonly child: string; readonly directive: Directive; readonly affected: ReadonlyArray<string> };
 
 /** Whether `nodeId` is `ancestorId` or lies below it. */
-const isAtOrBelow = (nodeId: string, ancestorId: string): boolean =>
-  nodeId === ancestorId || nodeId.startsWith(`${ancestorId}/`);
+const isAtOrBelow = (nodeId: string, ancestorId: string): boolean => nodeId === ancestorId || nodeId.startsWith(`${ancestorId}/`);
 
 class InjectedFailure extends Error {
-  constructor(readonly nodeId: string, readonly site: FailureSite | 'onReceive') {
+  constructor(
+    readonly nodeId: string,
+    readonly site: FailureSite | 'onReceive',
+  ) {
     super(`injected ${site} failure in ${nodeId}`);
     this.name = 'InjectedFailure';
   }
@@ -184,19 +186,18 @@ class StressHarness {
    * Spawn `node` through `spawn` with a factory that counts its calls: every
    * call after the first is a restart attempt of that one cell.
    */
-  spawnNode(
-    node: FlatNode,
-    parentCell: string,
-    supervision: StrategySpec,
-    spawn: (factory: () => StressNode) => ActorRef,
-  ): void {
+  spawnNode(node: FlatNode, parentCell: string, supervision: StrategySpec, spawn: (factory: () => StressNode) => ActorRef): void {
     let constructions = 0;
     let childCell = '?';
     const ref = spawn(() => {
       constructions++;
       if (constructions > 1) {
         this.restartAttempts.push({
-          parentCell, childName: node.name, childCell, at: this.clock.now(), strategy: supervision,
+          parentCell,
+          childName: node.name,
+          childCell,
+          at: this.clock.now(),
+          strategy: supervision,
         });
       }
       return new StressNode(this, node);
@@ -223,9 +224,8 @@ class StressHarness {
       });
       return spec.directive;
     };
-    const options = { maxRetries: spec.maxRetries, withinTimeRangeMs: spec.withinTimeRangeMs };    return spec.scope === 'one-for-one'
-      ? new OneForOneStrategy(decider, options)
-      : new AllForOneStrategy(decider, options);
+    const options = { maxRetries: spec.maxRetries, withinTimeRangeMs: spec.withinTimeRangeMs };
+    return spec.scope === 'one-for-one' ? new OneForOneStrategy(decider, options) : new AllForOneStrategy(decider, options);
   }
 
   /**
@@ -234,8 +234,12 @@ class StressHarness {
    * resumes the whole subtree, #635), or an all-for-one sibling of either.
    */
   resumedSince(nodeId: string, fromDecision: number): boolean {
-    return this.decisions.slice(fromDecision).some((decision) => decision.directive === Directive.Resume
-      && decision.affected.some((affected) => isAtOrBelow(nodeId, affected)));
+    return this.decisions
+      .slice(fromDecision)
+      .some(
+        (decision) =>
+          decision.directive === Directive.Resume && decision.affected.some((affected) => isAtOrBelow(nodeId, affected)),
+      );
   }
 }
 
@@ -248,26 +252,28 @@ class StressNode extends Actor<NodeMessage> {
    */
   private failedAtDecision: number | null = null;
 
-  constructor(private readonly harness: StressHarness, private readonly node: FlatNode) {
+  constructor(
+    private readonly harness: StressHarness,
+    private readonly node: FlatNode,
+  ) {
     super();
     harness.consume(node.id, 'constructor');
   }
 
   /** Read lazily: the context is attached after the constructor returns. */
-  get cellKey(): string { return keyOf(this.context.self); }
+  get cellKey(): string {
+    return keyOf(this.context.self);
+  }
 
-  override supervisorStrategy(): SupervisorStrategy { return this.node.strategy; }
+  override supervisorStrategy(): SupervisorStrategy {
+    return this.node.strategy;
+  }
 
   override preStart(): void {
     this.harness.consume(this.node.id, 'preStart');
     const parentCell = keyOf(this.context.self);
     for (const child of this.node.children) {
-      this.harness.spawnNode(
-        child,
-        parentCell,
-        this.node.strategySpec,
-        (factory) => this.context.spawn(factory, child.name),
-      );
+      this.harness.spawnNode(child, parentCell, this.node.strategySpec, (factory) => this.context.spawn(factory, child.name));
     }
   }
 
@@ -292,7 +298,7 @@ class StressNode extends Actor<NodeMessage> {
     if (inspection.suspended || inspection.cellState !== 'running') {
       this.harness.violations.push(
         `${inspection.path} processed ${message.kind} while ${inspection.cellState}`
-        + `${inspection.suspended ? ' with its mailbox suspended' : ''}`,
+          + `${inspection.suspended ? ' with its mailbox suspended' : ''}`,
       );
     }
     // The same invariant from outside the cell: an instance that failed runs
@@ -323,7 +329,9 @@ class StressNode extends Actor<NodeMessage> {
 
 /** Watches every cell the tree ever spawns and counts the `Terminated` each one earns. */
 class DeathWatcher extends Actor<WatcherMessage> {
-  constructor(private readonly harness: StressHarness) { super(); }
+  constructor(private readonly harness: StressHarness) {
+    super();
+  }
 
   override onReceive(message: WatcherMessage): void {
     match(message)
@@ -345,12 +353,13 @@ class DeathWatcher extends Actor<WatcherMessage> {
 
 const directiveArbitrary = fc.constantFrom(Directive.Restart, Directive.Resume, Directive.Stop, Directive.Escalate);
 
-const strategyArbitrary = (directives: fc.Arbitrary<Directive>): fc.Arbitrary<StrategySpec> => fc.record({
-  scope: fc.constantFrom<'one-for-one' | 'all-for-one'>('one-for-one', 'all-for-one'),
-  directive: directives,
-  maxRetries: fc.constantFrom(-1, 1, 2, 3),
-  withinTimeRangeMs: fc.constantFrom(0, 1_000),
-});
+const strategyArbitrary = (directives: fc.Arbitrary<Directive>): fc.Arbitrary<StrategySpec> =>
+  fc.record({
+    scope: fc.constantFrom<'one-for-one' | 'all-for-one'>('one-for-one', 'all-for-one'),
+    directive: directives,
+    maxRetries: fc.constantFrom(-1, 1, 2, 3),
+    withinTimeRangeMs: fc.constantFrom(0, 1_000),
+  });
 
 /**
  * A tree of at most three levels below the root and two children per node —
@@ -394,7 +403,14 @@ const stepArbitrary: fc.Arbitrary<Step> = fc.oneof(
       followUps: fc.integer({ min: 0, max: 2 }),
     }),
   },
-  { weight: 2, arbitrary: fc.record({ kind: fc.constant('arm' as const), node: fc.nat(), sites: fc.subarray([...FAILURE_SITES], { minLength: 1 }) }) },
+  {
+    weight: 2,
+    arbitrary: fc.record({
+      kind: fc.constant('arm' as const),
+      node: fc.nat(),
+      sites: fc.subarray([...FAILURE_SITES], { minLength: 1 }),
+    }),
+  },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant('work' as const), node: fc.nat() }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('advance' as const), ms: fc.constantFrom(400, 1_001) }) },
 );
@@ -415,10 +431,9 @@ const MAXIMUM_STEPS = 20;
  * the initial build reaches `onRecreate` on a cell that never got an instance
  * without a `resume` arriving after it (#914).
  */
-const initialArmsArbitrary = fc.array(
-  fc.record({ node: fc.nat(), sites: fc.subarray([...FAILURE_SITES], { minLength: 1 }) }),
-  { maxLength: 3 },
-);
+const initialArmsArbitrary = fc.array(fc.record({ node: fc.nat(), sites: fc.subarray([...FAILURE_SITES], { minLength: 1 }) }), {
+  maxLength: 3,
+});
 
 const scenarioArbitrary = fc.record({
   tree: rootArbitrary,
@@ -455,9 +470,7 @@ function flatten(harness: StressHarness, spec: TreeSpec, parent: FlatNode | null
 /* ------------------------------ The property ------------------------------ */
 
 async function runScenario(scenario: Scenario): Promise<string[]> {
-  const kitOptions = TestKitOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const { kit } = TestKit.withManualScheduler('supervision-stress', kitOptions);
   try {
     const harness = new StressHarness(kit.system.clock);
@@ -469,11 +482,8 @@ async function runScenario(scenario: Scenario): Promise<string[]> {
     }
     harness.watcher = kit.system.spawn(() => new DeathWatcher(harness), 'death-watcher');
     const rootStrategy = harness.strategyFor(scenario.rootSupervision, () => guardian.children);
-    harness.spawnNode(
-      root,
-      guardian.id,
-      scenario.rootSupervision,
-      (factory) => kit.system.spawn(factory, root.name, { supervisorStrategy: rootStrategy }),
+    harness.spawnNode(root, guardian.id, scenario.rootSupervision, (factory) =>
+      kit.system.spawn(factory, root.name, { supervisorStrategy: rootStrategy }),
     );
     await kit.settle();
 
@@ -557,7 +567,10 @@ function checkQuietTree(harness: StressHarness, nodes: ReadonlyArray<FlatNode>):
     let ancestor: FlatNode | null = node;
     let isTouched = false;
     while (ancestor !== null) {
-      if (touched.has(ancestor.id)) { isTouched = true; break; }
+      if (touched.has(ancestor.id)) {
+        isTouched = true;
+        break;
+      }
       ancestor = ancestor.parent;
     }
     if (isTouched) continue;
@@ -593,14 +606,18 @@ function checkRestartBudgets(harness: StressHarness): void {
   for (const attempt of harness.restartAttempts) {
     const { maxRetries, withinTimeRangeMs } = attempt.strategy;
     if (maxRetries < 0) continue;
-    const counted = harness.restartAttempts.filter((other) => withinTimeRangeMs > 0
-      ? other.parentCell === attempt.parentCell && other.childName === attempt.childName
-        && other.at <= attempt.at && other.at >= attempt.at - withinTimeRangeMs
-      : other.childCell === attempt.childCell && other.at <= attempt.at);
+    const counted = harness.restartAttempts.filter((other) =>
+      withinTimeRangeMs > 0
+        ? other.parentCell === attempt.parentCell
+          && other.childName === attempt.childName
+          && other.at <= attempt.at
+          && other.at >= attempt.at - withinTimeRangeMs
+        : other.childCell === attempt.childCell && other.at <= attempt.at,
+    );
     if (counted.length > maxRetries) {
       harness.violations.push(
         `${attempt.parentCell} restarted ${attempt.childName} ${counted.length} times against maxRetries ${maxRetries}`
-        + `${withinTimeRangeMs > 0 ? ` within ${withinTimeRangeMs} ms` : ''}`,
+          + `${withinTimeRangeMs > 0 ? ` within ${withinTimeRangeMs} ms` : ''}`,
       );
     }
   }
@@ -614,18 +631,22 @@ function checkRestartBudgets(harness: StressHarness): void {
 const STRESS_TIMEOUT_MS = 20_000;
 
 describe('supervision under failures inside the restart machinery (#1384)', () => {
-  test('random trees, strategies and lifecycle failures keep every supervision invariant', async () => {
-    // The suite's policy stops at the first failure without shrinking it.  To
-    // shrink a counterexample from here, pass `{ endOnFailure: false }` as
-    // `fc.assert`'s second argument locally; the seed and path it prints
-    // reproduce the run either way.
-    await fc.assert(
-      fc.asyncProperty(scenarioArbitrary, async (scenario) => {
-        const violations = await runScenario(scenario);
-        expect(violations).toEqual([]);
-      }),
-    );
-  }, STRESS_TIMEOUT_MS);
+  test(
+    'random trees, strategies and lifecycle failures keep every supervision invariant',
+    async () => {
+      // The suite's policy stops at the first failure without shrinking it.  To
+      // shrink a counterexample from here, pass `{ endOnFailure: false }` as
+      // `fc.assert`'s second argument locally; the seed and path it prints
+      // reproduce the run either way.
+      await fc.assert(
+        fc.asyncProperty(scenarioArbitrary, async (scenario) => {
+          const violations = await runScenario(scenario);
+          expect(violations).toEqual([]);
+        }),
+      );
+    },
+    STRESS_TIMEOUT_MS,
+  );
 });
 
 /**
@@ -642,9 +663,7 @@ describe('supervision counterexamples (#1384)', () => {
    * from its parent, and its watchers never heard of it.
    */
   test('resuming a child whose constructor threw stops it rather than leaving it creating', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const { kit } = TestKit.withManualScheduler('supervision-resume-unconstructed', kitOptions);
     try {
       const terminated: string[] = [];

@@ -326,7 +326,9 @@ ist wie der Bucket.
 
 ```ts
 class Account extends PersistentActor<...> {
-  override compression() { return { algorithm: 'zstd' as const }; }
+  override compression() {
+    return { algorithm: 'zstd' as const };
+  }
   override encryption() {
     return {
       mode: 'client-aes256-gcm' as const,

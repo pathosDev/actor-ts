@@ -50,7 +50,7 @@ function refusalOf(read: () => unknown): unknown {
   }
 }
 
-describe('perturbationFor — a value of the literal\'s own kind', () => {
+describe("perturbationFor — a value of the literal's own kind", () => {
   test('a switch flips within its spelling, keeping its case', () => {
     expect(value('x', 'off')).toBe('on');
     expect(value('x', 'on')).toBe('off');
@@ -104,25 +104,27 @@ describe('perturbationFor — a value of the literal\'s own kind', () => {
     expect(value('x', [1, 4])).toEqual([1, 4, 5]);
   });
 
-  test('an object changes its first entry\'s value within that value\'s kind, and keeps every name', () => {
+  test("an object changes its first entry's value within that value's kind, and keeps every name", () => {
     expect(inferKind({ 'rsp:': 7000 })).toBe('object');
     expect(value('x', { 'rsp:': 7000, 'idem:': 2000 })).toEqual({ 'rsp:': 7001, 'idem:': 2000 });
     expect(value('x', { authorization: 'Bearer t0k3n' })).toEqual({ authorization: 'Bearer t0k3n-perturbed' });
     // A nested block changes one level down, in the kind of the leaf there.
-    expect(value('x', { backend: { 'minimum-members-before-up': 2 } }))
-      .toEqual({ backend: { 'minimum-members-before-up': 3 } });
-    expect(value('x', { 'before-service-unbind': { timeout: '5s' } }))
-      .toEqual({ 'before-service-unbind': { timeout: '6s' } });
+    expect(value('x', { backend: { 'minimum-members-before-up': 2 } })).toEqual({ backend: { 'minimum-members-before-up': 3 } });
+    expect(value('x', { 'before-service-unbind': { timeout: '5s' } })).toEqual({ 'before-service-unbind': { timeout: '6s' } });
     expect(value('x', {})).toEqual({ perturbed: 'perturbed' });
   });
 
   test('an empty literal gets a second value of its kind, non-empty and distinct from the first', () => {
     expect(perturbationFor('x', '')).toMatchObject({ value: 'perturbed', secondValue: 'disturbed' });
     expect(perturbationFor('x', [])).toMatchObject({ value: ['perturbed'], secondValue: ['disturbed'] });
-    expect(perturbationFor('x', {}))
-      .toMatchObject({ value: { perturbed: 'perturbed' }, secondValue: { perturbed: 'disturbed' } });
-    expect(introductionFor('a.b', '', 'documented as a template'))
-      .toMatchObject({ value: 'perturbed', secondValue: 'disturbed' });
+    expect(perturbationFor('x', {})).toMatchObject({
+      value: { perturbed: 'perturbed' },
+      secondValue: { perturbed: 'disturbed' },
+    });
+    expect(introductionFor('a.b', '', 'documented as a template')).toMatchObject({
+      value: 'perturbed',
+      secondValue: 'disturbed',
+    });
     // A literal that is not empty already differs from its perturbation in
     // the value alone.
     for (const literal of ['hybrid', 'off', 0, 7, ['/user/*'], { 'rsp:': 7000 }]) {
@@ -156,7 +158,7 @@ describe('perturbationFor — the off-kind values', () => {
     return values![0]!;
   }
 
-  test('each is refused by the leaf\'s own accessor', () => {
+  test("each is refused by the leaf's own accessor", () => {
     const [integerAsNumber, integerAsSize] = offKinds(7)!;
     const [fractionAsDuration, fractionAsSize] = offKinds(0.2)!;
     const config = Config.parseString(`
@@ -180,15 +182,15 @@ describe('perturbationFor — the off-kind values', () => {
   });
 
   test('and taken by the accessors they are most easily confused with', () => {
-    expect(offKinds(7)).toEqual([8.5, '8B']);          // getNumber and getDuration, then getBytes
-    expect(offKinds('5s')).toEqual(['6KiB']);          // getBytes
-    expect(offKinds('1MiB')).toEqual(['2s']);          // getDuration
-    expect(offKinds(0.2)).toEqual(['0.3s', '1KiB']);   // getDuration, then getBytes
-    expect(offKinds([])).toEqual(['perturbed']);       // getString
+    expect(offKinds(7)).toEqual([8.5, '8B']); // getNumber and getDuration, then getBytes
+    expect(offKinds('5s')).toEqual(['6KiB']); // getBytes
+    expect(offKinds('1MiB')).toEqual(['2s']); // getDuration
+    expect(offKinds(0.2)).toEqual(['0.3s', '1KiB']); // getDuration, then getBytes
+    expect(offKinds([])).toEqual(['perturbed']); // getString
     expect(offKinds({ 'rsp:': 7000 })).toEqual(['perturbed']); // getString
   });
 
-  test('a fraction has one for each getter of a quantity, since neither takes the other\'s unit', () => {
+  test("a fraction has one for each getter of a quantity, since neither takes the other's unit", () => {
     // With the duration alone, `getBytes` refused the off-kind value as
     // readily as `getNumber`, so a reader taking a fraction as a size passed
     // the gate (#1425).
@@ -246,7 +248,7 @@ describe('perturbationFor — the off-kind values', () => {
 });
 
 describe('the override and declaration tables', () => {
-  test('an override wins over the literal, and its kind is the override\'s', () => {
+  test("an override wins over the literal, and its kind is the override's", () => {
     const level = perturbationFor('actor-ts.logger.level', 'info');
     expect(level.value).toBe('debug');
     expect(level.reason).toMatch(/maps an unknown level name/);
@@ -255,10 +257,14 @@ describe('the override and declaration tables', () => {
   });
 
   test('an override of an empty literal names its own second value, since no word is surely another member', () => {
-    expect(perturbationFor('actor-ts.persistence.snapshot-store.object-storage.backend', ''))
-      .toMatchObject({ kind: 'text', value: 'filesystem', secondValue: 's3' });
-    expect(() => introductionFor('a.backend', '', 'comment-only', { value: 'filesystem', reason: 'an enum' }))
-      .toThrow(/a\.backend starts empty, so its override needs a secondValue/);
+    expect(perturbationFor('actor-ts.persistence.snapshot-store.object-storage.backend', '')).toMatchObject({
+      kind: 'text',
+      value: 'filesystem',
+      secondValue: 's3',
+    });
+    expect(() => introductionFor('a.backend', '', 'comment-only', { value: 'filesystem', reason: 'an enum' })).toThrow(
+      /a\.backend starts empty, so its override needs a secondValue/,
+    );
   });
 
   test('a declared kind replaces the inferred one', () => {
@@ -279,11 +285,13 @@ describe('the override and declaration tables', () => {
     const reference = Config.parseString(REFERENCE_CONF);
     const tree = reference.toJSON();
     const declared = [...KIND_DECLARATIONS].filter(([, { kind }]) => kind === 'duration' || kind === 'size');
-    expect(declared.map(([leaf]) => leaf)).toEqual(expect.arrayContaining([
-      'actor-ts.cache.in-memory.time-to-live',
-      'actor-ts.cache.in-memory.time-to-idle',
-      'actor-ts.serialization.read-constraints.max-document-bytes',
-    ]));
+    expect(declared.map(([leaf]) => leaf)).toEqual(
+      expect.arrayContaining([
+        'actor-ts.cache.in-memory.time-to-live',
+        'actor-ts.cache.in-memory.time-to-idle',
+        'actor-ts.serialization.read-constraints.max-document-bytes',
+      ]),
+    );
     for (const [leaf, { kind }] of declared) {
       const { value } = perturbationFor(leaf, literalIn(tree, leaf));
       const config = withOverlay(reference, { [leaf]: value });
@@ -297,8 +305,9 @@ describe('the override and declaration tables', () => {
         kind === 'duration' ? ['getBytes', () => config.getBytes(leaf)] : ['getDuration', () => config.getDuration(leaf)],
       ];
       for (const [accessor, read] of others) {
-        expect(isKindMismatch(refusalOf(read)), `${leaf} (${kind}) = ${JSON.stringify(value)} is taken by ${accessor}`)
-          .toBe(true);
+        expect(isKindMismatch(refusalOf(read)), `${leaf} (${kind}) = ${JSON.stringify(value)} is taken by ${accessor}`).toBe(
+          true,
+        );
       }
     }
   });
@@ -313,13 +322,20 @@ describe('the override and declaration tables', () => {
       offKindValues: [4.5, '4B'],
       reason: 'documented as a template',
     });
-    expect(introductionFor('a.min-backoff', '250ms', 'r'))
-      .toMatchObject({ kind: 'duration', introducedAs: '250ms', value: '251ms', offKindValues: ['251KiB'] });
-    expect(introductionFor('a.quotas', { 'rsp:': 7000 }, 'r'))
-      .toMatchObject({ kind: 'object', introducedAs: { 'rsp:': 7000 }, value: { 'rsp:': 7001 } });
+    expect(introductionFor('a.min-backoff', '250ms', 'r')).toMatchObject({
+      kind: 'duration',
+      introducedAs: '250ms',
+      value: '251ms',
+      offKindValues: ['251KiB'],
+    });
+    expect(introductionFor('a.quotas', { 'rsp:': 7000 }, 'r')).toMatchObject({
+      kind: 'object',
+      introducedAs: { 'rsp:': 7000 },
+      value: { 'rsp:': 7001 },
+    });
   });
 
-  test('an unpublished leaf\'s override replaces the inferred second value, and its kind is the override\'s', () => {
+  test("an unpublished leaf's override replaces the inferred second value, and its kind is the override's", () => {
     // A `*-file` leaf the reader opens: the first value suffixed is a path to
     // nothing, which is refused, so the second value is another real file.
     const certFile = introductionFor('a.cert-file', '/tls/a.pem', 'comment-only', {
@@ -345,7 +361,7 @@ describe('the override and declaration tables', () => {
 describe('isKindMismatch', () => {
   const config = Config.parseString('duration = 5s, word = hello, list = [1, { a = 1 }]');
 
-  test('names the getters\' and parsers\' own refusals', () => {
+  test("names the getters' and parsers' own refusals", () => {
     for (const read of [
       () => config.getInt('duration'),
       () => config.getBoolean('word'),
@@ -355,15 +371,23 @@ describe('isKindMismatch', () => {
       () => config.getStringList('list'),
     ]) {
       let caught: unknown;
-      try { read(); } catch (error) { caught = error; }
+      try {
+        read();
+      } catch (error) {
+        caught = error;
+      }
       expect(caught, String(read)).toBeDefined();
       expect(isKindMismatch(caught), String(read)).toBe(true);
     }
   });
 
-  test('and nothing else — a missing path, a reader\'s own refusal', () => {
+  test("and nothing else — a missing path, a reader's own refusal", () => {
     let missing: unknown;
-    try { config.getString('absent'); } catch (error) { missing = error; }
+    try {
+      config.getString('absent');
+    } catch (error) {
+      missing = error;
+    }
     expect(isKindMismatch(missing)).toBe(false);
     expect(isKindMismatch(new ConfigError('x.y must be one of a | b (got "c")'))).toBe(false);
     expect(isKindMismatch(new Error('Invalid duration'))).toBe(false);
@@ -407,19 +431,22 @@ describe('observeLeaf — what counts as a read', () => {
     // that the reader reads the leaf.
     const workers = Config.parseString('a.workers = auto');
     const mismatched = observeLeaf(perturbationFor('a.workers', 'auto'), [
-      baselineOf({
-        label: 'probe',
-        read: (config) => {
-          const raw = config.getString('a.workers');
-          return raw === 'auto' ? {} : { workers: config.getInt('a.workers') };
+      baselineOf(
+        {
+          label: 'probe',
+          read: (config) => {
+            const raw = config.getString('a.workers');
+            return raw === 'auto' ? {} : { workers: config.getInt('a.workers') };
+          },
         },
-      }, workers),
+        workers,
+      ),
     ]);
     expect(mismatched.observedBy).toEqual([]);
     expect(mismatched.kindMismatches).toEqual(['probe: Config at "a.workers" is not a number (got string)']);
   });
 
-  test('a refusal on the value\'s merits is recorded, and is not a read on its own', () => {
+  test("a refusal on the value's merits is recorded, and is not a read on its own", () => {
     // Checked and dropped: the reader refuses `perturbed`, but a value it
     // accepted would vanish all the same.
     const refused = verdict('a.name', '', (config) => {
@@ -437,14 +464,17 @@ describe('observeLeaf — what counts as a read', () => {
     const strategy = Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = off');
     const leaf = 'actor-ts.cluster.split-brain-resolver.active-strategy';
     const kept = observeLeaf(perturbationFor(leaf, 'off'), [
-      baselineOf({
-        label: 'probe',
-        read: (config) => {
-          const raw = config.getString(leaf);
-          if (raw !== 'off' && raw !== 'keep-majority') throw new ConfigError(`${leaf} must be one of off | keep-majority`);
-          return { strategy: raw };
+      baselineOf(
+        {
+          label: 'probe',
+          read: (config) => {
+            const raw = config.getString(leaf);
+            if (raw !== 'off' && raw !== 'keep-majority') throw new ConfigError(`${leaf} must be one of off | keep-majority`);
+            return { strategy: raw };
+          },
         },
-      }, strategy),
+        strategy,
+      ),
     ]);
     expect(kept.observedBy).toEqual(['probe']);
   });
@@ -475,7 +505,9 @@ describe('observeLeaf — what counts as a read', () => {
     const leaf = 'actor-ts.cluster.failure-detector.phi.unreachable-threshold';
     const shipped = Config.parseString(`${leaf} = 8`);
     const observe = (read: (config: Config) => number) =>
-      observeLeaf(perturbationFor(leaf, 8), [baselineOf({ label: 'probe', read: (config) => ({ threshold: read(config) }) }, shipped)]);
+      observeLeaf(perturbationFor(leaf, 8), [
+        baselineOf({ label: 'probe', read: (config) => ({ threshold: read(config) }) }, shipped),
+      ]);
     const asSize = observe((config) => config.getBytes(leaf));
     expect(asSize.observedBy).toEqual([]);
     expect(asSize.kindMismatches).toEqual([`probe: Config at "${leaf}" is not a whole number of bytes (got 8.1)`]);
@@ -491,10 +523,13 @@ describe('observeLeaf — what counts as a read', () => {
     // and only an off-kind value can tell it from `getNumber`.  `getBytes`
     // took one too until a size had to be a whole number of bytes (#1728);
     // it now refuses the fraction the leaf is introduced at.
-    const factor = (read: (config: Config) => number): ConfigProbe['read'] =>
+    const factor =
+      (read: (config: Config) => number): ConfigProbe['read'] =>
       (config) => ({ factor: config.hasPath('a.factor') ? read(config) : undefined });
     const observe = (read: (config: Config) => number) =>
-      observeLeaf(introductionFor('a.factor', 0.5, 'a fraction'), [baselineOf({ label: 'probe', read: factor(read) }, reference)]);
+      observeLeaf(introductionFor('a.factor', 0.5, 'a fraction'), [
+        baselineOf({ label: 'probe', read: factor(read) }, reference),
+      ]);
     const asSize = observe((config) => config.getBytes('a.factor'));
     expect(asSize.observedBy).toEqual([]);
     expect(asSize.kindMismatches).toEqual(['probe: Config at "a.factor" is not a whole number of bytes (got 0.5)']);
@@ -508,10 +543,13 @@ describe('observeLeaf — what counts as a read', () => {
 
   test('an object read with getObject answers to the object introduced, and refuses the off-kind word', () => {
     const quotas = observeLeaf(introductionFor('a.quotas', { 'rsp:': 7000 }, 'comment-only'), [
-      baselineOf({
-        label: 'probe',
-        read: (config) => ({ quotas: config.hasPath('a.quotas') ? config.getObject('a.quotas') : undefined }),
-      }, reference),
+      baselineOf(
+        {
+          label: 'probe',
+          read: (config) => ({ quotas: config.hasPath('a.quotas') ? config.getObject('a.quotas') : undefined }),
+        },
+        reference,
+      ),
     ]);
     expect(quotas.observedBy).toEqual(['probe']);
     expect(quotas.kindMismatches).toEqual([]);
@@ -531,7 +569,7 @@ describe('observeLeaf — what counts as a read', () => {
     expect(presence.offKindAcceptedBy).toEqual([]);
 
     const valueRead = (config: Config) =>
-      (config.hasPath('a.max-connections') ? { maxConnections: config.getInt('a.max-connections') } : {});
+      config.hasPath('a.max-connections') ? { maxConnections: config.getInt('a.max-connections') } : {};
     const read = observeLeaf(introductionFor('a.max-connections', 10, 'comment-only'), [
       baselineOf({ label: 'probe', read: valueRead }, reference),
     ]);
@@ -553,7 +591,7 @@ describe('observeLeaf — what counts as a read', () => {
 
     // The same holds for a key introduced empty.
     const labelSet = (config: Config) =>
-      (config.hasPath('a.label') && config.getString('a.label') !== '' ? { label: 'set' } : {});
+      config.hasPath('a.label') && config.getString('a.label') !== '' ? { label: 'set' } : {};
     const introduced = observeLeaf(introductionFor('a.label', '', 'comment-only'), [
       baselineOf({ label: 'probe', read: labelSet }, reference),
     ]);
@@ -574,16 +612,19 @@ describe('observeLeaf — what counts as a read', () => {
     // Skipped like a probe whose reference baseline threw, it would pass a
     // getInt over a duration-valued key unremarked.
     const window = observeLeaf(introductionFor('a.window', '5s', 'comment-only'), [
-      baselineOf({
-        label: 'probe',
-        read: (config) => (config.hasPath('a.window') ? { window: config.getInt('a.window') } : {}),
-      }, reference),
+      baselineOf(
+        {
+          label: 'probe',
+          read: (config) => (config.hasPath('a.window') ? { window: config.getInt('a.window') } : {}),
+        },
+        reference,
+      ),
     ]);
     expect(window.kindMismatches).toEqual(['probe: Config at "a.window" is not a number (got string)']);
     expect(window.observedBy).toEqual([]);
   });
 
-  test('a getter refusing the block above the leaf refuses the block\'s shape, not the leaf\'s kind', () => {
+  test("a getter refusing the block above the leaf refuses the block's shape, not the leaf's kind", () => {
     // A union read through its string arm whenever the block has no `kind`:
     // any key introduced into the block makes it an object the getter
     // refuses, whatever key it is, so the refusal says nothing about the key.
@@ -600,20 +641,28 @@ describe('observeLeaf — what counts as a read', () => {
     // The leaf's own path refused stays the leaf's kind mismatch — and so does
     // a read through a sub-config, which names the leaf relative to its block.
     const own = observeLeaf(introductionFor('c.policy', { kind: 'by-start-sequence' }, 'comment-only'), [
-      baselineOf({ label: 'probe', read: (config) => (config.hasPath('c.policy') ? config.getString('c.policy') : '') }, reference),
+      baselineOf(
+        { label: 'probe', read: (config) => (config.hasPath('c.policy') ? config.getString('c.policy') : '') },
+        reference,
+      ),
     ]);
     expect(own.kindMismatches).toEqual(['probe: Config at "c.policy" is not a string (got object)']);
     const relative = observeLeaf(introductionFor('c.phase.timeout', 5, 'comment-only'), [
-      baselineOf({
-        label: 'probe',
-        read: (config) => (config.hasPath('c.phase') ? config.getConfig('c.phase').getBoolean('timeout') : null),
-      }, reference),
+      baselineOf(
+        {
+          label: 'probe',
+          read: (config) => (config.hasPath('c.phase') ? config.getConfig('c.phase').getBoolean('timeout') : null),
+        },
+        reference,
+      ),
     ]);
     expect(relative.kindMismatches).toEqual(['probe: Config at "timeout" is not a boolean (got number)']);
   });
 
   test('a probe that throws at baseline is skipped, not counted either way', () => {
-    const broken = verdict('a.count', 7, () => { throw new Error('boom'); });
+    const broken = verdict('a.count', 7, () => {
+      throw new Error('boom');
+    });
     expect(broken).toMatchObject({ observedBy: [], refusedBy: [], kindMismatches: [], offKindAcceptedBy: [] });
   });
 });

@@ -61,50 +61,74 @@ export type MsSqlPluginHandles = {
  * (recommended when they target the same database).  A shared pool is
  * caller-owned: no store ends it, so close it yourself at shutdown.
  */
-export function registerMsSqlPlugins(
-  ext: PersistenceExtension,
-  options: RegisterMsSqlPluginsOptions = {},
-): MsSqlPluginHandles {
-  const resolvedOptions = (options as RegisterMsSqlPluginsOptionsType);
-  const {
-    pool, url, poolConfig, maxPoolSize, idleTimeoutMs, connectTimeoutMs, requestTimeoutMs, caFile, serializer,
-  } = resolvedOptions;
+export function registerMsSqlPlugins(ext: PersistenceExtension, options: RegisterMsSqlPluginsOptions = {}): MsSqlPluginHandles {
+  const resolvedOptions = options as RegisterMsSqlPluginsOptionsType;
+  const { pool, url, poolConfig, maxPoolSize, idleTimeoutMs, connectTimeoutMs, requestTimeoutMs, caFile, serializer } =
+    resolvedOptions;
   // A shared pool overrides a leaf's own; every other shared connection field,
   // typed ones included, only fills in where the leaf is silent — so a leaf's
   // own poolConfig beside a shared typed field is refused by that store's
   // validator, like the same pair set on the leaf itself.
   const shared = { pool };
   const connection = {
-    url, poolConfig, maxPoolSize, idleTimeoutMs, connectTimeoutMs, requestTimeoutMs, caFile, serializer,
+    url,
+    poolConfig,
+    maxPoolSize,
+    idleTimeoutMs,
+    connectTimeoutMs,
+    requestTimeoutMs,
+    caFile,
+    serializer,
   };
 
   const journal = mergeLeafOptions<Partial<MsSqlJournalOptionsType>>(resolvedOptions.journal, shared, connection);
-  const snapshotStore = mergeLeafOptions<Partial<MsSqlSnapshotStoreOptionsType>>(resolvedOptions.snapshotStore, shared, connection);
-  const durableState = mergeLeafOptions<Partial<MsSqlDurableStateStoreOptionsType>>(resolvedOptions.durableStateStore, shared, connection);
+  const snapshotStore = mergeLeafOptions<Partial<MsSqlSnapshotStoreOptionsType>>(
+    resolvedOptions.snapshotStore,
+    shared,
+    connection,
+  );
+  const durableState = mergeLeafOptions<Partial<MsSqlDurableStateStoreOptionsType>>(
+    resolvedOptions.durableStateStore,
+    shared,
+    connection,
+  );
 
   ext.registerJournal(
     MSSQL_JOURNAL_PLUGIN_ID,
-    (system: ActorSystem) => new MsSqlJournal(mergeOptions<MsSqlJournalOptionsType>(
-      ext.storeSerializerDefaults(),
-      readMsSqlJournalOptionsFromConfig(system.config, MSSQL_JOURNAL_PLUGIN_ID),
-      journal,
-    )),
+    (system: ActorSystem) =>
+      new MsSqlJournal(
+        mergeOptions<MsSqlJournalOptionsType>(
+          ext.storeSerializerDefaults(),
+          readMsSqlJournalOptionsFromConfig(system.config, MSSQL_JOURNAL_PLUGIN_ID),
+          journal,
+        ),
+      ),
   );
   ext.registerSnapshotStore(
     MSSQL_SNAPSHOT_PLUGIN_ID,
-    (system: ActorSystem) => new MsSqlSnapshotStore(mergeOptions<MsSqlSnapshotStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readMsSqlSnapshotStoreOptionsFromConfig(system.config, MSSQL_SNAPSHOT_PLUGIN_ID),
-      snapshotStore,
-    )),
+    (system: ActorSystem) =>
+      new MsSqlSnapshotStore(
+        mergeOptions<MsSqlSnapshotStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readMsSqlSnapshotStoreOptionsFromConfig(system.config, MSSQL_SNAPSHOT_PLUGIN_ID),
+          snapshotStore,
+        ),
+      ),
   );
-  const durableStateStoreLazy = Lazy.of(() => new MsSqlDurableStateStore(
-    mergeOptions<MsSqlDurableStateStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readMsSqlDurableStateStoreOptionsFromConfig(ext.config, MSSQL_DURABLE_STATE_PLUGIN_ID),
-      durableState,
-    ),
-  ));
+  const durableStateStoreLazy = Lazy.of(
+    () =>
+      new MsSqlDurableStateStore(
+        mergeOptions<MsSqlDurableStateStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readMsSqlDurableStateStoreOptionsFromConfig(ext.config, MSSQL_DURABLE_STATE_PLUGIN_ID),
+          durableState,
+        ),
+      ),
+  );
   ext.registerDurableStateStore(MSSQL_DURABLE_STATE_PLUGIN_ID, () => durableStateStoreLazy.get());
-  return { get durableStateStore(): MsSqlDurableStateStore { return durableStateStoreLazy.get(); } };
+  return {
+    get durableStateStore(): MsSqlDurableStateStore {
+      return durableStateStoreLazy.get();
+    },
+  };
 }

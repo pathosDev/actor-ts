@@ -37,7 +37,9 @@ import { autoHandshake, FakeWorkerBackend, hostMeshNode } from './__fixtures__/I
 const MODULE_URL = 'file:///mesh/profile.js';
 
 class Idle extends Actor<never> {
-  override onReceive(): void { /* nothing */ }
+  override onReceive(): void {
+    /* nothing */
+  }
 }
 
 const directories: string[] = [];
@@ -56,7 +58,11 @@ function fileWith(name: string, lines: ReadonlyArray<string>): string {
 
 /** The variables `Config.load` reads, cleared around every case. */
 const LOAD_VARIABLES = [
-  'ACTOR_TS_CONFIG', 'ACTOR_TS_PROFILE', 'ACTOR_TS_SECRETS_CONF', 'ACTOR_TS_REFERENCE_CONFIG', 'ACTOR_TS_ENV_FILE',
+  'ACTOR_TS_CONFIG',
+  'ACTOR_TS_PROFILE',
+  'ACTOR_TS_SECRETS_CONF',
+  'ACTOR_TS_REFERENCE_CONFIG',
+  'ACTOR_TS_ENV_FILE',
 ] as const;
 
 /**
@@ -109,7 +115,11 @@ async function withMesh(
     return { Idle };
   };
   const hosted: Array<Promise<{ readonly system: ActorSystem; readonly cluster: Cluster }>> = [];
-  const backend = new FakeWorkerBackend({ onSpawn: (worker) => { hosted.push(hostMeshNode(worker, importer).node); } });
+  const backend = new FakeWorkerBackend({
+    onSpawn: (worker) => {
+      hosted.push(hostMeshNode(worker, importer).node);
+    },
+  });
   const system = ActorSystem.create(label, systemOptions);
   try {
     const meshOptions = WorkerMeshOptions.create()
@@ -120,7 +130,10 @@ async function withMesh(
     const mesh = await WorkerMesh.start(system, meshOptions);
     try {
       const nodes = await Promise.all(hosted);
-      body(system, nodes.map((node) => node.system.config));
+      body(
+        system,
+        nodes.map((node) => node.system.config),
+      );
     } finally {
       await mesh.terminate();
     }
@@ -131,10 +144,7 @@ async function withMesh(
 
 describe('a WorkerMesh under a profile (#1546)', () => {
   test('ACTOR_TS_PROFILE and a file named in code: the mesh starts, and every worker runs the profile', async () => {
-    const applicationPath = fileWith('application.conf', [
-      'my-app.mode = "root"',
-      'profiles.staging.my-app.mode = "staging"',
-    ]);
+    const applicationPath = fileWith('application.conf', ['my-app.mode = "root"', 'profiles.staging.my-app.mode = "staging"']);
     await withEnvironment({ ACTOR_TS_PROFILE: 'staging' }, async () => {
       const systemOptions = mainSystemOptions().withConfigFile(applicationPath);
       await withMesh('mesh-profile-variable', systemOptions, 2, (main, workerConfigs) => {
@@ -152,9 +162,7 @@ describe('a WorkerMesh under a profile (#1546)', () => {
     ]);
     // `staging` is defined nowhere: a load that took the variable would refuse.
     await withEnvironment({ ACTOR_TS_PROFILE: 'staging' }, async () => {
-      const systemOptions = mainSystemOptions()
-        .withConfigFile(applicationPath)
-        .withProfile('production');
+      const systemOptions = mainSystemOptions().withConfigFile(applicationPath).withProfile('production');
       await withMesh('mesh-profile-option', systemOptions, 1, (main, workerConfigs) => {
         expect(main.config.getString('my-app.mode')).toBe('production');
         expect(workerConfigs.map((config) => config.getString('my-app.mode'))).toEqual(['production']);
@@ -172,9 +180,7 @@ describe('a WorkerMesh under a profile (#1546)', () => {
       'profiles.staging.my-app { mode = "staging", only-in-the-profile = "set" }',
     ]);
     await withEnvironment({ ACTOR_TS_PROFILE: 'staging' }, async () => {
-      const systemOptions = mainSystemOptions()
-        .withConfigFile(applicationPath)
-        .withProfile('');
+      const systemOptions = mainSystemOptions().withConfigFile(applicationPath).withProfile('');
       await withMesh('mesh-profile-opted-out', systemOptions, 1, (main, workerConfigs) => {
         expect(main.config.getString('my-app.mode')).toBe('root');
         expect(main.config.hasPath('my-app.only-in-the-profile')).toBe(false);
@@ -212,9 +218,7 @@ describe('a WorkerMesh worker reads the files its main thread read (#1769, #1785
     // Left to its own chain, the worker would find no `.env` and refuse the
     // substitution — which only the file named in code answers.
     await withEnvironment({ MESH_FILES_TOKEN: undefined }, async () => {
-      const systemOptions = mainSystemOptions()
-        .withConfigFile(applicationPath)
-        .withEnvironmentFile(environmentPath);
+      const systemOptions = mainSystemOptions().withConfigFile(applicationPath).withEnvironmentFile(environmentPath);
       await withMesh('mesh-files-environment', systemOptions, 1, (main, workerConfigs) => {
         expect(main.config.getString('my-app.token')).toBe('from-the-named-file');
         expect(workerConfigs.map((config) => config.getString('my-app.token'))).toEqual(['from-the-named-file']);
@@ -240,10 +244,7 @@ describe('a WorkerMesh worker reads the files its main thread read (#1769, #1785
 
   test('a project reference.conf named in code is the one a worker reads', async () => {
     const referencePath = fileWith('defaults.conf', ['my-app.pool-size = 4']);
-    const variablePath = fileWith('reference.conf', [
-      'my-app.pool-size = 99',
-      'my-app.only-in-the-variable-file = "stray"',
-    ]);
+    const variablePath = fileWith('reference.conf', ['my-app.pool-size = 99', 'my-app.only-in-the-variable-file = "stray"']);
     await withEnvironment({ ACTOR_TS_REFERENCE_CONFIG: variablePath }, async () => {
       const systemOptions = mainSystemOptions().withReferenceConfigFile(referencePath);
       await withMesh('mesh-files-reference', systemOptions, 1, (main, workerConfigs) => {
@@ -270,16 +271,15 @@ describe('a WorkerMesh worker reads the files its main thread read (#1769, #1785
 });
 
 describe('a WorkerMesh worker withholds what a credential-named variable supplied on its main thread (#1788)', () => {
-  test('a value the main thread\'s code overrides read out of one is withheld in the worker\'s dump too', async () => {
+  test("a value the main thread's code overrides read out of one is withheld in the worker's dump too", async () => {
     // In no file a worker could read again: only the variables the main
     // thread hands over say where the value came from.
     await withEnvironment({ MESH_DB_PASSWORD: 'hunter2-from-the-environment' }, async () => {
       const systemOptions = mainSystemOptions()
         .withConfigFile(false)
-        .withConfig(Config.parseString([
-          'actor-ts.cluster.gossip-interval = 25ms',
-          'my-app.dsn = ${MESH_DB_PASSWORD}',
-        ].join('\n')));
+        .withConfig(
+          Config.parseString(['actor-ts.cluster.gossip-interval = 25ms', 'my-app.dsn = ${MESH_DB_PASSWORD}'].join('\n')),
+        );
       await withMesh('mesh-variables', systemOptions, 1, (main, workerConfigs) => {
         expect(configDumpLines(main.config)).toContain('my-app.dsn = <redacted>  [override, from $MESH_DB_PASSWORD]');
         const [worker] = workerConfigs;

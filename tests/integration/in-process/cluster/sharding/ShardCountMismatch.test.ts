@@ -71,7 +71,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 type Node = {
@@ -84,21 +86,18 @@ const running: Node[] = [];
 
 afterEach(async () => {
   for (const node of running.splice(0)) {
-    await node.cluster.leave().catch(() => { /* best-effort */ });
-    await node.system.terminate().catch(() => { /* best-effort */ });
+    await node.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await node.system.terminate().catch(() => {
+      /* best-effort */
+    });
   }
   delivered = 0;
 });
 
-async function startNode(
-  systemName: string,
-  port: number,
-  numShards: number,
-  seeds: string[] = [],
-): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+async function startNode(systemName: string, port: number, numShards: number, seeds: string[] = []): Promise<Node> {
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -148,9 +147,7 @@ describe('ClusterSharding — numShards mismatch (#633)', () => {
     // The seed has the lowest address, so it is the leader and its coordinator
     // is the one that governs the type.
     const seed = await startNode(systemName, base, NUM_SHARDS_AGREED);
-    const other = await startNode(
-      systemName, base + 1, NUM_SHARDS_DISAGREEING, [`${systemName}@h:${base}`],
-    );
+    const other = await startNode(systemName, base + 1, NUM_SHARDS_DISAGREEING, [`${systemName}@h:${base}`]);
     const nodes = [seed, other];
 
     await awaitCondition(() => nodes.every((node) => node.cluster.upMembers().length === 2), {
@@ -208,9 +205,7 @@ describe('ClusterSharding — numShards mismatch (#633)', () => {
     });
     expect(liveEntityCount([hosting])).toBe(1);
 
-    const governing = await startNode(
-      systemName, base, NUM_SHARDS_DISAGREEING, [`${systemName}@h:${base + 1}`],
-    );
+    const governing = await startNode(systemName, base, NUM_SHARDS_DISAGREEING, [`${systemName}@h:${base + 1}`]);
     const nodes = [hosting, governing];
     await awaitCondition(() => nodes.every((node) => node.cluster.upMembers().length === 2), {
       timeoutMs: 5_000,
@@ -246,9 +241,7 @@ describe('ClusterSharding — numShards mismatch (#633)', () => {
     const systemName = 'agree';
     const base = 47_410;
     const seed = await startNode(systemName, base, NUM_SHARDS_AGREED);
-    const other = await startNode(
-      systemName, base + 1, NUM_SHARDS_AGREED, [`${systemName}@h:${base}`],
-    );
+    const other = await startNode(systemName, base + 1, NUM_SHARDS_AGREED, [`${systemName}@h:${base}`]);
     const nodes = [seed, other];
 
     await awaitCondition(() => nodes.every((node) => node.cluster.upMembers().length === 2), {
@@ -280,13 +273,12 @@ describe('ClusterSharding — numShards mismatch (#633)', () => {
     const key = ShardKey.of<Command>('proxy-type', (message) => message.id);
 
     node.cluster.sharding.startProxy<Command>(key);
-    expect(() => node.cluster.sharding.start<Command>(key, Entity))
-      .toThrow(/already started on this node as a proxy region/);
+    expect(() => node.cluster.sharding.start<Command>(key, Entity)).toThrow(/already started on this node as a proxy region/);
 
     // And the reverse order, which is just as wrong: the caller asked for a
     // routing-only node and would have been handed one that hosts entities.
-    expect(() => node.cluster.sharding.startProxy<Command>(ShardKey.of<Command>(
-      TYPE_NAME, (message) => message.id,
-    ))).toThrow(/already started on this node as a hosting region/);
+    expect(() => node.cluster.sharding.startProxy<Command>(ShardKey.of<Command>(TYPE_NAME, (message) => message.id))).toThrow(
+      /already started on this node as a hosting region/,
+    );
   }, 20_000);
 });

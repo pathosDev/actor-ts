@@ -39,46 +39,37 @@ import {
   serverOptionsReportOf,
   transportFrameCapOf,
 } from './HttpServerBackend.js';
-import type {
-  HttpServerBackend,
-  RouteRegistration,
-  ServerBinding,
-  WebsocketRouteRegistration,
-} from './HttpServerBackend.js';
+import type { HttpServerBackend, RouteRegistration, ServerBinding, WebsocketRouteRegistration } from './HttpServerBackend.js';
 import type { HttpServerOptionsType, HttpTlsOptionsType } from '../HttpServerOptions.js';
 import { websocketPackageAdapter, type WebsocketPackageSocket } from '../websocket/SocketAdapter.js';
 
 /** Minimal shape of the `ws` package's WebSocketServer (noServer mode). */
 interface WebsocketServerLike {
-  handleUpgrade(
-    req: IncomingMessage,
-    socket: Duplex,
-    head: Buffer,
-    callback: (ws: WebsocketPackageSocket) => void,
-  ): void;
+  handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer, callback: (ws: WebsocketPackageSocket) => void): void;
   emit(event: 'connection', ws: WebsocketPackageSocket, req: IncomingMessage): boolean;
   readonly clients?: Iterable<{ terminate?: () => void; close?: () => void }>;
 }
 
 // `ws` is an optional peer dep — lazy-import its WebSocketServer (cached).
-const wsServerConstructorLazy: Lazy<Promise<new (opts: { noServer: boolean; maxPayload?: number }) => WebsocketServerLike>> = Lazy.of(async () => {
-  try {
-    const name = 'ws';
-    const mod = (await import(name)) as {
-      WebSocketServer?: new (opts: { noServer: boolean; maxPayload?: number }) => WebsocketServerLike;
-      default?: { WebSocketServer?: new (opts: { noServer: boolean; maxPayload?: number }) => WebsocketServerLike };
-    };
-    const Constructor = mod.WebSocketServer ?? mod.default?.WebSocketServer;
-    if (!Constructor) throw new Error('ws: WebSocketServer not exported');
-    return Constructor;
-  } catch (e) {
-    throw new Error(
-      'websocket() routes on the Express backend require the "ws" package.  '
-        + 'Install it with: bun add ws\nOriginal error: '
-        + (e instanceof Error ? e.message : String(e)),
-    );
-  }
-});
+const wsServerConstructorLazy: Lazy<Promise<new (opts: { noServer: boolean; maxPayload?: number }) => WebsocketServerLike>> =
+  Lazy.of(async () => {
+    try {
+      const name = 'ws';
+      const mod = (await import(name)) as {
+        WebSocketServer?: new (opts: { noServer: boolean; maxPayload?: number }) => WebsocketServerLike;
+        default?: { WebSocketServer?: new (opts: { noServer: boolean; maxPayload?: number }) => WebsocketServerLike };
+      };
+      const Constructor = mod.WebSocketServer ?? mod.default?.WebSocketServer;
+      if (!Constructor) throw new Error('ws: WebSocketServer not exported');
+      return Constructor;
+    } catch (e) {
+      throw new Error(
+        'websocket() routes on the Express backend require the "ws" package.  '
+          + 'Install it with: bun add ws\nOriginal error: '
+          + (e instanceof Error ? e.message : String(e)),
+      );
+    }
+  });
 
 /*
  * We deliberately keep Express imports narrow + structural — the peer dep
@@ -121,7 +112,12 @@ interface ExpressResponseLike {
 
 type ExpressNext = (err?: unknown) => void;
 type ExpressHandler = (req: ExpressRequestLike, res: ExpressResponseLike, next: ExpressNext) => void | Promise<void>;
-type ExpressErrorHandler = (err: unknown, req: ExpressRequestLike, res: ExpressResponseLike, next: ExpressNext) => void | Promise<void>;
+type ExpressErrorHandler = (
+  err: unknown,
+  req: ExpressRequestLike,
+  res: ExpressResponseLike,
+  next: ExpressNext,
+) => void | Promise<void>;
 
 /** What one `read()` of a stream body's reader settles with — named off the reader, whichever lib spells it. */
 type ChunkReadResult = Awaited<ReturnType<ReadableStreamDefaultReader<Uint8Array>['read']>>;
@@ -159,7 +155,10 @@ async function* chunksAfter(
       yield next.value;
     }
   } finally {
-    if (!settled) await reader.cancel().catch(() => { /* the source failed while cancelling */ });
+    if (!settled)
+      await reader.cancel().catch(() => {
+        /* the source failed while cancelling */
+      });
   }
 }
 
@@ -221,8 +220,8 @@ function refuseUnenforcedClientCertificate(tls: HttpTlsOptionsType): void {
   refuseClientCertificateDemand(
     tls,
     'ExpressBackend: tls.requestClientCert is not supported on Deno — its node:https accepts requestCert and '
-    + 'enforces nothing (deno 2.6.8 answered a client that presented no certificate), so the demand could only '
-    + 'be ignored.  Terminate TLS in front of the process, or run on Node or Bun, where it is enforced.',
+      + 'enforces nothing (deno 2.6.8 answered a client that presented no certificate), so the demand could only '
+      + 'be ignored.  Terminate TLS in front of the process, or run on Node or Bun, where it is enforced.',
   );
 }
 
@@ -352,7 +351,7 @@ export class ExpressBackend implements HttpServerBackend {
   private defaultResponseHeaders: Readonly<Record<string, string>> = DEFAULT_RESPONSE_SECURITY_HEADERS;
 
   constructor(options: ExpressBackendOptions = {}) {
-    const resolvedOptions = (options as ExpressBackendOptionsType);
+    const resolvedOptions = options as ExpressBackendOptionsType;
     new ExpressBackendOptionsValidator().validate(resolvedOptions);
     this.app = resolvedOptions.app ?? null;
     this.ownsApp = resolvedOptions.app == null;
@@ -361,7 +360,8 @@ export class ExpressBackend implements HttpServerBackend {
 
   /** Inject / access the underlying Express app — useful for native middleware. */
   getApp(): ExpressAppLike {
-    if (!this.app) throw new Error('ExpressBackend: app not constructed yet — call listen() first or pass `{ app }` to the constructor.');
+    if (!this.app)
+      throw new Error('ExpressBackend: app not constructed yet — call listen() first or pass `{ app }` to the constructor.');
     return this.app;
   }
 
@@ -406,11 +406,11 @@ export class ExpressBackend implements HttpServerBackend {
     if (serverOptions?.http2 === true) {
       throw new Error(
         'ExpressBackend serves TLS but not HTTP/2, and will not serve HTTP/1.1 under HttpServerOptions.http2.  '
-        + 'Express reassigns every request and response onto node:http\'s own prototypes, which node:http2\'s '
-        + 'compatibility objects do not survive: with express 5.2.1 behind '
-        + 'http2.createSecureServer({ allowHTTP1: true }), an h2 request was negotiated and never answered on '
-        + 'node v26.10.0 and bun 1.4.2, and deno 2.6.8 does not implement http2.createSecureServer.  '
-        + 'Drop http2 to serve HTTPS from Express, or use the Hono or Fastify backend for HTTP/2.',
+          + "Express reassigns every request and response onto node:http's own prototypes, which node:http2's "
+          + 'compatibility objects do not survive: with express 5.2.1 behind '
+          + 'http2.createSecureServer({ allowHTTP1: true }), an h2 request was negotiated and never answered on '
+          + 'node v26.10.0 and bun 1.4.2, and deno 2.6.8 does not implement http2.createSecureServer.  '
+          + 'Drop http2 to serve HTTPS from Express, or use the Hono or Fastify backend for HTTP/2.',
       );
     }
     if (serverOptions?.tls !== undefined) refuseUnenforcedClientCertificate(serverOptions.tls);
@@ -435,7 +435,9 @@ export class ExpressBackend implements HttpServerBackend {
         const adapted = this.adaptRequest(req);
         const out = await handler(adapted);
         await this.writeResponse(res, out, adapted);
-      } catch (err) { next(err); }
+      } catch (err) {
+        next(err);
+      }
     };
     this.app.use(this.rawBodyMiddleware(), notFound);
     this.app.use(this.makeErrorMiddleware());
@@ -496,26 +498,48 @@ export class ExpressBackend implements HttpServerBackend {
         // drains) and shutdown hangs.
         if (this.wss?.clients) {
           for (const client of this.wss.clients) {
-            try { client.terminate?.(); } catch { /* already gone */ }
+            try {
+              client.terminate?.();
+            } catch {
+              /* already gone */
+            }
           }
         }
         await new Promise<void>((resolve) => {
           let done = false;
-          const finish = (): void => { if (!done) { done = true; resolve(); } };
+          const finish = (): void => {
+            if (!done) {
+              done = true;
+              resolve();
+            }
+          };
           const grace = drainWindowOf(gracePeriodMs);
           // Bound the wait — on some runtimes (Bun) close() can hang after
           // WS upgrades even once sockets are terminated.  This one-shot
           // timer is intentionally NOT unref'd: it must fire to guarantee
           // unbind resolves; it clears itself once close() or the deadline
           // wins, so it never keeps the process alive afterwards.
-          const stopSweep = grace > 0 ? closeIdleConnectionsWhileDraining(srv) : () => { /* forced at once */ };
+          const stopSweep =
+            grace > 0
+              ? closeIdleConnectionsWhileDraining(srv)
+              : () => {
+                  /* forced at once */
+                };
           const hard = setTimeout(() => {
             stopSweep();
-            try { srv.closeAllConnections?.(); } catch { /* best-effort */ }
+            try {
+              srv.closeAllConnections?.();
+            } catch {
+              /* best-effort */
+            }
             for (const socket of connections) socket.destroy();
             finish();
           }, grace);
-          srv.close(() => { clearTimeout(hard); stopSweep(); finish(); });
+          srv.close(() => {
+            clearTimeout(hard);
+            stopSweep();
+            finish();
+          });
         });
       },
     };
@@ -546,7 +570,10 @@ export class ExpressBackend implements HttpServerBackend {
         // A plain GET to a WebSocket path is not a handshake — fall through,
         // so it lands wherever it landed before this route existed (a
         // wildcard route, or the not-found handler).
-        if (!pending) { next(); return; }
+        if (!pending) {
+          next();
+          return;
+        }
         this.completeUpgrade(pending, registration, wss, req, res).catch(() => {
           // Last-resort guard: this handler must never reject into an
           // unhandled rejection (process-fatal under Node's default, and
@@ -584,7 +611,9 @@ export class ExpressBackend implements HttpServerBackend {
       // Attach the raw-socket error guard BEFORE any other work: a peer that
       // vanishes mid-handshake (or a malformed upgrade) must never surface as
       // an unhandled 'error' event, which would crash the process (WS-1).
-      socket.on('error', () => { /* ignore */ });
+      socket.on('error', () => {
+        /* ignore */
+      });
       const response = new ServerResponse(request);
       const pending: PendingUpgrade = { request, socket, head, response, settled: false };
       this.pendingUpgrades.set(request, pending);
@@ -636,7 +665,7 @@ export class ExpressBackend implements HttpServerBackend {
     // The peer may have gone away while `authorize` awaited.
     if (pending.settled) return;
     if (reject) {
-      this.writeResponse(res, reject);
+      await this.writeResponse(res, reject);
       return;
     }
     // Hand the socket over.  The response has to let go of it first, or Node
@@ -647,10 +676,13 @@ export class ExpressBackend implements HttpServerBackend {
     wss.handleUpgrade(pending.request, pending.socket, pending.head, (ws) => {
       // Keep wss.clients populated so the unbind terminate-walk works.
       wss.emit('connection', ws, pending.request);
-      registration.onConnection(adapted, websocketPackageAdapter(ws, {
-        remoteAddress: adapted.remoteAddress,
-        preAttachBuffer: registration.preAttachBuffer,
-      }));
+      registration.onConnection(
+        adapted,
+        websocketPackageAdapter(ws, {
+          remoteAddress: adapted.remoteAddress,
+          preAttachBuffer: registration.preAttachBuffer,
+        }),
+      );
     });
   }
 
@@ -662,7 +694,10 @@ export class ExpressBackend implements HttpServerBackend {
    */
   private answerUpgrade(pending: PendingUpgrade, status: number, body: string): void {
     const { response } = pending;
-    if (pending.settled || response.headersSent) { this.releaseUpgrade(pending); return; }
+    if (pending.settled || response.headersSent) {
+      this.releaseUpgrade(pending);
+      return;
+    }
     response.statusCode = status;
     for (const [key, value] of Object.entries(this.defaultResponseHeaders)) response.setHeader(key, value);
     response.setHeader('content-type', 'text/plain; charset=utf-8');
@@ -674,8 +709,16 @@ export class ExpressBackend implements HttpServerBackend {
     if (pending.settled) return;
     pending.settled = true;
     this.pendingUpgrades.delete(pending.request);
-    try { pending.response.detachSocket(asNetSocket(pending.socket)); } catch { /* runtime already did */ }
-    try { pending.socket.destroy(); } catch { /* already gone */ }
+    try {
+      pending.response.detachSocket(asNetSocket(pending.socket));
+    } catch {
+      /* runtime already did */
+    }
+    try {
+      pending.socket.destroy();
+    } catch {
+      /* already gone */
+    }
   }
 
   /* ============================ internals ============================ */
@@ -688,28 +731,30 @@ export class ExpressBackend implements HttpServerBackend {
     const registerPath: string | RegExp = wildcard
       ? new RegExp('^' + escapeRegExp(route.pattern.slice(0, -2)) + '/(.*)$')
       : route.pattern;
-    const withWildcard = (adapted: HttpRequest): HttpRequest => wildcard
-      ? { ...adapted, params: { ...adapted.params, '*': adapted.params['0'] ?? '' } }
-      : adapted;
+    const withWildcard = (adapted: HttpRequest): HttpRequest =>
+      wildcard ? { ...adapted, params: { ...adapted.params, '*': adapted.params['0'] ?? '' } } : adapted;
     const buffered: ExpressHandler = async (req, res, next) => {
       try {
         const finalRequest = withWildcard(this.adaptRequest(req));
         const out = await route.handler(finalRequest);
         await this.writeResponse(res, out, finalRequest);
-      } catch (err) { next(err); }
+      } catch (err) {
+        next(err);
+      }
     };
     const streamedBody = route.streamedBody;
-    const handlers: ExpressHandler[] = streamedBody === undefined
-      ? [this.rawBodyMiddleware(), buffered]
-      : [(req, res, next) => this.serveStreamed(req, res, next, route, streamedBody.maxBytes, withWildcard)];
+    const handlers: ExpressHandler[] =
+      streamedBody === undefined
+        ? [this.rawBodyMiddleware(), buffered]
+        : [(req, res, next) => this.serveStreamed(req, res, next, route, streamedBody.maxBytes, withWildcard)];
     const app = this.app!;
     match(method)
-      .with('get',     () => app.get(registerPath, ...handlers))
-      .with('post',    () => app.post(registerPath, ...handlers))
-      .with('put',     () => app.put(registerPath, ...handlers))
-      .with('delete',  () => app.delete(registerPath, ...handlers))
-      .with('patch',   () => app.patch(registerPath, ...handlers))
-      .with('head',    () => app.head(registerPath, ...handlers))
+      .with('get', () => app.get(registerPath, ...handlers))
+      .with('post', () => app.post(registerPath, ...handlers))
+      .with('put', () => app.put(registerPath, ...handlers))
+      .with('delete', () => app.delete(registerPath, ...handlers))
+      .with('patch', () => app.patch(registerPath, ...handlers))
+      .with('head', () => app.head(registerPath, ...handlers))
       .with('options', () => app.options(registerPath, ...handlers))
       .exhaustive();
   }
@@ -746,10 +791,12 @@ export class ExpressBackend implements HttpServerBackend {
       onFirstPull: () => sendDeferredContinue(req),
     });
     const contentLength = headers['content-length'] === undefined ? undefined : declaredLength;
-    const finalRequest = withWildcard(withStreamedBody(this.adaptRequest(req), {
-      body,
-      ...(contentLength !== undefined ? { contentLength } : {}),
-    }));
+    const finalRequest = withWildcard(
+      withStreamedBody(this.adaptRequest(req), {
+        body,
+        ...(contentLength !== undefined ? { contentLength } : {}),
+      }),
+    );
     const settle = (): void => {
       if (remainderForcesClose(progress, declaredLength)) closeNodeConnectionAfterResponse(raw, rawResponse);
     };
@@ -773,14 +820,16 @@ export class ExpressBackend implements HttpServerBackend {
     return async (req, res, next) => {
       const method = req.method.toUpperCase();
       if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
-        req.rawBody = null; next(); return;
+        req.rawBody = null;
+        next();
+        return;
       }
       // A declared length over the cap is refused before a byte is read, the
       // way Hono and Fastify already refuse it — otherwise a client
       // announcing a gigabyte still gets `cap` bytes read and buffered first.
       const declaredLength = req.headers['content-length'];
       if (contentLengthExceeds(typeof declaredLength === 'string' ? declaredLength : undefined, cap)) {
-        this.writeResponse(res, PAYLOAD_TOO_LARGE_RESPONSE);
+        await this.writeResponse(res, PAYLOAD_TOO_LARGE_RESPONSE);
         return;
       }
       // The body is about to be read: a deferred 100 Continue goes out now.
@@ -794,7 +843,7 @@ export class ExpressBackend implements HttpServerBackend {
           total += buffer.length;
           // The backstop for a chunked body, which declares no length.
           if (total > cap) {
-            this.writeResponse(res, PAYLOAD_TOO_LARGE_RESPONSE);
+            await this.writeResponse(res, PAYLOAD_TOO_LARGE_RESPONSE);
             return;
           }
           chunks.push(buffer);
@@ -872,9 +921,7 @@ export class ExpressBackend implements HttpServerBackend {
     for (const [key, value] of Object.entries(raw)) {
       if (value === undefined || value === null) continue;
       Object.defineProperty(out, key, {
-        value: typeof value === 'string'
-          ? value
-          : Array.isArray(value) ? value.map((x) => String(x)) : String(value),
+        value: typeof value === 'string' ? value : Array.isArray(value) ? value.map((x) => String(x)) : String(value),
         enumerable: true,
         writable: true,
         configurable: true,
@@ -904,7 +951,10 @@ export class ExpressBackend implements HttpServerBackend {
     if (response.contentType) res.setHeader('content-type', response.contentType);
 
     const body = response.body;
-    if (body === undefined || body === null) { res.end(); return; }
+    if (body === undefined || body === null) {
+      res.end();
+      return;
+    }
     if (typeof body === 'string') {
       if (!response.contentType && !response.headers?.['content-type']) {
         res.setHeader('content-type', 'text/plain; charset=utf-8');
@@ -958,7 +1008,11 @@ export class ExpressBackend implements HttpServerBackend {
     const reader = body.getReader();
     const destination = res as unknown as NodeJS.WritableStream & ServerResponse;
     // A client gone before the first chunk exists must still release the source.
-    const cancelOnClose = (): void => { reader.cancel().catch(() => { /* already settled */ }); };
+    const cancelOnClose = (): void => {
+      reader.cancel().catch(() => {
+        /* already settled */
+      });
+    };
     destination.once('close', cancelOnClose);
     let first: ChunkReadResult;
     try {
@@ -973,12 +1027,12 @@ export class ExpressBackend implements HttpServerBackend {
       res.end();
       return;
     }
-    const report = (err: unknown): void => { this.streamFailureHandler?.(err, request); };
-    pipeline(
-      Readable.from(chunksAfter(reader, first.value, report), { objectMode: false }),
-      destination,
-      () => { /* every failure that matters was reported from the source; the rest is a client gone */ },
-    );
+    const report = (err: unknown): void => {
+      this.streamFailureHandler?.(err, request);
+    };
+    pipeline(Readable.from(chunksAfter(reader, first.value, report), { objectMode: false }), destination, () => {
+      /* every failure that matters was reported from the source; the rest is a client gone */
+    });
   }
 
   private async createExpressApp(): Promise<ExpressAppLike> {
@@ -988,13 +1042,13 @@ export class ExpressBackend implements HttpServerBackend {
       const mod = (await import(moduleName)) as { default?: () => ExpressAppLike } | (() => ExpressAppLike);
       // Express v4 ships `module.exports = factory`; v5 exports `{ default: factory }`.
       const factory: () => ExpressAppLike =
-        typeof mod === 'function' ? mod as () => ExpressAppLike
-        : (mod as { default: () => ExpressAppLike }).default;
+        typeof mod === 'function' ? (mod as () => ExpressAppLike) : (mod as { default: () => ExpressAppLike }).default;
       return factory();
     } catch (e) {
       throw new Error(
         'ExpressBackend requires the "express" package.  Install it with: '
-        + 'bun add express\nOriginal error: ' + (e instanceof Error ? e.message : String(e)),
+          + 'bun add express\nOriginal error: '
+          + (e instanceof Error ? e.message : String(e)),
       );
     }
   }

@@ -9,14 +9,7 @@
  */
 
 /** Membership status, mirrored from `MemberStatus`. */
-export type ClusterMemberStatus =
-  | 'joining'
-  | 'weakly-up'
-  | 'up'
-  | 'unreachable'
-  | 'leaving'
-  | 'down'
-  | 'removed';
+export type ClusterMemberStatus = 'joining' | 'weakly-up' | 'up' | 'unreachable' | 'leaving' | 'down' | 'removed';
 
 /** One cluster member. */
 export type ClusterMemberInfo = {
@@ -133,10 +126,7 @@ export type ShardMapChangedPayload = {
 };
 
 /** Payloads carried by the `cluster` stream. */
-export type ClusterStreamPayload =
-  | ClusterSnapshotPayload
-  | ClusterEventPayload
-  | ShardMapChangedPayload;
+export type ClusterStreamPayload = ClusterSnapshotPayload | ClusterEventPayload | ShardMapChangedPayload;
 
 /** @internal */
 export function clusterSnapshotPayload(

@@ -17,8 +17,9 @@ import { ConfigKeys } from '../../../../src/config/ConfigKeys.js';
 describe('securityHeaders() and contentSecurityPolicy() stay code-only (#1464)', () => {
   test('reference.conf publishes no block for either', () => {
     const reference = Config.loadReference();
-    const published = ['actor-ts.http.security-headers', 'actor-ts.http.csp', 'actor-ts.http.content-security-policy']
-      .filter((block) => reference.hasPath(block));
+    const published = ['actor-ts.http.security-headers', 'actor-ts.http.csp', 'actor-ts.http.content-security-policy'].filter(
+      (block) => reference.hasPath(block),
+    );
     expect(published).toEqual([]);
   });
 

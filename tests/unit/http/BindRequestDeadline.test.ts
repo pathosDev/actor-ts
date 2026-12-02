@@ -34,7 +34,9 @@ import { WebsocketServerActor } from '../../../src/http/websocket/WebsocketServe
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 
 class SilentServer extends WebsocketServerActor<never, never> {
-  onMessage(): void { /* never reached — nothing connects here */ }
+  onMessage(): void {
+    /* never reached — nothing connects here */
+  }
 }
 
 /** A backend that binds no port and records the options `listen()` is handed. */
@@ -42,9 +44,15 @@ class ListenRecordingBackend implements HttpServerBackend {
   readonly name = 'listen-recording';
   readonly listened: Array<ServerListenOptions | undefined> = [];
 
-  registerRoute(_route: RouteRegistration): void { /* answers nothing */ }
-  registerWebSocket(_registration: WebsocketRouteRegistration): void { /* upgrades nothing */ }
-  setNotFound(_handler: (request: HttpRequest) => Promise<HttpResponse>): void { /* serves nothing */ }
+  registerRoute(_route: RouteRegistration): void {
+    /* answers nothing */
+  }
+  registerWebSocket(_registration: WebsocketRouteRegistration): void {
+    /* upgrades nothing */
+  }
+  setNotFound(_handler: (request: HttpRequest) => Promise<HttpResponse>): void {
+    /* serves nothing */
+  }
 
   async listen(host: string, port: number, serverOptions?: ServerListenOptions): Promise<ServerBinding> {
     this.listened.push(serverOptions);
@@ -81,7 +89,10 @@ const notFound: Route = fallback(() => complete(Status.NotFound, 'none'));
 describe('HttpExtension.bind — the request deadline covers every kind of endpoint (#1487)', () => {
   test('a fallback() whose requestTimeout() is the longest sets it', async () => {
     const system = newSystem();
-    const routes = concat(path('short', withMiddleware(requestTimeout(1_000), ok)), withMiddleware(requestTimeout(400_000), notFound));
+    const routes = concat(
+      path('short', withMiddleware(requestTimeout(1_000), ok)),
+      withMiddleware(requestTimeout(400_000), notFound),
+    );
 
     expect(await deadlineHandedOver(system, routes)).toBe(400_000);
   });
@@ -89,7 +100,10 @@ describe('HttpExtension.bind — the request deadline covers every kind of endpo
   test('a websocket() route whose requestTimeout() is the longest sets it', async () => {
     const system = newSystem();
     const server = system.spawn(SilentServer, 'silent') as unknown as WebsocketServerRef<never, never, never>;
-    const routes = concat(path('short', withMiddleware(requestTimeout(1_000), ok)), withMiddleware(requestTimeout(60_000), websocket('socket', server)));
+    const routes = concat(
+      path('short', withMiddleware(requestTimeout(1_000), ok)),
+      withMiddleware(requestTimeout(60_000), websocket('socket', server)),
+    );
 
     expect(await deadlineHandedOver(system, routes)).toBe(60_000);
   });

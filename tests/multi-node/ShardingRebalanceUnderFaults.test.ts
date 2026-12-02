@@ -82,12 +82,12 @@ function cachesShardHomeOn(region: ActorRef<Command>, node: string): boolean {
     getCell?: () => { actor?: { shardHomeNodes: Map<number, { toString(): string }> } };
   };
   const homes = internal.getCell?.().actor?.shardHomeNodes;
-  if (!homes) return true;                    // not materialised yet — not ready
+  if (!homes) return true; // not materialised yet — not ready
   return [...homes.values()].some((address) => address.toString() === node);
 }
 
 describe('sharding survives a link that degrades mid-rebalance', () => {
-  test('every entity still answers when the survivors\' link turns lossy as a node dies', async () => {
+  test("every entity still answers when the survivors' link turns lossy as a node dies", async () => {
     // Auto-down: the dying node's shards are re-homed from `MemberRemoved`,
     // and with no downing strategy only the detector's own removal produces
     // one (#1426).
@@ -119,7 +119,8 @@ describe('sharding survives a link that degrades mid-rebalance', () => {
       await sleep(300);
       const before = await Promise.all(
         Array.from({ length: ENTITY_COUNT }, (_unused, index) =>
-          regions.a!.ask<string>({ id: `e-${index}`, kind: 'ping' }, 5_000)),
+          regions.a!.ask<string>({ id: `e-${index}`, kind: 'ping' }, 5_000),
+        ),
       );
       expect(before).toEqual(Array.from({ length: ENTITY_COUNT }, () => 'pong'));
 
@@ -131,13 +132,9 @@ describe('sharding survives a link that degrades mid-rebalance', () => {
       spec.degrade('a', 'b', { dropProbability: 0.25, duplicateProbability: 0.25, reorderWindow: 3 });
       await spec.crash('c');
 
-      await Promise.all([
-        spec.awaitMembers('a', 2, 15_000),
-        spec.awaitMembers('b', 2, 15_000),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 2, 15_000), spec.awaitMembers('b', 2, 15_000)]);
       await awaitCondition(
-        () => !cachesShardHomeOn(regions.a!, crashedAddress)
-          && !cachesShardHomeOn(regions.b!, crashedAddress),
+        () => !cachesShardHomeOn(regions.a!, crashedAddress) && !cachesShardHomeOn(regions.b!, crashedAddress),
         {
           timeoutMs: 30_000,
           intervalMs: 10,
@@ -153,7 +150,8 @@ describe('sharding survives a link that degrades mid-rebalance', () => {
 
       const after = await Promise.all(
         Array.from({ length: ENTITY_COUNT }, (_unused, index) =>
-          regions.b!.ask<string>({ id: `e-${index}`, kind: 'ping' }, 15_000)),
+          regions.b!.ask<string>({ id: `e-${index}`, kind: 'ping' }, 15_000),
+        ),
       );
       expect(after).toEqual(Array.from({ length: ENTITY_COUNT }, () => 'pong'));
     } finally {

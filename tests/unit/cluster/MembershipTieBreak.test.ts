@@ -83,8 +83,7 @@ function deliver(observer: Observer, subject: NodeAddress, status: MemberStatus,
     sequence: nextSequence(),
     members: [{ address: subject.toJSON(), status, version, roles: [] }],
   };
-  (observer.cluster as unknown as { handleWire(from: NodeAddress, message: GossipMessage): void })
-    .handleWire(SENDER, frame);
+  (observer.cluster as unknown as { handleWire(from: NodeAddress, message: GossipMessage): void }).handleWire(SENDER, frame);
 }
 
 function introduceSender(observer: Observer): void {
@@ -116,8 +115,16 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const observer of [left, right]) {
-    try { await observer.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await observer.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await observer.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await observer.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -161,8 +168,9 @@ describe('membership merge converges under any delivery order (#935)', () => {
     });
     fc.assert(
       fc.property(
-        fc.array(record, { minLength: 1, maxLength: 8 }).chain((records) =>
-          fc.tuple(fc.constant(records), fc.shuffledSubarray(records, { minLength: records.length }))),
+        fc
+          .array(record, { minLength: 1, maxLength: 8 })
+          .chain((records) => fc.tuple(fc.constant(records), fc.shuffledSubarray(records, { minLength: records.length }))),
         ([inOrder, shuffled]) => {
           const subject = freshSubject();
           const base = Date.now();

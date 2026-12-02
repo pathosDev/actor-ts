@@ -94,15 +94,24 @@ describe('chat sample usage texts name the session secret (#791)', () => {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
-    child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf-8'); });
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf-8');
+    });
     const exitCode = await new Promise<number | null>((resolve) => {
       // Capped in the fixture: `--help` exits on its own, and a run that does
       // not is the interesting failure rather than a slow test.
       const watchdog = setTimeout(() => {
-        try { child.kill('SIGKILL'); } catch { /* already gone */ }
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          /* already gone */
+        }
         resolve(null);
       }, 30_000);
-      child.on('exit', (code) => { clearTimeout(watchdog); resolve(code); });
+      child.on('exit', (code) => {
+        clearTimeout(watchdog);
+        resolve(code);
+      });
     });
 
     expect(exitCode, 'the usage text is what an operator reads after the refusal').toBe(0);
@@ -113,14 +122,10 @@ describe('chat sample usage texts name the session secret (#791)', () => {
     // ones that abort, so a secret paragraph printed after them is a footnote.
     const lines = stdout.split(/\r?\n/);
     const firstSecret = lines.findIndex(setsASecret);
-    const firstBareInvocation = lines
-      .findIndex((line) => line.trim() === 'bun examples/chat/backend/main.ts');
+    const firstBareInvocation = lines.findIndex((line) => line.trim() === 'bun examples/chat/backend/main.ts');
     expect(firstBareInvocation, 'no bare invocation found in the usage text').toBeGreaterThan(-1);
     expect(firstSecret, 'the usage text names no secret at all').toBeGreaterThan(-1);
-    expect(
-      firstSecret,
-      'the secret paragraph must come before the commands that need it',
-    ).toBeLessThan(firstBareInvocation);
+    expect(firstSecret, 'the secret paragraph must come before the commands that need it').toBeLessThan(firstBareInvocation);
   }, 45_000);
 
   // Each entry is a header and the commands in it that start a backend — the
@@ -140,8 +145,7 @@ describe('chat sample usage texts name the session secret (#791)', () => {
     },
     {
       path: 'examples/chat/smoke-test.ts',
-      startsABackend: (line) => line.includes('bun examples/chat/backend/main.ts')
-        || line.includes('--spawn-backend'),
+      startsABackend: (line) => line.includes('bun examples/chat/backend/main.ts') || line.includes('--spawn-backend'),
     },
     {
       path: 'examples/chat/failover-test.ts',
@@ -155,10 +159,8 @@ describe('chat sample usage texts name the session secret (#791)', () => {
       const lines = leadingComment(path);
       const commands = lines
         .map((line, index) => ({ line: commandOf(line), index }))
-        .filter((entry): entry is { line: string; index: number } =>
-          entry.line !== null && startsABackend(entry.line));
-      expect(commands.length, `no backend-starting command found in ${path}'s header`)
-        .toBeGreaterThan(0);
+        .filter((entry): entry is { line: string; index: number } => entry.line !== null && startsABackend(entry.line));
+      expect(commands.length, `no backend-starting command found in ${path}'s header`).toBeGreaterThan(0);
 
       for (const { line, index } of commands) {
         const above = lines.slice(Math.max(0, index - PROXIMITY_LINES), index);

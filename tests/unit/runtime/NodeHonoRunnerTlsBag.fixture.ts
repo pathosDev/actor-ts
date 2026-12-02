@@ -31,8 +31,7 @@ const ANSWER_WITHIN_MS = 5_000;
 
 type ServerModuleLoader = NonNullable<ConstructorParameters<typeof NodeHonoRunner>[0]>;
 /** The real module, handed in through the runner's loader seam so the bundle carries it. */
-const loadServerModule: ServerModuleLoader = async () =>
-  honoNodeServer as unknown as Awaited<ReturnType<ServerModuleLoader>>;
+const loadServerModule: ServerModuleLoader = async () => honoNodeServer as unknown as Awaited<ReturnType<ServerModuleLoader>>;
 
 /* ------------------------------------------------------------------------ */
 /* A PKCS#12 file for `pfx`: the smallest shape OpenSSL and BoringSSL read —  */
@@ -106,7 +105,8 @@ function derOfPem(pem: string): Uint8Array {
 }
 
 function pkcs12Of(identity: MintedCertificate, passphrase: string): Uint8Array {
-  const contentInfo = (content: Uint8Array): Uint8Array => sequence(objectIdentifier(ID_DATA), explicitZero(octetString(content)));
+  const contentInfo = (content: Uint8Array): Uint8Array =>
+    sequence(objectIdentifier(ID_DATA), explicitZero(octetString(content)));
   const certificateBag = sequence(
     objectIdentifier(ID_CERT_BAG),
     explicitZero(sequence(objectIdentifier(ID_X509_CERTIFICATE), explicitZero(octetString(derOfPem(identity.cert))))),
@@ -146,7 +146,9 @@ type Case = {
 
 const cases: Record<string, Case> = {
   baseline: { serve: { tls: oneWay } },
-  pfx: { serve: { tls: oneWay, serveOptions: { serverOptions: { pfx: pkcs12Of(elsewhere, 'elsewhere'), passphrase: 'elsewhere' } } } },
+  pfx: {
+    serve: { tls: oneWay, serveOptions: { serverOptions: { pfx: pkcs12Of(elsewhere, 'elsewhere'), passphrase: 'elsewhere' } } },
+  },
   SNICallback: {
     serve: {
       tls: oneWay,

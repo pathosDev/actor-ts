@@ -93,7 +93,9 @@ async function bindHonoRecording(
 }
 
 class SilentServer extends WebsocketServerActor<never, never> {
-  onMessage(): void { /* never reached — nothing connects here */ }
+  onMessage(): void {
+    /* never reached — nothing connects here */
+  }
 }
 
 /** The refusal `bind()` produced, or `undefined` when it bound. */
@@ -133,7 +135,9 @@ function exchange(binding: ServerBinding, requestPath: string, giveUpMs: number)
       const statusLine = /^HTTP\/1\.1 (\d{3})/.exec(received);
       if (statusLine) settle({ status: Number(statusLine[1]), afterMs: performance.now() - started });
     });
-    socket.on('error', () => { /* observed as the close that follows */ });
+    socket.on('error', () => {
+      /* observed as the close that follows */
+    });
     socket.on('close', () => {
       if (received === '') settle({ status: 'closed without a byte', afterMs: performance.now() - started });
     });
@@ -163,7 +167,9 @@ function idleCloseAfterResponse(binding: ServerBinding, withinMs: number): Promi
         timer = setTimeout(() => resolve(null), withinMs);
       }
     });
-    socket.on('error', () => { /* observed as the close that follows */ });
+    socket.on('error', () => {
+      /* observed as the close that follows */
+    });
     socket.on('close', () => {
       if (timer) clearTimeout(timer);
       if (answeredAt === undefined) reject(new Error(`closed before the response completed: ${JSON.stringify(received)}`));
@@ -196,7 +202,7 @@ describe('Hono under Bun — an idle-timeout Bun.serve cannot hold fails bind(),
     // and max-connections cannot be installed there — so 0 is no remedy for a
     // value that is too long.  The whole message is pinned, since a fragment
     // check lets a reworded offer ("zero turns it off") through.
-    const message = (await refusalOf(bindHono('actor-ts.http.server.idle-timeout = 5m')) as Error).message;
+    const message = ((await refusalOf(bindHono('actor-ts.http.server.idle-timeout = 5m'))) as Error).message;
 
     expect(message).toBe(
       'HttpServerOptions: actor-ts.http.server.idle-timeout (withIdleTimeoutMs in code) is 300000 ms, longer than the '
@@ -213,7 +219,7 @@ describe('Hono under Bun — an idle-timeout Bun.serve cannot hold fails bind(),
   });
 });
 
-describe('Hono under Bun — a set idle-timeout is Bun.serve\'s idleTimeout', () => {
+describe("Hono under Bun — a set idle-timeout is Bun.serve's idleTimeout", () => {
   test('idle-timeout = 2s closes an idle keep-alive connection within one sweep', async () => {
     const binding = await bindHono('actor-ts.http.server.idle-timeout = 2s');
 
@@ -222,7 +228,6 @@ describe('Hono under Bun — a set idle-timeout is Bun.serve\'s idleTimeout', ()
     expect(closedAfterMs, 'an idle connection outlived idle-timeout = 2s by more than a sweep').not.toBeNull();
     expect(binding.serverOptionsReport?.idleTimeoutMs).toBe(true);
   }, 15_000);
-
 });
 
 describe('Hono under Bun — idle-timeout = 0 fails bind(), since it would remove the only bound (#1767)', () => {
@@ -258,16 +263,29 @@ describe('Hono under Bun — unset, the idle timeout is derived from the longest
     // before 8 s.
     const binding = await bindHono('actor-ts.http.request-timeout.deadline = 1s');
 
-    const closes = await Promise.all([0, 1_000, 2_000, 3_000].map((offsetMs) =>
-      new Promise<number | null>((resolve, reject) => {
-        // Staggered on purpose: the offsets are what spread the connections over the sweep.
-        setTimeout(() => { idleCloseAfterResponse(binding, 2 * ONE_SWEEP_MS + SLACK_MS).then(resolve, reject); }, offsetMs);
-      })));
+    const closes = await Promise.all(
+      [0, 1_000, 2_000, 3_000].map(
+        (offsetMs) =>
+          new Promise<number | null>((resolve, reject) => {
+            // Staggered on purpose: the offsets are what spread the connections over the sweep.
+            setTimeout(() => {
+              idleCloseAfterResponse(binding, 2 * ONE_SWEEP_MS + SLACK_MS).then(resolve, reject);
+            }, offsetMs);
+          }),
+      ),
+    );
 
-    expect(closes.every((close) => close !== null), `closed after ${JSON.stringify(closes)} ms`).toBe(true);
+    expect(
+      closes.every((close) => close !== null),
+      `closed after ${JSON.stringify(closes)} ms`,
+    ).toBe(true);
     const closedAfterMs = closes as number[];
-    expect(Math.min(...closedAfterMs), `closed after ${JSON.stringify(closedAfterMs)} ms`).toBeLessThan(2 * ONE_SWEEP_MS - SLACK_MS);
-    expect(Math.min(...closedAfterMs), `closed after ${JSON.stringify(closedAfterMs)} ms`).toBeGreaterThan(ONE_SWEEP_MS - SLACK_MS);
+    expect(Math.min(...closedAfterMs), `closed after ${JSON.stringify(closedAfterMs)} ms`).toBeLessThan(
+      2 * ONE_SWEEP_MS - SLACK_MS,
+    );
+    expect(Math.min(...closedAfterMs), `closed after ${JSON.stringify(closedAfterMs)} ms`).toBeGreaterThan(
+      ONE_SWEEP_MS - SLACK_MS,
+    );
   }, 25_000);
 
   test('a 14 s requestTimeout() answers its 503 and a 14 s handler completes, under a 2 s configured deadline', async () => {
@@ -276,9 +294,23 @@ describe('Hono under Bun — unset, the idle timeout is derived from the longest
     // response by about 8 s.  Before #1487 Bun's own 10 s cut them at ~12 s.
     const HANDLER_MS = 14_000;
     const routes = concat(
-      path('timed', withMiddleware(requestTimeout(HANDLER_MS), get(() => new Promise<HttpResponse>(() => { /* never answers */ })))),
-      // Deliberately slow: the handler's own duration is what is under test.
-      path('slow', get(() => new Promise<HttpResponse>((resolve) => setTimeout(() => resolve(complete(Status.OK, 'late')), HANDLER_MS)))),
+      path(
+        'timed',
+        withMiddleware(
+          requestTimeout(HANDLER_MS),
+          get(
+            () =>
+              new Promise<HttpResponse>(() => {
+                /* never answers */
+              }),
+          ),
+        ),
+      ),
+      path(
+        'slow',
+        // Deliberately slow: the handler's own duration is what is under test.
+        get(() => new Promise<HttpResponse>((resolve) => setTimeout(() => resolve(complete(Status.OK, 'late')), HANDLER_MS))),
+      ),
     );
     const binding = await bindHono('actor-ts.http.request-timeout.deadline = 2s', routes);
 
@@ -287,7 +319,9 @@ describe('Hono under Bun — unset, the idle timeout is derived from the longest
       exchange(binding, '/slow', HANDLER_MS + 6_000),
     ]);
 
-    expect(timed.status, `the requestTimeout() route ended after ${Math.round(timed.afterMs)} ms`).toBe(Status.ServiceUnavailable);
+    expect(timed.status, `the requestTimeout() route ended after ${Math.round(timed.afterMs)} ms`).toBe(
+      Status.ServiceUnavailable,
+    );
     expect(timed.afterMs).toBeGreaterThanOrEqual(HANDLER_MS - 100);
     expect(timed.afterMs).toBeLessThan(HANDLER_MS + 2_000);
     expect(slow.status, `the slow handler ended after ${Math.round(slow.afterMs)} ms`).toBe(Status.OK);
@@ -299,7 +333,7 @@ describe('Hono under Bun — unset, the idle timeout is derived from the longest
 });
 
 describe('Hono under Bun — a set idle-timeout below what the deadline needs is said, and does what it says', () => {
-  test('idle-timeout = 5s, the configuration reference\'s example: bind() warns, and a 10 s handler is cut without a byte from 4 s on', async () => {
+  test("idle-timeout = 5s, the configuration reference's example: bind() warns, and a 10 s handler is cut without a byte from 4 s on", async () => {
     // The warning claims a cut from 4 s on under the built-in 30 s deadline;
     // the handler shows it, cut on the sweep that completes five seconds —
     // between 4 and 8 s.
@@ -321,7 +355,7 @@ describe('Hono under Bun — a set idle-timeout below what the deadline needs is
   }, 20_000);
 });
 
-describe('Hono under Bun — a fallback or websocket route\'s requestTimeout() counts like an HTTP route\'s', () => {
+describe("Hono under Bun — a fallback or websocket route's requestTimeout() counts like an HTTP route's", () => {
   // Bun closes a connection whose handler has written nothing for the idle
   // timeout, and a fallback or an upgrade request is such a request as much as
   // an HTTP route's.  400 s is past what 255 s covers, so the derived timeout
@@ -332,7 +366,14 @@ describe('Hono under Bun — a fallback or websocket route\'s requestTimeout() c
 
   test('a fallback() under requestTimeout(400_000) is reported held at the ceiling, and bind() warns naming its deadline', async () => {
     const { binding, warnings } = await bindHonoRecording(() =>
-      concat(ok, withMiddleware(requestTimeout(400_000), fallback(() => complete(Status.NotFound, 'none')))));
+      concat(
+        ok,
+        withMiddleware(
+          requestTimeout(400_000),
+          fallback(() => complete(Status.NotFound, 'none')),
+        ),
+      ),
+    );
 
     expect(binding.serverOptionsReport?.idleTimeoutHeldAtCeilingMs).toBe(255_000);
     expect(heldAtCeiling(warnings)).toHaveLength(1);
@@ -358,7 +399,7 @@ describe('Hono under Bun — a fallback or websocket route\'s requestTimeout() c
 
     expect(heldAtCeiling(warnings)).toEqual([
       `[http] ${binding.host}:${binding.port}: actor-ts.http.server.idle-timeout is unset, so the "hono" backend derived `
-        + 'the idle timeout from this server\'s request deadline, 400000 ms — and holds it at 255000 ms, the most this '
+        + "the idle timeout from this server's request deadline, 400000 ms — and holds it at 255000 ms, the most this "
         + 'runtime can hold, which is too short to cover it: a handler that writes nothing for about that long is cut '
         + 'with no response before its 503. Shorten the deadline, or have such a handler write sooner; or set '
         + 'actor-ts.http.server.idle-timeout (withIdleTimeoutMs in code) to choose the bound yourself.',

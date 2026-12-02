@@ -88,9 +88,8 @@ describe('entity(request, schema)', () => {
       '~standard': {
         version: 1,
         vendor: 'test',
-        validate: async (value) => typeof value === 'string'
-          ? { value: value.toUpperCase() }
-          : { issues: [{ message: 'not a string' }] },
+        validate: async (value) =>
+          typeof value === 'string' ? { value: value.toUpperCase() } : { issues: [{ message: 'not a string' }] },
       },
     };
     expect(await entity(jsonRequest('hi'), asyncSchema)).toBe('HI');
@@ -112,7 +111,13 @@ describe('entity(request, schema)', () => {
 
   test('a schema that throws is the route bug it is, not a 400', async () => {
     const broken: StandardSchemaV1 = {
-      '~standard': { version: 1, vendor: 'test', validate: () => { throw new Error('schema bug'); } },
+      '~standard': {
+        version: 1,
+        vendor: 'test',
+        validate: () => {
+          throw new Error('schema bug');
+        },
+      },
     };
     await expect(entity(jsonRequest({}), broken)).rejects.toThrow('schema bug');
   });
@@ -167,10 +172,13 @@ describe('queryParam / pathParam with a schema', () => {
 
 describe('end to end, through RouteTestKit', () => {
   test('an invalid body answers 400 with the issues in the JSON body', async () => {
-    const routes = path('orders', post(async (request) => {
-      const order = await entity(request, OrderSchema);
-      return completeJson(Status.Created, order);
-    }));
+    const routes = path(
+      'orders',
+      post(async (request) => {
+        const order = await entity(request, OrderSchema);
+        return completeJson(Status.Created, order);
+      }),
+    );
     const kit = await kitFor(routes);
 
     const created = await kit.post('/orders', { body: { sku: 'A-1', quantity: 1 } });
@@ -184,10 +192,16 @@ describe('end to end, through RouteTestKit', () => {
   });
 
   test('a path parameter schema guards the route', async () => {
-    const routes = path('orders', path(':id', get(async (request) => {
-      const id = await pathParam(request, 'id', z.coerce.number().int());
-      return completeJson(Status.OK, { id, doubled: id * 2 });
-    })));
+    const routes = path(
+      'orders',
+      path(
+        ':id',
+        get(async (request) => {
+          const id = await pathParam(request, 'id', z.coerce.number().int());
+          return completeJson(Status.OK, { id, doubled: id * 2 });
+        }),
+      ),
+    );
     const kit = await kitFor(routes);
 
     expect((await kit.get('/orders/21')).json()).toEqual({ id: 21, doubled: 42 });

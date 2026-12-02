@@ -43,9 +43,13 @@ afterEach(async () => {
 });
 
 class Recorder extends Actor<unknown> {
-  constructor(private readonly seen: unknown[]) { super(); }
+  constructor(private readonly seen: unknown[]) {
+    super();
+  }
 
-  override onReceive(message: unknown): void { this.seen.push(message); }
+  override onReceive(message: unknown): void {
+    this.seen.push(message);
+  }
 }
 
 type Node = {
@@ -60,9 +64,7 @@ type Node = {
 const PEER = new NodeAddress('ref-trust-peer', 'h', 1);
 
 async function startNode(name: string, port: number, options: Partial<ClusterOptionsType> = {}): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   // A real registry: the noop one's `value` is a constant 0.
@@ -80,7 +82,10 @@ async function startNode(name: string, port: number, options: Partial<ClusterOpt
   const cluster = await Cluster.join(system, clusterOptions);
   clusters.push(cluster);
   return {
-    system, cluster, address, received,
+    system,
+    cluster,
+    address,
+    received,
     userPath: userRef.path.toString(),
     frameworkPath: frameworkRef.path.toString(),
   };
@@ -149,7 +154,8 @@ describe('a peer cannot hand the application a framework ref inside a body (#157
     });
 
     await awaitCondition(() => node.received.length === 1, {
-      timeoutMs: 4_000, label: 'the envelope reached the /user actor',
+      timeoutMs: 4_000,
+      label: 'the envelope reached the /user actor',
     });
     const body = node.received[0] as { kind: string; id: number; replyTo: unknown; root: unknown };
     expect(body.kind).toBe('order');
@@ -202,13 +208,17 @@ describe('the bare /user guardian is not addressable by name (#1572)', () => {
     transports.push(peer);
 
     peer.send(node.address, {
-      kind: 'envelope', to: `actor-ts://${node.address.systemName}/user`, from: null, body: 'to-the-guardian',
+      kind: 'envelope',
+      to: `actor-ts://${node.address.systemName}/user`,
+      from: null,
+      body: 'to-the-guardian',
     });
     // A second envelope on the same connection, to a real actor, orders the
     // check: once it has arrived the first one has been dispatched.
     peer.send(node.address, { kind: 'envelope', to: node.userPath, from: null, body: 'to-orders' });
     await awaitCondition(() => node.received.length === 1, {
-      timeoutMs: 4_000, label: 'the follow-up envelope reached /user/orders',
+      timeoutMs: 4_000,
+      label: 'the follow-up envelope reached /user/orders',
     });
     expect(node.received).toEqual(['to-orders']);
     expect(refusals(node, 'guardian-path', 'envelope')).toBe(1);

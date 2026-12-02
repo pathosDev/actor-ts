@@ -3,11 +3,7 @@ import { extensionId, type Extension, type ExtensionId } from '../Extension.js';
 import { mergeOptions } from '../util/OptionsMerge.js';
 import { NOOP_TRACER } from './NoopTracer.js';
 import { otelTracer } from './OtelAdapter.js';
-import {
-  readOtelAdapterOptionsFromConfig,
-  type OtelAdapterOptions,
-  type OtelAdapterOptionsType,
-} from './OtelAdapterOptions.js';
+import { readOtelAdapterOptionsFromConfig, type OtelAdapterOptions, type OtelAdapterOptionsType } from './OtelAdapterOptions.js';
 import type { Tracer } from './Tracer.js';
 
 /**
@@ -25,9 +21,10 @@ export class TracingExtension implements Extension {
 
   constructor(private readonly _system: ActorSystem) {}
 
-
   /** Currently-installed tracer (noop until `enable(...)` or `enableOtel(...)` is called). */
-  get(): Tracer { return this.tracer; }
+  get(): Tracer {
+    return this.tracer;
+  }
 
   /**
    * Plug in a tracer.  Idempotent if you re-pass the same instance.
@@ -72,7 +69,9 @@ export class TracingExtension implements Extension {
   }
 
   /** True if a real (non-noop) tracer is installed. */
-  isEnabled(): boolean { return this.tracer !== NOOP_TRACER; }
+  isEnabled(): boolean {
+    return this.tracer !== NOOP_TRACER;
+  }
 
   /**
    * Trace **every** message, not only the ones already inside a trace.
@@ -93,14 +92,14 @@ export class TracingExtension implements Extension {
    */
   recordRootSpans(enabled: boolean): void {
     if (enabled && !this.isEnabled()) {
-      throw new Error(
-        'recordRootSpans(true) needs a tracer — call enable(new RecordingTracer()) first',
-      );
+      throw new Error('recordRootSpans(true) needs a tracer — call enable(new RecordingTracer()) first');
     }
     this._system._traceRootSpans = enabled;
   }
 
-  isRecordingRootSpans(): boolean { return this._system._traceRootSpans; }
+  isRecordingRootSpans(): boolean {
+    return this._system._traceRootSpans;
+  }
 
   /**
    * Attach the message itself, as JSON, to every `actor.receive` span.
@@ -116,7 +115,9 @@ export class TracingExtension implements Extension {
     this._system._traceMessagePayloads = enabled;
   }
 
-  isCapturingMessagePayloads(): boolean { return this._system._traceMessagePayloads; }
+  isCapturingMessagePayloads(): boolean {
+    return this._system._traceMessagePayloads;
+  }
 
   /** Reset back to the noop — primarily for tests. */
   disable(): void {
@@ -160,11 +161,10 @@ export class TracingExtension implements Extension {
   }
 }
 
-export const TracingExtensionId: ExtensionId<TracingExtension> =
-  extensionId<TracingExtension>(
-    'actor-ts/tracing',
-    (system) => new TracingExtension(system),
-  );
+export const TracingExtensionId: ExtensionId<TracingExtension> = extensionId<TracingExtension>(
+  'actor-ts/tracing',
+  (system) => new TracingExtension(system),
+);
 
 /**
  * Convenience accessor used by framework instrumentation.  Cheap on

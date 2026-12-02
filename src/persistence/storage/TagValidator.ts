@@ -82,9 +82,7 @@ export function assertValidEntryTags(entries: ReadonlyArray<JournalEntry<unknown
 export function assertValidTags(tags: ReadonlyArray<string> | undefined): void {
   if (tags === undefined) return;
   if (tags.length > MAX_TAGS_PER_EVENT) {
-    throw new Error(
-      `too many tags on one event: ${tags.length} exceeds the ${MAX_TAGS_PER_EVENT}-tag limit`,
-    );
+    throw new Error(`too many tags on one event: ${tags.length} exceeds the ${MAX_TAGS_PER_EVENT}-tag limit`);
   }
   const seen = new Set<string>();
   // Indexed rather than `for…of` so the empty-tag message can name a position:
@@ -95,30 +93,24 @@ export function assertValidTags(tags: ReadonlyArray<string> | undefined): void {
     if (tag.length === 0) {
       throw new Error(
         `invalid tag at index ${index}: an empty tag is not allowed `
-        + '(it vanishes on one backend, becomes a queryable \'\' bucket on another, and fails the append on DynamoDB)',
+          + "(it vanishes on one backend, becomes a queryable '' bucket on another, and fails the append on DynamoDB)",
       );
     }
     if (tag.length > MAX_TAG_LENGTH) {
-      throw new Error(
-        `tag too long: ${tag.length} characters exceeds the ${MAX_TAG_LENGTH}-character limit`,
-      );
+      throw new Error(`tag too long: ${tag.length} characters exceeds the ${MAX_TAG_LENGTH}-character limit`);
     }
     if (tag.includes(',')) {
-      throw new Error(
-        `invalid tag ${JSON.stringify(tag)}: commas are not allowed (they corrupt the CSV tag column)`,
-      );
+      throw new Error(`invalid tag ${JSON.stringify(tag)}: commas are not allowed (they corrupt the CSV tag column)`);
     }
     if (hasControlCharacter(tag)) {
-      throw new Error(
-        `invalid tag ${JSON.stringify(tag)}: control characters (including newlines) are not allowed`,
-      );
+      throw new Error(`invalid tag ${JSON.stringify(tag)}: control characters (including newlines) are not allowed`);
     }
     // Last, so a tag that is both malformed and repeated reports the flaw the
     // caller can act on rather than the symptom.
     if (seen.has(tag)) {
       throw new Error(
         `invalid tag ${JSON.stringify(tag)}: duplicate tags are not allowed `
-        + '(a DynamoDB string set rejects a repeated member, and the others silently collapse or keep it)',
+          + '(a DynamoDB string set rejects a repeated member, and the others silently collapse or keep it)',
       );
     }
     seen.add(tag);
@@ -130,9 +122,7 @@ function describeValue(value: unknown): string {
   if (value === null) return 'null';
   if (Array.isArray(value)) return 'an array';
   const runtimeType = typeof value;
-  return runtimeType === 'object' || runtimeType === 'undefined'
-    ? runtimeType
-    : `a ${runtimeType}`;
+  return runtimeType === 'object' || runtimeType === 'undefined' ? runtimeType : `a ${runtimeType}`;
 }
 
 /**
@@ -215,22 +205,20 @@ export function assertValidFilterTags(operator: string, tags: unknown): void {
     // type fails quietly instead: `{ all: 'orders' }` walks the string, so
     // `eventMatchesTagFilter` asks for the tags 'o', 'r', 'd', … and answers
     // a question nobody posed.
-    throw new Error(
-      `invalid tag filter: ${operator} is ${describeValue(tags)}, not an array of tag strings`,
-    );
+    throw new Error(`invalid tag filter: ${operator} is ${describeValue(tags)}, not an array of tag strings`);
   }
   for (let index = 0; index < tags.length; index++) {
     const tag: unknown = tags[index];
     if (typeof tag !== 'string') {
       throw new Error(
         `invalid tag filter: ${operator}[${index}] is ${describeValue(tag)}, not a string `
-        + '(a non-string filter member matches no stored tag, and reaches MongoDB as an operator expression)',
+          + '(a non-string filter member matches no stored tag, and reaches MongoDB as an operator expression)',
       );
     }
     if (tag.length > MAX_TAG_LENGTH) {
       throw new Error(
         `invalid tag filter: ${operator}[${index}] is ${tag.length} characters, exceeding the `
-        + `${MAX_TAG_LENGTH}-character limit every stored tag is held to`,
+          + `${MAX_TAG_LENGTH}-character limit every stored tag is held to`,
       );
     }
   }

@@ -354,6 +354,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Changed
 
+- **The repository is formatted and linted by Biome** (#417). `@biomejs/biome`
+  is a pinned devDependency (no runtime or peer dependency changes), and
+  `biome.json` matches the style the code already had — two-space indent,
+  single quotes, semicolons, trailing commas, 130 columns. One commit
+  reformatted `src/`, `tests/`, `examples/`, `benchmarks/` and `scripts/`
+  (2079 files, format-only — every file transpiles to an equivalent program
+  before and after); `.git-blame-ignore-revs` lists it. New scripts: `bun run
+  format`, `format:check`, `lint` and `check` (`biome ci`, which the new
+  `lint` workflow runs on push and pull requests). The linter runs the
+  `recommended` preset with the rules the tree did not yet satisfy turned off,
+  to be worked through in #1904; `noFloatingPromises` is on for `src/`
+  (#262). Nothing changes for a consumer of the package.
+
 - **BREAKING — the default HTTP backend is the native one, and `fastify` is
   an optional peer dependency** (#413). A server bound without
   `useBackend(...)` and without `actor-ts.http.backend` is served by
@@ -505,6 +518,18 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   *Migration:* upgrade a consuming project to TypeScript 6 or later.
 
 ### Fixed
+
+- **A log sink whose asynchronous `openTransport` rejects reports it
+  instead of raising an unhandled rejection** (#262). `BatchingSink.attach`
+  caught a synchronous throw from `openTransport` and reported it as
+  `transport setup failed`, but the hook may return a promise, which
+  `attach` cannot await — a rejection escaped as an unhandled rejection,
+  which can end a Node process. It is now caught and reported the same
+  way. Found by Biome's `noFloatingPromises`, which is on for `src/` from
+  this release (#417); the same pass makes the Express backend await
+  the three response writes it had left floating — two 413 refusals and
+  a refused WebSocket upgrade — so a refusal body that fails rejects the
+  handler that wrote it instead of a promise nobody holds.
 
 - **A `ReplicatedEventSourcedActor` recovery runs the journal's repair hook**
   (#1168). `PersistentActor` called `Journal.prepareRecovery` before its

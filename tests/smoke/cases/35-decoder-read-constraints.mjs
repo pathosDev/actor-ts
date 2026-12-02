@@ -24,16 +24,11 @@ export const name = 'decoder read constraints';
 export const description = 'a nested payload is refused with a typed error rather than a stack overflow';
 
 export async function run({ loadEntry, runtime }) {
-  const {
-    CborDecodeError,
-    CborDecoder,
-    CborEncoder,
-    CborSerializer,
-    decodeJsonTree,
-    JsonSerializer,
-    SerializationError,
-  } = await loadEntry('serialization');
-  const fail = (message) => { throw new Error(message); };
+  const { CborDecodeError, CborDecoder, CborEncoder, CborSerializer, decodeJsonTree, JsonSerializer, SerializationError } =
+    await loadEntry('serialization');
+  const fail = (message) => {
+    throw new Error(message);
+  };
 
   /** `levels` of nested arrays, built without going through a parser. */
   const nestedArray = (levels) => {

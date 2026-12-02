@@ -1,9 +1,4 @@
-import {
-  addrKey,
-  type ClusterPartitionView,
-  type DowningDecision,
-  type DowningProvider,
-} from './DowningProvider.js';
+import { addrKey, type ClusterPartitionView, type DowningDecision, type DowningProvider } from './DowningProvider.js';
 import type { Member } from '../Member.js';
 import { LeaseMajorityOptionsValidator } from './LeaseMajorityOptions.js';
 import type { LeaseMajorityOptions, LeaseMajorityOptionsType } from './LeaseMajorityOptions.js';
@@ -225,9 +220,10 @@ export class LeaseMajority implements DowningProvider {
 
   decide(view: ClusterPartitionView): DowningDecision {
     if (this.stopped) return new Set();
-    const candidates = view.allMembers.filter((m) =>
-      (m.status === 'up' || m.status === 'leaving' || m.status === 'unreachable') &&
-      (!this.options.role || m.hasRole(this.options.role)),
+    const candidates = view.allMembers.filter(
+      (m) =>
+        (m.status === 'up' || m.status === 'leaving' || m.status === 'unreachable')
+        && (!this.options.role || m.hasRole(this.options.role)),
     );
     if (candidates.length === 0) return new Set();
 
@@ -387,11 +383,7 @@ export class LeaseMajority implements DowningProvider {
    * current at resolve time — that's how we drop stale results
    * from a previously-timed-out attempt.
    */
-  private async runAcquire(
-    myEpoch: number,
-    surviveSet: DowningDecision,
-    downSelfSet: DowningDecision,
-  ): Promise<void> {
+  private async runAcquire(myEpoch: number, surviveSet: DowningDecision, downSelfSet: DowningDecision): Promise<void> {
     let won: boolean;
     try {
       // Prefer the fencing-token API when the backend implements it.
@@ -541,8 +533,14 @@ export class LeaseMajority implements DowningProvider {
     reachable: ReadonlyArray<{ address: { toString(): string } }>,
     unreachable: ReadonlyArray<{ address: { toString(): string } }>,
   ): string {
-    const reachableKey = reachable.map((m) => m.address.toString()).sort().join(',');
-    const unreachableKey = unreachable.map((m) => m.address.toString()).sort().join(',');
+    const reachableKey = reachable
+      .map((m) => m.address.toString())
+      .sort()
+      .join(',');
+    const unreachableKey = unreachable
+      .map((m) => m.address.toString())
+      .sort()
+      .join(',');
     return `R[${reachableKey}]|U[${unreachableKey}]`;
   }
 }

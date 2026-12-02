@@ -73,7 +73,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { /* nothing to do */ }
+  private onWork(): void {
+    /* nothing to do */
+  }
 }
 
 type ClusterListener = (event: ClusterEvent) => void;
@@ -104,8 +106,12 @@ let running: { cluster: Cluster; system: ActorSystem } | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
 });
@@ -133,7 +139,11 @@ async function startRegion(systemName: string, port: number): Promise<Harness> {
   const send = transport.send.bind(transport);
   transport.send = (to: NodeAddress, message: WireMessage): void => {
     if (message.kind === 'envelope') envelopesTo.push(to);
-    try { send(to, message); } catch { /* nothing listens on a staged peer */ }
+    try {
+      send(to, message);
+    } catch {
+      /* nothing listens on a staged peer */
+    }
   };
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -151,8 +161,7 @@ async function startRegion(systemName: string, port: number): Promise<Harness> {
   // A member the cluster knows and nothing runs on — the node a shard is
   // placed on and then removed.
   const peer = new NodeAddress(systemName, 'peer', port);
-  (cluster as unknown as { readonly members: Map<string, Member> }).members
-    .set(peer.toString(), new Member(peer, 'up', 1));
+  (cluster as unknown as { readonly members: Map<string, Member> }).members.set(peer.toString(), new Member(peer, 'up', 1));
 
   const shardingOptions: ShardingOptionsType<Command> = {
     typeName: TYPE_NAME,
@@ -316,7 +325,7 @@ describe('a MemberRemoved cannot overtake a queued ShardHome (#1750)', () => {
   }, 20_000);
 });
 
-describe('the region\'s timers act on its turn (#1750)', () => {
+describe("the region's timers act on its turn (#1750)", () => {
   test('the register retry runs behind an acknowledgment already queued, and then does nothing', async () => {
     const harness = await startRegion('1750-register-retry', 44_528);
     await awaitCondition(() => harness.scheduler.capturedAt(REGISTER_RETRY_MS) > 0, {

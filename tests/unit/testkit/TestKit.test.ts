@@ -17,11 +17,15 @@ describe('TestKit', () => {
   test('default is quiet — no console output from the actor log', async () => {
     const originalLog = console.log;
     const lines: unknown[][] = [];
-    console.log = (...args) => { lines.push(args); };
+    console.log = (...args) => {
+      lines.push(args);
+    };
     try {
       const tk = TestKit.create('quiet');
       class Loud extends Actor<string> {
-        override onReceive(m: string): void { this.log.info('hello', m); }
+        override onReceive(m: string): void {
+          this.log.info('hello', m);
+        }
       }
       const ref = tk.system.spawn(Loud, 'loud');
       ref.tell('world');
@@ -48,11 +52,15 @@ describe('TestKit', () => {
     class T extends Actor<string> {
       // `typeof probe` here resolved to the field's own declaration, not to
       // the outer `const probe` it was reaching for.
-      constructor(private readonly probe: TestProbe) { super(); }
+      constructor(private readonly probe: TestProbe) {
+        super();
+      }
       override preStart(): void {
         this.context.timers.startSingleTimer('k', 'tick', 100);
       }
-      override onReceive(m: string): void { this.probe.tell(m); }
+      override onReceive(m: string): void {
+        this.probe.tell(m);
+      }
     }
     kit.system.spawn(() => new T(probe), 't');
 

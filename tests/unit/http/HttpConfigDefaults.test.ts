@@ -63,10 +63,7 @@ import {
 let running: { system: ActorSystem; binding: ServerBinding } | null = null;
 
 function systemWith(config: ConfigObject): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig(config);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
   return ActorSystem.create('http-config', options);
 }
 
@@ -81,7 +78,8 @@ afterEach(async () => {
 describe('actor-ts.http.backend', () => {
   test('an unset key keeps the built-in Fastify backend', async () => {
     const system = systemWith({});
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .bind(get(() => complete(Status.OK, 'ok')));
     running = { system, binding };
@@ -95,7 +93,8 @@ describe('actor-ts.http.backend', () => {
     // does not exist, so if it were consulted at all this would throw —
     // which is what makes the assertion mean something.
     const system = systemWith({ 'actor-ts': { http: { backend: 'not-a-backend' } } });
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(new FastifyBackend({ logger: false }))
       .bind(get(() => complete(Status.OK, 'ok')));
@@ -110,9 +109,11 @@ describe('actor-ts.http.backend', () => {
     // backend for a long time and it never existed.
     const system = systemWith({ 'actor-ts': { http: { backend: 'bun' } } });
 
-    const bind = (): Promise<ServerBinding> => system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(get(() => complete(Status.OK, 'ok')));
+    const bind = (): Promise<ServerBinding> =>
+      system
+        .extension(HttpExtensionId)
+        .newServerAt('127.0.0.1', 0)
+        .bind(get(() => complete(Status.OK, 'ok')));
 
     await expect(bind()).rejects.toThrow(ConfigError);
     await expect(bind()).rejects.toThrow('actor-ts.http.backend');
@@ -130,14 +131,16 @@ describe('actor-ts.http.backend', () => {
       .withLogLevel(LogLevel.Info)
       .withConfig({ 'actor-ts': { http: { backend: name } } });
     const system = ActorSystem.create('http-config', options);
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .bind(get(() => complete(Status.OK, 'ok')));
     running = { system, binding };
 
     expect((await fetch(`http://${binding.host}:${binding.port}/`)).status).toBe(200);
-    expect(logger.records.map((record) => record.message))
-      .toContain(`HTTP server bound on ${binding.host}:${binding.port} (${name})`);
+    expect(logger.records.map((record) => record.message)).toContain(
+      `HTTP server bound on ${binding.host}:${binding.port} (${name})`,
+    );
   });
 });
 
@@ -151,7 +154,8 @@ describe('actor-ts.http.backend', () => {
 describe('actor-ts.http.client', () => {
   /** Bind a route answering `size` bytes, and hand back its URL. */
   async function serveBytes(system: ActorSystem, size: number): Promise<string> {
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .bind(get(() => complete(Status.OK, 'a'.repeat(size))));
     running = { system, binding };
@@ -161,27 +165,33 @@ describe('actor-ts.http.client', () => {
   test('the shared client takes its response ceiling from the config file', async () => {
     const system = systemWith({ 'actor-ts': { http: { client: { 'max-response-bytes': '1K' } } } });
     const url = await serveBytes(system, 4096);
-    await expect(system.extension(HttpExtensionId).client.get(url))
-      .rejects.toBeInstanceOf(HttpResponseTooLargeError);
+    await expect(system.extension(HttpExtensionId).client.get(url)).rejects.toBeInstanceOf(HttpResponseTooLargeError);
   });
 
   test('the shared client takes its deadline from the config file', async () => {
     const system = systemWith({ 'actor-ts': { http: { client: { 'default-timeout': '50ms' } } } });
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
-      .bind(get(async () => {
-        // The elapsed time IS the assertion: the handler has to outlast the
-        // 50 ms client deadline configured above by a wide margin, so that the
-        // client aborting rather than resolving is unambiguous.
-        await new Promise((resolve) => setTimeout(resolve, 2_000));
-        return complete(Status.OK, 'late');
-      }));
+      .bind(
+        get(async () => {
+          // The elapsed time IS the assertion: the handler has to outlast the
+          // 50 ms client deadline configured above by a wide margin, so that the
+          // client aborting rather than resolving is unambiguous.
+          await new Promise((resolve) => setTimeout(resolve, 2_000));
+          return complete(Status.OK, 'late');
+        }),
+      );
     running = { system, binding };
     // Without the config layer this waits the full 2 s and resolves, so the
     // assertion fails on a value rather than on a timeout.
-    const settled = await system.extension(HttpExtensionId)
+    const settled = await system
+      .extension(HttpExtensionId)
       .client.get(`http://${binding.host}:${binding.port}/`)
-      .then(() => 'resolved', () => 'aborted');
+      .then(
+        () => 'resolved',
+        () => 'aborted',
+      );
     expect(settled).toBe('aborted');
   });
 
@@ -224,8 +234,9 @@ describe('actor-ts.http.client', () => {
     const system = systemWith({ 'actor-ts': { http: { client: { maxResponseBytes: '1K' } } } });
     try {
       expect(() => system.extension(HttpExtensionId)).toThrow(ConfigError);
-      expect(() => system.extension(HttpExtensionId))
-        .toThrow(/actor-ts\.http\.client\.maxResponseBytes.*actor-ts\.http\.client\.max-response-bytes/s);
+      expect(() => system.extension(HttpExtensionId)).toThrow(
+        /actor-ts\.http\.client\.maxResponseBytes.*actor-ts\.http\.client\.max-response-bytes/s,
+      );
     } finally {
       await system.terminate();
     }
@@ -236,8 +247,7 @@ describe('actor-ts.http.client', () => {
     // configured leaf would pass it.
     const system = systemWith({ 'actor-ts': { http: { client: { 'max-response-bytes': '1K' } } } });
     const url = await serveBytes(system, 4096);
-    await expect(system.extension(HttpExtensionId).client.get(url))
-      .rejects.toBeInstanceOf(HttpResponseTooLargeError);
+    await expect(system.extension(HttpExtensionId).client.get(url)).rejects.toBeInstanceOf(HttpResponseTooLargeError);
   });
 });
 
@@ -261,16 +271,20 @@ describe('actor-ts.http.cors', () => {
 
   /** Bind `routes` and hand back the base URL. */
   async function serve(system: ActorSystem, routes: Route): Promise<string> {
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(routes);
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
     running = { system, binding };
     return `http://${binding.host}:${binding.port}`;
   }
 
   const corsConfig = (block: ConfigObject): ConfigObject => ({ 'actor-ts': { http: { cors: block } } });
   const apiRoutes = (options: CorsOptions = {}): Route =>
-    cors(options, path('api', get(() => complete(Status.OK, 'data'))));
+    cors(
+      options,
+      path(
+        'api',
+        get(() => complete(Status.OK, 'data')),
+      ),
+    );
 
   const preflight = async (url: string, headers: Record<string, string> = {}): Promise<Response> =>
     fetch(`${url}/api`, {
@@ -323,13 +337,15 @@ describe('actor-ts.http.cors', () => {
   });
 
   test('the other four leaves are read when a deployment does set them', async () => {
-    const system = systemWith(corsConfig({
-      origins: [ALLOWED],
-      methods: ['GET', 'DELETE'],
-      'allowed-headers': ['x-from-config'],
-      'exposed-headers': ['x-trace-id'],
-      'max-age': 3600,
-    }));
+    const system = systemWith(
+      corsConfig({
+        origins: [ALLOWED],
+        methods: ['GET', 'DELETE'],
+        'allowed-headers': ['x-from-config'],
+        'exposed-headers': ['x-trace-id'],
+        'max-age': 3600,
+      }),
+    );
     const url = await serve(system, apiRoutes());
 
     const response = await preflight(url, { 'access-control-request-headers': 'x-custom' });
@@ -349,9 +365,7 @@ describe('actor-ts.http.cors', () => {
     // milliseconds.  `1h` therefore has to be refused rather than quietly
     // becoming `3600000`, which nothing else in the repository would catch.
     const system = systemWith(corsConfig({ origins: [ALLOWED], 'max-age': '1h' }));
-    const bind = (): Promise<ServerBinding> => system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(apiRoutes());
+    const bind = (): Promise<ServerBinding> => system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(apiRoutes());
 
     await expect(bind()).rejects.toThrow(ConfigError);
     await expect(bind()).rejects.toThrow('actor-ts.http.cors.max-age');
@@ -360,8 +374,9 @@ describe('actor-ts.http.cors', () => {
 
   test('origins in neither code nor config still fails, loudly, from bind()', async () => {
     const system = systemWith({});
-    await expect(system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(apiRoutes()))
-      .rejects.toThrow(/origins is required/);
+    await expect(system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(apiRoutes())).rejects.toThrow(
+      /origins is required/,
+    );
     await system.terminate();
   });
 
@@ -370,9 +385,7 @@ describe('actor-ts.http.cors', () => {
     // application.conf that widened every cors() route in the process to any
     // origin would be that issue again, so the wildcard stays code-only.
     const system = systemWith(corsConfig({ origins: ['*'] }));
-    const bind = (): Promise<ServerBinding> => system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(apiRoutes());
+    const bind = (): Promise<ServerBinding> => system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(apiRoutes());
 
     await expect(bind()).rejects.toThrow(ConfigError);
     await expect(bind()).rejects.toThrow('actor-ts.http.cors.origins');
@@ -390,8 +403,7 @@ describe('actor-ts.http.cors', () => {
 
   test('a value outside its domain is an OptionsError from bind(), not a bad header', async () => {
     const system = systemWith(corsConfig({ origins: [ALLOWED], methods: ['GETT'] }));
-    await expect(system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(apiRoutes()))
-      .rejects.toThrow(OptionsError);
+    await expect(system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(apiRoutes())).rejects.toThrow(OptionsError);
     await system.terminate();
   });
 
@@ -422,11 +434,27 @@ describe('actor-ts.http.cors', () => {
       expect(disallowed.headers.get('access-control-allow-origin')).toBeNull();
     }
 
-    const nestedApi = (): Route => cors({}, path('api', get(() => complete(Status.OK, 'data'))));
+    const nestedApi = (): Route =>
+      cors(
+        {},
+        path(
+          'api',
+          get(() => complete(Status.OK, 'data')),
+        ),
+      );
 
     test('under path()', async () => {
       const system = systemWith(corsConfig({ origins: [ALLOWED] }));
-      const url = await serve(system, path('v1', cors({}, get(() => complete(Status.OK, 'data')))));
+      const url = await serve(
+        system,
+        path(
+          'v1',
+          cors(
+            {},
+            get(() => complete(Status.OK, 'data')),
+          ),
+        ),
+      );
       await expectConfiguredPolicyAt(url, '/v1');
     });
 
@@ -434,10 +462,16 @@ describe('actor-ts.http.cors', () => {
       const system = systemWith(corsConfig({ origins: [ALLOWED] }));
       // The sibling is deliberately not a cors() node: it makes the concat
       // arm the only recursion between the root and the policy.
-      const url = await serve(system, concat(
-        path('open', get(() => complete(Status.OK, 'open'))),
-        nestedApi(),
-      ));
+      const url = await serve(
+        system,
+        concat(
+          path(
+            'open',
+            get(() => complete(Status.OK, 'open')),
+          ),
+          nestedApi(),
+        ),
+      );
       await expectConfiguredPolicyAt(url, '/api');
     });
 
@@ -456,10 +490,7 @@ describe('actor-ts.http.cors', () => {
       // The outer allowlist is disjoint from the configured one, so it can
       // decorate neither request below and every header they do carry is the
       // inner node's — i.e. the HOCON layer it had to have been handed.
-      const url = await serve(system, cors(
-        CorsOptions.create().withOrigins('https://outer.example'),
-        nestedApi(),
-      ));
+      const url = await serve(system, cors(CorsOptions.create().withOrigins('https://outer.example'), nestedApi()));
       await expectConfiguredPolicyAt(url, '/api');
     });
   });
@@ -480,9 +511,7 @@ describe('actor-ts.http.hsts', () => {
   const TWO_YEARS = 63_072_000;
 
   async function serve(system: ActorSystem, routes: Route): Promise<string> {
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(routes);
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
     running = { system, binding };
     return `http://${binding.host}:${binding.port}`;
   }
@@ -491,10 +520,15 @@ describe('actor-ts.http.hsts', () => {
     system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
 
   const apiRoutes = (options: HstsOptions = {}): Route =>
-    withMiddleware(hsts(options), path('api', get(() => complete(Status.OK, 'data'))));
+    withMiddleware(
+      hsts(options),
+      path(
+        'api',
+        get(() => complete(Status.OK, 'data')),
+      ),
+    );
 
-  const policyAt = async (url: string): Promise<string | null> =>
-    (await fetch(url)).headers.get('strict-transport-security');
+  const policyAt = async (url: string): Promise<string | null> => (await fetch(url)).headers.get('strict-transport-security');
 
   test('a policy that exists only in the config file is sent', async () => {
     const system = systemWith(hstsConfig({ 'max-age': TWO_YEARS, 'include-sub-domains': false }));
@@ -575,7 +609,13 @@ describe('actor-ts.http.hsts', () => {
 
   test('a fallback under hsts() carries the configured policy too', async () => {
     const system = systemWith(hstsConfig({ 'max-age': TWO_YEARS }));
-    const url = await serve(system, withMiddleware(hsts(), fallback(() => complete(Status.NotFound, 'none'))));
+    const url = await serve(
+      system,
+      withMiddleware(
+        hsts(),
+        fallback(() => complete(Status.NotFound, 'none')),
+      ),
+    );
     expect(await policyAt(`${url}/nowhere`)).toBe(`max-age=${TWO_YEARS}; includeSubDomains`);
   });
 
@@ -588,7 +628,8 @@ describe('actor-ts.http.hsts', () => {
    */
   describe('the two emission paths', () => {
     async function serveWithBundle(system: ActorSystem, routes: Route): Promise<string> {
-      const binding = await system.extension(HttpExtensionId)
+      const binding = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .withSecurityHeaders({ hsts: { maxAge: 100 } })
         .bind(routes);
@@ -598,7 +639,13 @@ describe('actor-ts.http.hsts', () => {
 
     test('the block does not reach the hsts field of withSecurityHeaders(...)', async () => {
       const system = systemWith(hstsConfig({ 'max-age': TWO_YEARS }));
-      const url = await serveWithBundle(system, path('api', get(() => complete(Status.OK, 'data'))));
+      const url = await serveWithBundle(
+        system,
+        path(
+          'api',
+          get(() => complete(Status.OK, 'data')),
+        ),
+      );
       expect(await policyAt(`${url}/api`)).toBe('max-age=100; includeSubDomains');
     });
 
@@ -619,7 +666,14 @@ describe('actor-ts.http.hsts', () => {
   describe('a nested hsts() still reaches the config', () => {
     const configured = (): ActorSystem => systemWith(hstsConfig({ 'max-age': TWO_YEARS }));
     const EXPECTED = `max-age=${TWO_YEARS}; includeSubDomains`;
-    const nestedApi = (): Route => withMiddleware(hsts(), path('api', get(() => complete(Status.OK, 'data'))));
+    const nestedApi = (): Route =>
+      withMiddleware(
+        hsts(),
+        path(
+          'api',
+          get(() => complete(Status.OK, 'data')),
+        ),
+      );
 
     test('under path()', async () => {
       const url = await serve(configured(), path('v1', nestedApi()));
@@ -627,7 +681,16 @@ describe('actor-ts.http.hsts', () => {
     });
 
     test('under concat()', async () => {
-      const url = await serve(configured(), concat(path('open', get(() => complete(Status.OK, 'open'))), nestedApi()));
+      const url = await serve(
+        configured(),
+        concat(
+          path(
+            'open',
+            get(() => complete(Status.OK, 'open')),
+          ),
+          nestedApi(),
+        ),
+      );
       expect(await policyAt(`${url}/api`)).toBe(EXPECTED);
     });
 
@@ -660,12 +723,19 @@ describe('actor-ts.http.hsts', () => {
 describe('actor-ts.http.request-timeout', () => {
   const GIVE_UP_MS = 2_000;
   const timeoutConfig = (block: ConfigObject): ConfigObject => ({ 'actor-ts': { http: { 'request-timeout': block } } });
-  const neverAnswers = (): Route => path('slow', get(() => new Promise<HttpResponse>(() => { /* never settles */ })));
+  const neverAnswers = (): Route =>
+    path(
+      'slow',
+      get(
+        () =>
+          new Promise<HttpResponse>(() => {
+            /* never settles */
+          }),
+      ),
+    );
 
   async function serve(system: ActorSystem, routes: Route): Promise<string> {
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(routes);
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
     running = { system, binding };
     return `http://${binding.host}:${binding.port}`;
   }
@@ -673,8 +743,7 @@ describe('actor-ts.http.request-timeout', () => {
   const bind = (system: ActorSystem, routes: Route): Promise<ServerBinding> =>
     system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
 
-  const statusOf = async (url: string): Promise<number> =>
-    (await fetch(url, { signal: AbortSignal.timeout(GIVE_UP_MS) })).status;
+  const statusOf = async (url: string): Promise<number> => (await fetch(url, { signal: AbortSignal.timeout(GIVE_UP_MS) })).status;
 
   test('a deadline that exists only in the config file times out a slow handler', async () => {
     const system = systemWith(timeoutConfig({ deadline: '50ms' }));
@@ -729,7 +798,16 @@ describe('actor-ts.http.request-timeout', () => {
     });
 
     test('under concat()', async () => {
-      const url = await serve(configured(), concat(path('open', get(() => complete(Status.OK, 'open'))), nested()));
+      const url = await serve(
+        configured(),
+        concat(
+          path(
+            'open',
+            get(() => complete(Status.OK, 'open')),
+          ),
+          nested(),
+        ),
+      );
       expect(await statusOf(`${url}/slow`)).toBe(Status.ServiceUnavailable);
     });
 
@@ -763,7 +841,11 @@ describe('actor-ts.http.request-timeout', () => {
 describe('a configured middleware block that nothing in the tree read is reported at bind() (#1462, #1463)', () => {
   const TWO_YEARS = 63_072_000;
   const hstsConfigured: ConfigObject = { 'actor-ts': { http: { hsts: { 'max-age': TWO_YEARS } } } };
-  const api = (): Route => path('api', get(() => complete(Status.OK, 'data')));
+  const api = (): Route =>
+    path(
+      'api',
+      get(() => complete(Status.OK, 'data')),
+    );
 
   /** Bind `routes` under `config`, and hand back every warning the system logged. */
   async function warningsOf(
@@ -772,10 +854,7 @@ describe('a configured middleware block that nothing in the tree read is reporte
     configure: (builder: ServerBuilder) => ServerBuilder = (builder) => builder,
   ): Promise<string[]> {
     const logger = new RecordingLogger(LogLevel.Info);
-    const options = ActorSystemOptions.create()
-      .withLogger(logger)
-      .withLogLevel(LogLevel.Info)
-      .withConfig(config);
+    const options = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Info).withConfig(config);
     const system = ActorSystem.create('http-config', options);
     const binding = await configure(system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0)).bind(routes);
     running = { system, binding };
@@ -816,10 +895,16 @@ describe('a configured middleware block that nothing in the tree read is reporte
     // path → concat → cors → withMiddleware → hsts(): an arm that compiled its
     // child against a record of its own would report this one as unread.
     const corsOptions = CorsOptions.create().withOrigins('https://app.example');
-    const deep = path('v1', concat(
-      path('open', get(() => complete(Status.OK, 'open'))),
-      cors(corsOptions, withMiddleware(headerDecorator({ 'x-middleware': 'ran' }), withMiddleware(hsts(), api()))),
-    ));
+    const deep = path(
+      'v1',
+      concat(
+        path(
+          'open',
+          get(() => complete(Status.OK, 'open')),
+        ),
+        cors(corsOptions, withMiddleware(headerDecorator({ 'x-middleware': 'ran' }), withMiddleware(hsts(), api()))),
+      ),
+    );
     expect(mentionsHsts(await warningsOf(hstsConfigured, deep))).toBe(false);
   });
 
@@ -854,7 +939,7 @@ describe('a configured middleware block that nothing in the tree read is reporte
       expect(mentionsRequestTimeout(await warningsOf(timeoutConfigured, withMiddleware(requestTimeout(), api())))).toBe(false);
     });
 
-    test('the server block\'s request-timeout is not this block, and configuring it reports nothing', async () => {
+    test("the server block's request-timeout is not this block, and configuring it reports nothing", async () => {
       const serverConfigured: ConfigObject = { 'actor-ts': { http: { server: { 'request-timeout': '120s' } } } };
       expect(mentionsRequestTimeout(await warningsOf(serverConfigured, api()))).toBe(false);
     });
@@ -909,7 +994,9 @@ describe('actor-ts.http.server', () => {
         resolve(socket);
         socket.write('GET / HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n');
       });
-      socket.on('error', (error) => { if (!connected) reject(error); });
+      socket.on('error', (error) => {
+        if (!connected) reject(error);
+      });
       sockets.push(socket);
     });
   }
@@ -922,7 +1009,9 @@ describe('actor-ts.http.server', () => {
       // server left it open" whatever the server actually did.  That mistake
       // produced a full set of confidently wrong measurements while this was
       // being written.
-      socket.on('data', () => { /* drain, so 'close' can fire */ });
+      socket.on('data', () => {
+        /* drain, so 'close' can fire */
+      });
       socket.once('close', () => resolve(true));
       const timer = setTimeout(() => resolve(false), withinMs);
       (timer as { unref?: () => void }).unref?.();
@@ -939,7 +1028,9 @@ describe('actor-ts.http.server', () => {
   function observeClose(socket: Socket, withinMs: number): Promise<{ closed: boolean; received: string }> {
     return new Promise((resolve) => {
       let received = '';
-      socket.on('data', (chunk) => { received += chunk.toString('utf8'); });
+      socket.on('data', (chunk) => {
+        received += chunk.toString('utf8');
+      });
       socket.once('close', () => resolve({ closed: true, received }));
       const timer = setTimeout(() => resolve({ closed: false, received }), withinMs);
       (timer as { unref?: () => void }).unref?.();
@@ -993,7 +1084,7 @@ describe('actor-ts.http.server', () => {
     expect(await closedWithin(socket, 5_000)).toBe(true);
   });
 
-  test('an unset idle-timeout leaves the backend\'s own window in place', async () => {
+  test("an unset idle-timeout leaves the backend's own window in place", async () => {
     // Fastify's is 72 s, deliberately — this is what "ships no leaf" buys, and
     // it is the assertion that fails if the block ever starts publishing an
     // idle-timeout value.
@@ -1020,7 +1111,8 @@ describe('actor-ts.http.server', () => {
     // guard.  The next case observes that half from a socket instead (#870).
     const backend = new FastifyBackend({ logger: false });
     const system = systemWith({ 'actor-ts': { http: { server: { 'header-timeout': '11s' } } } });
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
       .bind(get(() => complete(Status.OK, 'ok')));
@@ -1038,7 +1130,8 @@ describe('actor-ts.http.server', () => {
     // header default, so the header deadline does not move with it.
     const backend = new FastifyBackend({ logger: false });
     const system = systemWith({ 'actor-ts': { http: { server: { 'request-timeout': '90s' } } } });
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
       .bind(get(() => complete(Status.OK, 'ok')));
@@ -1056,7 +1149,8 @@ describe('actor-ts.http.server', () => {
     // socket observes on every runtime the guard reaches.
     const backend = new FastifyBackend({ logger: false });
     const system = systemWith({ 'actor-ts': { http: { server: { 'request-timeout': '500ms' } } } });
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
       .bind(get(() => complete(Status.OK, 'ok')));
@@ -1075,10 +1169,7 @@ describe('actor-ts.http.server', () => {
 
   test('an explicit option beats the config file, which beats the built-in default', async () => {
     const serverOptions = HttpServerOptions.create().withMaxConnections(4);
-    const binding = await bindWith(
-      { 'actor-ts': { http: { server: { 'max-connections': 1 } } } },
-      serverOptions,
-    );
+    const binding = await bindWith({ 'actor-ts': { http: { server: { 'max-connections': 1 } } } }, serverOptions);
 
     // Explicit > HOCON: the config's cap of 1 would have closed this one.
     await openSpeaking(binding);
@@ -1129,9 +1220,11 @@ describe('actor-ts.http.server', () => {
 
   test('a value outside its domain is an OptionsError from bind(), not a broken bound', async () => {
     const system = systemWith({ 'actor-ts': { http: { server: { 'max-connections': 0 } } } });
-    const bind = (): Promise<ServerBinding> => system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(get(() => complete(Status.OK, 'ok')));
+    const bind = (): Promise<ServerBinding> =>
+      system
+        .extension(HttpExtensionId)
+        .newServerAt('127.0.0.1', 0)
+        .bind(get(() => complete(Status.OK, 'ok')));
 
     await expect(bind()).rejects.toThrow(OptionsError);
     await expect(bind()).rejects.toThrow('maxConnections');
@@ -1157,7 +1250,8 @@ describe('actor-ts.http.server', () => {
   async function bindRefusal(server: ConfigObject): Promise<unknown> {
     const system = systemWith({ 'actor-ts': { http: { server } } });
     try {
-      const binding = await system.extension(HttpExtensionId)
+      const binding = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .bind(get(() => complete(Status.OK, 'ok')));
       await binding.unbind();
@@ -1190,7 +1284,7 @@ describe('actor-ts.http.server', () => {
     expect(await bindRefusal({ 'idle-timeout': IDLE_TIMEOUT_CEILING_MS + 1 })).toBeInstanceOf(OptionsError);
   }, 15_000);
 
-  test('a request-timeout past what Node\'s sweep can read is refused at bind(), naming the field', async () => {
+  test("a request-timeout past what Node's sweep can read is refused at bind(), naming the field", async () => {
     // No timer holds this one; Node's connection sweep reads it as a 32-bit
     // unsigned number and wraps anything larger.  Measured on node v26.10.0
     // with a 500 ms sweep: 2^32 - 1 ms left a stalled body open, 2^32 + 2 000
@@ -1220,7 +1314,8 @@ describe('actor-ts.http.shutdown-grace-period', () => {
     // request the backend's close() wins the race immediately.  Worth
     // pinning — a misread would add the full window to every shutdown.
     const system = systemWith({ 'actor-ts': { http: { 'shutdown-grace-period': '30s' } } });
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .bind(get(() => complete(Status.OK, 'ok')));
 
@@ -1273,7 +1368,10 @@ describe('readHttpBackendFromConfig', () => {
 
 describe('readNativeHttpBackendOptionsFromConfig', () => {
   test.each(['node', 'runtime'] as const)('reads listener = %s as that listener', (listener) => {
-    expectExactOptions(readNativeHttpBackendOptionsFromConfig(Config.parseString(`actor-ts.http.native.listener = "${listener}"`)), { listener });
+    expectExactOptions(
+      readNativeHttpBackendOptionsFromConfig(Config.parseString(`actor-ts.http.native.listener = "${listener}"`)),
+      { listener },
+    );
   });
 
   test('an unset block reads as nothing, which leaves the backend its own default', () => {
@@ -1333,10 +1431,9 @@ describe('readHttpClientOptionsFromConfig', () => {
   });
 
   test('a partly-set block returns only what was set', () => {
-    expectExactOptions(
-      readHttpClientOptionsFromConfig(Config.parseString('actor-ts.http.client.max-redirects = 9')),
-      { maxRedirects: 9 },
-    );
+    expectExactOptions(readHttpClientOptionsFromConfig(Config.parseString('actor-ts.http.client.max-redirects = 9')), {
+      maxRedirects: 9,
+    });
   });
 
   test('the shipped reference.conf resolves to the documented defaults', () => {
@@ -1355,8 +1452,9 @@ describe('readHttpClientOptionsFromConfig', () => {
   ])('a retired %s is refused by the read itself, naming both spellings', (assignment, retired, current) => {
     const config = Config.parseString(`actor-ts.http.client { ${assignment} }`);
     expect(() => readHttpClientOptionsFromConfig(config)).toThrow(ConfigError);
-    expect(() => readHttpClientOptionsFromConfig(config))
-      .toThrow(new RegExp(`actor-ts\\.http\\.client\\.${retired}[\\s\\S]*actor-ts\\.http\\.client\\.${current}`));
+    expect(() => readHttpClientOptionsFromConfig(config)).toThrow(
+      new RegExp(`actor-ts\\.http\\.client\\.${retired}[\\s\\S]*actor-ts\\.http\\.client\\.${current}`),
+    );
   });
 });
 
@@ -1409,10 +1507,9 @@ describe('readHttpServerOptionsFromConfig', () => {
   });
 
   test('a partly-set block returns only what was set', () => {
-    expectExactOptions(
-      readHttpServerOptionsFromConfig(Config.parseString('actor-ts.http.server.request-timeout = 45s')),
-      { requestTimeoutMs: 45_000 },
-    );
+    expectExactOptions(readHttpServerOptionsFromConfig(Config.parseString('actor-ts.http.server.request-timeout = 45s')), {
+      requestTimeoutMs: 45_000,
+    });
   });
 
   test('max-connections counts sockets, so a size suffix is refused rather than read as 1024', () => {
@@ -1515,10 +1612,7 @@ describe('readCorsOptionsFromConfig', () => {
   });
 
   test('a partly-set block returns only what was set', () => {
-    expectExactOptions(
-      readCorsOptionsFromConfig(Config.parseString('actor-ts.http.cors.max-age = 120')),
-      { maxAge: 120 },
-    );
+    expectExactOptions(readCorsOptionsFromConfig(Config.parseString('actor-ts.http.cors.max-age = 120')), { maxAge: 120 });
   });
 
   test('the shipped reference.conf resolves to its two published leaves and nothing else', () => {
@@ -1560,10 +1654,9 @@ describe('readHstsOptionsFromConfig', () => {
   });
 
   test('a partly-set block returns only what was set', () => {
-    expectExactOptions(
-      readHstsOptionsFromConfig(Config.parseString('actor-ts.http.hsts.include-sub-domains = off')),
-      { includeSubDomains: false },
-    );
+    expectExactOptions(readHstsOptionsFromConfig(Config.parseString('actor-ts.http.hsts.include-sub-domains = off')), {
+      includeSubDomains: false,
+    });
   });
 
   test('the shipped reference.conf resolves to the documented defaults', () => {

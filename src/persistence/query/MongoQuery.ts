@@ -52,9 +52,7 @@ export class MongoQuery extends InMemoryQuery {
     super(mongo);
   }
 
-  override async currentEventsByTag<E>(
-    filter: TagFilter, fromOffset: Offset,
-  ): Promise<TaggedEvent<E>[]> {
+  override async currentEventsByTag<E>(filter: TagFilter, fromOffset: Offset): Promise<TaggedEvent<E>[]> {
     const spec = normalizeTagFilter(filter);
     const allTags = spec.all ?? [];
     const anyTags = spec.any ?? [];
@@ -87,12 +85,12 @@ export class MongoQuery extends InMemoryQuery {
     let documents: TaggedEventDocument[];
     try {
       const { events } = await this.mongo.openForQuery();
-      documents = await events
+      documents = (await events
         // The timestamp bound is the index's second field, so it narrows the
         // range walk rather than filtering after the fact.
         .find({ ...tagFilter, timestamp: { $gte: fromOffset.timestamp } })
         .sort({ timestamp: 1, persistenceId: 1, sequenceNr: 1 })
-        .toArray() as unknown as TaggedEventDocument[];
+        .toArray()) as unknown as TaggedEventDocument[];
     } catch (e) {
       throw new JournalError(`MongoQuery.currentEventsByTag failed: ${(e as Error).message}`, e);
     }

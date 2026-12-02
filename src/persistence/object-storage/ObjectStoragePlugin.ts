@@ -5,25 +5,12 @@ import { mergeOptions } from '../../util/OptionsMerge.js';
 import { ObjectStorageDurableStateStore } from '../durable-state-stores/ObjectStorageDurableStateStore.js';
 import { ObjectStorageSnapshotStore } from '../snapshot-stores/ObjectStorageSnapshotStore.js';
 import { probeCompressionAvailability } from './Compression.js';
-import {
-  keyVersionExhaustionWarning,
-  probeEncryptionAvailability,
-  validateMasterKeyRing,
-} from './Encryption.js';
+import { keyVersionExhaustionWarning, probeEncryptionAvailability, validateMasterKeyRing } from './Encryption.js';
 import { probeIntegrityAvailability } from './Integrity.js';
-import {
-  FilesystemObjectStorageBackend,
-  probeFilesystemEtagAvailability,
-} from './FilesystemObjectStorageBackend.js';
-import {
-  S3ObjectStorageBackend,
-  type S3Credentials,
-} from './S3ObjectStorageBackend.js';
+import { FilesystemObjectStorageBackend, probeFilesystemEtagAvailability } from './FilesystemObjectStorageBackend.js';
+import { S3ObjectStorageBackend, type S3Credentials } from './S3ObjectStorageBackend.js';
 import type { ObjectStorageBackend } from './ObjectStorageBackend.js';
-import {
-  ObjectStoragePluginOptionsValidator,
-  readObjectStoragePluginOptionsFromConfig,
-} from './ObjectStoragePluginOptions.js';
+import { ObjectStoragePluginOptionsValidator, readObjectStoragePluginOptionsFromConfig } from './ObjectStoragePluginOptions.js';
 import type { ObjectStoragePluginOptions, ObjectStoragePluginOptionsType } from './ObjectStoragePluginOptions.js';
 import {
   knownConfigsOf,
@@ -170,7 +157,7 @@ export async function registerObjectStoragePlugins(
   if (resolvedOptions.backend === undefined) {
     throw new Error(
       'registerObjectStoragePlugins: backend is required — call withBackend(), or set '
-      + 'actor-ts.persistence.snapshot-store.object-storage.backend to "filesystem" or "s3".',
+        + 'actor-ts.persistence.snapshot-store.object-storage.backend to "filesystem" or "s3".',
     );
   }
   assertEncryptionInfo(resolvedOptions);
@@ -192,9 +179,15 @@ export async function registerObjectStoragePlugins(
       ...(resolvedOptions.encryption !== undefined ? { encryption: resolvedOptions.encryption } : {}),
       ...(resolvedOptions.integrity !== undefined ? { integrity: resolvedOptions.integrity } : {}),
       ...(resolvedOptions.allowUntaggedBodies !== undefined ? { allowUntaggedBodies: resolvedOptions.allowUntaggedBodies } : {}),
-      ...(resolvedOptions.allowUnencryptedBodies !== undefined ? { allowUnencryptedBodies: resolvedOptions.allowUnencryptedBodies } : {}),
-      ...(resolvedOptions.requireContextBinding !== undefined ? { requireContextBinding: resolvedOptions.requireContextBinding } : {}),
-      ...(resolvedOptions.maxDecompressedBytes !== undefined ? { maxDecompressedBytes: resolvedOptions.maxDecompressedBytes } : {}),
+      ...(resolvedOptions.allowUnencryptedBodies !== undefined
+        ? { allowUnencryptedBodies: resolvedOptions.allowUnencryptedBodies }
+        : {}),
+      ...(resolvedOptions.requireContextBinding !== undefined
+        ? { requireContextBinding: resolvedOptions.requireContextBinding }
+        : {}),
+      ...(resolvedOptions.maxDecompressedBytes !== undefined
+        ? { maxDecompressedBytes: resolvedOptions.maxDecompressedBytes }
+        : {}),
       ...(resolvedOptions.serializer !== undefined ? { serializer: resolvedOptions.serializer } : {}),
     });
   });
@@ -203,20 +196,33 @@ export async function registerObjectStoragePlugins(
   // returned handle both resolve this lazy.  Building the backend is
   // synchronous, so the thunk is too, and the probes below are the only
   // thing `registerObjectStoragePlugins` awaits.
-  const durableStateStoreLazy = Lazy.of(() => new ObjectStorageDurableStateStore({
-    backend,
-    ownsBackend: false,
-    ...(resolvedOptions.prefix !== undefined ? { prefix: resolvedOptions.prefix } : {}),
-    ...(resolvedOptions.compression !== undefined ? { compression: resolvedOptions.compression } : {}),
-    ...(resolvedOptions.encryption !== undefined ? { encryption: resolvedOptions.encryption } : {}),
-    ...(resolvedOptions.integrity !== undefined ? { integrity: resolvedOptions.integrity } : {}),
-    ...(resolvedOptions.allowUntaggedBodies !== undefined ? { allowUntaggedBodies: resolvedOptions.allowUntaggedBodies } : {}),
-    ...(resolvedOptions.allowUnencryptedBodies !== undefined ? { allowUnencryptedBodies: resolvedOptions.allowUnencryptedBodies } : {}),
-    ...(resolvedOptions.requireContextBinding !== undefined ? { requireContextBinding: resolvedOptions.requireContextBinding } : {}),
-    ...(resolvedOptions.rejectRevisionRollback !== undefined ? { rejectRevisionRollback: resolvedOptions.rejectRevisionRollback } : {}),
-    ...(resolvedOptions.maxDecompressedBytes !== undefined ? { maxDecompressedBytes: resolvedOptions.maxDecompressedBytes } : {}),
-    ...(resolvedOptions.serializer !== undefined ? { serializer: resolvedOptions.serializer } : {}),
-  }));
+  const durableStateStoreLazy = Lazy.of(
+    () =>
+      new ObjectStorageDurableStateStore({
+        backend,
+        ownsBackend: false,
+        ...(resolvedOptions.prefix !== undefined ? { prefix: resolvedOptions.prefix } : {}),
+        ...(resolvedOptions.compression !== undefined ? { compression: resolvedOptions.compression } : {}),
+        ...(resolvedOptions.encryption !== undefined ? { encryption: resolvedOptions.encryption } : {}),
+        ...(resolvedOptions.integrity !== undefined ? { integrity: resolvedOptions.integrity } : {}),
+        ...(resolvedOptions.allowUntaggedBodies !== undefined
+          ? { allowUntaggedBodies: resolvedOptions.allowUntaggedBodies }
+          : {}),
+        ...(resolvedOptions.allowUnencryptedBodies !== undefined
+          ? { allowUnencryptedBodies: resolvedOptions.allowUnencryptedBodies }
+          : {}),
+        ...(resolvedOptions.requireContextBinding !== undefined
+          ? { requireContextBinding: resolvedOptions.requireContextBinding }
+          : {}),
+        ...(resolvedOptions.rejectRevisionRollback !== undefined
+          ? { rejectRevisionRollback: resolvedOptions.rejectRevisionRollback }
+          : {}),
+        ...(resolvedOptions.maxDecompressedBytes !== undefined
+          ? { maxDecompressedBytes: resolvedOptions.maxDecompressedBytes }
+          : {}),
+        ...(resolvedOptions.serializer !== undefined ? { serializer: resolvedOptions.serializer } : {}),
+      }),
+  );
   ext.registerDurableStateStore(OBJECT_STORAGE_DURABLE_STATE_PLUGIN_ID, () => durableStateStoreLazy.get());
 
   // The verdict still settles the promise: a probe that fails rejects it, and
@@ -236,7 +242,9 @@ export async function registerObjectStoragePlugins(
 
   return {
     backend,
-    get durableStateStore(): ObjectStorageDurableStateStore { return durableStateStoreLazy.get(); },
+    get durableStateStore(): ObjectStorageDurableStateStore {
+      return durableStateStoreLazy.get();
+    },
     close,
   };
 }
@@ -247,10 +255,8 @@ export async function registerObjectStoragePlugins(
  * can pre-validate (e.g. at app bootstrap) independently of actually
  * registering the plugin.
  */
-export async function validateObjectStoragePeerDeps(
-  options: ObjectStoragePluginOptions,
-): Promise<void> {
-  const resolvedOptions = (options as ObjectStoragePluginOptionsType);
+export async function validateObjectStoragePeerDeps(options: ObjectStoragePluginOptions): Promise<void> {
+  const resolvedOptions = options as ObjectStoragePluginOptionsType;
   // Compression: probe each algorithm at most once.
   const algos = new Set<CompressionConfig['algorithm']>();
   for (const config of collectCompressionConfigs(resolvedOptions.compression)) {
@@ -314,9 +320,9 @@ function assertEncryptionInfo(options: ObjectStoragePluginOptionsType): void {
     if (typeof config.info === 'string' && config.info.length > 0) continue;
     throw new Error(
       'registerObjectStoragePlugins: encryption info is required for '
-      + "mode 'client-aes256-gcm' and must be a non-empty string.  It is the "
-      + 'HKDF context that keeps one deployment\'s subkeys separate from '
-      + "another's — set it explicitly, e.g. info: 'acme/prod/snapshot/v1'.",
+        + "mode 'client-aes256-gcm' and must be a non-empty string.  It is the "
+        + "HKDF context that keeps one deployment's subkeys separate from "
+        + "another's — set it explicitly, e.g. info: 'acme/prod/snapshot/v1'.",
     );
   }
 }
@@ -349,9 +355,7 @@ function assertMasterKeyRings(options: ObjectStoragePluginOptionsType): void {
   }
 }
 
-function collectCompressionConfigs(
-  c: CompressionConfig | CompressionResolver | undefined,
-): ReadonlyArray<CompressionConfig> {
+function collectCompressionConfigs(c: CompressionConfig | CompressionResolver | undefined): ReadonlyArray<CompressionConfig> {
   if (c === undefined) return [];
   if (typeof c === 'function') {
     // Resolver: check for the introspection metadata that
@@ -362,17 +366,13 @@ function collectCompressionConfigs(
   return [c];
 }
 
-function collectEncryptionConfigs(
-  e: EncryptionConfig | EncryptionResolver | undefined,
-): ReadonlyArray<EncryptionConfig> {
+function collectEncryptionConfigs(e: EncryptionConfig | EncryptionResolver | undefined): ReadonlyArray<EncryptionConfig> {
   if (e === undefined) return [];
   if (typeof e === 'function') return knownConfigsOf<EncryptionConfig>(e) ?? [];
   return [e];
 }
 
-function collectIntegrityConfigs(
-  i: IntegrityConfig | IntegrityResolver | undefined,
-): ReadonlyArray<IntegrityConfig> {
+function collectIntegrityConfigs(i: IntegrityConfig | IntegrityResolver | undefined): ReadonlyArray<IntegrityConfig> {
   if (i === undefined) return [];
   if (typeof i === 'function') return knownConfigsOf<IntegrityConfig>(i) ?? [];
   return [i];
@@ -394,6 +394,7 @@ function buildBackend(spec: ObjectStorageBackendSpec): ObjectStorageBackend {
         ...(spec.forcePathStyle !== undefined ? { forcePathStyle: spec.forcePathStyle } : {}),
         ...(spec.credentials !== undefined ? { credentials: spec.credentials } : {}),
       });
-    case 'custom': return spec.backend;
+    case 'custom':
+      return spec.backend;
   }
 }

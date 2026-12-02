@@ -99,9 +99,7 @@ export class DeadLetterRef extends ActorRef<unknown> {
     // (A single wrap is the NORMAL path: cells wrap before calling.)
     if (message instanceof DeadLetter && message.message instanceof DeadLetter) return;
 
-    const deadLetter = message instanceof DeadLetter
-      ? message
-      : new DeadLetter(message, sender, this);
+    const deadLetter = message instanceof DeadLetter ? message : new DeadLetter(message, sender, this);
     // Capture first, publish second, and deliberately in that order.  The
     // sink is the durable record; publication is an observation with no
     // guaranteed audience.  Anything that later wants to rate-limit, sample
@@ -162,20 +160,17 @@ export class DeadLetterRef extends ActorRef<unknown> {
 
     logging.log.info(
       `dead letter to ${deadLetter.recipient.path.toString()}: `
-      + `${classNameOf(deadLetter.message)}`
-      + (deadLetter.sender === null ? '' : ` from ${deadLetter.sender.path.toString()}`),
+        + `${classNameOf(deadLetter.message)}`
+        + (deadLetter.sender === null ? '' : ` from ${deadLetter.sender.path.toString()}`),
     );
     this.loggedInWindow += 1;
-    if (
-      this.loggedInWindow >= logging.logDeadLetters
-      && logging.logDeadLettersSuspendDurationMs > 0
-    ) {
+    if (this.loggedInWindow >= logging.logDeadLetters && logging.logDeadLettersSuspendDurationMs > 0) {
       this.suspendedAtMs = nowMs;
       logging.log.warn(
         `dead-letter logging suspended after ${this.loggedInWindow} records; `
-        + `further dead letters are not logged for `
-        + `${logging.logDeadLettersSuspendDurationMs}ms `
-        + '(they are still captured and published on the event stream)',
+          + `further dead letters are not logged for `
+          + `${logging.logDeadLettersSuspendDurationMs}ms `
+          + '(they are still captured and published on the event stream)',
       );
     }
   }
@@ -191,10 +186,7 @@ export class DeadLetterRef extends ActorRef<unknown> {
    */
   private resumeLogging(log: Logger): void {
     if (this.suppressedInWindow > 0) {
-      log.warn(
-        `dead-letter logging resumed; ${this.suppressedInWindow} dead letters `
-        + 'were suppressed while it was silent',
-      );
+      log.warn(`dead-letter logging resumed; ${this.suppressedInWindow} dead letters ` + 'were suppressed while it was silent');
     }
     this.suspendedAtMs = 0;
     this.loggedInWindow = 0;

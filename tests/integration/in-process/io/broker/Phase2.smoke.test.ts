@@ -25,35 +25,37 @@ import { BrokerOptionsError } from '../../../../../src/io/broker/BrokerOptions.j
 import { awaitCondition } from '../../../../util/AwaitCondition.js';
 
 function makeSys(name = 'phase2'): ActorSystem {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 }
 
 describe('Phase 2 actors — construction is lazy', () => {
   test('KafkaActor constructs without loading kafkajs', () => {
-    const kafkaOptions = KafkaOptions.create()
-      .withBrokers(['localhost:9092']);
+    const kafkaOptions = KafkaOptions.create().withBrokers(['localhost:9092']);
     const actor = new KafkaActor(kafkaOptions);
     expect(actor).toBeInstanceOf(KafkaActor);
   });
   test('AmqpActor constructs without loading amqplib', () => {
-    const amqpOptions = AmqpOptions.create()
-      .withUrl('amqp://localhost');
+    const amqpOptions = AmqpOptions.create().withUrl('amqp://localhost');
     const actor = new AmqpActor(amqpOptions);
     expect(actor).toBeInstanceOf(AmqpActor);
   });
   test('GrpcClientActor constructs without loading @grpc/grpc-js', () => {
     const grpcClientOptions = GrpcClientOptions.create()
-      .withProtoPath('x.proto').withPackageName('x').withServiceName('X').withEndpoint('localhost:1');
+      .withProtoPath('x.proto')
+      .withPackageName('x')
+      .withServiceName('X')
+      .withEndpoint('localhost:1');
     const actor = new GrpcClientActor(grpcClientOptions);
     expect(actor).toBeInstanceOf(GrpcClientActor);
   });
   test('GrpcServerActor constructs without loading @grpc/grpc-js', () => {
     const grpcServerOptions = GrpcServerOptions.create()
-      .withProtoPath('x.proto').withPackageName('x').withServiceName('X')
-      .withBind('0.0.0.0:0').withHandlers({});
+      .withProtoPath('x.proto')
+      .withPackageName('x')
+      .withServiceName('X')
+      .withBind('0.0.0.0:0')
+      .withHandlers({});
     const actor = new GrpcServerActor(grpcServerOptions);
     expect(actor).toBeInstanceOf(GrpcServerActor);
   });
@@ -67,8 +69,11 @@ describe('Phase 2 actors — options validation', () => {
       const actor = new KafkaActor(KafkaOptions.create());
       const orig = actor.preStart.bind(actor);
       actor.preStart = async (): Promise<void> => {
-        try { await orig(); }
-        catch (e) { captured = e as Error; }
+        try {
+          await orig();
+        } catch (e) {
+          captured = e as Error;
+        }
       };
       return actor as unknown as Actor<unknown>;
     });
@@ -83,15 +88,17 @@ describe('Phase 2 actors — options validation', () => {
   test('GrpcClientActor without endpoint raises BrokerOptionsError', async () => {
     const sys = makeSys('grpc-validate');
     let captured: Error | null = null;
-    const grpcClientOptions = GrpcClientOptions.create()
-      .withProtoPath('x.proto').withPackageName('x').withServiceName('X');
+    const grpcClientOptions = GrpcClientOptions.create().withProtoPath('x.proto').withPackageName('x').withServiceName('X');
     // endpoint missing
     sys.spawnAnonymous(() => {
       const actor = new GrpcClientActor(grpcClientOptions);
       const orig = actor.preStart.bind(actor);
       actor.preStart = async (): Promise<void> => {
-        try { await orig(); }
-        catch (e) { captured = e as Error; }
+        try {
+          await orig();
+        } catch (e) {
+          captured = e as Error;
+        }
       };
       return actor as unknown as Actor<unknown>;
     });
@@ -115,9 +122,10 @@ describe('Phase 2 actors — options precedence (constructor wins over HOCON)', 
     const sys = ActorSystem.create('kafka-prec', sysOptions);
     let captured: KafkaActor | null = null;
     let resolve!: (actor: KafkaActor) => void;
-    const ready = new Promise<KafkaActor>((r) => { resolve = r; });
-    const kafkaOptions = KafkaOptions.create()
-      .withBrokers(['ctor:9092']);  // ctor wins
+    const ready = new Promise<KafkaActor>((r) => {
+      resolve = r;
+    });
+    const kafkaOptions = KafkaOptions.create().withBrokers(['ctor:9092']); // ctor wins
     sys.spawnAnonymous(() => {
       const actor = new KafkaActor(kafkaOptions);
       // We'll never actually try to connect — kafkajs isn't installed.
@@ -125,7 +133,11 @@ describe('Phase 2 actors — options precedence (constructor wins over HOCON)', 
       // resolution so the test can inspect them.
       const orig = actor.preStart.bind(actor);
       actor.preStart = async (): Promise<void> => {
-        try { await orig(); } catch { /* ignored — kafkajs missing */ }
+        try {
+          await orig();
+        } catch {
+          /* ignored — kafkajs missing */
+        }
         captured = actor;
         resolve(actor);
       };

@@ -104,9 +104,7 @@ const WARM_UP_ID = 'routee-warm-up';
  * warm-up still in flight lands after the reset and shows up in the batch the
  * test is counting.
  */
-async function awaitRoutees(
-  router: ActorRef<WorkMessage>, nodes: ReadonlyArray<Node>,
-): Promise<void> {
+async function awaitRoutees(router: ActorRef<WorkMessage>, nodes: ReadonlyArray<Node>): Promise<void> {
   await awaitCondition(
     () => {
       router.tell({ kind: 'work', id: WARM_UP_ID });
@@ -118,12 +116,8 @@ async function awaitRoutees(
   for (const node of nodes) node.received.length = 0;
 }
 
-async function startNode(
-  systemName: string, port: number, seeds: string[], roles: string[],
-): Promise<Node> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+async function startNode(systemName: string, port: number, seeds: string[], roles: string[]): Promise<Node> {
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(systemName, sysOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -146,7 +140,11 @@ async function startNode(
 }
 
 async function stop(n: Node): Promise<void> {
-  try { await n.cluster.leave(); } catch { /* ignore */ }
+  try {
+    await n.cluster.leave();
+  } catch {
+    /* ignore */
+  }
   await n.sys.terminate();
 }
 
@@ -157,10 +155,11 @@ describe('ClusterRouter — multi-node', () => {
     const nodeB = await startNode(sysName, 70_002, [`${sysName}@h:70001`], ['compute']);
     const nodeC = await startNode(sysName, 70_003, [`${sysName}@h:70001`], ['compute']);
     try {
-      await awaitCondition(
-        () => nodeA.cluster.upMembers().length === 3,
-        { timeoutMs: WAIT_TIMEOUT_MS, intervalMs: 25, label: 'all three nodes are up in A\'s view' },
-      );
+      await awaitCondition(() => nodeA.cluster.upMembers().length === 3, {
+        timeoutMs: WAIT_TIMEOUT_MS,
+        intervalMs: 25,
+        label: "all three nodes are up in A's view",
+      });
 
       // Router lives on node A; routees include all three nodes.
       const routerOptions = ClusterRouterOptions.create<{ kind: 'work'; id: string }>()
@@ -168,10 +167,7 @@ describe('ClusterRouter — multi-node', () => {
         .withRole('compute')
         .withRouterType('round-robin')
         .withRouteePath('/user/worker');
-      const router = nodeA.sys.spawn(
-        ClusterRouter.factory<{ kind: 'work'; id: string }>(routerOptions),
-        'rr-router',
-      );
+      const router = nodeA.sys.spawn(ClusterRouter.factory<{ kind: 'work'; id: string }>(routerOptions), 'rr-router');
       await awaitRoutees(router, [nodeA, nodeB, nodeC]);
 
       const N = 30;
@@ -179,10 +175,11 @@ describe('ClusterRouter — multi-node', () => {
         router.tell({ kind: 'work', id: `m-${i}` });
       }
 
-      await awaitCondition(
-        () => nodeA.received.length + nodeB.received.length + nodeC.received.length === N,
-        { timeoutMs: 5_000, intervalMs: 25, label: `all ${N} messages were routed` },
-      );
+      await awaitCondition(() => nodeA.received.length + nodeB.received.length + nodeC.received.length === N, {
+        timeoutMs: 5_000,
+        intervalMs: 25,
+        label: `all ${N} messages were routed`,
+      });
 
       // Each node should receive 10 ± a small slack — round-robin is
       // strict but the routee-rebuild order of the `upMembers` set
@@ -206,20 +203,18 @@ describe('ClusterRouter — multi-node', () => {
     const nodeB = await startNode(sysName, 70_012, [`${sysName}@h:70011`], []);
     const nodeC = await startNode(sysName, 70_013, [`${sysName}@h:70011`], []);
     try {
-      await awaitCondition(
-        () => nodeA.cluster.upMembers().length === 3,
-        { timeoutMs: WAIT_TIMEOUT_MS, intervalMs: 25, label: 'all three nodes are up in A\'s view' },
-      );
+      await awaitCondition(() => nodeA.cluster.upMembers().length === 3, {
+        timeoutMs: WAIT_TIMEOUT_MS,
+        intervalMs: 25,
+        label: "all three nodes are up in A's view",
+      });
 
       const routerOptions = ClusterRouterOptions.create<{ kind: 'work'; id: string }>()
         .withCluster(nodeA.cluster)
         .withRouterType('consistent-hashing')
         .withRouteePath('/user/worker')
         .withExtractKey((m) => m.id);
-      const router = nodeA.sys.spawn(
-        ClusterRouter.factory<{ kind: 'work'; id: string }>(routerOptions),
-        'ch-router',
-      );
+      const router = nodeA.sys.spawn(ClusterRouter.factory<{ kind: 'work'; id: string }>(routerOptions), 'ch-router');
       await awaitRoutees(router, [nodeA, nodeB, nodeC]);
 
       // Send the SAME key 5 times.  All 5 must land on exactly one node.
@@ -231,17 +226,18 @@ describe('ClusterRouter — multi-node', () => {
         router.tell({ kind: 'work', id: 'other-key' });
       }
 
-      await awaitCondition(
-        () => nodeA.received.length + nodeB.received.length + nodeC.received.length === 10,
-        { timeoutMs: 5_000, intervalMs: 25, label: 'all ten keyed messages were routed' },
-      );
+      await awaitCondition(() => nodeA.received.length + nodeB.received.length + nodeC.received.length === 10, {
+        timeoutMs: 5_000,
+        intervalMs: 25,
+        label: 'all ten keyed messages were routed',
+      });
 
       // All occurrences of each id should pile up on the same node.
       const groupsForKey = (key: string): number[] =>
         [nodeA, nodeB, nodeC].map((n) => n.received.filter((id) => id === key).length);
       const same = groupsForKey('always-same');
       const other = groupsForKey('other-key');
-      expect(same.filter((n) => n > 0).length).toBe(1);  // exactly one bucket
+      expect(same.filter((n) => n > 0).length).toBe(1); // exactly one bucket
       expect(same.find((n) => n > 0)).toBe(5);
       expect(other.filter((n) => n > 0).length).toBe(1);
       expect(other.find((n) => n > 0)).toBe(5);
@@ -254,24 +250,22 @@ describe('ClusterRouter — multi-node', () => {
 
   test('role filter excludes nodes without the role', async () => {
     const sysName = 'cr-role';
-    const nodeA = await startNode(sysName, 70_021, [],                          ['compute']);
+    const nodeA = await startNode(sysName, 70_021, [], ['compute']);
     const nodeB = await startNode(sysName, 70_022, [`${sysName}@h:70021`], ['compute']);
     const nodeC = await startNode(sysName, 70_023, [`${sysName}@h:70021`], ['frontend']); // wrong role
     try {
-      await awaitCondition(
-        () => nodeA.cluster.upMembers().length === 3,
-        { timeoutMs: WAIT_TIMEOUT_MS, intervalMs: 25, label: 'all three nodes are up in A\'s view' },
-      );
+      await awaitCondition(() => nodeA.cluster.upMembers().length === 3, {
+        timeoutMs: WAIT_TIMEOUT_MS,
+        intervalMs: 25,
+        label: "all three nodes are up in A's view",
+      });
 
       const routerOptions = ClusterRouterOptions.create<{ kind: 'work'; id: string }>()
         .withCluster(nodeA.cluster)
         .withRole('compute')
         .withRouterType('round-robin')
         .withRouteePath('/user/worker');
-      const router = nodeA.sys.spawn(
-        ClusterRouter.factory<{ kind: 'work'; id: string }>(routerOptions),
-        'role-router',
-      );
+      const router = nodeA.sys.spawn(ClusterRouter.factory<{ kind: 'work'; id: string }>(routerOptions), 'role-router');
       // Only A and B carry the role, so only they can answer the warm-up —
       // and C receiving one would already be the bug this test is about.
       await awaitRoutees(router, [nodeA, nodeB, nodeC]);
@@ -280,10 +274,11 @@ describe('ClusterRouter — multi-node', () => {
       for (let i = 0; i < N; i++) {
         router.tell({ kind: 'work', id: `m-${i}` });
       }
-      await awaitCondition(
-        () => nodeA.received.length + nodeB.received.length === N,
-        { timeoutMs: 5_000, intervalMs: 25, label: `all ${N} messages reached the role-matching nodes` },
-      );
+      await awaitCondition(() => nodeA.received.length + nodeB.received.length === N, {
+        timeoutMs: 5_000,
+        intervalMs: 25,
+        label: `all ${N} messages reached the role-matching nodes`,
+      });
 
       // Node C carries 'frontend', so it should never be addressed.
       expect(nodeC.received).toEqual([]);
@@ -298,24 +293,22 @@ describe('ClusterRouter — multi-node', () => {
 
   test('member-removed: node leaves → routees rebuild → subsequent traffic skips the dead node', async () => {
     const sysName = 'cr-leave';
-    const nodeA = await startNode(sysName, 70_031, [],                          ['compute']);
+    const nodeA = await startNode(sysName, 70_031, [], ['compute']);
     const nodeB = await startNode(sysName, 70_032, [`${sysName}@h:70031`], ['compute']);
     const nodeC = await startNode(sysName, 70_033, [`${sysName}@h:70031`], ['compute']);
     try {
-      await awaitCondition(
-        () => nodeA.cluster.upMembers().length === 3,
-        { timeoutMs: WAIT_TIMEOUT_MS, intervalMs: 25, label: 'all three nodes are up in A\'s view' },
-      );
+      await awaitCondition(() => nodeA.cluster.upMembers().length === 3, {
+        timeoutMs: WAIT_TIMEOUT_MS,
+        intervalMs: 25,
+        label: "all three nodes are up in A's view",
+      });
 
       const routerOptions = ClusterRouterOptions.create<{ kind: 'work'; id: string }>()
         .withCluster(nodeA.cluster)
         .withRole('compute')
         .withRouterType('round-robin')
         .withRouteePath('/user/worker');
-      const router = nodeA.sys.spawn(
-        ClusterRouter.factory<{ kind: 'work'; id: string }>(routerOptions),
-        'leave-router',
-      );
+      const router = nodeA.sys.spawn(ClusterRouter.factory<{ kind: 'work'; id: string }>(routerOptions), 'leave-router');
       await awaitRoutees(router, [nodeA, nodeB, nodeC]);
 
       // First batch — all three nodes participate.  Wait for traffic
@@ -326,9 +319,7 @@ describe('ClusterRouter — multi-node', () => {
       // actually wants — the explicit `toBe(9)` lives outside the
       // wait.  See #76 for the failure mode this fixes.
       for (let i = 0; i < 9; i++) router.tell({ kind: 'work', id: `pre-${i}` });
-      const after1st = await waitStable(
-        () => nodeA.received.length + nodeB.received.length + nodeC.received.length,
-      );
+      const after1st = await waitStable(() => nodeA.received.length + nodeB.received.length + nodeC.received.length);
       expect(after1st).toBe(9);
 
       // Node C leaves.  The router rebuilds its routees from a
@@ -345,14 +336,11 @@ describe('ClusterRouter — multi-node', () => {
       });
       try {
         await nodeC.cluster.leave();
-        await awaitCondition(
-          () => routerRebuiltAfterRemoval && nodeA.cluster.upMembers().length === 2,
-          {
-            timeoutMs: WAIT_TIMEOUT_MS,
-            intervalMs: 25,
-            label: 'the router rebuilt its routees after C was removed',
-          },
-        );
+        await awaitCondition(() => routerRebuiltAfterRemoval && nodeA.cluster.upMembers().length === 2, {
+          timeoutMs: WAIT_TIMEOUT_MS,
+          intervalMs: 25,
+          label: 'the router rebuilt its routees after C was removed',
+        });
       } finally {
         unsubscribe();
       }
@@ -362,12 +350,10 @@ describe('ClusterRouter — multi-node', () => {
       // Second batch — should not reach C anymore.  Same settle-vs-
       // equality logic as the first batch.
       for (let i = 0; i < 12; i++) router.tell({ kind: 'work', id: `post-${i}` });
-      const after2nd = await waitStable(
-        () => nodeA.received.length + nodeB.received.length + nodeC.received.length,
-      );
+      const after2nd = await waitStable(() => nodeA.received.length + nodeB.received.length + nodeC.received.length);
       expect(after2nd).toBe(9 + 12);
 
-      expect(nodeC.received.length).toBe(cBefore);  // nothing new arrived at C
+      expect(nodeC.received.length).toBe(cBefore); // nothing new arrived at C
       // The remaining two nodes split the 12 — round-robin, so 6/6.
       const aPost = nodeA.received.filter((id) => id.startsWith('post-')).length;
       const bPost = nodeB.received.filter((id) => id.startsWith('post-')).length;
@@ -387,26 +373,22 @@ describe('ClusterRouter — multi-node', () => {
     const nodeB = await startNode(sysName, 70_042, [`${sysName}@h:70041`], []);
     const nodeC = await startNode(sysName, 70_043, [`${sysName}@h:70041`], []);
     try {
-      await awaitCondition(
-        () => nodeA.cluster.upMembers().length === 3,
-        { timeoutMs: WAIT_TIMEOUT_MS, intervalMs: 25, label: 'all three nodes are up in A\'s view' },
-      );
+      await awaitCondition(() => nodeA.cluster.upMembers().length === 3, {
+        timeoutMs: WAIT_TIMEOUT_MS,
+        intervalMs: 25,
+        label: "all three nodes are up in A's view",
+      });
 
       const routerOptions = ClusterRouterOptions.create<{ kind: 'work'; id: string }>()
         .withCluster(nodeA.cluster)
         .withRouterType('round-robin')
         .withRouteePath('/user/worker');
-      const router = nodeA.sys.spawn(
-        ClusterRouter.factory<{ kind: 'work'; id: string }>(routerOptions),
-        'bc-router',
-      );
+      const router = nodeA.sys.spawn(ClusterRouter.factory<{ kind: 'work'; id: string }>(routerOptions), 'bc-router');
       await awaitRoutees(router, [nodeA, nodeB, nodeC]);
 
       router.tell(new Broadcast({ kind: 'work', id: 'announce' }));
       await awaitCondition(
-        () => nodeA.received.includes('announce')
-          && nodeB.received.includes('announce')
-          && nodeC.received.includes('announce'),
+        () => nodeA.received.includes('announce') && nodeB.received.includes('announce') && nodeC.received.includes('announce'),
         { timeoutMs: 5_000, intervalMs: 25, label: 'the broadcast reached all three routees' },
       );
       expect(nodeA.received.filter((id) => id === 'announce')).toHaveLength(1);

@@ -26,9 +26,13 @@ describe('a throwing tell from a scheduled message is reported, not thrown (#121
   test('scheduleOnce: the throw reaches the error sink', async () => {
     const scheduler = new Scheduler();
     const reported: unknown[] = [];
-    scheduler.onError = (error) => { reported.push(error); };
+    scheduler.onError = (error) => {
+      reported.push(error);
+    };
     const uncaught: unknown[] = [];
-    const onUncaught = (error: unknown): void => { uncaught.push(error); };
+    const onUncaught = (error: unknown): void => {
+      uncaught.push(error);
+    };
     process.on('uncaughtException', onUncaught);
     try {
       const target = new ThrowingRef();
@@ -45,7 +49,9 @@ describe('a throwing tell from a scheduled message is reported, not thrown (#121
   test('scheduleAtFixedRate: each throw is reported and the schedule keeps firing', async () => {
     const scheduler = new Scheduler();
     const reported: unknown[] = [];
-    scheduler.onError = (error) => { reported.push(error); };
+    scheduler.onError = (error) => {
+      reported.push(error);
+    };
     const target = new ThrowingRef();
     try {
       scheduler.scheduleAtFixedRate(1, 5, target, 'tick');

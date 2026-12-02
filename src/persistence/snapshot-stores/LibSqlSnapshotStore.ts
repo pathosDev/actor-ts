@@ -14,7 +14,7 @@ import {
  */
 export class LibSqlSnapshotStore extends RelationalSnapshotStore {
   constructor(options: LibSqlSnapshotStoreOptions = {}) {
-    const resolvedOptions = (options as LibSqlSnapshotStoreOptionsType);
+    const resolvedOptions = options as LibSqlSnapshotStoreOptionsType;
     new LibSqlSnapshotStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'LibSqlSnapshotStore',

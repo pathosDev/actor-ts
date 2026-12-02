@@ -185,11 +185,7 @@ export class ProducerController<T> extends Actor<ProducerSend<T> | Acknowledgmen
    * ends a Bun or Node process.  The rejection is logged the same way, which is
    * what `EventStream` does for the callbacks it calls.
    */
-  private settle(
-    confirm: ConfirmationCallback | undefined,
-    outcome: Error | null,
-    sequenceNumber: number | null,
-  ): void {
+  private settle(confirm: ConfirmationCallback | undefined, outcome: Error | null, sequenceNumber: number | null): void {
     try {
       const returned: unknown = confirm?.(outcome);
       if (isThenable(returned)) {
@@ -220,15 +216,11 @@ export class ProducerController<T> extends Actor<ProducerSend<T> | Acknowledgmen
    * render is left out, and the line is written without it; a logger that
    * cannot write even that has nothing left to report with.
    */
-  private reportConfirmFailure(
-    failure: string,
-    outcome: Error | null,
-    sequenceNumber: number | null,
-    error: unknown,
-  ): void {
+  private reportConfirmFailure(failure: string, outcome: Error | null, sequenceNumber: number | null, error: unknown): void {
     const send = sequenceNumber === null ? 'a queued send (not yet numbered)' : `seq=${sequenceNumber}`;
     const told = outcome === null ? 'it was delivered' : `'${outcome.message}'`;
-    const line = `producer ${this.id}: the confirm callback for ${send}, told ${told}, ${failure}; `
+    const line =
+      `producer ${this.id}: the confirm callback for ${send}, told ${told}, ${failure}; `
       + 'contained, so no other send is affected';
     try {
       this.log.error(line, error);
@@ -298,9 +290,9 @@ export class ProducerController<T> extends Actor<ProducerSend<T> | Acknowledgmen
     this.unhandledSinceReport = 0;
     this.log.warn(
       `producer declined ${count} message${count === 1 ? '' : 's'} it could not act on — `
-      + 'neither a send nor an acknowledgment, or a send whose confirm is not a function; '
-      + 'each one is a dead letter now, and the sends in flight and queued are untouched.  '
-      + 'A sender may speak a newer delivery protocol than this producer',
+        + 'neither a send nor an acknowledgment, or a send whose confirm is not a function; '
+        + 'each one is a dead letter now, and the sends in flight and queued are untouched.  '
+        + 'A sender may speak a newer delivery protocol than this producer',
     );
   }
 
@@ -360,10 +352,7 @@ export class ProducerController<T> extends Actor<ProducerSend<T> | Acknowledgmen
    */
   private send(inflight: InFlight<T>): void {
     inflight.attempts++;
-    inflight.timer = this.system.scheduler.scheduleOnceFunction(
-      this.resendTimeoutMs,
-      () => this.retransmit(inflight.seq),
-    );
+    inflight.timer = this.system.scheduler.scheduleOnceFunction(this.resendTimeoutMs, () => this.retransmit(inflight.seq));
     const delivery: Delivery<T> = {
       kind: 'reliable-delivery.delivery',
       producerId: this.id,
@@ -411,7 +400,7 @@ export class ProducerController<T> extends Actor<ProducerSend<T> | Acknowledgmen
     } catch (error) {
       this.log.warn(
         `producer ${this.id}: the consumer refused the retransmit of seq=${sequenceNumber}; `
-        + 'it is sent again after the next resend timeout',
+          + 'it is sent again after the next resend timeout',
         error,
       );
     }
@@ -456,7 +445,9 @@ export class ProducerController<T> extends Actor<ProducerSend<T> | Acknowledgmen
 
 /** A returned promise, or anything else `await` would treat as one. */
 function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (typeof value === 'object' || typeof value === 'function')
+  return (
+    (typeof value === 'object' || typeof value === 'function')
     && value !== null
-    && typeof (value as { then?: unknown }).then === 'function';
+    && typeof (value as { then?: unknown }).then === 'function'
+  );
 }

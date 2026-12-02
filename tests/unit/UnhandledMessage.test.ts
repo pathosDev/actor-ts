@@ -48,8 +48,12 @@ class Decliner extends Actor<Command> {
       .otherwise((m) => this.onUnhandled(m));
   }
 
-  private onKnown(_message: KnownCommand): void { /* handled */ }
-  private onUnhandled(message: Command): void { this.unhandled(message); }
+  private onKnown(_message: KnownCommand): void {
+    /* handled */
+  }
+  private onUnhandled(message: Command): void {
+    this.unhandled(message);
+  }
 }
 
 /** The same actor with the one call removed — the "no auto-detection" control. */
@@ -60,22 +64,28 @@ class Ignorer extends Actor<Command> {
       .otherwise((m) => this.onUnhandled(m));
   }
 
-  private onKnown(_message: KnownCommand): void { /* handled */ }
-  private onUnhandled(_message: Command): void { /* deliberately silent */ }
+  private onKnown(_message: KnownCommand): void {
+    /* handled */
+  }
+  private onUnhandled(_message: Command): void {
+    /* deliberately silent */
+  }
 }
 
 /** Something with an identity to name as the sender. */
 class Bystander extends Actor<string> {
-  override onReceive(_message: string): void { /* never told anything */ }
+  override onReceive(_message: string): void {
+    /* never told anything */
+  }
 }
 
-const quietKit = (name: string): TestKit => TestKit.create(name, TestKitOptions.create()
-  .withLogger(new NoopLogger())
-  .withLogLevel(LogLevel.Off));
+const quietKit = (name: string): TestKit =>
+  TestKit.create(name, TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
 
 /** Total across every series of `name` carrying `class = className`. */
 function countFor(registry: MetricsRegistry, name: string, className: string): number {
-  return registry.collect()
+  return registry
+    .collect()
     .filter((sample) => sample.name === name && sample.labels['class'] === className)
     .reduce((total, sample) => total + sample.value, 0);
 }
@@ -91,7 +101,7 @@ describe('Actor.unhandled (#1178)', () => {
     decliner.tell({ kind: 'known' });
     decliner.tell({ kind: 'strange' }, bystander);
 
-    const letter = await probe.receiveOne(1_000) as DeadLetter;
+    const letter = (await probe.receiveOne(1_000)) as DeadLetter;
     expect(letter).toBeInstanceOf(DeadLetter);
     expect(letter.message).toEqual({ kind: 'strange' });
     // `self`, not the dead-letter office: "something, somewhere, declined
@@ -165,11 +175,12 @@ describe('framework handlers that used to drop in silence (#1178)', () => {
       // plain object with no class identity, matching no `instanceof` arm.
       receptionist.tell({ kind: 'receptionist.FromTheFuture' } as never);
 
-      const letter = await probe.receiveOne(1_000) as DeadLetter;
+      const letter = (await probe.receiveOne(1_000)) as DeadLetter;
       expect(letter.message).toEqual({ kind: 'receptionist.FromTheFuture' });
       expect(letter.recipient.path.toString()).toBe(receptionist.path.toString());
-      expect(log.records.some((record) =>
-        record.level === 'warn' && record.message.includes('receptionist: dropping'))).toBe(true);
+      expect(log.records.some((record) => record.level === 'warn' && record.message.includes('receptionist: dropping'))).toBe(
+        true,
+      );
       expect(countFor(registry, 'actor_unhandled_total', 'Receptionist')).toBe(1);
     } finally {
       await kit.system.terminate();

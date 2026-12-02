@@ -292,8 +292,7 @@ describe('readShardingOptionsFromConfig', () => {
       // no accessor names.
       entityRecoveryStrategy: 'actor-ts.sharding.entity-recovery.strategy',
       entityRecoveryConstantRateFrequency: 'actor-ts.sharding.entity-recovery.constant-rate.frequency',
-      entityRecoveryConstantRateNumberOfEntities:
-        'actor-ts.sharding.entity-recovery.constant-rate.number-of-entities',
+      entityRecoveryConstantRateNumberOfEntities: 'actor-ts.sharding.entity-recovery.constant-rate.number-of-entities',
       // Nested for the same reason and with the same caveat as
       // `entity-recovery` above: three full dotted paths, never a bare
       // `stale-region-detection` root (#853).
@@ -323,10 +322,8 @@ describe('readShardingOptionsFromConfig', () => {
       // lookup only if it is a root, and a root would make all five reachable
       // whether an accessor names them or not (#848).
       passivationReplacement: 'actor-ts.sharding.passivation.replacement',
-      passivationSegmentedProtectedProportion:
-        'actor-ts.sharding.passivation.segmented-protected-proportion',
-      passivationAdmissionWindowProportion:
-        'actor-ts.sharding.passivation.admission-window-proportion',
+      passivationSegmentedProtectedProportion: 'actor-ts.sharding.passivation.segmented-protected-proportion',
+      passivationAdmissionWindowProportion: 'actor-ts.sharding.passivation.admission-window-proportion',
       passivationAdmissionFilter: 'actor-ts.sharding.passivation.admission-filter',
       passivationStopTimeout: 'actor-ts.sharding.passivation.stop-timeout',
       // A full dotted leaf, nested to mirror its HOCON block like
@@ -367,8 +364,9 @@ describe('readShardingOptionsFromConfig', () => {
     `);
 
     expect(() => readShardingOptionsFromConfig(config)).toThrow(ConfigError);
-    expect(() => readShardingOptionsFromConfig(config))
-      .toThrow(/^actor-ts\.sharding\.lease-name is read by nothing: .*<system>-sharding-<type>/);
+    expect(() => readShardingOptionsFromConfig(config)).toThrow(
+      /^actor-ts\.sharding\.lease-name is read by nothing: .*<system>-sharding-<type>/,
+    );
   });
 });
 
@@ -401,8 +399,7 @@ describe('readShardingHealthCheckNamesFromConfig (#1465)', () => {
     const config = Config.parseString('actor-ts.sharding.healthcheck.names = ["orders", ""]');
 
     expect(() => readShardingHealthCheckNamesFromConfig(config)).toThrow(ConfigError);
-    expect(() => readShardingHealthCheckNamesFromConfig(config))
-      .toThrow(/^actor-ts\.sharding\.healthcheck\.names\[1\] is empty/);
+    expect(() => readShardingHealthCheckNamesFromConfig(config)).toThrow(/^actor-ts\.sharding\.healthcheck\.names\[1\] is empty/);
   });
 
   test('a single name written without the list is refused rather than read', () => {
@@ -598,22 +595,16 @@ describe('sharding options precedence', () => {
   `);
 
   test('an explicit option beats HOCON, field by field', () => {
-    const merged = mergeOptions<{ numShards?: number; passivationIdleMs?: number }>(
-      {},
-      readShardingOptionsFromConfig(config),
-      { numShards: 256 },
-    );
+    const merged = mergeOptions<{ numShards?: number; passivationIdleMs?: number }>({}, readShardingOptionsFromConfig(config), {
+      numShards: 256,
+    });
 
     expect(merged.numShards).toBe(256);
     expect(merged.passivationIdleMs).toBe(120_000);
   });
 
   test('an explicit `undefined` means "not set" and falls through to HOCON', () => {
-    const merged = mergeOptions<{ numShards?: number }>(
-      {},
-      readShardingOptionsFromConfig(config),
-      { numShards: undefined },
-    );
+    const merged = mergeOptions<{ numShards?: number }>({}, readShardingOptionsFromConfig(config), { numShards: undefined });
 
     expect(merged.numShards).toBe(128);
   });
@@ -629,11 +620,9 @@ describe('sharding options precedence', () => {
   test('an explicit `0` is a real value and does shadow HOCON', () => {
     // The falsy-but-set case: `0` disables passivation, and must not be
     // mistaken for "unset" the way `undefined` is.
-    const merged = mergeOptions<{ passivationIdleMs?: number }>(
-      {},
-      readShardingOptionsFromConfig(config),
-      { passivationIdleMs: 0 },
-    );
+    const merged = mergeOptions<{ passivationIdleMs?: number }>({}, readShardingOptionsFromConfig(config), {
+      passivationIdleMs: 0,
+    });
 
     expect(merged.passivationIdleMs).toBe(0);
   });
@@ -682,15 +671,21 @@ class EchoEntity extends Actor<Command> {
     this.sender.toNullable()?.tell(reply);
   }
 
-  private onFail(): void { this.context.stopSelf(); }
+  private onFail(): void {
+    this.context.stopSelf();
+  }
 }
 
 class EchoCollector extends Actor<EchoReply> {
-  override onReceive(reply: EchoReply): void { echoed.set(reply.sequence, performance.now()); }
+  override onReceive(reply: EchoReply): void {
+    echoed.set(reply.sequence, performance.now());
+  }
 }
 
 class DeadEchoListener extends Actor<DeadLetter> {
-  override preStart(): void { this.system.eventStream.subscribe(this.self, DeadLetter); }
+  override preStart(): void {
+    this.system.eventStream.subscribe(this.self, DeadLetter);
+  }
 
   override onReceive(letter: DeadLetter): void {
     const message = letter.message as Partial<EchoCommand>;
@@ -702,8 +697,12 @@ let runningNode: { system: ActorSystem; cluster: Cluster } | null = null;
 
 afterEach(async () => {
   if (runningNode) {
-    await runningNode.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await runningNode.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await runningNode.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await runningNode.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     runningNode = null;
   }
   echoed.clear();
@@ -752,10 +751,13 @@ async function sixMessagesIntoTheWait(
   // Only once the shard has seen the stop does a message meet the wait rather
   // than the stopping entity's mailbox; the region's count follows the shard's
   // report of it.
-  await awaitCondition(async () => {
-    const shards = await cluster.sharding.shards('configured');
-    return shards.length > 0 && shards.every((shard) => shard.entityCount === 0);
-  }, { timeoutMs: 4_000, label: 'the region saw the entity stop' });
+  await awaitCondition(
+    async () => {
+      const shards = await cluster.sharding.shards('configured');
+      return shards.length > 0 && shards.every((shard) => shard.entityCount === 0);
+    },
+    { timeoutMs: 4_000, label: 'the region saw the entity stop' },
+  );
   for (let sequence = 1; sequence <= 6; sequence++) region.tell({ kind: 'echo', id: 'e-1', sequence }, collector);
   await awaitCondition(() => echoed.size + deadEchoes.length === 7, {
     timeoutMs: 4_000,
@@ -766,7 +768,10 @@ async function sixMessagesIntoTheWait(
 
 describe('ClusterSharding.start — every shard is handed the configured restart backoff and buffer-size (#1437)', () => {
   test('from HOCON', async () => {
-    const { stoppedAt } = await sixMessagesIntoTheWait('configured-from-hocon', 53_431, `
+    const { stoppedAt } = await sixMessagesIntoTheWait(
+      'configured-from-hocon',
+      53_431,
+      `
       actor-ts.sharding {
         buffer-size = ${CONFIGURED_BUFFER_SIZE}
         entity-restart-backoff {
@@ -775,7 +780,9 @@ describe('ClusterSharding.start — every shard is handed the configured restart
           random-factor = 0
         }
       }
-    `, (builder) => builder);
+    `,
+      (builder) => builder,
+    );
 
     // The cap held the first two; the four behind them were dead-lettered.
     expect([...echoed.keys()].filter((sequence) => sequence > 0).sort()).toEqual([1, 2]);
@@ -785,11 +792,13 @@ describe('ClusterSharding.start — every shard is handed the configured restart
   }, 15_000);
 
   test('from the builder', async () => {
-    const { stoppedAt } = await sixMessagesIntoTheWait('configured-from-builder', 53_432, '', (builder) => builder
-      .withBufferSize(CONFIGURED_BUFFER_SIZE)
-      .withEntityRestartBackoffMinMs(CONFIGURED_WAIT_MS)
-      .withEntityRestartBackoffMaxMs(CONFIGURED_WAIT_MS)
-      .withEntityRestartBackoffRandomFactor(0));
+    const { stoppedAt } = await sixMessagesIntoTheWait('configured-from-builder', 53_432, '', (builder) =>
+      builder
+        .withBufferSize(CONFIGURED_BUFFER_SIZE)
+        .withEntityRestartBackoffMinMs(CONFIGURED_WAIT_MS)
+        .withEntityRestartBackoffMaxMs(CONFIGURED_WAIT_MS)
+        .withEntityRestartBackoffRandomFactor(0),
+    );
 
     expect([...echoed.keys()].filter((sequence) => sequence > 0).sort()).toEqual([1, 2]);
     expect([...deadEchoes].sort()).toEqual([3, 4, 5, 6]);

@@ -22,9 +22,23 @@ export async function run({ actorTs, loadEntry }) {
   try {
     const websocketRoute = { kind: 'websocket', connect: () => {}, resolvePolicy: () => ({}) };
     const routes = concat(
-      path('users', path(':id', get((request) => completeJson(200, { id: request.params.id })))),
-      path('echo', post((request) => complete(200, new TextDecoder().decode(request.body)))),
-      path('ws', withMiddleware(() => { throw new HttpError(401, 'no'); }, websocketRoute)),
+      path(
+        'users',
+        path(
+          ':id',
+          get((request) => completeJson(200, { id: request.params.id })),
+        ),
+      ),
+      path(
+        'echo',
+        post((request) => complete(200, new TextDecoder().decode(request.body))),
+      ),
+      path(
+        'ws',
+        withMiddleware(() => {
+          throw new HttpError(401, 'no');
+        }, websocketRoute),
+      ),
       fallback((request) => complete(404, `missing ${request.path}`)),
     );
     const kit = await RouteTestKit.of(routes, system);
@@ -37,7 +51,10 @@ export async function run({ actorTs, loadEntry }) {
     assert(echo.text() === '{"a":1}', `POST /echo answered ${echo.text()}`);
 
     const missing = await kit.get('/nowhere');
-    assert(missing.status === 404 && missing.text() === 'missing /nowhere', `the fallback answered ${missing.status} ${missing.text()}`);
+    assert(
+      missing.status === 404 && missing.text() === 'missing /nowhere',
+      `the fallback answered ${missing.status} ${missing.text()}`,
+    );
 
     const upgrade = await kit.upgrade('/ws');
     assert(!upgrade.accepted && upgrade.response.status === 401, `the refused upgrade read as ${JSON.stringify(upgrade)}`);

@@ -108,7 +108,9 @@ type LivenessReading = {
 async function measure(work: () => Promise<unknown>): Promise<LivenessReading> {
   const tickTimesMs: number[] = [];
   const started = performance.now();
-  const interval = setInterval(() => { tickTimesMs.push(performance.now() - started); }, TICK_INTERVAL_MS);
+  const interval = setInterval(() => {
+    tickTimesMs.push(performance.now() - started);
+  }, TICK_INTERVAL_MS);
   try {
     await work();
   } finally {
@@ -127,19 +129,19 @@ function expectLive(reading: LivenessReading, what: string): void {
   expect(
     reading.elapsedMs,
     `${what} finished in ${elapsed} ms, under the ${MINIMUM_WORK_MS} ms the tick assertion needs `
-    + 'to mean anything — grow the fixture, never lower the floor.',
+      + 'to mean anything — grow the fixture, never lower the floor.',
   ).toBeGreaterThanOrEqual(MINIMUM_WORK_MS);
   expect(
     reading.ticks,
     `no timer tick landed in the ${elapsed} ms ${what} took: the call held the event loop for `
-    + 'its whole duration, which is what a *Sync form does. Every actor in the process waited '
-    + 'with it.',
+      + 'its whole duration, which is what a *Sync form does. Every actor in the process waited '
+      + 'with it.',
   ).toBeGreaterThanOrEqual(1);
   expect(
     reading.ticksInSecondHalf,
     `${reading.ticks} tick(s) landed during ${what}, all of them in the first half of its `
-    + `${elapsed} ms: the call deferred itself and then held the event loop for the work. That `
-    + 'is a *Sync form behind an await, not an async one.',
+      + `${elapsed} ms: the call deferred itself and then held the event loop for the work. That `
+      + 'is a *Sync form behind an await, not an async one.',
   ).toBeGreaterThanOrEqual(1);
 }
 

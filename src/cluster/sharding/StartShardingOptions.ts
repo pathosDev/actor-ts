@@ -7,11 +7,7 @@ import type { AllocationStrategy } from './AllocationStrategy.js';
 import type { CoordinatorStateStore } from './CoordinatorState.js';
 import type { RememberEntitiesStore } from './RememberEntitiesStore.js';
 import { DEFAULT_REGION_STALE_AFTER_MS } from './ShardCoordinatorOptions.js';
-import {
-  DEFAULT_REGION_HEARTBEAT_INTERVAL_MS,
-  ShardingOptionsBuilder,
-  ShardingOptionsValidator,
-} from './ShardingOptions.js';
+import { DEFAULT_REGION_HEARTBEAT_INTERVAL_MS, ShardingOptionsBuilder, ShardingOptionsValidator } from './ShardingOptions.js';
 import type {
   EntityAdmissionFilter,
   EntityRecoveryStrategy,
@@ -249,8 +245,10 @@ export class StartShardingOptionsBuilder<TMessage> extends ShardingOptionsBuilde
  * Validates resolved {@link StartShardingOptionsType} settings — the region-side
  * {@link ShardingOptionsValidator} rules plus the coordinator-side intervals.
  */
-export class StartShardingOptionsValidator<TMessage>
-  extends ShardingOptionsValidator<TMessage, StartShardingOptionsType<TMessage>> {
+export class StartShardingOptionsValidator<TMessage> extends ShardingOptionsValidator<
+  TMessage,
+  StartShardingOptionsType<TMessage>
+> {
   constructor() {
     super('StartShardingOptions');
   }
@@ -278,11 +276,7 @@ export class StartShardingOptionsValidator<TMessage>
     const heartbeatIntervalMs = s.regionHeartbeatIntervalMs ?? DEFAULT_REGION_HEARTBEAT_INTERVAL_MS;
     const staleAfterMs = s.regionStaleAfterMs ?? DEFAULT_REGION_STALE_AFTER_MS;
     if (staleAfterMs <= heartbeatIntervalMs) {
-      this.fail(
-        'regionStaleAfterMs',
-        `must be greater than regionHeartbeatIntervalMs (${heartbeatIntervalMs})`,
-        staleAfterMs,
-      );
+      this.fail('regionStaleAfterMs', `must be greater than regionHeartbeatIntervalMs (${heartbeatIntervalMs})`, staleAfterMs);
     }
   }
 }
@@ -353,8 +347,8 @@ export type ShardingConfigDefaults = Pick<
  */
 const ABSENT_SHARDING_LEASE_KEYS: AbsentLeaseKeys = {
   'actor-ts.sharding.lease-name':
-    'a sharded type\'s lease is named <system>-sharding-<type>, one per type, and one name for the block would '
-    + 'put every type\'s coordinator on one record; pass a lease built in code with withLease(...) to choose its name',
+    "a sharded type's lease is named <system>-sharding-<type>, one per type, and one name for the block would "
+    + "put every type's coordinator on one record; pass a lease built in code with withLease(...) to choose its name",
 };
 
 /**
@@ -409,12 +403,10 @@ export function readShardingOptionsFromConfig(config: Config): ShardingConfigDef
   if (config.hasPath(keys.passivationSegmentedProtectedProportion)) {
     // `getNumber`, not `getInt`: the leaf is a fraction and `getInt` throws on
     // the 0.8 that ships.
-    out.passivationSegmentedProtectedProportion =
-      config.getNumber(keys.passivationSegmentedProtectedProportion);
+    out.passivationSegmentedProtectedProportion = config.getNumber(keys.passivationSegmentedProtectedProportion);
   }
   if (config.hasPath(keys.passivationAdmissionWindowProportion)) {
-    out.passivationAdmissionWindowProportion =
-      config.getNumber(keys.passivationAdmissionWindowProportion);
+    out.passivationAdmissionWindowProportion = config.getNumber(keys.passivationAdmissionWindowProportion);
   }
   if (config.hasPath(keys.passivationAdmissionFilter)) {
     out.passivationAdmissionFilter = config.getString(keys.passivationAdmissionFilter) as EntityAdmissionFilter;
@@ -460,12 +452,10 @@ export function readShardingOptionsFromConfig(config: Config): ShardingConfigDef
     out.entityRecoveryStrategy = config.getString(keys.entityRecoveryStrategy) as EntityRecoveryStrategy;
   }
   if (config.hasPath(keys.entityRecoveryConstantRateFrequency)) {
-    out.entityRecoveryConstantRateFrequencyMs =
-      config.getDuration(keys.entityRecoveryConstantRateFrequency);
+    out.entityRecoveryConstantRateFrequencyMs = config.getDuration(keys.entityRecoveryConstantRateFrequency);
   }
   if (config.hasPath(keys.entityRecoveryConstantRateNumberOfEntities)) {
-    out.entityRecoveryConstantRateNumberOfEntities =
-      config.getInt(keys.entityRecoveryConstantRateNumberOfEntities);
+    out.entityRecoveryConstantRateNumberOfEntities = config.getInt(keys.entityRecoveryConstantRateNumberOfEntities);
   }
   // The three halves of stale-region detection (#853).  `enabled` reaches both
   // the region (which beats) and the coordinator (which sweeps); the other two
@@ -517,8 +507,6 @@ export function readShardingOptionsFromConfig(config: Config): ShardingConfigDef
  * {@link StartShardingOptionsBuilder} OR a plain (partial)
  * {@link StartShardingOptionsType} object.
  */
-export type StartShardingOptions<TMessage> =
-  | StartShardingOptionsBuilder<TMessage>
-  | Partial<StartShardingOptionsType<TMessage>>;
+export type StartShardingOptions<TMessage> = StartShardingOptionsBuilder<TMessage> | Partial<StartShardingOptionsType<TMessage>>;
 /** Value alias so `StartShardingOptions.create()` / `new StartShardingOptions()` resolve to the builder. */
 export const StartShardingOptions = StartShardingOptionsBuilder;

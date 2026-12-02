@@ -33,7 +33,8 @@
 import { connect } from 'node:net';
 
 export const name = 'node:http timeouts on deno';
-export const description = 'the Express and Fastify backends report idle-timeout and request-timeout in effect on Bun and Node, where an idle connection closes, and on Deno exactly as its release behaves: in effect where the connection closes, not in effect where it stays open, with bind() naming both';
+export const description =
+  'the Express and Fastify backends report idle-timeout and request-timeout in effect on Bun and Node, where an idle connection closes, and on Deno exactly as its release behaves: in effect where the connection closes, not in effect where it stays open, with bind() naming both';
 
 const IDLE_TIMEOUT_MS = 600;
 const REQUEST_TIMEOUT_MS = 2_000;
@@ -51,9 +52,15 @@ function warningLogger(level) {
     debug() {},
     info() {},
     error() {},
-    warn(message) { warnings.push(String(message)); },
-    withSource() { return logger; },
-    withFields() { return logger; },
+    warn(message) {
+      warnings.push(String(message));
+    },
+    withSource() {
+      return logger;
+    },
+    withFields() {
+      return logger;
+    },
   };
   return { logger, warnings };
 }
@@ -84,7 +91,10 @@ function idleCloseAfterResponse(port, withinMs) {
     const socket = connect({ host: '127.0.0.1', port }, () => {
       socket.write('GET / HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n');
     });
-    answerTimer = setTimeout(() => finish(new Error(`no complete response within ${ANSWER_WITHIN_MS} ms: ${JSON.stringify(received)}`), true), ANSWER_WITHIN_MS);
+    answerTimer = setTimeout(
+      () => finish(new Error(`no complete response within ${ANSWER_WITHIN_MS} ms: ${JSON.stringify(received)}`), true),
+      ANSWER_WITHIN_MS,
+    );
     socket.on('data', (chunk) => {
       received += chunk.toString('latin1');
       if (answeredAt === undefined && /\r\n\r\n[\s\S]*idle/.test(received)) {
@@ -93,7 +103,9 @@ function idleCloseAfterResponse(port, withinMs) {
         idleTimer = setTimeout(() => finish(null, false), withinMs);
       }
     });
-    socket.on('error', () => { /* observed as the close that follows */ });
+    socket.on('error', () => {
+      /* observed as the close that follows */
+    });
     socket.on('close', () => {
       if (answeredAt === undefined) finish(new Error(`closed before a complete response: ${JSON.stringify(received)}`), true);
       else finish(Math.round(performance.now() - answeredAt), false);
@@ -105,21 +117,23 @@ async function checkBackend({ actorTs, runtime, http, backend, backendInstance }
   const { ActorSystem, ActorSystemOptions, LogLevel } = actorTs;
   const { HttpExtensionId, HttpServerOptions, completeText, get, path } = http;
   const { logger, warnings } = warningLogger(LogLevel.Info);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Info);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Info);
   const system = ActorSystem.create(`smoke-timeouts-${backend}`, systemOptions);
-  const serverOptions = HttpServerOptions.create()
-    .withIdleTimeoutMs(IDLE_TIMEOUT_MS)
-    .withRequestTimeoutMs(REQUEST_TIMEOUT_MS);
+  const serverOptions = HttpServerOptions.create().withIdleTimeoutMs(IDLE_TIMEOUT_MS).withRequestTimeoutMs(REQUEST_TIMEOUT_MS);
   let binding;
   try {
     try {
-      binding = await system.extension(HttpExtensionId)
+      binding = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .useBackend(backendInstance)
         .withServerOptions(serverOptions)
-        .bind(path('', get(() => completeText(200, 'idle'))));
+        .bind(
+          path(
+            '',
+            get(() => completeText(200, 'idle')),
+          ),
+        );
     } catch (e) {
       console.log(`  (skipped ${backend}: could not bind on this runtime — ${e.message})`);
       return;
@@ -132,26 +146,35 @@ async function checkBackend({ actorTs, runtime, http, backend, backendInstance }
       const applied = closedAfterMs !== null;
       const said = `Deno ${applied ? `closed an idle ${backend} connection ${closedAfterMs} ms after its response` : `held an idle ${backend} connection open ${WINDOW_MS} ms after its response`} under idle-timeout = ${IDLE_TIMEOUT_MS}ms`;
       if (report?.idleTimeoutMs !== applied || report?.requestTimeoutMs !== applied) {
-        throw new Error(`${said}, but ${backend} reports idle-timeout ${JSON.stringify(report?.idleTimeoutMs)} and request-timeout ${JSON.stringify(report?.requestTimeoutMs)} — both must be ${applied}`);
+        throw new Error(
+          `${said}, but ${backend} reports idle-timeout ${JSON.stringify(report?.idleTimeoutMs)} and request-timeout ${JSON.stringify(report?.requestTimeoutMs)} — both must be ${applied}`,
+        );
       }
       if (applied && naming.length !== 0) {
         throw new Error(`${said}, but bind() warned about bounds that hold: ${JSON.stringify(naming)}`);
       }
-      if (!applied && (naming.length !== 1 || !naming[0].includes(IDLE_TIMEOUT_LEAF) || !naming[0].includes(REQUEST_TIMEOUT_LEAF))) {
+      if (
+        !applied
+        && (naming.length !== 1 || !naming[0].includes(IDLE_TIMEOUT_LEAF) || !naming[0].includes(REQUEST_TIMEOUT_LEAF))
+      ) {
         throw new Error(`${said}: bind() must name both keys in one warning, logged ${JSON.stringify(warnings)}`);
       }
       return;
     }
 
     if (report?.idleTimeoutMs !== true || report?.requestTimeoutMs !== true) {
-      throw new Error(`${backend} reports idle-timeout ${JSON.stringify(report?.idleTimeoutMs)} and request-timeout ${JSON.stringify(report?.requestTimeoutMs)} on ${runtime}, whose node:http applies both`);
+      throw new Error(
+        `${backend} reports idle-timeout ${JSON.stringify(report?.idleTimeoutMs)} and request-timeout ${JSON.stringify(report?.requestTimeoutMs)} on ${runtime}, whose node:http applies both`,
+      );
     }
     if (naming.length !== 0) {
       throw new Error(`${backend} on ${runtime}: bind() warned about bounds that hold: ${JSON.stringify(naming)}`);
     }
     const closedAfterMs = await idleCloseAfterResponse(binding.port, WINDOW_MS);
     if (closedAfterMs === null) {
-      throw new Error(`an idle ${backend} connection was still open ${WINDOW_MS} ms after its response under idle-timeout = ${IDLE_TIMEOUT_MS}ms on ${runtime}`);
+      throw new Error(
+        `an idle ${backend} connection was still open ${WINDOW_MS} ms after its response under idle-timeout = ${IDLE_TIMEOUT_MS}ms on ${runtime}`,
+      );
     }
   } finally {
     if (binding) await binding.unbind();

@@ -33,10 +33,15 @@ function standInTarget(): {
   const delivered: object[] = [];
   const target = {
     path: { toString: () => TARGET_PATH },
-    tell: (message: object) => { delivered.push(message); },
+    tell: (message: object) => {
+      delivered.push(message);
+    },
     ask: (message: object) => {
       delivered.push(message);
-      return new Promise<unknown>((resolve, reject) => { answer = resolve; refuse = reject; });
+      return new Promise<unknown>((resolve, reject) => {
+        answer = resolve;
+        refuse = reject;
+      });
     },
   };
   return {
@@ -47,21 +52,30 @@ function standInTarget(): {
   };
 }
 
-type Outcome = { readonly kind: 'pending' } | { readonly kind: 'resolved' } | { readonly kind: 'rejected'; readonly error: Error };
+type Outcome =
+  | { readonly kind: 'pending' }
+  | { readonly kind: 'resolved' }
+  | { readonly kind: 'rejected'; readonly error: Error };
 
 /** Track how `promise` settles without awaiting it, so a promise that never settles is a finding, not a hang. */
 function observe(promise: Promise<void>): { readonly current: () => Outcome } {
   let outcome: Outcome = { kind: 'pending' };
   promise.then(
-    () => { outcome = { kind: 'resolved' }; },
-    (error: Error) => { outcome = { kind: 'rejected', error }; },
+    () => {
+      outcome = { kind: 'resolved' };
+    },
+    (error: Error) => {
+      outcome = { kind: 'rejected', error };
+    },
   );
   return { current: () => outcome };
 }
 
 /** Let every queued promise reaction run: a macrotask runs only once the microtask queue is empty. */
 function drainMicrotasks(): Promise<void> {
-  return new Promise<void>((resolve) => { setImmediate(resolve); });
+  return new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 }
 
 function rejectionOf(outcome: Outcome): Error {
@@ -207,9 +221,9 @@ describe('BrokerSilentTargetWatch', () => {
 
     expect(warnings).toEqual([
       `TestActor: target ${TARGET_PATH} has not acknowledged a single delivery under acknowledgment 'on-reply' `
-      + `(no reply within ${TIMEOUT_MS} ms) — every delivery to it is redelivered.  A target must reply `
-      + 'acknowledgeDelivery(delivery) once it has processed it; set acknowledgment = "on-delivery" to keep the '
-      + 'old behaviour',
+        + `(no reply within ${TIMEOUT_MS} ms) — every delivery to it is redelivered.  A target must reply `
+        + 'acknowledgeDelivery(delivery) once it has processed it; set acknowledgment = "on-delivery" to keep the '
+        + 'old behaviour',
     ]);
   });
 
@@ -231,7 +245,10 @@ describe('BrokerSilentTargetWatch', () => {
   test.each([
     ['a negative reply', (standIn: ReturnType<typeof standInTarget>) => standIn.answer({ kind: 'negativeAcknowledgment' })],
     ['an unexpected reply', (standIn: ReturnType<typeof standInTarget>) => standIn.answer({ kind: 'done' })],
-    ['an ask failure that is not a timeout', (standIn: ReturnType<typeof standInTarget>) => standIn.refuse(new Error('target terminated'))],
+    [
+      'an ask failure that is not a timeout',
+      (standIn: ReturnType<typeof standInTarget>) => standIn.refuse(new Error('target terminated')),
+    ],
   ])('%s is not silence', async (_name, settle) => {
     const { watch, warnings } = watched();
     await deliverAndSettle(new BrokerAcknowledgmentTracker('on-reply', TIMEOUT_MS, watch), settle);

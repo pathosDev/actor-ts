@@ -21,14 +21,8 @@ import { Status, type HttpRequest, type HttpResponse } from '../Types.js';
 import { jsonCodec, type WebsocketCodec } from './WebsocketCodec.js';
 import { wireConnection } from './ConnectionWiring.js';
 import type { WebsocketServerRef } from './WebsocketMessages.js';
-import {
-  resolveWebsocketPolicy,
-  type ResolvedWebsocketPolicy,
-} from './WebsocketPolicy.js';
-import {
-  DEFAULT_WEBSOCKET_REQUIRE_SAME_ORIGIN,
-  WebsocketRouteOptionsValidator,
-} from './WebsocketRouteOptions.js';
+import { resolveWebsocketPolicy, type ResolvedWebsocketPolicy } from './WebsocketPolicy.js';
+import { DEFAULT_WEBSOCKET_REQUIRE_SAME_ORIGIN, WebsocketRouteOptionsValidator } from './WebsocketRouteOptions.js';
 import type { WebsocketRouteOptions, WebsocketRouteOptionsType } from './WebsocketRouteOptions.js';
 
 /** `websocket(target)` — mount at the enclosing path. */
@@ -59,7 +53,7 @@ export function websocket<TOut, TIn, TSelf = never>(
     target = a;
     builder = b as WebsocketRouteOptions<TOut, TIn> | undefined;
   }
-  const options: WebsocketRouteOptionsType<TOut, TIn> = ((builder ?? {}) as WebsocketRouteOptionsType<TOut, TIn>);
+  const options: WebsocketRouteOptionsType<TOut, TIn> = (builder ?? {}) as WebsocketRouteOptionsType<TOut, TIn>;
   new WebsocketRouteOptionsValidator<TOut, TIn>().validate(options);
 
   const codec: WebsocketCodec<TOut, TIn> = options.codec ?? jsonCodec<TOut, TIn>();
@@ -92,10 +86,7 @@ export function websocket<TOut, TIn, TSelf = never>(
   // on for the people who already knew to ask for it is not a control, and
   // pre-1.0 permits the hard cut; `withRequireSameOrigin(false)` is the
   // explicit opt-out for a route that genuinely serves a different origin.
-  const originGuard = makeOriginGuard(
-    options.allowedOrigins,
-    options.requireSameOrigin ?? DEFAULT_WEBSOCKET_REQUIRE_SAME_ORIGIN,
-  );
+  const originGuard = makeOriginGuard(options.allowedOrigins, options.requireSameOrigin ?? DEFAULT_WEBSOCKET_REQUIRE_SAME_ORIGIN);
 
   const node: Route = originGuard
     ? { kind: 'websocket', connect, resolvePolicy, authorize: originGuard }

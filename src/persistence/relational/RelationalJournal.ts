@@ -1,9 +1,5 @@
 import type { Journal } from '../Journal.js';
-import {
-  JournalConcurrencyError,
-  type JournalEntry,
-  type PersistentEvent,
-} from '../JournalTypes.js';
+import { JournalConcurrencyError, type JournalEntry, type PersistentEvent } from '../JournalTypes.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { assertSafeIdentifier } from '../storage/SqlIdentifier.js';
 import { assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
@@ -103,9 +99,7 @@ export class RelationalJournal extends RelationalStore implements Journal {
     this.statements = {
       head: expand(`SELECT COALESCE(MAX(sequence_nr), 0) AS hi FROM ${events} WHERE persistence_id = ?`),
       deletedTo: expand(`SELECT COALESCE(deleted_to, 0) AS d FROM ${meta} WHERE persistence_id = ?`),
-      insertEvent: expand(
-        `INSERT INTO ${events}(persistence_id, sequence_nr, payload, tags, timestamp) VALUES (?, ?, ?, ?, ?)`,
-      ),
+      insertEvent: expand(`INSERT INTO ${events}(persistence_id, sequence_nr, payload, tags, timestamp) VALUES (?, ?, ?, ?, ?)`),
       insertTag: config.dialect.insertTagSql(tags),
       readFrom: expand(
         `SELECT persistence_id, sequence_nr, payload, tags, timestamp FROM ${events} WHERE persistence_id = ? AND sequence_nr >= ? ORDER BY sequence_nr ASC`,
@@ -156,7 +150,11 @@ export class RelationalJournal extends RelationalStore implements Journal {
           const tags = entry.tags;
           const tagString = tags && tags.length ? tags.join(',') : null;
           await transaction.query(this.statements.insertEvent, [
-            persistenceId, seq, encodePayload(entry.event, this.serializer), tagString, now,
+            persistenceId,
+            seq,
+            encodePayload(entry.event, this.serializer),
+            tagString,
+            now,
           ]);
           // No empty-tag filter here: `assertValidEntryTags` above rejected
           // the append outright, so the list cannot hold one.  The filter used
@@ -206,9 +204,10 @@ export class RelationalJournal extends RelationalStore implements Journal {
   async read<E>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]> {
     const pool = await this.ensureOpen();
     try {
-      const result = toSeq === undefined
-        ? await pool.query(this.statements.readFrom, [persistenceId, fromSeq])
-        : await pool.query(this.statements.readRange, [persistenceId, fromSeq, toSeq]);
+      const result =
+        toSeq === undefined
+          ? await pool.query(this.statements.readFrom, [persistenceId, fromSeq])
+          : await pool.query(this.statements.readRange, [persistenceId, fromSeq, toSeq]);
       return (result.rows as unknown as EventRow[]).map((row) => ({
         persistenceId: row.persistence_id,
         sequenceNr: Number(row.sequence_nr),
@@ -271,10 +270,7 @@ export class RelationalJournal extends RelationalStore implements Journal {
     }
   }
 
-  async persistenceIdsPaginated(
-    afterPersistenceId: string | undefined,
-    limit: number,
-  ): Promise<string[]> {
+  async persistenceIdsPaginated(afterPersistenceId: string | undefined, limit: number): Promise<string[]> {
     const pool = await this.ensureOpen();
     try {
       const result = await pool.query(
@@ -327,7 +323,7 @@ export class RelationalJournal extends RelationalStore implements Journal {
     const cursor = hasCursor ? 'WHERE persistence_id > ? ' : '';
     return expandPlaceholders(
       `SELECT DISTINCT persistence_id FROM ${this.tables.events} ${cursor}`
-      + `ORDER BY persistence_id ASC ${this.dialect.rowLimit(limit)}`,
+        + `ORDER BY persistence_id ASC ${this.dialect.rowLimit(limit)}`,
       this.dialect,
     );
   }

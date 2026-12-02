@@ -28,13 +28,13 @@ import { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } from '..
 import { runGroup } from '../lib/harness.js';
 
 class Echo extends Actor<string> {
-  override onReceive(m: string): void { this.sender.forEach((s) => s.tell(`echo:${m}`)); }
+  override onReceive(m: string): void {
+    this.sender.forEach((s) => s.tell(`echo:${m}`));
+  }
 }
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-ask', systemOptions);
   const ref = system.spawnAnonymous(Echo);
 
@@ -43,7 +43,9 @@ async function main(): Promise<void> {
       name: 'ask round-trip',
       unit: 'ask',
       iterations: 5_000,
-      run: async () => { await ref.ask<string>('hi', 1_000); },
+      run: async () => {
+        await ref.ask<string>('hi', 1_000);
+      },
     },
   ]);
 

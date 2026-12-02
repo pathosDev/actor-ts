@@ -52,9 +52,7 @@ function newSystem(name: string, logger: Logger = new NoopLogger()): ActorSystem
 const settle = (ms = 80): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 function spansOf(payloads: ReadonlyArray<DevToolsStreamPayload>) {
-  return payloads
-    .filter((p): p is SpanBatchPayload => p.kind === 'span-batch')
-    .flatMap((p) => p.spans);
+  return payloads.filter((p): p is SpanBatchPayload => p.kind === 'span-batch').flatMap((p) => p.spans);
 }
 
 class OrderActor extends Actor<{ kind: string; id: number }> {
@@ -68,18 +66,21 @@ function tee(withheld?: ReadonlySet<string>): {
 } {
   const inner = new RecordingTracer();
   const observed: RecordedSpan[] = [];
-  const tracer = withheld === undefined
-    ? new TeeTracer(inner, (span) => observed.push(span))
-    : new TeeTracer(inner, (span) => observed.push(span), withheld);
+  const tracer =
+    withheld === undefined
+      ? new TeeTracer(inner, (span) => observed.push(span))
+      : new TeeTracer(inner, (span) => observed.push(span), withheld);
   return { inner, tracer, observed };
 }
 
 describe('TeeTracer — withheld attributes', () => {
   test('a withheld initial attribute reaches the observer and not the inner tracer', () => {
     const { inner, tracer, observed } = tee(new Set([PAYLOAD_ATTRIBUTE]));
-    tracer.startSpan('actor.receive', {
-      attributes: { 'actor.path': '/user/orders', [PAYLOAD_ATTRIBUTE]: '{"kind":"place"}' },
-    }).end();
+    tracer
+      .startSpan('actor.receive', {
+        attributes: { 'actor.path': '/user/orders', [PAYLOAD_ATTRIBUTE]: '{"kind":"place"}' },
+      })
+      .end();
 
     expect(observed[0]!.attributes[PAYLOAD_ATTRIBUTE]).toBe('{"kind":"place"}');
     expect(inner.recorded()[0]!.attributes[PAYLOAD_ATTRIBUTE]).toBeUndefined();
@@ -107,9 +108,11 @@ describe('TeeTracer — withheld attributes', () => {
     // — and every `SpanTap` attaching to a system that already captures
     // payloads for itself — depends on it.
     const { inner, tracer } = tee();
-    tracer.startSpan('actor.receive', {
-      attributes: { [PAYLOAD_ATTRIBUTE]: '{"kind":"place"}' },
-    }).end();
+    tracer
+      .startSpan('actor.receive', {
+        attributes: { [PAYLOAD_ATTRIBUTE]: '{"kind":"place"}' },
+      })
+      .end();
     expect(inner.recorded()[0]!.attributes[PAYLOAD_ATTRIBUTE]).toBe('{"kind":"place"}');
   });
 
@@ -127,8 +130,7 @@ describe('TeeTracer — withheld attributes', () => {
     const outerRecorded = inner.recorded().find((span) => span.name === 'outer')!;
     expect(innerRecorded.parent!.spanId).toBe(outerRecorded.context.spanId);
     expect(outerRecorded.kind).toBe('server');
-    expect(observed.find((span) => span.name === 'inner')!.context.spanId)
-      .toBe(innerRecorded.context.spanId);
+    expect(observed.find((span) => span.name === 'inner')!.context.spanId).toBe(innerRecorded.context.spanId);
   });
 });
 
@@ -148,12 +150,12 @@ describe('SpanTap — the pre-existing exporter never receives message bodies', 
       await settle();
 
       // The exporter is still doing its job — this is a tee, not a takeover.
-      const exported = exporter.recorded()
+      const exported = exporter
+        .recorded()
         .filter((span) => span.attributes['actor.path']?.toString().endsWith('/orders') === true);
       expect(exported.length).toBeGreaterThan(0);
       // And not one of its spans carries the message body.
-      expect(exported.filter((span) => span.attributes[PAYLOAD_ATTRIBUTE] !== undefined))
-        .toHaveLength(0);
+      expect(exported.filter((span) => span.attributes[PAYLOAD_ATTRIBUTE] !== undefined)).toHaveLength(0);
 
       // The panel still has its Payload column — that is the whole point of
       // withholding on the tee rather than switching capture off.
@@ -182,8 +184,7 @@ describe('SpanTap — the pre-existing exporter never receives message bodies', 
       ref.tell({ kind: 'place', id: 7 });
       await settle();
 
-      const exported = exporter.recorded()
-        .filter((span) => span.attributes[PAYLOAD_ATTRIBUTE] !== undefined);
+      const exported = exporter.recorded().filter((span) => span.attributes[PAYLOAD_ATTRIBUTE] !== undefined);
       expect(exported.length).toBeGreaterThan(0);
     } finally {
       tap.uninstall();

@@ -49,7 +49,9 @@ describe('PayloadCodec — default tagged-JSON path', () => {
 
   test('NaN and Infinity survive the store round-trip (#889)', () => {
     const decoded = decodePayload(encodePayload({ ratio: Infinity, floor: -Infinity, missing: NaN })) as {
-      ratio: number; floor: number; missing: number;
+      ratio: number;
+      floor: number;
+      missing: number;
     };
     expect(decoded.ratio).toBe(Infinity);
     expect(decoded.floor).toBe(-Infinity);
@@ -78,8 +80,7 @@ describe('PayloadCodec — default tagged-JSON path', () => {
 
   test('tag-shaped user data round-trips as plain data', () => {
     expect(rt({ __set__: [1] })).toEqual({ __set__: [1] });
-    expect(rt({ __serialized__: { id: 1, data: 'x' } }))
-      .toEqual({ __serialized__: { id: 1, data: 'x' } });
+    expect(rt({ __serialized__: { id: 1, data: 'x' } })).toEqual({ __serialized__: { id: 1, data: 'x' } });
   });
 });
 

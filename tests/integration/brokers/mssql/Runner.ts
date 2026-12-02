@@ -52,8 +52,14 @@ function journalTables(label: string): { events: string; tags: string; meta: str
 async function captureWarnings(body: () => Promise<void>): Promise<string[]> {
   const captured: string[] = [];
   const original = console.warn;
-  console.warn = (...args: unknown[]): void => { captured.push(String(args[0])); };
-  try { await body(); } finally { console.warn = original; }
+  console.warn = (...args: unknown[]): void => {
+    captured.push(String(args[0]));
+  };
+  try {
+    await body();
+  } finally {
+    console.warn = original;
+  }
   return captured;
 }
 
@@ -81,13 +87,9 @@ function assert(condition: boolean, message: string): void {
  * `events_meta` is left bare on purpose, so the instance default is exercised
  * too — it is logged rather than asserted for the same reason.
  */
-function collationAdvisoryScenarios(
-  poolConfig: Record<string, unknown>,
-): ReadonlyArray<BrokerScenario<SqlPersistenceContext>> {
+function collationAdvisoryScenarios(poolConfig: Record<string, unknown>): ReadonlyArray<BrokerScenario<SqlPersistenceContext>> {
   const openJournal = (events: string): MsSqlJournal => {
-    const journalOptions = MsSqlJournalOptions.create()
-      .withPoolConfig(poolConfig)
-      .withEventsTable(events);
+    const journalOptions = MsSqlJournalOptions.create().withPoolConfig(poolConfig).withEventsTable(events);
     return new MsSqlJournal(journalOptions);
   };
 
@@ -101,7 +103,9 @@ function collationAdvisoryScenarios(
           // The DDL this project shipped before #707: same shape, no BIN2.
           // `[timestamp]` stays bracketed — bare, T-SQL reads it as the
           // deprecated type alias.
-          await execute(rawPool, `IF OBJECT_ID(N'[${tables.events}]', N'U') IS NULL
+          await execute(
+            rawPool,
+            `IF OBJECT_ID(N'[${tables.events}]', N'U') IS NULL
                  CREATE TABLE [${tables.events}] (
                    [persistence_id] NVARCHAR(255) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
                    [sequence_nr]    BIGINT NOT NULL,
@@ -109,20 +113,27 @@ function collationAdvisoryScenarios(
                    [tags]           NVARCHAR(MAX) NULL,
                    [timestamp]      BIGINT NOT NULL,
                    CONSTRAINT [PK_${tables.events}] PRIMARY KEY ([persistence_id], [sequence_nr])
-                 )`);
-          await execute(rawPool, `IF OBJECT_ID(N'[${tables.tags}]', N'U') IS NULL
+                 )`,
+          );
+          await execute(
+            rawPool,
+            `IF OBJECT_ID(N'[${tables.tags}]', N'U') IS NULL
                  CREATE TABLE [${tables.tags}] (
                    [persistence_id] NVARCHAR(255) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
                    [sequence_nr]    BIGINT NOT NULL,
                    [tag]            NVARCHAR(255) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
                    [timestamp]      BIGINT NOT NULL
-                 )`);
-          await execute(rawPool, `IF OBJECT_ID(N'[${tables.meta}]', N'U') IS NULL
+                 )`,
+          );
+          await execute(
+            rawPool,
+            `IF OBJECT_ID(N'[${tables.meta}]', N'U') IS NULL
                  CREATE TABLE [${tables.meta}] (
                    [persistence_id] NVARCHAR(255) NOT NULL,
                    [deleted_to]     BIGINT NOT NULL,
                    CONSTRAINT [PK_${tables.meta}] PRIMARY KEY ([persistence_id])
-                 )`);
+                 )`,
+          );
 
           const journal = openJournal(tables.events);
           try {
@@ -132,8 +143,7 @@ function collationAdvisoryScenarios(
               await journal.highestSeq('collation-probe');
             });
             const advisory = warnings.find((line) => line.includes('on a case-folding collation'));
-            assert(advisory !== undefined,
-              `expected a collation advisory, saw ${JSON.stringify(warnings)}`);
+            assert(advisory !== undefined, `expected a collation advisory, saw ${JSON.stringify(warnings)}`);
             for (const named of [
               `${tables.events}.persistence_id (SQL_Latin1_General_CP1_CI_AS)`,
               `${tables.tags}.persistence_id (SQL_Latin1_General_CP1_CI_AS)`,
@@ -164,9 +174,11 @@ function collationAdvisoryScenarios(
         } finally {
           await journal.close();
         }
-        assert(warnings.length === 0,
+        assert(
+          warnings.length === 0,
           'the DDL pins Latin1_General_100_BIN2, so a schema it created must not be advised '
-          + `about; saw ${JSON.stringify(warnings)}`);
+            + `about; saw ${JSON.stringify(warnings)}`,
+        );
 
         const rawPool = await buildMsSqlPool({ poolConfig });
         try {
@@ -218,8 +230,7 @@ async function main(): Promise<void> {
     env: process.env,
     label: 'mssql',
     async makeJournal() {
-      const journalOptions = MsSqlJournalOptions.create()
-        .withPoolConfig(poolConfig);
+      const journalOptions = MsSqlJournalOptions.create().withPoolConfig(poolConfig);
       return new MsSqlJournal(journalOptions);
     },
     async makeSnapshotStore(keepN) {
@@ -229,8 +240,7 @@ async function main(): Promise<void> {
       return new MsSqlSnapshotStore(snapshotStoreOptions);
     },
     async makeDurableStateStore() {
-      const durableStateOptions = MsSqlDurableStateStoreOptions.create()
-        .withPoolConfig(poolConfig);
+      const durableStateOptions = MsSqlDurableStateStoreOptions.create().withPoolConfig(poolConfig);
       return new MsSqlDurableStateStore(durableStateOptions);
     },
   };

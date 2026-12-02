@@ -1,10 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import avsc from 'avsc';
 import { AvroSerializer } from '../../../src/serialization/AvroSerializer.js';
-import {
-  AvroSerializerOptions,
-  type AvroType,
-} from '../../../src/serialization/AvroSerializerOptions.js';
+import { AvroSerializerOptions, type AvroType } from '../../../src/serialization/AvroSerializerOptions.js';
 import { SerializationError } from '../../../src/serialization/Serializer.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import { decodePayload, encodePayload } from '../../../src/persistence/storage/PayloadCodec.js';
@@ -91,15 +88,15 @@ describe('AvroSerializer', () => {
 
   test('a value that does not match the schema fails at encode', () => {
     const serializer = serializerFor();
-    expect(() => serializer.toBinary({ amount: 'lots' } as unknown as Deposited))
-      .toThrow(SerializationError);
+    expect(() => serializer.toBinary({ amount: 'lots' } as unknown as Deposited)).toThrow(SerializationError);
   });
 
   test('truncated bytes fail at decode with the serializer named', () => {
     const serializer = serializerFor();
     const bytes = serializer.toBinary({ amount: 300, currency: 'EUR' });
-    expect(() => serializer.fromBinary(bytes.slice(0, 1), 'Deposited'))
-      .toThrow(/avro \(id 100, manifest 'Deposited'\): decode failed/);
+    expect(() => serializer.fromBinary(bytes.slice(0, 1), 'Deposited')).toThrow(
+      /avro \(id 100, manifest 'Deposited'\): decode failed/,
+    );
   });
 
   /**
@@ -110,8 +107,7 @@ describe('AvroSerializer', () => {
   test('a payload written under a different manifest is rejected, not silently decoded', () => {
     const serializer = serializerFor();
     const bytes = serializer.toBinary({ amount: 1, currency: 'EUR' });
-    expect(() => serializer.fromBinary(bytes, 'Withdrawn'))
-      .toThrow(/cannot decode a payload written with manifest 'Withdrawn'/);
+    expect(() => serializer.fromBinary(bytes, 'Withdrawn')).toThrow(/cannot decode a payload written with manifest 'Withdrawn'/);
     // A manifest-less writer is still let through.
     expect(serializer.fromBinary(bytes, '')).toEqual({ amount: 1, currency: 'EUR' });
   });
@@ -123,8 +119,7 @@ describe('AvroSerializer', () => {
 
   test('rejects missing required options', () => {
     expect(() => new AvroSerializer<Deposited>({ id: 100 })).toThrow(/avroType.*is required/);
-    expect(() => new AvroSerializer<Deposited>({ avroType: depositedType }))
-      .toThrow(/id.*is required/);
+    expect(() => new AvroSerializer<Deposited>({ avroType: depositedType })).toThrow(/id.*is required/);
   });
 
   test('accepts a plain options object interchangeably with the builder', () => {
@@ -134,7 +129,9 @@ describe('AvroSerializer', () => {
       name: 'deposits-avro',
     });
     expect(serializer.name).toBe('deposits-avro');
-    expect(serializer.fromBinary(serializer.toBinary({ amount: 5, currency: 'GBP' }), 'Deposited'))
-      .toEqual({ amount: 5, currency: 'GBP' });
+    expect(serializer.fromBinary(serializer.toBinary({ amount: 5, currency: 'GBP' }), 'Deposited')).toEqual({
+      amount: 5,
+      currency: 'GBP',
+    });
   });
 });

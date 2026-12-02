@@ -38,8 +38,12 @@ let stopped = 0;
 let delivered = 0;
 
 class Entity extends Actor<Command> {
-  override preStart(): void { created++; }
-  override postStop(): void { stopped++; }
+  override preStart(): void {
+    created++;
+  }
+  override postStop(): void {
+    stopped++;
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -47,7 +51,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 /**
@@ -75,9 +81,7 @@ async function startNode(
   port: number,
   options: (builder: StartShardingOptionsBuilder<Command>) => void,
 ): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -102,19 +106,20 @@ async function startNode(
 
 /** Is the shard actor for `entityId` currently alive in the tree? */
 function shardIsUp(node: Node, entityId: string): boolean {
-  return node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    `shard-${hashShardId(entityId, NUM_SHARDS)}`,
-  ]).isSome();
+  return node.system
+    ._resolvePath([...regionSegments(node.system.name, TYPE_NAME), `shard-${hashShardId(entityId, NUM_SHARDS)}`])
+    .isSome();
 }
 
 /** Is the entity actor itself alive? */
 function entityIsUp(node: Node, entityId: string): boolean {
-  return node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    `shard-${hashShardId(entityId, NUM_SHARDS)}`,
-    `entity-${entityId}`,
-  ]).isSome();
+  return node.system
+    ._resolvePath([
+      ...regionSegments(node.system.name, TYPE_NAME),
+      `shard-${hashShardId(entityId, NUM_SHARDS)}`,
+      `entity-${entityId}`,
+    ])
+    .isSome();
 }
 
 afterEach(async () => {

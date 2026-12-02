@@ -46,7 +46,9 @@ class FakeContext implements OtelContextLike {
     next.set(key, value);
     return new FakeContext(next);
   }
-  getValue(key: symbol): unknown { return this.map.get(key); }
+  getValue(key: symbol): unknown {
+    return this.map.get(key);
+  }
 }
 
 const SPAN_KEY = Symbol('OTEL_SPAN');
@@ -119,10 +121,18 @@ function makeFakeOtelApi(): FakeOtelApi {
       wrapSpanContext(sc): OtelSpanLike {
         return {
           spanContext: () => sc,
-          setAttribute(): OtelSpanLike { return this; },
-          setStatus(): OtelSpanLike { return this; },
-          recordException(): void { /* noop on remote-wrapped */ },
-          end(): void { /* noop */ },
+          setAttribute(): OtelSpanLike {
+            return this;
+          },
+          setStatus(): OtelSpanLike {
+            return this;
+          },
+          recordException(): void {
+            /* noop on remote-wrapped */
+          },
+          end(): void {
+            /* noop */
+          },
           isRecording: () => false,
         };
       },
@@ -133,7 +143,11 @@ function makeFakeOtelApi(): FakeOtelApi {
       with<F extends (...args: never[]) => unknown>(context: OtelContextLike, callback: F): ReturnType<F> {
         const prev = api.current;
         api.current = context as FakeContext;
-        try { return callback() as ReturnType<F>; } finally { api.current = prev; }
+        try {
+          return callback() as ReturnType<F>;
+        } finally {
+          api.current = prev;
+        }
       },
       ROOT_CONTEXT: ROOT,
     },
@@ -147,7 +161,9 @@ function makeFakeOtelApi(): FakeOtelApi {
         if (!span) return;
         const sc = span.spanContext();
         carrier['traceparent'] = encodeTraceparent({
-          traceId: sc.traceId, spanId: sc.spanId, traceFlags: sc.traceFlags,
+          traceId: sc.traceId,
+          spanId: sc.spanId,
+          traceFlags: sc.traceFlags,
         });
         if (sc.traceState) carrier['tracestate'] = sc.traceState;
       },
@@ -174,9 +190,7 @@ function makeFakeOtelApi(): FakeOtelApi {
     context?: OtelContextLike,
   ): OtelSpanLike {
     const useContext = context ?? api.current;
-    const parentSpan = !options?.root
-      ? ((useContext as FakeContext).getValue(SPAN_KEY) as OtelSpanLike | undefined)
-      : undefined;
+    const parentSpan = !options?.root ? ((useContext as FakeContext).getValue(SPAN_KEY) as OtelSpanLike | undefined) : undefined;
     const parentContext = parentSpan?.spanContext();
     const traceId = parentContext?.traceId ?? newTraceId();
     const spanId = newSpanId();
@@ -201,8 +215,7 @@ function makeFakeOtelApi(): FakeOtelApi {
 describe('otelTracer', () => {
   test('startSpan records name, kind, attributes; end propagates', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
 
     const span = tracer.startSpan('handle.message', {
@@ -224,8 +237,7 @@ describe('otelTracer', () => {
 
   test('end() is idempotent and silences subsequent attribute writes', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     const span = tracer.startSpan('once');
     span.end();
@@ -238,8 +250,7 @@ describe('otelTracer', () => {
 
   test('withActiveSpan + activeSpan thread the OTel context', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     const outer = tracer.startSpan('outer');
 
@@ -265,8 +276,7 @@ describe('otelTracer', () => {
 
   test('explicit parent: SpanContext carrier produces a child in the same trace', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     const parentContext = { traceId: '0123456789abcdef0123456789abcdef', spanId: '0123456789abcdef', traceFlags: 1 };
     const child = tracer.startSpan('child', { parent: parentContext });
@@ -278,8 +288,7 @@ describe('otelTracer', () => {
 
   test('explicit parent: null forces a fresh root', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
 
     const outer = tracer.startSpan('outer');
@@ -299,8 +308,7 @@ describe('otelTracer', () => {
 
   test('injectContext returns null when no active span; W3C traceparent when active', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
 
     expect(tracer.injectContext()).toBeNull();
@@ -320,8 +328,7 @@ describe('otelTracer', () => {
 
   test('extractContext: round-trip a remote traceparent through the adapter', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
 
     const remoteTraceId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -342,8 +349,7 @@ describe('otelTracer', () => {
 
   test('extractContext: malformed input returns null', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     expect(tracer.extractContext({ traceparent: 'garbage' })).toBeNull();
     expect(tracer.extractContext(null)).toBeNull();
@@ -351,8 +357,7 @@ describe('otelTracer', () => {
 
   test('span.recordException routes to OTel span', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     const span = tracer.startSpan('boom');
     const err = new Error('fail');
@@ -363,8 +368,7 @@ describe('otelTracer', () => {
 
   test('cross-wire propagation chain: A injects, B extracts → child trace lines up', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
 
     // Side A: start span, inject.
@@ -389,8 +393,7 @@ describe('otelTracer', () => {
 
   test('setStatus translates ok/error to OTel SpanStatusCode', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     const okSpan = tracer.startSpan('ok-span');
     okSpan.setStatus('ok');
@@ -407,8 +410,7 @@ describe('otelTracer', () => {
 
   test('setAttribute after end() is silently dropped', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     const span = tracer.startSpan('x');
     span.setAttribute('before', 1);
@@ -419,8 +421,7 @@ describe('otelTracer', () => {
 
   test('setStatus after end() is silently dropped', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     const span = tracer.startSpan('x');
     span.end();
@@ -430,8 +431,7 @@ describe('otelTracer', () => {
 
   test('recordException after end() is silently dropped', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     const span = tracer.startSpan('x');
     span.end();
@@ -441,8 +441,7 @@ describe('otelTracer', () => {
 
   test('startSpan startTime option is forwarded to OTel', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     const t0 = Date.now() - 5000;
     const span = tracer.startSpan('back-dated', { startTimeMs: t0 });
@@ -452,8 +451,7 @@ describe('otelTracer', () => {
 
   test('end() with an explicit endTime forwards it to OTel', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     const span = tracer.startSpan('x');
     const t1 = Date.now() + 5000;
@@ -463,8 +461,7 @@ describe('otelTracer', () => {
 
   test('withActiveSpan on a foreign span (not produced by this tracer) degrades to running the callback', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     // Hand-craft a Span that the WeakMap will not find.
     const foreign = {
@@ -473,7 +470,9 @@ describe('otelTracer', () => {
       setStatus: () => foreign,
       recordException: () => foreign,
       end: () => {},
-      get ended() { return false; },
+      get ended() {
+        return false;
+      },
     };
     let ran = false;
     const out = tracer.withActiveSpan(foreign as unknown as ReturnType<typeof tracer.startSpan>, () => {
@@ -486,15 +485,14 @@ describe('otelTracer', () => {
 
   test('all SpanKinds map to OTel SpanKind correctly', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api);
+    const otelOptions = OtelAdapterOptions.create().withApi(api);
     const tracer = otelTracer(otelOptions);
     const kinds = ['internal', 'server', 'client', 'producer', 'consumer'] as const;
     for (const key of kinds) {
       const span = tracer.startSpan(`span-${key}`, { kind: key });
       span.end();
     }
-    expect(api.recorded.map(recorded => recorded.kind)).toEqual([
+    expect(api.recorded.map((recorded) => recorded.kind)).toEqual([
       api.SpanKind.INTERNAL,
       api.SpanKind.SERVER,
       api.SpanKind.CLIENT,
@@ -511,17 +509,19 @@ describe('otelTracer', () => {
         userTracerCalls++;
         return {
           spanContext: () => ({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), traceFlags: 1 }),
-          setAttribute: function (): OtelSpanLike { return this; },
-          setStatus: function (): OtelSpanLike { return this; },
+          setAttribute: function (): OtelSpanLike {
+            return this;
+          },
+          setStatus: function (): OtelSpanLike {
+            return this;
+          },
           recordException: (): void => {},
           end: (): void => {},
           isRecording: (): boolean => true,
         };
       },
     };
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api)
-      .withTracer(userTracer);
+    const otelOptions = OtelAdapterOptions.create().withApi(api).withTracer(userTracer);
     const tracer = otelTracer(otelOptions);
     const span = tracer.startSpan('via-user-tracer');
     span.end();
@@ -551,10 +551,7 @@ describe('otelTracer — the getTracer call', () => {
 
   test('a name and a version set in code reach getTracer unchanged', () => {
     const api = makeFakeOtelApi();
-    const otelOptions = OtelAdapterOptions.create()
-      .withApi(api)
-      .withTracerName('svc')
-      .withTracerVersion('1.2.3');
+    const otelOptions = OtelAdapterOptions.create().withApi(api).withTracerName('svc').withTracerVersion('1.2.3');
     otelTracer(otelOptions);
 
     expect(api.getTracerCalls).toEqual([['svc', '1.2.3']]);
@@ -594,8 +591,12 @@ describe('TracingExtension.enableOtel', () => {
         started++;
         return {
           spanContext: () => ({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), traceFlags: 1 }),
-          setAttribute: function (): OtelSpanLike { return this; },
-          setStatus: function (): OtelSpanLike { return this; },
+          setAttribute: function (): OtelSpanLike {
+            return this;
+          },
+          setStatus: function (): OtelSpanLike {
+            return this;
+          },
           recordException: (): void => {},
           end: (): void => {},
           isRecording: (): boolean => true,
@@ -634,9 +635,7 @@ describe('TracingExtension.enableOtel', () => {
     const system = systemWith(TRACING_BLOCK);
     try {
       const api = makeFakeOtelApi();
-      const otelOptions = OtelAdapterOptions.create()
-        .withApi(api)
-        .withTracerName('svc');
+      const otelOptions = OtelAdapterOptions.create().withApi(api).withTracerName('svc');
       system.extension(TracingExtensionId).enableOtel(otelOptions);
 
       expect(api.getTracerCalls).toEqual([['svc', '2.4.0']]);
@@ -649,9 +648,7 @@ describe('TracingExtension.enableOtel', () => {
     const system = systemWith(TRACING_BLOCK);
     try {
       const api = makeFakeOtelApi();
-      const otelOptions = OtelAdapterOptions.create()
-        .withApi(api)
-        .withTracerVersion('1.2.3');
+      const otelOptions = OtelAdapterOptions.create().withApi(api).withTracerVersion('1.2.3');
       system.extension(TracingExtensionId).enableOtel(otelOptions);
 
       expect(api.getTracerCalls).toEqual([['billing', '1.2.3']]);
@@ -681,9 +678,7 @@ describe('TracingExtension.enableOtel', () => {
     try {
       const api = makeFakeOtelApi();
       const prebuilt = prebuiltTracer();
-      const otelOptions = OtelAdapterOptions.create()
-        .withApi(api)
-        .withTracer(prebuilt.tracer);
+      const otelOptions = OtelAdapterOptions.create().withApi(api).withTracer(prebuilt.tracer);
       const tracer = system.extension(TracingExtensionId).enableOtel(otelOptions);
       tracer.startSpan('via-prebuilt-tracer').end();
 
@@ -713,7 +708,7 @@ describe('TracingExtension.enableOtel', () => {
     }
   });
 
-  test('it reads the block through its registered reader, with the system\'s own config', () => {
+  test("it reads the block through its registered reader, with the system's own config", () => {
     // The dead-key gate proves the reader reads both leaves, not that this
     // consumer asks it: a key read inline beside the reader would leave the
     // gate green.  Pass-through spy: the reader still runs and answers.

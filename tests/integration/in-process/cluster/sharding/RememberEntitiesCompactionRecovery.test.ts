@@ -35,7 +35,9 @@ type Command = PingCommand;
 let started: string[] = [];
 
 class Entity extends Actor<Command> {
-  override preStart(): void { started.push(this.entityId); }
+  override preStart(): void {
+    started.push(this.entityId);
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -61,8 +63,12 @@ let running: { system: ActorSystem; cluster: Cluster } | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await running.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     running = null;
   }
   started = [];

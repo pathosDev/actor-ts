@@ -85,9 +85,7 @@ export class SplunkSink extends BatchingSink {
         message: record.message,
         ...(record.source !== undefined ? { actorPath: record.source } : {}),
         ...(record.displayName !== undefined ? { actorName: record.displayName } : {}),
-        ...(record.args !== undefined && record.args.length > 0
-          ? { args: record.args.map(normaliseArg) }
-          : {}),
+        ...(record.args !== undefined && record.args.length > 0 ? { args: record.args.map(normaliseArg) } : {}),
       },
     };
     const fields = flatFieldsOf(record);

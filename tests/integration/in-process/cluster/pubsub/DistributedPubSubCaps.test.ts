@@ -90,18 +90,15 @@ async function stopNode(node: Node): Promise<void> {
  * the well-known path and hands back only a ref, which is not enough to read
  * the topic map or drive gossip directly.
  */
-async function spawnMediator(
-  node: Node,
-  name: string,
-  mediatorOptions: DistributedPubSubOptionsBuilder,
-): Promise<Mediator> {
+async function spawnMediator(node: Node, name: string, mediatorOptions: DistributedPubSubOptionsBuilder): Promise<Mediator> {
   let captured: DistributedPubSubMediator | null = null;
   const ref = node.kit.system.spawn(() => {
     captured = new DistributedPubSubMediator(mediatorOptions);
     return captured;
   }, name);
   await awaitCondition(() => captured !== null, {
-    timeoutMs: 4_000, label: `the ${name} instance was captured`,
+    timeoutMs: 4_000,
+    label: `the ${name} instance was captured`,
   });
   return { ref: ref as ActorRef<unknown>, internals: captured! as unknown as MediatorInternals };
 }
@@ -179,10 +176,7 @@ describe('DistributedPubSub — subscriber and topic caps (#139)', () => {
 
     const peer = new NodeAddress('ps-cap-gossip', 'h', 51499);
     const flood = Array.from({ length: 500 }, (_, i) => `fake-topic-${i}`);
-    mediator.internals.handleGossip(
-      { kind: 'pubsub-gossip', from: peer.toJSON(), entries: flood, version: 1 },
-      peer,
-    );
+    mediator.internals.handleGossip({ kind: 'pubsub-gossip', from: peer.toJSON(), entries: flood, version: 1 }, peer);
 
     expect(mediator.internals.topics.size).toBe(3);
 
@@ -202,10 +196,7 @@ describe('DistributedPubSub — subscriber and topic caps (#139)', () => {
 
     const peer = new NodeAddress('ps-cap-shared-budget', 'h', 51499);
     const flood = Array.from({ length: 10 }, (_, i) => `peer-topic-${i}`);
-    mediator.internals.handleGossip(
-      { kind: 'pubsub-gossip', from: peer.toJSON(), entries: flood, version: 1 },
-      peer,
-    );
+    mediator.internals.handleGossip({ kind: 'pubsub-gossip', from: peer.toJSON(), entries: flood, version: 1 }, peer);
     expect(mediator.internals.topics.size).toBe(10);
 
     const probe = node.kit.createTestProbe();
@@ -230,10 +221,7 @@ describe('DistributedPubSub — subscriber and topic caps (#139)', () => {
     await probe.expectMessageType(SubscribeAcknowledgment, 500);
 
     const peer = new NodeAddress('ps-cap-local-budget', 'h', 51499);
-    mediator.internals.handleGossip(
-      { kind: 'pubsub-gossip', from: peer.toJSON(), entries: ['theirs'], version: 1 },
-      peer,
-    );
+    mediator.internals.handleGossip({ kind: 'pubsub-gossip', from: peer.toJSON(), entries: ['theirs'], version: 1 }, peer);
     expect(mediator.internals.topics.has('theirs')).toBe(true);
 
     mediator.ref.tell(new Subscribe('theirs', probe, probe));
@@ -254,15 +242,12 @@ describe('DistributedPubSub — subscriber and topic caps (#139)', () => {
 
     const loud = new NodeAddress('ps-cap-per-sender', 'h', 51498);
     const quiet = new NodeAddress('ps-cap-per-sender', 'h', 51499);
-    const claimsOf = (sender: NodeAddress): number => Array.from(mediator.internals.topics.values())
-      .filter((state) => state.remoteNodes.has(sender.toString())).length;
+    const claimsOf = (sender: NodeAddress): number =>
+      Array.from(mediator.internals.topics.values()).filter((state) => state.remoteNodes.has(sender.toString())).length;
 
     // A repeated name is one claim, not two.
     const loudEntries = ['repeat', 'repeat', ...Array.from({ length: 50 }, (_, i) => `loud-${i}`)];
-    mediator.internals.handleGossip(
-      { kind: 'pubsub-gossip', from: loud.toJSON(), entries: loudEntries, version: 1 },
-      loud,
-    );
+    mediator.internals.handleGossip({ kind: 'pubsub-gossip', from: loud.toJSON(), entries: loudEntries, version: 1 }, loud);
     mediator.internals.handleGossip(
       { kind: 'pubsub-gossip', from: quiet.toJSON(), entries: ['quiet-0', 'quiet-1', 'loud-0'], version: 1 },
       quiet,
@@ -296,12 +281,18 @@ describe('DistributedPubSub — subscriber and topic caps (#139)', () => {
     // Retrying the subscribe *is* the probe for "the stopped subscriber is
     // gone" — there is no other observable, and a fixed sleep would guess.
     let accepted: unknown = null;
-    await awaitCondition(async () => {
-      mediator.ref.tell(new Subscribe('watched', waiting, waiting));
-      const reply = await waiting.receiveOne(1_000);
-      if (reply instanceof SubscribeAcknowledgment) { accepted = reply; return true; }
-      return false;
-    }, { timeoutMs: 4_000, intervalMs: 25, label: 'death watch released the stopped subscriber' });
+    await awaitCondition(
+      async () => {
+        mediator.ref.tell(new Subscribe('watched', waiting, waiting));
+        const reply = await waiting.receiveOne(1_000);
+        if (reply instanceof SubscribeAcknowledgment) {
+          accepted = reply;
+          return true;
+        }
+        return false;
+      },
+      { timeoutMs: 4_000, intervalMs: 25, label: 'death watch released the stopped subscriber' },
+    );
     expect(accepted).toBeInstanceOf(SubscribeAcknowledgment);
     expect(mediator.internals.subscriptions.get('watched').size).toBe(1);
     // The stopped subscriber left nothing on either side (#1037): the slot
@@ -400,9 +391,7 @@ describe('DistributedPubSub — topic-name bound and coalesced eager gossip (#12
       }
       realSend(to, message);
     };
-    const mediatorOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(60_000);
+    const mediatorOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(60_000);
     const mediator = await spawnMediator(node, 'coalescing', mediatorOptions);
 
     const burst = 20;
@@ -414,14 +403,16 @@ describe('DistributedPubSub — topic-name bound and coalesced eager gossip (#12
     // receiver replaces this node's claims with it, so a partial list would
     // read as a run of unsubscribes.
     await awaitCondition(() => sentToPeer.at(-1)?.length === burst, {
-      timeoutMs: 2_000, label: 'the peer was sent the full topic list',
+      timeoutMs: 2_000,
+      label: 'the peer was sent the full topic list',
     });
     expect(sentToPeer.length).toBeLessThanOrEqual(3);
 
     // Churn after the window has passed is announced again rather than lost.
     mediator.ref.tell(new Unsubscribe('burst-0', probe));
     await awaitCondition(() => sentToPeer.at(-1)?.length === burst - 1, {
-      timeoutMs: 2_000, label: 'the unsubscribe reached the peer',
+      timeoutMs: 2_000,
+      label: 'the unsubscribe reached the peer',
     });
 
     await stopNode(node);
@@ -431,9 +422,7 @@ describe('DistributedPubSub — topic-name bound and coalesced eager gossip (#12
 describe('DistributedPubSub — dead letters for an unrouted publish (#857)', () => {
   test('a publish with no subscribers lands in dead letters', async () => {
     const node = await startNode('ps-dead-letters', 51406);
-    const mediatorOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(100);
+    const mediatorOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(100);
     const mediator = await spawnMediator(node, 'dead-letter-mediator', mediatorOptions);
     const deadLetters = watchDeadLetters(node);
 
@@ -460,9 +449,7 @@ describe('DistributedPubSub — dead letters for an unrouted publish (#857)', ()
 
     // And with the default (on), a publish that *is* delivered stays quiet —
     // the escape hatch must not fire on the happy path.
-    const loudOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(100);
+    const loudOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(100);
     const loud = await spawnMediator(node, 'loud-mediator', loudOptions);
     const subscriber = node.kit.createTestProbe();
     loud.ref.tell(new Subscribe('heard', subscriber, subscriber));

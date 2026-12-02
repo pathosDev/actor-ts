@@ -4,10 +4,7 @@ import { ConfigKeys } from '../../config/ConfigKeys.js';
 import type { RetiredLeaves } from '../../config/RetiredKeys.js';
 import { Lazy } from '../../util/Lazy.js';
 import { lazyImportModule } from '../../util/LazyImport.js';
-import {
-  REDIS_STREAMS_COMMAND_RETRY_DELAY_MS,
-  REDIS_STREAMS_WARN_DEDUPLICATION_WINDOW_MS,
-} from '../Constants.js';
+import { REDIS_STREAMS_COMMAND_RETRY_DELAY_MS, REDIS_STREAMS_WARN_DEDUPLICATION_WINDOW_MS } from '../Constants.js';
 import type { Cancellable } from '../../Scheduler.js';
 import { BrokerActor, type OutboundEnvelope } from './BrokerActor.js';
 import { readBrokerDeadLetterOptionsFromConfig } from './BrokerOptions.js';
@@ -20,16 +17,12 @@ import {
   DEFAULT_REDIS_STREAMS_RECLAIM_MIN_IDLE_TIME_MS,
   RedisStreamsOptionsValidator,
 } from './RedisStreamsOptions.js';
-import type {
-  RedisStreamsOptions,
-  RedisStreamsOptionsType,
-  RedisStreamsReclaimSettings,
-} from './RedisStreamsOptions.js';
+import type { RedisStreamsOptions, RedisStreamsOptionsType, RedisStreamsReclaimSettings } from './RedisStreamsOptions.js';
 
 /** Inbound entry from a Redis stream. */
 export type RedisStreamEntry = {
   readonly stream: string;
-  readonly id: string;          // e.g. '1689000000000-0'
+  readonly id: string; // e.g. '1689000000000-0'
   readonly fields: Readonly<Record<string, string>>;
   /**
    * Which delivery of the entry this is, 1-based — Redis's own count from the
@@ -76,8 +69,7 @@ export type RedisStreamsCommand = PublishCommand | AcknowledgmentCommand;
  * instead.  Without `reclaim` nothing redelivers an entry, and `deadLetter`
  * is refused.
  */
-export class RedisStreamsActor
-  extends BrokerActor<RedisStreamsOptionsType, RedisStreamsCommand, RedisStreamPublish> {
+export class RedisStreamsActor extends BrokerActor<RedisStreamsOptionsType, RedisStreamsCommand, RedisStreamPublish> {
   private redis: IoredisClientLike | null = null;
   private redisProducer: IoredisClientLike | null = null;
   private consumerLoopRunning = false;
@@ -117,22 +109,36 @@ export class RedisStreamsActor
   /** Last reclaim failure logged, so a stuck pass warns once rather than once per tick. */
   private lastLoggedReclaimFailure = '';
 
-  constructor(options: RedisStreamsOptions = {}) { super(options); }
+  constructor(options: RedisStreamsOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.redisStreams.root; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.redisStreams.root;
+  }
   protected builtInDefaultOptions(): Partial<RedisStreamsOptionsType> {
     return { blockMs: 5_000 };
   }
   protected readOptionsFromConfig(config: Config): Partial<RedisStreamsOptionsType> {
     return readRedisStreamsOptionsFromConfig(config);
   }
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_REDIS_STREAMS_LEAVES; }
-  protected requiredOptions(): ReadonlyArray<keyof RedisStreamsOptionsType> { return ['url']; }
-  protected override optionsValidator(): RedisStreamsOptionsValidator { return new RedisStreamsOptionsValidator(); }
-  protected endpointLabel(): string { return this.options.url ?? '<unknown>'; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_REDIS_STREAMS_LEAVES;
+  }
+  protected requiredOptions(): ReadonlyArray<keyof RedisStreamsOptionsType> {
+    return ['url'];
+  }
+  protected override optionsValidator(): RedisStreamsOptionsValidator {
+    return new RedisStreamsOptionsValidator();
+  }
+  protected endpointLabel(): string {
+    return this.options.url ?? '<unknown>';
+  }
 
   /** @internal Test seam — override to inject a fake ioredis module. */
-  protected ioredisModule(): Promise<IoredisModuleLike> { return ioredisLazy.get(); }
+  protected ioredisModule(): Promise<IoredisModuleLike> {
+    return ioredisLazy.get();
+  }
 
   /**
    * Build one ioredis client.  Override in a test subclass to inject a fake —
@@ -155,10 +161,7 @@ export class RedisStreamsActor
     const ioredis = await this.ioredisModule();
     const Constructor = ioredis.default ?? (ioredis as unknown as IoredisConstructor);
     const driverTls = toBrokerDriverTls(this.options.tls);
-    return new Constructor(
-      url,
-      driverTls === undefined ? { lazyConnect: true } : { lazyConnect: true, tls: driverTls },
-    );
+    return new Constructor(url, driverTls === undefined ? { lazyConnect: true } : { lazyConnect: true, tls: driverTls });
   }
 
   protected async connectImplementation(): Promise<void> {
@@ -205,8 +208,16 @@ export class RedisStreamsActor
     const consumer = this.redis;
     this.redisProducer = null;
     this.redis = null;
-    try { await producer?.quit(); } catch { /* ignore */ }
-    try { await consumer?.quit(); } catch { /* ignore */ }
+    try {
+      await producer?.quit();
+    } catch {
+      /* ignore */
+    }
+    try {
+      await consumer?.quit();
+    } catch {
+      /* ignore */
+    }
   }
 
   protected async dispatchOutgoing(env: OutboundEnvelope<RedisStreamPublish>): Promise<void> {
@@ -216,8 +227,10 @@ export class RedisStreamsActor
     if (publish.maxLenApprox !== undefined) {
       args.push('MAXLEN', '~', String(publish.maxLenApprox));
     }
-    args.push('*');  // auto-id
-    for (const [fieldName, fieldValue] of Object.entries(publish.fields)) { args.push(fieldName, fieldValue); }
+    args.push('*'); // auto-id
+    for (const [fieldName, fieldValue] of Object.entries(publish.fields)) {
+      args.push(fieldName, fieldValue);
+    }
     await this.redisProducer.xadd(...args);
   }
 
@@ -242,7 +255,8 @@ export class RedisStreamsActor
    */
   private onAcknowledgment(command: AcknowledgmentCommand): void {
     if (this.redis && this.options.consumerGroup) {
-      void this.redis.xack(command.stream, this.options.consumerGroup.group, command.id)
+      void this.redis
+        .xack(command.stream, this.options.consumerGroup.group, command.id)
         .catch((e: Error) => this.log.warn(`xack failed: ${e.message}`));
     }
   }
@@ -268,7 +282,11 @@ export class RedisStreamsActor
       // Nothing has adopted this client, so `disconnectImplementation` will
       // not find it — release its socket here or the failed attempt keeps a
       // handle (and ioredis's own retry timer) alive for the actor's lifetime.
-      try { await client.quit(); } catch { /* already dead */ }
+      try {
+        await client.quit();
+      } catch {
+        /* already dead */
+      }
       throw e;
     }
     return client;
@@ -289,8 +307,9 @@ export class RedisStreamsActor
   ): Promise<void> {
     if (!(consumerGroup.createIfMissing ?? true)) return;
     for (const stream of this.options.streams ?? []) {
-      try { await client.xgroup('CREATE', stream, consumerGroup.group, '$', 'MKSTREAM'); }
-      catch (e) {
+      try {
+        await client.xgroup('CREATE', stream, consumerGroup.group, '$', 'MKSTREAM');
+      } catch (e) {
         // BUSYGROUP = group already exists; ignore.  Anything else → log.
         if (!(e as Error).message.includes('BUSYGROUP')) {
           this.log.warn(`xgroup CREATE failed for '${stream}/${consumerGroup.group}': ${(e as Error).message}`);
@@ -334,12 +353,19 @@ export class RedisStreamsActor
     const blockMs = this.options.blockMs ?? 5_000;
     while (this.consumerLoopRunning && this.redis === client) {
       try {
-        const args: string[] = ['GROUP', consumerGroup.group, consumerGroup.consumer,
-          'BLOCK', String(blockMs), 'COUNT', '32',
-          'STREAMS', ...(this.options.streams ?? []),
+        const args: string[] = [
+          'GROUP',
+          consumerGroup.group,
+          consumerGroup.consumer,
+          'BLOCK',
+          String(blockMs),
+          'COUNT',
+          '32',
+          'STREAMS',
+          ...(this.options.streams ?? []),
           ...(this.options.streams ?? []).map(() => '>'),
         ];
-        const result = await client.xreadgroup(...args) as XReadResult | null;
+        const result = (await client.xreadgroup(...args)) as XReadResult | null;
         if (!result) continue;
         // `>` reads only entries never delivered to the group, so every one of
         // them is Redis's first delivery.  Said only when reclaim is on, which
@@ -387,9 +413,7 @@ export class RedisStreamsActor
       this.suppressedLoopFailures++;
       return;
     }
-    const suppressed = this.suppressedLoopFailures > 0
-      ? ` (${this.suppressedLoopFailures} identical failure(s) suppressed)`
-      : '';
+    const suppressed = this.suppressedLoopFailures > 0 ? ` (${this.suppressedLoopFailures} identical failure(s) suppressed)` : '';
     this.log.warn(`RedisStreams consumer loop error: ${error.message}${suppressed}`);
     this.lastLoggedLoopFailure = error.message;
     this.lastLoggedLoopFailureAtMs = now;
@@ -455,16 +479,12 @@ export class RedisStreamsActor
    * enough, settle what no longer exists, and deliver — or give up on — the
    * rest.
    */
-  private async reclaimStream(
-    client: IoredisClientLike,
-    stream: string,
-    settings: ResolvedReclaimSettings,
-  ): Promise<void> {
+  private async reclaimStream(client: IoredisClientLike, stream: string, settings: ResolvedReclaimSettings): Promise<void> {
     const { group, consumer } = this.options.consumerGroup!;
     const start = this.reclaimCursors.get(stream) ?? REDIS_STREAM_WALK_START;
-    const reply = parseAutoClaimReply(await client.xautoclaim(
-      stream, group, consumer, String(settings.minIdleTimeMs), start, 'COUNT', String(settings.count),
-    ));
+    const reply = parseAutoClaimReply(
+      await client.xautoclaim(stream, group, consumer, String(settings.minIdleTimeMs), start, 'COUNT', String(settings.count)),
+    );
     // `0-0` is Redis's "the walk reached the end"; storing it restarts the
     // walk from the beginning on the next pass, which is what is wanted.
     this.reclaimCursors.set(stream, reply.nextCursor);
@@ -475,13 +495,16 @@ export class RedisStreamsActor
     if (reply.deletedIds.length > 0) await client.xack(stream, group, ...reply.deletedIds);
     if (reply.entries.length === 0) return;
 
-    const attempts = await this.deliveryCountsOf(client, stream, reply.entries.map((entry) => entry.id));
+    const attempts = await this.deliveryCountsOf(
+      client,
+      stream,
+      reply.entries.map((entry) => entry.id),
+    );
     const policy = resolveBrokerPoisonMessagePolicy(this.options);
     for (const { id, fields } of reply.entries) {
       const attempt = attempts.get(id);
-      const entry: RedisStreamEntry = attempt === undefined
-        ? { stream, id, fields }
-        : { stream, id, fields, deliveryAttempt: attempt };
+      const entry: RedisStreamEntry =
+        attempt === undefined ? { stream, id, fields } : { stream, id, fields, deliveryAttempt: attempt };
       if (policy !== null && attempt !== undefined && attempt > policy.maxAttempts) {
         await this.giveUpOnEntry(client, entry, attempt, policy);
         continue;
@@ -764,8 +787,8 @@ export interface IoredisConstructor {
 }
 
 /** The `ioredis` module surface we use.  Exported as a test seam. */
-export type IoredisModuleLike = { default?: IoredisConstructor; };
+export type IoredisModuleLike = { default?: IoredisConstructor };
 
-const ioredisLazy: Lazy<Promise<IoredisModuleLike>> = Lazy.of(
-  () => lazyImportModule<IoredisModuleLike>('ioredis', { context: 'RedisStreamsActor' }),
+const ioredisLazy: Lazy<Promise<IoredisModuleLike>> = Lazy.of(() =>
+  lazyImportModule<IoredisModuleLike>('ioredis', { context: 'RedisStreamsActor' }),
 );

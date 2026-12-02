@@ -49,8 +49,16 @@ let nodes: NodeHandle[] = [];
 afterEach(async () => {
   setSystemTime();
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -137,7 +145,7 @@ describe('#1105 — gossip frames are budgeted per sender', () => {
     expect(framesAdmitted(node, sender, firstVersion)).toBe(3);
   });
 
-  test('a long-idle sender bursts to exactly one second\'s worth, and no further', async () => {
+  test("a long-idle sender bursts to exactly one second's worth, and no further", async () => {
     const node = await startNode('gossip-throttle-burst-cap', 9_861, { budget: 5 });
     const sender = new NodeAddress('gossip-throttle-burst-cap', '10.0.105.1', 9_901);
     const firstVersion = Date.now() - 60_000;
@@ -185,9 +193,10 @@ describe('#1105 — gossip frames are budgeted per sender', () => {
     const node = await startNode('gossip-throttle-episode', 9_858, { budget: 3, logger });
     const sender = new NodeAddress('gossip-throttle-episode', '10.0.105.1', 9_901);
     const firstVersion = Date.now() - 10_000;
-    const throttleWarnings = (): string[] => logger.records
-      .filter((record) => record.level === 'warn' && record.message.includes('gossipFramesPerSecondPerSender'))
-      .map((record) => record.message);
+    const throttleWarnings = (): string[] =>
+      logger.records
+        .filter((record) => record.level === 'warn' && record.message.includes('gossipFramesPerSecondPerSender'))
+        .map((record) => record.message);
 
     burst(node, sender, 10, firstVersion);
     expect(throttleWarnings()).toHaveLength(1);
@@ -269,20 +278,21 @@ describe('#1105 — gossip frames are budgeted per sender', () => {
     // 40 ms rounds: 25 frames a second at most from either side, against 100.
     const first = await startNode(systemName, 9_856, { budget: 100, gossipIntervalMs: 40 });
     const second = await startNode(systemName, 9_857, {
-      budget: 100, gossipIntervalMs: 40, seeds: [first.address.toString()],
+      budget: 100,
+      gossipIntervalMs: 40,
+      seeds: [first.address.toString()],
     });
-    const upIn = (viewer: NodeHandle): number =>
-      viewer.cluster.getMembers().filter((member) => member.status === 'up').length;
+    const upIn = (viewer: NodeHandle): number => viewer.cluster.getMembers().filter((member) => member.status === 'up').length;
     await awaitCondition(() => upIn(first) === 2 && upIn(second) === 2, {
-      timeoutMs: 4_000, label: 'both nodes up in both views',
+      timeoutMs: 4_000,
+      label: 'both nodes up in both views',
     });
     expect(internals(first.cluster).refusalCounts['rate-limit']).toBe(0);
     expect(internals(second.cluster).refusalCounts['rate-limit']).toBe(0);
   });
 
   test('the budget must be a non-negative integer', () => {
-    const validate = (budget: number): void =>
-      new ClusterOptionsValidator().validate({ gossipFramesPerSecondPerSender: budget });
+    const validate = (budget: number): void => new ClusterOptionsValidator().validate({ gossipFramesPerSecondPerSender: budget });
     expect(() => validate(0)).not.toThrow();
     expect(() => validate(20)).not.toThrow();
     expect(() => validate(-1)).toThrow(/gossipFramesPerSecondPerSender/);

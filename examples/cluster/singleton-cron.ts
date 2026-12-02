@@ -11,24 +11,14 @@
  * with [b] or [c] as failover takes effect.
  */
 import { match } from 'ts-pattern';
-import {
-  Actor,
-  ActorSystem,
-  type ActorRef,
-} from '../../src/index.js';
-import {
-  Cluster,
-  ClusterBootstrapOptions,
-  InMemoryTransport,
-  NodeAddress,
-  SingletonKey,
-} from '../../src/cluster/index.js';
+import { Actor, ActorSystem, type ActorRef } from '../../src/index.js';
+import { Cluster, ClusterBootstrapOptions, InMemoryTransport, NodeAddress, SingletonKey } from '../../src/cluster/index.js';
 
 type SubscribeCommand = { kind: 'subscribe'; sub: ActorRef<CronEvent> };
 type TickCommand = { kind: 'tick' };
 
 type CronCommand = SubscribeCommand | TickCommand;
-type CronEvent = { readonly tickNumber: number; readonly hostedOn: string; };
+type CronEvent = { readonly tickNumber: number; readonly hostedOn: string };
 
 class Cron extends Actor<CronCommand> {
   /** The singleton's identity, declared on the actor itself. */
@@ -36,7 +26,9 @@ class Cron extends Actor<CronCommand> {
 
   private tickCount = 0;
   private readonly subs = new Set<ActorRef<CronEvent>>();
-  constructor(private readonly host: string) { super(); }
+  constructor(private readonly host: string) {
+    super();
+  }
 
   override preStart(): void {
     console.log(`[${this.host}] cron spawned — scheduling ticks`);
@@ -62,14 +54,22 @@ class Cron extends Actor<CronCommand> {
 }
 
 class CronClient extends Actor<CronEvent> {
-  constructor(private readonly where: string) { super(); }
+  constructor(private readonly where: string) {
+    super();
+  }
   override onReceive(e: CronEvent): void {
     console.log(`  (client@${this.where}) saw tick #${e.tickNumber} hosted on ${e.hostedOn}`);
   }
 }
 
-async function startNode(host: string, port: number, seeds: string[] = []): Promise<{
-  sys: ActorSystem; cluster: Cluster; name: string;
+async function startNode(
+  host: string,
+  port: number,
+  seeds: string[] = [],
+): Promise<{
+  sys: ActorSystem;
+  cluster: Cluster;
+  name: string;
 }> {
   const { system, cluster } = await Cluster.bootstrap(
     ClusterBootstrapOptions.create('cron-cluster')
@@ -80,7 +80,8 @@ async function startNode(host: string, port: number, seeds: string[] = []): Prom
       .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 400 })
       .withGossipIntervalMs(80)
       .withReceptionist(false)
-      .withShutdownOnSignals(false));
+      .withShutdownOnSignals(false),
+  );
   return { sys: system, cluster, name: host };
 }
 
@@ -111,8 +112,7 @@ async function main(): Promise<void> {
   // `.address` is undefined.
   const currentLeader = nodeA.cluster.leader();
   if (currentLeader.isNone()) throw new Error('no leader elected');
-  const victim = [nodeA, nodeB, nodeC]
-    .find(node => node.cluster.selfAddress.equals(currentLeader.value.address))!;
+  const victim = [nodeA, nodeB, nodeC].find((node) => node.cluster.selfAddress.equals(currentLeader.value.address))!;
   await victim.cluster.leave();
   await victim.sys.terminate();
 
@@ -121,7 +121,8 @@ async function main(): Promise<void> {
 
   for (const { sys, cluster } of [nodeA, nodeB, nodeC]) {
     if (sys === victim.sys) continue;
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   }
 }
 

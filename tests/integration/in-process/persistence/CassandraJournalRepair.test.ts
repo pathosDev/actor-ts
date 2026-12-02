@@ -39,7 +39,10 @@ class BatchRecordingClient extends FakeCassandraClient {
   readonly batches: CassandraBatchQuery[][] = [];
   failBatchesInto: string | null = null;
 
-  override async batch(queries: ReadonlyArray<CassandraBatchQuery>, options?: { prepare?: boolean; logged?: boolean; consistency?: number }): Promise<void> {
+  override async batch(
+    queries: ReadonlyArray<CassandraBatchQuery>,
+    options?: { prepare?: boolean; logged?: boolean; consistency?: number },
+  ): Promise<void> {
     this.batches.push([...queries]);
     if (this.failBatchesInto !== null && queries.some((query) => tableOf(query) === this.failBatchesInto)) {
       throw new Error('write timeout');
@@ -91,7 +94,15 @@ describe('CassandraJournal.append batches stay inside one partition (#961)', () 
     const client = new BatchRecordingClient();
     const journal = journalOn(client, 2);
     const tags = ['a', 'b'];
-    await journal.append('order-1', [{ event: 1, tags }, { event: 2, tags }, { event: 3, tags }], 0);
+    await journal.append(
+      'order-1',
+      [
+        { event: 1, tags },
+        { event: 2, tags },
+        { event: 3, tags },
+      ],
+      0,
+    );
 
     for (const batch of client.batches) expect(new Set(batch.map(partitionOf)).size).toBe(1);
     const kinds = client.batches.map((batch) => tableOf(batch[0]!));
@@ -121,7 +132,14 @@ describe('CassandraJournal.repairStream (#1168)', () => {
 
     const repair = await journal.repairStream('order-1');
 
-    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 5, head: 3, compactionMark: 0, removedEvents: 0, tagRowsWritten: 0 });
+    expect(repair).toEqual({
+      persistenceId: 'order-1',
+      previousHead: 5,
+      head: 3,
+      compactionMark: 0,
+      removedEvents: 0,
+      tagRowsWritten: 0,
+    });
     expect(await journal.highestSeq('order-1')).toBe(3);
     await journal.append('order-1', [{ event: 4 }], 3);
     expect((await journal.read('order-1', 1)).map((event) => event.sequenceNr)).toEqual([1, 2, 3, 4]);
@@ -130,7 +148,14 @@ describe('CassandraJournal.repairStream (#1168)', () => {
   test('an event stranded after a hole is removed with its tag rows, so a projection never delivers it', async () => {
     const client = new FakeCassandraClient();
     const journal = journalOn(client);
-    await journal.append('order-1', [{ event: 1, tags: ['a'] }, { event: 2, tags: ['a'] }], 0);
+    await journal.append(
+      'order-1',
+      [
+        { event: 1, tags: ['a'] },
+        { event: 2, tags: ['a'] },
+      ],
+      0,
+    );
     await claimWithoutEvents(client, 'order-1', 2, 4);
     // The claimed batch landed in part: 4 arrived, 3 did not.
     await client.execute(
@@ -153,17 +178,45 @@ describe('CassandraJournal.repairStream (#1168)', () => {
   test('tag rows an append never wrote are rewritten for the events kept', async () => {
     const client = new FakeCassandraClient();
     const journal = journalOn(client);
-    await journal.append('order-1', [{ event: 1, tags: ['a', 'b'] }, { event: 2, tags: ['a'] }], 0);
+    await journal.append(
+      'order-1',
+      [
+        { event: 1, tags: ['a', 'b'] },
+        { event: 2, tags: ['a'] },
+      ],
+      0,
+    );
     // As if the process died after the event batch and before the tag batches.
-    for (const [tag, seq] of [['a', 1], ['b', 1], ['a', 2]] as const) {
-      const [row] = (await client.execute(`SELECT timestamp FROM ${EVENTS} WHERE persistence_id = ? AND partition_nr = ? AND sequence_nr = ?`, ['order-1', 0, seq])).rows as Array<{ timestamp: number }>;
-      await client.execute(`DELETE FROM ${TAGS} WHERE tag = ? AND timestamp = ? AND persistence_id = ? AND sequence_nr = ?`, [tag, Number(row!.timestamp), 'order-1', seq]);
+    for (const [tag, seq] of [
+      ['a', 1],
+      ['b', 1],
+      ['a', 2],
+    ] as const) {
+      const [row] = (
+        await client.execute(
+          `SELECT timestamp FROM ${EVENTS} WHERE persistence_id = ? AND partition_nr = ? AND sequence_nr = ?`,
+          ['order-1', 0, seq],
+        )
+      ).rows as Array<{ timestamp: number }>;
+      await client.execute(`DELETE FROM ${TAGS} WHERE tag = ? AND timestamp = ? AND persistence_id = ? AND sequence_nr = ?`, [
+        tag,
+        Number(row!.timestamp),
+        'order-1',
+        seq,
+      ]);
     }
     expect(client.countRows(TAGS)).toBe(0);
 
     const repair = await journal.repairStream('order-1');
 
-    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 2, head: 2, compactionMark: 0, removedEvents: 0, tagRowsWritten: 3 });
+    expect(repair).toEqual({
+      persistenceId: 'order-1',
+      previousHead: 2,
+      head: 2,
+      compactionMark: 0,
+      removedEvents: 0,
+      tagRowsWritten: 3,
+    });
     expect(client.countRows(TAGS)).toBe(3);
   });
 
@@ -175,7 +228,14 @@ describe('CassandraJournal.repairStream (#1168)', () => {
 
     const repair = await journal.repairStream('order-1');
 
-    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 2, head: 2, compactionMark: 2, removedEvents: 0, tagRowsWritten: 0 });
+    expect(repair).toEqual({
+      persistenceId: 'order-1',
+      previousHead: 2,
+      head: 2,
+      compactionMark: 2,
+      removedEvents: 0,
+      tagRowsWritten: 0,
+    });
     expect(await journal.highestSeq('order-1')).toBe(2);
   });
 });
@@ -203,13 +263,19 @@ class DiesAfterClaimClient extends FakeCassandraClient {
     return result;
   }
 
-  override async batch(queries: ReadonlyArray<CassandraBatchQuery>, options?: { prepare?: boolean; logged?: boolean; consistency?: number }): Promise<void> {
+  override async batch(
+    queries: ReadonlyArray<CassandraBatchQuery>,
+    options?: { prepare?: boolean; logged?: boolean; consistency?: number },
+  ): Promise<void> {
     if (this.dead) throw new Error('process died');
     await super.batch(queries, options);
   }
 
   /** The next incarnation, on the same keyspace. */
-  restart(): void { this.dead = false; this.armed = false; }
+  restart(): void {
+    this.dead = false;
+    this.armed = false;
+  }
 }
 
 describe('CassandraJournal compaction marks tell a compaction from a crash (#1168)', () => {
@@ -224,7 +290,14 @@ describe('CassandraJournal compaction marks tell a compaction from a crash (#116
 
     const repair = await journal.repairStream('order-1');
 
-    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 2, head: 0, compactionMark: 0, removedEvents: 0, tagRowsWritten: 0 });
+    expect(repair).toEqual({
+      persistenceId: 'order-1',
+      previousHead: 2,
+      head: 0,
+      compactionMark: 0,
+      removedEvents: 0,
+      tagRowsWritten: 0,
+    });
     await journal.append('order-1', [{ event: 1 }], 0);
     expect((await journal.read('order-1', 1)).map((event) => event.sequenceNr)).toEqual([1]);
   });
@@ -238,7 +311,14 @@ describe('CassandraJournal compaction marks tell a compaction from a crash (#116
 
     const repair = await journal.repairStream('order-1');
 
-    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 4, head: 2, compactionMark: 2, removedEvents: 0, tagRowsWritten: 0 });
+    expect(repair).toEqual({
+      persistenceId: 'order-1',
+      previousHead: 4,
+      head: 2,
+      compactionMark: 2,
+      removedEvents: 0,
+      tagRowsWritten: 0,
+    });
     await journal.append('order-1', [{ event: 3 }], 2);
     expect((await journal.read('order-1', 1)).map((event) => event.sequenceNr)).toEqual([3]);
   });
@@ -257,7 +337,14 @@ describe('CassandraJournal compaction marks tell a compaction from a crash (#116
     expect(await journal.prepareRecovery('order-1')).toBeUndefined();
     const repair = await journal.repairStream('order-1');
 
-    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 5, head: 5, compactionMark: 5, removedEvents: 0, tagRowsWritten: 0 });
+    expect(repair).toEqual({
+      persistenceId: 'order-1',
+      previousHead: 5,
+      head: 5,
+      compactionMark: 5,
+      removedEvents: 0,
+      tagRowsWritten: 0,
+    });
     expect(await journal.highestSeq('order-1')).toBe(5);
   });
 
@@ -271,7 +358,14 @@ describe('CassandraJournal compaction marks tell a compaction from a crash (#116
 
     const repair = await journal.repairStream('order-1');
 
-    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 4, head: 4, compactionMark: null, removedEvents: 0, tagRowsWritten: 0 });
+    expect(repair).toEqual({
+      persistenceId: 'order-1',
+      previousHead: 4,
+      head: 4,
+      compactionMark: null,
+      removedEvents: 0,
+      tagRowsWritten: 0,
+    });
     expect(await journal.highestSeq('order-1')).toBe(4);
   });
 

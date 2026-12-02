@@ -15,9 +15,9 @@
 import { TEST_USERS, type TestUser } from './users.js';
 
 export const GROUPS = {
-  engineering: ['alice', 'bob']     as const,
-  ops:         ['charlie', 'diana'] as const,
-  product:     ['alice', 'diana']   as const,
+  engineering: ['alice', 'bob'] as const,
+  ops: ['charlie', 'diana'] as const,
+  product: ['alice', 'diana'] as const,
 } as const;
 
 export type GroupName = keyof typeof GROUPS;
@@ -26,9 +26,7 @@ export const GROUP_NAMES = Object.keys(GROUPS) as ReadonlyArray<GroupName>;
 
 /** Groups that contain `username` (hardcoded lookup; static membership). */
 export function groupsForUser(username: string): GroupName[] {
-  return GROUP_NAMES.filter(
-    (g) => (GROUPS[g] as ReadonlyArray<string>).includes(username),
-  );
+  return GROUP_NAMES.filter((g) => (GROUPS[g] as ReadonlyArray<string>).includes(username));
 }
 
 /** True if `s` is a known group name. */

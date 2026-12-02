@@ -73,9 +73,7 @@ export class Unsubscribe<T = unknown> {
 }
 
 /** Which cap refused a {@link Subscribe} — named after the option that set it. */
-export type ReceptionistSubscribeRejectionReason =
-  | 'maxSubscribersPerKey'
-  | 'maxSubscriptionsTotal';
+export type ReceptionistSubscribeRejectionReason = 'maxSubscribersPerKey' | 'maxSubscriptionsTotal';
 
 /**
  * Refusal sent to a `Subscribe`'s `replyTo` when a subscriber cap is full.

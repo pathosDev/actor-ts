@@ -45,8 +45,7 @@ describe('readProducerControllerOptionsFromConfig', () => {
     // the only thing this test is about.  `6a63d251` measured that on the
     // DevTools reader: `out.x = hasPath ? read : undefined` passed all twelve
     // of its `toEqual` assertions.
-    expect(readProducerControllerOptionsFromConfig(Config.parseString('actor-ts.system.name = x')))
-      .toStrictEqual({});
+    expect(readProducerControllerOptionsFromConfig(Config.parseString('actor-ts.system.name = x'))).toStrictEqual({});
   });
 
   test('one leaf set returns only that leaf', () => {
@@ -93,8 +92,7 @@ describe('readConsumerControllerOptionsFromConfig', () => {
   });
 
   test('an absent block yields nothing at all, not a bag of undefined', () => {
-    expect(readConsumerControllerOptionsFromConfig(Config.parseString('actor-ts.system.name = x')))
-      .toStrictEqual({});
+    expect(readConsumerControllerOptionsFromConfig(Config.parseString('actor-ts.system.name = x'))).toStrictEqual({});
   });
 
   test('one leaf set returns only that leaf', () => {

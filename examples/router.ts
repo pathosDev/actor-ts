@@ -15,10 +15,7 @@ class Worker extends Actor<string> {
 async function main(): Promise<void> {
   const system = ActorSystem.create('router-demo');
 
-  const pool = system.spawn(
-    Router.roundRobin(4, Worker),
-    'pool',
-  );
+  const pool = system.spawn(Router.roundRobin(4, Worker), 'pool');
 
   for (let i = 1; i <= 10; i++) pool.tell(`job-${i}`);
 

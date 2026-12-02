@@ -14,9 +14,7 @@ import type { SqliteDb, SqliteDriver, SqliteStatement } from './SqliteDriver.js'
 export class BunSqliteDriver implements SqliteDriver {
   open(path: string): SqliteDb {
     if (!ctorLazy.isEvaluated) {
-      throw new Error(
-        'BunSqliteDriver: call `await BunSqliteDriver.preload()` once before opening a database.',
-      );
+      throw new Error('BunSqliteDriver: call `await BunSqliteDriver.preload()` once before opening a database.');
     }
     return new (ctorLazy.get())(path) as unknown as SqliteDb;
   }
@@ -38,7 +36,5 @@ type SqliteConstructor = new (path: string) => SqliteDb;
 // The real ctor is installed by `preload()`; the thunk only runs if a
 // caller forgets to preload and we need a clear error message.
 const ctorLazy: Lazy<SqliteConstructor> = Lazy.of<SqliteConstructor>(() => {
-  throw new Error(
-    'BunSqliteDriver: call `await BunSqliteDriver.preload()` before opening a database.',
-  );
+  throw new Error('BunSqliteDriver: call `await BunSqliteDriver.preload()` before opening a database.');
 });

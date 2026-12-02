@@ -119,7 +119,9 @@ class CounterImplementation implements Counter {
     if (!Number.isFinite(delta)) throw new Error('Counter.inc requires a finite delta');
     this._v += delta;
   }
-  get value(): number { return this._v; }
+  get value(): number {
+    return this._v;
+  }
 }
 
 /* ------------------------------- Gauge ------------------------------- */
@@ -145,7 +147,9 @@ class GaugeImplementation implements Gauge {
     if (!Number.isFinite(delta)) throw new Error('Gauge.dec requires a finite delta');
     this._v -= delta;
   }
-  get value(): number { return this._v; }
+  get value(): number {
+    return this._v;
+  }
 }
 
 /* ----------------------------- Histogram ----------------------------- */
@@ -203,10 +207,18 @@ class HistogramImplementation implements Histogram {
     }
   }
 
-  get buckets(): ReadonlyArray<number> { return this._buckets; }
-  get counts(): ReadonlyArray<number> { return this._counts; }
-  get sum(): number { return this._sum; }
-  get count(): number { return this._count; }
+  get buckets(): ReadonlyArray<number> {
+    return this._buckets;
+  }
+  get counts(): ReadonlyArray<number> {
+    return this._counts;
+  }
+  get sum(): number {
+    return this._sum;
+  }
+  get count(): number {
+    return this._count;
+  }
 }
 
 /* ----------------------------- Registry ----------------------------- */
@@ -369,10 +381,8 @@ export class DefaultMetricsRegistry implements MetricsRegistry {
     // Destructuring default rather than a spread: `undefined` on the way
     // in means "not set" and must fall through to the default, never
     // shadow it.
-    const {
-      maxSeriesPerFamily = DEFAULT_MAX_SERIES_PER_FAMILY,
-      maxFamilies = DEFAULT_MAX_FAMILIES,
-    } = options as MetricsRegistryOptionsType;
+    const { maxSeriesPerFamily = DEFAULT_MAX_SERIES_PER_FAMILY, maxFamilies = DEFAULT_MAX_FAMILIES } =
+      options as MetricsRegistryOptionsType;
     new MetricsRegistryOptionsValidator().validate({ maxSeriesPerFamily, maxFamilies });
     this.maxSeriesPerFamily = maxSeriesPerFamily;
     this.maxFamilies = maxFamilies;
@@ -393,8 +403,12 @@ export class DefaultMetricsRegistry implements MetricsRegistry {
   histogram(name: string, labels: Labels = {}, options: HistogramOptions = {}): Histogram {
     const family = this.familyOf(name, 'histogram', options.help, options.buckets);
     if (family === null) return NOOP_HISTOGRAM;
-    return this.childOf<HistogramImplementation>(name, family, labels,
-      () => new HistogramImplementation((family as HistogramFamily).buckets));
+    return this.childOf<HistogramImplementation>(
+      name,
+      family,
+      labels,
+      () => new HistogramImplementation((family as HistogramFamily).buckets),
+    );
   }
 
   collect(): ReadonlyArray<MetricSample> {
@@ -403,30 +417,43 @@ export class DefaultMetricsRegistry implements MetricsRegistry {
       for (const child of family.children.values()) {
         if (family.kind === 'counter') {
           out.push({
-            name, help: family.help, kind: 'counter',
-            labels: child.labels, value: (child.metric as CounterImplementation).value,
+            name,
+            help: family.help,
+            kind: 'counter',
+            labels: child.labels,
+            value: (child.metric as CounterImplementation).value,
           });
         } else if (family.kind === 'gauge') {
           out.push({
-            name, help: family.help, kind: 'gauge',
-            labels: child.labels, value: (child.metric as GaugeImplementation).value,
+            name,
+            help: family.help,
+            kind: 'gauge',
+            labels: child.labels,
+            value: (child.metric as GaugeImplementation).value,
           });
         } else {
           // Histogram: emit cumulative bucket samples + sum + count.
           const histogram = child.metric as HistogramImplementation;
           let cumulative = 0;
           for (let i = 0; i < histogram.buckets.length; i++) {
-            cumulative = histogram.counts[i]!;       // counts are already cumulative inside observe()
+            cumulative = histogram.counts[i]!; // counts are already cumulative inside observe()
             out.push({
-              name, help: family.help, kind: 'histogram',
-              labels: child.labels, value: cumulative,
+              name,
+              help: family.help,
+              kind: 'histogram',
+              labels: child.labels,
+              value: cumulative,
               bucket: histogram.buckets[i]!,
             });
           }
           out.push({
-            name, help: family.help, kind: 'histogram',
-            labels: child.labels, value: 0,  // unused for sum/count rows
-            sum: histogram.sum, count: histogram.count,
+            name,
+            help: family.help,
+            kind: 'histogram',
+            labels: child.labels,
+            value: 0, // unused for sum/count rows
+            sum: histogram.sum,
+            count: histogram.count,
           });
         }
       }
@@ -460,16 +487,11 @@ export class DefaultMetricsRegistry implements MetricsRegistry {
    * no-op instrument.  A family has no overflow equivalent: the name is its
    * identity, so there is nothing to fold a refused one into.
    */
-  private familyOf(
-    name: string, kind: Family['kind'], help: string | undefined,
-    buckets?: ReadonlyArray<number>,
-  ): Family | null {
+  private familyOf(name: string, kind: Family['kind'], help: string | undefined, buckets?: ReadonlyArray<number>): Family | null {
     const existing = this.families.get(name);
     if (existing) {
       if (existing.kind !== kind) {
-        throw new Error(
-          `Metric '${name}' already registered as ${existing.kind}, can't reuse as ${kind}`,
-        );
+        throw new Error(`Metric '${name}' already registered as ${existing.kind}, can't reuse as ${kind}`);
       }
       return existing;
     }
@@ -506,9 +528,7 @@ export class DefaultMetricsRegistry implements MetricsRegistry {
     return family;
   }
 
-  private childOf<M>(
-    name: string, family: Family, labels: Labels, factory: () => M,
-  ): M {
+  private childOf<M>(name: string, family: Family, labels: Labels, factory: () => M): M {
     const key = seriesKey(labels);
     const existing = family.children.get(key);
     if (existing) return existing.metric as unknown as M;
@@ -548,9 +568,7 @@ export class DefaultMetricsRegistry implements MetricsRegistry {
    * ingestion, which would silently merge the overflow series into the
    * family's unlabeled one.
    */
-  private overflowChildOf<M>(
-    name: string, family: Family, labels: Labels, factory: () => M,
-  ): M {
+  private overflowChildOf<M>(name: string, family: Family, labels: Labels, factory: () => M): M {
     if (family.overflowKey === undefined) {
       // No names recorded means every series the family holds is the
       // unlabeled one, so the rejected tuple cannot be `{}` (that would have
@@ -664,9 +682,7 @@ export function seriesKey(labels: Labels): string {
  * not be used on it lives.
  */
 export function stripExpositionControlCharacters(text: string): string {
-  return text.search(STRIPPED_CONTROL_CHARACTERS_PATTERN) === -1
-    ? text
-    : text.replace(STRIPPED_CONTROL_CHARACTERS_PATTERN, '');
+  return text.search(STRIPPED_CONTROL_CHARACTERS_PATTERN) === -1 ? text : text.replace(STRIPPED_CONTROL_CHARACTERS_PATTERN, '');
 }
 
 /**
@@ -698,9 +714,7 @@ function normalisedLabelsOf(labels: Labels): Labels {
   const normalised: Record<string, LabelValue> = {};
   for (const key of Object.keys(labels)) {
     const value = labels[key];
-    normalised[key] = typeof value === 'string'
-      ? stripExpositionControlCharacters(value)
-      : value;
+    normalised[key] = typeof value === 'string' ? stripExpositionControlCharacters(value) : value;
   }
   return normalised;
 }
@@ -727,11 +741,11 @@ function normalisedLabelsOf(labels: Labels): Labels {
 function assertValidMetricName(name: string): void {
   if (!PROMETHEUS_METRIC_NAME_PATTERN.test(name)) {
     throw new Error(
-      `Invalid metric name ${JSON.stringify(name)}: must match ` +
-      `${String(PROMETHEUS_METRIC_NAME_PATTERN)}. Metric names are part of the ` +
-      `Prometheus exposition grammar and cannot be escaped, so they must be ` +
-      `developer-chosen constants — put request-derived data in a label value ` +
-      `(bounded with bucketize), never in the name.`,
+      `Invalid metric name ${JSON.stringify(name)}: must match `
+        + `${String(PROMETHEUS_METRIC_NAME_PATTERN)}. Metric names are part of the `
+        + `Prometheus exposition grammar and cannot be escaped, so they must be `
+        + `developer-chosen constants — put request-derived data in a label value `
+        + `(bounded with bucketize), never in the name.`,
     );
   }
 }
@@ -762,15 +776,19 @@ function assertValidMetricName(name: string): void {
  */
 export function describeReservedLabelKey(key: string): string | null {
   if (key === THREAD_LABEL) {
-    return `the exposition stamps every sample with the thread that produced it while a worker ` +
-      `mesh relays its registries (#1570), so an application label under this key would be ` +
-      `overwritten on the main thread and refused on a worker`;
+    return (
+      `the exposition stamps every sample with the thread that produced it while a worker `
+      + `mesh relays its registries (#1570), so an application label under this key would be `
+      + `overwritten on the main thread and refused on a worker`
+    );
   }
   if (key.startsWith(RESERVED_LABEL_PREFIX)) {
-    return `Prometheus reserves label names beginning with "${RESERVED_LABEL_PREFIX}" for the ` +
-      `server's own use (#1513): it drops them after relabeling, and a scrape job configured ` +
-      `with honor_labels: true keeps a "__name__" among them and files the sample under the ` +
-      `name that label carries — the forged series #784 is about, one layer later`;
+    return (
+      `Prometheus reserves label names beginning with "${RESERVED_LABEL_PREFIX}" for the `
+      + `server's own use (#1513): it drops them after relabeling, and a scrape job configured `
+      + `with honor_labels: true keeps a "__name__" among them and files the sample under the `
+      + `name that label carries — the forged series #784 is about, one layer later`
+    );
   }
   return null;
 }
@@ -807,18 +825,17 @@ function assertValidLabelKeys(name: string, labels: Labels): void {
   for (const key of Object.keys(labels)) {
     if (!PROMETHEUS_LABEL_NAME_PATTERN.test(key)) {
       throw new Error(
-        `Invalid label key ${JSON.stringify(key)} on metric ${JSON.stringify(name)}: ` +
-        `must match ${String(PROMETHEUS_LABEL_NAME_PATTERN)}. Label keys are part of ` +
-        `the Prometheus exposition grammar and cannot be escaped, so they must be ` +
-        `developer-chosen constants — put request-derived data in the label value ` +
-        `(bounded with bucketize), never in the key.`,
+        `Invalid label key ${JSON.stringify(key)} on metric ${JSON.stringify(name)}: `
+          + `must match ${String(PROMETHEUS_LABEL_NAME_PATTERN)}. Label keys are part of `
+          + `the Prometheus exposition grammar and cannot be escaped, so they must be `
+          + `developer-chosen constants — put request-derived data in the label value `
+          + `(bounded with bucketize), never in the key.`,
       );
     }
     const reserved = describeReservedLabelKey(key);
     if (reserved !== null) {
       throw new Error(
-        `Reserved label key ${JSON.stringify(key)} on metric ${JSON.stringify(name)}: ` +
-        `${reserved} — rename the label.`,
+        `Reserved label key ${JSON.stringify(key)} on metric ${JSON.stringify(name)}: ` + `${reserved} — rename the label.`,
       );
     }
   }
@@ -859,14 +876,12 @@ export function overflowLabelsOf(labelNames: ReadonlyArray<string>): Labels {
  * subsystem into the one place that has to stay allocation-cheap.
  * Callers guarantee the once-per-family part.
  */
-export function warnCardinalityOverflow(
-  name: string, maxSeriesPerFamily: number, rejected: Labels,
-): void {
+export function warnCardinalityOverflow(name: string, maxSeriesPerFamily: number, rejected: Labels): void {
   console.warn(
-    `metrics: family '${name}' reached maxSeriesPerFamily=${maxSeriesPerFamily}; ` +
-    `further label tuples are folded into a single ${METRICS_OVERFLOW_LABEL_VALUE} series. ` +
-    `A user-controlled label value is the usual cause — bound it at the source ` +
-    `(see bucketize) or raise the cap. First rejected tuple: ${JSON.stringify(rejected)}`,
+    `metrics: family '${name}' reached maxSeriesPerFamily=${maxSeriesPerFamily}; `
+      + `further label tuples are folded into a single ${METRICS_OVERFLOW_LABEL_VALUE} series. `
+      + `A user-controlled label value is the usual cause — bound it at the source `
+      + `(see bucketize) or raise the cap. First rejected tuple: ${JSON.stringify(rejected)}`,
   );
 }
 
@@ -879,10 +894,10 @@ export function warnCardinalityOverflow(
  */
 export function warnFamilyCapReached(maxFamilies: number, refusedName: string): void {
   console.warn(
-    `metrics: registry reached maxFamilies=${maxFamilies}; further metric names get a no-op ` +
-    `instrument and record nothing. A metric name built from request data is the usual cause — ` +
-    `move the varying part into a bounded label or raise the cap. First refused name: ` +
-    `${JSON.stringify(refusedName)}`,
+    `metrics: registry reached maxFamilies=${maxFamilies}; further metric names get a no-op `
+      + `instrument and record nothing. A metric name built from request data is the usual cause — `
+      + `move the varying part into a bounded label or raise the cap. First refused name: `
+      + `${JSON.stringify(refusedName)}`,
   );
 }
 
@@ -899,9 +914,7 @@ export function warnFamilyCapReached(maxFamilies: number, refusedName: string): 
  * the backstop for when nobody applied one.  Keep `allowed` small — it is
  * scanned linearly, and its length *is* the family's series count.
  */
-export function bucketize<T extends string>(
-  value: string, allowed: ReadonlyArray<T>,
-): T | 'other' {
+export function bucketize<T extends string>(value: string, allowed: ReadonlyArray<T>): T | 'other' {
   return (allowed as ReadonlyArray<string>).includes(value) ? (value as T) : 'other';
 }
 
@@ -911,8 +924,20 @@ export function bucketize<T extends string>(
  * The no-op instruments, shared by {@link NoopMetricsRegistry} and by both
  * registries past their family cap (#1068).
  */
-export const NOOP_COUNTER: Counter = { inc: () => {}, get value() { return 0; } };
-export const NOOP_GAUGE: Gauge = { set: () => {}, inc: () => {}, dec: () => {}, get value() { return 0; } };
+export const NOOP_COUNTER: Counter = {
+  inc: () => {},
+  get value() {
+    return 0;
+  },
+};
+export const NOOP_GAUGE: Gauge = {
+  set: () => {},
+  inc: () => {},
+  dec: () => {},
+  get value() {
+    return 0;
+  },
+};
 export const NOOP_HISTOGRAM: Histogram = {
   observe: () => {},
   buckets: [],
@@ -936,11 +961,21 @@ export const NOOP_HISTOGRAM: Histogram = {
  * call the interface documents (#540).
  */
 export class NoopMetricsRegistry implements MetricsRegistry {
-  counter(_name: string, _labels?: Labels, _options?: CounterOptions): Counter { return NOOP_COUNTER; }
-  gauge(_name: string, _labels?: Labels, _options?: GaugeOptions): Gauge { return NOOP_GAUGE; }
-  histogram(_name: string, _labels?: Labels, _options?: HistogramOptions): Histogram { return NOOP_HISTOGRAM; }
-  collect(): ReadonlyArray<MetricSample> { return []; }
+  counter(_name: string, _labels?: Labels, _options?: CounterOptions): Counter {
+    return NOOP_COUNTER;
+  }
+  gauge(_name: string, _labels?: Labels, _options?: GaugeOptions): Gauge {
+    return NOOP_GAUGE;
+  }
+  histogram(_name: string, _labels?: Labels, _options?: HistogramOptions): Histogram {
+    return NOOP_HISTOGRAM;
+  }
+  collect(): ReadonlyArray<MetricSample> {
+    return [];
+  }
   /** Always `false` — nothing was minted here, so nothing can be removed. */
-  remove(_name: string, _labels?: Labels): boolean { return false; }
+  remove(_name: string, _labels?: Labels): boolean {
+    return false;
+  }
   clear(): void {}
 }

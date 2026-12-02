@@ -18,7 +18,7 @@ import {
  */
 export class LibSqlDurableStateStore extends RelationalDurableStateStore {
   constructor(options: LibSqlDurableStateStoreOptions = {}) {
-    const resolvedOptions = (options as LibSqlDurableStateStoreOptionsType);
+    const resolvedOptions = options as LibSqlDurableStateStoreOptionsType;
     new LibSqlDurableStateStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'LibSqlDurableStateStore',

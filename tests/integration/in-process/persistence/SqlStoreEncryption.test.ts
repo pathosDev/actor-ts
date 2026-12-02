@@ -63,7 +63,11 @@ afterAll(() => {
   // test used can still be held for a moment after its store is closed — with
   // or without a hook, so it says nothing about what this suite tests.
   if (scratch === '') return;
-  try { rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* ignore */ }
+  try {
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    /* ignore */
+  }
 });
 
 /** A second connection to the same file — the table as an operator, or an attacker, sees it. */
@@ -75,7 +79,9 @@ async function rawTable(path: string): Promise<{
   const database = (await getSqliteDriver()).open(path);
   return {
     payload: (sql, ...params) => (database.prepare(sql).get(...params) as { payload: string }).payload,
-    run: (sql, ...params) => { database.prepare(sql).run(...params); },
+    run: (sql, ...params) => {
+      database.prepare(sql).run(...params);
+    },
     close: () => database.close(),
   };
 }
@@ -84,7 +90,10 @@ type SnapshotStoreCase = { readonly label: string; readonly make: () => Snapshot
 type DurableStateStoreCase = { readonly label: string; readonly make: () => DurableStateStore };
 
 const SNAPSHOT_STORES: ReadonlyArray<SnapshotStoreCase> = [
-  { label: 'SqliteSnapshotStore', make: () => new SqliteSnapshotStore(SqliteSnapshotStoreOptions.create().withPath(databasePath())) },
+  {
+    label: 'SqliteSnapshotStore',
+    make: () => new SqliteSnapshotStore(SqliteSnapshotStoreOptions.create().withPath(databasePath())),
+  },
   {
     label: 'PostgresSnapshotStore',
     make: () => new PostgresSnapshotStore(PostgresSnapshotStoreOptions.create().withPool(new FakePgPool())),
@@ -110,71 +119,73 @@ const DURABLE_STATE_STORES: ReadonlyArray<DurableStateStoreCase> = [
   },
 ];
 
-for (const { label, make } of SNAPSHOT_STORES) describe(`${label} — sealed snapshots`, () => {
-  test('a snapshot written under all three hooks loads back under them', async () => {
-    const store = make();
-    try {
-      await store.save('account-1', 4, STATE, SEALED);
-      const loaded = (await store.loadLatest<Account>('account-1', SEALED)).toNullable();
-      expect(loaded?.state).toEqual(STATE);
-      expect(loaded?.sequenceNr).toBe(4);
-      const before = (await store.loadBefore<Account>('account-1', 5, SEALED)).toNullable();
-      expect(before?.state).toEqual(STATE);
-    } finally {
-      await store.close?.();
-    }
+for (const { label, make } of SNAPSHOT_STORES)
+  describe(`${label} — sealed snapshots`, () => {
+    test('a snapshot written under all three hooks loads back under them', async () => {
+      const store = make();
+      try {
+        await store.save('account-1', 4, STATE, SEALED);
+        const loaded = (await store.loadLatest<Account>('account-1', SEALED)).toNullable();
+        expect(loaded?.state).toEqual(STATE);
+        expect(loaded?.sequenceNr).toBe(4);
+        const before = (await store.loadBefore<Account>('account-1', 5, SEALED)).toNullable();
+        expect(before?.state).toEqual(STATE);
+      } finally {
+        await store.close?.();
+      }
+    });
+
+    test('reading without the key, or with the wrong one, is refused', async () => {
+      const store = make();
+      try {
+        await store.save('account-1', 4, STATE, { encryption: ENCRYPTION });
+        await expect(store.loadLatest('account-1')).rejects.toBeInstanceOf(JournalError);
+        await expect(store.loadLatest('account-1', { encryption: WRONG_ENCRYPTION })).rejects.toThrow(/refused/);
+      } finally {
+        await store.close?.();
+      }
+    });
+
+    test('an actor without hooks keeps writing and reading plain rows', async () => {
+      const store = make();
+      try {
+        await store.save('account-1', 1, STATE);
+        expect((await store.loadLatest<Account>('account-1')).toNullable()?.state).toEqual(STATE);
+        // …which an actor that has since turned encryption on refuses (#965).
+        await expect(store.loadLatest('account-1', { encryption: ENCRYPTION })).rejects.toThrow(/plaintext JSON/);
+      } finally {
+        await store.close?.();
+      }
+    });
   });
 
-  test('reading without the key, or with the wrong one, is refused', async () => {
-    const store = make();
-    try {
-      await store.save('account-1', 4, STATE, { encryption: ENCRYPTION });
-      await expect(store.loadLatest('account-1')).rejects.toBeInstanceOf(JournalError);
-      await expect(store.loadLatest('account-1', { encryption: WRONG_ENCRYPTION })).rejects.toThrow(/refused/);
-    } finally {
-      await store.close?.();
-    }
-  });
+for (const { label, make } of DURABLE_STATE_STORES)
+  describe(`${label} — sealed durable state`, () => {
+    test('state upserted under all three hooks loads back under them, across revisions', async () => {
+      const store = make();
+      try {
+        await store.upsert('account-1', 0, STATE, SEALED);
+        const second: Account = { ...STATE, balance: 900 };
+        await store.upsert('account-1', 1, second, SEALED);
+        const loaded = (await store.load<Account>('account-1', SEALED)).toNullable();
+        expect(loaded?.revision).toBe(2);
+        expect(loaded?.state).toEqual(second);
+      } finally {
+        await store.close?.();
+      }
+    });
 
-  test('an actor without hooks keeps writing and reading plain rows', async () => {
-    const store = make();
-    try {
-      await store.save('account-1', 1, STATE);
-      expect((await store.loadLatest<Account>('account-1')).toNullable()?.state).toEqual(STATE);
-      // …which an actor that has since turned encryption on refuses (#965).
-      await expect(store.loadLatest('account-1', { encryption: ENCRYPTION })).rejects.toThrow(/plaintext JSON/);
-    } finally {
-      await store.close?.();
-    }
+    test('reading without the key, or with the wrong one, is refused', async () => {
+      const store = make();
+      try {
+        await store.upsert('account-1', 0, STATE, { encryption: ENCRYPTION });
+        await expect(store.load('account-1')).rejects.toBeInstanceOf(JournalError);
+        await expect(store.load('account-1', { encryption: WRONG_ENCRYPTION })).rejects.toThrow(/refused/);
+      } finally {
+        await store.close?.();
+      }
+    });
   });
-});
-
-for (const { label, make } of DURABLE_STATE_STORES) describe(`${label} — sealed durable state`, () => {
-  test('state upserted under all three hooks loads back under them, across revisions', async () => {
-    const store = make();
-    try {
-      await store.upsert('account-1', 0, STATE, SEALED);
-      const second: Account = { ...STATE, balance: 900 };
-      await store.upsert('account-1', 1, second, SEALED);
-      const loaded = (await store.load<Account>('account-1', SEALED)).toNullable();
-      expect(loaded?.revision).toBe(2);
-      expect(loaded?.state).toEqual(second);
-    } finally {
-      await store.close?.();
-    }
-  });
-
-  test('reading without the key, or with the wrong one, is refused', async () => {
-    const store = make();
-    try {
-      await store.upsert('account-1', 0, STATE, { encryption: ENCRYPTION });
-      await expect(store.load('account-1')).rejects.toBeInstanceOf(JournalError);
-      await expect(store.load('account-1', { encryption: WRONG_ENCRYPTION })).rejects.toThrow(/refused/);
-    } finally {
-      await store.close?.();
-    }
-  });
-});
 
 describe('the stored column, read and rewritten directly (SQLite)', () => {
   test('a sealed snapshot row holds no plaintext', async () => {
@@ -195,9 +206,7 @@ describe('the stored column, read and rewritten directly (SQLite)', () => {
 
   test('a snapshot row moved to another sequence number is refused (#612)', async () => {
     const path = databasePath();
-    const options = SqliteSnapshotStoreOptions.create()
-      .withPath(path)
-      .withKeepN(0);
+    const options = SqliteSnapshotStoreOptions.create().withPath(path).withKeepN(0);
     const store = new SqliteSnapshotStore(options);
     await store.save('account-1', 4, STATE, { encryption: ENCRYPTION });
     await store.close();
@@ -255,9 +264,7 @@ describe('the stored column, read and rewritten directly (SQLite)', () => {
     } finally {
       await strict.close();
     }
-    const migrationOptions = SqliteDurableStateStoreOptions.create()
-      .withPath(path)
-      .withAllowPlaintextRows(true);
+    const migrationOptions = SqliteDurableStateStoreOptions.create().withPath(path).withAllowPlaintextRows(true);
     const migrating = new SqliteDurableStateStore(migrationOptions);
     try {
       const loaded = (await migrating.load<Account>('account-1', { encryption: ENCRYPTION })).toNullable();
@@ -284,7 +291,9 @@ type AccountCommand = DepositCommand | BalanceCommand;
 type BalanceReply = { readonly kind: 'balance'; readonly balance: number };
 
 class EncryptedAccount extends DurableStateActor<AccountCommand, Account> {
-  protected override encryption(): EncryptionConfig | undefined { return ENCRYPTION; }
+  protected override encryption(): EncryptionConfig | undefined {
+    return ENCRYPTION;
+  }
 
   override async onCommand(command: AccountCommand): Promise<void> {
     if (command.kind === 'deposit') await this.persist({ ...this.state, balance: this.state.balance + command.amount });
@@ -293,17 +302,19 @@ class EncryptedAccount extends DurableStateActor<AccountCommand, Account> {
 }
 
 class ReplySink extends Actor<BalanceReply> {
-  constructor(private readonly replies: BalanceReply[]) { super(); }
-  override onReceive(reply: BalanceReply): void { this.replies.push(reply); }
+  constructor(private readonly replies: BalanceReply[]) {
+    super();
+  }
+  override onReceive(reply: BalanceReply): void {
+    this.replies.push(reply);
+  }
 }
 
 describe('DurableStateActor with encryption() over a SQL store (#1802)', () => {
   test('starts instead of being refused, seals its row, and recovers it after a restart', async () => {
     const path = databasePath();
     const store = new SqliteDurableStateStore(SqliteDurableStateStoreOptions.create().withPath(path));
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('sql-store-encryption', systemOptions);
     const replies: BalanceReply[] = [];
     const accountOptions = DurableStateOptions.create<Account>()

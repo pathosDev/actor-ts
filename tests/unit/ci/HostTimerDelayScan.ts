@@ -30,7 +30,10 @@ function blankNonCode(source: string): string {
   while (index < source.length) {
     const character = source[index];
     if (character === '/' && source[index + 1] === '/') {
-      while (index < source.length && source[index] !== '\n') { out[index] = ' '; index++; }
+      while (index < source.length && source[index] !== '\n') {
+        out[index] = ' ';
+        index++;
+      }
       continue;
     }
     if (character === '/' && source[index + 1] === '*') {
@@ -38,7 +41,11 @@ function blankNonCode(source: string): string {
         if (source[index] !== '\n') out[index] = ' ';
         index++;
       }
-      if (index < source.length) { out[index] = ' '; out[index + 1] = ' '; index += 2; }
+      if (index < source.length) {
+        out[index] = ' ';
+        out[index + 1] = ' ';
+        index += 2;
+      }
       continue;
     }
     if (character === "'" || character === '"' || character === '`') {
@@ -127,7 +134,9 @@ function sourceFiles(directory: string, found: string[] = []): string[] {
 }
 
 const relativeToRoot = (absolutePath: string): string =>
-  absolutePath.split(BACKSLASH).join('/')
+  absolutePath
+    .split(BACKSLASH)
+    .join('/')
     .slice(REPOSITORY_ROOT.split(BACKSLASH).join('/').length + 1);
 
 export type FileTimers = { readonly file: string; readonly unclamped: number };

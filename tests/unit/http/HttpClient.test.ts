@@ -40,11 +40,17 @@ async function serve(handler: (request: IncomingMessage, response: ServerRespons
     // A capped client aborts mid-write, so the write side fails with EPIPE /
     // ECONNRESET on purpose.  Swallow it: an unhandled 'error' on the
     // response would take the whole test process down.
-    response.on('error', () => { /* client went away — that is the test */ });
-    request.on('error', () => { /* ditto */ });
+    response.on('error', () => {
+      /* client went away — that is the test */
+    });
+    request.on('error', () => {
+      /* ditto */
+    });
     handler(request, response);
   });
-  server.on('clientError', () => { /* half-open sockets during teardown */ });
+  server.on('clientError', () => {
+    /* half-open sockets during teardown */
+  });
   // Sockets are destroyed by hand at teardown: fetch keeps connections alive,
   // and `server.close()` alone waits for them, which would stall every test.
   const sockets = new Set<Socket>();
@@ -156,8 +162,7 @@ describe('HttpClient — response size cap', () => {
     const strict = new HttpClient({ maxResponseBytes: 1024 });
     expect((await strict.get(url, { maxResponseBytes: 8192 })).body.byteLength).toBe(4096);
     const generous = new HttpClient({ maxResponseBytes: 1024 * 1024 });
-    expect(await failureOf(() => generous.get(url, { maxResponseBytes: 100 })))
-      .toBeInstanceOf(HttpResponseTooLargeError);
+    expect(await failureOf(() => generous.get(url, { maxResponseBytes: 100 }))).toBeInstanceOf(HttpResponseTooLargeError);
   });
 
   test('a multi-chunk body reassembles byte-exactly', async () => {
@@ -173,7 +178,10 @@ describe('HttpClient — response size cap', () => {
   });
 
   test('bodyless responses still work — 204 and HEAD', async () => {
-    const noContent = await serve((_request, response) => { response.writeHead(204); response.end(); });
+    const noContent = await serve((_request, response) => {
+      response.writeHead(204);
+      response.end();
+    });
     const client = new HttpClient();
     const empty = await client.get(noContent);
     expect(empty.status).toBe(204);
@@ -197,7 +205,10 @@ describe('HttpClient — response size cap', () => {
 
 describe('HttpClient — default deadline', () => {
   /** A server that accepts the request and never answers it. */
-  const silent = (): Promise<string> => serve(() => { /* never responds */ });
+  const silent = (): Promise<string> =>
+    serve(() => {
+      /* never responds */
+    });
 
   test('a request with no timeoutMs is still bounded by defaultTimeoutMs', async () => {
     const url = await silent();
@@ -214,7 +225,10 @@ describe('HttpClient — default deadline', () => {
 
   test('timeoutMs: 0 opts one call out of the default deadline', async () => {
     const url = await serve((_request, response) => {
-      setTimeout(() => { response.writeHead(200); response.end('late'); }, 300);
+      setTimeout(() => {
+        response.writeHead(200);
+        response.end('late');
+      }, 300);
     });
     const client = new HttpClient({ defaultTimeoutMs: 25 });
     expect(await failureOf(() => client.get(url))).toBeDefined();
@@ -226,19 +240,15 @@ describe('HttpClient — default deadline', () => {
 describe('HttpClientOptions', () => {
   test('the builder and a plain object configure the same client', async () => {
     const url = await serve(fixedBody(4096));
-    const clientOptions = HttpClientOptions.create()
-      .withMaxResponseBytes(1024)
-      .withDefaultTimeoutMs(5_000);
-    expect(await failureOf(() => new HttpClient(clientOptions).get(url)))
-      .toBeInstanceOf(HttpResponseTooLargeError);
-    expect(await failureOf(() => new HttpClient({ maxResponseBytes: 1024, defaultTimeoutMs: 5_000 }).get(url)))
-      .toBeInstanceOf(HttpResponseTooLargeError);
+    const clientOptions = HttpClientOptions.create().withMaxResponseBytes(1024).withDefaultTimeoutMs(5_000);
+    expect(await failureOf(() => new HttpClient(clientOptions).get(url))).toBeInstanceOf(HttpResponseTooLargeError);
+    expect(await failureOf(() => new HttpClient({ maxResponseBytes: 1024, defaultTimeoutMs: 5_000 }).get(url))).toBeInstanceOf(
+      HttpResponseTooLargeError,
+    );
   });
 
   test('every withX writes its own field', () => {
-    const clientOptions = HttpClientOptions.create()
-      .withMaxResponseBytes(4242)
-      .withDefaultTimeoutMs(1234);
+    const clientOptions = HttpClientOptions.create().withMaxResponseBytes(4242).withDefaultTimeoutMs(1234);
     expect({ ...clientOptions }).toEqual({ maxResponseBytes: 4242, defaultTimeoutMs: 1234 });
   });
 
@@ -264,9 +274,7 @@ describe('HttpClientOptions', () => {
   });
 
   test('every redirect withX writes its own field', () => {
-    const clientOptions = HttpClientOptions.create()
-      .withRedirect('error')
-      .withMaxRedirects(2);
+    const clientOptions = HttpClientOptions.create().withRedirect('error').withMaxRedirects(2);
     expect({ ...clientOptions }).toEqual({ redirect: 'error', maxRedirects: 2 });
   });
 });
@@ -282,7 +290,10 @@ describe('HttpClientOptions', () => {
  * that failed to arm would hang the test rather than pass it.
  */
 describe('HttpClient — per-request limits are validated', () => {
-  const silent = (): Promise<string> => serve(() => { /* never responds */ });
+  const silent = (): Promise<string> =>
+    serve(() => {
+      /* never responds */
+    });
 
   test('a NaN or negative timeoutMs is refused instead of disarming the deadline', async () => {
     const url = await silent();
@@ -301,8 +312,7 @@ describe('HttpClient — per-request limits are validated', () => {
     });
     const client = new HttpClient({ maxResponseBytes: 2048 });
     for (const maxResponseBytes of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1, 1.5]) {
-      expect(await failureOf(() => client.get(url, { maxResponseBytes, timeoutMs: 60_000 })))
-        .toBeInstanceOf(OptionsError);
+      expect(await failureOf(() => client.get(url, { maxResponseBytes, timeoutMs: 60_000 }))).toBeInstanceOf(OptionsError);
     }
   });
 
@@ -319,8 +329,7 @@ describe('HttpClient — per-request limits are validated', () => {
 
   test('an unknown per-request redirect mode is refused', async () => {
     const url = await silent();
-    expect(await failureOf(() => new HttpClient().get(url, { redirect: 'sideways' as 'follow' })))
-      .toBeInstanceOf(OptionsError);
+    expect(await failureOf(() => new HttpClient().get(url, { redirect: 'sideways' as 'follow' }))).toBeInstanceOf(OptionsError);
   });
 
   /**
@@ -332,7 +341,10 @@ describe('HttpClient — per-request limits are validated', () => {
    */
   test('the per-request and client-wide rules for the same field stay different', async () => {
     const url = await serve((_request, response) => {
-      setTimeout(() => { response.writeHead(200); response.end('late'); }, 200);
+      setTimeout(() => {
+        response.writeHead(200);
+        response.end('late');
+      }, 200);
     });
     const client = new HttpClient({ defaultTimeoutMs: 25 });
     expect((await client.get(url, { timeoutMs: 0 })).text()).toBe('late');
@@ -396,7 +408,11 @@ async function redirectServer(
       return;
     }
     const hop = route(path, hits);
-    if (hop === null) { response.writeHead(404); response.end(); return; }
+    if (hop === null) {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
     response.writeHead(hop.status, hop.location === undefined ? {} : { location: hop.location });
     response.end('redirect-body');
   });
@@ -445,8 +461,9 @@ describe('HttpClient — redirect policy', () => {
 
   test('maxRedirects: 0 refuses the first redirect', async () => {
     const server = await redirectServer((path) => (path === '/start' ? { status: 302, location: '/end' } : null));
-    expect(await failureOf(() => new HttpClient({ maxRedirects: 0 }).get(`${server.url}/start`)))
-      .toBeInstanceOf(HttpRedirectError);
+    expect(await failureOf(() => new HttpClient({ maxRedirects: 0 }).get(`${server.url}/start`))).toBeInstanceOf(
+      HttpRedirectError,
+    );
     expect(server.hits.get('/end')).toBeUndefined();
   });
 
@@ -455,8 +472,7 @@ describe('HttpClient — redirect policy', () => {
     const client = new HttpClient({ redirect: 'error' });
     expect((await client.get(`${server.url}/start`, { redirect: 'follow' })).status).toBe(200);
     const strict = new HttpClient();
-    expect(await failureOf(() => strict.get(`${server.url}/start`, { maxRedirects: 0 })))
-      .toBeInstanceOf(HttpRedirectError);
+    expect(await failureOf(() => strict.get(`${server.url}/start`, { maxRedirects: 0 }))).toBeInstanceOf(HttpRedirectError);
   });
 
   test('a 3xx without a Location is the final answer, not a redirect', async () => {
@@ -467,20 +483,15 @@ describe('HttpClient — redirect policy', () => {
   });
 
   test('a non-HTTP(S) redirect target is refused', async () => {
-    const server = await redirectServer(
-      (path) => (path === '/start' ? { status: 302, location: 'file:///etc/passwd' } : null),
-    );
+    const server = await redirectServer((path) => (path === '/start' ? { status: 302, location: 'file:///etc/passwd' } : null));
     const error = await failureOf(() => new HttpClient().get(`${server.url}/start`));
     expect(error).toBeInstanceOf(HttpRedirectError);
     expect((error as HttpRedirectError).message).toContain('non-HTTP(S)');
   });
 
   test('an unparseable Location is refused rather than followed blindly', async () => {
-    const server = await redirectServer(
-      (path) => (path === '/start' ? { status: 302, location: 'http://[not-a-host' } : null),
-    );
-    expect(await failureOf(() => new HttpClient().get(`${server.url}/start`)))
-      .toBeInstanceOf(HttpRedirectError);
+    const server = await redirectServer((path) => (path === '/start' ? { status: 302, location: 'http://[not-a-host' } : null));
+    expect(await failureOf(() => new HttpClient().get(`${server.url}/start`))).toBeInstanceOf(HttpRedirectError);
   });
 });
 
@@ -497,9 +508,7 @@ describe('HttpClient — what a followed hop carries', () => {
 
   test('a cross-origin hop drops authorization and cookie', async () => {
     const target = await redirectServer(() => null);
-    const origin = await redirectServer(
-      (path) => (path === '/start' ? { status: 307, location: `${target.url}/end` } : null),
-    );
+    const origin = await redirectServer((path) => (path === '/start' ? { status: 307, location: `${target.url}/end` } : null));
     const response = await new HttpClient().get(`${origin.url}/start`, {
       headers: { authorization: 'Bearer secret-token', cookie: 'session=abc', 'x-trace': 'keep-me' },
     });
@@ -531,15 +540,14 @@ describe('HttpClient — what a followed hop carries', () => {
 
   test('302 after a POST continues as a GET, per the Fetch spec', async () => {
     const server = await redirectServer((path) => (path === '/start' ? { status: 302, location: '/end' } : null));
-    const echo = (await new HttpClient().post(`${server.url}/start`, { body: { sku: 'book-1' } }))
-      .json<EchoedRequest>();
+    const echo = (await new HttpClient().post(`${server.url}/start`, { body: { sku: 'book-1' } })).json<EchoedRequest>();
     expect(echo.method).toBe('GET');
     expect(echo.body).toBe('');
   });
 
   test('a relative Location resolves against the hop that sent it', async () => {
-    const server = await redirectServer(
-      (path) => (path === '/deep/nested/start' ? { status: 302, location: '../../end' } : null),
+    const server = await redirectServer((path) =>
+      path === '/deep/nested/start' ? { status: 302, location: '../../end' } : null,
     );
     const response = await new HttpClient().get(`${server.url}/deep/nested/start`);
     expect(response.url).toBe(`${server.url}/end`);
@@ -552,7 +560,11 @@ describe('HttpClient — limits are cumulative across a chain', () => {
     const server = await serve((request, response) => {
       const path = request.url ?? '/';
       const match = /^\/slow\/(\d+)$/.exec(path);
-      if (match === null) { response.writeHead(200); response.end('done'); return; }
+      if (match === null) {
+        response.writeHead(200);
+        response.end('done');
+        return;
+      }
       // Each hop is comfortably inside the deadline; three of them are not.
       setTimeout(() => {
         response.writeHead(302, { location: `/slow/${Number(match[1]) + 1}` });
@@ -631,9 +643,7 @@ describe('HttpClient — the URLs its errors name (found while #1458)', () => {
     const location = 'https://tenant:s3cr3t@moved.example/@scope/pkg?login_hint=a@b';
     const server = await redirectServer((path) => (path === '/@scope/start' ? { status: 302, location } : null));
     const { host } = new URL(server.url);
-    const error = await failureOf(
-      () => new HttpClient({ redirect: 'error' }).get(`http://user:hunter2@${host}/@scope/start`),
-    );
+    const error = await failureOf(() => new HttpClient({ redirect: 'error' }).get(`http://user:hunter2@${host}/@scope/start`));
     const refusal = error as HttpRedirectError;
     expect(refusal.url).toBe(`http://***@${host}/@scope/start`);
     expect(refusal.location).toBe('https://***@moved.example/@scope/pkg?login_hint=a@b');
@@ -646,9 +656,7 @@ describe('HttpClient — the URLs its errors name (found while #1458)', () => {
     // without masking it would print a password the Location never named.
     const server = await redirectServer((path) => (path === '/start' ? { status: 302, location: '/next' } : null));
     const { host } = new URL(server.url);
-    const error = await failureOf(
-      () => new HttpClient({ redirect: 'error' }).get(`http://user:hunter2@${host}/start`),
-    );
+    const error = await failureOf(() => new HttpClient({ redirect: 'error' }).get(`http://user:hunter2@${host}/start`));
     const refusal = error as HttpRedirectError;
     expect(refusal.location).toBe(`http://***@${host}/next`);
     expect(refusal.message).not.toContain('hunter2');
@@ -672,7 +680,7 @@ describe('HttpClient — the URLs its errors name (found while #1458)', () => {
   test.each(userinfoTheScanCannotSee)('a refused redirect to %p masks its credential', async (location, named) => {
     const server = await redirectServer((path) => (path === '/start' ? { status: 302, location } : null));
     for (const client of [new HttpClient({ redirect: 'error' }), new HttpClient({ maxRedirects: 0 })]) {
-      const refusal = await failureOf(() => client.get(`${server.url}/start`)) as HttpRedirectError;
+      const refusal = (await failureOf(() => client.get(`${server.url}/start`))) as HttpRedirectError;
       expect(refusal).toBeInstanceOf(HttpRedirectError);
       expect(refusal.location).toBe(named);
       for (const secret of ['s3cr3t', 'tenant']) {
@@ -715,7 +723,9 @@ describe('HttpClient — the URLs its errors name (found while #1458)', () => {
    */
   test('a fetch that fails on a credentialed URL propagates no part of the credential', async () => {
     const closed = await closedPort();
-    const error = await failureOf(() => new HttpClient({ defaultTimeoutMs: 4_000 }).get(`http://user:hunter2@127.0.0.1:${closed}/start`));
+    const error = await failureOf(() =>
+      new HttpClient({ defaultTimeoutMs: 4_000 }).get(`http://user:hunter2@127.0.0.1:${closed}/start`),
+    );
     expect(error).toBeInstanceOf(Error);
     expect(everyStringOf(error as Error)).not.toContain('hunter2');
     // Still the runtime's own error, answering what a caller branches on.
@@ -728,14 +738,20 @@ describe('HttpClient — the URLs its errors name (found while #1458)', () => {
     // real broken connection may as well fail the fetch itself, and this is
     // about the read.
     const original = globalThis.fetch;
-    globalThis.fetch = (async () => new Response(new ReadableStream<Uint8Array>({
-      pull(controller): void {
-        controller.error(Object.assign(new TypeError('The socket connection was closed unexpectedly.'), {
-          code: 'ECONNRESET',
-          path: 'http://user:hunter2@feed.example/body',
-        }));
-      },
-    }), { status: 200 })) as unknown as typeof fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller): void {
+            controller.error(
+              Object.assign(new TypeError('The socket connection was closed unexpectedly.'), {
+                code: 'ECONNRESET',
+                path: 'http://user:hunter2@feed.example/body',
+              }),
+            );
+          },
+        }),
+        { status: 200 },
+      )) as unknown as typeof fetch;
     try {
       const error = await failureOf(() => new HttpClient().get('http://user:hunter2@feed.example/body'));
       expect(error).toBeInstanceOf(TypeError);
@@ -747,7 +763,7 @@ describe('HttpClient — the URLs its errors name (found while #1458)', () => {
     }
   });
 
-  test('a fetch that fails on a credential-free URL propagates the runtime\'s error itself', async () => {
+  test("a fetch that fails on a credential-free URL propagates the runtime's error itself", async () => {
     const closed = await closedPort();
     let thrown: unknown;
     const original = globalThis.fetch;
@@ -779,9 +795,7 @@ describe('HttpClient — the URLs its errors name (found while #1458)', () => {
 
   test('a body over the cap masks the credential of the URL that sent it, and nothing past it', async () => {
     const { host } = new URL(await serve(fixedBody(4096)));
-    const error = await failureOf(
-      () => new HttpClient({ maxResponseBytes: 1024 }).get(`http://user:hunter2@${host}/@scope/pkg`),
-    );
+    const error = await failureOf(() => new HttpClient({ maxResponseBytes: 1024 }).get(`http://user:hunter2@${host}/@scope/pkg`));
     expect(error).toBeInstanceOf(HttpResponseTooLargeError);
     expect((error as HttpResponseTooLargeError).url).toBe(`http://***@${host}/@scope/pkg`);
     expect((error as HttpResponseTooLargeError).message).not.toContain('hunter2');
@@ -863,7 +877,9 @@ async function recordingTimersWhile(act: () => Promise<void>): Promise<RecordedT
 function elapse(timeout: RecordedTimeout | undefined): readonly RecordedTimeout[] {
   if (timeout === undefined) throw new Error('no timer was armed to elapse');
   clearTimeout(timeout.handle);
-  return recordingTimers(() => { (timeout.callback as () => void)(); }).timeouts;
+  return recordingTimers(() => {
+    (timeout.callback as () => void)();
+  }).timeouts;
 }
 
 const delaysOf = (timeouts: readonly RecordedTimeout[]): unknown[] => timeouts.map((timeout) => timeout.delayMs);
@@ -881,9 +897,13 @@ describe('HttpClient — a deadline past the host timer ceiling (found while #87
   // the request almost as soon as it was sent.
 
   /** Answers after a pause, long enough that a deadline armed as 1 ms has fired first. */
-  const slow = (): Promise<string> => serve((_request, response) => {
-    setTimeout(() => { response.writeHead(200); response.end('late'); }, 150);
-  });
+  const slow = (): Promise<string> =>
+    serve((_request, response) => {
+      setTimeout(() => {
+        response.writeHead(200);
+        response.end('late');
+      }, 150);
+    });
 
   test('a 2^31 ms timeoutMs lets a slow answer arrive instead of aborting at once', async () => {
     const url = await slow();
@@ -921,7 +941,9 @@ describe('HttpClient — a deadline past the host timer ceiling (found while #87
   });
 
   test('the request is aborted once the last link elapses, and not before', async () => {
-    const url = await serve(() => { /* never answers */ });
+    const url = await serve(() => {
+      /* never answers */
+    });
     const sending = recordingTimers(() => new HttpClient().get(url, { timeoutMs: CEILING_PLUS_ONE_MS }));
     // Observed from the start, so an early failure below leaves no unhandled
     // rejection behind; the silent server's teardown ends the request anyway.
@@ -941,7 +963,10 @@ describe('HttpClient — a deadline past the host timer ceiling (found while #87
   test('a deadline at the ceiling is still the one unreferenced host timer it always was', async () => {
     const url = await serve(fixedBody(64));
     const sending = recordingTimers(() => new HttpClient().get(url, { timeoutMs: MAX_TIMER_DELAY_MS }));
-    const receivedBytes = sending.result.then((response) => response.body.byteLength, (error: unknown) => error);
+    const receivedBytes = sending.result.then(
+      (response) => response.body.byteLength,
+      (error: unknown) => error,
+    );
     expect(delaysOf(sending.timeouts)).toEqual([MAX_TIMER_DELAY_MS]);
     expect(sending.timeouts.map(isReferenced)).toEqual([false]);
     expect(await receivedBytes).toBe(64);

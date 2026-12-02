@@ -1,10 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Config, ConfigError } from '../../../../src/index.js';
-import {
-  BrokerActor,
-  type BrokerCommonOptionsType,
-  type RetiredLeaves,
-} from '../../../../src/io/index.js';
+import { BrokerActor, type BrokerCommonOptionsType, type RetiredLeaves } from '../../../../src/io/index.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
 import { createTestActorSystem } from '../../../util/TestActorSystem.js';
 
@@ -23,7 +19,7 @@ import { createTestActorSystem } from '../../../util/TestActorSystem.js';
  */
 
 /** `true` exactly when `A` and `B` are the same type. */
-type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
 /** Compiles only for `true`. */
 type Assert<Condition extends true> = Condition;
@@ -50,21 +46,41 @@ type PreStartOutcome = { settled: boolean; failure: unknown; ledgerName?: string
 
 /** A broker as an application would write one, from the package's doors alone. */
 class LedgerBroker extends BrokerActor<LedgerOptions, NoopCommand, string> {
-  constructor(private readonly outcome: PreStartOutcome) { super({}); }
+  constructor(private readonly outcome: PreStartOutcome) {
+    super({});
+  }
 
-  protected configKey(): string { return LEDGER_ROOT; }
-  protected builtInDefaultOptions(): Partial<LedgerOptions> { return {}; }
+  protected configKey(): string {
+    return LEDGER_ROOT;
+  }
+  protected builtInDefaultOptions(): Partial<LedgerOptions> {
+    return {};
+  }
   protected readOptionsFromConfig(config: Config): Partial<LedgerOptions> {
     const path = `${LEDGER_ROOT}.ledger-name`;
     return config.hasPath(path) ? { ledgerName: config.getString(path) } : {};
   }
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_LEDGER_LEAVES; }
-  protected requiredOptions(): ReadonlyArray<keyof LedgerOptions> { return []; }
-  protected endpointLabel(): string { return 'ledger://local'; }
-  protected async connectImplementation(): Promise<void> { /* nothing to open */ }
-  protected async disconnectImplementation(): Promise<void> { /* nothing to close */ }
-  protected async dispatchOutgoing(): Promise<void> { /* never sends */ }
-  protected onCommand(): void { /* never receives */ }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_LEDGER_LEAVES;
+  }
+  protected requiredOptions(): ReadonlyArray<keyof LedgerOptions> {
+    return [];
+  }
+  protected endpointLabel(): string {
+    return 'ledger://local';
+  }
+  protected async connectImplementation(): Promise<void> {
+    /* nothing to open */
+  }
+  protected async disconnectImplementation(): Promise<void> {
+    /* nothing to close */
+  }
+  protected async dispatchOutgoing(): Promise<void> {
+    /* never sends */
+  }
+  protected onCommand(): void {
+    /* never receives */
+  }
 
   override async preStart(): Promise<void> {
     try {
@@ -95,8 +111,9 @@ describe('RetiredLeaves on the actor-ts/io door', () => {
   test('an override typed with it refuses the retired spelling at start, naming both paths', async () => {
     const outcome = await startLedger(`${LEDGER_ROOT} { ledgerName = "orders" }`);
     expect(outcome.failure).toBeInstanceOf(ConfigError);
-    expect((outcome.failure as ConfigError).message)
-      .toContain(`${LEDGER_ROOT}.ledgerName has been renamed to ${LEDGER_ROOT}.ledger-name`);
+    expect((outcome.failure as ConfigError).message).toContain(
+      `${LEDGER_ROOT}.ledgerName has been renamed to ${LEDGER_ROOT}.ledger-name`,
+    );
   });
 
   test('and reads the spelling that replaced it', async () => {

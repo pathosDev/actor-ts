@@ -104,7 +104,9 @@ export const MariaDbSnapshotStoreOptions = MariaDbSnapshotStoreOptionsBuilder;
 
 /** The connection rules every MariaDB store shares — see `MariaDbOptionsValidatorBase`. */
 export class MariaDbSnapshotStoreOptionsValidator extends MariaDbOptionsValidatorBase<MariaDbSnapshotStoreOptionsType> {
-  constructor() { super('MariaDbSnapshotStoreOptions'); }
+  constructor() {
+    super('MariaDbSnapshotStoreOptions');
+  }
 
   protected rules(s: Partial<MariaDbSnapshotStoreOptionsType>): void {
     this.checkConnection(s);

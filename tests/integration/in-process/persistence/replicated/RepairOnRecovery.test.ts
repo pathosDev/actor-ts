@@ -67,11 +67,17 @@ class Counter extends ReplicatedEventSourcedActor<Command, Event, State> {
     super();
   }
 
-  initialState(): State { return { value: 0 }; }
+  initialState(): State {
+    return { value: 0 };
+  }
 
-  onEvent(state: State, event: Event): State { return { value: state.value + event.amount }; }
+  onEvent(state: State, event: Event): State {
+    return { value: state.value + event.amount };
+  }
 
-  override onRecoveryComplete(state: State): void { this.observations.recovered.push(state); }
+  override onRecoveryComplete(state: State): void {
+    this.observations.recovered.push(state);
+  }
 
   async onCommand(_state: State, command: Command): Promise<void> {
     await this.persist({ kind: 'added', amount: command.amount });

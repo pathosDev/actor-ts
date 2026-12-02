@@ -123,24 +123,23 @@ describe('sqliteDialect — error classification', () => {
 describe('postgresDialect — golden DML', () => {
   test('tag insert skips duplicates via ON CONFLICT DO NOTHING', () => {
     expect(norm(postgresDialect.insertTagSql('events_tags'))).toBe(
-      'INSERT INTO events_tags(persistence_id, sequence_nr, tag, timestamp) '
-      + 'VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+      'INSERT INTO events_tags(persistence_id, sequence_nr, tag, timestamp) ' + 'VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
     );
   });
 
   test('deleted_to upsert is monotonic via GREATEST', () => {
     expect(norm(postgresDialect.upsertDeletedToSql('events_meta'))).toBe(
       'INSERT INTO events_meta(persistence_id, deleted_to) VALUES ($1, $2) '
-      + 'ON CONFLICT (persistence_id) DO UPDATE SET '
-      + 'deleted_to = GREATEST(events_meta.deleted_to, EXCLUDED.deleted_to)',
+        + 'ON CONFLICT (persistence_id) DO UPDATE SET '
+        + 'deleted_to = GREATEST(events_meta.deleted_to, EXCLUDED.deleted_to)',
     );
   });
 
   test('snapshot upsert overwrites payload and timestamp', () => {
     expect(norm(postgresDialect.upsertSnapshotSql('snapshots'))).toBe(
       'INSERT INTO snapshots(persistence_id, sequence_nr, payload, timestamp) VALUES ($1, $2, $3, $4) '
-      + 'ON CONFLICT (persistence_id, sequence_nr) DO UPDATE SET '
-      + 'payload = EXCLUDED.payload, timestamp = EXCLUDED.timestamp',
+        + 'ON CONFLICT (persistence_id, sequence_nr) DO UPDATE SET '
+        + 'payload = EXCLUDED.payload, timestamp = EXCLUDED.timestamp',
     );
   });
 
@@ -148,7 +147,7 @@ describe('postgresDialect — golden DML', () => {
     const prune = postgresDialect.pruneSnapshotsStatement('snapshots');
     expect(norm(prune.sql)).toBe(
       'DELETE FROM snapshots WHERE persistence_id = $1 AND sequence_nr NOT IN ( '
-      + 'SELECT sequence_nr FROM snapshots WHERE persistence_id = $1 ORDER BY sequence_nr DESC LIMIT $2)',
+        + 'SELECT sequence_nr FROM snapshots WHERE persistence_id = $1 ORDER BY sequence_nr DESC LIMIT $2)',
     );
     expect(prune.params('account-1', 2)).toEqual(['account-1', 2]);
   });
@@ -156,7 +155,7 @@ describe('postgresDialect — golden DML', () => {
   test('durable-state insert is guarded, so a collision is zero affected rows', () => {
     expect(norm(postgresDialect.insertStateSql('durable_state'))).toBe(
       'INSERT INTO durable_state(persistence_id, revision, payload, timestamp) VALUES ($1, $2, $3, $4) '
-      + 'ON CONFLICT (persistence_id) DO NOTHING',
+        + 'ON CONFLICT (persistence_id) DO NOTHING',
     );
     expect(postgresDialect.stateInsertConflictSignal).toBe('affected-rows');
   });
@@ -166,12 +165,12 @@ describe('postgresDialect — golden DDL', () => {
   test('journal DDL is three tables plus two separate indexes', () => {
     expect(postgresDialect.journalDdl(tables).map(norm)).toEqual([
       'CREATE TABLE IF NOT EXISTS events ( persistence_id TEXT NOT NULL, sequence_nr BIGINT NOT NULL, '
-      + 'payload TEXT NOT NULL, tags TEXT, timestamp BIGINT NOT NULL, '
-      + 'PRIMARY KEY (persistence_id, sequence_nr) )',
+        + 'payload TEXT NOT NULL, tags TEXT, timestamp BIGINT NOT NULL, '
+        + 'PRIMARY KEY (persistence_id, sequence_nr) )',
       'CREATE INDEX IF NOT EXISTS idx_events_pid ON events(persistence_id)',
       'CREATE TABLE IF NOT EXISTS events_tags ( persistence_id TEXT NOT NULL, sequence_nr BIGINT NOT NULL, '
-      + 'tag TEXT NOT NULL, timestamp BIGINT NOT NULL, '
-      + 'PRIMARY KEY (tag, timestamp, persistence_id, sequence_nr) )',
+        + 'tag TEXT NOT NULL, timestamp BIGINT NOT NULL, '
+        + 'PRIMARY KEY (tag, timestamp, persistence_id, sequence_nr) )',
       'CREATE INDEX IF NOT EXISTS idx_events_tags_pid_seq ON events_tags(persistence_id, sequence_nr)',
       'CREATE TABLE IF NOT EXISTS events_meta ( persistence_id TEXT PRIMARY KEY, deleted_to BIGINT NOT NULL )',
     ]);
@@ -180,11 +179,11 @@ describe('postgresDialect — golden DDL', () => {
   test('snapshot and durable-state DDL', () => {
     expect(postgresDialect.snapshotDdl('snapshots').map(norm)).toEqual([
       'CREATE TABLE IF NOT EXISTS snapshots ( persistence_id TEXT NOT NULL, sequence_nr BIGINT NOT NULL, '
-      + 'payload TEXT NOT NULL, timestamp BIGINT NOT NULL, PRIMARY KEY (persistence_id, sequence_nr) )',
+        + 'payload TEXT NOT NULL, timestamp BIGINT NOT NULL, PRIMARY KEY (persistence_id, sequence_nr) )',
     ]);
     expect(postgresDialect.durableStateDdl('durable_state').map(norm)).toEqual([
       'CREATE TABLE IF NOT EXISTS durable_state ( persistence_id TEXT PRIMARY KEY, revision BIGINT NOT NULL, '
-      + 'payload TEXT NOT NULL, timestamp BIGINT NOT NULL )',
+        + 'payload TEXT NOT NULL, timestamp BIGINT NOT NULL )',
     ]);
   });
 });
@@ -230,14 +229,14 @@ describe('mariaDbDialect — golden DML', () => {
   test('deleted_to upsert is monotonic via GREATEST', () => {
     expect(norm(mariaDbDialect.upsertDeletedToSql('events_meta'))).toBe(
       'INSERT INTO events_meta(persistence_id, deleted_to) VALUES (?, ?) '
-      + 'ON DUPLICATE KEY UPDATE deleted_to = GREATEST(deleted_to, VALUES(deleted_to))',
+        + 'ON DUPLICATE KEY UPDATE deleted_to = GREATEST(deleted_to, VALUES(deleted_to))',
     );
   });
 
   test('snapshot upsert overwrites payload and timestamp', () => {
     expect(norm(mariaDbDialect.upsertSnapshotSql('snapshots'))).toBe(
       'INSERT INTO snapshots(persistence_id, sequence_nr, payload, timestamp) VALUES (?, ?, ?, ?) '
-      + 'ON DUPLICATE KEY UPDATE payload = VALUES(payload), timestamp = VALUES(timestamp)',
+        + 'ON DUPLICATE KEY UPDATE payload = VALUES(payload), timestamp = VALUES(timestamp)',
     );
   });
 
@@ -247,9 +246,9 @@ describe('mariaDbDialect — golden DML', () => {
     // being deleted from, so the subquery has to be materialized.
     expect(norm(prune.sql)).toBe(
       'DELETE FROM snapshots WHERE persistence_id = ? AND sequence_nr NOT IN ( '
-      + 'SELECT keep_seq FROM ( '
-      + 'SELECT sequence_nr AS keep_seq FROM snapshots WHERE persistence_id = ? ORDER BY sequence_nr DESC LIMIT ? '
-      + ') AS keep)',
+        + 'SELECT keep_seq FROM ( '
+        + 'SELECT sequence_nr AS keep_seq FROM snapshots WHERE persistence_id = ? ORDER BY sequence_nr DESC LIMIT ? '
+        + ') AS keep)',
     );
     expect(prune.params('account-1', 2)).toEqual(['account-1', 'account-1', 2]);
   });
@@ -268,30 +267,30 @@ describe('mariaDbDialect — golden DDL', () => {
     // versions, so indexes are declared inside CREATE TABLE.
     expect(mariaDbDialect.journalDdl(tables).map(norm)).toEqual([
       'CREATE TABLE IF NOT EXISTS events ( persistence_id VARCHAR(255) COLLATE utf8mb4_bin NOT NULL, '
-      + 'sequence_nr BIGINT NOT NULL, '
-      + 'payload LONGTEXT NOT NULL, tags TEXT, timestamp BIGINT NOT NULL, '
-      + 'PRIMARY KEY (persistence_id, sequence_nr), INDEX idx_events_pid (persistence_id) )',
+        + 'sequence_nr BIGINT NOT NULL, '
+        + 'payload LONGTEXT NOT NULL, tags TEXT, timestamp BIGINT NOT NULL, '
+        + 'PRIMARY KEY (persistence_id, sequence_nr), INDEX idx_events_pid (persistence_id) )',
       'CREATE TABLE IF NOT EXISTS events_tags ( persistence_id VARCHAR(255) COLLATE utf8mb4_bin NOT NULL, '
-      + 'sequence_nr BIGINT NOT NULL, '
-      + 'tag VARCHAR(255) COLLATE utf8mb4_bin NOT NULL, timestamp BIGINT NOT NULL, '
-      + 'PRIMARY KEY (tag, timestamp, persistence_id, sequence_nr), '
-      + 'INDEX idx_events_tags_pid_seq (persistence_id, sequence_nr) )',
+        + 'sequence_nr BIGINT NOT NULL, '
+        + 'tag VARCHAR(255) COLLATE utf8mb4_bin NOT NULL, timestamp BIGINT NOT NULL, '
+        + 'PRIMARY KEY (tag, timestamp, persistence_id, sequence_nr), '
+        + 'INDEX idx_events_tags_pid_seq (persistence_id, sequence_nr) )',
       'CREATE TABLE IF NOT EXISTS events_meta ( persistence_id VARCHAR(255) COLLATE utf8mb4_bin NOT NULL, '
-      + 'deleted_to BIGINT NOT NULL, '
-      + 'PRIMARY KEY (persistence_id) )',
+        + 'deleted_to BIGINT NOT NULL, '
+        + 'PRIMARY KEY (persistence_id) )',
     ]);
   });
 
   test('snapshot and durable-state DDL', () => {
     expect(mariaDbDialect.snapshotDdl('snapshots').map(norm)).toEqual([
       'CREATE TABLE IF NOT EXISTS snapshots ( persistence_id VARCHAR(255) COLLATE utf8mb4_bin NOT NULL, '
-      + 'sequence_nr BIGINT NOT NULL, '
-      + 'payload LONGTEXT NOT NULL, timestamp BIGINT NOT NULL, PRIMARY KEY (persistence_id, sequence_nr) )',
+        + 'sequence_nr BIGINT NOT NULL, '
+        + 'payload LONGTEXT NOT NULL, timestamp BIGINT NOT NULL, PRIMARY KEY (persistence_id, sequence_nr) )',
     ]);
     expect(mariaDbDialect.durableStateDdl('durable_state').map(norm)).toEqual([
       'CREATE TABLE IF NOT EXISTS durable_state ( persistence_id VARCHAR(255) COLLATE utf8mb4_bin NOT NULL, '
-      + 'revision BIGINT NOT NULL, '
-      + 'payload LONGTEXT NOT NULL, timestamp BIGINT NOT NULL, PRIMARY KEY (persistence_id) )',
+        + 'revision BIGINT NOT NULL, '
+        + 'payload LONGTEXT NOT NULL, timestamp BIGINT NOT NULL, PRIMARY KEY (persistence_id) )',
     ]);
   });
 
@@ -300,7 +299,7 @@ describe('mariaDbDialect — golden DDL', () => {
     // compared as a string — collating it would be cargo cult (#707).
     expect(mariaDbDialect.storageIdentityDdl!('storage_identity').map(norm)).toEqual([
       'CREATE TABLE IF NOT EXISTS storage_identity ( singleton INT NOT NULL, identity VARCHAR(64) NOT NULL, '
-      + 'PRIMARY KEY (singleton) )',
+        + 'PRIMARY KEY (singleton) )',
     ]);
   });
 });
@@ -337,23 +336,23 @@ describe('msSqlDialect — golden DML', () => {
     // T-SQL has neither INSERT IGNORE nor ON CONFLICT DO NOTHING.
     expect(norm(msSqlDialect.insertTagSql('events_tags'))).toBe(
       'INSERT INTO [events_tags] ([persistence_id], [sequence_nr], [tag], [timestamp]) '
-      + 'SELECT @p1, @p2, @p3, @p4 '
-      + 'WHERE NOT EXISTS (SELECT 1 FROM [events_tags] '
-      + 'WHERE [tag] = @p3 AND [timestamp] = @p4 '
-      + 'AND [persistence_id] = @p1 AND [sequence_nr] = @p2)',
+        + 'SELECT @p1, @p2, @p3, @p4 '
+        + 'WHERE NOT EXISTS (SELECT 1 FROM [events_tags] '
+        + 'WHERE [tag] = @p3 AND [timestamp] = @p4 '
+        + 'AND [persistence_id] = @p1 AND [sequence_nr] = @p2)',
     );
   });
 
   test('deleted_to upsert is a HOLDLOCK merge with a monotonic guard', () => {
     expect(norm(msSqlDialect.upsertDeletedToSql('events_meta'))).toBe(
       'MERGE INTO [events_meta] WITH (HOLDLOCK) AS target '
-      + 'USING (SELECT @p1 AS [persistence_id], @p2 AS [deleted_to]) AS source '
-      + 'ON target.[persistence_id] = source.[persistence_id] '
-      + 'WHEN MATCHED AND target.[deleted_to] < source.[deleted_to] '
-      + 'THEN UPDATE SET [deleted_to] = source.[deleted_to] '
-      + 'WHEN NOT MATCHED '
-      + 'THEN INSERT ([persistence_id], [deleted_to]) '
-      + 'VALUES (source.[persistence_id], source.[deleted_to]);',
+        + 'USING (SELECT @p1 AS [persistence_id], @p2 AS [deleted_to]) AS source '
+        + 'ON target.[persistence_id] = source.[persistence_id] '
+        + 'WHEN MATCHED AND target.[deleted_to] < source.[deleted_to] '
+        + 'THEN UPDATE SET [deleted_to] = source.[deleted_to] '
+        + 'WHEN NOT MATCHED '
+        + 'THEN INSERT ([persistence_id], [deleted_to]) '
+        + 'VALUES (source.[persistence_id], source.[deleted_to]);',
     );
   });
 
@@ -362,16 +361,17 @@ describe('msSqlDialect — golden DML', () => {
     const sql = norm(msSqlDialect.upsertSnapshotSql('snapshots'));
     expect(sql).toContain('MERGE INTO [snapshots] WITH (HOLDLOCK) AS target');
     expect(sql).toContain('WHEN MATCHED THEN UPDATE SET [payload] = @p3, [timestamp] = @p4');
-    expect(sql).toContain('WHEN NOT MATCHED THEN INSERT ([persistence_id], [sequence_nr], [payload], [timestamp]) '
-      + 'VALUES (@p1, @p2, @p3, @p4);');
+    expect(sql).toContain(
+      'WHEN NOT MATCHED THEN INSERT ([persistence_id], [sequence_nr], [payload], [timestamp]) ' + 'VALUES (@p1, @p2, @p3, @p4);',
+    );
   });
 
   test('keepN prune uses TOP and binds the persistence id once', () => {
     const prune = msSqlDialect.pruneSnapshotsStatement('snapshots');
     expect(norm(prune.sql)).toBe(
       'DELETE FROM [snapshots] WHERE [persistence_id] = @p1 AND [sequence_nr] NOT IN ( '
-      + 'SELECT TOP (@p2) [sequence_nr] FROM [snapshots] '
-      + 'WHERE [persistence_id] = @p1 ORDER BY [sequence_nr] DESC)',
+        + 'SELECT TOP (@p2) [sequence_nr] FROM [snapshots] '
+        + 'WHERE [persistence_id] = @p1 ORDER BY [sequence_nr] DESC)',
     );
     // Named parameters can be referenced twice — so, unlike MariaDB and SQLite,
     // the id is bound once.
@@ -380,8 +380,7 @@ describe('msSqlDialect — golden DML', () => {
 
   test('durable-state insert is unguarded, so a collision throws', () => {
     expect(norm(msSqlDialect.insertStateSql('durable_state'))).toBe(
-      'INSERT INTO [durable_state] ([persistence_id], [revision], [payload], [timestamp]) '
-      + 'VALUES (@p1, @p2, @p3, @p4)',
+      'INSERT INTO [durable_state] ([persistence_id], [revision], [payload], [timestamp]) ' + 'VALUES (@p1, @p2, @p3, @p4)',
     );
     expect(msSqlDialect.stateInsertConflictSignal).toBe('duplicate-key-error');
   });
@@ -394,7 +393,7 @@ describe('msSqlDialect — golden DDL', () => {
     expect(statements[0]).toContain("IF OBJECT_ID(N'[events]', N'U') IS NULL CREATE TABLE [events]");
     expect(statements[1]).toBe(
       "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'idx_events_pid' "
-      + "AND object_id = OBJECT_ID(N'[events]')) CREATE INDEX [idx_events_pid] ON [events] ([persistence_id])",
+        + "AND object_id = OBJECT_ID(N'[events]')) CREATE INDEX [idx_events_pid] ON [events] ([persistence_id])",
     );
     expect(statements[4]).toContain("IF OBJECT_ID(N'[events_meta]', N'U') IS NULL");
   });
@@ -405,19 +404,20 @@ describe('msSqlDialect — golden DDL', () => {
     const tagsDdl = norm(msSqlDialect.journalDdl(tables)[2]!);
     expect(tagsDdl).toContain('[persistence_id] NVARCHAR(255) COLLATE Latin1_General_100_BIN2 NOT NULL');
     expect(tagsDdl).toContain(
-      'CONSTRAINT [PK_events_tags] PRIMARY KEY NONCLUSTERED '
-      + '([tag], [timestamp], [persistence_id], [sequence_nr])',
+      'CONSTRAINT [PK_events_tags] PRIMARY KEY NONCLUSTERED ' + '([tag], [timestamp], [persistence_id], [sequence_nr])',
     );
     // The events key is 518 bytes, so it stays clustered.
-    expect(norm(msSqlDialect.journalDdl(tables)[0]!))
-      .toContain('CONSTRAINT [PK_events] PRIMARY KEY ([persistence_id], [sequence_nr])');
+    expect(norm(msSqlDialect.journalDdl(tables)[0]!)).toContain(
+      'CONSTRAINT [PK_events] PRIMARY KEY ([persistence_id], [sequence_nr])',
+    );
   });
 
   test('column identifiers are bracketed so `timestamp` cannot be read as a type', () => {
     // `timestamp` is a deprecated type alias in T-SQL; bare in a column
     // definition it invites the parser to read it as one.
     for (const statements of [
-      msSqlDialect.journalDdl(tables), msSqlDialect.snapshotDdl('snapshots'),
+      msSqlDialect.journalDdl(tables),
+      msSqlDialect.snapshotDdl('snapshots'),
       msSqlDialect.durableStateDdl('durable_state'),
     ]) {
       for (const statement of statements) {
@@ -481,7 +481,7 @@ describe('identity columns carry a deterministic collation (#707)', () => {
       ...mariaDbDialect,
       auditDdl: (table) => [
         `CREATE TABLE IF NOT EXISTS ${table} ( persistence_id VARCHAR(255) NOT NULL, `
-        + 'actor VARCHAR(255) NOT NULL, timestamp BIGINT NOT NULL )',
+          + 'actor VARCHAR(255) NOT NULL, timestamp BIGINT NOT NULL )',
       ],
     };
     expect(() => expectPinnedOnIdentityColumnsOnly(withAuditTable, 'utf8mb4_bin')).toThrow();
@@ -494,9 +494,11 @@ describe('identity columns carry a deterministic collation (#707)', () => {
     // not an invariant. Checked here rather than left to the set assertions,
     // which would report it as a missing column.
     for (const dialect of [postgresDialect, mariaDbDialect, sqliteDialect, msSqlDialect]) {
-      expect(Object.keys(dialect).filter((key) => key.endsWith('Ddl')).sort()).toEqual([
-        'durableStateDdl', 'journalDdl', 'snapshotDdl', 'storageIdentityDdl',
-      ]);
+      expect(
+        Object.keys(dialect)
+          .filter((key) => key.endsWith('Ddl'))
+          .sort(),
+      ).toEqual(['durableStateDdl', 'journalDdl', 'snapshotDdl', 'storageIdentityDdl']);
     }
   });
 
@@ -548,16 +550,15 @@ describe('identity columns carry a deterministic collation (#707)', () => {
 describe('expandPlaceholders', () => {
   test('rewrites canonical ? placeholders left to right', () => {
     const canonical = 'SELECT a FROM t WHERE b = ? AND c >= ? AND d <= ?';
-    expect(expandPlaceholders(canonical, postgresDialect))
-      .toBe('SELECT a FROM t WHERE b = $1 AND c >= $2 AND d <= $3');
+    expect(expandPlaceholders(canonical, postgresDialect)).toBe('SELECT a FROM t WHERE b = $1 AND c >= $2 AND d <= $3');
     // A `?`-native dialect is the identity case.
     expect(expandPlaceholders(canonical, mariaDbDialect)).toBe(canonical);
-    expect(expandPlaceholders(canonical, msSqlDialect))
-      .toBe('SELECT a FROM t WHERE b = @p1 AND c >= @p2 AND d <= @p3');
+    expect(expandPlaceholders(canonical, msSqlDialect)).toBe('SELECT a FROM t WHERE b = @p1 AND c >= @p2 AND d <= @p3');
   });
 
   test('leaves a statement without placeholders alone', () => {
-    expect(expandPlaceholders('SELECT DISTINCT persistence_id FROM events', postgresDialect))
-      .toBe('SELECT DISTINCT persistence_id FROM events');
+    expect(expandPlaceholders('SELECT DISTINCT persistence_id FROM events', postgresDialect)).toBe(
+      'SELECT DISTINCT persistence_id FROM events',
+    );
   });
 });

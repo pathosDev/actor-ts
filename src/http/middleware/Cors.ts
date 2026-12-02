@@ -91,7 +91,7 @@ export function resolveCorsPolicy(options: Partial<CorsOptionsType>, config?: Co
   if (merged.origins === undefined) {
     throw new Error(
       'cors: origins is required — call withOrigins(...), withAnyOrigin(), or '
-      + `withOriginPredicate(...), or set ${ConfigKeys.http.cors.origins} in your configuration`,
+        + `withOriginPredicate(...), or set ${ConfigKeys.http.cors.origins} in your configuration`,
     );
   }
   new CorsOptionsValidator().validate(merged);
@@ -151,8 +151,8 @@ function configuredOrigins(config: Config, key: string): ReadonlyArray<string> {
   if (origins.includes(CORS_WILDCARD_ORIGIN)) {
     throw new ConfigError(
       `Config at "${key}" must not contain "${CORS_WILDCARD_ORIGIN}" — allowing every origin is `
-      + 'code-only (withAnyOrigin()), so that a configuration file cannot widen a route\'s CORS '
-      + 'policy to any origin.',
+        + "code-only (withAnyOrigin()), so that a configuration file cannot widen a route's CORS "
+        + 'policy to any origin.',
     );
   }
   return origins;
@@ -161,7 +161,11 @@ function configuredOrigins(config: Config, key: string): ReadonlyArray<string> {
 function isAllowed(origins: CorsOrigin, origin: string): boolean {
   if (origins === CORS_WILDCARD_ORIGIN) return true;
   if (typeof origins === 'function') {
-    try { return origins(origin); } catch { return false; }
+    try {
+      return origins(origin);
+    } catch {
+      return false;
+    }
   }
   return origins.includes(origin);
 }
@@ -394,7 +398,10 @@ export function expandCors(children: CompiledEndpoint[], settings: CorsRouteOpti
       const userHandler = c.handler;
       out.push({
         ...c,
-        handler: async (request) => isPreflight(request) ? preflightResponse(settings, methods, request) : decorateResponse(settings, await userHandler(request), request),
+        handler: async (request) =>
+          isPreflight(request)
+            ? preflightResponse(settings, methods, request)
+            : decorateResponse(settings, await userHandler(request), request),
       });
     } else {
       const handler = c.handler;

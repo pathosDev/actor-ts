@@ -41,11 +41,7 @@ import {
 } from '../../util/DecoderFuzz.js';
 
 /** Everything wrong with an outcome of decoding `size` units of input under `tags`, or `[]`. */
-function violations(
-  decode: () => unknown,
-  tags: readonly JsonTreeTagName[] | undefined,
-  size: number,
-): string[] {
+function violations(decode: () => unknown, tags: readonly JsonTreeTagName[] | undefined, size: number): string[] {
   const outcome = outcomeOf(decode);
   const foreign = foreignError(outcome, [SerializationError]);
   if (foreign !== null) return [foreign];
@@ -76,13 +72,17 @@ const WRAPPERS: ReadonlyArray<readonly [name: string, wrap: (inner: unknown) => 
 
 describe('decodeJsonTree over arbitrary documents', () => {
   test('property: a tag-dense document decodes or throws SerializationError, within the list and the input size', () => {
-    fc.assert(fc.property(
-      jsonTreeDocumentArbitrary(), admittedTagsArbitrary(), fc.constantFrom(undefined, 3),
-      (document, tags, maxNestingDepth) => {
-        const size = JSON.stringify(document).length;
-        expect(violations(() => decodeJsonTree(document, { tags, maxNestingDepth }), tags, size)).toEqual([]);
-      },
-    ));
+    fc.assert(
+      fc.property(
+        jsonTreeDocumentArbitrary(),
+        admittedTagsArbitrary(),
+        fc.constantFrom(undefined, 3),
+        (document, tags, maxNestingDepth) => {
+          const size = JSON.stringify(document).length;
+          expect(violations(() => decodeJsonTree(document, { tags, maxNestingDepth }), tags, size)).toEqual([]);
+        },
+      ),
+    );
   });
 
   test('property: nesting through each tag alone and through any mix is charged against the ceiling, however deep', () => {
@@ -93,24 +93,29 @@ describe('decodeJsonTree over arbitrary documents', () => {
       fc.array(fc.integer({ min: 0, max: WRAPPERS.length - 1 }), { minLength: 2, maxLength: 12 }),
     );
     const depths = fc.oneof(fc.integer({ min: 1, max: 40 }), fc.integer({ min: 1, max: 20_000 }));
-    fc.assert(fc.property(patterns, depths, (pattern, depth) => {
-      // Built inside out, iteratively: a recursive builder would overflow
-      // before the decoder was ever asked.
-      let document: unknown = 0;
-      for (let level = 0; level < depth; level++) document = WRAPPERS[pattern[level % pattern.length]!]![1](document);
-      const outcome = outcomeOf(() => decodeJsonTree(document, { maxNestingDepth: 16 }));
-      expect(foreignError(outcome, [SerializationError])).toBeNull();
-      // Every wrapper costs at least one level, so 17 of them cannot fit.
-      if (depth > 16) expect(outcome.kind).toBe('threw');
-    }), { numRuns: 100 });
+    fc.assert(
+      fc.property(patterns, depths, (pattern, depth) => {
+        // Built inside out, iteratively: a recursive builder would overflow
+        // before the decoder was ever asked.
+        let document: unknown = 0;
+        for (let level = 0; level < depth; level++) document = WRAPPERS[pattern[level % pattern.length]!]![1](document);
+        const outcome = outcomeOf(() => decodeJsonTree(document, { maxNestingDepth: 16 }));
+        expect(foreignError(outcome, [SerializationError])).toBeNull();
+        // Every wrapper costs at least one level, so 17 of them cannot fit.
+        if (depth > 16) expect(outcome.kind).toBe('threw');
+      }),
+      { numRuns: 100 },
+    );
   });
 });
 
 describe('JsonSerializer.fromBinary over arbitrary bytes', () => {
   test('property: uniform bytes decode or throw SerializationError', () => {
-    fc.assert(fc.property(fc.uint8Array({ maxLength: 64 }), admittedTagsArbitrary(), (bytes, tags) => {
-      expect(violations(() => new JsonSerializer({}, { tags }).fromBinary(bytes, ''), tags, bytes.byteLength)).toEqual([]);
-    }));
+    fc.assert(
+      fc.property(fc.uint8Array({ maxLength: 64 }), admittedTagsArbitrary(), (bytes, tags) => {
+        expect(violations(() => new JsonSerializer({}, { tags }).fromBinary(bytes, ''), tags, bytes.byteLength)).toEqual([]);
+      }),
+    );
   });
 
   test('property: a valid encoding with bytes replaced decodes or throws SerializationError', () => {
@@ -118,11 +123,13 @@ describe('JsonSerializer.fromBinary over arbitrary bytes', () => {
       const outcome = outcomeOf(() => new JsonSerializer().toBinary(value));
       // An object property holding `undefined` is refused by the encoder by
       // design, so such a value seeds nothing; its neighbours do.
-      return fc.constant(outcome.kind === 'decoded' ? outcome.value as Uint8Array : new Uint8Array([0x7b, 0x7d]));
+      return fc.constant(outcome.kind === 'decoded' ? (outcome.value as Uint8Array) : new Uint8Array([0x7b, 0x7d]));
     });
-    fc.assert(fc.property(encoded, byteReplacementsArbitrary(), admittedTagsArbitrary(), (bytes, replacements, tags) => {
-      const input = withBytesReplaced(bytes, replacements);
-      expect(violations(() => new JsonSerializer({}, { tags }).fromBinary(input, ''), tags, input.byteLength)).toEqual([]);
-    }));
+    fc.assert(
+      fc.property(encoded, byteReplacementsArbitrary(), admittedTagsArbitrary(), (bytes, replacements, tags) => {
+        const input = withBytesReplaced(bytes, replacements);
+        expect(violations(() => new JsonSerializer({}, { tags }).fromBinary(input, ''), tags, input.byteLength)).toEqual([]);
+      }),
+    );
   });
 });

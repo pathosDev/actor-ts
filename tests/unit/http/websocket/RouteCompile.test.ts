@@ -74,10 +74,15 @@ describe('compile — websocket routes', () => {
   });
 
   test('coexists with http siblings under concat', () => {
-    const eps = compile(concat(
-      path('ws', ws()),
-      path('health', get(() => complete(Status.OK, 'ok'))),
-    ));
+    const eps = compile(
+      concat(
+        path('ws', ws()),
+        path(
+          'health',
+          get(() => complete(Status.OK, 'ok')),
+        ),
+      ),
+    );
     expect(eps).toHaveLength(2);
     expect(eps.filter((endpoint) => endpoint.kind === 'websocket')).toHaveLength(1);
     expect(eps.filter((endpoint) => endpoint.kind === 'http')).toHaveLength(1);
@@ -106,7 +111,9 @@ describe('compile — middleware folds into ws authorize (runs at upgrade)', () 
   });
 
   test('middleware throwing HttpError → authorize returns that status + message', async () => {
-    const bad: Middleware = () => { throw new HttpError(Status.Forbidden, 'nope', { reason: 'x' }); };
+    const bad: Middleware = () => {
+      throw new HttpError(Status.Forbidden, 'nope', { reason: 'x' });
+    };
     const endpoint = wsOnly(compile(withMiddleware(bad, ws())))[0]!;
     const response = await endpoint.authorize(request());
     expect(response!.status).toBe(Status.Forbidden);
@@ -161,10 +168,7 @@ describe('compile — a decorating middleware above a ws route accepts the upgra
   }
 
   test('all five stacked → still accepts', async () => {
-    const stacked = decorators.reduce<Route>(
-      (child, [, decorator]) => withMiddleware(decorator, child),
-      path('ws', ws()),
-    );
+    const stacked = decorators.reduce<Route>((child, [, decorator]) => withMiddleware(decorator, child), path('ws', ws()));
     const endpoint = wsOnly(compile(stacked))[0]!;
     expect(await endpoint.authorize(request())).toBeNull();
   });
@@ -190,8 +194,7 @@ describe('compile — a decorating middleware above a ws route accepts the upgra
   });
 
   test('Object.assign onto a fresh object carries the mark → accept', async () => {
-    const assigning: Middleware = async (_request, next) =>
-      Object.assign({}, await next(), { headers: { 'x-probe': '1' } });
+    const assigning: Middleware = async (_request, next) => Object.assign({}, await next(), { headers: { 'x-probe': '1' } });
     const endpoint = wsOnly(compile(withMiddleware(assigning, ws())))[0]!;
     expect(await endpoint.authorize(request())).toBeNull();
   });
@@ -330,7 +333,9 @@ describe('compile — a config-aware middleware is resolved against the config (
     const tree = concat(path('a', get(ok)), path('ws', ws()), withMiddleware(probe(), path('b', get(ok))), fallback(ok));
     const reference = Config.loadReference();
     const shape = (endpoints: CompiledEndpoint[]): string[] =>
-      endpoints.map((endpoint) => (endpoint.kind === 'fallback' ? 'fallback' : `${endpoint.kind} ${endpoint.method} ${endpoint.pattern}`));
+      endpoints.map((endpoint) =>
+        endpoint.kind === 'fallback' ? 'fallback' : `${endpoint.kind} ${endpoint.method} ${endpoint.pattern}`,
+      );
     const forServer = compileServerRoutes(tree, reference);
     expect(shape(forServer.endpoints)).toEqual(shape(compile(tree, [], reference)));
     expect(forServer.unreadConfiguration).toEqual([]);

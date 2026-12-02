@@ -66,7 +66,10 @@ type State = {
 class Telemetry extends PersistentActor<Command, Event, State> {
   readonly persistenceId: string;
 
-  constructor(persistenceId: string, private readonly replyTo?: (state: State) => void) {
+  constructor(
+    persistenceId: string,
+    private readonly replyTo?: (state: State) => void,
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
@@ -123,20 +126,14 @@ class Telemetry extends PersistentActor<Command, Event, State> {
 
 describe('PersistentActor — rich types through a CBOR store serializer (#1036)', () => {
   test('Map, Set and BidirectionalMap survive journal and snapshot as instances', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('cbor-rich-type-recovery', systemOptions);
 
     // The whole point: rows are written in the `__serialized__` framing with
     // CBOR bytes inside, not the default tagged JSON.
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:')
-      .withSerializer(new CborSerializer());
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:').withSerializer(new CborSerializer());
     const journal = new SqliteJournal(journalOptions);
-    const snapshotOptions = SqliteSnapshotStoreOptions.create()
-      .withPath(':memory:')
-      .withSerializer(new CborSerializer());
+    const snapshotOptions = SqliteSnapshotStoreOptions.create().withPath(':memory:').withSerializer(new CborSerializer());
     const snapshots = new SqliteSnapshotStore(snapshotOptions);
 
     const extension = system.extension(PersistenceExtensionId);
@@ -177,7 +174,13 @@ describe('PersistentActor — rich types through a CBOR store serializer (#1036)
     expect(await gracefulStop(writer, 4_000)).toBe(true);
 
     let recovered: State | undefined;
-    system.spawn(() => new Telemetry('telemetry-1', (s) => { recovered = s; }), 'reader');
+    system.spawn(
+      () =>
+        new Telemetry('telemetry-1', (s) => {
+          recovered = s;
+        }),
+      'reader',
+    );
     await awaitCondition(() => recovered !== undefined, {
       timeoutMs: 4_000,
       label: 'the reader finished recovering from snapshot + journal',
@@ -185,7 +188,11 @@ describe('PersistentActor — rich types through a CBOR store serializer (#1036)
 
     const state = recovered!;
     expect(state.seats).toBeInstanceOf(BidirectionalMap);
-    expect([...state.seats].sort()).toEqual([['ada', 1], ['grace', 2], ['linus', 3]]);
+    expect([...state.seats].sort()).toEqual([
+      ['ada', 1],
+      ['grace', 2],
+      ['linus', 3],
+    ]);
     // The half that is never written: reconstructed on decode, or this is a
     // plain object wearing the right data.
     expect(state.seats.getKey(2)).toBe('grace');

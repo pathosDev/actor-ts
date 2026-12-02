@@ -28,7 +28,8 @@ const counter = (n: number, limit: number): Behavior<CounterCommand> =>
     match(command)
       .with({ kind: 'increment' }, () => onIncrement(context, n, limit))
       .with({ kind: 'get' }, () => onGet(context, n))
-      .exhaustive());
+      .exhaustive(),
+  );
 
 function onIncrement(context: TypedActorContext<CounterCommand>, n: number, limit: number) {
   const next = n + 1;

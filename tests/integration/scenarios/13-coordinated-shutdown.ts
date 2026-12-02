@@ -36,7 +36,7 @@ type TraceResponse = {
 async function fetchTrace(host: string, controlPort: number): Promise<TraceResponse> {
   const response = await fetch(`http://${host}:${controlPort}/test/shutdown-trace`);
   if (!response.ok) throw new Error(`/test/shutdown-trace on ${host} → ${response.status}`);
-  return await response.json() as TraceResponse;
+  return (await response.json()) as TraceResponse;
 }
 
 async function coordinatedShutdown(host: string, controlPort: number): Promise<void> {

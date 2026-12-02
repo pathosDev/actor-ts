@@ -19,10 +19,7 @@ export type ClusterStorageView = {
   /** Remote members present, or seed addresses configured — a standalone single node stays `false`. */
   expectsRemotePeers(): boolean;
   /** Membership subscription; returns the unsubscribe. */
-  subscribe(
-    listener: (event: unknown) => void,
-    options?: { readonly replayMode?: 'events' | 'snapshot' },
-  ): () => void;
+  subscribe(listener: (event: unknown) => void, options?: { readonly replayMode?: 'events' | 'snapshot' }): () => void;
   /** Gossip one of this node's resolved store identities on the self member (#1358). */
   publishStorageIdentity(field: StorageIdentityField, identity: string): void;
 };
@@ -57,7 +54,7 @@ export type ObservedStore = {
  * a sharded-daemon-only system still publishes a journal identity.
  */
 const IDENTITY_FIELD_BY_KIND: Record<StorageUseKind, StorageIdentityField> = {
-  'journal': 'journal',
+  journal: 'journal',
   'snapshot-store': 'snapshotStore',
   'durable-state-store': 'durableStateStore',
   'remember-entities': 'journal',
@@ -123,11 +120,7 @@ export class StorageLocalityAdvisory {
    * and re-evaluates lazily on membership events, because peers may arrive
    * (or seeds be read) long after the first persistent actor recovered.
    */
-  noteStoreUse(
-    kind: StorageUseKind,
-    store: ObservedStore,
-    level: 'warn' | 'error' = 'warn',
-  ): void {
+  noteStoreUse(kind: StorageUseKind, store: ObservedStore, level: 'warn' | 'error' = 'warn'): void {
     // Identity resolution runs for EVERY declared store, `'shared'` ones
     // above all — two nodes on two instances of a shared-capable backend is
     // precisely the case the locality half below cannot see (#1358).
@@ -170,9 +163,8 @@ export class StorageLocalityAdvisory {
           this.resolvedStorageIdentities.set(field, identity);
           this.source.current()?.publishStorageIdentity(field, identity);
         },
-        (reason) => this.log.debug(
-          `persistence: ${field} storage identity unresolved — treated as unknown (#1358): ${String(reason)}`,
-        ),
+        (reason) =>
+          this.log.debug(`persistence: ${field} storage identity unresolved — treated as unknown (#1358): ${String(reason)}`),
       );
     }
   }
@@ -209,16 +201,19 @@ export class StorageLocalityAdvisory {
  * filter for it, the same contract the TLS advisory's key name serves.
  */
 function nodeLocalStorageMessage(kind: StorageUseKind, storeName: string): string {
-  const rememberEntitiesConsequence = kind === 'remember-entities'
-    ? ' On coordinator failover the next leader replays ITS OWN journal and forgets every remembered entity.'
-    : kind === 'coordinator-state'
-      ? ' On coordinator failover the next leader reads ITS OWN journal and starts from a stale or empty map.'
-      : '';
-  return `persistence: ${kind} '${storeName}' declares node-local storage, but this cluster expects `
+  const rememberEntitiesConsequence =
+    kind === 'remember-entities'
+      ? ' On coordinator failover the next leader replays ITS OWN journal and forgets every remembered entity.'
+      : kind === 'coordinator-state'
+        ? ' On coordinator failover the next leader reads ITS OWN journal and starts from a stale or empty map.'
+        : '';
+  return (
+    `persistence: ${kind} '${storeName}' declares node-local storage, but this cluster expects `
     + 'remote peers. Each node reads and writes only its own database, so an entity that moves between '
     + 'nodes recovers from whichever database it lands on — two nodes, two histories, and no error on '
     + `either (#1356).${rememberEntitiesConsequence} Use a shared backend for clustered persistent state `
     + '(Postgres, MariaDB, MSSQL, MongoDB, DynamoDB, Cassandra, libSQL, D1), or replicated event '
     + 'sourcing where a per-node journal is the intended design — see "Storage locality & identity" in '
-    + 'the persistence overview documentation.';
+    + 'the persistence overview documentation.'
+  );
 }

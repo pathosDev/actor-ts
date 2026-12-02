@@ -18,7 +18,9 @@ describe('MicrotaskDispatcher', () => {
   test('executes the work asynchronously (not synchronously)', async () => {
     const dispatcher = new MicrotaskDispatcher();
     const trace: string[] = [];
-    dispatcher.execute(() => { trace.push('work'); });
+    dispatcher.execute(() => {
+      trace.push('work');
+    });
     trace.push('after-execute');
     expect(trace).toEqual(['after-execute']);
     await awaitCondition(() => trace.length === 2, {
@@ -35,8 +37,14 @@ describe('MicrotaskDispatcher', () => {
   test('swallows sync exceptions without propagating, and reports them', async () => {
     const dispatcher = new MicrotaskDispatcher();
     const reported: unknown[] = [];
-    dispatcher.onError = (error) => { reported.push(error); };
-    expect(() => dispatcher.execute(() => { throw new Error('boom'); })).not.toThrow();
+    dispatcher.onError = (error) => {
+      reported.push(error);
+    };
+    expect(() =>
+      dispatcher.execute(() => {
+        throw new Error('boom');
+      }),
+    ).not.toThrow();
     await awaitCondition(() => reported.length === 1, {
       timeoutMs: 4_000,
       label: 'the sync throw was reported to the sink',
@@ -47,10 +55,15 @@ describe('MicrotaskDispatcher', () => {
   test('swallows async rejections without propagating, and reports them', async () => {
     const dispatcher = new MicrotaskDispatcher();
     const reported: unknown[] = [];
-    dispatcher.onError = (error) => { reported.push(error); };
+    dispatcher.onError = (error) => {
+      reported.push(error);
+    };
     let ran = false;
     expect(() => {
-      dispatcher.execute(async () => { ran = true; throw new Error('boom'); });
+      dispatcher.execute(async () => {
+        ran = true;
+        throw new Error('boom');
+      });
     }).not.toThrow();
     await awaitCondition(() => reported.length === 1, {
       timeoutMs: 4_000,
@@ -65,7 +78,9 @@ describe('ImmediateDispatcher', () => {
   test('executes the work via setImmediate', async () => {
     const dispatcher = new ImmediateDispatcher();
     let ran = false;
-    dispatcher.execute(() => { ran = true; });
+    dispatcher.execute(() => {
+      ran = true;
+    });
     await awaitCondition(() => ran, {
       timeoutMs: 4_000,
       label: 'the dispatched unit ran',
@@ -80,7 +95,10 @@ describe('ImmediateDispatcher', () => {
   test('preserves FIFO order of scheduled units', async () => {
     const dispatcher = new ImmediateDispatcher();
     const order: number[] = [];
-    for (let i = 0; i < 10; i++) dispatcher.execute(() => { order.push(i); });
+    for (let i = 0; i < 10; i++)
+      dispatcher.execute(() => {
+        order.push(i);
+      });
     await awaitCondition(() => order.length === 10, {
       timeoutMs: 4_000,
       label: 'all ten units ran',
@@ -97,7 +115,10 @@ describe('ThroughputDispatcher', () => {
   test('executes all queued work', async () => {
     const dispatcher = new ThroughputDispatcher(3);
     let count = 0;
-    for (let i = 0; i < 20; i++) dispatcher.execute(() => { count++; });
+    for (let i = 0; i < 20; i++)
+      dispatcher.execute(() => {
+        count++;
+      });
     await awaitCondition(() => count === 20, {
       timeoutMs: 4_000,
       label: 'all twenty queued units ran',
@@ -108,10 +129,18 @@ describe('ThroughputDispatcher', () => {
   test('yields to the event loop when throughput cap is hit', async () => {
     const dispatcher = new ThroughputDispatcher(2);
     const trace: string[] = [];
-    dispatcher.execute(() => { trace.push('a'); });
-    dispatcher.execute(() => { trace.push('b'); });
-    dispatcher.execute(() => { trace.push('c'); });
-    dispatcher.execute(() => { trace.push('d'); });
+    dispatcher.execute(() => {
+      trace.push('a');
+    });
+    dispatcher.execute(() => {
+      trace.push('b');
+    });
+    dispatcher.execute(() => {
+      trace.push('c');
+    });
+    dispatcher.execute(() => {
+      trace.push('d');
+    });
     // After first drain we must see at most `throughput` entries.
     await sleep(0); // allow setImmediate
     // All 4 eventually execute; at a macro level the order is FIFO.
@@ -125,7 +154,9 @@ describe('ThroughputDispatcher', () => {
   test('execute on an empty dispatcher re-schedules the drain', async () => {
     const dispatcher = new ThroughputDispatcher(5);
     let calls = 0;
-    dispatcher.execute(() => { calls++; });
+    dispatcher.execute(() => {
+      calls++;
+    });
     await awaitCondition(() => calls === 1, {
       timeoutMs: 4_000,
       label: 'the first unit ran',
@@ -133,7 +164,9 @@ describe('ThroughputDispatcher', () => {
     expect(calls).toBe(1);
 
     // Submit again after idle — must run, not hang.
-    dispatcher.execute(() => { calls++; });
+    dispatcher.execute(() => {
+      calls++;
+    });
     await awaitCondition(() => calls === 2, {
       timeoutMs: 4_000,
       label: 'the re-scheduled drain ran the second unit',
@@ -149,8 +182,14 @@ describe('ThroughputDispatcher', () => {
   test('does not propagate sync exceptions, and reports them', async () => {
     const dispatcher = new ThroughputDispatcher(1);
     const reported: unknown[] = [];
-    dispatcher.onError = (error) => { reported.push(error); };
-    expect(() => dispatcher.execute(() => { throw new Error('boom'); })).not.toThrow();
+    dispatcher.onError = (error) => {
+      reported.push(error);
+    };
+    expect(() =>
+      dispatcher.execute(() => {
+        throw new Error('boom');
+      }),
+    ).not.toThrow();
     await awaitCondition(() => reported.length === 1, {
       timeoutMs: 4_000,
       label: 'the sync throw was reported to the sink',
@@ -161,11 +200,19 @@ describe('ThroughputDispatcher', () => {
   test('keeps draining the queue after a unit threw', async () => {
     const dispatcher = new ThroughputDispatcher(2);
     const reported: unknown[] = [];
-    dispatcher.onError = (error) => { reported.push(error); };
+    dispatcher.onError = (error) => {
+      reported.push(error);
+    };
     const ran: number[] = [];
-    dispatcher.execute(() => { ran.push(1); });
-    dispatcher.execute(() => { throw new Error('boom'); });
-    dispatcher.execute(() => { ran.push(3); });
+    dispatcher.execute(() => {
+      ran.push(1);
+    });
+    dispatcher.execute(() => {
+      throw new Error('boom');
+    });
+    dispatcher.execute(() => {
+      ran.push(3);
+    });
     await awaitCondition(() => ran.length === 2 && reported.length === 1, {
       timeoutMs: 4_000,
       label: 'both healthy units ran and the failing one was reported',
@@ -186,7 +233,9 @@ describe('dispatcher error reporting', () => {
 
   beforeEach(() => {
     consoleErrors = [];
-    console.error = ((...args: unknown[]) => { consoleErrors.push(args); }) as typeof console.error;
+    console.error = ((...args: unknown[]) => {
+      consoleErrors.push(args);
+    }) as typeof console.error;
   });
 
   afterEach(() => {
@@ -196,8 +245,12 @@ describe('dispatcher error reporting', () => {
   test('the sink is told which dispatcher failed', async () => {
     const dispatcher = new ThroughputDispatcher(4, 'named-dispatcher');
     const reported: string[] = [];
-    dispatcher.onError = (_error, dispatcherId) => { reported.push(dispatcherId); };
-    dispatcher.execute(() => { throw new Error('boom'); });
+    dispatcher.onError = (_error, dispatcherId) => {
+      reported.push(dispatcherId);
+    };
+    dispatcher.execute(() => {
+      throw new Error('boom');
+    });
     await awaitCondition(() => reported.length === 1, {
       timeoutMs: 4_000,
       label: 'the sink was told the dispatcher id',
@@ -208,8 +261,12 @@ describe('dispatcher error reporting', () => {
   test('a wired sink keeps the failure off the console', async () => {
     const dispatcher = new ImmediateDispatcher();
     const reported: unknown[] = [];
-    dispatcher.onError = (error) => { reported.push(error); };
-    dispatcher.execute(() => { throw new Error('boom'); });
+    dispatcher.onError = (error) => {
+      reported.push(error);
+    };
+    dispatcher.execute(() => {
+      throw new Error('boom');
+    });
     await awaitCondition(() => reported.length === 1, {
       timeoutMs: 4_000,
       label: 'the failure reached the sink',
@@ -219,7 +276,9 @@ describe('dispatcher error reporting', () => {
 
   test('with no sink wired, the console is the last resort', async () => {
     const dispatcher = new ImmediateDispatcher();
-    dispatcher.execute(() => { throw new Error('boom'); });
+    dispatcher.execute(() => {
+      throw new Error('boom');
+    });
     await awaitCondition(() => consoleErrors.length === 1, {
       timeoutMs: 4_000,
       label: 'the failure reached the console fallback',
@@ -230,8 +289,12 @@ describe('dispatcher error reporting', () => {
 
   test('a sink that throws falls back to the console with the original error', async () => {
     const dispatcher = new ImmediateDispatcher();
-    dispatcher.onError = () => { throw new Error('the sink is broken too'); };
-    dispatcher.execute(() => { throw new Error('boom'); });
+    dispatcher.onError = () => {
+      throw new Error('the sink is broken too');
+    };
+    dispatcher.execute(() => {
+      throw new Error('boom');
+    });
     await awaitCondition(() => consoleErrors.length >= 2, {
       timeoutMs: 4_000,
       label: 'the failed report fell through to the console',
@@ -246,8 +309,12 @@ describe('dispatcher error reporting', () => {
   test('an async rejection takes the same route as a sync throw', async () => {
     const dispatcher = new ImmediateDispatcher();
     const reported: unknown[] = [];
-    dispatcher.onError = (error) => { reported.push(error); };
-    dispatcher.execute(async () => { throw new Error('async boom'); });
+    dispatcher.onError = (error) => {
+      reported.push(error);
+    };
+    dispatcher.execute(async () => {
+      throw new Error('async boom');
+    });
     await awaitCondition(() => reported.length === 1, {
       timeoutMs: 4_000,
       label: 'the rejection reached the sink',
@@ -276,13 +343,12 @@ describe('dispatcher error reporting', () => {
  * immediate lands in the same phase the yield does and answers the question
  * that was asked.
  */
-const runSelfPerpetuatingChain = async (
-  dispatcher: Dispatcher,
-  units: number,
-): Promise<number> => {
+const runSelfPerpetuatingChain = async (dispatcher: Dispatcher, units: number): Promise<number> => {
   let ran = 0;
   let competingRanAfter = -1;
-  setImmediate(() => { competingRanAfter = ran; });
+  setImmediate(() => {
+    competingRanAfter = ran;
+  });
   const step = (): void => {
     ran++;
     if (ran < units) dispatcher.execute(step);
@@ -318,7 +384,10 @@ describe('HybridDispatcher', () => {
     // microtask burst and overtakes it.
     const dispatcher = new HybridDispatcher(3);
     const seen: number[] = [];
-    for (let i = 0; i < 12; i++) dispatcher.execute(() => { seen.push(i); });
+    for (let i = 0; i < 12; i++)
+      dispatcher.execute(() => {
+        seen.push(i);
+      });
     await awaitCondition(() => seen.length === 12, {
       timeoutMs: 4_000,
       label: 'all twelve units ran',
@@ -329,7 +398,10 @@ describe('HybridDispatcher', () => {
   test('keeps its ordering when the queue outlasts more than one budget', async () => {
     const dispatcher = new HybridDispatcher(2);
     const seen: number[] = [];
-    for (let i = 0; i < 20; i++) dispatcher.execute(() => { seen.push(i); });
+    for (let i = 0; i < 20; i++)
+      dispatcher.execute(() => {
+        seen.push(i);
+      });
     await awaitCondition(() => seen.length === 20, {
       timeoutMs: 4_000,
       label: 'all twenty units ran',
@@ -341,11 +413,19 @@ describe('HybridDispatcher', () => {
     const dispatcher = new HybridDispatcher();
     const trace: string[] = [];
     const reported: unknown[] = [];
-    dispatcher.onError = (error) => { reported.push(error); };
-    dispatcher.execute(() => { trace.push('work'); });
+    dispatcher.onError = (error) => {
+      reported.push(error);
+    };
+    dispatcher.execute(() => {
+      trace.push('work');
+    });
     expect(trace).toEqual([]);
-    dispatcher.execute(() => { throw new Error('boom'); });
-    dispatcher.execute(async () => { throw new Error('async boom'); });
+    dispatcher.execute(() => {
+      throw new Error('boom');
+    });
+    dispatcher.execute(async () => {
+      throw new Error('async boom');
+    });
     await awaitCondition(() => reported.length === 2, {
       timeoutMs: 4_000,
       label: 'both failures reached the sink',
@@ -432,7 +512,10 @@ describe('the budget a dispatcher is built with', () => {
   test('a budget of 1, the smallest there is, still runs every unit', async () => {
     for (const dispatcher of [Dispatchers.Hybrid(1), Dispatchers.Throughput(1)]) {
       const ran: number[] = [];
-      for (let unit = 0; unit < 5; unit++) dispatcher.execute(() => { ran.push(unit); });
+      for (let unit = 0; unit < 5; unit++)
+        dispatcher.execute(() => {
+          ran.push(unit);
+        });
       await awaitCondition(() => ran.length === 5, { timeoutMs: 4_000, label: `${dispatcher.id} ran every unit` });
       expect(ran).toEqual([0, 1, 2, 3, 4]);
     }
@@ -443,7 +526,8 @@ describe('the budget a dispatcher is built with', () => {
       .withLogger(new NoopLogger())
       .withLogLevel(LogLevel.Off)
       .withConfig(Config.parseString('actor-ts.dispatcher { default = throughput, throughput = 0 }'));
-    expect(() => ActorSystem.create('throughput-zero', systemOptions))
-      .toThrow(/ThroughputDispatcher: throughput must be an integer >= 1 \(got 0\)/);
+    expect(() => ActorSystem.create('throughput-zero', systemOptions)).toThrow(
+      /ThroughputDispatcher: throughput must be an integer >= 1 \(got 0\)/,
+    );
   });
 });

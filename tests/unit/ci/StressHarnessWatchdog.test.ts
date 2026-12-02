@@ -46,12 +46,14 @@ const HANGING_SUITE = [
 type HarnessRun = {
   readonly status: number | null;
   readonly output: string;
-  readonly summary: {
-    runs: number;
-    greenRuns: number;
-    runsTimedOut?: number[];
-    runsWithoutReport: number[];
-  } | undefined;
+  readonly summary:
+    | {
+        runs: number;
+        greenRuns: number;
+        runsTimedOut?: number[];
+        runsWithoutReport: number[];
+      }
+    | undefined;
   readonly wallClockMs: number;
 };
 
@@ -109,7 +111,7 @@ describe('the stress harness survives a run that never exits', () => {
     expect(
       result.status,
       'the harness did not exit on its own — a `bun test` that never finishes '
-      + `still hangs the loop with it.\n${result.output.slice(-2_000)}`,
+        + `still hangs the loop with it.\n${result.output.slice(-2_000)}`,
     ).not.toBeNull();
     // Both runs hung, so the harness must report failure rather than "green".
     expect(result.status).not.toBe(0);

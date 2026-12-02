@@ -1,11 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  compile,
-  withMiddleware,
-  type CompiledWebsocketRoute,
-  type Middleware,
-  type Route,
-} from '../../../../src/http/Route.js';
+import { compile, withMiddleware, type CompiledWebsocketRoute, type Middleware, type Route } from '../../../../src/http/Route.js';
 import { websocket } from '../../../../src/http/websocket/WebsocketRoute.js';
 import {
   DEFAULT_WEBSOCKET_REQUIRE_SAME_ORIGIN,
@@ -19,7 +13,12 @@ import type { WebsocketServerRef } from '../../../../src/http/websocket/Websocke
 const target = {} as unknown as WebsocketServerRef<unknown, unknown, never>;
 
 const request = (headers: Record<string, string> = {}): HttpRequest => ({
-  method: 'GET', path: '/ws', headers, query: {}, params: {}, body: null,
+  method: 'GET',
+  path: '/ws',
+  headers,
+  query: {},
+  params: {},
+  body: null,
 });
 
 function wsEndpoint(route: Route): CompiledWebsocketRoute {
@@ -37,10 +36,12 @@ describe('websocket() — allowedOrigins (CSWSH defence, WS-2)', () => {
 
   test('no allowedOrigins → a foreign Origin is still refused (same-origin default, #756)', async () => {
     const endpoint = wsEndpoint(websocket('/ws', target));
-    const denied = await endpoint.authorize(request({
-      origin: 'https://evil.example.com',
-      host: 'app.example.com',
-    }));
+    const denied = await endpoint.authorize(
+      request({
+        origin: 'https://evil.example.com',
+        host: 'app.example.com',
+      }),
+    );
     expect(denied).not.toBeNull();
     expect(denied!.status).toBe(Status.Forbidden);
   });
@@ -87,28 +88,36 @@ describe('websocket() — requireSameOrigin', () => {
 
   test('Origin matching the request Host → allowed', async () => {
     const endpoint = wsEndpoint(websocket('/ws', target, sameOrigin));
-    expect(await endpoint.authorize(request({
-      origin: 'http://127.0.0.1:9333',
-      host: '127.0.0.1:9333',
-    }))).toBeNull();
+    expect(
+      await endpoint.authorize(
+        request({
+          origin: 'http://127.0.0.1:9333',
+          host: '127.0.0.1:9333',
+        }),
+      ),
+    ).toBeNull();
   });
 
   test('cross-origin page on loopback → 403', async () => {
     // The actual CSWSH shape: a page the developer visits dials the tap.
     const endpoint = wsEndpoint(websocket('/ws', target, sameOrigin));
-    const denied = await endpoint.authorize(request({
-      origin: 'https://evil.example',
-      host: '127.0.0.1:9333',
-    }));
+    const denied = await endpoint.authorize(
+      request({
+        origin: 'https://evil.example',
+        host: '127.0.0.1:9333',
+      }),
+    );
     expect(denied!.status).toBe(Status.Forbidden);
   });
 
   test('a different port on the same machine is a different origin → 403', async () => {
     const endpoint = wsEndpoint(websocket('/ws', target, sameOrigin));
-    const denied = await endpoint.authorize(request({
-      origin: 'http://127.0.0.1:8080',
-      host: '127.0.0.1:9333',
-    }));
+    const denied = await endpoint.authorize(
+      request({
+        origin: 'http://127.0.0.1:8080',
+        host: '127.0.0.1:9333',
+      }),
+    );
     expect(denied!.status).toBe(Status.Forbidden);
   });
 
@@ -133,10 +142,14 @@ describe('websocket() — requireSameOrigin', () => {
   // describe.
   test('the compare is scheme-blind — an http:// Origin on the same host:port passes', async () => {
     const endpoint = wsEndpoint(websocket('/ws', target, sameOrigin));
-    expect(await endpoint.authorize(request({
-      origin: 'http://app.example.com:8443',
-      host: 'app.example.com:8443',
-    }))).toBeNull();
+    expect(
+      await endpoint.authorize(
+        request({
+          origin: 'http://app.example.com:8443',
+          host: 'app.example.com:8443',
+        }),
+      ),
+    ).toBeNull();
   });
 
   test('Origin and Host both come from the client, so a matching forged pair passes', async () => {
@@ -146,39 +159,66 @@ describe('websocket() — requireSameOrigin', () => {
     // the real host, so the exposure is a route whose auth is the network
     // (`IpAllowlist`, loopback trust) rather than one with a cookie session.
     const endpoint = wsEndpoint(websocket('/ws', target));
-    expect(await endpoint.authorize(request({
-      origin: 'http://evil.example',
-      host: 'evil.example',
-    }))).toBeNull();
+    expect(
+      await endpoint.authorize(
+        request({
+          origin: 'http://evil.example',
+          host: 'evil.example',
+        }),
+      ),
+    ).toBeNull();
   });
 
   test('combines with allowedOrigins — either rule admits', async () => {
-    const options = WebsocketRouteOptions.create()
-      .withRequireSameOrigin(true)
-      .withAllowedOrigins(['https://studio.example.com']);
+    const options = WebsocketRouteOptions.create().withRequireSameOrigin(true).withAllowedOrigins(['https://studio.example.com']);
     const endpoint = wsEndpoint(websocket('/ws', target, options));
     // Same-origin arm.
-    expect(await endpoint.authorize(request({
-      origin: 'http://127.0.0.1:9333', host: '127.0.0.1:9333',
-    }))).toBeNull();
+    expect(
+      await endpoint.authorize(
+        request({
+          origin: 'http://127.0.0.1:9333',
+          host: '127.0.0.1:9333',
+        }),
+      ),
+    ).toBeNull();
     // Allowlist arm.
-    expect(await endpoint.authorize(request({
-      origin: 'https://studio.example.com', host: '127.0.0.1:9333',
-    }))).toBeNull();
+    expect(
+      await endpoint.authorize(
+        request({
+          origin: 'https://studio.example.com',
+          host: '127.0.0.1:9333',
+        }),
+      ),
+    ).toBeNull();
     // Neither.
-    expect((await endpoint.authorize(request({
-      origin: 'https://evil.example', host: '127.0.0.1:9333',
-    })))!.status).toBe(Status.Forbidden);
+    expect(
+      (await endpoint.authorize(
+        request({
+          origin: 'https://evil.example',
+          host: '127.0.0.1:9333',
+        }),
+      ))!.status,
+    ).toBe(Status.Forbidden);
   });
 
   test('unset → the guard is installed anyway (the flipped default, #756)', async () => {
     const endpoint = wsEndpoint(websocket('/ws', target));
-    expect((await endpoint.authorize(request({
-      origin: 'https://evil.example', host: '127.0.0.1:9333',
-    })))!.status).toBe(Status.Forbidden);
-    expect(await endpoint.authorize(request({
-      origin: 'http://127.0.0.1:9333', host: '127.0.0.1:9333',
-    }))).toBeNull();
+    expect(
+      (await endpoint.authorize(
+        request({
+          origin: 'https://evil.example',
+          host: '127.0.0.1:9333',
+        }),
+      ))!.status,
+    ).toBe(Status.Forbidden);
+    expect(
+      await endpoint.authorize(
+        request({
+          origin: 'http://127.0.0.1:9333',
+          host: '127.0.0.1:9333',
+        }),
+      ),
+    ).toBeNull();
   });
 });
 
@@ -209,31 +249,49 @@ describe('websocket() — the same-origin default and its opt-out (#756)', () =>
   test('withRequireSameOrigin(false) restores the pre-#756 behaviour', async () => {
     const options = WebsocketRouteOptions.create().withRequireSameOrigin(false);
     const endpoint = wsEndpoint(websocket('/ws', target, options));
-    expect(await endpoint.authorize(request({
-      origin: 'https://evil.example', host: 'app.example.com',
-    }))).toBeNull();
+    expect(
+      await endpoint.authorize(
+        request({
+          origin: 'https://evil.example',
+          host: 'app.example.com',
+        }),
+      ),
+    ).toBeNull();
   });
 
   test('the plain-object opt-out works the same way', async () => {
     const endpoint = wsEndpoint(websocket('/ws', target, { requireSameOrigin: false }));
-    expect(await endpoint.authorize(request({
-      origin: 'https://evil.example', host: 'app.example.com',
-    }))).toBeNull();
+    expect(
+      await endpoint.authorize(
+        request({
+          origin: 'https://evil.example',
+          host: 'app.example.com',
+        }),
+      ),
+    ).toBeNull();
   });
 
   test('opting out while keeping an allowlist drops only the same-origin arm', async () => {
-    const options = WebsocketRouteOptions.create()
-      .withRequireSameOrigin(false)
-      .withAllowedOrigins(['https://app.example.com']);
+    const options = WebsocketRouteOptions.create().withRequireSameOrigin(false).withAllowedOrigins(['https://app.example.com']);
     const endpoint = wsEndpoint(websocket('/ws', target, options));
     // The allowlist arm still admits.
-    expect(await endpoint.authorize(request({
-      origin: 'https://app.example.com', host: 'internal.example.com',
-    }))).toBeNull();
+    expect(
+      await endpoint.authorize(
+        request({
+          origin: 'https://app.example.com',
+          host: 'internal.example.com',
+        }),
+      ),
+    ).toBeNull();
     // The same-origin arm is gone, so the server's own host is not special.
-    expect((await endpoint.authorize(request({
-      origin: 'https://internal.example.com', host: 'internal.example.com',
-    })))!.status).toBe(Status.Forbidden);
+    expect(
+      (await endpoint.authorize(
+        request({
+          origin: 'https://internal.example.com',
+          host: 'internal.example.com',
+        }),
+      ))!.status,
+    ).toBe(Status.Forbidden);
   });
 
   test('the bare-route behaviour is read off DEFAULT_WEBSOCKET_REQUIRE_SAME_ORIGIN', async () => {
@@ -246,10 +304,12 @@ describe('websocket() — the same-origin default and its opt-out (#756)', () =>
     // changing either one alone turns this red.
     const sameOriginRequiredByDefault: boolean = DEFAULT_WEBSOCKET_REQUIRE_SAME_ORIGIN;
     const endpoint = wsEndpoint(websocket('/ws', target));
-    const foreign = await endpoint.authorize(request({
-      origin: 'https://evil.example',
-      host: 'app.example.com',
-    }));
+    const foreign = await endpoint.authorize(
+      request({
+        origin: 'https://evil.example',
+        host: 'app.example.com',
+      }),
+    );
     expect(foreign !== null).toBe(sameOriginRequiredByDefault);
     if (foreign !== null) expect(foreign.status).toBe(Status.Forbidden);
     // …and the value itself, so a future flip has to be a named, deliberate
@@ -264,14 +324,29 @@ describe('websocket() — the same-origin default and its opt-out (#756)', () =>
     // an origin control.
     const options = WebsocketRouteOptions.create().withAllowedOrigins(['https://app.example.com']);
     const endpoint = wsEndpoint(websocket('/ws', target, options));
-    expect(await endpoint.authorize(request({
-      origin: 'https://app.example.com', host: 'internal.example.com',
-    }))).toBeNull();
-    expect(await endpoint.authorize(request({
-      origin: 'https://internal.example.com', host: 'internal.example.com',
-    }))).toBeNull();
-    expect((await endpoint.authorize(request({
-      origin: 'https://evil.example', host: 'internal.example.com',
-    })))!.status).toBe(Status.Forbidden);
+    expect(
+      await endpoint.authorize(
+        request({
+          origin: 'https://app.example.com',
+          host: 'internal.example.com',
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      await endpoint.authorize(
+        request({
+          origin: 'https://internal.example.com',
+          host: 'internal.example.com',
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      (await endpoint.authorize(
+        request({
+          origin: 'https://evil.example',
+          host: 'internal.example.com',
+        }),
+      ))!.status,
+    ).toBe(Status.Forbidden);
   });
 });

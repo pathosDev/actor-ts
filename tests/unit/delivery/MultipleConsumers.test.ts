@@ -46,9 +46,7 @@ import { awaitCondition } from '../../util/AwaitCondition.js';
  */
 const MAX_OUT_OF_ORDER = 8;
 
-const quietOptions = (): TestKitOptions => TestKitOptions.create()
-  .withLogger(new NoopLogger())
-  .withLogLevel(LogLevel.Off);
+const quietOptions = (): TestKitOptions => TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 
 /** Mutable slot the spawn factory writes the live controller into. */
 type ControllerSlot = { controller: ConsumerController<number> | null };
@@ -158,15 +156,14 @@ describe('Multiple consumers — one stream split across them (#1470)', () => {
     const odd: number[] = [];
     const even: number[] = [];
     let releaseOdd: () => void = () => {};
-    const oddGate = new Promise<void>((resolve) => { releaseOdd = resolve; });
+    const oddGate = new Promise<void>((resolve) => {
+      releaseOdd = resolve;
+    });
     const oddSlot: ControllerSlot = { controller: null };
     const evenSlot: ControllerSlot = { controller: null };
     const oddConsumer = spawnConsumer(kit, oddSlot, odd, 'odd-consumer', () => oddGate);
     const evenConsumer = spawnConsumer(kit, evenSlot, even, 'even-consumer');
-    const router = kit.system.spawn<Delivery<number>>(
-      () => new RoundRobinRouter([oddConsumer, evenConsumer]),
-      'router',
-    );
+    const router = kit.system.spawn<Delivery<number>>(() => new RoundRobinRouter([oddConsumer, evenConsumer]), 'router');
 
     const producerOptions = ProducerControllerOptions.create<number>()
       .withProducerId('split-stream')
@@ -210,11 +207,15 @@ describe('Multiple consumers — one stream split across them (#1470)', () => {
     const odd: number[] = [];
     const even: number[] = [];
     const oddConsumer = ReliableDelivery.consumer<number>(kit.system, {
-      handler: (body) => { odd.push(body); },
+      handler: (body) => {
+        odd.push(body);
+      },
       maxOutOfOrder: MAX_OUT_OF_ORDER,
     });
     const evenConsumer = ReliableDelivery.consumer<number>(kit.system, {
-      handler: (body) => { even.push(body); },
+      handler: (body) => {
+        even.push(body);
+      },
       maxOutOfOrder: MAX_OUT_OF_ORDER,
     });
     const oddProducerOptions = ProducerControllerOptions.create<number>()
@@ -230,7 +231,9 @@ describe('Multiple consumers — one stream split across them (#1470)', () => {
     const failed: number[] = [];
     for (let job = 1; job <= 40; job++) {
       const producer = job % 2 === 1 ? oddProducer : evenProducer;
-      producer.tell(job, (err) => { (err === null ? confirmed : failed).push(job); });
+      producer.tell(job, (err) => {
+        (err === null ? confirmed : failed).push(job);
+      });
     }
     await awaitCondition(() => confirmed.length + failed.length === 40, {
       timeoutMs: 4_000,
@@ -243,8 +246,10 @@ describe('Multiple consumers — one stream split across them (#1470)', () => {
     expect(odd).toEqual(Array.from({ length: 20 }, (_, i) => 2 * i + 1));
     expect(even).toEqual(Array.from({ length: 20 }, (_, i) => 2 * i + 2));
 
-    oddProducer.stop(); evenProducer.stop();
-    oddConsumer.stop(); evenConsumer.stop();
+    oddProducer.stop();
+    evenProducer.stop();
+    oddConsumer.stop();
+    evenConsumer.stop();
     await kit.system.terminate();
   });
 });

@@ -44,17 +44,19 @@ export const scenario: BrokerScenario<CassandraContext> = {
     try {
       assert(journal.useTagIndex, 'the journal was built with the side table on');
 
-      await journal.append<MemberEvent>(alice, [
-        { event: { kind: 'joined', who: 'alice' }, tags: [vip, europe] },
-        { event: { kind: 'renewed', who: 'alice' }, tags: [vip] },
-      ], 0);
+      await journal.append<MemberEvent>(
+        alice,
+        [
+          { event: { kind: 'joined', who: 'alice' }, tags: [vip, europe] },
+          { event: { kind: 'renewed', who: 'alice' }, tags: [vip] },
+        ],
+        0,
+      );
       // A second append so the two streams carry different timestamps, which is
       // the side table's leading clustering column — same-tick rows would make
       // the ordering assertion below pass for the wrong reason.
       await new Promise((resolve) => setTimeout(resolve, 20));
-      await journal.append<MemberEvent>(bob, [
-        { event: { kind: 'joined', who: 'bob' }, tags: [vip, unitedStates] },
-      ], 0);
+      await journal.append<MemberEvent>(bob, [{ event: { kind: 'joined', who: 'bob' }, tags: [vip, unitedStates] }], 0);
 
       // A bare string is shorthand for `{ all: [tag] }` — strategy 1, a single
       // partition walk.
@@ -68,17 +70,11 @@ export const scenario: BrokerScenario<CassandraContext> = {
         vipEvents.every((tagged) => (tagged.event.tags ?? []).includes(vip)),
         'each row carries the full tag set the side table stores',
       );
-      assertEqual(
-        vipEvents[0]!.offset.persistenceId,
-        alice,
-        'the offset is the resumable cursor, not just the event',
-      );
+      assertEqual(vipEvents[0]!.offset.persistenceId, alice, 'the offset is the resumable cursor, not just the event');
 
       // Strategy 1 with a refinement: walk `vip`'s partition, then JS-filter
       // the rest against the per-row tag set rather than reading `events`.
-      const vipInEurope = await query.currentEventsByTag<MemberEvent>(
-        { all: [vip, europe] }, offsetStart,
-      );
+      const vipInEurope = await query.currentEventsByTag<MemberEvent>({ all: [vip, europe] }, offsetStart);
       assertEqual(
         vipInEurope.map((tagged) => tagged.event.sequenceNr),
         [1],
@@ -87,9 +83,7 @@ export const scenario: BrokerScenario<CassandraContext> = {
 
       // Strategy 2: one partition scan per `any` tag, merged and deduped by
       // (persistence_id, sequence_nr) — alice's seq 1 is in both partitions.
-      const anywhere = await query.currentEventsByTag<MemberEvent>(
-        { any: [vip, europe] }, offsetStart,
-      );
+      const anywhere = await query.currentEventsByTag<MemberEvent>({ any: [vip, europe] }, offsetStart);
       assertEqual(
         anywhere.map((tagged) => `${tagged.event.persistenceId}#${tagged.event.sequenceNr}`),
         [`${alice}#1`, `${alice}#2`, `${bob}#1`],
@@ -97,9 +91,7 @@ export const scenario: BrokerScenario<CassandraContext> = {
       );
 
       // A tag nothing carries: an empty partition, not an error.
-      const nobody = await query.currentEventsByTag<MemberEvent>(
-        context.pid('tag:nobody'), offsetStart,
-      );
+      const nobody = await query.currentEventsByTag<MemberEvent>(context.pid('tag:nobody'), offsetStart);
       assertEqual(nobody.length, 0, 'an unused tag partition reads back empty');
 
       // #654: compaction has to reach the side table.  Alice's first event goes;
@@ -112,11 +104,7 @@ export const scenario: BrokerScenario<CassandraContext> = {
         'the compacted event is gone from events_by_tag, not merely from events',
       );
       const europeAfterCompaction = await query.currentEventsByTag<MemberEvent>(europe, offsetStart);
-      assertEqual(
-        europeAfterCompaction.length,
-        0,
-        'every tag partition the compacted event was written to lost its row',
-      );
+      assertEqual(europeAfterCompaction.length, 0, 'every tag partition the compacted event was written to lost its row');
       const aliceSurvivors = await journal.read<MemberEvent>(alice, 1);
       assertEqual(
         aliceSurvivors.map((event) => event.sequenceNr),

@@ -67,17 +67,23 @@ function setNow(at: number): void {
 afterEach(async () => {
   setSystemTime();
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
 
 async function startNode(systemName: string, port: number): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, HOST, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -100,20 +106,27 @@ function gossipFrom(cluster: Cluster, from: NodeAddress, sequence: number, membe
   internals(cluster).handleWire(from, { kind: 'gossip', from: from.toJSON(), sequence, members });
 }
 
-const selfRecord = (peer: NodeAddress, version: number): MemberData =>
-  ({ address: peer.toJSON(), status: 'up', version, roles: [] });
+const selfRecord = (peer: NodeAddress, version: number): MemberData => ({
+  address: peer.toJSON(),
+  status: 'up',
+  version,
+  roles: [],
+});
 
-const subjectRecord = (subject: NodeAddress, version: number): MemberData =>
-  ({ address: subject.toJSON(), status: 'up', version, roles: ['payments'] });
+const subjectRecord = (subject: NodeAddress, version: number): MemberData => ({
+  address: subject.toJSON(),
+  status: 'up',
+  version,
+  roles: ['payments'],
+});
 
-const holds = (cluster: Cluster, address: NodeAddress): boolean =>
-  internals(cluster).members.has(address.toString());
+const holds = (cluster: Cluster, address: NodeAddress): boolean => internals(cluster).members.has(address.toString());
 
 const markFor = (cluster: Cluster, address: NodeAddress): number | undefined =>
   internals(cluster).acceptedGossipSequences.get(address.toString());
 
 describe('a restamped capture inside the skew budget cannot pin the mark (#1262)', () => {
-  test('a frame minutes ahead of the sender\'s established clock is refused, and genuine frames keep merging', async () => {
+  test("a frame minutes ahead of the sender's established clock is refused, and genuine frames keep merging", async () => {
     setNow(Date.parse('2026-11-14T10:00:00Z'));
     const node = await startNode('pin-minutes', 9_621);
     const peer = new NodeAddress('pin-minutes', PEER_HOST, 9_622, 'peer-run');
@@ -233,7 +246,7 @@ describe('the mark is held per (member, incarnation) (#1262)', () => {
 });
 
 describe('a sender whose clock stepped forward is not silenced for good (#1262)', () => {
-  test('frames consistently past the bound for long enough re-establish the sender\'s clock', async () => {
+  test("frames consistently past the bound for long enough re-establish the sender's clock", async () => {
     setNow(Date.parse('2026-11-14T14:00:00Z'));
     const node = await startNode('pin-step', 9_661);
     const peer = new NodeAddress('pin-step', PEER_HOST, 9_662, 'peer-run');

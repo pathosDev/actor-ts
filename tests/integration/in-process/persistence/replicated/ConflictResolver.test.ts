@@ -16,10 +16,7 @@ import {
 import { VectorClock } from '../../../../../src/persistence/replicated/VectorClock.js';
 
 /** Build a candidate with sensible defaults — saves repetition in each test. */
-function candidate<E>(
-  event: E,
-  options: { timestamp?: number; replica?: string; vc?: VectorClock } = {},
-): ConflictCandidate<E> {
+function candidate<E>(event: E, options: { timestamp?: number; replica?: string; vc?: VectorClock } = {}): ConflictCandidate<E> {
   return {
     event,
     timestamp: options.timestamp ?? 0,
@@ -71,18 +68,26 @@ describe('LastWriterWinsResolver', () => {
     // Timestamps from {1, 2} and replicas from {a, b} so a full tie is common,
     // and payloads independent of both so a tied pair usually differs.
     const resolver = new LastWriterWinsResolver<unknown>();
-    const candidateArbitrary = fc.record({
-      event: fc.oneof(fc.integer({ min: 0, max: 3 }), fc.constantFrom('x', 'y'), fc.record({ amount: fc.integer({ min: 0, max: 3 }) })),
-      timestamp: fc.integer({ min: 1, max: 2 }),
-      replica: fc.constantFrom('a', 'b'),
-    }).map((c) => candidate<unknown>(c.event, { timestamp: c.timestamp, replica: c.replica }));
+    const candidateArbitrary = fc
+      .record({
+        event: fc.oneof(
+          fc.integer({ min: 0, max: 3 }),
+          fc.constantFrom('x', 'y'),
+          fc.record({ amount: fc.integer({ min: 0, max: 3 }) }),
+        ),
+        timestamp: fc.integer({ min: 1, max: 2 }),
+        replica: fc.constantFrom('a', 'b'),
+      })
+      .map((c) => candidate<unknown>(c.event, { timestamp: c.timestamp, replica: c.replica }));
     let fullTies = 0;
-    fc.assert(fc.property(candidateArbitrary, candidateArbitrary, (left, right) => {
-      if (left.timestamp === right.timestamp && left.replica === right.replica) fullTies += 1;
-      expect(resolver.resolve(left, right)).toEqual(resolver.resolve(right, left));
-      // And the winner is always one of the two inputs.
-      expect([left.event, right.event]).toContainEqual(resolver.resolve(left, right));
-    }));
+    fc.assert(
+      fc.property(candidateArbitrary, candidateArbitrary, (left, right) => {
+        if (left.timestamp === right.timestamp && left.replica === right.replica) fullTies += 1;
+        expect(resolver.resolve(left, right)).toEqual(resolver.resolve(right, left));
+        // And the winner is always one of the two inputs.
+        expect([left.event, right.event]).toContainEqual(resolver.resolve(left, right));
+      }),
+    );
     expect(fullTies).toBeGreaterThan(0);
   });
 
@@ -91,7 +96,10 @@ describe('LastWriterWinsResolver', () => {
     // `undefined` and a function as the empty key, so each pair tied and the
     // resolver answered its first argument.
     const resolver = new LastWriterWinsResolver<unknown>();
-    const pairs: Array<readonly [unknown, unknown]> = [[1n, '1n'], [undefined, () => 1]];
+    const pairs: Array<readonly [unknown, unknown]> = [
+      [1n, '1n'],
+      [undefined, () => 1],
+    ];
     for (const [first, second] of pairs) {
       const candidateA = candidate<unknown>(first, { timestamp: 100, replica: 'node-x' });
       const candidateB = candidate<unknown>(second, { timestamp: 100, replica: 'node-x' });
@@ -108,17 +116,37 @@ describe('LastWriterWinsResolver', () => {
     cyclic.self = cyclic;
     const eventFunction = (): number => 1;
     const resolver = new LastWriterWinsResolver<unknown>();
-    const candidateArbitrary = fc.record({
-      event: fc.constantFrom<unknown>(
-        1n, '1n', 1, '1', 0, -0, undefined, null, 'null', eventFunction, '',
-        { amount: 1 }, { amount: 2 }, { amount: 1n }, { amount: '1n' }, { amount: undefined }, {}, cyclic,
-      ),
-      timestamp: fc.integer({ min: 1, max: 2 }),
-      replica: fc.constantFrom('a', 'b'),
-    }).map((c) => candidate<unknown>(c.event, { timestamp: c.timestamp, replica: c.replica }));
-    fc.assert(fc.property(candidateArbitrary, candidateArbitrary, (left, right) => {
-      expect(Object.is(resolver.resolve(left, right), resolver.resolve(right, left))).toBe(true);
-    }));
+    const candidateArbitrary = fc
+      .record({
+        event: fc.constantFrom<unknown>(
+          1n,
+          '1n',
+          1,
+          '1',
+          0,
+          -0,
+          undefined,
+          null,
+          'null',
+          eventFunction,
+          '',
+          { amount: 1 },
+          { amount: 2 },
+          { amount: 1n },
+          { amount: '1n' },
+          { amount: undefined },
+          {},
+          cyclic,
+        ),
+        timestamp: fc.integer({ min: 1, max: 2 }),
+        replica: fc.constantFrom('a', 'b'),
+      })
+      .map((c) => candidate<unknown>(c.event, { timestamp: c.timestamp, replica: c.replica }));
+    fc.assert(
+      fc.property(candidateArbitrary, candidateArbitrary, (left, right) => {
+        expect(Object.is(resolver.resolve(left, right), resolver.resolve(right, left))).toBe(true);
+      }),
+    );
   });
 
   test('commutativity across a small input grid', () => {
@@ -155,7 +183,10 @@ describe('CustomMergeResolver', () => {
     expect(resolver.resolve(candidateB, candidateA)).toBe(11); // sum commutes anyway
     expect(resolver.resolve(candidateA, candidateB)).toBe(11);
     // Both calls saw (1, 10) — the first-arg-is-node-a invariant.
-    expect(calls).toEqual([[1, 10], [1, 10]]);
+    expect(calls).toEqual([
+      [1, 10],
+      [1, 10],
+    ]);
   });
 
   test('merge runs deterministically across argument order even for non-commutative merge', () => {

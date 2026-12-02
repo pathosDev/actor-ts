@@ -13,19 +13,12 @@
  * frames: the chat wire protocol is JSON-over-text and the session
  * actor already does its own encode/decode via `shared/protocol.ts`.
  */
-import {
-  type ActorFactory,
-  type ActorRef,
-} from '../../../../src/index.js';
+import { type ActorFactory, type ActorRef } from '../../../../src/index.js';
 import { WebsocketServerActor } from '../../../../src/http/websocket/WebsocketServerActor.js';
 import type { WebsocketConnection } from '../../../../src/http/websocket/WebsocketConnection.js';
 import type { WebsocketFrame } from '../../../../src/http/websocket/Types.js';
 import type { Subscribe, Unsubscribe } from '../../../../src/cluster/pubsub/Messages.js';
-import {
-  UserSessionActor,
-  type InboundFrame,
-  type SocketClosed,
-} from './UserSessionActor.js';
+import { UserSessionActor, type InboundFrame, type SocketClosed } from './UserSessionActor.js';
 import type { ChatRoomCommand } from './ChatRoomActor.js';
 import type { ChatRoomDirectoryCommand } from './ChatRoomDirectoryActor.js';
 import type { DirectMessageChannelCommand } from './DirectMessageChannelActor.js';

@@ -20,16 +20,12 @@ import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
  */
 
 /** A store shared by every lease in the process, so each test starts clean. */
-afterEach(() => { inMemoryLeaseStore._clear(); });
+afterEach(() => {
+  inMemoryLeaseStore._clear();
+});
 
 const leaseFor = (owner: string, scheduler: ManualScheduler, ttlMs = 30_000): InMemoryLease =>
-  new InMemoryLease(
-    LeaseOptions.create()
-      .withName('virtual-lease')
-      .withOwner(owner)
-      .withTtlMs(ttlMs)
-      .withScheduler(scheduler),
-  );
+  new InMemoryLease(LeaseOptions.create().withName('virtual-lease').withOwner(owner).withTtlMs(ttlMs).withScheduler(scheduler));
 
 describe('a lease measures its TTL on its scheduler', () => {
   test('a thirty-second lease expires in no real time', async () => {
@@ -88,7 +84,9 @@ describe('a lease measures its TTL on its scheduler', () => {
     expect(await holder.acquire()).toBe(true);
 
     const reasons: string[] = [];
-    holder.onLost((reason) => { reasons.push(reason); });
+    holder.onLost((reason) => {
+      reasons.push(reason);
+    });
 
     // Somebody else takes the record out from under the holder, which is what a
     // renewal discovers on its next pass.
@@ -126,12 +124,17 @@ describe('a lease measures its TTL on its scheduler', () => {
     );
 
     let settled = false;
-    const pending = contender.acquire().then((won) => { settled = true; return won; });
+    const pending = contender.acquire().then((won) => {
+      settled = true;
+      return won;
+    });
 
     // Two retry gaps of ten virtual seconds each, which on the wall clock would
     // be twenty real ones.
     for (let gap = 0; gap < 3; gap++) {
-      await new Promise<void>((resolve) => { queueMicrotask(resolve); });
+      await new Promise<void>((resolve) => {
+        queueMicrotask(resolve);
+      });
       scheduler.advance(10_000);
     }
 
@@ -141,9 +144,7 @@ describe('a lease measures its TTL on its scheduler', () => {
 
   test('without a scheduler the lease is still on the wall clock', async () => {
     // Nothing outside a test changes.
-    const holder = new InMemoryLease(
-      LeaseOptions.create().withName('wall-lease').withOwner('node-a').withTtlMs(30_000),
-    );
+    const holder = new InMemoryLease(LeaseOptions.create().withName('wall-lease').withOwner('node-a').withTtlMs(30_000));
     try {
       expect(await holder.acquire()).toBe(true);
       expect(inMemoryLeaseStore.peek('wall-lease')?.owner).toBe('node-a');
@@ -164,11 +165,7 @@ describe('a lease measures its TTL on its scheduler', () => {
  * finally ran extended the lapsed record instead of giving it up.
  */
 describe('a holder whose renewal did not come round in time (#937)', () => {
-  const stalledLeaseFor = (
-    owner: string,
-    scheduler: ManualScheduler,
-    renewalIntervalMs = 3_600_000,
-  ): InMemoryLease => {
+  const stalledLeaseFor = (owner: string, scheduler: ManualScheduler, renewalIntervalMs = 3_600_000): InMemoryLease => {
     const leaseOptions = LeaseOptions.create()
       .withName('virtual-lease')
       .withOwner(owner)
@@ -216,7 +213,9 @@ describe('a holder whose renewal did not come round in time (#937)', () => {
     const holder = stalledLeaseFor('node-a', scheduler, 40_000);
     expect(await holder.acquire()).toBe(true);
     const reasons: string[] = [];
-    holder.onLost((reason) => { reasons.push(reason); });
+    holder.onLost((reason) => {
+      reasons.push(reason);
+    });
 
     scheduler.advance(40_000);
 
@@ -232,8 +231,7 @@ describe('a holder whose renewal did not come round in time (#937)', () => {
 
   test('the store refuses to renew a record that has already lapsed', () => {
     const acquiredAt = 1_000;
-    expect(inMemoryLeaseStore.tryAcquire('virtual-lease', 'node-a', acquiredAt + 30_000, acquiredAt))
-      .toBeGreaterThan(0);
+    expect(inMemoryLeaseStore.tryAcquire('virtual-lease', 'node-a', acquiredAt + 30_000, acquiredAt)).toBeGreaterThan(0);
 
     // One millisecond before the deadline the record is still the holder's to extend…
     const renewedAt = acquiredAt + 29_999;

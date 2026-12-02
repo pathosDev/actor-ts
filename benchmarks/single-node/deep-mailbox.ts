@@ -60,7 +60,9 @@ class Counter extends Actor<Message> {
 function cycleRawQueue(depth: number): void {
   const mailbox = new Mailbox<number>();
   for (let i = 0; i < depth; i++) mailbox.enqueue({ message: i, sender: null });
-  while (mailbox.dequeueUser() !== undefined) { /* drain */ }
+  while (mailbox.dequeueUser() !== undefined) {
+    /* drain */
+  }
 }
 
 async function cycleThroughActor(system: ActorSystem, depth: number): Promise<void> {
@@ -74,19 +76,17 @@ async function cycleThroughActor(system: ActorSystem, depth: number): Promise<vo
 }
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-deep-mailbox', systemOptions);
 
   await runGroup('single-node · deep-mailbox · raw queue', [
-    { name: 'depth=1k',  unit: 'msg', iterations: 200, opsPerIteration: 1_000,  run: () => cycleRawQueue(1_000) },
-    { name: 'depth=10k', unit: 'msg', iterations: 50,  opsPerIteration: 10_000, run: () => cycleRawQueue(10_000) },
-    { name: 'depth=50k', unit: 'msg', iterations: 20,  opsPerIteration: 50_000, run: () => cycleRawQueue(50_000) },
+    { name: 'depth=1k', unit: 'msg', iterations: 200, opsPerIteration: 1_000, run: () => cycleRawQueue(1_000) },
+    { name: 'depth=10k', unit: 'msg', iterations: 50, opsPerIteration: 10_000, run: () => cycleRawQueue(10_000) },
+    { name: 'depth=50k', unit: 'msg', iterations: 20, opsPerIteration: 50_000, run: () => cycleRawQueue(50_000) },
   ]);
 
   await runGroup('single-node · deep-mailbox · through an actor', [
-    { name: 'depth=1k',  unit: 'msg', iterations: 60, opsPerIteration: 1_000,  run: () => cycleThroughActor(system, 1_000) },
+    { name: 'depth=1k', unit: 'msg', iterations: 60, opsPerIteration: 1_000, run: () => cycleThroughActor(system, 1_000) },
     { name: 'depth=10k', unit: 'msg', iterations: 20, opsPerIteration: 10_000, run: () => cycleThroughActor(system, 10_000) },
     { name: 'depth=50k', unit: 'msg', iterations: 10, opsPerIteration: 50_000, run: () => cycleThroughActor(system, 50_000) },
   ]);

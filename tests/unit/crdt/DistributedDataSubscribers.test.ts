@@ -59,13 +59,25 @@ class CapturingLogger implements Logger {
     this.records.push({ level, source: this.source, message, args });
   }
 
-  debug(message: string, ...args: unknown[]): void { this.record('debug', message, args); }
-  info(message: string, ...args: unknown[]): void { this.record('info', message, args); }
-  warn(message: string, ...args: unknown[]): void { this.record('warn', message, args); }
-  error(message: string, ...args: unknown[]): void { this.record('error', message, args); }
+  debug(message: string, ...args: unknown[]): void {
+    this.record('debug', message, args);
+  }
+  info(message: string, ...args: unknown[]): void {
+    this.record('info', message, args);
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.record('warn', message, args);
+  }
+  error(message: string, ...args: unknown[]): void {
+    this.record('error', message, args);
+  }
 
-  withSource(source: string): Logger { return new CapturingLogger(this.records, source); }
-  withFields(_fields: LogContextData): Logger { return new CapturingLogger(this.records, this.source); }
+  withSource(source: string): Logger {
+    return new CapturingLogger(this.records, source);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new CapturingLogger(this.records, this.source);
+  }
 }
 
 const systems: ActorSystem[] = [];
@@ -93,9 +105,7 @@ const KEY = 'hits';
 
 /** The warnings a throwing subscriber of {@link KEY} produced, in order. */
 function subscriberWarnings(logger: CapturingLogger): CapturedRecord[] {
-  return logger.records.filter(
-    (record) => record.level === 'warn' && record.message.includes('subscriber for'),
-  );
+  return logger.records.filter((record) => record.level === 'warn' && record.message.includes('subscriber for'));
 }
 
 /* ================ subscribing from inside a notification ================ */
@@ -164,7 +174,9 @@ describe('a subscribe from inside a notification', () => {
     const data = node.system.extension(DistributedDataId).start(node);
 
     const seen: number[] = [];
-    const second = (counter: GCounter): void => { seen.push(counter.value()); };
+    const second = (counter: GCounter): void => {
+      seen.push(counter.value());
+    };
     let resubscribed = false;
     let unsubscribeFirst: () => void = () => {};
     let unsubscribeSecond: () => void = () => {};
@@ -242,7 +254,9 @@ describe('a subscriber that throws', () => {
 
     const failure = new Error('listener failed');
     const seenByNext: number[] = [];
-    data.subscribe<GCounter>(KEY, () => { throw failure; });
+    data.subscribe<GCounter>(KEY, () => {
+      throw failure;
+    });
     data.subscribe<GCounter>(KEY, (counter) => seenByNext.push(counter.value()));
 
     data.update<GCounter>(KEY, GCounter.empty, (counter) => counter.increment(data.selfReplicaId(), 1));

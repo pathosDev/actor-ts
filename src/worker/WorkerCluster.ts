@@ -1,9 +1,6 @@
 import { match } from 'ts-pattern';
 import { NodeAddress } from '../cluster/NodeAddress.js';
-import type {
-  BrokeredMessage,
-  PortLike,
-} from '../cluster/transports/MessageChannelTransport.js';
+import type { BrokeredMessage, PortLike } from '../cluster/transports/MessageChannelTransport.js';
 import type { Config } from '../config/Config.js';
 import { ConsoleLogger, LogLevel, type Logger } from '../Logger.js';
 import { exponentialBackoff, type BackoffPolicy } from '../pattern/BackoffPolicy.js';
@@ -31,11 +28,7 @@ import {
   WorkerClusterOptionsValidator,
   withWorkerClusterConfigDefaults,
 } from './WorkerClusterOptions.js';
-import type {
-  WorkerClusterOptions,
-  WorkerClusterOptionsType,
-  WorkerPermanentlyDownInfo,
-} from './WorkerClusterOptions.js';
+import type { WorkerClusterOptions, WorkerClusterOptionsType, WorkerPermanentlyDownInfo } from './WorkerClusterOptions.js';
 import { WorkerBroker, describeFailure, reportThrough, type ReportLevel } from './WorkerBroker.js';
 
 export type RestartPolicy = 'always' | 'on-failure' | 'never';
@@ -158,10 +151,19 @@ export class WorkerCluster {
   private readonly restartStates = new Map<number, RestartState>();
   private readonly backoff: BackoffPolicy;
   private readonly options: Required<
-    Pick<WorkerClusterOptionsType,
-      'systemName' | 'hostname' | 'basePort' | 'readyTimeoutMs' | 'restartPolicy'
-      | 'restartMinBackoffMs' | 'restartMaxBackoffMs' | 'restartRandomFactor'
-      | 'maxRestarts' | 'restartWindowMs'>
+    Pick<
+      WorkerClusterOptionsType,
+      | 'systemName'
+      | 'hostname'
+      | 'basePort'
+      | 'readyTimeoutMs'
+      | 'restartPolicy'
+      | 'restartMinBackoffMs'
+      | 'restartMaxBackoffMs'
+      | 'restartRandomFactor'
+      | 'maxRestarts'
+      | 'restartWindowMs'
+    >
   > & {
     bootstrap: URL | string;
     workers: number | 'auto';
@@ -180,12 +182,7 @@ export class WorkerCluster {
   private readonly log: Logger;
   private closed = false;
 
-  private constructor(
-    broker: WorkerBroker,
-    log: Logger,
-    options: WorkerClusterOptionsType,
-    resolvedWorkers: number,
-  ) {
+  private constructor(broker: WorkerBroker, log: Logger, options: WorkerClusterOptionsType, resolvedWorkers: number) {
     this.broker = broker;
     this.log = log;
     this.options = {
@@ -226,10 +223,7 @@ export class WorkerCluster {
    *   a profile defined only in that file is refused (#1546).  `WorkerMesh`
    *   hands in its main system's config for exactly that reason.
    */
-  static async spawn(
-    options: WorkerClusterOptions,
-    config?: Config,
-  ): Promise<WorkerCluster> {
+  static async spawn(options: WorkerClusterOptions, config?: Config): Promise<WorkerCluster> {
     const resolvedOptions = withWorkerClusterConfigDefaults(options as WorkerClusterOptionsType, config);
     new WorkerClusterOptionsValidator().validate(resolvedOptions);
     const workers = await resolveWorkerCount(resolvedOptions.workers ?? DEFAULT_WORKER_COUNT);
@@ -247,10 +241,16 @@ export class WorkerCluster {
     return cluster;
   }
 
-  get addresses(): NodeAddress[] { return this.handles.map(h => h.address); }
-  get size(): number { return this.handles.length; }
+  get addresses(): NodeAddress[] {
+    return this.handles.map((h) => h.address);
+  }
+  get size(): number {
+    return this.handles.length;
+  }
   /** The live workers, with whatever each reported on `ready()`. */
-  get workers(): ReadonlyArray<WorkerHandle> { return this.handles; }
+  get workers(): ReadonlyArray<WorkerHandle> {
+    return this.handles;
+  }
 
   /**
    * Shut the mesh down and wait for the threads to actually go.
@@ -269,11 +269,11 @@ export class WorkerCluster {
       if (state.timer !== undefined) clearTimeout(state.timer);
       state.timer = undefined;
     }
-    const workers = [...this.handles.map(h => h.worker), ...this.starting];
+    const workers = [...this.handles.map((h) => h.worker), ...this.starting];
     this.starting.clear();
     this.handles.length = 0;
     this.broker.close();
-    await Promise.all(workers.map(worker => terminateQuietly(worker)));
+    await Promise.all(workers.map((worker) => terminateQuietly(worker)));
   }
 
   private async _start(): Promise<void> {
@@ -300,23 +300,14 @@ export class WorkerCluster {
   }
 
   private async spawnOne(index: number): Promise<void> {
-    const address = new NodeAddress(
-      this.options.systemName,
-      this.options.hostname,
-      this.options.basePort + index,
-    );
+    const address = new NodeAddress(this.options.systemName, this.options.hostname, this.options.basePort + index);
 
     // Resolved before the spawn, so a backend that declares it does not
     // contain worker errors is reported *before* the first worker that could
     // kill the host exists (#1288).  The helper latches per backend instance;
     // a respawn through the same one says nothing new.
-    const backend = await resolveWorkerBackend(
-      this.options.backend,
-      (message) => this.reportUncontainedBackend(message),
-    );
-    const url = this.options.bootstrap instanceof URL
-      ? this.options.bootstrap
-      : new URL(this.options.bootstrap);
+    const backend = await resolveWorkerBackend(this.options.backend, (message) => this.reportUncontainedBackend(message));
+    const url = this.options.bootstrap instanceof URL ? this.options.bootstrap : new URL(this.options.bootstrap);
     const worker = backend.spawn(url, { name: `worker-${index}` });
     this.starting.add(worker);
 
@@ -373,9 +364,15 @@ export class WorkerCluster {
         const message: WorkerTransportMessage = { kind: 'worker-transport', envelope };
         worker.postMessage(message);
       },
-      get onmessage() { return handler; },
-      set onmessage(h: ((e: { data: unknown }) => void) | null) { handler = h; },
-      close() { handler = null; },
+      get onmessage() {
+        return handler;
+      },
+      set onmessage(h: ((e: { data: unknown }) => void) | null) {
+        handler = h;
+      },
+      close() {
+        handler = null;
+      },
     } as PortLike;
   }
 
@@ -456,11 +453,13 @@ export class WorkerCluster {
        */
       const onInitFrameRefused = (cause: unknown): void => {
         unsubscribe();
-        reject(new Error(
-          `Worker ${address} could not be sent its init frame — initData must be `
-          + `structured-cloneable (${describeFailure(cause)})`,
-          { cause },
-        ));
+        reject(
+          new Error(
+            `Worker ${address} could not be sent its init frame — initData must be `
+              + `structured-cloneable (${describeFailure(cause)})`,
+            { cause },
+          ),
+        );
       };
       const onWorkerReady = (ready: WorkerReadyMessage): void => {
         unsubscribe();
@@ -561,9 +560,7 @@ export class WorkerCluster {
    * `crashed` stays what drives the policy.
    */
   private reportExit(index: number, address: NodeAddress, code: number | undefined, crashed: boolean): void {
-    const exit = typeof code === 'number'
-      ? `exited with code ${code}`
-      : 'exited without an exit code';
+    const exit = typeof code === 'number' ? `exited with code ${code}` : 'exited without an exit code';
     const line = `[worker] worker ${index} (${address}) ${exit}`;
     this.report(crashed ? 'warn' : 'info', line);
   }
@@ -581,13 +578,11 @@ export class WorkerCluster {
    */
   private onWorkerDown(index: number, address: NodeAddress, crashed: boolean, error: unknown): void {
     if (this.closed) return;
-    const i = this.handles.findIndex(h => h.address.equals(address));
+    const i = this.handles.findIndex((h) => h.address.equals(address));
     if (i < 0) return;
     this.broker.unregister(address);
     this.handles.splice(i, 1);
-    const should =
-      this.options.restartPolicy === 'always' ||
-      (this.options.restartPolicy === 'on-failure' && crashed);
+    const should = this.options.restartPolicy === 'always' || (this.options.restartPolicy === 'on-failure' && crashed);
     if (!should) {
       this.report(
         'info',
@@ -630,13 +625,11 @@ export class WorkerCluster {
     // budget's own tally is quoted, except under an unlimited allowance:
     // `registerRestart` records nothing when `maxRetries < 0` (#1255), so
     // "restart 0 of -1" would be a lie and the line says what is true instead.
-    const budgetDetail = this.options.maxRestarts < 0
-      ? 'restart budget unlimited'
-      : `restart ${state.budget.recordedRestarts} of ${this.options.maxRestarts}${this.windowDetail()}`;
-    this.report(
-      'warn',
-      `[worker] respawning worker ${index} (${address}) in ${Math.round(delayMs)} ms (${budgetDetail})`,
-    );
+    const budgetDetail =
+      this.options.maxRestarts < 0
+        ? 'restart budget unlimited'
+        : `restart ${state.budget.recordedRestarts} of ${this.options.maxRestarts}${this.windowDetail()}`;
+    this.report('warn', `[worker] respawning worker ${index} (${address}) in ${Math.round(delayMs)} ms (${budgetDetail})`);
     const timer = setTimeout(() => {
       state.timer = undefined;
       // `terminate()` may have run during the backoff.
@@ -677,20 +670,15 @@ export class WorkerCluster {
    * failure is appended only when the runtime gave one: a close-driven crash
    * carries no error, and a line ending in a bare colon says nothing.
    */
-  private reportPermanentlyDown(
-    index: number,
-    address: NodeAddress,
-    restarts: number,
-    error: unknown,
-  ): void {
+  private reportPermanentlyDown(index: number, address: NodeAddress, restarts: number, error: unknown): void {
     const listener = this.options.onWorkerPermanentlyDown;
     if (listener === undefined) {
       const cause = describeFailure(error);
       this.report(
         'error',
         `[worker] worker ${index} (${address}) is permanently down — `
-        + `${restarts} restarts${this.windowDetail()} exhausted its budget`
-        + (cause === '' ? '' : `; last failure: ${cause}`),
+          + `${restarts} restarts${this.windowDetail()} exhausted its budget`
+          + (cause === '' ? '' : `; last failure: ${cause}`),
       );
       return;
     }
@@ -724,12 +712,13 @@ export class WorkerCluster {
       maxRetries: this.options.maxRestarts,
       withinTimeRangeMs: this.options.restartWindowMs,
     });
-    const backoffTally = this.options.maxRestarts < 0
-      ? new RestartBudget({
-        maxRetries: attemptsToReachCeiling(this.options.restartMinBackoffMs, this.options.restartMaxBackoffMs),
-        withinTimeRangeMs: this.options.restartWindowMs,
-      })
-      : budget;
+    const backoffTally =
+      this.options.maxRestarts < 0
+        ? new RestartBudget({
+            maxRetries: attemptsToReachCeiling(this.options.restartMinBackoffMs, this.options.restartMaxBackoffMs),
+            withinTimeRangeMs: this.options.restartWindowMs,
+          })
+        : budget;
     const state: RestartState = { budget, backoffTally, timer: undefined, retired: false };
     this.restartStates.set(index, state);
     return state;
@@ -755,7 +744,9 @@ function attemptsToReachCeiling(minMs: number, maxMs: number): number {
 async function terminateQuietly(worker: WorkerLike): Promise<void> {
   try {
     await worker.terminate();
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 /**

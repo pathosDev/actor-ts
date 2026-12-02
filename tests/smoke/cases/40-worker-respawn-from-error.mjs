@@ -81,7 +81,10 @@ const SETTLE_MS = 500;
  * A bare sleep, not a poll: `.mjs` cases cannot import the TypeScript
  * `awaitCondition`, and this is only the poll step of the bounded loop below.
  */
-const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const sleep = (ms) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 /** Poll `predicate` until true or the budget runs out; returns whether it held. */
 async function awaitUntil(predicate, budgetMs) {
@@ -136,25 +139,21 @@ export async function run({ actorTs, loadEntry }) {
     }
     if (replacement.id !== first.id || !replacement.address.equals(first.address)) {
       throw new Error(
-        `replacement took slot ${replacement.id} at ${replacement.address}, `
-        + `expected slot ${first.id} at ${first.address}`,
+        `replacement took slot ${replacement.id} at ${replacement.address}, ` + `expected slot ${first.id} at ${first.address}`,
       );
     }
     if (typeof replacement.readyData?.life !== 'string') {
       throw new Error(`replacement reported no life token: ${JSON.stringify(replacement.readyData)}`);
     }
     if (replacement.readyData.life === first.readyData.life) {
-      throw new Error('replacement carries the crashed worker\'s life token — no new handshake ran');
+      throw new Error("replacement carries the crashed worker's life token — no new handshake ran");
     }
 
     // One crash, one replacement: the later `close` / `exit` that Bun and Node
     // raise for the same death must not buy a second restart.
     await sleep(SETTLE_MS);
     if (cluster.size !== 1 || cluster.workers[0].worker !== replacement.worker) {
-      throw new Error(
-        `expected the one replacement to still hold slot 0 after ${SETTLE_MS}ms, `
-        + `got size=${cluster.size}`,
-      );
+      throw new Error(`expected the one replacement to still hold slot 0 after ${SETTLE_MS}ms, ` + `got size=${cluster.size}`);
     }
   } finally {
     await cluster.terminate();

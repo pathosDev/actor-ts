@@ -18,8 +18,7 @@ import type { TlsTransportOptionsType } from '../../runtime/tcp/TcpBackend.js';
 import type { ActorRef } from '../../ActorRef.js';
 import type { KafkaCommitMode, KafkaRecord } from './KafkaActor.js';
 
-export interface KafkaOptionsType
-  extends BrokerCommonOptionsType, BrokerAcknowledgmentOptionsType, BrokerDeadLetterOptionsType {
+export interface KafkaOptionsType extends BrokerCommonOptionsType, BrokerAcknowledgmentOptionsType, BrokerDeadLetterOptionsType {
   /** Bootstrap servers (`'kafka-1:9092,kafka-2:9092'` or array). */
   readonly brokers?: ReadonlyArray<string> | string;
   /** Stable client id reported to the broker. */

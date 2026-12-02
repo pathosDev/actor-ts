@@ -35,7 +35,9 @@ describe('the deadline, at expiry', () => {
     end: () => void;
   };
 
-  function fakeStream(overrides: Partial<Pick<FakeStream, 'endAfterHeaders' | 'headersSent' | 'writableEnded'>> = {}): FakeStream {
+  function fakeStream(
+    overrides: Partial<Pick<FakeStream, 'endAfterHeaders' | 'headersSent' | 'writableEnded'>> = {},
+  ): FakeStream {
     const closeListeners: Array<() => void> = [];
     const stream: FakeStream = {
       endAfterHeaders: false,
@@ -47,10 +49,23 @@ describe('the deadline, at expiry', () => {
       ...overrides,
       responded: [],
       closedWith: [],
-      respond: (headers) => { stream.responded.push(headers); stream.headersSent = true; stream.writableEnded = true; },
-      close: (code) => { stream.closedWith.push(code ?? 0); stream.closed = true; },
-      once: (_event, listener) => { closeListeners.push(listener); return stream; },
-      end: () => { stream.closed = true; for (const listener of closeListeners) listener(); },
+      respond: (headers) => {
+        stream.responded.push(headers);
+        stream.headersSent = true;
+        stream.writableEnded = true;
+      },
+      close: (code) => {
+        stream.closedWith.push(code ?? 0);
+        stream.closed = true;
+      },
+      once: (_event, listener) => {
+        closeListeners.push(listener);
+        return stream;
+      },
+      end: () => {
+        stream.closed = true;
+        for (const listener of closeListeners) listener();
+      },
     };
     return stream;
   }
@@ -71,20 +86,34 @@ describe('the deadline, at expiry', () => {
     const pending = new Map<number, () => void>();
     let nextHandle = 0;
     const hostTimers: HostTimers = {
-      setTimeout: (callback) => { nextHandle++; pending.set(nextHandle, callback); return nextHandle; },
-      clearTimeout: (handle) => { pending.delete(handle as number); },
-      setInterval: () => { throw new Error('the stream deadline arms no interval'); },
-      clearInterval: () => { /* nothing to clear */ },
+      setTimeout: (callback) => {
+        nextHandle++;
+        pending.set(nextHandle, callback);
+        return nextHandle;
+      },
+      clearTimeout: (handle) => {
+        pending.delete(handle as number);
+      },
+      setInterval: () => {
+        throw new Error('the stream deadline arms no interval');
+      },
+      clearInterval: () => {
+        /* nothing to clear */
+      },
     };
     enforceStreamRequestTimeout(server, DEADLINE_MS, hostTimers);
     return {
-      open: (stream: FakeStream): void => { for (const listener of listeners) listener(stream, {}, 0); },
+      open: (stream: FakeStream): void => {
+        for (const listener of listeners) listener(stream, {}, 0);
+      },
       fire: (): void => {
         const due = [...pending];
         pending.clear();
         for (const [, callback] of due) callback();
       },
-      get armed(): number { return pending.size; },
+      get armed(): number {
+        return pending.size;
+      },
     };
   }
 
@@ -164,10 +193,20 @@ describe('the deadline, at expiry', () => {
     const delays: number[] = [];
     const callbacks: Array<() => void> = [];
     const hostTimers: HostTimers = {
-      setTimeout: (callback, delayMs) => { delays.push(delayMs); callbacks.push(callback); return callbacks.length; },
-      clearTimeout: () => { /* nothing to clear */ },
-      setInterval: () => { throw new Error('the stream deadline arms no interval'); },
-      clearInterval: () => { /* nothing to clear */ },
+      setTimeout: (callback, delayMs) => {
+        delays.push(delayMs);
+        callbacks.push(callback);
+        return callbacks.length;
+      },
+      clearTimeout: () => {
+        /* nothing to clear */
+      },
+      setInterval: () => {
+        throw new Error('the stream deadline arms no interval');
+      },
+      clearInterval: () => {
+        /* nothing to clear */
+      },
     };
     enforceStreamRequestTimeout(server, 4_294_967_295, hostTimers);
     const stream = fakeStream();

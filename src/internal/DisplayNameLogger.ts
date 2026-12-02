@@ -40,9 +40,13 @@ export class DisplayNameLogger implements Logger {
    * public field, so a copy taken at construction would freeze out a
    * level raised later.
    */
-  get level(): LogLevel { return this.base.level; }
+  get level(): LogLevel {
+    return this.base.level;
+  }
 
-  private enabled(target: LogLevel): boolean { return target >= this.base.level; }
+  private enabled(target: LogLevel): boolean {
+    return target >= this.base.level;
+  }
 
   /**
    * The logger to emit through.  An empty name yields the base logger

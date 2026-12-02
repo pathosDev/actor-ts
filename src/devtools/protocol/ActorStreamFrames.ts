@@ -9,12 +9,7 @@
  */
 
 /** Lifecycle state of an actor cell, mirrored from the runtime. */
-export type ActorCellState =
-  | 'creating'
-  | 'running'
-  | 'suspended'
-  | 'terminating'
-  | 'terminated';
+export type ActorCellState = 'creating' | 'running' | 'suspended' | 'terminating' | 'terminated';
 
 /** One node of the actor tree. */
 export type ActorNode = {
@@ -161,10 +156,7 @@ export type ActorStreamPayload =
 export type MailboxStreamPayload = MailboxSamplePayload;
 
 /** @internal */
-export function actorTreeSnapshotPayload(
-  atMs: number,
-  actors: ReadonlyArray<ActorNode>,
-): ActorTreeSnapshotPayload {
+export function actorTreeSnapshotPayload(atMs: number, actors: ReadonlyArray<ActorNode>): ActorTreeSnapshotPayload {
   return { kind: 'actor-tree-snapshot', atMs, actors };
 }
 
@@ -190,21 +182,12 @@ export function actorNodeTreePayload(
 }
 
 /** @internal */
-export function actorStoppedPayload(
-  atMs: number,
-  nodeAddress: string,
-  path: string,
-): ActorStoppedPayload {
+export function actorStoppedPayload(atMs: number, nodeAddress: string, path: string): ActorStoppedPayload {
   return { kind: 'actor-stopped', atMs, nodeAddress, path };
 }
 
 /** @internal */
-export function actorRestartedPayload(
-  atMs: number,
-  nodeAddress: string,
-  path: string,
-  reason: string,
-): ActorRestartedPayload {
+export function actorRestartedPayload(atMs: number, nodeAddress: string, path: string, reason: string): ActorRestartedPayload {
   return { kind: 'actor-restarted', atMs, nodeAddress, path, reason };
 }
 

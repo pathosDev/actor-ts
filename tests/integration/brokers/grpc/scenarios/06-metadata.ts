@@ -40,10 +40,7 @@ export const scenario: BrokerScenario<GrpcContext> = {
         target: collectorRef as ActorRef<unknown>,
       });
 
-      await waitFor('the handler answered',
-        () => collector.inbound.some((m) => m.kind === 'reply'),
-        5_000,
-      );
+      await waitFor('the handler answered', () => collector.inbound.some((m) => m.kind === 'reply'), 5_000);
       const reply = collector.inbound.find((m) => m.kind === 'reply');
       if (!reply || reply.kind !== 'reply') throw new Error('not a reply');
       const response = reply.response as { text?: string; sequence?: number };

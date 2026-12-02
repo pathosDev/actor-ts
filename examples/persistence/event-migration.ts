@@ -14,10 +14,7 @@
  *   bun run examples/persistence/event-migration.ts
  */
 import { match } from 'ts-pattern';
-import {
-  ActorSystem,
-  ActorSystemOptions,
-} from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions } from '../../src/index.js';
 import {
   InMemoryJournal,
   InMemorySnapshotStore,
@@ -37,8 +34,12 @@ type Command = DepositCommand | BalanceCommand;
 type State = { balance: number; currency: 'USD' | 'EUR' };
 
 class Account extends PersistentActor<Command, Event, State> {
-  constructor(readonly persistenceId: string) { super(); }
-  initialState(): State { return { balance: 0, currency: 'USD' }; }
+  constructor(readonly persistenceId: string) {
+    super();
+  }
+  initialState(): State {
+    return { balance: 0, currency: 'USD' };
+  }
   onEvent(s: State, e: Event): State {
     return { balance: s.balance + e.amount, currency: e.currency };
   }
@@ -46,7 +47,7 @@ class Account extends PersistentActor<Command, Event, State> {
     return defaultsAdapter<DepositedV2>({
       manifest: 'BankAccount.Deposited',
       currentVersion: 2,
-      defaults: { 1: { currency: 'USD' } },  // old events default to USD
+      defaults: { 1: { currency: 'USD' } }, // old events default to USD
     });
   }
   async onCommand(_s: State, command: Command): Promise<void> {
@@ -57,9 +58,8 @@ class Account extends PersistentActor<Command, Event, State> {
   }
 
   private async onDeposit(command: DepositCommand): Promise<void> {
-    await this.persist(
-      { kind: 'deposited', amount: command.amount, currency: 'EUR' },
-      (st) => this.sender.forEach((s) => s.tell({ ok: st })),
+    await this.persist({ kind: 'deposited', amount: command.amount, currency: 'EUR' }, (st) =>
+      this.sender.forEach((s) => s.tell({ ok: st })),
     );
   }
 
@@ -74,9 +74,11 @@ async function main(): Promise<void> {
 
   // Pretend an older version of the app wrote one v1 event before we added `currency`.
   // We hand-craft a v1 envelope to simulate that history.
-  await journal.append<unknown>('alice', [
-    { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 100 } as DepositedV1 } },
-  ], 0);
+  await journal.append<unknown>(
+    'alice',
+    [{ event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 100 } as DepositedV1 } }],
+    0,
+  );
 
   const sysOptions = ActorSystemOptions.create().withPersistence({ journal, snapshotStore: snapshots });
   const sys = ActorSystem.create('migration-additive', sysOptions);

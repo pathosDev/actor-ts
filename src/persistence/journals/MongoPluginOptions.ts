@@ -13,10 +13,7 @@ import {
 import { readStoreUrl } from './ConnectionStringInspection.js';
 import type { MongoClientLike, MongoConnection } from './MongoClient.js';
 import type { MongoJournalOptions, MongoJournalOptionsType } from './MongoJournalOptions.js';
-import type {
-  MongoSnapshotStoreOptions,
-  MongoSnapshotStoreOptionsType,
-} from '../snapshot-stores/MongoSnapshotStoreOptions.js';
+import type { MongoSnapshotStoreOptions, MongoSnapshotStoreOptionsType } from '../snapshot-stores/MongoSnapshotStoreOptions.js';
 import type {
   MongoDurableStateStoreOptions,
   MongoDurableStateStoreOptionsType,
@@ -145,9 +142,7 @@ export class RegisterMongoPluginsOptionsBuilder extends OptionsBuilder<RegisterM
  * {@link RegisterMongoPluginsOptionsBuilder} OR a plain
  * {@link RegisterMongoPluginsOptionsType} object.
  */
-export type RegisterMongoPluginsOptions =
-  | RegisterMongoPluginsOptionsBuilder
-  | Partial<RegisterMongoPluginsOptionsType>;
+export type RegisterMongoPluginsOptions = RegisterMongoPluginsOptionsBuilder | Partial<RegisterMongoPluginsOptionsType>;
 /** Value alias so `RegisterMongoPluginsOptions.create()` resolves to the builder. */
 export const RegisterMongoPluginsOptions = RegisterMongoPluginsOptionsBuilder;
 
@@ -189,8 +184,11 @@ export function readMongoJournalOptionsFromConfig(
   if (!config.hasPath(blockRoot)) return {};
   const keys = ConfigKeys.persistence.journal.mongodb;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
-  const out: { -readonly [K in keyof MongoJournalOptionsType]?: MongoJournalOptionsType[K] } =
-    readMongoClientSettings(config, at, keys);
+  const out: { -readonly [K in keyof MongoJournalOptionsType]?: MongoJournalOptionsType[K] } = readMongoClientSettings(
+    config,
+    at,
+    keys,
+  );
   const url = readStoreUrl(config, at(keys.url), 'mongodb');
   if (url !== undefined) out.url = url;
   const databaseName = readStoreIdentifier(config, at(keys.databaseName));
@@ -211,7 +209,7 @@ export function readMongoSnapshotStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.snapshotStore.mongodb;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof MongoSnapshotStoreOptionsType]?: MongoSnapshotStoreOptionsType[K]
+    -readonly [K in keyof MongoSnapshotStoreOptionsType]?: MongoSnapshotStoreOptionsType[K];
   } = readMongoClientSettings(config, at, keys);
   const url = readStoreUrl(config, at(keys.url), 'mongodb');
   if (url !== undefined) out.url = url;
@@ -235,7 +233,7 @@ export function readMongoDurableStateStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.durableState.mongodb;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof MongoDurableStateStoreOptionsType]?: MongoDurableStateStoreOptionsType[K]
+    -readonly [K in keyof MongoDurableStateStoreOptionsType]?: MongoDurableStateStoreOptionsType[K];
   } = readMongoClientSettings(config, at, keys);
   const url = readStoreUrl(config, at(keys.url), 'mongodb');
   if (url !== undefined) out.url = url;

@@ -32,7 +32,12 @@ function tapUpgradeGuard(settings: Partial<DevToolsOptionsType> = {}): CompiledW
 }
 
 const upgrade = (headers: Record<string, string>): HttpRequest => ({
-  method: 'GET', path: '/api/ws', headers, query: {}, params: {}, body: null,
+  method: 'GET',
+  path: '/api/ws',
+  headers,
+  query: {},
+  params: {},
+  body: null,
 });
 
 // #566 — a WebSocket upgrade is not subject to the same-origin policy, so
@@ -46,10 +51,12 @@ describe('DevTools WebSocket origin guard (#566)', () => {
     // `allowedOrigins` was unset, and an empty allowlist built no guard at
     // all, so `authorize` accepted everything.
     const guard = tapUpgradeGuard();
-    const denied = await guard.authorize(upgrade({
-      origin: 'https://evil.example',
-      host: '127.0.0.1:9333',
-    }));
+    const denied = await guard.authorize(
+      upgrade({
+        origin: 'https://evil.example',
+        host: '127.0.0.1:9333',
+      }),
+    );
 
     expect(denied).not.toBeNull();
     expect(denied!.status).toBe(Status.Forbidden);
@@ -60,10 +67,14 @@ describe('DevTools WebSocket origin guard (#566)', () => {
     // Origin and Host agree by construction — whatever port, container name
     // or port-forward the developer is on.
     const guard = tapUpgradeGuard();
-    expect(await guard.authorize(upgrade({
-      origin: 'http://127.0.0.1:9333',
-      host: '127.0.0.1:9333',
-    }))).toBeNull();
+    expect(
+      await guard.authorize(
+        upgrade({
+          origin: 'http://127.0.0.1:9333',
+          host: '127.0.0.1:9333',
+        }),
+      ),
+    ).toBeNull();
   });
 
   test('a non-browser client with no Origin still connects', async () => {
@@ -74,17 +85,32 @@ describe('DevTools WebSocket origin guard (#566)', () => {
   test('allowedOrigins widens the default rather than replacing it', async () => {
     const guard = tapUpgradeGuard({ allowedOrigins: ['https://studio.example.com'] });
 
-    expect(await guard.authorize(upgrade({
-      origin: 'https://studio.example.com', host: '127.0.0.1:9333',
-    }))).toBeNull();
+    expect(
+      await guard.authorize(
+        upgrade({
+          origin: 'https://studio.example.com',
+          host: '127.0.0.1:9333',
+        }),
+      ),
+    ).toBeNull();
     // Same-origin keeps working — configuring a list must not lock the
     // tap's own UI out.
-    expect(await guard.authorize(upgrade({
-      origin: 'http://127.0.0.1:9333', host: '127.0.0.1:9333',
-    }))).toBeNull();
-    expect((await guard.authorize(upgrade({
-      origin: 'https://evil.example', host: '127.0.0.1:9333',
-    })))!.status).toBe(Status.Forbidden);
+    expect(
+      await guard.authorize(
+        upgrade({
+          origin: 'http://127.0.0.1:9333',
+          host: '127.0.0.1:9333',
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      (await guard.authorize(
+        upgrade({
+          origin: 'https://evil.example',
+          host: '127.0.0.1:9333',
+        }),
+      ))!.status,
+    ).toBe(Status.Forbidden);
   });
 
   test('mount() into an application server is covered too', async () => {
@@ -96,8 +122,13 @@ describe('DevTools WebSocket origin guard (#566)', () => {
     // admits, `allowUngatedMount`, is precisely the case where this guard
     // is the only thing left.
     const guard = tapUpgradeGuard({ host: '0.0.0.0' });
-    expect((await guard.authorize(upgrade({
-      origin: 'https://evil.example', host: 'app.internal:8080',
-    })))!.status).toBe(Status.Forbidden);
+    expect(
+      (await guard.authorize(
+        upgrade({
+          origin: 'https://evil.example',
+          host: 'app.internal:8080',
+        }),
+      ))!.status,
+    ).toBe(Status.Forbidden);
   });
 });

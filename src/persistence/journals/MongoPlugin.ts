@@ -75,14 +75,19 @@ export type MongoPluginHandles = {
  * down.  Passing `url` instead lets each store build its own client and close it
  * on `close()`.
  */
-export function registerMongoPlugins(
-  ext: PersistenceExtension,
-  options: RegisterMongoPluginsOptions = {},
-): MongoPluginHandles {
-  const resolvedOptions = (options as RegisterMongoPluginsOptionsType);
+export function registerMongoPlugins(ext: PersistenceExtension, options: RegisterMongoPluginsOptions = {}): MongoPluginHandles {
+  const resolvedOptions = options as RegisterMongoPluginsOptionsType;
   const {
-    client, url, databaseName, clientOptions, maxPoolSize, minPoolSize, serverSelectionTimeoutMs, connectTimeoutMs,
-    caFile, serializer,
+    client,
+    url,
+    databaseName,
+    clientOptions,
+    maxPoolSize,
+    minPoolSize,
+    serverSelectionTimeoutMs,
+    connectTimeoutMs,
+    caFile,
+    serializer,
   } = resolvedOptions;
   // A shared client overrides a leaf's own; every other shared connection
   // field, typed ones included, and the serializer only fill in where the leaf
@@ -90,40 +95,68 @@ export function registerMongoPlugins(
   // refused by that store's validator, like the same pair set on the leaf itself.
   const shared = { client };
   const connection = {
-    url, databaseName, clientOptions, maxPoolSize, minPoolSize, serverSelectionTimeoutMs, connectTimeoutMs, caFile,
+    url,
+    databaseName,
+    clientOptions,
+    maxPoolSize,
+    minPoolSize,
+    serverSelectionTimeoutMs,
+    connectTimeoutMs,
+    caFile,
     serializer,
   };
 
   const journal = mergeLeafOptions<Partial<MongoJournalOptionsType>>(resolvedOptions.journal, shared, connection);
-  const snapshotStore = mergeLeafOptions<Partial<MongoSnapshotStoreOptionsType>>(resolvedOptions.snapshotStore, shared, connection);
-  const durableState = mergeLeafOptions<Partial<MongoDurableStateStoreOptionsType>>(resolvedOptions.durableStateStore, shared, connection);
+  const snapshotStore = mergeLeafOptions<Partial<MongoSnapshotStoreOptionsType>>(
+    resolvedOptions.snapshotStore,
+    shared,
+    connection,
+  );
+  const durableState = mergeLeafOptions<Partial<MongoDurableStateStoreOptionsType>>(
+    resolvedOptions.durableStateStore,
+    shared,
+    connection,
+  );
 
   ext.registerJournal(
     MONGO_JOURNAL_PLUGIN_ID,
-    (system: ActorSystem) => new MongoJournal(mergeOptions<MongoJournalOptionsType>(
-      ext.storeSerializerDefaults(),
-      readMongoJournalOptionsFromConfig(system.config, MONGO_JOURNAL_PLUGIN_ID),
-      journal,
-    )),
+    (system: ActorSystem) =>
+      new MongoJournal(
+        mergeOptions<MongoJournalOptionsType>(
+          ext.storeSerializerDefaults(),
+          readMongoJournalOptionsFromConfig(system.config, MONGO_JOURNAL_PLUGIN_ID),
+          journal,
+        ),
+      ),
   );
   ext.registerSnapshotStore(
     MONGO_SNAPSHOT_PLUGIN_ID,
-    (system: ActorSystem) => new MongoSnapshotStore(mergeOptions<MongoSnapshotStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readMongoSnapshotStoreOptionsFromConfig(system.config, MONGO_SNAPSHOT_PLUGIN_ID),
-      snapshotStore,
-    )),
+    (system: ActorSystem) =>
+      new MongoSnapshotStore(
+        mergeOptions<MongoSnapshotStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readMongoSnapshotStoreOptionsFromConfig(system.config, MONGO_SNAPSHOT_PLUGIN_ID),
+          snapshotStore,
+        ),
+      ),
   );
   // One instance, whichever way it is reached: the registry's factory and the
   // returned handle both resolve this lazy.  `ext.config` is the same resolved
   // configuration the factory's `system.config` is.
-  const durableStateStoreLazy = Lazy.of(() => new MongoDurableStateStore(
-    mergeOptions<MongoDurableStateStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readMongoDurableStateStoreOptionsFromConfig(ext.config, MONGO_DURABLE_STATE_PLUGIN_ID),
-      durableState,
-    ),
-  ));
+  const durableStateStoreLazy = Lazy.of(
+    () =>
+      new MongoDurableStateStore(
+        mergeOptions<MongoDurableStateStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readMongoDurableStateStoreOptionsFromConfig(ext.config, MONGO_DURABLE_STATE_PLUGIN_ID),
+          durableState,
+        ),
+      ),
+  );
   ext.registerDurableStateStore(MONGO_DURABLE_STATE_PLUGIN_ID, () => durableStateStoreLazy.get());
-  return { get durableStateStore(): MongoDurableStateStore { return durableStateStoreLazy.get(); } };
+  return {
+    get durableStateStore(): MongoDurableStateStore {
+      return durableStateStoreLazy.get();
+    },
+  };
 }

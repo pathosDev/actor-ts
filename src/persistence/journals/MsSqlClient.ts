@@ -53,7 +53,9 @@ export interface MsSqlPoolLike {
 
 /** The `ConnectionPool` class as far as the stores reach into it: constructed, and its static parser. */
 interface MsSqlConnectionPoolClass {
-  new (config: Record<string, unknown> | string): MsSqlPoolLike & {
+  new (
+    config: Record<string, unknown> | string,
+  ): MsSqlPoolLike & {
     connect(): Promise<MsSqlPoolLike>;
   };
   /**
@@ -68,8 +70,8 @@ type MsSqlModule = {
   ConnectionPool: MsSqlConnectionPoolClass;
 };
 
-const msSqlLazy: Lazy<Promise<MsSqlModule>> = Lazy.of(
-  () => lazyImportModule<MsSqlModule>('mssql', {
+const msSqlLazy: Lazy<Promise<MsSqlModule>> = Lazy.of(() =>
+  lazyImportModule<MsSqlModule>('mssql', {
     context: 'The SQL Server persistence backends',
     installHint: 'npm install mssql',
   }),
@@ -196,8 +198,8 @@ export abstract class MsSqlOptionsValidatorBase<T extends MsSqlConnection> exten
       this.fail(
         'url',
         'is a URL, which node-mssql has not parsed since its 8.0 — it reads the whole string as one unknown '
-        + 'key and connects nowhere.  Write the connection string instead: '
-        + 'Server=<host>,<port>;Database=<database>;User Id=<user>;Password=<password>;Encrypt=true',
+          + 'key and connects nowhere.  Write the connection string instead: '
+          + 'Server=<host>,<port>;Database=<database>;User Id=<user>;Password=<password>;Encrypt=true',
       );
     }
     this.positiveInt('maxPoolSize' as never);
@@ -231,7 +233,8 @@ export abstract class MsSqlOptionsValidatorBase<T extends MsSqlConnection> exten
   private checkCaFile(url: string | undefined, poolConfig: Readonly<Record<string, unknown>>): void {
     const contradictions: string[] = [];
     if (url !== undefined) {
-      for (const key of msSqlPlaintextKeys(url)) contradictions.push(`the url's ${key}, which node-mssql reads as false (TLS off)`);
+      for (const key of msSqlPlaintextKeys(url))
+        contradictions.push(`the url's ${key}, which node-mssql reads as false (TLS off)`);
       for (const found of findVerificationOffSwitches('mssql', url)) {
         contradictions.push(`the url's ${found.spelling} (certificate verification off)`);
       }
@@ -255,7 +258,11 @@ export abstract class MsSqlOptionsValidatorBase<T extends MsSqlConnection> exten
   private timerDelay(field: 'connectTimeoutMs' | 'requestTimeoutMs', value: number | undefined): void {
     this.positiveInt(field as never);
     if (value !== undefined && value > MAX_TIMER_DELAY_MS) {
-      this.fail(field, `must be at most ${MAX_TIMER_DELAY_MS} ms: tedious arms it as a timer, and a longer one fires at once`, value);
+      this.fail(
+        field,
+        `must be at most ${MAX_TIMER_DELAY_MS} ms: tedious arms it as a timer, and a longer one fires at once`,
+        value,
+      );
     }
   }
 }
@@ -266,16 +273,28 @@ export abstract class MsSqlOptionsValidatorBase<T extends MsSqlConnection> exten
  * tedious option it falls back from, and `timeout`, which node-mssql reads for
  * both timeouts (tedious connection-pool.js:42-43).
  */
-const MSSQL_TYPED_SETTINGS: ReadonlyArray<readonly [
-  'maxPoolSize' | 'idleTimeoutMs' | 'connectTimeoutMs' | 'requestTimeoutMs',
-  string,
-  string,
-  ReadonlyArray<ReadonlyArray<string>>,
-]> = [
+const MSSQL_TYPED_SETTINGS: ReadonlyArray<
+  readonly [
+    'maxPoolSize' | 'idleTimeoutMs' | 'connectTimeoutMs' | 'requestTimeoutMs',
+    string,
+    string,
+    ReadonlyArray<ReadonlyArray<string>>,
+  ]
+> = [
   ['maxPoolSize', 'max-pool-size', 'the pool size', [['pool', 'max']]],
   ['idleTimeoutMs', 'idle-timeout', 'the idle timeout', [['pool', 'idleTimeoutMillis']]],
-  ['connectTimeoutMs', 'connect-timeout', 'the connect timeout', [['connectionTimeout'], ['options', 'connectTimeout'], ['timeout']]],
-  ['requestTimeoutMs', 'request-timeout', 'the request timeout', [['requestTimeout'], ['options', 'requestTimeout'], ['timeout']]],
+  [
+    'connectTimeoutMs',
+    'connect-timeout',
+    'the connect timeout',
+    [['connectionTimeout'], ['options', 'connectTimeout'], ['timeout']],
+  ],
+  [
+    'requestTimeoutMs',
+    'request-timeout',
+    'the request timeout',
+    [['requestTimeout'], ['options', 'requestTimeout'], ['timeout']],
+  ],
 ];
 
 /** The value at `path` inside nested plain objects, or `undefined`. */
@@ -310,17 +329,21 @@ export async function buildMsSqlPool(connection: MsSqlConnection): Promise<MsSql
   }
   const ca = connection.caFile === undefined ? undefined : await readCaFile(connection.caFile, 'MsSqlConnection');
   const msSql = await msSqlLazy.get();
-  const typed = connection.maxPoolSize !== undefined || connection.idleTimeoutMs !== undefined
-    || connection.connectTimeoutMs !== undefined || connection.requestTimeoutMs !== undefined || ca !== undefined;
+  const typed =
+    connection.maxPoolSize !== undefined
+    || connection.idleTimeoutMs !== undefined
+    || connection.connectTimeoutMs !== undefined
+    || connection.requestTimeoutMs !== undefined
+    || ca !== undefined;
   const config: Record<string, unknown> | string = typed
     ? withTypedFields(
-      connection.poolConfig !== undefined
-        ? { ...connection.poolConfig }
-        : msSql.ConnectionPool.parseConnectionString(connection.url!),
-      connection,
-      ca,
-    )
-    : connection.poolConfig ?? connection.url!;
+        connection.poolConfig !== undefined
+          ? { ...connection.poolConfig }
+          : msSql.ConnectionPool.parseConnectionString(connection.url!),
+        connection,
+        ca,
+      )
+    : (connection.poolConfig ?? connection.url!);
   const pool = new msSql.ConnectionPool(config);
   // `connect()` resolves to the pool itself; awaiting it is what opens the
   // sockets, so a store's first operation fails loudly rather than hanging.
@@ -393,11 +416,17 @@ export function adaptMsSqlPool(pool: MsSqlPoolLike): SqlPool {
       } catch (e) {
         // Best-effort: the server may have aborted the transaction already, and
         // that failure must not mask the original error.
-        try { await transaction.rollback(); } catch { /* already rolled back */ }
+        try {
+          await transaction.rollback();
+        } catch {
+          /* already rolled back */
+        }
         throw e;
       }
     },
-    async end() { await pool.close(); },
+    async end() {
+      await pool.close();
+    },
   };
 }
 

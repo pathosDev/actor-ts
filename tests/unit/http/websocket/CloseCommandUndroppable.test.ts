@@ -40,7 +40,11 @@ import { ActorOptions } from '../../../../src/ActorOptions.js';
 import { ActorSystem } from '../../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
-import { WebsocketReadyState, type WebsocketListeners, type WebsocketSocketAdapter } from '../../../../src/http/websocket/SocketAdapter.js';
+import {
+  WebsocketReadyState,
+  type WebsocketListeners,
+  type WebsocketSocketAdapter,
+} from '../../../../src/http/websocket/SocketAdapter.js';
 import { WebsocketConnectionActor } from '../../../../src/http/websocket/WebsocketConnectionActor.js';
 import { WebsocketServerActor } from '../../../../src/http/websocket/WebsocketServerActor.js';
 import { jsonCodec } from '../../../../src/http/websocket/WebsocketCodec.js';
@@ -117,7 +121,9 @@ class RecordingHub extends WebsocketServerActor<Out, In, HubCommand> {
     super();
   }
 
-  onMessage(): void { /* no inbound frame is emitted in these tests */ }
+  onMessage(): void {
+    /* no inbound frame is emitted in these tests */
+  }
 
   protected override onClientConnected(client: WebsocketConnection<Out>): void {
     this.state.connections.set(client.id, client);
@@ -163,9 +169,7 @@ class RecordingHub extends WebsocketServerActor<Out, In, HubCommand> {
 
 const systems: ActorSystem[] = [];
 function newSystem(name: string): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   return system;
@@ -176,7 +180,11 @@ afterEach(async () => {
 });
 
 const upgrade: WebsocketUpgradeInfo = {
-  path: '/ws', params: {}, query: {}, headers: {}, remoteAddress: '127.0.0.1',
+  path: '/ws',
+  params: {},
+  query: {},
+  headers: {},
+  remoteAddress: '127.0.0.1',
 };
 
 type Harness = {
@@ -189,7 +197,10 @@ type Harness = {
    * `preStart` and published only through `websocket-connected`, so the hub is
    * the only place a test can get one.
    */
-  readonly connect: (id: string, options?: ActorOptions<ConnectionMessage>) => Promise<{
+  readonly connect: (
+    id: string,
+    options?: ActorOptions<ConnectionMessage>,
+  ) => Promise<{
     readonly connection: WebsocketConnection<Out>;
     readonly socket: ProbeSocket;
   }>;
@@ -208,9 +219,15 @@ async function harness(name: string): Promise<Harness> {
   ): Promise<{ connection: WebsocketConnection<Out>; socket: ProbeSocket }> => {
     const socket = new ProbeSocket();
     system.spawn(
-      () => new WebsocketConnectionActor<Out, In, HubCommand>({
-        socket, codec: jsonCodec<Out, In>(), policy: DEFAULT_WEBSOCKET_POLICY, hub, id, upgrade,
-      }),
+      () =>
+        new WebsocketConnectionActor<Out, In, HubCommand>({
+          socket,
+          codec: jsonCodec<Out, In>(),
+          policy: DEFAULT_WEBSOCKET_POLICY,
+          hub,
+          id,
+          upgrade,
+        }),
       `conn-${id}`,
       options,
     );
@@ -225,9 +242,7 @@ async function harness(name: string): Promise<Harness> {
 }
 
 function boundedAt(overflow: 'drop-head' | 'drop-new' | 'reject'): ActorOptions<ConnectionMessage> {
-  return ActorOptions.create<ConnectionMessage>()
-    .withMailboxCapacity(1)
-    .withMailboxOverflow(overflow);
+  return ActorOptions.create<ConnectionMessage>().withMailboxCapacity(1).withMailboxOverflow(overflow);
 }
 
 async function expectClosedWith(socket: ProbeSocket, code: number, reason: string, label: string): Promise<void> {
@@ -283,7 +298,7 @@ describe('a close survives a bounded connection actor (#985)', () => {
     const h = await harness('ws-close-reject');
     const { connection, socket } = await h.connect('ws-1', boundedAt('reject'));
 
-    connection.tell({ kind: 'pong', n: 0 });                 // depth 1 == capacity
+    connection.tell({ kind: 'pong', n: 0 }); // depth 1 == capacity
     // The control: an ordinary frame at a full `reject` queue is refused —
     // without a throw on the caller's stack since #919, but refused.
     connection.tell({ kind: 'pong', n: 1 });

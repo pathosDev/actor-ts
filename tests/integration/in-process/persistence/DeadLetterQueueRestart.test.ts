@@ -29,7 +29,9 @@ function newSystem(journal: Journal, deadLetters: ConfigObject): ActorSystem {
   return ActorSystem.create(SYSTEM_NAME, sysOptions);
 }
 
-class Nothing extends Actor<unknown> { override onReceive(_m: unknown): void {} }
+class Nothing extends Actor<unknown> {
+  override onReceive(_m: unknown): void {}
+}
 
 /**
  * A journal whose `append` takes a measurable moment, so that a burst of
@@ -63,11 +65,7 @@ class SlowAppendJournal implements Journal {
     return this.delegate.append(persistenceId, entries, expectedSeq);
   }
 
-  read<E = unknown>(
-    persistenceId: string,
-    fromSeq: number,
-    toSeq?: number,
-  ): Promise<PersistentEvent<E>[]> {
+  read<E = unknown>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]> {
     return this.delegate.read(persistenceId, fromSeq, toSeq);
   }
 
@@ -172,7 +170,9 @@ describe('DeadLetterQueue — persistent store across a restart', () => {
     try {
       const received: unknown[] = [];
       class Recorder extends Actor<unknown> {
-        override onReceive(m: unknown): void { received.push(m); }
+        override onReceive(m: unknown): void {
+          received.push(m);
+        }
       }
       const [restored] = await second.deadLetterQueue.list();
       expect(restored!.payload.kind).toBe('captured');
@@ -213,7 +213,9 @@ describe('DeadLetterQueue — persistent store across a restart', () => {
     try {
       const received: unknown[] = [];
       class Recorder extends Actor<unknown> {
-        override onReceive(m: unknown): void { received.push(m); }
+        override onReceive(m: unknown): void {
+          received.push(m);
+        }
       }
       const [restored] = await second.deadLetterQueue.list();
       // '/user/worker' is never respawned in this run.
@@ -285,8 +287,7 @@ describe('DeadLetterQueue — persistent store across a restart', () => {
 
     const third = newSystem(journal, {});
     try {
-      const messages = (await third.deadLetterQueue.list())
-        .map((e) => (e.payload as { message: unknown }).message);
+      const messages = (await third.deadLetterQueue.list()).map((e) => (e.payload as { message: unknown }).message);
       expect(messages.sort()).toEqual(['first', 'second']);
     } finally {
       await third.terminate();
@@ -320,8 +321,7 @@ describe('DeadLetterQueue — persistent store across a restart', () => {
 
     const third = newSystem(journal, {});
     try {
-      const messages = (await third.deadLetterQueue.list())
-        .map((e) => (e.payload as { message: unknown }).message);
+      const messages = (await third.deadLetterQueue.list()).map((e) => (e.payload as { message: unknown }).message);
       expect(messages.sort()).toEqual(['first', 'second', 'third']);
     } finally {
       await third.terminate();
@@ -364,19 +364,17 @@ describe('DeadLetterQueue — persistent store across a restart', () => {
     // pass vacuously.
     const refs = names.map((name) => first.spawn(Nothing, name));
     for (const ref of refs) ref.stop();
-    await awaitCondition(
-      () => names.every((name) => first._resolvePath(['user', name]).isNone()),
-      { timeoutMs: 4_000, label: 'every recipient reached the terminated state' },
-    );
+    await awaitCondition(() => names.every((name) => first._resolvePath(['user', name]).isNone()), {
+      timeoutMs: 4_000,
+      label: 'every recipient reached the terminated state',
+    });
     for (const [index, ref] of refs.entries()) ref.tell(`letter-${index}`);
 
     await first.terminate();
 
     const second = newSystem(journal, {});
     try {
-      const messages = (await second.deadLetterQueue.list())
-        .map((e) => (e.payload as { message: unknown }).message)
-        .sort();
+      const messages = (await second.deadLetterQueue.list()).map((e) => (e.payload as { message: unknown }).message).sort();
       const expected = Array.from({ length: count }, (_, index) => `letter-${index}`).sort();
       expect(messages).toEqual(expected);
     } finally {

@@ -56,8 +56,9 @@ describe('the check refuses what it is there to refuse', () => {
     expect(unqualified(`use ${KEYSPACE}`)).toBe('binds the client to a keyspace');
     expect(unqualified('SELECT sequence_nr FROM events WHERE persistence_id = ?')).toBe('targets events, not app.<table>');
     expect(unqualified('DELETE FROM other.events WHERE persistence_id = ?')).toBe('targets other.events, not app.<table>');
-    expect(unqualified("CREATE KEYSPACE IF NOT EXISTS other WITH replication = { 'class': 'SimpleStrategy' }"))
-      .toBe('creates other, not app');
+    expect(unqualified("CREATE KEYSPACE IF NOT EXISTS other WITH replication = { 'class': 'SimpleStrategy' }")).toBe(
+      'creates other, not app',
+    );
     expect(unqualified(`/* session */ USE ${KEYSPACE}`)).toBe('names no table this check can read');
     expect(unqualified('TRUNCATE app.events')).toBe('names no table this check can read');
   });

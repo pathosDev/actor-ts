@@ -57,7 +57,7 @@ async function seedCorpus(j: CassandraJournal): Promise<void> {
   await separateOffsetTimestamps();
   await j.append('inv-2', [{ event: { id: 5 }, tags: ['type:Invoice', 'tenant:t2', 'archived'] }], 0);
   await separateOffsetTimestamps();
-  await j.append('event-1', [{ event: { id: 6 }, tags: ['type:Event',  'tenant:t1'] }], 0);
+  await j.append('event-1', [{ event: { id: 6 }, tags: ['type:Event', 'tenant:t1'] }], 0);
 }
 
 const ids = (events: ReadonlyArray<{ event: { event: CorpusEvent } }>): number[] =>
@@ -94,7 +94,7 @@ describe('CassandraJournal — useTagIndex dual-write', () => {
     await journal.close();
   });
 
-  test('events without tags don\'t produce side-table rows', async () => {
+  test("events without tags don't produce side-table rows", async () => {
     const { journal, client } = makeJournal(true);
     await journal.append('untagged', [{ event: { id: 1 } }, { event: { id: 2 } }], 0);
     expect(client.countRows('ks.events_by_tag')).toBe(0);
@@ -107,11 +107,11 @@ describe('CassandraJournal — useTagIndex dual-write', () => {
     // One atomic append, three different tag sets.  The dual-write used to
     // fan the batch's single tag list over every event, so the side table
     // held rows claiming `paymentCaptured` was tagged 'order'.
-    await journal.append('checkout-1', [
-      { event: { id: 1 }, tags: ['order', 'audit'] },
-      { event: { id: 2 }, tags: ['payment'] },
-      { event: { id: 3 } },
-    ], 0);
+    await journal.append(
+      'checkout-1',
+      [{ event: { id: 1 }, tags: ['order', 'audit'] }, { event: { id: 2 }, tags: ['payment'] }, { event: { id: 3 } }],
+      0,
+    );
     // 2 + 1 + 0 pairs.  Collapsing to the first event's tags would write 6.
     expect(client.countRows('ks.events_by_tag')).toBe(3);
     expect(client.countRows('ks.events')).toBe(3);
@@ -131,9 +131,9 @@ describe('CassandraJournal — useTagIndex dual-write', () => {
     expect(client.countRows('ks.events_by_tag')).toBe(14);
 
     // Compact three of the six streams away entirely.
-    await journal.delete('order-1', 1);   // 2 tags
-    await journal.delete('order-3', 1);   // 3 tags
-    await journal.delete('inv-2', 1);     // 3 tags
+    await journal.delete('order-1', 1); // 2 tags
+    await journal.delete('order-3', 1); // 3 tags
+    await journal.delete('inv-2', 1); // 3 tags
 
     // The side table carries the FULL payload of every (event, tag) pair, so
     // a row left behind is retained data and not merely a stale index entry —
@@ -151,12 +151,16 @@ describe('CassandraJournal — useTagIndex dual-write', () => {
     await journal.close();
   });
 
-  test('a partial delete leaves the surviving events\' tag rows alone', async () => {
+  test("a partial delete leaves the surviving events' tag rows alone", async () => {
     const { journal, client } = makeJournal(true);
-    await journal.append('multi', [
-      { event: { id: 1 }, tags: ['keep', 'drop'] },
-      { event: { id: 2 }, tags: ['keep'] },
-    ], 0);
+    await journal.append(
+      'multi',
+      [
+        { event: { id: 1 }, tags: ['keep', 'drop'] },
+        { event: { id: 2 }, tags: ['keep'] },
+      ],
+      0,
+    );
     expect(client.countRows('ks.events_by_tag')).toBe(3);
 
     // Only the first event is compacted — the delete must reach exactly its
@@ -195,15 +199,16 @@ describe('CassandraQuery — currentEventsByTag with side-table index', () => {
     await seedCorpus(indexed);
     await seedCorpus(baseline);
 
-    const indexedQ  = new CassandraQuery(indexed);
+    const indexedQ = new CassandraQuery(indexed);
     const baselineQ = new CassandraQuery(baseline);
     const expected = await baselineQ.currentEventsByTag<CorpusEvent>('archived', offsetStart);
-    const actual   = await indexedQ.currentEventsByTag<CorpusEvent>('archived', offsetStart);
+    const actual = await indexedQ.currentEventsByTag<CorpusEvent>('archived', offsetStart);
 
     expect(ids(actual)).toEqual(ids(expected));
     expect(ids(actual)).toEqual([3, 5]);
 
-    await indexed.close(); await baseline.close();
+    await indexed.close();
+    await baseline.close();
   });
 
   test('all-intersection: walks one partition + JS-refines additional tags', async () => {
@@ -211,9 +216,7 @@ describe('CassandraQuery — currentEventsByTag with side-table index', () => {
     await seedCorpus(journal);
     const query = new CassandraQuery(journal);
 
-    const orders_t1 = await query.currentEventsByTag<CorpusEvent>(
-      { all: ['type:Order', 'tenant:t1'] }, offsetStart,
-    );
+    const orders_t1 = await query.currentEventsByTag<CorpusEvent>({ all: ['type:Order', 'tenant:t1'] }, offsetStart);
     expect(ids(orders_t1)).toEqual([1, 3]);
 
     await journal.close();
@@ -227,9 +230,7 @@ describe('CassandraQuery — currentEventsByTag with side-table index', () => {
     // tenant:t1 covers {1, 3, 4, 6}; archived covers {3, 5}.  Union
     // must be {1, 3, 4, 5, 6} — event 3 (in both partitions) shows
     // up exactly once.
-    const result = await query.currentEventsByTag<CorpusEvent>(
-      { any: ['tenant:t1', 'archived'] }, offsetStart,
-    );
+    const result = await query.currentEventsByTag<CorpusEvent>({ any: ['tenant:t1', 'archived'] }, offsetStart);
     expect(ids(result)).toEqual([1, 3, 4, 5, 6]);
 
     await journal.close();
@@ -240,9 +241,7 @@ describe('CassandraQuery — currentEventsByTag with side-table index', () => {
     await seedCorpus(journal);
     const query = new CassandraQuery(journal);
 
-    const live_orders = await query.currentEventsByTag<CorpusEvent>(
-      { all: ['type:Order'], not: ['archived'] }, offsetStart,
-    );
+    const live_orders = await query.currentEventsByTag<CorpusEvent>({ all: ['type:Order'], not: ['archived'] }, offsetStart);
     expect(ids(live_orders)).toEqual([1, 2]);
 
     await journal.close();
@@ -257,15 +256,14 @@ describe('CassandraQuery — currentEventsByTag with side-table index', () => {
     await seedCorpus(indexed);
     await seedCorpus(baseline);
 
-    const expected = await new CassandraQuery(baseline)
-      .currentEventsByTag<CorpusEvent>({ not: ['archived'] }, offsetStart);
-    const actual   = await new CassandraQuery(indexed)
-      .currentEventsByTag<CorpusEvent>({ not: ['archived'] }, offsetStart);
+    const expected = await new CassandraQuery(baseline).currentEventsByTag<CorpusEvent>({ not: ['archived'] }, offsetStart);
+    const actual = await new CassandraQuery(indexed).currentEventsByTag<CorpusEvent>({ not: ['archived'] }, offsetStart);
 
     expect(ids(actual)).toEqual(ids(expected));
     expect(ids(actual)).toEqual([1, 2, 4, 6]);
 
-    await indexed.close(); await baseline.close();
+    await indexed.close();
+    await baseline.close();
   });
 
   test('back-compat: bare-string filter shape still works', async () => {

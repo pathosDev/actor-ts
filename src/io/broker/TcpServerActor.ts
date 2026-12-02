@@ -114,8 +114,7 @@ type ServerConnection = {
  * Inbound goes to `target` as {@link TcpServerMessage}; outbound is the
  * ordinary broker path, so ordering follows the mailbox.
  */
-export class TcpServerActor
-  extends BrokerActor<TcpServerOptionsType, TcpServerCommand, TcpServerCommand> {
+export class TcpServerActor extends BrokerActor<TcpServerOptionsType, TcpServerCommand, TcpServerCommand> {
   private listener: TcpListener | null = null;
   private actualPort = 0;
   private connectionCounter = 0;
@@ -127,9 +126,13 @@ export class TcpServerActor
    */
   private readonly connectionsBySocket = new WeakMap<TcpSocketLike, ServerConnection>();
 
-  constructor(options: TcpServerOptions = {}) { super(options); }
+  constructor(options: TcpServerOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.tcpServer.root; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.tcpServer.root;
+  }
 
   /**
    * `outboundBuffer: 0` — the one default that differs from every other
@@ -152,7 +155,9 @@ export class TcpServerActor
   protected readOptionsFromConfig(config: Config): Partial<TcpServerOptionsType> {
     return readTcpServerOptionsFromConfig(config);
   }
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_TCP_SERVER_LEAVES; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_TCP_SERVER_LEAVES;
+  }
 
   protected requiredOptions(): ReadonlyArray<keyof TcpServerOptionsType> {
     return ['bindPort', 'target'];
@@ -168,10 +173,14 @@ export class TcpServerActor
   }
 
   /** OS-assigned port after `bind` — the value to read back when `bindPort: 0`. */
-  get boundPort(): number { return this.actualPort; }
+  get boundPort(): number {
+    return this.actualPort;
+  }
 
   /** Connections currently accepted and registered. */
-  get connectionCount(): number { return this.connections.size; }
+  get connectionCount(): number {
+    return this.connections.size;
+  }
 
   /* ----------------------------- lifecycle ------------------------------ */
 
@@ -237,10 +246,11 @@ export class TcpServerActor
 
   private onSend(command: SendCommand): void {
     const connection = this.connections.get(command.connectionId);
-    if (connection === undefined) { this.warnUnknownConnection('send', command.connectionId); return; }
-    const bytes = command.payload instanceof Uint8Array
-      ? command.payload
-      : new TextEncoder().encode(command.payload);
+    if (connection === undefined) {
+      this.warnUnknownConnection('send', command.connectionId);
+      return;
+    }
+    const bytes = command.payload instanceof Uint8Array ? command.payload : new TextEncoder().encode(command.payload);
     this.writeOrHold(connection, bytes);
   }
 
@@ -267,7 +277,7 @@ export class TcpServerActor
     if (connection.outboxBytes + bytes.byteLength > cap) {
       this.log.warn(
         `TcpServerActor: closing '${connection.connectionId}' — it is not reading, and `
-        + `${connection.outboxBytes + bytes.byteLength} bytes would exceed maxBufferedBytes=${cap}`,
+          + `${connection.outboxBytes + bytes.byteLength} bytes would exceed maxBufferedBytes=${cap}`,
       );
       this.abortConnection(connection);
       return;
@@ -290,7 +300,10 @@ export class TcpServerActor
 
   private onClose(command: CloseCommand): void {
     const connection = this.connections.get(command.connectionId);
-    if (connection === undefined) { this.warnUnknownConnection('close', command.connectionId); return; }
+    if (connection === undefined) {
+      this.warnUnknownConnection('close', command.connectionId);
+      return;
+    }
     this.closeConnection(connection);
   }
 
@@ -350,9 +363,7 @@ export class TcpServerActor
       // A breached frame cap is one peer's doing.  The client actor answers it
       // by losing its connection, which there *is* the whole transport; a
       // listener that did the same would let any client take the service down.
-      this.log.warn(
-        `TcpServerActor: closing '${connection.connectionId}' — ${extraction.overflow}`,
-      );
+      this.log.warn(`TcpServerActor: closing '${connection.connectionId}' — ${extraction.overflow}`);
       this.closeConnection(connection);
     }
   }
@@ -377,7 +388,11 @@ export class TcpServerActor
     // `close` must not lose the send because the socket was pushing back.
     // Bounded already, and the socket queues it whatever it answers.
     for (const bytes of connection.outbox.splice(0)) {
-      try { connection.socket.write(bytes); } catch { /* already closing */ }
+      try {
+        connection.socket.write(bytes);
+      } catch {
+        /* already closing */
+      }
     }
     this.endSocketQuietly(connection.socket);
     this.forgetConnection(connection);
@@ -407,7 +422,11 @@ export class TcpServerActor
 
   /** `end()` on an already-dead socket throws on some runtimes; nothing to do about it. */
   private endSocketQuietly(socket: TcpSocketLike): void {
-    try { socket.end(); } catch { /* already closing */ }
+    try {
+      socket.end();
+    } catch {
+      /* already closing */
+    }
   }
 
   /**
@@ -421,7 +440,9 @@ export class TcpServerActor
     try {
       if (socket.destroy) socket.destroy();
       else socket.end();
-    } catch { /* already closing */ }
+    } catch {
+      /* already closing */
+    }
   }
 
   private deliver(message: TcpServerMessage): void {

@@ -107,11 +107,7 @@ const textDecoder = new TextDecoder('utf-8', { fatal: false });
  * `scanFrom` is the previous pass' {@link FrameExtraction.scanFrom} for this
  * buffer; only `lines` keeps scan state, the other two ignore it.
  */
-export function extractFrames(
-  buffer: Uint8Array,
-  framing: TcpFraming,
-  scanFrom = 0,
-): FrameExtraction {
+export function extractFrames(buffer: Uint8Array, framing: TcpFraming, scanFrom = 0): FrameExtraction {
   if (framing.kind === 'bytes') return { frames: [buffer], consumed: buffer.length };
   if (framing.kind === 'lines') {
     return extractLineFrames(
@@ -150,12 +146,7 @@ export function extractFrames(
  * so a hostile / MITM'd peer streaming delimiter-free bytes cannot grow the
  * caller's buffer without bound (security audit BRK-1).
  */
-export function extractLineFrames(
-  buffer: Uint8Array,
-  delimiter: string,
-  maxLineBytes: number,
-  scanFrom = 0,
-): FrameExtraction {
+export function extractLineFrames(buffer: Uint8Array, delimiter: string, maxLineBytes: number, scanFrom = 0): FrameExtraction {
   const delimiterBytes = textEncoder.encode(delimiter);
   // An empty delimiter matches at every offset while consuming nothing, so
   // the loop below would never advance — a synchronous spin no timeout can
@@ -211,11 +202,7 @@ export function extractLineFrames(
 function indexOfBytes(haystack: Uint8Array, needle: Uint8Array, from: number): number {
   const first = needle[0]!;
   const last = haystack.length - needle.length;
-  for (
-    let index = haystack.indexOf(first, from);
-    index >= 0 && index <= last;
-    index = haystack.indexOf(first, index + 1)
-  ) {
+  for (let index = haystack.indexOf(first, from); index >= 0 && index <= last; index = haystack.indexOf(first, index + 1)) {
     let matched = 1;
     while (matched < needle.length && haystack[index + matched] === needle[matched]) matched++;
     if (matched === needle.length) return index;
@@ -232,15 +219,12 @@ function indexOfBytes(haystack: Uint8Array, needle: Uint8Array, from: number): n
  * buffer grow to whatever it claims, so trusting it far enough to wait for
  * the rest is the vulnerability.
  */
-export function extractLengthPrefixedFrames(
-  buffer: Uint8Array,
-  maxFrameBytes: number,
-): FrameExtraction {
+export function extractLengthPrefixedFrames(buffer: Uint8Array, maxFrameBytes: number): FrameExtraction {
   const frames: TcpFrame[] = [];
   let cursor = 0;
   while (buffer.length - cursor >= 4) {
-    const length = (buffer[cursor]! << 24 | buffer[cursor + 1]! << 16
-                  | buffer[cursor + 2]! << 8 | buffer[cursor + 3]!) >>> 0;
+    const length =
+      ((buffer[cursor]! << 24) | (buffer[cursor + 1]! << 16) | (buffer[cursor + 2]! << 8) | buffer[cursor + 3]!) >>> 0;
     if (length > maxFrameBytes) {
       return { frames, consumed: 0, overflow: `frame exceeds maxFrameBytes=${maxFrameBytes}` };
     }
@@ -354,13 +338,14 @@ export function readFramingFromConfig(config: Config, keys: TcpFramingKeys): Tcp
  * it.
  */
 function rejectUnknownFramingLeaves(config: Config, keys: TcpFramingKeys): void {
-  const leaves = [keys.kind, keys.delimiter, keys.maxLineBytes, keys.maxFrameBytes]
-    .map((path) => path.slice(keys.root.length + 1));
+  const leaves = [keys.kind, keys.delimiter, keys.maxLineBytes, keys.maxFrameBytes].map((path) =>
+    path.slice(keys.root.length + 1),
+  );
   for (const leaf of Object.keys(config.getObject(keys.root))) {
     if (leaves.includes(leaf)) continue;
     throw new ConfigError(
       `${keys.root}.${leaf} is not a framing leaf — the block takes ${leaves.join(', ')}.  Read by nothing, `
-      + 'it would leave a default in force, so it is refused rather than ignored.',
+        + 'it would leave a default in force, so it is refused rather than ignored.',
     );
   }
 }
@@ -432,9 +417,7 @@ const RETIRED_TCP_FRAMING_FIELDS: ReadonlyMap<string, 'maxLineBytes' | 'maxFrame
  * checked first, against an own key of the table, because every other rule
  * here depends on it and `'toString' in {}` is `true`.
  */
-export function findFramingViolation(
-  framing: TcpFraming | undefined,
-): FramingViolation | undefined {
+export function findFramingViolation(framing: TcpFraming | undefined): FramingViolation | undefined {
   if (framing === undefined) return undefined;
   const kind: unknown = framing.kind;
   if (typeof kind !== 'string' || !Object.hasOwn(TCP_FRAMING_KINDS, kind)) {
@@ -455,12 +438,10 @@ export function findFramingViolation(
     return { field: 'framing.delimiter', reason: 'must not be empty', value: framing.delimiter };
   }
   const reason = 'must be a positive integer number of bytes';
-  if (framing.kind === 'lines' && framing.maxLineBytes !== undefined
-      && !isByteCap(framing.maxLineBytes)) {
+  if (framing.kind === 'lines' && framing.maxLineBytes !== undefined && !isByteCap(framing.maxLineBytes)) {
     return { field: 'framing.maxLineBytes', reason, value: framing.maxLineBytes };
   }
-  if (framing.kind === 'length-prefixed' && framing.maxFrameBytes !== undefined
-      && !isByteCap(framing.maxFrameBytes)) {
+  if (framing.kind === 'length-prefixed' && framing.maxFrameBytes !== undefined && !isByteCap(framing.maxFrameBytes)) {
     return { field: 'framing.maxFrameBytes', reason, value: framing.maxFrameBytes };
   }
   return undefined;

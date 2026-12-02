@@ -6,21 +6,14 @@ import { ActorRef } from '../../src/ActorRef.js';
 import { ActorSystem } from '../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../src/Logger.js';
-import {
-  DeathPactError,
-  Directive,
-  OneForOneStrategy,
-  type SupervisorStrategy,
-} from '../../src/Supervision.js';
+import { DeathPactError, Directive, OneForOneStrategy, type SupervisorStrategy } from '../../src/Supervision.js';
 import { gracefulStop } from '../../src/pattern/GracefulStop.js';
 import { ActorStopped, Terminated } from '../../src/SystemMessages.js';
 import { awaitCondition, sleep } from '../util/AwaitCondition.js';
 import { RecordingLogger } from '../util/RecordingLogger.js';
 
 const newSystem = (name = 'watch-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
@@ -28,7 +21,9 @@ describe('watch / unwatch', () => {
   test('watch delivers Terminated when the target stops', async () => {
     const seen: string[] = [];
     class Watched extends Actor<'die'> {
-      override onReceive(_: 'die'): void { this.self.stop(); }
+      override onReceive(_: 'die'): void {
+        this.self.stop();
+      }
     }
     class Watcher extends Actor<'go'> {
       private watcher?: ActorRef<'die'>;
@@ -56,8 +51,12 @@ describe('watch / unwatch', () => {
     let terminatedReceived = 0;
     const targetStopped = { value: false };
     class Watched extends Actor<'die'> {
-      override onReceive(_: 'die'): void { this.self.stop(); }
-      override postStop(): void { targetStopped.value = true; }
+      override onReceive(_: 'die'): void {
+        this.self.stop();
+      }
+      override postStop(): void {
+        targetStopped.value = true;
+      }
     }
     class Watcher extends Actor<'go' | 'unwatch' | 'kill'> {
       private watcher?: ActorRef<'die'>;
@@ -106,7 +105,9 @@ describe('watch / unwatch', () => {
         seen.push(t.actor.path.name);
       }
     }
-    class Target extends Actor<'nope'> { override onReceive(_: 'nope'): void {} }
+    class Target extends Actor<'nope'> {
+      override onReceive(_: 'nope'): void {}
+    }
 
     // "Already terminated" is the whole premise: if the target were still
     // running when the watcher watches it, `Terminated` would arrive by the
@@ -120,7 +121,9 @@ describe('watch / unwatch', () => {
         this.system.eventStream.subscribe(this.self, ActorStopped);
         subscribed.value = true;
       }
-      override onReceive(event: ActorStopped): void { stopped.push(event); }
+      override onReceive(event: ActorStopped): void {
+        stopped.push(event);
+      }
     }
 
     const sys = newSystem();
@@ -178,7 +181,9 @@ describe('watch / unwatch', () => {
 
 /** Stops itself on request — the death every test below observes. */
 class Worker extends Actor<'die'> {
-  override onReceive(_: 'die'): void { this.self.stop(); }
+  override onReceive(_: 'die'): void {
+    this.self.stop();
+  }
 }
 
 type StartCommand = { readonly kind: 'start' };
@@ -189,7 +194,9 @@ describe('watch on a ref that is not a local actor (#918)', () => {
   /** A ref shape the framework cannot watch: no cell here, no node to ask. */
   class ForeignRef extends ActorRef<unknown> {
     readonly path = new ActorPath('foreign', null, 'elsewhere');
-    tell(): void { /* goes nowhere */ }
+    tell(): void {
+      /* goes nowhere */
+    }
   }
 
   class Watching extends Actor<{ kind: 'watch'; subject: ActorRef }> {
@@ -352,8 +359,12 @@ describe('watchWith', () => {
     const seen: string[] = [];
     const workerStopped = { value: false };
     class ObservedWorker extends Actor<'die'> {
-      override onReceive(_: 'die'): void { this.self.stop(); }
-      override postStop(): void { workerStopped.value = true; }
+      override onReceive(_: 'die'): void {
+        this.self.stop();
+      }
+      override postStop(): void {
+        workerStopped.value = true;
+      }
     }
     class Supervisor extends Actor<SupervisorMessage> {
       // Recorded rather than left to the default death pact (#662), so a
@@ -401,7 +412,9 @@ describe('watchWith', () => {
         this.system.eventStream.subscribe(this.self, ActorStopped);
         subscribed.value = true;
       }
-      override onReceive(event: ActorStopped): void { stopped.push(event); }
+      override onReceive(event: ActorStopped): void {
+        stopped.push(event);
+      }
     }
     class LateSupervisor extends Actor<ActorRef | WorkerLostMessage> {
       // Recorded rather than left to the default death pact (#662), so a
@@ -495,7 +508,9 @@ describe('watchWith', () => {
       override onReceive(_: 'noop'): void {}
     }
     class Parent extends Actor<'noop'> {
-      override preStart(): void { children.push(this.context.spawn(Child, 'child')); }
+      override preStart(): void {
+        children.push(this.context.spawn(Child, 'child'));
+      }
       override onReceive(_: 'noop'): void {}
     }
     type RaceCommand = { readonly kind: 'race'; readonly respawn: () => Promise<ActorRef> };
@@ -521,14 +536,17 @@ describe('watchWith', () => {
     });
     const respawn = async (): Promise<ActorRef> => {
       await gracefulStop(firstParent, 4_000);
-      await awaitCondition(() => {
-        try {
-          sys.spawn(Parent, 'parent');
-          return true;
-        } catch {
-          return false;
-        }
-      }, { timeoutMs: 4_000, label: 'the parent name was free again' });
+      await awaitCondition(
+        () => {
+          try {
+            sys.spawn(Parent, 'parent');
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        { timeoutMs: 4_000, label: 'the parent name was free again' },
+      );
       await awaitCondition(() => children.length === 2, {
         timeoutMs: 4_000,
         label: 'the second child was spawned',
@@ -543,10 +561,7 @@ describe('watchWith', () => {
     });
     expect(children[0]!.path.toString()).toBe(children[1]!.path.toString());
     expect(children[0]!.path.uid).not.toBe(children[1]!.path.uid);
-    expect(seen).toEqual([
-      `terminated:${children[0]!.path.uid}`,
-      `terminated:${children[1]!.path.uid}`,
-    ]);
+    expect(seen).toEqual([`terminated:${children[0]!.path.uid}`, `terminated:${children[1]!.path.uid}`]);
     await sys.terminate();
   });
 });
@@ -564,7 +579,10 @@ describe('watchWith', () => {
 describe('death pact', () => {
   /** Records what supervision was asked to decide, then stops the actor. */
   const recordingStrategy = (decided: Error[]): SupervisorStrategy =>
-    new OneForOneStrategy((error) => { decided.push(error); return Directive.Stop; });
+    new OneForOneStrategy((error) => {
+      decided.push(error);
+      return Directive.Stop;
+    });
 
   test('an unhandled Terminated is a death pact — the default onTerminated throws DeathPactError', async () => {
     // Changed by #662: this used to assert that ignoring a `Terminated` raised
@@ -573,7 +591,9 @@ describe('death pact', () => {
     const decided: Error[] = [];
 
     class ObservedWorker extends Actor<'die'> {
-      override onReceive(_: 'die'): void { this.self.stop(); }
+      override onReceive(_: 'die'): void {
+        this.self.stop();
+      }
     }
     /** Watches, and says nothing about what the death means. */
     class SilentWatcher extends Actor<'go'> {
@@ -603,7 +623,9 @@ describe('death pact', () => {
     const pongs: string[] = [];
 
     class ObservedWorker extends Actor<'die'> {
-      override onReceive(_: 'die'): void { this.self.stop(); }
+      override onReceive(_: 'die'): void {
+        this.self.stop();
+      }
     }
     /**
      * Takes the death and does nothing with it.  Setting the flag is not
@@ -653,7 +675,9 @@ describe('death pact', () => {
     const watcherStopped = { value: false };
 
     class ObservedWorker extends Actor<'die'> {
-      override onReceive(_: 'die'): void { this.self.stop(); }
+      override onReceive(_: 'die'): void {
+        this.self.stop();
+      }
     }
     /** The manual death pact: this watcher has no purpose without its worker. */
     class PactWatcher extends Actor<'go'> {
@@ -665,7 +689,9 @@ describe('death pact', () => {
       override onTerminated(terminated: Terminated): void {
         throw new DeathPactError(terminated.actor.path.toString());
       }
-      override postStop(): void { watcherStopped.value = true; }
+      override postStop(): void {
+        watcherStopped.value = true;
+      }
     }
 
     const sys = newSystem('death-pact-manual');
@@ -697,7 +723,9 @@ describe('death pact', () => {
     const decided: Error[] = [];
 
     class ObservedWorker extends Actor<'die'> {
-      override onReceive(_: 'die'): void { this.self.stop(); }
+      override onReceive(_: 'die'): void {
+        this.self.stop();
+      }
     }
     class ExhaustiveWatcher extends Actor<StartCommand> {
       override onReceive(message: StartCommand): void {
@@ -714,8 +742,7 @@ describe('death pact', () => {
     }
 
     const sys = newSystem('death-pact-exhaustive');
-    sys.spawn(ExhaustiveWatcher, 'watcher', { supervisorStrategy: recordingStrategy(decided) })
-      .tell({ kind: 'start' });
+    sys.spawn(ExhaustiveWatcher, 'watcher', { supervisorStrategy: recordingStrategy(decided) }).tell({ kind: 'start' });
 
     await awaitCondition(() => decided.length === 1, {
       timeoutMs: 4_000,

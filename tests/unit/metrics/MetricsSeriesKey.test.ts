@@ -66,11 +66,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import fc from 'fast-check';
-import {
-  DefaultMetricsRegistry,
-  seriesKey,
-  type Labels,
-} from '../../../src/metrics/Metrics.js';
+import { DefaultMetricsRegistry, seriesKey, type Labels } from '../../../src/metrics/Metrics.js';
 import { exportPrometheus } from '../../../src/metrics/PrometheusExporter.js';
 
 /* ------------------- asking the encoding for its separators ------------- */
@@ -190,9 +186,10 @@ function rendersAs(value: Labels[string]): string {
   if (cached !== undefined) return cached;
   const registry = new DefaultMetricsRegistry();
   registry.counter('probe_total', { v: value }).inc();
-  const row = exportPrometheus(registry)
-    .split('\n')
-    .find((line) => line.startsWith('probe_total{')) ?? '';
+  const row =
+    exportPrometheus(registry)
+      .split('\n')
+      .find((line) => line.startsWith('probe_total{')) ?? '';
   // `probe_total{v="…"} 1` → `{v="…"}`; the identity half of the row, which is
   // the only part a duplicate is a duplicate in.
   const rendered = row.slice(row.indexOf('{'), row.lastIndexOf(' '));
@@ -236,8 +233,7 @@ describe('seriesKey — the separator family, not a list of separators (#1513)',
   test('no value can spell a second pair — searched for, not guessed at', () => {
     expect(
       findAliasingValue(seriesKey),
-      'a single label value reproduces the encoding of a two-label tuple, which '
-      + 'is the #1513 aliasing exactly',
+      'a single label value reproduces the encoding of a two-label tuple, which ' + 'is the #1513 aliasing exactly',
     ).toBeNull();
   });
 
@@ -256,16 +252,14 @@ describe('seriesKey — the separator family, not a list of separators (#1513)',
     // U+2028 is built with `fromCharCode` rather than spelled: a raw one ends
     // a line for some source parsers, and an editing tool that resolved the
     // escape into the raw byte is how this file first failed to compile.
-    const separators = ['\x1f', '\x02', '\x00', '|', ',', 'Z', 'a',
-      String.fromCharCode(0x2028), '\r\n', ', '];
+    const separators = ['\x1f', '\x02', '\x00', '|', ',', 'Z', 'a', String.fromCharCode(0x2028), '\r\n', ', '];
     for (const separator of separators) {
-      const join: TupleEncoding = (labels) => Object.keys(labels).sort()
-        .map((key) => `${key}=${String(labels[key])}`)
-        .join(separator);
-      expect(
-        findAliasingValue(join),
-        `a k=v join on ${JSON.stringify(separator)} was not caught`,
-      ).toBe(`x${separator}b=y`);
+      const join: TupleEncoding = (labels) =>
+        Object.keys(labels)
+          .sort()
+          .map((key) => `${key}=${String(labels[key])}`)
+          .join(separator);
+      expect(findAliasingValue(join), `a k=v join on ${JSON.stringify(separator)} was not caught`).toBe(`x${separator}b=y`);
     }
   });
 
@@ -274,15 +268,24 @@ describe('seriesKey — the separator family, not a list of separators (#1513)',
     // everything would also make the row above green. These three are odd but
     // injective — length-prefixed pairs, a JSON object, and a percent-escaped
     // join — and none of them may be reported.
-    const lengthPrefixed: TupleEncoding = (labels) => Object.keys(labels).sort()
-      .map((key) => `${key.length}:${key}${String(labels[key]).length}:${String(labels[key])}`)
-      .join('');
-    const asObject: TupleEncoding = (labels) => JSON.stringify(
-      Object.fromEntries(Object.keys(labels).sort().map((key) => [key, String(labels[key])])),
-    );
-    const percentEscaped: TupleEncoding = (labels) => Object.keys(labels).sort()
-      .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(String(labels[key]))}`)
-      .join('&');
+    const lengthPrefixed: TupleEncoding = (labels) =>
+      Object.keys(labels)
+        .sort()
+        .map((key) => `${key.length}:${key}${String(labels[key]).length}:${String(labels[key])}`)
+        .join('');
+    const asObject: TupleEncoding = (labels) =>
+      JSON.stringify(
+        Object.fromEntries(
+          Object.keys(labels)
+            .sort()
+            .map((key) => [key, String(labels[key])]),
+        ),
+      );
+    const percentEscaped: TupleEncoding = (labels) =>
+      Object.keys(labels)
+        .sort()
+        .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(String(labels[key]))}`)
+        .join('&');
     for (const encode of [lengthPrefixed, asObject, percentEscaped]) {
       expect(findAliasingValue(encode)).toBeNull();
     }
@@ -298,20 +301,25 @@ describe('seriesKey — the separator family, not a list of separators (#1513)',
       unit: fc.constantFrom(...INTRODUCED_CHARACTERS, '=', 'x', 'y', '\\', '\x1f'),
       maxLength: 6,
     });
-    fc.assert(fc.property(
-      fc.constantFrom(...INTRODUCED_CHARACTERS),
-      fc.constantFrom(...INTRODUCED_CHARACTERS),
-      identifier, identifier, payload, payload,
-      (separator, assignment, firstKey, secondKey, firstValue, secondValue) => {
-        // Same key twice is a one-pair tuple on both sides, not a fold.
-        if (firstKey === secondKey) return true;
-        const unfolded: Labels = { [firstKey]: firstValue, [secondKey]: secondValue };
-        const folded: Labels = {
-          [firstKey]: `${firstValue}${separator}${secondKey}${assignment}${secondValue}`,
-        };
-        return seriesKey(unfolded) !== seriesKey(folded);
-      },
-    ));
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...INTRODUCED_CHARACTERS),
+        fc.constantFrom(...INTRODUCED_CHARACTERS),
+        identifier,
+        identifier,
+        payload,
+        payload,
+        (separator, assignment, firstKey, secondKey, firstValue, secondValue) => {
+          // Same key twice is a one-pair tuple on both sides, not a fold.
+          if (firstKey === secondKey) return true;
+          const unfolded: Labels = { [firstKey]: firstValue, [secondKey]: secondValue };
+          const folded: Labels = {
+            [firstKey]: `${firstValue}${separator}${secondKey}${assignment}${secondValue}`,
+          };
+          return seriesKey(unfolded) !== seriesKey(folded);
+        },
+      ),
+    );
   });
 
   test('the rendering model is the exposition, not `String(value)` (#1414)', () => {
@@ -319,8 +327,7 @@ describe('seriesKey — the separator family, not a list of separators (#1513)',
     // was what it used to say, and under `String` the first row here reads
     // false — the property then demands that `seriesKey` split two tuples the
     // body emits under one identity, which is the duplicate #1414 is about.
-    expect(rendersAs('\x1f\x1f'), 'a stripped control still shows in the model')
-      .toBe(rendersAs(''));
+    expect(rendersAs('\x1f\x1f'), 'a stripped control still shows in the model').toBe(rendersAs(''));
     expect(rendersAs('a\x1fb')).toBe(rendersAs('ab'));
     // And not wider than the strip: TAB and LF survive rendering, so two
     // values differing by one of them are two identities and must stay two
@@ -353,9 +360,9 @@ describe('seriesKey — the separator family, not a list of separators (#1513)',
       fc.constantFrom<Labels[string]>(500, '500', true, 'true', 0, ''),
     );
     const tuple = fc.dictionary(identifier, value, { maxKeys: 3 });
-    fc.assert(fc.property(tuple, tuple, (left, right) => (
-      rendersAsTheSameTuple(left, right) === (seriesKey(left) === seriesKey(right))
-    )));
+    fc.assert(
+      fc.property(tuple, tuple, (left, right) => rendersAsTheSameTuple(left, right) === (seriesKey(left) === seriesKey(right))),
+    );
   });
 
   test('the registry keeps a folded tuple apart from the pair it spells', () => {
@@ -368,10 +375,7 @@ describe('seriesKey — the separator family, not a list of separators (#1513)',
       registry.counter('hits_total', { a: `x${separator}b=y` }).inc(6);
       registry.counter('hits_total', { a: 'x', b: 'y' }).inc(7);
       const series = registry.collect().filter((sample) => sample.name === 'hits_total');
-      expect(
-        series,
-        `a value carrying ${JSON.stringify(separator)} merged onto the two-label tuple`,
-      ).toHaveLength(2);
+      expect(series, `a value carrying ${JSON.stringify(separator)} merged onto the two-label tuple`).toHaveLength(2);
       // Not merely two of something: the merge added the counts together, so
       // a reading of 13 is the shape of the defect.
       expect(series.map((sample) => sample.value).sort()).toEqual([6, 7]);
@@ -421,7 +425,11 @@ function jsonStringifyCallsDuring(body: () => void): number {
 describe('seriesKey — the unlabeled tuple is the hot one (#1414)', () => {
   test('the counter meter checks itself against a call that does serialise', () => {
     // Guards every count below from reading 0 because the shadow never took.
-    expect(jsonStringifyCallsDuring(() => { JSON.stringify([1]); })).toBe(1);
+    expect(
+      jsonStringifyCallsDuring(() => {
+        JSON.stringify([1]);
+      }),
+    ).toBe(1);
     expect(jsonStringifyCallsDuring(() => {})).toBe(0);
   });
 
@@ -437,8 +445,7 @@ describe('seriesKey — the unlabeled tuple is the hot one (#1414)', () => {
     });
     expect(
       calls,
-      'the unlabeled tuple is being serialised on the per-message path; it is a '
-      + 'constant and encodes to a constant (#1414)',
+      'the unlabeled tuple is being serialised on the per-message path; it is a ' + 'constant and encodes to a constant (#1414)',
     ).toBe(0);
   });
 
@@ -461,7 +468,9 @@ describe('seriesKey — the unlabeled tuple is the hot one (#1414)', () => {
     // the export path as well as the delivery one.
     const registry = new DefaultMetricsRegistry();
     registry.histogram('actor_mailbox_depth', {}).observe(3);
-    const calls = jsonStringifyCallsDuring(() => { exportPrometheus(registry); });
+    const calls = jsonStringifyCallsDuring(() => {
+      exportPrometheus(registry);
+    });
     expect(calls).toBe(0);
   });
 
@@ -477,12 +486,18 @@ describe('seriesKey — the unlabeled tuple is the hot one (#1414)', () => {
     // Only the compiler would object, and only while the annotation stands.
     expect(typeof empty).toBe('string');
     const nonEmpty: ReadonlyArray<Labels> = [
-      { a: '' }, { '': '' }, { a: 'x' }, { a: '[]' }, { a: '[', b: ']' },
-      { '[]': '[]' }, { a: '""' }, { a: 'undefined' }, { a: 'null' },
+      { a: '' },
+      { '': '' },
+      { a: 'x' },
+      { a: '[]' },
+      { a: '[', b: ']' },
+      { '[]': '[]' },
+      { a: '""' },
+      { a: 'undefined' },
+      { a: 'null' },
     ];
     for (const labels of nonEmpty) {
-      expect(seriesKey(labels), `${JSON.stringify(labels)} collided with the empty tuple`)
-        .not.toBe(empty);
+      expect(seriesKey(labels), `${JSON.stringify(labels)} collided with the empty tuple`).not.toBe(empty);
     }
     // And it is stable: the same tuple twice is the same key, so a series is
     // found again rather than minted again.

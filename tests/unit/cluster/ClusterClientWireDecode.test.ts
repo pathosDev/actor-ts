@@ -31,18 +31,31 @@ class RecordingLogger implements Logger {
   readonly warnings: string[] = [];
   debug(): void {}
   info(): void {}
-  warn(message: string): void { this.warnings.push(message); }
+  warn(message: string): void {
+    this.warnings.push(message);
+  }
   error(): void {}
-  withSource(): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  withSource(): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 }
 
 class RecordingSocket implements TcpSocketLike {
   readonly writes: Uint8Array[] = [];
   ended = false;
-  write(data: Uint8Array): boolean { this.writes.push(data); return true; }
-  end(): void { this.ended = true; }
-  destroy(): void { this.ended = true; }
+  write(data: Uint8Array): boolean {
+    this.writes.push(data);
+    return true;
+  }
+  end(): void {
+    this.ended = true;
+  }
+  destroy(): void {
+    this.ended = true;
+  }
 
   /** The askId of the one envelope the client wrote. */
   askId(): string {
@@ -60,17 +73,24 @@ class FakeBackend {
   connect(options: { handlers: TcpSocketHandlers }): Promise<TcpSocketLike> {
     this.handlers = options.handlers;
     options.handlers.onOpen(this.socket);
-    options.handlers.onData(this.socket, encodeFrame({
-      kind: 'hello-ack',
-      wireVersion: CLUSTER_WIRE_VERSION,
-      self: new NodeAddress('contact-point', '127.0.0.1', PORT, 'test-run').toJSON(),
-    }));
+    options.handlers.onData(
+      this.socket,
+      encodeFrame({
+        kind: 'hello-ack',
+        wireVersion: CLUSTER_WIRE_VERSION,
+        self: new NodeAddress('contact-point', '127.0.0.1', PORT, 'test-run').toJSON(),
+      }),
+    );
     return Promise.resolve(this.socket);
   }
 
-  listen(): never { throw new Error('a ClusterClient never listens'); }
+  listen(): never {
+    throw new Error('a ClusterClient never listens');
+  }
 
-  receive(bytes: Uint8Array): void { this.handlers!.onData(this.socket, bytes); }
+  receive(bytes: Uint8Array): void {
+    this.handlers!.onData(this.socket, bytes);
+  }
 }
 
 function drain(): Promise<void> {
@@ -96,8 +116,14 @@ async function askAnsweredWith(
   (client as unknown as { backend: unknown }).backend = backend;
   const state = { settled: false, value: undefined as unknown };
   void client.ask('/user/service', { kind: 'ping' }, 60_000).then(
-    (value) => { state.settled = true; state.value = value; },
-    (error: unknown) => { state.settled = true; state.value = error; },
+    (value) => {
+      state.settled = true;
+      state.value = value;
+    },
+    (error: unknown) => {
+      state.settled = true;
+      state.value = error;
+    },
   );
   for (let turn = 0; turn < 20 && backend.socket.writes.length < 2; turn++) await drain();
   const reply: ClusterClientReplyMessage = { kind: 'cluster-client-reply', askId: backend.socket.askId(), ok: true, body };

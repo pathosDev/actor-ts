@@ -524,16 +524,14 @@ describe('BidirectionalMap JSON round-trip (#1035)', () => {
   });
 
   test('fromJSON rejects a payload of the wrong kind', () => {
-    expect(() => BidirectionalMap.fromJSON({ kind: 'ORMap', entries: [] } as never)).toThrow(
-      /unexpected kind ORMap/,
-    );
+    expect(() => BidirectionalMap.fromJSON({ kind: 'ORMap', entries: [] } as never)).toThrow(/unexpected kind ORMap/);
     expect(() => BidirectionalMap.fromJSON(null as never)).toThrow(/unexpected kind/);
   });
 
   test('fromJSON rejects entries that are not an array', () => {
-    expect(() =>
-      BidirectionalMap.fromJSON({ kind: 'BidirectionalMap', entries: 'nope' } as never),
-    ).toThrow(/must be an array of pairs/);
+    expect(() => BidirectionalMap.fromJSON({ kind: 'BidirectionalMap', entries: 'nope' } as never)).toThrow(
+      /must be an array of pairs/,
+    );
   });
 
   test('a __proto__ key stays an ordinary key and reaches no prototype', () => {

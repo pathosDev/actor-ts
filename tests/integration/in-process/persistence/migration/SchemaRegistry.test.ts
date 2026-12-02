@@ -10,15 +10,9 @@
  *     wire-validation failure.
  */
 import { describe, expect, test } from 'bun:test';
-import {
-  jsonCodec,
-  zodCodec,
-  type ParserLike,
-} from '../../../../../src/persistence/migration/Codec.js';
+import { jsonCodec, zodCodec, type ParserLike } from '../../../../../src/persistence/migration/Codec.js';
 import { MigrationError } from '../../../../../src/persistence/migration/Envelope.js';
-import {
-  InMemorySchemaRegistry,
-} from '../../../../../src/persistence/migration/SchemaRegistry.js';
+import { InMemorySchemaRegistry } from '../../../../../src/persistence/migration/SchemaRegistry.js';
 
 type DepositedV1 = { kind: 'deposited'; amount: number };
 type DepositedV2 = { kind: 'deposited'; amount: number; currency: 'USD' | 'EUR' };
@@ -93,7 +87,9 @@ describe('InMemorySchemaRegistry — eventAdapter happy path', () => {
     registry.register('Tx.Deposited', 3, {
       codec: zodCodec(v3Schema),
       upcastFromPrev: (v: DepositedV2): DepositedV3 => ({
-        kind: v.kind, cents: v.amount * 100, currency: v.currency,
+        kind: v.kind,
+        cents: v.amount * 100,
+        currency: v.currency,
       }),
     });
     const adapter = registry.eventAdapter<DepositedV3>('Tx.Deposited');
@@ -105,13 +101,17 @@ describe('InMemorySchemaRegistry — eventAdapter happy path', () => {
 
     // Reads v1 wire → upcast to v3.
     const v1Read = adapter.fromJournal({
-      manifest: 'Tx.Deposited', version: 1, payload: { kind: 'deposited', amount: 7 },
+      manifest: 'Tx.Deposited',
+      version: 1,
+      payload: { kind: 'deposited', amount: 7 },
     });
     expect(v1Read).toEqual({ kind: 'deposited', cents: 700, currency: 'USD' });
 
     // Reads v2 wire → upcast one step to v3.
     const v2Read = adapter.fromJournal({
-      manifest: 'Tx.Deposited', version: 2, payload: { kind: 'deposited', amount: 12, currency: 'EUR' },
+      manifest: 'Tx.Deposited',
+      version: 2,
+      payload: { kind: 'deposited', amount: 12, currency: 'EUR' },
     });
     expect(v2Read).toEqual({ kind: 'deposited', cents: 1200, currency: 'EUR' });
   });
@@ -126,9 +126,13 @@ describe('InMemorySchemaRegistry — eventAdapter happy path', () => {
     const registry = new InMemorySchemaRegistry();
     registry.register('X', 1, { codec: zodCodec(v1Schema) });
     const adapter = registry.eventAdapter<DepositedV1>('X');
-    expect(() => adapter.fromJournal({
-      manifest: 'X', version: 99, payload: {},
-    })).toThrow(/no schema registered/);
+    expect(() =>
+      adapter.fromJournal({
+        manifest: 'X',
+        version: 99,
+        payload: {},
+      }),
+    ).toThrow(/no schema registered/);
   });
 
   test('read fails when an intermediate upcaster is missing', () => {
@@ -137,18 +141,26 @@ describe('InMemorySchemaRegistry — eventAdapter happy path', () => {
     // v2 registered but no upcastFromPrev — chain is broken.
     registry.register('X', 2, { codec: zodCodec(v2Schema) });
     const adapter = registry.eventAdapter<DepositedV2>('X');
-    expect(() => adapter.fromJournal({
-      manifest: 'X', version: 1, payload: { kind: 'deposited', amount: 3 },
-    })).toThrow(/no upcastFromPrev/);
+    expect(() =>
+      adapter.fromJournal({
+        manifest: 'X',
+        version: 1,
+        payload: { kind: 'deposited', amount: 3 },
+      }),
+    ).toThrow(/no upcastFromPrev/);
   });
 
   test('read fails with a clear codec error when wire data is corrupted', () => {
     const registry = new InMemorySchemaRegistry();
     registry.register('X', 1, { codec: zodCodec(v1Schema) });
     const adapter = registry.eventAdapter<DepositedV1>('X');
-    expect(() => adapter.fromJournal({
-      manifest: 'X', version: 1, payload: { kind: 'deposited', amount: 'corrupt' },
-    })).toThrow(/bad v1/);
+    expect(() =>
+      adapter.fromJournal({
+        manifest: 'X',
+        version: 1,
+        payload: { kind: 'deposited', amount: 'corrupt' },
+      }),
+    ).toThrow(/bad v1/);
   });
 });
 
@@ -156,52 +168,64 @@ describe('InMemorySchemaRegistry — compatibility checks', () => {
   test('compatibility=backward requires upcastFromPrev', () => {
     const registry = new InMemorySchemaRegistry();
     registry.register('X', 1, { codec: zodCodec(v1Schema) });
-    expect(() => registry.register('X', 2, {
-      codec: zodCodec(v2Schema), compatibility: 'backward',
-      // missing upcastFromPrev
-    })).toThrow(/upcastFromPrev/);
+    expect(() =>
+      registry.register('X', 2, {
+        codec: zodCodec(v2Schema),
+        compatibility: 'backward',
+        // missing upcastFromPrev
+      }),
+    ).toThrow(/upcastFromPrev/);
   });
 
   test('compatibility=backward requires the previous version to exist', () => {
     const registry = new InMemorySchemaRegistry();
-    expect(() => registry.register('X', 2, {
-      codec: zodCodec(v2Schema), compatibility: 'backward',
-      upcastFromPrev: (v: DepositedV1) => ({ ...v, currency: 'USD' as const }),
-    })).toThrow(/v1 is not registered/);
+    expect(() =>
+      registry.register('X', 2, {
+        codec: zodCodec(v2Schema),
+        compatibility: 'backward',
+        upcastFromPrev: (v: DepositedV1) => ({ ...v, currency: 'USD' as const }),
+      }),
+    ).toThrow(/v1 is not registered/);
   });
 
   test('compatibility=sample runs the round-trip and accepts a working upcaster', () => {
     const registry = new InMemorySchemaRegistry();
     registry.register('X', 1, { codec: zodCodec(v1Schema) });
-    expect(() => registry.register('X', 2, {
-      codec: zodCodec(v2Schema),
-      compatibility: 'sample',
-      sample: { kind: 'deposited', amount: 100 },
-      upcastFromPrev: (v: DepositedV1): DepositedV2 => ({ ...v, currency: 'USD' }),
-    })).not.toThrow();
+    expect(() =>
+      registry.register('X', 2, {
+        codec: zodCodec(v2Schema),
+        compatibility: 'sample',
+        sample: { kind: 'deposited', amount: 100 },
+        upcastFromPrev: (v: DepositedV1): DepositedV2 => ({ ...v, currency: 'USD' }),
+      }),
+    ).not.toThrow();
   });
 
   test('compatibility=sample rejects when the upcaster produces an invalid v2', () => {
     const registry = new InMemorySchemaRegistry();
     registry.register('X', 1, { codec: zodCodec(v1Schema) });
-    expect(() => registry.register('X', 2, {
-      codec: zodCodec(v2Schema),
-      compatibility: 'sample',
-      sample: { kind: 'deposited', amount: 100 },
-      // Forgets to set currency — v2's codec will reject.
-      upcastFromPrev: (v: DepositedV1): DepositedV2 => v as unknown as DepositedV2,
-    })).toThrow(/sample-compat check failed/);
+    expect(() =>
+      registry.register('X', 2, {
+        codec: zodCodec(v2Schema),
+        compatibility: 'sample',
+        sample: { kind: 'deposited', amount: 100 },
+        // Forgets to set currency — v2's codec will reject.
+        upcastFromPrev: (v: DepositedV1): DepositedV2 => v as unknown as DepositedV2,
+      }),
+    ).toThrow(/sample-compat check failed/);
   });
 
   test('compatibility=sample requires a sample value', () => {
     const registry = new InMemorySchemaRegistry();
     registry.register('X', 1, { codec: zodCodec(v1Schema) });
-    expect(() => registry.register('X', 2, {
-      codec: zodCodec(v2Schema),
-      compatibility: 'sample',
-      // no sample
-      upcastFromPrev: (v: DepositedV1): DepositedV2 => ({ ...v, currency: 'USD' }),
-    })).toThrow(/sample value/);
+    expect(() =>
+      registry.register('X', 2, {
+        codec: zodCodec(v2Schema),
+        compatibility: 'sample',
+        // no sample
+        upcastFromPrev: (v: DepositedV1): DepositedV2 => ({ ...v, currency: 'USD' }),
+      }),
+    ).toThrow(/sample value/);
   });
 
   test('compatibility=none (default) accepts everything — including v(N) without v(N-1)', () => {
@@ -244,7 +268,9 @@ describe('InMemorySchemaRegistry — read path is bound to its own manifest', ()
   }
 
   const foreignFrame = {
-    manifest: 'Account.Closed', version: 1, payload: { kind: 'closed', reason: 'fraud' },
+    manifest: 'Account.Closed',
+    version: 1,
+    payload: { kind: 'closed', reason: 'fraud' },
   } as const;
 
   test('eventAdapter refuses a frame carrying another registered manifest', () => {
@@ -254,15 +280,20 @@ describe('InMemorySchemaRegistry — read path is bound to its own manifest', ()
     // hands a Closed back to a caller statically typed Deposited — type
     // confusion the caller cannot detect, not a codec error it could catch.
     expect(() => adapter.fromJournal(foreignFrame)).toThrow(MigrationError);
-    expect(() => adapter.fromJournal(foreignFrame))
-      .toThrow(/manifest mismatch: schema-registry adapter is for 'Account\.Deposited', got 'Account\.Closed'/);
+    expect(() => adapter.fromJournal(foreignFrame)).toThrow(
+      /manifest mismatch: schema-registry adapter is for 'Account\.Deposited', got 'Account\.Closed'/,
+    );
   });
 
   test('the refusal carries the offending manifest and version, like its siblings', () => {
     const registry = registryWithTwoEventTypes();
     const adapter = registry.eventAdapter<DepositedV1>('Account.Deposited');
     let caught: MigrationError | undefined;
-    try { adapter.fromJournal(foreignFrame); } catch (err) { caught = err as MigrationError; }
+    try {
+      adapter.fromJournal(foreignFrame);
+    } catch (err) {
+      caught = err as MigrationError;
+    }
     expect(caught).toBeInstanceOf(MigrationError);
     expect(caught?.manifest).toBe('Account.Closed');
     expect(caught?.version).toBe(1);
@@ -284,11 +315,17 @@ describe('InMemorySchemaRegistry — read path is bound to its own manifest', ()
     // keep round-tripping their own manifest out of a registry that also holds
     // the other one.
     const deposited = registry.eventAdapter<DepositedV1>('Account.Deposited');
-    expect(deposited.fromJournal({
-      manifest: 'Account.Deposited', version: 1, payload: { kind: 'deposited', amount: 7 },
-    })).toEqual({ kind: 'deposited', amount: 7 });
-    expect(deposited.fromJournal(deposited.toJournal({ kind: 'deposited', amount: 3 })))
-      .toEqual({ kind: 'deposited', amount: 3 });
+    expect(
+      deposited.fromJournal({
+        manifest: 'Account.Deposited',
+        version: 1,
+        payload: { kind: 'deposited', amount: 7 },
+      }),
+    ).toEqual({ kind: 'deposited', amount: 7 });
+    expect(deposited.fromJournal(deposited.toJournal({ kind: 'deposited', amount: 3 }))).toEqual({
+      kind: 'deposited',
+      amount: 3,
+    });
 
     const closed = registry.eventAdapter<ClosedV1>('Account.Closed');
     expect(closed.fromJournal(foreignFrame)).toEqual({ kind: 'closed', reason: 'fraud' });

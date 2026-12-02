@@ -76,7 +76,9 @@ import { RecordingLogger } from '../../../util/RecordingLogger.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
 
 class NoopEntity extends Actor<unknown> {
-  override onReceive(): void { /* never told anything */ }
+  override onReceive(): void {
+    /* never told anything */
+  }
 }
 
 /** The three fields every non-proxy region must have, so only the backoff is under test. */
@@ -100,28 +102,27 @@ function refusalOf(settings: Partial<ShardingOptionsType<unknown>>): OptionsErro
 describe('ShardingOptionsValidator — the entity restart backoff (#1437)', () => {
   test('the shipped defaults and a legal set are accepted', () => {
     expect(refusalOf({})).toBeNull();
-    expect(refusalOf({
-      entityRestartBackoffMinMs: 50,
-      entityRestartBackoffMaxMs: 50,
-      entityRestartBackoffRandomFactor: 0,
-      entityRestartBackoffResetAfterMs: 1,
-    })).toBeNull();
+    expect(
+      refusalOf({
+        entityRestartBackoffMinMs: 50,
+        entityRestartBackoffMaxMs: 50,
+        entityRestartBackoffRandomFactor: 0,
+        entityRestartBackoffResetAfterMs: 1,
+      }),
+    ).toBeNull();
     // Both ends of the jitter range are real values: 0 makes every wait exact,
     // 1 lets a wait fall anywhere between nothing and twice its length.
     expect(refusalOf({ entityRestartBackoffRandomFactor: 1 })).toBeNull();
   });
 
-  test.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
-    'a first wait of %p is refused, naming the field',
-    (value) => {
-      // Zero is the one that matters: every later wait is a multiple of it, so
-      // a zero first wait re-creates the entity per message again.
-      const refusal = refusalOf({ entityRestartBackoffMinMs: value });
+  test.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])('a first wait of %p is refused, naming the field', (value) => {
+    // Zero is the one that matters: every later wait is a multiple of it, so
+    // a zero first wait re-creates the entity per message again.
+    const refusal = refusalOf({ entityRestartBackoffMinMs: value });
 
-      expect(refusal?.field).toBe('entityRestartBackoffMinMs');
-      expect(refusal?.message).toMatch(/^ShardingOptions: entityRestartBackoffMinMs must be a positive finite number/);
-    },
-  );
+    expect(refusal?.field).toBe('entityRestartBackoffMinMs');
+    expect(refusal?.message).toMatch(/^ShardingOptions: entityRestartBackoffMinMs must be a positive finite number/);
+  });
 
   test.each([0, -5, Number.NaN])('a reset window of %p is refused, naming the field', (value) => {
     // A zero window would count every stop as the first, so the wait would never grow.
@@ -145,7 +146,7 @@ describe('ShardingOptionsValidator — the entity restart backoff (#1437)', () =
     expect(refusal?.message).toMatch(/must be a finite number >= entityRestartBackoffMinMs \(5000\)/);
   });
 
-  test('the pair is checked as resolved, so one field cannot cross the other\'s default', () => {
+  test("the pair is checked as resolved, so one field cannot cross the other's default", () => {
     // A first wait above the shipped 10 s ceiling, with the ceiling left unset —
     // and the mirror image.  Checked one field at a time, both would pass, and
     // every shard of the type would run a ceiling below its first wait.
@@ -154,17 +155,14 @@ describe('ShardingOptionsValidator — the entity restart backoff (#1437)', () =
   });
 
   test('an unbounded ceiling is refused: the doubling needs somewhere to stop', () => {
-    expect(refusalOf({ entityRestartBackoffMaxMs: Number.POSITIVE_INFINITY })?.field)
-      .toBe('entityRestartBackoffMaxMs');
+    expect(refusalOf({ entityRestartBackoffMaxMs: Number.POSITIVE_INFINITY })?.field).toBe('entityRestartBackoffMaxMs');
   });
 
-  test('the shard failure backoff\'s rules do not stand in for these', () => {
+  test("the shard failure backoff's rules do not stand in for these", () => {
     // The two backoffs are separate settings with separate rules: a legal shard
     // backoff says nothing about the entity one, and the other way round.
-    expect(refusalOf({ shardFailureBackoffMinMs: 50, entityRestartBackoffMinMs: 0 })?.field)
-      .toBe('entityRestartBackoffMinMs');
-    expect(refusalOf({ shardFailureBackoffMinMs: 0, entityRestartBackoffMinMs: 50 })?.field)
-      .toBe('shardFailureBackoffMinMs');
+    expect(refusalOf({ shardFailureBackoffMinMs: 50, entityRestartBackoffMinMs: 0 })?.field).toBe('entityRestartBackoffMinMs');
+    expect(refusalOf({ shardFailureBackoffMinMs: 0, entityRestartBackoffMinMs: 50 })?.field).toBe('shardFailureBackoffMinMs');
   });
 
   test('a value from HOCON is refused the same way at start, since the reader leaves the bound to the validator', () => {
@@ -176,8 +174,9 @@ describe('ShardingOptionsValidator — the entity restart backoff (#1437)', () =
     );
     const merged = mergeOptions<ShardingOptionsType<unknown>>({}, fromConfig, REQUIRED);
 
-    expect(() => new StartShardingOptionsValidator<unknown>().validate(merged))
-      .toThrow(/^StartShardingOptions: entityRestartBackoffRandomFactor must be a number in \[0, 1\] \(got 1\.5\)/);
+    expect(() => new StartShardingOptionsValidator<unknown>().validate(merged)).toThrow(
+      /^StartShardingOptions: entityRestartBackoffRandomFactor must be a number in \[0, 1\] \(got 1\.5\)/,
+    );
   });
 });
 
@@ -239,12 +238,18 @@ let runningCluster: { system: ActorSystem; cluster: Cluster } | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.terminate().catch(() => { /* teardown is best-effort */ });
+    await running.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     running = null;
   }
   if (runningCluster) {
-    await runningCluster.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await runningCluster.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await runningCluster.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await runningCluster.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     runningCluster = null;
   }
   started = [];
@@ -265,7 +270,9 @@ afterEach(async () => {
 });
 
 class Entity extends Actor<Command> {
-  override preStart(): void { started.push(this.entityId); }
+  override preStart(): void {
+    started.push(this.entityId);
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -287,15 +294,18 @@ class Entity extends Actor<Command> {
     throw new Error(`entity ${message.id} failed on purpose`);
   }
 
-  private onStop(): void { this.context.stopSelf(); }
+  private onStop(): void {
+    this.context.stopSelf();
+  }
 
   private onCheckout(): void {
     const stopMessage: PassivateStopCommand = { kind: 'passivate-stop', id: this.entityId };
-    this.context.parent.forEach((parent) =>
-      parent.tell(new Passivate(stopMessage, this.self) as never, this.self));
+    this.context.parent.forEach((parent) => parent.tell(new Passivate(stopMessage, this.self) as never, this.self));
   }
 
-  private onPassivateStop(): void { this.context.stopSelf(); }
+  private onPassivateStop(): void {
+    this.context.stopSelf();
+  }
 }
 
 /** Fails its start until {@link failingStarts} runs out — a recovery that keeps failing, then recovers. */
@@ -310,11 +320,15 @@ class FailingStartEntity extends Entity {
 
 /** The sender a held message has to keep. */
 class ReplyCollector extends Actor<WorkDoneReply> {
-  override onReceive(reply: WorkDoneReply): void { replies.push(`${reply.id}#${reply.sequence}`); }
+  override onReceive(reply: WorkDoneReply): void {
+    replies.push(`${reply.id}#${reply.sequence}`);
+  }
 }
 
 class StatsCollector extends Actor<ShardStats> {
-  override onReceive(stats: ShardStats): void { statsReplies.push(stats); }
+  override onReceive(stats: ShardStats): void {
+    statsReplies.push(stats);
+  }
 }
 
 class DeadLetterListener extends Actor<DeadLetter> {
@@ -323,7 +337,9 @@ class DeadLetterListener extends Actor<DeadLetter> {
     subscribed = true;
   }
 
-  override onReceive(letter: DeadLetter): void { letters.push(letter); }
+  override onReceive(letter: DeadLetter): void {
+    letters.push(letter);
+  }
 }
 
 /**
@@ -333,13 +349,12 @@ class DeadLetterListener extends Actor<DeadLetter> {
  * case sees one it asked to passivate go.
  */
 class RegionStandIn extends Actor<EntityStarted | EntityStopped | ShardStats | ShardPassivationDeclined> {
-  constructor(private readonly shardConfig: ShardConfig) { super(); }
+  constructor(private readonly shardConfig: ShardConfig) {
+    super();
+  }
 
   override preStart(): void {
-    shardRef = this.context.spawn<ShardInbox>(
-      () => (shardInstance = new Shard(this.shardConfig)),
-      'shard-0',
-    );
+    shardRef = this.context.spawn<ShardInbox>(() => (shardInstance = new Shard(this.shardConfig)), 'shard-0');
     this.context.watch(shardRef);
   }
 
@@ -407,9 +422,7 @@ type ShardHarness = {
 async function startShard(config: ShardConfig): Promise<ShardHarness> {
   const scheduler = new ManualScheduler();
   const log = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withScheduler(scheduler);
+  const systemOptions = ActorSystemOptions.create().withLogger(log).withScheduler(scheduler);
   const system = ActorSystem.create('entity-restart-backoff', systemOptions);
   running = system;
   system.spawn(DeadLetterListener, 'dead-letter-listener');
@@ -472,12 +485,7 @@ function deadWork(): string[] {
  * Fail `entityId`, hold one message for it, and show its wait is exactly
  * `windowMs`: still down one millisecond short of it, back on it.
  */
-async function stopAndMeasure(
-  harness: ShardHarness,
-  entityId: string,
-  sequence: number,
-  windowMs: number,
-): Promise<void> {
+async function stopAndMeasure(harness: ShardHarness, entityId: string, sequence: number, windowMs: number): Promise<void> {
   harness.send(fail(entityId));
   await harness.stopped(entityId);
   harness.send(work(entityId, sequence), harness.collector);
@@ -589,7 +597,7 @@ describe('Shard — an entity that stopped without being passivated (#1437)', ()
     await stopAndMeasure(harness, 'e-1', 3, MIN_MS * 2);
   });
 
-  test('a Passivate\'d entity is re-created on the next message without any wait; one that stopped itself is backed off', async () => {
+  test("a Passivate'd entity is re-created on the next message without any wait; one that stopped itself is backed off", async () => {
     const harness = await startShard(backoffConfig());
     harness.send(work('e-1', 1), harness.collector);
     await replied('e-1#1');
@@ -611,7 +619,7 @@ describe('Shard — an entity that stopped without being passivated (#1437)', ()
     await replied('e-1#3');
   });
 
-  test('StartEntity and StartEntities inside a wait re-create the entity at the wait\'s end, not before', async () => {
+  test("StartEntity and StartEntities inside a wait re-create the entity at the wait's end, not before", async () => {
     const harness = await startShard(backoffConfig());
     harness.send(work('e-1', 1), harness.collector);
     await replied('e-1#1');
@@ -662,19 +670,22 @@ describe('Shard — an entity that stopped without being passivated (#1437)', ()
   test.each([
     { when: 'after the stop and its wait', advanceMs: MIN_MS },
     { when: 'inside the wait', advanceMs: 0 },
-  ])('a PassivateEntity reaching the shard $when, with no message for the entity since, is not answered: one stop, one EntityStopped', async ({ advanceMs }) => {
-    const harness = await startShard(backoffConfig());
-    harness.send(work('e-1', 1), harness.collector);
-    await replied('e-1#1');
-    harness.send(fail('e-1'));
-    await harness.stopped('e-1');
-    harness.scheduler.advance(advanceMs);
+  ])(
+    'a PassivateEntity reaching the shard $when, with no message for the entity since, is not answered: one stop, one EntityStopped',
+    async ({ advanceMs }) => {
+      const harness = await startShard(backoffConfig());
+      harness.send(work('e-1', 1), harness.collector);
+      await replied('e-1#1');
+      harness.send(fail('e-1'));
+      await harness.stopped('e-1');
+      harness.scheduler.advance(advanceMs);
 
-    harness.shard.tell(passivateEntity('e-1') as ShardInbox);
-    await harness.reported();
-    expect(stoppedReports('e-1')).toBe(1);
-    expect(await harness.live()).toEqual([]);
-  });
+      harness.shard.tell(passivateEntity('e-1') as ShardInbox);
+      await harness.reported();
+      expect(stoppedReports('e-1')).toBe(1);
+      expect(await harness.live()).toEqual([]);
+    },
+  );
 
   test('a release is answered once: a second PassivateEntity for the same residency gets nothing', async () => {
     const harness = await startShard(backoffConfig());
@@ -694,7 +705,10 @@ describe('Shard — an entity that stopped without being passivated (#1437)', ()
     // makes the next one owed.
     harness.send(work('e-1', 3), harness.collector);
     harness.shard.tell(passivateEntity('e-1') as ShardInbox);
-    await awaitCondition(() => stoppedReports('e-1') === 3, { timeoutMs: WAIT_MS, label: 'the next PassivateEntity was answered' });
+    await awaitCondition(() => stoppedReports('e-1') === 3, {
+      timeoutMs: WAIT_MS,
+      label: 'the next PassivateEntity was answered',
+    });
     harness.scheduler.advance(MIN_MS);
     await replied('e-1#2');
     await replied('e-1#3');
@@ -715,7 +729,10 @@ describe('Shard — an entity that stopped without being passivated (#1437)', ()
     await awaitCondition(() => deadWork().includes('e-2#2'), { timeoutMs: WAIT_MS, label: "e-2's message went over the cap" });
 
     harness.shard.tell(passivateEntity('e-2') as ShardInbox);
-    await awaitCondition(() => stoppedReports('e-2') === 2, { timeoutMs: WAIT_MS, label: 'the PassivateEntity for e-2 was answered' });
+    await awaitCondition(() => stoppedReports('e-2') === 2, {
+      timeoutMs: WAIT_MS,
+      label: 'the PassivateEntity for e-2 was answered',
+    });
   });
 
   test('an entity created since its last message is reported by its own stop, so a stale PassivateEntity after it gets nothing', async () => {
@@ -740,7 +757,7 @@ describe('Shard — an entity that stopped without being passivated (#1437)', ()
     expect(stoppedReports('e-1')).toBe(2);
   });
 
-  test('past buffer-size the newest held message is dead-lettered with its sender, counted across the shard\'s entities', async () => {
+  test("past buffer-size the newest held message is dead-lettered with its sender, counted across the shard's entities", async () => {
     const harness = await startShard(backoffConfig({ bufferSize: 2 }));
     const warnings = (): number =>
       harness.log.records.filter((record) => record.level === 'warn' && record.message.includes('buffer-size')).length;
@@ -778,7 +795,10 @@ describe('Shard — an entity that stopped without being passivated (#1437)', ()
     // Drained, so the next overflow is a new episode with its own warning.
     await stopBoth();
     for (const sequence of [4, 5, 6]) harness.send(work('e-1', sequence), harness.collector);
-    await awaitCondition(() => deadWork().length === 3, { timeoutMs: WAIT_MS, label: 'the third over the cap was dead-lettered' });
+    await awaitCondition(() => deadWork().length === 3, {
+      timeoutMs: WAIT_MS,
+      label: 'the third over the cap was dead-lettered',
+    });
     expect(warnings()).toBe(2);
   });
 
@@ -956,7 +976,7 @@ describe('Shard — asked to passivate by its region (#1441)', () => {
     expect(started).toEqual(['e-1', 'e-1']);
   });
 
-  test('a shard whose entity\'s armed return is due, its tick not yet read, declines, and the entity comes back', async () => {
+  test("a shard whose entity's armed return is due, its tick not yet read, declines, and the entity comes back", async () => {
     const harness = await startShard(backoffConfig());
     harness.send(work('e-1', 1), harness.collector);
     await replied('e-1#1');
@@ -1055,9 +1075,7 @@ describe('ClusterSharding — an entity failing on every message, under the defa
   test('thirty messages create clearly fewer than thirty instances: the restarts inside the budget, then one per wait', async () => {
     const systemName = 'entity-restart-poison';
     const port = 53_417;
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create(systemName, systemOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
@@ -1139,7 +1157,12 @@ class SweepCapturingScheduler extends Scheduler {
   override scheduleAtFixedRateFunction(initialDelayMs: number, intervalMs: number, task: () => void): Cancellable {
     if (intervalMs !== SWEEP_WINDOW_MS) return super.scheduleAtFixedRateFunction(initialDelayMs, intervalMs, task);
     this.sweeps.push(task);
-    return { cancel: (): boolean => false, get isCancelled(): boolean { return false; } };
+    return {
+      cancel: (): boolean => false,
+      get isCancelled(): boolean {
+        return false;
+      },
+    };
   }
 
   /** Fire the region's sweep timer, exactly as it would have fired itself. */

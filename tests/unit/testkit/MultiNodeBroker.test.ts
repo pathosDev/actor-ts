@@ -23,10 +23,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
-import type {
-  BrokeredMessage,
-  PortLike,
-} from '../../../src/cluster/transports/MessageChannelTransport.js';
+import type { BrokeredMessage, PortLike } from '../../../src/cluster/transports/MessageChannelTransport.js';
 import { MultiNodeBroker } from '../../../src/testkit/internal/MultiNodeBroker.js';
 import { hostileEnvelopes } from '../../util/HostileFrames.js';
 import { FakePort } from '../worker/__fixtures__/InMemoryWorkerThread.js';
@@ -54,8 +51,12 @@ class TerminatedPort implements PortLike {
     throw new Error('InvalidStateError: Worker has been terminated');
   }
 
-  close(): void { this.onmessage = null; }
-  start(): void { /* a terminated port has nothing to start */ }
+  close(): void {
+    this.onmessage = null;
+  }
+  start(): void {
+    /* a terminated port has nothing to start */
+  }
 }
 
 describe('MultiNodeBroker — register / unregister', () => {
@@ -78,7 +79,10 @@ describe('MultiNodeBroker — register / unregister', () => {
     const broker = new MultiNodeBroker();
     broker.register(nodeAddress(1), new FakePort());
     broker.register(nodeAddress(2), new FakePort());
-    const out = broker.registered().map((address) => address.toString()).sort();
+    const out = broker
+      .registered()
+      .map((address) => address.toString())
+      .sort();
     expect(out).toEqual(['sys@host:1', 'sys@host:2']);
   });
 
@@ -212,7 +216,7 @@ describe('MultiNodeBroker — sender identity comes from the channel', () => {
    * fork still spends it: a harness that let a scenario forge `from` where
    * production rewrites it would pass scenarios that fail in a real mesh.
    */
-  test('a forged `from` is rewritten to the sending port\'s registered address', () => {
+  test("a forged `from` is rewritten to the sending port's registered address", () => {
     const broker = new MultiNodeBroker();
     const aPort = new FakePort();
     const bPort = new FakePort();

@@ -38,7 +38,11 @@ import { NodeAddress } from '../NodeAddress.js';
  */
 export interface AllocationStrategy {
   /** Pick an owner for a newly-discovered shard. */
-  allocate(shardId: number, candidates: ReadonlyArray<NodeAddress>, currentShards: ReadonlyMap<string, ReadonlySet<number>>): NodeAddress;
+  allocate(
+    shardId: number,
+    candidates: ReadonlyArray<NodeAddress>,
+    currentShards: ReadonlyMap<string, ReadonlySet<number>>,
+  ): NodeAddress;
 
   /**
    * Return a set of shard ids that should be re-homed.  The coordinator
@@ -136,7 +140,8 @@ export class LeastShardAllocationStrategy implements AllocationStrategy {
     for (const candidate of candidates) {
       const load = currentShards.get(candidate.toString())?.size ?? 0;
       if (load < bestLoad || (load === bestLoad && candidate.compareTo(best) < 0)) {
-        best = candidate; bestLoad = load;
+        best = candidate;
+        bestLoad = load;
       }
     }
     return best;
@@ -156,7 +161,7 @@ export class LeastShardAllocationStrategy implements AllocationStrategy {
     // Balancing weighs the candidates' loads alone — the coordinator hands
     // `rebalance` the eligible regions, those whose member is up, as
     // candidates — with what the shards above left of the budget.
-    const loads: Array<[string, number, ReadonlySet<number>]> = candidates.map(c => [
+    const loads: Array<[string, number, ReadonlySet<number>]> = candidates.map((c) => [
       c.toString(),
       currentShards.get(c.toString())?.size ?? 0,
       currentShards.get(c.toString()) ?? new Set(),

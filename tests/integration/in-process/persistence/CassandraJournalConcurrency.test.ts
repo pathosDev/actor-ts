@@ -22,14 +22,8 @@ import {
 } from '../../../../src/persistence/index.js';
 import { FakeCassandraClient } from './FakeCassandraClient.js';
 
-function journalWith(
-  client: FakeCassandraClient,
-  lightweightTransactions?: boolean,
-): CassandraJournal {
-  let options = CassandraJournalOptions.create()
-    .withContactPoints(['fake'])
-    .withKeyspace('app')
-    .withClient(client);
+function journalWith(client: FakeCassandraClient, lightweightTransactions?: boolean): CassandraJournal {
+  let options = CassandraJournalOptions.create().withContactPoints(['fake']).withKeyspace('app').withClient(client);
   if (lightweightTransactions !== undefined) {
     options = options.withLightweightTransactions(lightweightTransactions);
   }
@@ -72,7 +66,7 @@ describe('CassandraJournal — concurrent appends are serialized', () => {
     }
   });
 
-  test('the head advances exactly once and holds the winner\'s event', async () => {
+  test("the head advances exactly once and holds the winner's event", async () => {
     const journal = journalWith(new FakeCassandraClient());
     const { winners } = await race(journal, 'pid', 0, 6);
 

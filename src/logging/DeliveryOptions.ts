@@ -131,16 +131,24 @@ export function validateDeliveryOptions(optionsName: string, delivery: DeliveryO
   if (delivery.overflow !== undefined && delivery.overflow !== 'drop-new' && delivery.overflow !== 'drop-head') {
     fail('overflow', 'must be one of drop-new, drop-head', delivery.overflow);
   }
-  if (delivery.randomFactor !== undefined
-    && (typeof delivery.randomFactor !== 'number' || !(delivery.randomFactor >= 0 && delivery.randomFactor <= 1))) {
+  if (
+    delivery.randomFactor !== undefined
+    && (typeof delivery.randomFactor !== 'number' || !(delivery.randomFactor >= 0 && delivery.randomFactor <= 1))
+  ) {
     fail('randomFactor', 'must be a number in [0, 1]', delivery.randomFactor);
   }
-  if (delivery.minBackoffMs !== undefined && delivery.maxBackoffMs !== undefined
-    && delivery.maxBackoffMs < delivery.minBackoffMs) {
+  if (
+    delivery.minBackoffMs !== undefined
+    && delivery.maxBackoffMs !== undefined
+    && delivery.maxBackoffMs < delivery.minBackoffMs
+  ) {
     fail('maxBackoffMs', `must be >= delivery.minBackoffMs (${delivery.minBackoffMs})`, delivery.maxBackoffMs);
   }
-  if (delivery.maxBatchSize !== undefined && delivery.queueCapacity !== undefined
-    && delivery.maxBatchSize > delivery.queueCapacity) {
+  if (
+    delivery.maxBatchSize !== undefined
+    && delivery.queueCapacity !== undefined
+    && delivery.maxBatchSize > delivery.queueCapacity
+  ) {
     // A batch larger than the queue can never be filled, so the sink would
     // only ever flush on the timer — silently ignoring maxBatchSize.
     fail('maxBatchSize', `must be <= delivery.queueCapacity (${delivery.queueCapacity})`, delivery.maxBatchSize);

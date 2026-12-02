@@ -124,18 +124,22 @@ function pathOf(parent: string, name: string): string {
 function notTakenUnderRoot(key: string, root: string, axes: readonly AxisKeys[], taken: ReadonlySet<string>): string {
   const axisNames = axes.map((axis) => axis.path.slice(root.length + 1));
   const otherNames = [...taken].filter((name) => !axisNames.includes(name));
-  return `Config at "${key}" is not a key ${root} takes — it takes the ${listOf(axisNames)} blocks and `
+  return (
+    `Config at "${key}" is not a key ${root} takes — it takes the ${listOf(axisNames)} blocks and `
     + `${listOf(otherNames)}.  Read by nothing, it would leave a default in force, so it is refused rather `
-    + 'than ignored: correct the spelling, or move a plug-in\'s settings into its block under the axis it '
-    + `serves, such as ${axes[0]!.path}.<plug-in> { … }.`;
+    + "than ignored: correct the spelling, or move a plug-in's settings into its block under the axis it "
+    + `serves, such as ${axes[0]!.path}.<plug-in> { … }.`
+  );
 }
 
 function notTakenInAxis(key: string, axis: AxisKeys): string {
   const blockName = axis.path.slice(axis.path.lastIndexOf('.') + 1);
-  return `Config at "${key}" is not a key the ${blockName} block takes — it takes ${axis.selectorLeaf} = `
+  return (
+    `Config at "${key}" is not a key the ${blockName} block takes — it takes ${axis.selectorLeaf} = `
     + `"<plugin id>" beside the blocks of its plug-ins.  Read by nothing, it would leave the store its `
     + `${axis.selectorLeaf} field selects in force, so it is refused rather than ignored: correct the spelling, `
-    + `or move a plug-in's settings into its block, ${axis.path}.<plug-in> { … }.`;
+    + `or move a plug-in's settings into its block, ${axis.path}.<plug-in> { … }.`
+  );
 }
 
 /** `a`, `a and b`, `a, b and c`. */

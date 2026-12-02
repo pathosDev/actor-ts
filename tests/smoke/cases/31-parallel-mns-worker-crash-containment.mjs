@@ -41,10 +41,7 @@ export async function run({ loadEntry }) {
 
   const spec = new ParallelMultiNodeSpec({
     roles: ['solo'],
-    bootstrapModule: new URL(
-      '../fixtures/parallel-mns-worker-throws-after-ready.mjs',
-      import.meta.url,
-    ),
+    bootstrapModule: new URL('../fixtures/parallel-mns-worker-throws-after-ready.mjs', import.meta.url),
   });
 
   let started = false;
@@ -55,7 +52,9 @@ export async function run({ loadEntry }) {
     // tore this process down while the worker was dying — and there is no state
     // to poll for, because the only observable outcome of a regression is that
     // the lines below never run.
-    await new Promise((resolve) => { setTimeout(resolve, SETTLE_MS); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, SETTLE_MS);
+    });
   } finally {
     await spec.stop();
   }

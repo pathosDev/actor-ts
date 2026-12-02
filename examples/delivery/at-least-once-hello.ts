@@ -13,7 +13,8 @@ async function main(): Promise<void> {
   const consumer = ReliableDelivery.consumer<string>(system, {
     handler: (m) => console.log(`[consumer] received "${m}"`),
   });
-  const producer = ReliableDelivery.producer<string>(system,
+  const producer = ReliableDelivery.producer<string>(
+    system,
     ProducerControllerOptions.create<string>().withConsumer(consumer.ref as never),
   );
 
@@ -27,7 +28,8 @@ async function main(): Promise<void> {
   // the explicit stop below comes first and is what races the acks.  Without
   // this all three report "delivery error: producer stopped" instead of an ack.
   await Bun.sleep(100);
-  producer.stop(); consumer.stop();
+  producer.stop();
+  consumer.stop();
   await system.terminate();
 }
 

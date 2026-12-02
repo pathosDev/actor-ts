@@ -84,7 +84,21 @@ describe('canonicalOrderKey', () => {
 
   test('ties structurally equal values, whatever order their parts were built in', () => {
     expect(canonicalOrderKey({ a: 1, b: [2n, 'x'] })).toBe(canonicalOrderKey({ b: [2n, 'x'], a: 1 }));
-    expect(canonicalOrderKey(new Map([[1, 'a'], [2, 'b']]))).toBe(canonicalOrderKey(new Map([[2, 'b'], [1, 'a']])));
+    expect(
+      canonicalOrderKey(
+        new Map([
+          [1, 'a'],
+          [2, 'b'],
+        ]),
+      ),
+    ).toBe(
+      canonicalOrderKey(
+        new Map([
+          [2, 'b'],
+          [1, 'a'],
+        ]),
+      ),
+    );
     expect(canonicalOrderKey(new Set([1, 2]))).toBe(canonicalOrderKey(new Set([2, 1])));
     expect(canonicalOrderKey(new Date(5))).toBe(canonicalOrderKey(new Date(5)));
     expect(canonicalOrderKey(new Point(3))).toBe(canonicalOrderKey(new Point(3)));
@@ -103,9 +117,18 @@ describe('canonicalOrderKey', () => {
   test('never throws: a throwing getter and a refusing Proxy still key', () => {
     const throwingGetter = Object.defineProperty({}, 'boom', {
       enumerable: true,
-      get(): never { throw new Error('getter'); },
+      get(): never {
+        throw new Error('getter');
+      },
     });
-    const refusingProxy = new Proxy({}, { ownKeys(): never { throw new Error('ownKeys'); } });
+    const refusingProxy = new Proxy(
+      {},
+      {
+        ownKeys(): never {
+          throw new Error('ownKeys');
+        },
+      },
+    );
     expect(() => canonicalOrderKey(throwingGetter)).not.toThrow();
     expect(() => canonicalOrderKey(refusingProxy)).not.toThrow();
     expect(() => canonicalOrderKey([throwingGetter, refusingProxy])).not.toThrow();

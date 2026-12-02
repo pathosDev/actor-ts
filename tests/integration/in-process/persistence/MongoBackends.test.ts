@@ -146,9 +146,7 @@ describe('MongoQuery — indexed tag path', () => {
 describe('MongoSnapshotStore — pruning', () => {
   test('keepN prunes by cutoff rather than by fetching every snapshot', async () => {
     const client = new FakeMongoClient();
-    const storeOptions = MongoSnapshotStoreOptions.create()
-      .withClient(client)
-      .withKeepN(2);
+    const storeOptions = MongoSnapshotStoreOptions.create().withClient(client).withKeepN(2);
     const store = new MongoSnapshotStore(storeOptions);
     for (const seq of [1, 2, 3, 4]) await store.save('account-1', seq, { seq });
     expect((await store.loadLatest<{ seq: number }>('account-1')).toNullable()?.sequenceNr).toBe(4);
@@ -165,8 +163,7 @@ describe('MongoSnapshotStore — pruning', () => {
 
 describe('Mongo* option validation', () => {
   test('rejects a non-Mongo URL scheme', () => {
-    expect(() => new MongoJournal(MongoJournalOptions.create().withUrl('postgres://host/db')))
-      .toThrow(/must use protocol/);
+    expect(() => new MongoJournal(MongoJournalOptions.create().withUrl('postgres://host/db'))).toThrow(/must use protocol/);
     for (const url of ['mongodb://localhost:27017', 'mongodb+srv://cluster.example.net']) {
       expect(() => new MongoJournal(MongoJournalOptions.create().withUrl(url))).not.toThrow();
     }
@@ -191,27 +188,18 @@ describe('Mongo* option validation', () => {
 
   test('rejects database and collection names MongoDB itself refuses', () => {
     // Caught at wiring time instead of on the first write.
-    expect(() => new MongoJournal(MongoJournalOptions.create().withDatabaseName('has space')))
-      .toThrow(/databaseName/);
-    expect(() => new MongoJournal(MongoJournalOptions.create().withDatabaseName('has.dot')))
-      .toThrow(/databaseName/);
-    expect(() => new MongoJournal(MongoJournalOptions.create().withEventsCollection('has$dollar')))
-      .toThrow(/eventsCollection/);
-    expect(() => new MongoJournal(MongoJournalOptions.create().withEventsCollection('')))
-      .toThrow(/eventsCollection/);
+    expect(() => new MongoJournal(MongoJournalOptions.create().withDatabaseName('has space'))).toThrow(/databaseName/);
+    expect(() => new MongoJournal(MongoJournalOptions.create().withDatabaseName('has.dot'))).toThrow(/databaseName/);
+    expect(() => new MongoJournal(MongoJournalOptions.create().withEventsCollection('has$dollar'))).toThrow(/eventsCollection/);
+    expect(() => new MongoJournal(MongoJournalOptions.create().withEventsCollection(''))).toThrow(/eventsCollection/);
     // A dot is legal in a collection name, only not in a database name.
-    expect(() => new MongoJournal(MongoJournalOptions.create().withEventsCollection('app.events')))
-      .not.toThrow();
+    expect(() => new MongoJournal(MongoJournalOptions.create().withEventsCollection('app.events'))).not.toThrow();
   });
 
   test('rejects a fractional keepN but accepts 0 as keep-all', () => {
-    const fractional = MongoSnapshotStoreOptions.create()
-      .withClient(new FakeMongoClient())
-      .withKeepN(2.5);
+    const fractional = MongoSnapshotStoreOptions.create().withClient(new FakeMongoClient()).withKeepN(2.5);
     expect(() => new MongoSnapshotStore(fractional)).toThrow(/keepN/);
-    const keepAll = MongoSnapshotStoreOptions.create()
-      .withClient(new FakeMongoClient())
-      .withKeepN(0);
+    const keepAll = MongoSnapshotStoreOptions.create().withClient(new FakeMongoClient()).withKeepN(0);
     expect(() => new MongoSnapshotStore(keepAll)).not.toThrow();
   });
 
@@ -252,9 +240,10 @@ describe('registerMongoPlugins', () => {
    * `registerMongoPlugins` only populates the factories (the two-step
    * registration #386 is meant to collapse).
    */
-  function bootSystem<Registered>(
-    register: (persistence: PersistenceExtension) => Registered,
-  ): { readonly system: ActorSystem; readonly registered: Registered } {
+  function bootSystem<Registered>(register: (persistence: PersistenceExtension) => Registered): {
+    readonly system: ActorSystem;
+    readonly registered: Registered;
+  } {
     const registrations: Registered[] = [];
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
@@ -267,16 +256,20 @@ describe('registerMongoPlugins', () => {
           },
         },
       })
-      .withPersistence({ plugins: [(persistence) => { registrations.push(register(persistence)); }] });
+      .withPersistence({
+        plugins: [
+          (persistence) => {
+            registrations.push(register(persistence));
+          },
+        ],
+      });
     const system = ActorSystem.create('mongo-plugins', systemOptions);
     return { system, registered: registrations[0]! };
   }
 
   test('a shared client reaches all three stores', async () => {
     const client = new FakeMongoClient();
-    const pluginOptions = RegisterMongoPluginsOptions.create()
-      .withClient(client)
-      .withDatabaseName('app');
+    const pluginOptions = RegisterMongoPluginsOptions.create().withClient(client).withDatabaseName('app');
     const { system, registered: handles } = bootSystem((persistence) => registerMongoPlugins(persistence, pluginOptions));
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -300,11 +293,8 @@ describe('registerMongoPlugins', () => {
 
   test('a leaf keeps its own collection name while inheriting the shared client', async () => {
     const client = new FakeMongoClient();
-    const journalOptions = MongoJournalOptions.create()
-      .withEventsCollection('ledger_events');
-    const pluginOptions = RegisterMongoPluginsOptions.create()
-      .withClient(client)
-      .withJournal(journalOptions);
+    const journalOptions = MongoJournalOptions.create().withEventsCollection('ledger_events');
+    const pluginOptions = RegisterMongoPluginsOptions.create().withClient(client).withJournal(journalOptions);
     const { system } = bootSystem((persistence) => registerMongoPlugins(persistence, pluginOptions));
     try {
       const persistence = system.extension(PersistenceExtensionId);

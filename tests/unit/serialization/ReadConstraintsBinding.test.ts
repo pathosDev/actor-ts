@@ -72,19 +72,33 @@ class CapturingLogger implements Logger {
 
   constructor(private readonly root: CapturingLogger | null = null) {}
 
-  private get sink(): CapturingLogger { return this.root ?? this; }
+  private get sink(): CapturingLogger {
+    return this.root ?? this;
+  }
 
   private record(message: string, args: unknown[]): void {
     const detail = args.map((arg) => (arg instanceof Error ? arg.message : String(arg))).join(' ');
     this.sink.lines.push(detail === '' ? message : `${message} ${detail}`);
   }
 
-  debug(message: string, ...args: unknown[]): void { this.record(message, args); }
-  info(message: string, ...args: unknown[]): void { this.record(message, args); }
-  warn(message: string, ...args: unknown[]): void { this.record(message, args); }
-  error(message: string, ...args: unknown[]): void { this.record(message, args); }
-  withSource(_source: string): Logger { return new CapturingLogger(this.sink); }
-  withFields(_fields: LogContextData): Logger { return new CapturingLogger(this.sink); }
+  debug(message: string, ...args: unknown[]): void {
+    this.record(message, args);
+  }
+  info(message: string, ...args: unknown[]): void {
+    this.record(message, args);
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.record(message, args);
+  }
+  error(message: string, ...args: unknown[]): void {
+    this.record(message, args);
+  }
+  withSource(_source: string): Logger {
+    return new CapturingLogger(this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new CapturingLogger(this.sink);
+  }
 }
 
 /** The private socket callbacks these tests push a hostile frame through. */
@@ -97,8 +111,12 @@ type MockSocket = { ended: boolean; write(data: Uint8Array): void; end(): void }
 
 const mockSocket = (): MockSocket => ({
   ended: false,
-  write(_data: Uint8Array): void { /* nothing reads the handshake back */ },
-  end(): void { this.ended = true; },
+  write(_data: Uint8Array): void {
+    /* nothing reads the handshake back */
+  },
+  end(): void {
+    this.ended = true;
+  },
 });
 
 /**
@@ -107,7 +125,11 @@ const mockSocket = (): MockSocket => ({
  * connection rather than letting the throw reach the runtime's socket callback
  * — so the log line is the observable, and the socket's `end()` is the effect.
  */
-function pushFrame(transport: TcpTransport, log: CapturingLogger, json: string): {
+function pushFrame(
+  transport: TcpTransport,
+  log: CapturingLogger,
+  json: string,
+): {
   readonly lines: readonly string[];
   readonly ended: boolean;
 } {
@@ -139,10 +161,18 @@ afterEach(async () => {
   // No transport here ever `start`s, but `attachInbound` arms a real handshake
   // deadline per accepted socket — `shutdown` is what disarms them.
   for (const transport of transports.splice(0, transports.length)) {
-    try { await transport.shutdown(); } catch { /* teardown is best-effort */ }
+    try {
+      await transport.shutdown();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   for (const system of started.splice(0, started.length)) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -160,16 +190,15 @@ describe('SerializationExtension inherits the configured ceilings', () => {
 
   test('a configured depth refuses bytes the shipped default accepts', () => {
     const configured = newSystem(CONFIGURED).system.extension(SerializationExtensionId);
-    const shipped = newSystem('actor-ts.cluster.gossip-interval = 1s').system
-      .extension(SerializationExtensionId);
+    const shipped = newSystem('actor-ts.cluster.gossip-interval = 1s').system.extension(SerializationExtensionId);
 
-    expect(() => configured.defaultSerializer.fromBinary(bytesOf(OVER_CONFIGURED), ''))
-      .toThrow(new RegExp(`nesting deeper than ${CONFIGURED_DEPTH}`));
+    expect(() => configured.defaultSerializer.fromBinary(bytesOf(OVER_CONFIGURED), '')).toThrow(
+      new RegExp(`nesting deeper than ${CONFIGURED_DEPTH}`),
+    );
     // The control: without the key, the same bytes decode.  Without it the
     // assertion above would also pass on a serializer that simply refused
     // everything.
-    expect(shipped.defaultSerializer.fromBinary(bytesOf(OVER_CONFIGURED), ''))
-      .toBeInstanceOf(Array);
+    expect(shipped.defaultSerializer.fromBinary(bytesOf(OVER_CONFIGURED), '')).toBeInstanceOf(Array);
   });
 
   test('the CBOR serializer registered beside it inherits the same ceiling', () => {
@@ -180,8 +209,7 @@ describe('SerializationExtension inherits the configured ceilings', () => {
     const cbor = serialization.requireById(2);
     const deep = new Uint8Array(40).fill(0x81); // 40 nested single-element arrays
 
-    expect(() => cbor.fromBinary(deep, ''))
-      .toThrow(new RegExp(`nesting deeper than ${CONFIGURED_DEPTH}`));
+    expect(() => cbor.fromBinary(deep, '')).toThrow(new RegExp(`nesting deeper than ${CONFIGURED_DEPTH}`));
   });
 });
 
@@ -256,11 +284,7 @@ describe('Cluster reads the block out of system config into its transport', () =
       actor-ts.serialization.read-constraints.max-document-bytes = 1K
     `);
 
-    const refused = pushFrame(
-      cluster.transport as TcpTransport,
-      log,
-      JSON.stringify({ kind: 'ping', pad: 'x'.repeat(4096) }),
-    );
+    const refused = pushFrame(cluster.transport as TcpTransport, log, JSON.stringify({ kind: 'ping', pad: 'x'.repeat(4096) }));
 
     expect(refused.lines.join('\n')).toContain('exceeds maxDocumentBytes 1024');
     expect(refused.ended).toBe(true);

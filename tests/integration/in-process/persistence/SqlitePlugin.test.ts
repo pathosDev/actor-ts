@@ -63,7 +63,11 @@ afterAll(() => {
   // handle yet — a leftover file under the OS temp directory is not worth
   // failing a suite over.
   for (const dir of roots) {
-    try { rmSync(dir, { recursive: true, force: true }); } catch { /* still locked */ }
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* still locked */
+    }
   }
 });
 
@@ -82,9 +86,7 @@ async function tablesOf(file: string): Promise<string[]> {
 
 /** A system on `config`, with `plugin` registering inside `create` through the `plugins` slot (#1473). */
 function systemWith(config?: ConfigObject, plugin?: PersistencePlugin): ActorSystem {
-  let options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  let options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (config) options = options.withConfig(config);
   if (plugin) options = options.withPersistence({ plugins: [plugin] });
   return ActorSystem.create('sqlite-plugin', options);
@@ -98,7 +100,7 @@ function systemWith(config?: ConfigObject, plugin?: PersistencePlugin): ActorSys
 function sqliteSelected(path?: string, extra: Record<string, unknown> = {}): ConfigObject {
   const at = (leaf: string): object => ({
     ...(path !== undefined ? { path } : {}),
-    ...(extra[leaf] as object ?? {}),
+    ...((extra[leaf] as object) ?? {}),
   });
   return {
     'actor-ts': {
@@ -155,11 +157,14 @@ describe('registerSqlitePlugins — selected and configured from HOCON alone', (
     // the stores on `events` / `snapshots` / `durable_state`, and every test
     // above would still pass.
     const path = tempDatabase('named.db');
-    const system = systemWith(sqliteSelected(path, {
-      journal: { 'events-table': 'app_events' },
-      snapshotStore: { 'snapshots-table': 'app_snapshots' },
-      durableState: { table: 'app_state' },
-    }), (persistence) => registerSqlitePlugins(persistence));
+    const system = systemWith(
+      sqliteSelected(path, {
+        journal: { 'events-table': 'app_events' },
+        snapshotStore: { 'snapshots-table': 'app_snapshots' },
+        durableState: { table: 'app_state' },
+      }),
+      (persistence) => registerSqlitePlugins(persistence),
+    );
     const ext = system.extension(PersistenceExtensionId);
 
     await ext.journal.append('pid-2', [{ event: { n: 1 } }], 0);
@@ -180,10 +185,13 @@ describe('registerSqlitePlugins — selected and configured from HOCON alone', (
   test('explicit options beat the block, per field, and an unset field falls through', async () => {
     const path = tempDatabase('precedence.db');
     // Only the journal's table is stated in code; the snapshot store's is not.
-    const system = systemWith(sqliteSelected(path, {
-      journal: { 'events-table': 'from_hocon' },
-      snapshotStore: { 'snapshots-table': 'snaps_from_hocon', 'keep-n': 9 },
-    }), (persistence) => registerSqlitePlugins(persistence, { journal: { eventsTable: 'from_code' } }));
+    const system = systemWith(
+      sqliteSelected(path, {
+        journal: { 'events-table': 'from_hocon' },
+        snapshotStore: { 'snapshots-table': 'snaps_from_hocon', 'keep-n': 9 },
+      }),
+      (persistence) => registerSqlitePlugins(persistence, { journal: { eventsTable: 'from_code' } }),
+    );
     const ext = system.extension(PersistenceExtensionId);
 
     await ext.journal.append('pid-3', [{ event: { n: 1 } }], 0);
@@ -202,9 +210,8 @@ describe('registerSqlitePlugins — selected and configured from HOCON alone', (
   test('a shared path in code is a default, not an override — a leaf keeps its own', async () => {
     const shared = tempDatabase('shared.db');
     const journalOnly = tempDatabase('journal-only.db');
-    const system = systemWith(
-      sqliteSelected(),
-      (persistence) => registerSqlitePlugins(persistence, { path: shared, journal: { path: journalOnly } }),
+    const system = systemWith(sqliteSelected(), (persistence) =>
+      registerSqlitePlugins(persistence, { path: shared, journal: { path: journalOnly } }),
     );
     const ext = system.extension(PersistenceExtensionId);
 
@@ -239,7 +246,7 @@ describe('registerSqlitePlugins — the builder form', () => {
     expect(await tablesOf(path)).toContain('builder_state');
   });
 
-  test('a pre-opened database reaches the durable-state store, and stays the caller\'s to close', async () => {
+  test("a pre-opened database reaches the durable-state store, and stays the caller's to close", async () => {
     // The one field that cannot come from HOCON: a live handle.  It overrides
     // the durable-state leaf's own rather than filling in for it, because a
     // connection handed over in code is the more specific instruction.  The
@@ -248,9 +255,7 @@ describe('registerSqlitePlugins — the builder form', () => {
     const path = tempDatabase('handle.db');
     // A database of its own, so where each store wrote tells them apart.
     const database = (await getSqliteDriver()).open(':memory:');
-    const sqliteOptions = RegisterSqlitePluginsOptions.create()
-      .withPath(path)
-      .withDatabase(database);
+    const sqliteOptions = RegisterSqlitePluginsOptions.create().withPath(path).withDatabase(database);
     const system = systemWith(sqliteSelected(), (persistence) => registerSqlitePlugins(persistence, sqliteOptions));
     const ext = system.extension(PersistenceExtensionId);
 
@@ -331,9 +336,8 @@ describe('a selected SQLite store names its database, or registration refuses it
       const database = (await getSqliteDriver()).open(':memory:');
       try {
         const sqliteOptions = RegisterSqlitePluginsOptions.create().withDatabase(database);
-        const refusal = await thrownByCreate(
-          selecting(entry),
-          (persistence) => registerSqlitePlugins(persistence, sqliteOptions),
+        const refusal = await thrownByCreate(selecting(entry), (persistence) =>
+          registerSqlitePlugins(persistence, sqliteOptions),
         );
 
         expect(refusal).toBeInstanceOf(OptionsError);
@@ -365,9 +369,8 @@ describe('a selected SQLite store names its database, or registration refuses it
 
   test('a selected store whose path is a remote URL is refused at registration too', async () => {
     const snapshotStore = SQLITE_AXES.find((candidate) => candidate.axis === 'snapshot-store')!;
-    const refusal = await thrownByCreate(
-      selecting(snapshotStore, { path: 'libsql://app.example.turso.io' }),
-      (persistence) => registerSqlitePlugins(persistence),
+    const refusal = await thrownByCreate(selecting(snapshotStore, { path: 'libsql://app.example.turso.io' }), (persistence) =>
+      registerSqlitePlugins(persistence),
     );
 
     expect(refusal).toBeInstanceOf(OptionsError);
@@ -375,15 +378,14 @@ describe('a selected SQLite store names its database, or registration refuses it
     expect((refusal as OptionsError).message).toContain('LibSqlSnapshotStore');
   });
 
-  test('a selected store\'s other refused setting fails the registration too, rethrown as it is', async () => {
+  test("a selected store's other refused setting fails the registration too, rethrown as it is", async () => {
     // The validator runs over the whole merge, so a refusal that is not about
     // the path surfaces at registration as well — untouched, because the
     // path guidance would point at the wrong setting.  An empty table name
     // reaches it: the identifier reader passes `""` through on purpose.
     const durableState = SQLITE_AXES.find((candidate) => candidate.axis === 'durable-state')!;
-    const refusal = await thrownByCreate(
-      selecting(durableState, { path: ':memory:', table: '' }),
-      (persistence) => registerSqlitePlugins(persistence),
+    const refusal = await thrownByCreate(selecting(durableState, { path: ':memory:', table: '' }), (persistence) =>
+      registerSqlitePlugins(persistence),
     );
 
     expect(refusal).toBeInstanceOf(OptionsError);
@@ -398,9 +400,7 @@ describe('a selected SQLite store names its database, or registration refuses it
     // every journal-only application name a database it never opens.
     const journalOptions = SqliteJournalOptions.create().withPath(tempDatabase('chat-journal.db'));
     const snapshotOptions = SqliteSnapshotStoreOptions.create().withPath(tempDatabase('chat-snapshots.db'));
-    const sqliteOptions = RegisterSqlitePluginsOptions.create()
-      .withJournal(journalOptions)
-      .withSnapshotStore(snapshotOptions);
+    const sqliteOptions = RegisterSqlitePluginsOptions.create().withJournal(journalOptions).withSnapshotStore(snapshotOptions);
     const config = {
       'actor-ts': {
         persistence: {
@@ -536,9 +536,12 @@ describe('the durable-state selector (#872)', () => {
     // plug-in (#1473); the second registration, after `create` and after a
     // resolution, is the one under test.
     const first = new InMemoryDurableStateStore();
-    const system = systemWith({
-      'actor-ts': { persistence: { 'durable-state': { plugin: 'test.durable-state.custom' } } },
-    } as ConfigObject, (persistence) => persistence.registerDurableStateStore('test.durable-state.custom', () => first));
+    const system = systemWith(
+      {
+        'actor-ts': { persistence: { 'durable-state': { plugin: 'test.durable-state.custom' } } },
+      } as ConfigObject,
+      (persistence) => persistence.registerDurableStateStore('test.durable-state.custom', () => first),
+    );
     const ext = system.extension(PersistenceExtensionId);
     expect(ext.durableStateStore).toBe(first);
 
@@ -573,18 +576,18 @@ describe('DurableStateActor falls back to the configured store (#872)', () => {
     const configured = new InMemoryDurableStateStore();
     ext.configure({ durableStateStore: configured });
 
-    const counterFactory: ActorFactory<Bump> = () => new CounterActor(
-      DurableStateOptions.create<Counter>()
-        .withPersistenceId('counter-1')
-        .withEmptyState(() => ({ n: 0 })),
-    ) as never;
+    const counterFactory: ActorFactory<Bump> = () =>
+      new CounterActor(
+        DurableStateOptions.create<Counter>()
+          .withPersistenceId('counter-1')
+          .withEmptyState(() => ({ n: 0 })),
+      ) as never;
     const counter = system.spawn(counterFactory, 'counter-1');
     counter.tell({ kind: 'bump' });
 
-    await awaitCondition(
-      async () => (await configured.load<Counter>('counter-1')).isSome(),
-      { label: 'the actor persisted into the configured durable-state store' },
-    );
+    await awaitCondition(async () => (await configured.load<Counter>('counter-1')).isSome(), {
+      label: 'the actor persisted into the configured durable-state store',
+    });
     expect((await configured.load<Counter>('counter-1')).toNullable()?.state.n).toBe(1);
 
     await system.terminate();
@@ -597,19 +600,19 @@ describe('DurableStateActor falls back to the configured store (#872)', () => {
     const explicit = new InMemoryDurableStateStore();
     ext.configure({ durableStateStore: configured });
 
-    const counterFactory: ActorFactory<Bump> = () => new CounterActor(
-      DurableStateOptions.create<Counter>()
-        .withPersistenceId('counter-2')
-        .withStore(explicit)
-        .withEmptyState(() => ({ n: 0 })),
-    ) as never;
+    const counterFactory: ActorFactory<Bump> = () =>
+      new CounterActor(
+        DurableStateOptions.create<Counter>()
+          .withPersistenceId('counter-2')
+          .withStore(explicit)
+          .withEmptyState(() => ({ n: 0 })),
+      ) as never;
     const counter = system.spawn(counterFactory, 'counter-2');
     counter.tell({ kind: 'bump' });
 
-    await awaitCondition(
-      async () => (await explicit.load<Counter>('counter-2')).isSome(),
-      { label: 'the actor persisted into the store its options named' },
-    );
+    await awaitCondition(async () => (await explicit.load<Counter>('counter-2')).isSome(), {
+      label: 'the actor persisted into the store its options named',
+    });
     expect((await explicit.load<Counter>('counter-2')).toNullable()?.state.n).toBe(1);
     // The absence is safe to assert without a wait of its own: the write above
     // has already landed, and both stores are process-heap maps written

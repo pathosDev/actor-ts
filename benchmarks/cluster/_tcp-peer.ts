@@ -62,9 +62,7 @@ function freeLoopbackPort(): Promise<number> {
 async function main(): Promise<void> {
   const scope = await getWorkerScope();
   const port = await freeLoopbackPort();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(SYSTEM_NAME, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(LOOPBACK)

@@ -9,11 +9,7 @@ import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import { StartShardingOptions } from '../../../src/cluster/sharding/StartShardingOptions.js';
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
 import { Config } from '../../../src/config/Config.js';
-import {
-  ClusterLeavingReason,
-  CoordinatedShutdownId,
-  Phases,
-} from '../../../src/CoordinatedShutdown.js';
+import { ClusterLeavingReason, CoordinatedShutdownId, Phases } from '../../../src/CoordinatedShutdown.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
@@ -35,9 +31,7 @@ import { regionSegments } from '../../util/SystemPaths.js';
 const HOST = '127.0.0.1';
 
 const newSystem = (name: string): ActorSystem => {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, systemOptions);
 };
 
@@ -73,18 +67,14 @@ describe('cluster leave is a shutdown phase task', () => {
   test('running the pipeline leaves the cluster before the system goes', async () => {
     const system = newSystem('leave-runs');
     const cluster = await joinNode(system, 27_102);
-    const selfStatus = (): string | undefined => cluster
-      .getMembers()
-      .find((member) => member.address.equals(cluster.selfAddress))
-      ?.status;
+    const selfStatus = (): string | undefined =>
+      cluster.getMembers().find((member) => member.address.equals(cluster.selfAddress))?.status;
     expect(selfStatus()).toBe('up');
 
     const observed: Array<string | undefined> = [];
-    system.extension(CoordinatedShutdownId).addTask(
-      Phases.BeforeActorSystemTerminate,
-      'observe',
-      () => { observed.push(selfStatus()); },
-    );
+    system.extension(CoordinatedShutdownId).addTask(Phases.BeforeActorSystemTerminate, 'observe', () => {
+      observed.push(selfStatus());
+    });
 
     await system.extension(CoordinatedShutdownId).run(ClusterLeavingReason.instance);
 
@@ -98,18 +88,14 @@ describe('cluster leave is a shutdown phase task', () => {
   test('an opted-in terminate() leaves the cluster before the system goes', async () => {
     const system = newSystem('leave-on-terminate');
     const cluster = await joinNode(system, 27_106);
-    const selfStatus = (): string | undefined => cluster
-      .getMembers()
-      .find((member) => member.address.equals(cluster.selfAddress))
-      ?.status;
+    const selfStatus = (): string | undefined =>
+      cluster.getMembers().find((member) => member.address.equals(cluster.selfAddress))?.status;
     expect(selfStatus()).toBe('up');
 
     const observed: string[] = [];
-    system.extension(CoordinatedShutdownId).addTask(
-      Phases.BeforeActorSystemTerminate,
-      'observe',
-      () => { observed.push(`${selfStatus()} terminated=${system.isTerminated}`); },
-    );
+    system.extension(CoordinatedShutdownId).addTask(Phases.BeforeActorSystemTerminate, 'observe', () => {
+      observed.push(`${selfStatus()} terminated=${system.isTerminated}`);
+    });
 
     // The call a program makes, not the extension's `run()`: a plain
     // `terminate()` runs no phase, so the node would stop with its peers
@@ -168,7 +154,9 @@ describe('the sharding hand-off is a shutdown phase task (#1465)', () => {
         .exhaustive();
     }
 
-    private onPing(): void { /* nothing to do */ }
+    private onPing(): void {
+      /* nothing to do */
+    }
   }
 
   const TYPE_NAME = 'orders';
@@ -211,11 +199,9 @@ describe('the sharding hand-off is a shutdown phase task (#1465)', () => {
     // In the phase after it, beside the leave itself: a leave that only began
     // the hand-off here would still find the region running.
     const observed: boolean[] = [];
-    system.extension(CoordinatedShutdownId).addTask(
-      Phases.ClusterLeave,
-      'observe',
-      () => { observed.push(regionRunning()); },
-    );
+    system.extension(CoordinatedShutdownId).addTask(Phases.ClusterLeave, 'observe', () => {
+      observed.push(regionRunning());
+    });
 
     await system.extension(CoordinatedShutdownId).run(ClusterLeavingReason.instance);
 

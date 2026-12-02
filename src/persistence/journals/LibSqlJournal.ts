@@ -29,7 +29,7 @@ import {
  */
 export class LibSqlJournal extends RelationalJournal {
   constructor(options: LibSqlJournalOptions = {}) {
-    const resolvedOptions = (options as LibSqlJournalOptionsType);
+    const resolvedOptions = options as LibSqlJournalOptionsType;
     new LibSqlJournalOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'LibSqlJournal',

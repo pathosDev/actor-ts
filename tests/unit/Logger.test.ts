@@ -1,7 +1,5 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
-import {
-  ConsoleLogger, DISPLAY_NAME_FIELD, JsonLogger, LogLevel, NoopLogger, type JsonLogSink,
-} from '../../src/Logger.js';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { ConsoleLogger, DISPLAY_NAME_FIELD, JsonLogger, LogLevel, NoopLogger, type JsonLogSink } from '../../src/Logger.js';
 import { LogContext } from '../../src/LogContext.js';
 import { inspect } from 'node:util';
 
@@ -27,11 +25,22 @@ describe('ConsoleLogger', () => {
   let errorCalls: unknown[][];
 
   beforeEach(() => {
-    debugCalls = []; infoCalls = []; warnCalls = []; errorCalls = [];
-    console.debug = (...args: unknown[]) => { debugCalls.push(args); };
-    console.log = (...args: unknown[]) => { infoCalls.push(args); };
-    console.warn = (...args: unknown[]) => { warnCalls.push(args); };
-    console.error = (...args: unknown[]) => { errorCalls.push(args); };
+    debugCalls = [];
+    infoCalls = [];
+    warnCalls = [];
+    errorCalls = [];
+    console.debug = (...args: unknown[]) => {
+      debugCalls.push(args);
+    };
+    console.log = (...args: unknown[]) => {
+      infoCalls.push(args);
+    };
+    console.warn = (...args: unknown[]) => {
+      warnCalls.push(args);
+    };
+    console.error = (...args: unknown[]) => {
+      errorCalls.push(args);
+    };
   });
 
   afterEach(() => {
@@ -43,7 +52,10 @@ describe('ConsoleLogger', () => {
 
   test('default level is Info — debug is filtered, info/warn/error pass', () => {
     const log = new ConsoleLogger();
-    log.debug('d'); log.info('i'); log.warn('w'); log.error('e');
+    log.debug('d');
+    log.info('i');
+    log.warn('w');
+    log.error('e');
     expect(debugCalls.length).toBe(0);
     expect(infoCalls.length).toBe(1);
     expect(warnCalls.length).toBe(1);
@@ -52,7 +64,10 @@ describe('ConsoleLogger', () => {
 
   test('Debug level passes every severity', () => {
     const log = new ConsoleLogger(LogLevel.Debug);
-    log.debug('d'); log.info('i'); log.warn('w'); log.error('e');
+    log.debug('d');
+    log.info('i');
+    log.warn('w');
+    log.error('e');
     expect(debugCalls.length).toBe(1);
     expect(infoCalls.length).toBe(1);
     expect(warnCalls.length).toBe(1);
@@ -61,7 +76,10 @@ describe('ConsoleLogger', () => {
 
   test('Off level swallows everything', () => {
     const log = new ConsoleLogger(LogLevel.Off);
-    log.debug('d'); log.info('i'); log.warn('w'); log.error('e');
+    log.debug('d');
+    log.info('i');
+    log.warn('w');
+    log.error('e');
     expect(debugCalls.length).toBe(0);
     expect(infoCalls.length).toBe(0);
     expect(warnCalls.length).toBe(0);
@@ -70,7 +88,10 @@ describe('ConsoleLogger', () => {
 
   test('Error level passes only error', () => {
     const log = new ConsoleLogger(LogLevel.Error);
-    log.debug('d'); log.info('i'); log.warn('w'); log.error('e');
+    log.debug('d');
+    log.info('i');
+    log.warn('w');
+    log.error('e');
     expect(debugCalls.length).toBe(0);
     expect(infoCalls.length).toBe(0);
     expect(warnCalls.length).toBe(0);
@@ -110,9 +131,13 @@ describe('ConsoleLogger — MDC integration (#53)', () => {
   let infoCalls: unknown[][];
   beforeEach(() => {
     infoCalls = [];
-    console.log = (...args: unknown[]) => { infoCalls.push(args); };
+    console.log = (...args: unknown[]) => {
+      infoCalls.push(args);
+    };
   });
-  afterEach(() => { console.log = originals.log; });
+  afterEach(() => {
+    console.log = originals.log;
+  });
 
   test('outside any LogContext.run, no fields suffix is appended', () => {
     new ConsoleLogger().info('plain');
@@ -153,9 +178,7 @@ describe('ConsoleLogger — MDC integration (#53)', () => {
   });
 
   test('chained withSource + withFields composes correctly', () => {
-    const log = new ConsoleLogger()
-      .withSource('actor://foo')
-      .withFields({ region: 'eu' });
+    const log = new ConsoleLogger().withSource('actor://foo').withFields({ region: 'eu' });
     log.info('hello');
     const rendered = String(infoCalls[0]![0]);
     expect(rendered).toContain('actor://foo');
@@ -169,9 +192,13 @@ describe('ConsoleLogger — display name (#891)', () => {
   let infoCalls: unknown[][];
   beforeEach(() => {
     infoCalls = [];
-    console.log = (...args: unknown[]) => { infoCalls.push(args); };
+    console.log = (...args: unknown[]) => {
+      infoCalls.push(args);
+    };
   });
-  afterEach(() => { console.log = originals.log; });
+  afterEach(() => {
+    console.log = originals.log;
+  });
 
   const rendered = (): string => String(infoCalls[0]![0]);
 
@@ -179,9 +206,7 @@ describe('ConsoleLogger — display name (#891)', () => {
     new ConsoleLogger(LogLevel.Info, 'actor-ts://app/user/orders')
       .withFields({ [DISPLAY_NAME_FIELD]: 'Order(42)' })
       .info('persisted');
-    expect(rendered()).toMatch(
-      /^\[[^\]]+\] INFO {2}actor-ts:\/\/app\/user\/orders - Order\(42\) - persisted$/,
-    );
+    expect(rendered()).toMatch(/^\[[^\]]+\] INFO {2}actor-ts:\/\/app\/user\/orders - Order\(42\) - persisted$/);
   });
 
   test('is lifted out of the {k=v} suffix, not duplicated into it', () => {
@@ -208,14 +233,11 @@ describe('ConsoleLogger — display name (#891)', () => {
     LogContext.run({ [DISPLAY_NAME_FIELD]: 'Injected' }, () => {
       new ConsoleLogger(LogLevel.Info, 'actor-ts://app/user/orders').info('persisted');
     });
-    expect(rendered()).toMatch(
-      /^\[[^\]]+\] INFO {2}actor-ts:\/\/app\/user\/orders - persisted \{displayName=Injected\}$/,
-    );
+    expect(rendered()).toMatch(/^\[[^\]]+\] INFO {2}actor-ts:\/\/app\/user\/orders - persisted \{displayName=Injected\}$/);
   });
 
   test('a remote MDC key cannot displace the local name either', () => {
-    const log = new ConsoleLogger(LogLevel.Info, 'actor-ts://app/user/orders')
-      .withFields({ [DISPLAY_NAME_FIELD]: 'Order(42)' });
+    const log = new ConsoleLogger(LogLevel.Info, 'actor-ts://app/user/orders').withFields({ [DISPLAY_NAME_FIELD]: 'Order(42)' });
     LogContext.run({ [DISPLAY_NAME_FIELD]: 'Injected' }, () => log.info('persisted'));
     const line = rendered();
     expect(line).toContain(' - Order(42) - persisted');
@@ -223,12 +245,8 @@ describe('ConsoleLogger — display name (#891)', () => {
   });
 
   test('a non-string value is not a name — it stays an ordinary field', () => {
-    new ConsoleLogger(LogLevel.Info, 'actor-ts://app/user/orders')
-      .withFields({ [DISPLAY_NAME_FIELD]: 42 })
-      .info('persisted');
-    expect(rendered()).toMatch(
-      /^\[[^\]]+\] INFO {2}actor-ts:\/\/app\/user\/orders - persisted \{displayName=42\}$/,
-    );
+    new ConsoleLogger(LogLevel.Info, 'actor-ts://app/user/orders').withFields({ [DISPLAY_NAME_FIELD]: 42 }).info('persisted');
+    expect(rendered()).toMatch(/^\[[^\]]+\] INFO {2}actor-ts:\/\/app\/user\/orders - persisted \{displayName=42\}$/);
   });
 });
 
@@ -236,7 +254,10 @@ describe('NoopLogger', () => {
   test('all methods are no-ops', () => {
     const log = new NoopLogger();
     expect(() => {
-      log.debug('d'); log.info('i'); log.warn('w'); log.error('e');
+      log.debug('d');
+      log.info('i');
+      log.warn('w');
+      log.error('e');
     }).not.toThrow();
   });
 
@@ -260,7 +281,11 @@ describe('JsonLogger — #311 structured logging', () => {
   function capturingSink(): { sink: JsonLogSink; lines: string[] } {
     const lines: string[] = [];
     return {
-      sink: { write: (line) => { lines.push(line); } },
+      sink: {
+        write: (line) => {
+          lines.push(line);
+        },
+      },
       lines,
     };
   }
@@ -318,7 +343,7 @@ describe('JsonLogger — #311 structured logging', () => {
     });
     const rec = JSON.parse(lines[0]!);
     expect(rec.component).toBe('api');
-    expect(rec.requestId).toBe('dynamic');   // dynamic wins
+    expect(rec.requestId).toBe('dynamic'); // dynamic wins
     expect(rec.userId).toBe('u-42');
   });
 
@@ -399,7 +424,11 @@ describe('JsonLogger — #311 structured logging', () => {
 describe('the stock loggers are total over their arguments', () => {
   function messageGetterThrows(): Error {
     const error = new Error('x');
-    Object.defineProperty(error, 'message', { get() { throw new Error('message getter boom'); } });
+    Object.defineProperty(error, 'message', {
+      get() {
+        throw new Error('message getter boom');
+      },
+    });
     return error;
   }
   function revokedProxy(): object {
@@ -408,7 +437,11 @@ describe('the stock loggers are total over their arguments', () => {
     return proxy;
   }
   function inspectThrows(): object {
-    return { [Symbol.for('nodejs.util.inspect.custom')]() { throw new Error('inspect boom'); } };
+    return {
+      [Symbol.for('nodejs.util.inspect.custom')]() {
+        throw new Error('inspect boom');
+      },
+    };
   }
   const HOSTILE: ReadonlyArray<[string, () => unknown]> = [
     ['an error whose message getter throws', messageGetterThrows],
@@ -420,7 +453,16 @@ describe('the stock loggers are total over their arguments', () => {
     for (const [name, build] of HOSTILE) {
       test(`writes the line for ${name}`, () => {
         const lines: string[] = [];
-        const log = new JsonLogger(LogLevel.Debug, '', {}, { write: (line) => { lines.push(line); } });
+        const log = new JsonLogger(
+          LogLevel.Debug,
+          '',
+          {},
+          {
+            write: (line) => {
+              lines.push(line);
+            },
+          },
+        );
         expect(() => log.error('lifecycle', build())).not.toThrow();
         expect(lines).toHaveLength(1);
         expect(JSON.parse(lines[0]!).msg).toBe('lifecycle');
@@ -429,7 +471,16 @@ describe('the stock loggers are total over their arguments', () => {
 
     test('keeps what it can read and puts the placeholder where the message was', () => {
       const lines: string[] = [];
-      const log = new JsonLogger(LogLevel.Debug, '', {}, { write: (line) => { lines.push(line); } });
+      const log = new JsonLogger(
+        LogLevel.Debug,
+        '',
+        {},
+        {
+          write: (line) => {
+            lines.push(line);
+          },
+        },
+      );
       log.error('lifecycle', messageGetterThrows(), revokedProxy());
       const [error, proxy] = JSON.parse(lines[0]!).args;
       expect(error.name).toBe('Error');
@@ -445,25 +496,48 @@ describe('the stock loggers are total over their arguments', () => {
      */
     test('one argument with a throwing getter is replaced on its own, and the others stay', () => {
       const lines: string[] = [];
-      const log = new JsonLogger(LogLevel.Debug, '', { app: 'demo' }, { write: (line) => { lines.push(line); } });
-      const getterThrows = { get boom(): never { throw new Error('getter boom'); } };
-      const toJsonThrows = { toJSON(): never { throw new Error('toJSON boom'); } };
+      const log = new JsonLogger(
+        LogLevel.Debug,
+        '',
+        { app: 'demo' },
+        {
+          write: (line) => {
+            lines.push(line);
+          },
+        },
+      );
+      const getterThrows = {
+        get boom(): never {
+          throw new Error('getter boom');
+        },
+      };
+      const toJsonThrows = {
+        toJSON(): never {
+          throw new Error('toJSON boom');
+        },
+      };
       log.warn('mixed', { items: 42 }, getterThrows, 'kept', toJsonThrows, 7n, undefined);
       expect(lines).toHaveLength(1);
       expect(lines[0]!.endsWith('\n')).toBe(true);
       const record = JSON.parse(lines[0]!);
       expect(record.msg).toBe('mixed');
       expect(record.app).toBe('demo');
-      expect(record.args).toEqual([
-        { items: 42 }, '[unrenderable value]', 'kept', '[unrenderable value]', '7', null,
-      ]);
+      expect(record.args).toEqual([{ items: 42 }, '[unrenderable value]', 'kept', '[unrenderable value]', '7', null]);
     });
 
     test('a sink whose write throws does not escape the log call', () => {
       let attempts = 0;
-      const log = new JsonLogger(LogLevel.Debug, '', {}, {
-        write: () => { attempts++; throw new Error('sink boom'); },
-      });
+      const log = new JsonLogger(
+        LogLevel.Debug,
+        '',
+        {},
+        {
+          write: () => {
+            attempts++;
+            throw new Error('sink boom');
+          },
+        },
+      );
       expect(() => log.error('lifecycle', { items: 1 })).not.toThrow();
       expect(attempts).toBe(1);
     });
@@ -484,7 +558,9 @@ describe('the stock loggers are total over their arguments', () => {
         printed.push(data.map((datum) => (typeof datum === 'string' ? datum : inspect(datum))).join(' '));
       };
     });
-    afterEach(() => { console.error = original; });
+    afterEach(() => {
+      console.error = original;
+    });
 
     for (const [name, build] of HOSTILE) {
       test(`writes the line for ${name}`, () => {

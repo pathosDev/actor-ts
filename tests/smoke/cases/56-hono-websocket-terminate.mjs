@@ -23,7 +23,8 @@
  * below must hold.
  */
 export const name = 'hono websocket terminate';
-export const description = 'the Hono WebSocket adapter hard-closes a socket on Bun and Node, where the runtime socket has terminate(), and has no terminate() on Deno, where it does not';
+export const description =
+  'the Hono WebSocket adapter hard-closes a socket on Bun and Node, where the runtime socket has terminate(), and has no terminate() on Deno, where it does not';
 
 const ENDS_WITHIN_MS = 5_000;
 
@@ -32,14 +33,20 @@ function clientEnding(port) {
   return new Promise((resolve) => {
     const client = new WebSocket(`ws://127.0.0.1:${port}/socket`);
     const timer = setTimeout(() => {
-      try { client.close(); } catch { /* already closing */ }
+      try {
+        client.close();
+      } catch {
+        /* already closing */
+      }
       resolve('still open');
     }, ENDS_WITHIN_MS);
     client.onclose = (event) => {
       clearTimeout(timer);
       resolve({ code: event.code, wasClean: event.wasClean });
     };
-    client.onerror = () => { /* observed as the close that follows */ };
+    client.onerror = () => {
+      /* observed as the close that follows */
+    };
   });
 }
 
@@ -79,7 +86,8 @@ export async function run({ runtime, loadEntry }) {
       return;
     }
     const ending = await clientEnding(binding.port);
-    if (accepted === undefined) throw new Error(`the upgrade was never accepted on ${runtime}; the client saw ${JSON.stringify(ending)}`);
+    if (accepted === undefined)
+      throw new Error(`the upgrade was never accepted on ${runtime}; the client saw ${JSON.stringify(ending)}`);
 
     if (runtime === 'deno') {
       if (typeof accepted.terminate !== 'undefined') {
@@ -95,7 +103,9 @@ export async function run({ runtime, loadEntry }) {
       throw new Error(`the adapter has no terminate() on ${runtime}, whose socket has one — abort() would send a close frame`);
     }
     if (ending === 'still open' || ending.code !== 1006 || ending.wasClean !== false) {
-      throw new Error(`terminate() on ${runtime} must drop the connection without a close frame (1006, not clean), saw ${JSON.stringify(ending)}`);
+      throw new Error(
+        `terminate() on ${runtime} must drop the connection without a close frame (1006, not clean), saw ${JSON.stringify(ending)}`,
+      );
     }
   } finally {
     if (binding) await binding.unbind();

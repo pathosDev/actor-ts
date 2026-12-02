@@ -25,14 +25,7 @@ import type { WireMessage } from '../../../../src/cluster/Protocol.js';
 import { DistributedPubSubId, Publish, Subscribe } from '../../../../src/cluster/pubsub/index.js';
 import { DistributedPubSubOptions } from '../../../../src/cluster/pubsub/DistributedPubSubOptions.js';
 import { InMemoryTransport } from '../../../../src/cluster/Transport.js';
-import {
-  Find,
-  Listing,
-  ReceptionistId,
-  ReceptionistOptions,
-  Register,
-  ServiceKey,
-} from '../../../../src/discovery/index.js';
+import { Find, Listing, ReceptionistId, ReceptionistOptions, Register, ServiceKey } from '../../../../src/discovery/index.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import { TestKit } from '../../../../src/testkit/TestKit.js';
 import { TestKitOptions } from '../../../../src/testkit/TestKitOptions.js';
@@ -62,7 +55,9 @@ class CappedInMemoryTransport extends InMemoryTransport {
 }
 
 class Service extends Actor<string> {
-  override onReceive(): void { /* registered, never told */ }
+  override onReceive(): void {
+    /* registered, never told */
+  }
 }
 
 type Node = {
@@ -75,7 +70,11 @@ type Node = {
 const nodes: Node[] = [];
 afterEach(async () => {
   for (const node of nodes.splice(0)) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
     await node.system.terminate();
   }
 });
@@ -100,10 +99,10 @@ async function startNode(systemName: string, port: number, seeds: string[] = [])
 async function startPair(systemName: string, basePort: number): Promise<readonly [Node, Node]> {
   const first = await startNode(systemName, basePort);
   const second = await startNode(systemName, basePort + 1, [`${systemName}@h:${basePort}`]);
-  await awaitCondition(
-    () => first.cluster.upMembers().length === 2 && second.cluster.upMembers().length === 2,
-    { timeoutMs: 4_000, label: 'both nodes see a two-member cluster' },
-  );
+  await awaitCondition(() => first.cluster.upMembers().length === 2 && second.cluster.upMembers().length === 2, {
+    timeoutMs: 4_000,
+    label: 'both nodes see a two-member cluster',
+  });
   return [first, second];
 }
 
@@ -126,7 +125,7 @@ describe('registry gossip larger than one frame (#1305, #1261)', () => {
     const visibleOnSecond = async (key: ServiceKey<string>): Promise<boolean> => {
       probe.clearInbox();
       secondReceptionist.tell(new Find(key, probe) as never);
-      const listing = await probe.expectMessageType(Listing, 1_500) as Listing<string>;
+      const listing = (await probe.expectMessageType(Listing, 1_500)) as Listing<string>;
       return listing.refs.length === 1;
     };
     await awaitCondition(() => visibleOnSecond(keys[ENTRY_COUNT - 1]!), {
@@ -156,11 +155,14 @@ describe('registry gossip larger than one frame (#1305, #1261)', () => {
     // means the round was applied.  A publish is a `tell`, so whatever it
     // delivers lands a turn later than the call.
     const lastTopic = topics[ENTRY_COUNT - 1]!;
-    await awaitCondition(async () => {
-      secondMediator.tell(new Publish(lastTopic, 'last'));
-      await sleep(25); // the delivery is a later turn than the publish
-      return subscriber.hasMessage();
-    }, { timeoutMs: 5_000, label: 'a publish on the last topic reached the subscriber across nodes' });
+    await awaitCondition(
+      async () => {
+        secondMediator.tell(new Publish(lastTopic, 'last'));
+        await sleep(25); // the delivery is a later turn than the publish
+        return subscriber.hasMessage();
+      },
+      { timeoutMs: 5_000, label: 'a publish on the last topic reached the subscriber across nodes' },
+    );
     subscriber.clearInbox();
 
     secondMediator.tell(new Publish(topics[0]!, 'first'));
@@ -171,4 +173,3 @@ describe('registry gossip larger than one frame (#1305, #1261)', () => {
     expect(first.transport.dropped).toEqual([]);
   }, 20_000);
 });
-

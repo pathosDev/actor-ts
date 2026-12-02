@@ -76,10 +76,7 @@ export class ConnectionTracker {
  * act on the real thing; the wrapper only ensures we stop tracking a
  * socket once it closes on its own.
  */
-export function trackSocket(
-  tracker: ConnectionTracker,
-  socket: WebsocketSocketAdapter,
-): WebsocketSocketAdapter {
+export function trackSocket(tracker: ConnectionTracker, socket: WebsocketSocketAdapter): WebsocketSocketAdapter {
   tracker.add(socket);
   return {
     send: (data) => socket.send(data),
@@ -125,27 +122,39 @@ const liveConnectionsByHub = new WeakMap<object, number>();
  * decrement the live-connection count.  Mirrors {@link trackSocket}'s onClose
  * chaining.
  */
-function decrementOnClose(
-  socket: WebsocketSocketAdapter,
-  onClosed: () => void,
-): WebsocketSocketAdapter {
+function decrementOnClose(socket: WebsocketSocketAdapter, onClosed: () => void): WebsocketSocketAdapter {
   let fired = false;
-  const fire = (): void => { if (!fired) { fired = true; onClosed(); } };
+  const fire = (): void => {
+    if (!fired) {
+      fired = true;
+      onClosed();
+    }
+  };
   return {
     send: (data) => socket.send(data),
     close: (code, reason) => socket.close(code, reason),
     terminate: socket.terminate ? () => socket.terminate!() : undefined,
     ping: socket.ping ? () => socket.ping!() : undefined,
-    setListeners: (l) => socket.setListeners({
-      onMessage: (data) => l.onMessage(data),
-      onClose: (code, reason) => { fire(); l.onClose(code, reason); },
-      onError: (err) => l.onError(err),
-      onPong: () => l.onPong?.(),
-    }),
-    get readyState() { return socket.readyState; },
+    setListeners: (l) =>
+      socket.setListeners({
+        onMessage: (data) => l.onMessage(data),
+        onClose: (code, reason) => {
+          fire();
+          l.onClose(code, reason);
+        },
+        onError: (err) => l.onError(err),
+        onPong: () => l.onPong?.(),
+      }),
+    get readyState() {
+      return socket.readyState;
+    },
     bufferedAmount: socket.bufferedAmount ? () => socket.bufferedAmount!() : undefined,
-    get remoteAddress() { return socket.remoteAddress; },
-    get protocol() { return socket.protocol; },
+    get remoteAddress() {
+      return socket.remoteAddress;
+    },
+    get protocol() {
+      return socket.protocol;
+    },
   };
 }
 
@@ -251,10 +260,7 @@ type AcceptHandoff = {
  * that does not exist, and never hear a close event, because the real one was
  * consumed by the no-op listeners.
  */
-function guardAcceptHandoff(
-  socket: WebsocketSocketAdapter,
-  onAttached: () => void,
-): AcceptHandoff {
+function guardAcceptHandoff(socket: WebsocketSocketAdapter, onAttached: () => void): AcceptHandoff {
   let attached = false;
   let abandonedWith: { readonly code: number; readonly reason: string } | null = null;
 
@@ -272,21 +278,37 @@ function guardAcceptHandoff(
       onAttached();
       socket.setListeners(l);
     },
-    get readyState() { return socket.readyState; },
+    get readyState() {
+      return socket.readyState;
+    },
     bufferedAmount: socket.bufferedAmount ? () => socket.bufferedAmount!() : undefined,
-    get remoteAddress() { return socket.remoteAddress; },
-    get protocol() { return socket.protocol; },
+    get remoteAddress() {
+      return socket.remoteAddress;
+    },
+    get protocol() {
+      return socket.protocol;
+    },
   };
 
   const abandon = (code: number, reason: string): boolean => {
     if (attached || abandonedWith !== null) return false;
     abandonedWith = { code, reason };
     socket.setListeners({
-      onMessage: () => { /* nobody is listening — this is what stops the buffer refilling */ },
-      onClose: () => { /* the chains below this wrapper are the point, not the callback */ },
-      onError: () => { /* ditto */ },
+      onMessage: () => {
+        /* nobody is listening — this is what stops the buffer refilling */
+      },
+      onClose: () => {
+        /* the chains below this wrapper are the point, not the callback */
+      },
+      onError: () => {
+        /* ditto */
+      },
     });
-    try { socket.close(code, reason); } catch { /* already closing */ }
+    try {
+      socket.close(code, reason);
+    } catch {
+      /* already closing */
+    }
     return true;
   };
 
@@ -308,9 +330,7 @@ function connectionActorOptions(policy: ResolvedWebsocketPolicy): ActorOptionsTy
   const capacity = policy.connectionMailboxCapacity;
   if (capacity === undefined) return undefined;
   const overflow = policy.connectionMailboxOverflow;
-  return overflow === undefined
-    ? { mailboxCapacity: capacity }
-    : { mailboxCapacity: capacity, mailboxOverflow: overflow };
+  return overflow === undefined ? { mailboxCapacity: capacity } : { mailboxCapacity: capacity, mailboxOverflow: overflow };
 }
 
 /**
@@ -355,7 +375,11 @@ export function wireConnection<TOut, TIn, TSelf = never>(
     const hubKey = hub as unknown as object;
     const live = liveConnectionsByHub.get(hubKey) ?? 0;
     if (live >= cap) {
-      try { socket.close(1013, 'server at capacity'); } catch { /* already closing */ }
+      try {
+        socket.close(1013, 'server at capacity');
+      } catch {
+        /* already closing */
+      }
       return;
     }
     liveConnectionsByHub.set(hubKey, live + 1);
@@ -451,7 +475,7 @@ export function wireConnection<TOut, TIn, TSelf = never>(
       releaseSlot?.();
       system.log.warn(
         `[ws] hub ${hub.path} did not spawn a connection actor for ${id} within `
-        + `${policy.acceptTimeoutMs} ms — closed ${request.path} and released its slot`,
+          + `${policy.acceptTimeoutMs} ms — closed ${request.path} and released its slot`,
       );
     });
   }

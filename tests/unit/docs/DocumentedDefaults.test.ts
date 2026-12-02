@@ -18,15 +18,26 @@ import { DEFAULT_ASK_TIMEOUT_MS } from '../../../src/util/Constants.js';
 import { DEFAULT_HEARTBEAT_INTERVAL_MS } from '../../../src/cluster/Constants.js';
 import { defaultFailureDetectorOptions } from '../../../src/cluster/FailureDetector.js';
 import { DEFAULT_MINIMUM_MEMBERS_BEFORE_UP } from '../../../src/cluster/ClusterOptions.js';
-import { DEFAULT_CONFIGURATION_COMPATIBILITY_CHECKED_PATHS, DEFAULT_CONFIGURATION_COMPATIBILITY_ENFORCE } from '../../../src/cluster/ClusterOptions.js';
+import {
+  DEFAULT_CONFIGURATION_COMPATIBILITY_CHECKED_PATHS,
+  DEFAULT_CONFIGURATION_COMPATIBILITY_ENFORCE,
+} from '../../../src/cluster/ClusterOptions.js';
 import { DEFAULT_SPLIT_BRAIN_RESOLVER_STRATEGY } from '../../../src/cluster/downing/DowningFromConfig.js';
-import { DEFAULT_DOWN_ALL_WHEN_UNSTABLE, DEFAULT_STABLE_AFTER_MS } from '../../../src/cluster/downing/SplitBrainResolverOptions.js';
+import {
+  DEFAULT_DOWN_ALL_WHEN_UNSTABLE,
+  DEFAULT_STABLE_AFTER_MS,
+} from '../../../src/cluster/downing/SplitBrainResolverOptions.js';
 import { DEFAULT_KEEP_OLDEST_DOWN_IF_ALONE } from '../../../src/cluster/downing/KeepOldestOptions.js';
 import { DEFAULT_FAILURE_DETECTOR_IMPLEMENTATION } from '../../../src/cluster/ClusterOptions.js';
 import { DEFAULT_FAILURE_DETECTOR_AUTO_DOWN } from '../../../src/cluster/ClusterOptions.js';
 import { DEFAULT_DOWN_SMALLER_ISLAND, DEFAULT_RUN_COORDINATED_SHUTDOWN_WHEN_DOWN } from '../../../src/cluster/ClusterOptions.js';
 import { defaultPhiAccrualOptions } from '../../../src/cluster/PhiAccrualFailureDetector.js';
-import { DEFAULT_SINGLETON_ACQUIRE_RETRY_INTERVAL_MS, DEFAULT_SINGLETON_HAND_OVER_TIMEOUT_MS, DEFAULT_SINGLETON_MAX_HAND_OVER_STATE_BYTES, DEFAULT_SINGLETON_RESTART_ON_TERMINATION } from '../../../src/cluster/Constants.js';
+import {
+  DEFAULT_SINGLETON_ACQUIRE_RETRY_INTERVAL_MS,
+  DEFAULT_SINGLETON_HAND_OVER_TIMEOUT_MS,
+  DEFAULT_SINGLETON_MAX_HAND_OVER_STATE_BYTES,
+  DEFAULT_SINGLETON_RESTART_ON_TERMINATION,
+} from '../../../src/cluster/Constants.js';
 import { DEFAULT_BUFFER_SIZE as DEFAULT_SINGLETON_BUFFER_SIZE } from '../../../src/cluster/singleton/StartSingletonOptions.js';
 import {
   DEFAULT_CLUSTER_CLIENT_CONNECT_TIMEOUT_MS,
@@ -40,11 +51,31 @@ import {
   DEFAULT_DEAD_LETTER_RETENTION_MS,
   DEFAULT_DEAD_LETTER_STORE,
 } from '../../../src/deadletters/DeadLetterQueueOptions.js';
-import { DEFAULT_LOG_DEAD_LETTERS, DEFAULT_LOG_DEAD_LETTERS_DURING_SHUTDOWN, DEFAULT_LOG_DEAD_LETTERS_SUSPEND_DURATION_MS } from '../../../src/diagnostics/DiagnosticsOptions.js';
-import { DEFAULT_DEBUG_EVENT_STREAM, DEFAULT_DEBUG_LIFECYCLE, DEFAULT_DEBUG_UNHANDLED, DEFAULT_LOG_CONFIG_ON_START } from '../../../src/diagnostics/DiagnosticsOptions.js';
+import {
+  DEFAULT_LOG_DEAD_LETTERS,
+  DEFAULT_LOG_DEAD_LETTERS_DURING_SHUTDOWN,
+  DEFAULT_LOG_DEAD_LETTERS_SUSPEND_DURATION_MS,
+} from '../../../src/diagnostics/DiagnosticsOptions.js';
+import {
+  DEFAULT_DEBUG_EVENT_STREAM,
+  DEFAULT_DEBUG_LIFECYCLE,
+  DEFAULT_DEBUG_UNHANDLED,
+  DEFAULT_LOG_CONFIG_ON_START,
+} from '../../../src/diagnostics/DiagnosticsOptions.js';
 import { DEFAULT_WEBSOCKET_POLICY } from '../../../src/http/websocket/WebsocketPolicy.js';
 import { DEFAULT_WORKER_RESTART_POLICY } from '../../../src/worker/WorkerClusterOptions.js';
-import { DEFAULT_MAX_RESTARTS, DEFAULT_RESTART_MAX_BACKOFF_MS, DEFAULT_RESTART_MIN_BACKOFF_MS, DEFAULT_RESTART_RANDOM_FACTOR, DEFAULT_RESTART_WINDOW_MS, DEFAULT_WORKER_BASE_PORT, DEFAULT_WORKER_COUNT, DEFAULT_WORKER_HOSTNAME, DEFAULT_WORKER_READY_TIMEOUT_MS, DEFAULT_WORKER_SYSTEM_NAME } from '../../../src/worker/WorkerClusterOptions.js';
+import {
+  DEFAULT_MAX_RESTARTS,
+  DEFAULT_RESTART_MAX_BACKOFF_MS,
+  DEFAULT_RESTART_MIN_BACKOFF_MS,
+  DEFAULT_RESTART_RANDOM_FACTOR,
+  DEFAULT_RESTART_WINDOW_MS,
+  DEFAULT_WORKER_BASE_PORT,
+  DEFAULT_WORKER_COUNT,
+  DEFAULT_WORKER_HOSTNAME,
+  DEFAULT_WORKER_READY_TIMEOUT_MS,
+  DEFAULT_WORKER_SYSTEM_NAME,
+} from '../../../src/worker/WorkerClusterOptions.js';
 import {
   DEFAULT_MESSAGE_BOUNDARY_SERIALIZER_ROUND_TRIP,
   DEFAULT_MESSAGE_BOUNDARY_STRUCTURED_CLONE,
@@ -66,7 +97,16 @@ import {
   DEFAULT_OFFLOAD_TASK_TIMEOUT_MS,
   DEFAULT_OFFLOAD_WARM_UP,
 } from '../../../src/worker/OffloadPoolOptions.js';
-import { DEFAULT_MESH_BASE_PORT, DEFAULT_MESH_MAIN_HOSTNAME, DEFAULT_MESH_MAIN_PORT, DEFAULT_MESH_MAIN_ROLES, DEFAULT_MESH_METRICS_RELAY_INTERVAL_MS, DEFAULT_MESH_WORKER_COUNT, DEFAULT_MESH_WORKER_HOSTNAME, DEFAULT_MESH_WORKER_ROLES } from '../../../src/worker/WorkerMeshOptions.js';
+import {
+  DEFAULT_MESH_BASE_PORT,
+  DEFAULT_MESH_MAIN_HOSTNAME,
+  DEFAULT_MESH_MAIN_PORT,
+  DEFAULT_MESH_MAIN_ROLES,
+  DEFAULT_MESH_METRICS_RELAY_INTERVAL_MS,
+  DEFAULT_MESH_WORKER_COUNT,
+  DEFAULT_MESH_WORKER_HOSTNAME,
+  DEFAULT_MESH_WORKER_ROLES,
+} from '../../../src/worker/WorkerMeshOptions.js';
 import {
   DEFAULT_MAX_WAIT_MS,
   DEFAULT_POLL_INTERVAL_MS,
@@ -75,9 +115,26 @@ import {
   DEFAULT_STABLE_MARGIN_MS,
 } from '../../../src/cluster/bootstrap/StableObservationOptions.js';
 import { DEFAULT_MINIMUM_MEMBERS } from '../../../src/cluster/ClusterReadiness.js';
-import { DEFAULT_K8S_OPERATION_TIMEOUT_MS, DEFAULT_LEASE_NAME_MAX_LENGTH, DEFAULT_SERVICE_ACCOUNT_CA_PATH, DEFAULT_SERVICE_ACCOUNT_NAMESPACE_PATH, DEFAULT_SERVICE_ACCOUNT_TOKEN_PATH, DEFAULT_TOKEN_RELOAD_INTERVAL_MS } from '../../../src/coordination/leases/KubernetesLeaseOptions.js';
+import {
+  DEFAULT_K8S_OPERATION_TIMEOUT_MS,
+  DEFAULT_LEASE_NAME_MAX_LENGTH,
+  DEFAULT_SERVICE_ACCOUNT_CA_PATH,
+  DEFAULT_SERVICE_ACCOUNT_NAMESPACE_PATH,
+  DEFAULT_SERVICE_ACCOUNT_TOKEN_PATH,
+  DEFAULT_TOKEN_RELOAD_INTERVAL_MS,
+} from '../../../src/coordination/leases/KubernetesLeaseOptions.js';
 import { DEFAULT_LEASE_BACKEND } from '../../../src/coordination/LeaseFromConfig.js';
-import { DEFAULT_AUTH_PROTECT_HEALTH, DEFAULT_ENABLE_DOWN_ENDPOINT, DEFAULT_ENABLE_LEADER_ENDPOINT, DEFAULT_ENABLE_LEAVE_ENDPOINT, DEFAULT_ENABLE_MEMBERS_ENDPOINT, DEFAULT_ENABLE_METRICS_ENDPOINT, DEFAULT_ENABLE_SHARDS_ENDPOINT, DEFAULT_LIVENESS_PATH, DEFAULT_READINESS_PATH } from '../../../src/management/ManagementRoutesOptions.js';
+import {
+  DEFAULT_AUTH_PROTECT_HEALTH,
+  DEFAULT_ENABLE_DOWN_ENDPOINT,
+  DEFAULT_ENABLE_LEADER_ENDPOINT,
+  DEFAULT_ENABLE_LEAVE_ENDPOINT,
+  DEFAULT_ENABLE_MEMBERS_ENDPOINT,
+  DEFAULT_ENABLE_METRICS_ENDPOINT,
+  DEFAULT_ENABLE_SHARDS_ENDPOINT,
+  DEFAULT_LIVENESS_PATH,
+  DEFAULT_READINESS_PATH,
+} from '../../../src/management/ManagementRoutesOptions.js';
 import { DEFAULT_HEALTH_CHECK_TIMEOUT_MS } from '../../../src/management/HealthCheckRegistryOptions.js';
 import { DEFAULT_MAX_FAMILIES, DEFAULT_MAX_SERIES_PER_FAMILY } from '../../../src/metrics/MetricsRegistryOptions.js';
 import { DEFAULT_PROM_CLIENT_NAME_PREFIX } from '../../../src/metrics/PromClientAdapterOptions.js';
@@ -93,9 +150,18 @@ import {
   DEFAULT_TOMBSTONE_TTL_MS,
 } from '../../../src/cluster/ClusterOptions.js';
 import { DEFAULT_MAX_FRAME_BYTES } from '../../../src/cluster/Protocol.js';
-import { HANDSHAKE_TIMEOUT_MS, INCOMPLETE_FRAME_IDLE_MS, MAX_INBOUND_CONNECTIONS, MAX_PENDING_FRAMES } from '../../../src/cluster/Constants.js';
+import {
+  HANDSHAKE_TIMEOUT_MS,
+  INCOMPLETE_FRAME_IDLE_MS,
+  MAX_INBOUND_CONNECTIONS,
+  MAX_PENDING_FRAMES,
+} from '../../../src/cluster/Constants.js';
 import { DEFAULT_UNTRUSTED_MODE } from '../../../src/cluster/ClusterOptions.js';
-import { DEFAULT_MAX_DOCUMENT_BYTES, DEFAULT_MAX_NESTING_DEPTH, DEFAULT_MAX_STRING_LENGTH } from '../../../src/serialization/ReadConstraintsOptions.js';
+import {
+  DEFAULT_MAX_DOCUMENT_BYTES,
+  DEFAULT_MAX_NESTING_DEPTH,
+  DEFAULT_MAX_STRING_LENGTH,
+} from '../../../src/serialization/ReadConstraintsOptions.js';
 import { DEFAULT_WIRE_ADMITTED_TAGS } from '../../../src/serialization/WireDecodeOptions.js';
 import {
   DEFAULT_MAX_REMOTE_NODES_PER_TOPIC,
@@ -109,7 +175,11 @@ import {
   DEFAULT_MAX_REGISTRATIONS_CLAIMED_PER_SENDER,
   DEFAULT_MAX_SUBSCRIPTIONS_TOTAL,
 } from '../../../src/discovery/ReceptionistOptions.js';
-import { DEFAULT_ALLOW_NEW_CLUSTER, DEFAULT_DISCOVERY_METHOD, DEFAULT_NEW_CLUSTER_ENABLED } from '../../../src/cluster/ClusterBootstrapOptions.js';
+import {
+  DEFAULT_ALLOW_NEW_CLUSTER,
+  DEFAULT_DISCOVERY_METHOD,
+  DEFAULT_NEW_CLUSTER_ENABLED,
+} from '../../../src/cluster/ClusterBootstrapOptions.js';
 import { DEFAULT_DNS_CACHE_TTL_MS, DEFAULT_DNS_USE_SRV } from '../../../src/discovery/DnsSeedProviderOptions.js';
 import { DEFAULT_KUBERNETES_DISCOVERY_REQUEST_TIMEOUT_MS } from '../../../src/discovery/KubernetesApiSeedProviderOptions.js';
 import {
@@ -118,18 +188,31 @@ import {
   DEFAULT_REGISTER_RETRY_INTERVAL_MS,
   DEFAULT_SHARD_REGION_BUFFER_SIZE,
 } from '../../../src/cluster/sharding/ShardingOptions.js';
-import { DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_FREQUENCY_MS, DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_NUMBER_OF_ENTITIES, DEFAULT_ENTITY_RECOVERY_STRATEGY } from '../../../src/cluster/sharding/ShardingOptions.js';
+import {
+  DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_FREQUENCY_MS,
+  DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_NUMBER_OF_ENTITIES,
+  DEFAULT_ENTITY_RECOVERY_STRATEGY,
+} from '../../../src/cluster/sharding/ShardingOptions.js';
 import { DEFAULT_ACQUIRE_RETRY_INTERVAL_MS } from '../../../src/cluster/sharding/ShardCoordinatorOptions.js';
 import {
   DEFAULT_COORDINATOR_STATE_LOAD_TIMEOUT_MS,
   DEFAULT_HAND_OFF_TIMEOUT_MS,
   DEFAULT_REBALANCE_INTERVAL_MS,
 } from '../../../src/cluster/sharding/ShardCoordinatorOptions.js';
-import { DEFAULT_REBALANCE_ABSOLUTE_LIMIT, DEFAULT_REBALANCE_RELATIVE_LIMIT } from '../../../src/cluster/sharding/ShardCoordinatorOptions.js';
+import {
+  DEFAULT_REBALANCE_ABSOLUTE_LIMIT,
+  DEFAULT_REBALANCE_RELATIVE_LIMIT,
+} from '../../../src/cluster/sharding/ShardCoordinatorOptions.js';
 import { DEFAULT_REGION_STALE_AFTER_MS } from '../../../src/cluster/sharding/ShardCoordinatorOptions.js';
 import { DEFAULT_REGION_HEARTBEAT_INTERVAL_MS } from '../../../src/cluster/sharding/ShardingOptions.js';
 import { DEFAULT_SHARD_REGION_QUERY_TIMEOUT_MS } from '../../../src/cluster/sharding/StartShardingOptions.js';
-import { DEFAULT_PASSIVATION_ADMISSION_FILTER, DEFAULT_PASSIVATION_ADMISSION_WINDOW_PROPORTION, DEFAULT_PASSIVATION_REPLACEMENT, DEFAULT_PASSIVATION_SEGMENTED_PROTECTED_PROPORTION, DEFAULT_PASSIVATION_STOP_TIMEOUT_MS } from '../../../src/cluster/sharding/ShardingOptions.js';
+import {
+  DEFAULT_PASSIVATION_ADMISSION_FILTER,
+  DEFAULT_PASSIVATION_ADMISSION_WINDOW_PROPORTION,
+  DEFAULT_PASSIVATION_REPLACEMENT,
+  DEFAULT_PASSIVATION_SEGMENTED_PROTECTED_PROPORTION,
+  DEFAULT_PASSIVATION_STOP_TIMEOUT_MS,
+} from '../../../src/cluster/sharding/ShardingOptions.js';
 import { DEFAULT_DAEMON_LIVENESS_INTERVAL_MS } from '../../../src/cluster/sharding/ShardedDaemonProcessOptions.js';
 import {
   DEFAULT_MAX_GOSSIP_BYTES,
@@ -141,10 +224,23 @@ import {
 } from '../../../src/crdt/DistributedDataOptions.js';
 import { DEFAULT_LOG_DATA_SIZE_EXCEEDING_BYTES } from '../../../src/crdt/DistributedDataOptions.js';
 import { DEFAULT_ASK_TIMEOUT_MS as DEFAULT_QUORUM_TIMEOUT_MS } from '../../../src/util/Constants.js';
-import { DEFAULT_OBJECT_STORAGE_COMPRESSION_ALGORITHM, DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE } from '../../../src/persistence/Constants.js';
+import {
+  DEFAULT_OBJECT_STORAGE_COMPRESSION_ALGORITHM,
+  DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE,
+} from '../../../src/persistence/Constants.js';
 import { DEFAULT_MAX_DECOMPRESSED_BYTES } from '../../../src/persistence/object-storage/BodyCodec.js';
-import { DEFAULT_LOCK_TIMEOUT_MS, DEFAULT_STALE_LOCK_MS } from '../../../src/persistence/object-storage/FilesystemObjectStorageOptions.js';
-import { DEFAULT_AUTO_CREATE_TABLES, DEFAULT_DURABLE_STATE_TABLE, DEFAULT_EVENTS_TABLE, DEFAULT_SNAPSHOTS_TABLE, DEFAULT_SNAPSHOT_KEEP_N, DEFAULT_SQLITE_BUSY_TIMEOUT_MS } from '../../../src/persistence/Constants.js';
+import {
+  DEFAULT_LOCK_TIMEOUT_MS,
+  DEFAULT_STALE_LOCK_MS,
+} from '../../../src/persistence/object-storage/FilesystemObjectStorageOptions.js';
+import {
+  DEFAULT_AUTO_CREATE_TABLES,
+  DEFAULT_DURABLE_STATE_TABLE,
+  DEFAULT_EVENTS_TABLE,
+  DEFAULT_SNAPSHOTS_TABLE,
+  DEFAULT_SNAPSHOT_KEEP_N,
+  DEFAULT_SQLITE_BUSY_TIMEOUT_MS,
+} from '../../../src/persistence/Constants.js';
 import { DEFAULT_D1_BASE_URL } from '../../../src/persistence/journals/D1Client.js';
 import { DEFAULT_D1_MAX_RESPONSE_BYTES, DEFAULT_D1_TIMEOUT_MS } from '../../../src/persistence/Constants.js';
 import { DEFAULT_MONGO_AUTO_CREATE_INDEXES } from '../../../src/persistence/Constants.js';
@@ -154,8 +250,19 @@ import { DEFAULT_DYNAMODB_SNAPSHOTS_TABLE } from '../../../src/persistence/snaps
 import { DEFAULT_DYNAMODB_DURABLE_STATE_TABLE } from '../../../src/persistence/durable-state-stores/DynamoDbDurableStateStoreOptions.js';
 import { DEFAULT_DYNAMODB_BILLING_MODE, DEFAULT_DYNAMODB_TABLE_READY_TIMEOUT_MS } from '../../../src/persistence/Constants.js';
 import { DYNAMODB_BILLING_MODES } from '../../../src/persistence/journals/DynamoDbPluginOptions.js';
-import { DEFAULT_CASSANDRA_LOCAL_DATA_CENTER, DEFAULT_CASSANDRA_PORT, DEFAULT_CASSANDRA_TAG_INDEX_TABLE } from '../../../src/persistence/journals/CassandraClient.js';
-import { DEFAULT_CASSANDRA_ALL_IDS_TABLE, DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE, DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS, DEFAULT_CASSANDRA_METADATA_TABLE, DEFAULT_CASSANDRA_PARTITION_SIZE, DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY } from '../../../src/persistence/journals/CassandraJournalOptions.js';
+import {
+  DEFAULT_CASSANDRA_LOCAL_DATA_CENTER,
+  DEFAULT_CASSANDRA_PORT,
+  DEFAULT_CASSANDRA_TAG_INDEX_TABLE,
+} from '../../../src/persistence/journals/CassandraClient.js';
+import {
+  DEFAULT_CASSANDRA_ALL_IDS_TABLE,
+  DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE,
+  DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS,
+  DEFAULT_CASSANDRA_METADATA_TABLE,
+  DEFAULT_CASSANDRA_PARTITION_SIZE,
+  DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY,
+} from '../../../src/persistence/journals/CassandraJournalOptions.js';
 import { DEFAULT_CASSANDRA_REPLICATION_CLASS, DEFAULT_CASSANDRA_REPLICATION_FACTOR } from '../../../src/persistence/Constants.js';
 import { CASSANDRA_REPLICATION_CLASSES } from '../../../src/persistence/journals/CassandraPluginOptions.js';
 import {
@@ -172,8 +279,11 @@ import {
   DEFAULT_HTTP_CLIENT_REDIRECT_MODE,
   DEFAULT_HTTP_CLIENT_TIMEOUT_MS,
 } from '../../../src/http/HttpClientOptions.js';
-import { DEFAULT_HTTP_SERVER_HEADER_TIMEOUT_MS,
-  DEFAULT_HTTP_SERVER_HTTP2, DEFAULT_HTTP_SERVER_REQUEST_TIMEOUT_MS } from '../../../src/http/HttpServerOptions.js';
+import {
+  DEFAULT_HTTP_SERVER_HEADER_TIMEOUT_MS,
+  DEFAULT_HTTP_SERVER_HTTP2,
+  DEFAULT_HTTP_SERVER_REQUEST_TIMEOUT_MS,
+} from '../../../src/http/HttpServerOptions.js';
 import {
   DEFAULT_HSTS_INCLUDE_SUB_DOMAINS,
   DEFAULT_HSTS_MAX_AGE_SECONDS,
@@ -190,14 +300,46 @@ import {
 } from '../../../src/http/middleware/JwtAuthOptions.js';
 import { DEFAULT_REQUEST_TIMEOUT_DEADLINE_MS } from '../../../src/http/middleware/TimeoutOptions.js';
 import { DEFAULT_STREAMED_BODY_MAX_BYTES } from '../../../src/http/StreamedBodyOptions.js';
-import { DEFAULT_CLEANUP_MS, DEFAULT_MAX_ENTRIES, DEFAULT_TIME_TO_IDLE_MS, DEFAULT_TIME_TO_LIVE_MS } from '../../../src/cache/InMemoryCacheOptions.js';
+import {
+  DEFAULT_CLEANUP_MS,
+  DEFAULT_MAX_ENTRIES,
+  DEFAULT_TIME_TO_IDLE_MS,
+  DEFAULT_TIME_TO_LIVE_MS,
+} from '../../../src/cache/InMemoryCacheOptions.js';
 import { DEFAULT_MEMCACHED_SERVERS } from '../../../src/cache/MemcachedCacheOptions.js';
 import { DEFAULT_REDIS_DB } from '../../../src/cache/RedisCacheOptions.js';
-import { DEFAULT_BACKOFF_DRAIN_GRACE_MS, DEFAULT_BACKOFF_FORWARD, DEFAULT_BACKOFF_FORWARD_DURING_GRACE, DEFAULT_BACKOFF_MAX_MS, DEFAULT_BACKOFF_MAX_STASH_SIZE, DEFAULT_BACKOFF_MIN_MS, DEFAULT_BACKOFF_RANDOM_FACTOR, DEFAULT_BACKOFF_RESET_COUNTER, DEFAULT_BACKOFF_TRIGGER_ON } from '../../../src/pattern/BackoffSupervisorOptions.js';
-import { DEFAULT_PROJECTION_GROUP_AFTER_ENVELOPES, DEFAULT_PROJECTION_MAX_RETRIES, DEFAULT_PROJECTION_MAX_RETRY_BACKOFF_MS, DEFAULT_PROJECTION_RECOVERY_STRATEGY, DEFAULT_PROJECTION_RETRY_BACKOFF_MS } from '../../../src/persistence/projection/ProjectionOptions.js';
+import {
+  DEFAULT_BACKOFF_DRAIN_GRACE_MS,
+  DEFAULT_BACKOFF_FORWARD,
+  DEFAULT_BACKOFF_FORWARD_DURING_GRACE,
+  DEFAULT_BACKOFF_MAX_MS,
+  DEFAULT_BACKOFF_MAX_STASH_SIZE,
+  DEFAULT_BACKOFF_MIN_MS,
+  DEFAULT_BACKOFF_RANDOM_FACTOR,
+  DEFAULT_BACKOFF_RESET_COUNTER,
+  DEFAULT_BACKOFF_TRIGGER_ON,
+} from '../../../src/pattern/BackoffSupervisorOptions.js';
+import {
+  DEFAULT_PROJECTION_GROUP_AFTER_ENVELOPES,
+  DEFAULT_PROJECTION_MAX_RETRIES,
+  DEFAULT_PROJECTION_MAX_RETRY_BACKOFF_MS,
+  DEFAULT_PROJECTION_RECOVERY_STRATEGY,
+  DEFAULT_PROJECTION_RETRY_BACKOFF_MS,
+} from '../../../src/persistence/projection/ProjectionOptions.js';
 import { DEFAULT_LIVE_QUERY_POLL_INTERVAL_MS, DEFAULT_TAG_LOOKBACK_WINDOW_MS } from '../../../src/persistence/Constants.js';
-import { DEFAULT_ALLOW_FULLY_COMPACTED_RECOVERY, DEFAULT_ALLOW_NON_ATOMIC_BATCH_APPEND, DEFAULT_JOURNAL_BREAKER_ID, DEFAULT_MAX_CONCURRENT_RECOVERIES, DEFAULT_RECOVERY_TIMEOUT_MS, DEFAULT_SNAPSHOT_BREAKER_ID, DEFAULT_SNAPSHOT_IS_OPTIONAL } from '../../../src/persistence/PersistenceBehaviorOptions.js';
-import { DEFAULT_PERSISTENCE_AUTO_START, DEFAULT_SERIALIZER_FROM_REGISTRY } from '../../../src/persistence/PersistenceBehaviorOptions.js';
+import {
+  DEFAULT_ALLOW_FULLY_COMPACTED_RECOVERY,
+  DEFAULT_ALLOW_NON_ATOMIC_BATCH_APPEND,
+  DEFAULT_JOURNAL_BREAKER_ID,
+  DEFAULT_MAX_CONCURRENT_RECOVERIES,
+  DEFAULT_RECOVERY_TIMEOUT_MS,
+  DEFAULT_SNAPSHOT_BREAKER_ID,
+  DEFAULT_SNAPSHOT_IS_OPTIONAL,
+} from '../../../src/persistence/PersistenceBehaviorOptions.js';
+import {
+  DEFAULT_PERSISTENCE_AUTO_START,
+  DEFAULT_SERIALIZER_FROM_REGISTRY,
+} from '../../../src/persistence/PersistenceBehaviorOptions.js';
 import { DEFAULT_STARTUP_PHASE_TIMEOUT_MS } from '../../../src/CoordinatedStartupOptions.js';
 import { DEFAULT_SINK_CLOSE_TIMEOUT_MS } from '../../../src/logging/MultiSinkLoggerOptions.js';
 import { DEVTOOLS_DEFAULTS } from '../../../src/devtools/DevToolsOptions.js';
@@ -207,12 +349,22 @@ import {
   DEFAULT_DELIVERY_OVERFLOW,
   DEFAULT_DELIVERY_QUEUE_CAPACITY,
 } from '../../../src/logging/DeliveryOptions.js';
-import { DEFAULT_MAX_INCARNATIONS_PER_PRODUCER, DEFAULT_MAX_OUT_OF_ORDER, DEFAULT_MAX_PRODUCERS, DEFAULT_PRODUCER_IDLE_TTL_MS, DEFAULT_RESEND_TIMEOUT_MS, DEFAULT_WINDOW_SIZE } from '../../../src/delivery/index.js';
-import { DEFAULT_CIRCUIT_BREAKER_BACKOFF_FACTOR, DEFAULT_CIRCUIT_BREAKER_MAX_FAILURES, DEFAULT_CIRCUIT_BREAKER_MAX_RESET_TIMEOUT_MS, DEFAULT_CIRCUIT_BREAKER_RANDOM_FACTOR, DEFAULT_CIRCUIT_BREAKER_RESET_TIMEOUT_MS } from '../../../src/pattern/CircuitBreakerOptions.js';
 import {
-  DEFAULT_CONSOLE_SINK_FORMAT,
-  DEFAULT_CONSOLE_SINK_STREAM,
-} from '../../../src/logging/ConsoleSinkOptions.js';
+  DEFAULT_MAX_INCARNATIONS_PER_PRODUCER,
+  DEFAULT_MAX_OUT_OF_ORDER,
+  DEFAULT_MAX_PRODUCERS,
+  DEFAULT_PRODUCER_IDLE_TTL_MS,
+  DEFAULT_RESEND_TIMEOUT_MS,
+  DEFAULT_WINDOW_SIZE,
+} from '../../../src/delivery/index.js';
+import {
+  DEFAULT_CIRCUIT_BREAKER_BACKOFF_FACTOR,
+  DEFAULT_CIRCUIT_BREAKER_MAX_FAILURES,
+  DEFAULT_CIRCUIT_BREAKER_MAX_RESET_TIMEOUT_MS,
+  DEFAULT_CIRCUIT_BREAKER_RANDOM_FACTOR,
+  DEFAULT_CIRCUIT_BREAKER_RESET_TIMEOUT_MS,
+} from '../../../src/pattern/CircuitBreakerOptions.js';
+import { DEFAULT_CONSOLE_SINK_FORMAT, DEFAULT_CONSOLE_SINK_STREAM } from '../../../src/logging/ConsoleSinkOptions.js';
 import {
   DEFAULT_FILE_SINK_DIRECTORY,
   DEFAULT_FILE_SINK_EXTENSION,
@@ -256,8 +408,18 @@ import { parseDuration } from '../../../src/config/Duration.js';
 import { parseSize } from '../../../src/config/Size.js';
 import { baselineOf, inferKind, observeLeaf, type ConfigProbe, type LeafVerdict } from '../../util/ConfigPerturbation.js';
 import { CONFIG_READER_REGISTRY, entryLabel } from '../../util/ConfigReaderRegistry.js';
-import { DEFAULT_SHARD_FAILURE_BACKOFF_MAX_MS, DEFAULT_SHARD_FAILURE_BACKOFF_MIN_MS, DEFAULT_SHARD_FAILURE_BACKOFF_RANDOM_FACTOR, DEFAULT_SHARD_FAILURE_BACKOFF_RESET_AFTER_MS } from '../../../src/cluster/sharding/ShardingOptions.js';
-import { DEFAULT_ENTITY_RESTART_BACKOFF_MAX_MS, DEFAULT_ENTITY_RESTART_BACKOFF_MIN_MS, DEFAULT_ENTITY_RESTART_BACKOFF_RANDOM_FACTOR, DEFAULT_ENTITY_RESTART_BACKOFF_RESET_AFTER_MS } from '../../../src/cluster/sharding/ShardingOptions.js';
+import {
+  DEFAULT_SHARD_FAILURE_BACKOFF_MAX_MS,
+  DEFAULT_SHARD_FAILURE_BACKOFF_MIN_MS,
+  DEFAULT_SHARD_FAILURE_BACKOFF_RANDOM_FACTOR,
+  DEFAULT_SHARD_FAILURE_BACKOFF_RESET_AFTER_MS,
+} from '../../../src/cluster/sharding/ShardingOptions.js';
+import {
+  DEFAULT_ENTITY_RESTART_BACKOFF_MAX_MS,
+  DEFAULT_ENTITY_RESTART_BACKOFF_MIN_MS,
+  DEFAULT_ENTITY_RESTART_BACKOFF_RANDOM_FACTOR,
+  DEFAULT_ENTITY_RESTART_BACKOFF_RESET_AFTER_MS,
+} from '../../../src/cluster/sharding/ShardingOptions.js';
 
 /**
  * Every default this project documents is written down twice: once as a
@@ -387,11 +549,18 @@ function hoconSpellingOf<T>(table: Readonly<Record<string, T>>, value: T): strin
  */
 const BATCHING_SINKS = ['gelf', 'otlp', 'loki', 'parseable', 'seq', 'splunk', 'syslog'] as const;
 
-const deliveryDefaults: readonly DocumentedDefault[] = BATCHING_SINKS.flatMap((sink) => [
-  { key: `actor-ts.logger.sinks.${sink}.delivery.max-batch-size`, kind: 'int', constant: DEFAULT_DELIVERY_MAX_BATCH_SIZE },
-  { key: `actor-ts.logger.sinks.${sink}.delivery.flush-interval`, kind: 'duration', constant: DEFAULT_DELIVERY_FLUSH_INTERVAL_MS },
-  { key: `actor-ts.logger.sinks.${sink}.delivery.queue-capacity`, kind: 'int', constant: DEFAULT_DELIVERY_QUEUE_CAPACITY },
-] satisfies DocumentedDefault[]);
+const deliveryDefaults: readonly DocumentedDefault[] = BATCHING_SINKS.flatMap(
+  (sink) =>
+    [
+      { key: `actor-ts.logger.sinks.${sink}.delivery.max-batch-size`, kind: 'int', constant: DEFAULT_DELIVERY_MAX_BATCH_SIZE },
+      {
+        key: `actor-ts.logger.sinks.${sink}.delivery.flush-interval`,
+        kind: 'duration',
+        constant: DEFAULT_DELIVERY_FLUSH_INTERVAL_MS,
+      },
+      { key: `actor-ts.logger.sinks.${sink}.delivery.queue-capacity`, kind: 'int', constant: DEFAULT_DELIVERY_QUEUE_CAPACITY },
+    ] satisfies DocumentedDefault[],
+);
 
 const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   /* --- core --- */
@@ -410,7 +579,11 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   { key: 'actor-ts.cluster.pub-sub.gossip-interval', kind: 'duration', constant: DEFAULT_GOSSIP_INTERVAL_MS },
   { key: 'actor-ts.cluster.receptionist.gossip-interval', kind: 'duration', constant: DEFAULT_GOSSIP_INTERVAL_MS },
   { key: 'actor-ts.distributed-data.gossip-interval', kind: 'duration', constant: DEFAULT_GOSSIP_INTERVAL_MS },
-  { key: 'actor-ts.cluster.split-brain-resolver.active-strategy', kind: 'string', constant: DEFAULT_SPLIT_BRAIN_RESOLVER_STRATEGY },
+  {
+    key: 'actor-ts.cluster.split-brain-resolver.active-strategy',
+    kind: 'string',
+    constant: DEFAULT_SPLIT_BRAIN_RESOLVER_STRATEGY,
+  },
   { key: 'actor-ts.cluster.split-brain-resolver.stable-after', kind: 'duration', constant: DEFAULT_STABLE_AFTER_MS },
   // In the table rather than in FEATURE_SWITCHES, though the published value is
   // `off`, for the reason `configuration-compatibility-check.enforce` is: it
@@ -419,7 +592,11 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // boolean either way and branches on it, so a published `on` against a
   // shipped `false` would be a real divergence this row catches (#839).
   { key: 'actor-ts.cluster.split-brain-resolver.down-all-when-unstable', kind: 'bool', constant: DEFAULT_DOWN_ALL_WHEN_UNSTABLE },
-  { key: 'actor-ts.cluster.split-brain-resolver.keep-oldest.down-if-alone', kind: 'bool', constant: DEFAULT_KEEP_OLDEST_DOWN_IF_ALONE },
+  {
+    key: 'actor-ts.cluster.split-brain-resolver.keep-oldest.down-if-alone',
+    kind: 'bool',
+    constant: DEFAULT_KEEP_OLDEST_DOWN_IF_ALONE,
+  },
   { key: 'actor-ts.cluster.failure-detector.implementation', kind: 'string', constant: DEFAULT_FAILURE_DETECTOR_IMPLEMENTATION },
   // In the table rather than in FEATURE_SWITCHES for the reason the
   // down-all-when-unstable row gives: `Cluster` resolves the field to a boolean
@@ -427,27 +604,55 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // `true` would be a real divergence this row catches (#1426).
   { key: 'actor-ts.cluster.failure-detector.auto-down', kind: 'bool', constant: DEFAULT_FAILURE_DETECTOR_AUTO_DOWN },
   { key: 'actor-ts.cluster.failure-detector.heartbeat-interval', kind: 'duration', constant: DEFAULT_HEARTBEAT_INTERVAL_MS },
-  { key: 'actor-ts.cluster.failure-detector.unreachable-after', kind: 'duration', constant: defaultFailureDetectorOptions.unreachableAfterMs },
+  {
+    key: 'actor-ts.cluster.failure-detector.unreachable-after',
+    kind: 'duration',
+    constant: defaultFailureDetectorOptions.unreachableAfterMs,
+  },
   { key: 'actor-ts.cluster.failure-detector.down-after', kind: 'duration', constant: defaultFailureDetectorOptions.downAfterMs },
   // `number`, not `int`: φ is a continuous suspicion score and the reader is
   // `getNumber`, which the fractional thresholds the block exists to allow
   // need (#840).  8 and 12 happen to be whole, so the literals cannot tell the
   // labels apart; an `int` label fails on the fraction the per-row check
   // offers, which `getNumber` takes (#1438).
-  { key: 'actor-ts.cluster.failure-detector.phi.unreachable-threshold', kind: 'number', constant: defaultPhiAccrualOptions.unreachableThreshold },
-  { key: 'actor-ts.cluster.failure-detector.phi.down-threshold', kind: 'number', constant: defaultPhiAccrualOptions.downThreshold },
+  {
+    key: 'actor-ts.cluster.failure-detector.phi.unreachable-threshold',
+    kind: 'number',
+    constant: defaultPhiAccrualOptions.unreachableThreshold,
+  },
+  {
+    key: 'actor-ts.cluster.failure-detector.phi.down-threshold',
+    kind: 'number',
+    constant: defaultPhiAccrualOptions.downThreshold,
+  },
   { key: 'actor-ts.cluster.failure-detector.phi.max-sample-size', kind: 'int', constant: defaultPhiAccrualOptions.maxSampleSize },
-  { key: 'actor-ts.cluster.failure-detector.phi.min-std-deviation', kind: 'duration', constant: defaultPhiAccrualOptions.minStdDeviationMs },
-  { key: 'actor-ts.cluster.failure-detector.phi.acceptable-heartbeat-pause', kind: 'duration', constant: defaultPhiAccrualOptions.acceptableHeartbeatPauseMs },
+  {
+    key: 'actor-ts.cluster.failure-detector.phi.min-std-deviation',
+    kind: 'duration',
+    constant: defaultPhiAccrualOptions.minStdDeviationMs,
+  },
+  {
+    key: 'actor-ts.cluster.failure-detector.phi.acceptable-heartbeat-pause',
+    kind: 'duration',
+    constant: defaultPhiAccrualOptions.acceptableHeartbeatPauseMs,
+  },
   // The word `auto` or a duration, labelled by the arm the published `auto`
   // is in; UNION_ROWS sets the duration arm.  Published as the word, so it
   // keeps following a heartbeat-interval tuned anywhere (#1451).
-  { key: 'actor-ts.cluster.failure-detector.phi.expected-response-after', kind: 'string', constant: defaultPhiAccrualOptions.expectedResponseAfterMs },
+  {
+    key: 'actor-ts.cluster.failure-detector.phi.expected-response-after',
+    kind: 'string',
+    constant: defaultPhiAccrualOptions.expectedResponseAfterMs,
+  },
   { key: 'actor-ts.cluster.seed-retry-interval', kind: 'duration', constant: DEFAULT_SEED_RETRY_INTERVAL_MS },
   { key: 'actor-ts.cluster.unreachable-gossip-rounds', kind: 'int', constant: DEFAULT_UNREACHABLE_GOSSIP_ROUNDS },
   { key: 'actor-ts.cluster.max-members', kind: 'int', constant: DEFAULT_MAX_MEMBERS },
   { key: 'actor-ts.cluster.max-tombstones', kind: 'int', constant: DEFAULT_MAX_TOMBSTONES },
-  { key: 'actor-ts.cluster.gossip-frames-per-second-per-sender', kind: 'int', constant: DEFAULT_GOSSIP_FRAMES_PER_SECOND_PER_SENDER },
+  {
+    key: 'actor-ts.cluster.gossip-frames-per-second-per-sender',
+    kind: 'int',
+    constant: DEFAULT_GOSSIP_FRAMES_PER_SECOND_PER_SENDER,
+  },
   // In the table rather than in FEATURE_SWITCHES, though `1` is the "off"
   // value: the off state here is not a field being absent at the read site but
   // a real threshold that a real comparison evaluates, so there is a constant
@@ -458,7 +663,11 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // row gives: `Cluster` resolves the field to a boolean either way and
   // branches on it, so a published `on` against a shipped `false` would be a
   // real divergence this row catches (#1456).
-  { key: 'actor-ts.cluster.run-coordinated-shutdown-when-down', kind: 'bool', constant: DEFAULT_RUN_COORDINATED_SHUTDOWN_WHEN_DOWN },
+  {
+    key: 'actor-ts.cluster.run-coordinated-shutdown-when-down',
+    kind: 'bool',
+    constant: DEFAULT_RUN_COORDINATED_SHUTDOWN_WHEN_DOWN,
+  },
   { key: 'actor-ts.cluster.down-smaller-island', kind: 'bool', constant: DEFAULT_DOWN_SMALLER_ISLAND },
   { key: 'actor-ts.cluster.tombstone.time-to-live', kind: 'duration', constant: DEFAULT_TOMBSTONE_TTL_MS },
   { key: 'actor-ts.cluster.tombstone.prune-interval', kind: 'duration', constant: DEFAULT_TOMBSTONE_PRUNE_INTERVAL_MS },
@@ -466,12 +675,20 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // than in FEATURE_SWITCHES for the reason `remote.untrusted-mode` is: it has
   // a constant to disagree with, since `Cluster` reads
   // `options.configurationCompatibilityEnforce ?? DEFAULT_…_ENFORCE`.
-  { key: 'actor-ts.cluster.configuration-compatibility-check.enforce', kind: 'bool', constant: DEFAULT_CONFIGURATION_COMPATIBILITY_ENFORCE },
+  {
+    key: 'actor-ts.cluster.configuration-compatibility-check.enforce',
+    kind: 'bool',
+    constant: DEFAULT_CONFIGURATION_COMPATIBILITY_ENFORCE,
+  },
   // The first `list` entry, and the whole reason that kind exists — see
   // `DefaultKind`.  The seeded path is a real published default with a
   // constant behind it, not the `[]` sentinel its four list-valued
   // predecessors are.
-  { key: 'actor-ts.cluster.configuration-compatibility-check.checked-paths', kind: 'list', constant: DEFAULT_CONFIGURATION_COMPATIBILITY_CHECKED_PATHS },
+  {
+    key: 'actor-ts.cluster.configuration-compatibility-check.checked-paths',
+    kind: 'list',
+    constant: DEFAULT_CONFIGURATION_COMPATIBILITY_CHECKED_PATHS,
+  },
 
   /* --- cluster client --- */
   // The outside-in `ClusterClient` and its cluster-side endpoint (#858).
@@ -499,8 +716,16 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // manager's `?? true` a name is part of publishing the key (#855).
   { key: 'actor-ts.cluster.singleton.buffer-size', kind: 'int', constant: DEFAULT_SINGLETON_BUFFER_SIZE },
   { key: 'actor-ts.cluster.singleton.hand-over-timeout', kind: 'duration', constant: DEFAULT_SINGLETON_HAND_OVER_TIMEOUT_MS },
-  { key: 'actor-ts.cluster.singleton.acquire-retry-interval', kind: 'duration', constant: DEFAULT_SINGLETON_ACQUIRE_RETRY_INTERVAL_MS },
-  { key: 'actor-ts.cluster.singleton.max-hand-over-state-bytes', kind: 'bytes', constant: DEFAULT_SINGLETON_MAX_HAND_OVER_STATE_BYTES },
+  {
+    key: 'actor-ts.cluster.singleton.acquire-retry-interval',
+    kind: 'duration',
+    constant: DEFAULT_SINGLETON_ACQUIRE_RETRY_INTERVAL_MS,
+  },
+  {
+    key: 'actor-ts.cluster.singleton.max-hand-over-state-bytes',
+    kind: 'bytes',
+    constant: DEFAULT_SINGLETON_MAX_HAND_OVER_STATE_BYTES,
+  },
   { key: 'actor-ts.cluster.singleton.restart-on-termination', kind: 'bool', constant: DEFAULT_SINGLETON_RESTART_ON_TERMINATION },
 
   /* --- serialization --- */
@@ -558,7 +783,11 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // (#1499).
   { key: 'actor-ts.discovery.dns.cache-ttl', kind: 'duration', constant: DEFAULT_DNS_CACHE_TTL_MS },
   { key: 'actor-ts.discovery.dns.use-srv', kind: 'bool', constant: DEFAULT_DNS_USE_SRV },
-  { key: 'actor-ts.discovery.kubernetes.request-timeout', kind: 'duration', constant: DEFAULT_KUBERNETES_DISCOVERY_REQUEST_TIMEOUT_MS },
+  {
+    key: 'actor-ts.discovery.kubernetes.request-timeout',
+    kind: 'duration',
+    constant: DEFAULT_KUBERNETES_DISCOVERY_REQUEST_TIMEOUT_MS,
+  },
 
   /* --- remote --- */
   // The bind pair `remote.tcp.host` / `remote.tcp.port` ships comment-only
@@ -597,14 +826,22 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   { key: 'actor-ts.cluster.pub-sub.max-topic-name-length', kind: 'int', constant: DEFAULT_MAX_TOPIC_NAME_LENGTH },
   { key: 'actor-ts.cluster.receptionist.max-subscribers-per-key', kind: 'int', constant: DEFAULT_MAX_SUBSCRIBERS_PER_KEY },
   { key: 'actor-ts.cluster.receptionist.max-subscriptions-total', kind: 'int', constant: DEFAULT_MAX_SUBSCRIPTIONS_TOTAL },
-  { key: 'actor-ts.cluster.receptionist.max-registrations-claimed-per-sender', kind: 'int', constant: DEFAULT_MAX_REGISTRATIONS_CLAIMED_PER_SENDER },
+  {
+    key: 'actor-ts.cluster.receptionist.max-registrations-claimed-per-sender',
+    kind: 'int',
+    constant: DEFAULT_MAX_REGISTRATIONS_CLAIMED_PER_SENDER,
+  },
 
   /* --- sharding --- */
   { key: 'actor-ts.sharding.number-of-shards', kind: 'int', constant: DEFAULT_NUM_SHARDS },
   { key: 'actor-ts.sharding.passivation-idle', kind: 'duration', constant: DEFAULT_PASSIVATION_IDLE_MS },
   { key: 'actor-ts.sharding.rebalance-interval', kind: 'duration', constant: DEFAULT_REBALANCE_INTERVAL_MS },
   { key: 'actor-ts.sharding.hand-off-timeout', kind: 'duration', constant: DEFAULT_HAND_OFF_TIMEOUT_MS },
-  { key: 'actor-ts.sharding.coordinator-state-load-timeout', kind: 'duration', constant: DEFAULT_COORDINATOR_STATE_LOAD_TIMEOUT_MS },
+  {
+    key: 'actor-ts.sharding.coordinator-state-load-timeout',
+    kind: 'duration',
+    constant: DEFAULT_COORDINATOR_STATE_LOAD_TIMEOUT_MS,
+  },
   { key: 'actor-ts.sharding.rebalance-absolute-limit', kind: 'int', constant: DEFAULT_REBALANCE_ABSOLUTE_LIMIT },
   // `number`, not `int`: the relative limit is a fraction of `numShards` and
   // `getInt` throws on the 0.1 that ships, so the wrong kind is loud here
@@ -615,34 +852,70 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   { key: 'actor-ts.sharding.acquire-retry-interval', kind: 'duration', constant: DEFAULT_ACQUIRE_RETRY_INTERVAL_MS },
   { key: 'actor-ts.sharding.shard-region-query-timeout', kind: 'duration', constant: DEFAULT_SHARD_REGION_QUERY_TIMEOUT_MS },
   { key: 'actor-ts.sharding.entity-recovery.strategy', kind: 'string', constant: DEFAULT_ENTITY_RECOVERY_STRATEGY },
-  { key: 'actor-ts.sharding.entity-recovery.constant-rate.frequency', kind: 'duration', constant: DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_FREQUENCY_MS },
-  { key: 'actor-ts.sharding.entity-recovery.constant-rate.number-of-entities', kind: 'int', constant: DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_NUMBER_OF_ENTITIES },
+  {
+    key: 'actor-ts.sharding.entity-recovery.constant-rate.frequency',
+    kind: 'duration',
+    constant: DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_FREQUENCY_MS,
+  },
+  {
+    key: 'actor-ts.sharding.entity-recovery.constant-rate.number-of-entities',
+    kind: 'int',
+    constant: DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_NUMBER_OF_ENTITIES,
+  },
   // The `enabled` sibling is a FEATURE_SWITCHES entry — its published `off` is
   // the mechanism being absent, not a tuned value.  These two ship regardless,
   // because an operator who cannot see them cannot judge what turning the
   // switch on would cost (#853).
-  { key: 'actor-ts.sharding.stale-region-detection.heartbeat-interval', kind: 'duration', constant: DEFAULT_REGION_HEARTBEAT_INTERVAL_MS },
+  {
+    key: 'actor-ts.sharding.stale-region-detection.heartbeat-interval',
+    kind: 'duration',
+    constant: DEFAULT_REGION_HEARTBEAT_INTERVAL_MS,
+  },
   { key: 'actor-ts.sharding.stale-region-detection.stale-after', kind: 'duration', constant: DEFAULT_REGION_STALE_AFTER_MS },
   // The shard failure backoff ships on — what it replaced was no wait at all
   // (#1437).  `random-factor` is `number`, not `int`: the 0.2 that ships is a
   // fraction, and `getInt` throws on it.
   { key: 'actor-ts.sharding.shard-failure-backoff.min', kind: 'duration', constant: DEFAULT_SHARD_FAILURE_BACKOFF_MIN_MS },
   { key: 'actor-ts.sharding.shard-failure-backoff.max', kind: 'duration', constant: DEFAULT_SHARD_FAILURE_BACKOFF_MAX_MS },
-  { key: 'actor-ts.sharding.shard-failure-backoff.random-factor', kind: 'number', constant: DEFAULT_SHARD_FAILURE_BACKOFF_RANDOM_FACTOR },
-  { key: 'actor-ts.sharding.shard-failure-backoff.reset-after', kind: 'duration', constant: DEFAULT_SHARD_FAILURE_BACKOFF_RESET_AFTER_MS },
+  {
+    key: 'actor-ts.sharding.shard-failure-backoff.random-factor',
+    kind: 'number',
+    constant: DEFAULT_SHARD_FAILURE_BACKOFF_RANDOM_FACTOR,
+  },
+  {
+    key: 'actor-ts.sharding.shard-failure-backoff.reset-after',
+    kind: 'duration',
+    constant: DEFAULT_SHARD_FAILURE_BACKOFF_RESET_AFTER_MS,
+  },
   // The entity restart backoff ships on for the same reason (#1437); the same
   // `number` kind for its fraction.
   { key: 'actor-ts.sharding.entity-restart-backoff.min', kind: 'duration', constant: DEFAULT_ENTITY_RESTART_BACKOFF_MIN_MS },
   { key: 'actor-ts.sharding.entity-restart-backoff.max', kind: 'duration', constant: DEFAULT_ENTITY_RESTART_BACKOFF_MAX_MS },
-  { key: 'actor-ts.sharding.entity-restart-backoff.random-factor', kind: 'number', constant: DEFAULT_ENTITY_RESTART_BACKOFF_RANDOM_FACTOR },
-  { key: 'actor-ts.sharding.entity-restart-backoff.reset-after', kind: 'duration', constant: DEFAULT_ENTITY_RESTART_BACKOFF_RESET_AFTER_MS },
+  {
+    key: 'actor-ts.sharding.entity-restart-backoff.random-factor',
+    kind: 'number',
+    constant: DEFAULT_ENTITY_RESTART_BACKOFF_RANDOM_FACTOR,
+  },
+  {
+    key: 'actor-ts.sharding.entity-restart-backoff.reset-after',
+    kind: 'duration',
+    constant: DEFAULT_ENTITY_RESTART_BACKOFF_RESET_AFTER_MS,
+  },
   // The five `passivation.*` leaves are all real defaults rather than feature
   // switches, `admission-window-proportion = 0` included: `settingsToConfig`
   // resolves every one of them whether or not there is a cap, so the off state
   // is a resolved `0` and not the field being absent (#848).
   { key: 'actor-ts.sharding.passivation.replacement', kind: 'string', constant: DEFAULT_PASSIVATION_REPLACEMENT },
-  { key: 'actor-ts.sharding.passivation.segmented-protected-proportion', kind: 'number', constant: DEFAULT_PASSIVATION_SEGMENTED_PROTECTED_PROPORTION },
-  { key: 'actor-ts.sharding.passivation.admission-window-proportion', kind: 'number', constant: DEFAULT_PASSIVATION_ADMISSION_WINDOW_PROPORTION },
+  {
+    key: 'actor-ts.sharding.passivation.segmented-protected-proportion',
+    kind: 'number',
+    constant: DEFAULT_PASSIVATION_SEGMENTED_PROTECTED_PROPORTION,
+  },
+  {
+    key: 'actor-ts.sharding.passivation.admission-window-proportion',
+    kind: 'number',
+    constant: DEFAULT_PASSIVATION_ADMISSION_WINDOW_PROPORTION,
+  },
   { key: 'actor-ts.sharding.passivation.admission-filter', kind: 'string', constant: DEFAULT_PASSIVATION_ADMISSION_FILTER },
   { key: 'actor-ts.sharding.passivation.stop-timeout', kind: 'duration', constant: DEFAULT_PASSIVATION_STOP_TIMEOUT_MS },
 
@@ -658,8 +931,16 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   { key: 'actor-ts.distributed-data.max-gossip-bytes', kind: 'bytes', constant: DEFAULT_MAX_GOSSIP_BYTES },
   { key: 'actor-ts.distributed-data.log-data-size-exceeding', kind: 'bytes', constant: DEFAULT_LOG_DATA_SIZE_EXCEEDING_BYTES },
   { key: 'actor-ts.distributed-data.pruning-interval', kind: 'duration', constant: DEFAULT_PRUNING_INTERVAL_MS },
-  { key: 'actor-ts.distributed-data.max-pruning-dissemination', kind: 'duration', constant: DEFAULT_MAX_PRUNING_DISSEMINATION_MS },
-  { key: 'actor-ts.distributed-data.pruning-marker-time-to-live', kind: 'duration', constant: DEFAULT_PRUNING_MARKER_TIME_TO_LIVE_MS },
+  {
+    key: 'actor-ts.distributed-data.max-pruning-dissemination',
+    kind: 'duration',
+    constant: DEFAULT_MAX_PRUNING_DISSEMINATION_MS,
+  },
+  {
+    key: 'actor-ts.distributed-data.pruning-marker-time-to-live',
+    kind: 'duration',
+    constant: DEFAULT_PRUNING_MARKER_TIME_TO_LIVE_MS,
+  },
 
   /* --- mailbox --- */
   // The sibling leaf, `mailbox.default.capacity`, is a FEATURE_SWITCHES entry:
@@ -677,8 +958,16 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
 
   /* --- diagnostics --- */
   { key: 'actor-ts.diagnostics.log-dead-letters', kind: 'int', constant: DEFAULT_LOG_DEAD_LETTERS },
-  { key: 'actor-ts.diagnostics.log-dead-letters-during-shutdown', kind: 'bool', constant: DEFAULT_LOG_DEAD_LETTERS_DURING_SHUTDOWN },
-  { key: 'actor-ts.diagnostics.log-dead-letters-suspend-duration', kind: 'duration', constant: DEFAULT_LOG_DEAD_LETTERS_SUSPEND_DURATION_MS },
+  {
+    key: 'actor-ts.diagnostics.log-dead-letters-during-shutdown',
+    kind: 'bool',
+    constant: DEFAULT_LOG_DEAD_LETTERS_DURING_SHUTDOWN,
+  },
+  {
+    key: 'actor-ts.diagnostics.log-dead-letters-suspend-duration',
+    kind: 'duration',
+    constant: DEFAULT_LOG_DEAD_LETTERS_SUSPEND_DURATION_MS,
+  },
   // The four #867 switches are in the table rather than in `FEATURE_SWITCHES`,
   // and the distinction that list draws is the reason: its members have no
   // `DEFAULT_*` constant to disagree with, because their off state IS the
@@ -698,9 +987,17 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   { key: 'actor-ts.reliable-delivery.producer.resend-timeout', kind: 'duration', constant: DEFAULT_RESEND_TIMEOUT_MS },
   { key: 'actor-ts.reliable-delivery.producer.window-size', kind: 'int', constant: DEFAULT_WINDOW_SIZE },
   { key: 'actor-ts.reliable-delivery.consumer.max-producers', kind: 'int', constant: DEFAULT_MAX_PRODUCERS },
-  { key: 'actor-ts.reliable-delivery.consumer.producer-idle-time-to-live', kind: 'duration', constant: DEFAULT_PRODUCER_IDLE_TTL_MS },
+  {
+    key: 'actor-ts.reliable-delivery.consumer.producer-idle-time-to-live',
+    kind: 'duration',
+    constant: DEFAULT_PRODUCER_IDLE_TTL_MS,
+  },
   { key: 'actor-ts.reliable-delivery.consumer.max-out-of-order', kind: 'int', constant: DEFAULT_MAX_OUT_OF_ORDER },
-  { key: 'actor-ts.reliable-delivery.consumer.max-incarnations-per-producer', kind: 'int', constant: DEFAULT_MAX_INCARNATIONS_PER_PRODUCER },
+  {
+    key: 'actor-ts.reliable-delivery.consumer.max-incarnations-per-producer',
+    kind: 'int',
+    constant: DEFAULT_MAX_INCARNATIONS_PER_PRODUCER,
+  },
 
   /* --- circuit breaker --- */
   // `call-timeout` is comment-only in reference.conf and so is not part of the
@@ -710,7 +1007,11 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // see FEATURE_SWITCHES (#864).
   { key: 'actor-ts.circuit-breaker.default.max-failures', kind: 'int', constant: DEFAULT_CIRCUIT_BREAKER_MAX_FAILURES },
   { key: 'actor-ts.circuit-breaker.default.reset-timeout', kind: 'duration', constant: DEFAULT_CIRCUIT_BREAKER_RESET_TIMEOUT_MS },
-  { key: 'actor-ts.circuit-breaker.default.max-reset-timeout', kind: 'duration', constant: DEFAULT_CIRCUIT_BREAKER_MAX_RESET_TIMEOUT_MS },
+  {
+    key: 'actor-ts.circuit-breaker.default.max-reset-timeout',
+    kind: 'duration',
+    constant: DEFAULT_CIRCUIT_BREAKER_MAX_RESET_TIMEOUT_MS,
+  },
   // `number`, not `int`, because `readCircuitBreakerOptionsFromConfig` takes
   // both with `getNumber`.  The literals do not decide it: `1.0` and `0.0`
   // parse as 1 and 0, which `getInt` reads without complaint.  An `int` label
@@ -724,11 +1025,23 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // carry no leaf and there is nothing here to assert about them (#859).
   // `backend` ships `none`, the selector's own default (#1454).
   { key: 'actor-ts.coordination.lease.backend', kind: 'string', constant: DEFAULT_LEASE_BACKEND },
-  { key: 'actor-ts.coordination.lease.kubernetes.namespace-path', kind: 'string', constant: DEFAULT_SERVICE_ACCOUNT_NAMESPACE_PATH },
+  {
+    key: 'actor-ts.coordination.lease.kubernetes.namespace-path',
+    kind: 'string',
+    constant: DEFAULT_SERVICE_ACCOUNT_NAMESPACE_PATH,
+  },
   { key: 'actor-ts.coordination.lease.kubernetes.token-path', kind: 'string', constant: DEFAULT_SERVICE_ACCOUNT_TOKEN_PATH },
   { key: 'actor-ts.coordination.lease.kubernetes.ca-path', kind: 'string', constant: DEFAULT_SERVICE_ACCOUNT_CA_PATH },
-  { key: 'actor-ts.coordination.lease.kubernetes.token-reload-interval', kind: 'duration', constant: DEFAULT_TOKEN_RELOAD_INTERVAL_MS },
-  { key: 'actor-ts.coordination.lease.kubernetes.operation-timeout', kind: 'duration', constant: DEFAULT_K8S_OPERATION_TIMEOUT_MS },
+  {
+    key: 'actor-ts.coordination.lease.kubernetes.token-reload-interval',
+    kind: 'duration',
+    constant: DEFAULT_TOKEN_RELOAD_INTERVAL_MS,
+  },
+  {
+    key: 'actor-ts.coordination.lease.kubernetes.operation-timeout',
+    kind: 'duration',
+    constant: DEFAULT_K8S_OPERATION_TIMEOUT_MS,
+  },
   { key: 'actor-ts.coordination.lease.kubernetes.lease-name-max-length', kind: 'int', constant: DEFAULT_LEASE_NAME_MAX_LENGTH },
 
   /* --- backoff supervisor --- */
@@ -794,8 +1107,16 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   { key: 'actor-ts.sharded-daemon-process.liveness-interval', kind: 'duration', constant: DEFAULT_DAEMON_LIVENESS_INTERVAL_MS },
 
   /* --- message boundary (#1386) --- */
-  { key: 'actor-ts.diagnostics.message-boundary.structured-clone', kind: 'string', constant: DEFAULT_MESSAGE_BOUNDARY_STRUCTURED_CLONE },
-  { key: 'actor-ts.diagnostics.message-boundary.serializer-round-trip', kind: 'string', constant: DEFAULT_MESSAGE_BOUNDARY_SERIALIZER_ROUND_TRIP },
+  {
+    key: 'actor-ts.diagnostics.message-boundary.structured-clone',
+    kind: 'string',
+    constant: DEFAULT_MESSAGE_BOUNDARY_STRUCTURED_CLONE,
+  },
+  {
+    key: 'actor-ts.diagnostics.message-boundary.serializer-round-trip',
+    kind: 'string',
+    constant: DEFAULT_MESSAGE_BOUNDARY_SERIALIZER_ROUND_TRIP,
+  },
 
   /* --- parallelism (#1563): the module is code-only, so the block has exactly these six leaves --- */
   { key: 'actor-ts.parallelism.workers', kind: 'int', constant: DEFAULT_PARALLELISM_WORKERS },
@@ -995,9 +1316,17 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   { key: 'actor-ts.persistence.journal.cloudflare-d1.auto-create-tables', kind: 'bool', constant: DEFAULT_AUTO_CREATE_TABLES },
   { key: 'actor-ts.persistence.snapshot-store.cloudflare-d1.snapshots-table', kind: 'string', constant: DEFAULT_SNAPSHOTS_TABLE },
   { key: 'actor-ts.persistence.snapshot-store.cloudflare-d1.keep-n', kind: 'int', constant: DEFAULT_SNAPSHOT_KEEP_N },
-  { key: 'actor-ts.persistence.snapshot-store.cloudflare-d1.auto-create-tables', kind: 'bool', constant: DEFAULT_AUTO_CREATE_TABLES },
+  {
+    key: 'actor-ts.persistence.snapshot-store.cloudflare-d1.auto-create-tables',
+    kind: 'bool',
+    constant: DEFAULT_AUTO_CREATE_TABLES,
+  },
   { key: 'actor-ts.persistence.durable-state.cloudflare-d1.table', kind: 'string', constant: DEFAULT_DURABLE_STATE_TABLE },
-  { key: 'actor-ts.persistence.durable-state.cloudflare-d1.auto-create-tables', kind: 'bool', constant: DEFAULT_AUTO_CREATE_TABLES },
+  {
+    key: 'actor-ts.persistence.durable-state.cloudflare-d1.auto-create-tables',
+    kind: 'bool',
+    constant: DEFAULT_AUTO_CREATE_TABLES,
+  },
   // D1's API endpoint is a real default rather than a placeholder — every
   // deployment uses it, and `buildD1Client` falls back to the same constant, so
   // the three published copies are checkable against the one in force.
@@ -1009,11 +1338,23 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // to.  A bare `30000` would read the same through every numeric getter, so
   // the unit is what lets the label say duration and bytes rather than count.
   { key: 'actor-ts.persistence.journal.cloudflare-d1.timeout', kind: 'duration', constant: DEFAULT_D1_TIMEOUT_MS },
-  { key: 'actor-ts.persistence.journal.cloudflare-d1.max-response-bytes', kind: 'bytes', constant: DEFAULT_D1_MAX_RESPONSE_BYTES },
+  {
+    key: 'actor-ts.persistence.journal.cloudflare-d1.max-response-bytes',
+    kind: 'bytes',
+    constant: DEFAULT_D1_MAX_RESPONSE_BYTES,
+  },
   { key: 'actor-ts.persistence.snapshot-store.cloudflare-d1.timeout', kind: 'duration', constant: DEFAULT_D1_TIMEOUT_MS },
-  { key: 'actor-ts.persistence.snapshot-store.cloudflare-d1.max-response-bytes', kind: 'bytes', constant: DEFAULT_D1_MAX_RESPONSE_BYTES },
+  {
+    key: 'actor-ts.persistence.snapshot-store.cloudflare-d1.max-response-bytes',
+    kind: 'bytes',
+    constant: DEFAULT_D1_MAX_RESPONSE_BYTES,
+  },
   { key: 'actor-ts.persistence.durable-state.cloudflare-d1.timeout', kind: 'duration', constant: DEFAULT_D1_TIMEOUT_MS },
-  { key: 'actor-ts.persistence.durable-state.cloudflare-d1.max-response-bytes', kind: 'bytes', constant: DEFAULT_D1_MAX_RESPONSE_BYTES },
+  {
+    key: 'actor-ts.persistence.durable-state.cloudflare-d1.max-response-bytes',
+    kind: 'bytes',
+    constant: DEFAULT_D1_MAX_RESPONSE_BYTES,
+  },
   // The non-relational family (#872, slice 3).  Mongo reuses the three shared
   // name constants because its collections hold the same three corpora — the
   // JSDoc on `DEFAULT_EVENTS_TABLE` already says "table (or collection)" — while
@@ -1026,11 +1367,19 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   { key: 'actor-ts.persistence.snapshot-store.mongodb.database-name', kind: 'string', constant: DEFAULT_MONGO_DATABASE },
   { key: 'actor-ts.persistence.snapshot-store.mongodb.snapshots-collection', kind: 'string', constant: DEFAULT_SNAPSHOTS_TABLE },
   { key: 'actor-ts.persistence.snapshot-store.mongodb.keep-n', kind: 'int', constant: DEFAULT_SNAPSHOT_KEEP_N },
-  { key: 'actor-ts.persistence.snapshot-store.mongodb.auto-create-indexes', kind: 'bool', constant: DEFAULT_MONGO_AUTO_CREATE_INDEXES },
+  {
+    key: 'actor-ts.persistence.snapshot-store.mongodb.auto-create-indexes',
+    kind: 'bool',
+    constant: DEFAULT_MONGO_AUTO_CREATE_INDEXES,
+  },
   { key: 'actor-ts.persistence.durable-state.mongodb.database-name', kind: 'string', constant: DEFAULT_MONGO_DATABASE },
   { key: 'actor-ts.persistence.durable-state.mongodb.collection', kind: 'string', constant: DEFAULT_DURABLE_STATE_TABLE },
   { key: 'actor-ts.persistence.journal.dynamodb.events-table', kind: 'string', constant: DEFAULT_DYNAMODB_EVENTS_TABLE },
-  { key: 'actor-ts.persistence.snapshot-store.dynamodb.snapshots-table', kind: 'string', constant: DEFAULT_DYNAMODB_SNAPSHOTS_TABLE },
+  {
+    key: 'actor-ts.persistence.snapshot-store.dynamodb.snapshots-table',
+    kind: 'string',
+    constant: DEFAULT_DYNAMODB_SNAPSHOTS_TABLE,
+  },
   { key: 'actor-ts.persistence.snapshot-store.dynamodb.keep-n', kind: 'int', constant: DEFAULT_SNAPSHOT_KEEP_N },
   { key: 'actor-ts.persistence.durable-state.dynamodb.table', kind: 'string', constant: DEFAULT_DYNAMODB_DURABLE_STATE_TABLE },
   // DynamoDB's table provisioning (#1490), under all three blocks.  The billing
@@ -1038,26 +1387,58 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // row is pinned through the reader's own table: change the constant and the
   // published value it expects changes with it.  The capacity pair ships as a
   // comment, so it has no row.
-  { key: 'actor-ts.persistence.journal.dynamodb.billing-mode', kind: 'string', constant: hoconSpellingOf(DYNAMODB_BILLING_MODES, DEFAULT_DYNAMODB_BILLING_MODE) },
-  { key: 'actor-ts.persistence.journal.dynamodb.table-ready-timeout', kind: 'duration', constant: DEFAULT_DYNAMODB_TABLE_READY_TIMEOUT_MS },
+  {
+    key: 'actor-ts.persistence.journal.dynamodb.billing-mode',
+    kind: 'string',
+    constant: hoconSpellingOf(DYNAMODB_BILLING_MODES, DEFAULT_DYNAMODB_BILLING_MODE),
+  },
+  {
+    key: 'actor-ts.persistence.journal.dynamodb.table-ready-timeout',
+    kind: 'duration',
+    constant: DEFAULT_DYNAMODB_TABLE_READY_TIMEOUT_MS,
+  },
   { key: 'actor-ts.persistence.journal.dynamodb.auto-create-tables', kind: 'bool', constant: DEFAULT_AUTO_CREATE_TABLES },
-  { key: 'actor-ts.persistence.snapshot-store.dynamodb.billing-mode', kind: 'string', constant: hoconSpellingOf(DYNAMODB_BILLING_MODES, DEFAULT_DYNAMODB_BILLING_MODE) },
-  { key: 'actor-ts.persistence.snapshot-store.dynamodb.table-ready-timeout', kind: 'duration', constant: DEFAULT_DYNAMODB_TABLE_READY_TIMEOUT_MS },
+  {
+    key: 'actor-ts.persistence.snapshot-store.dynamodb.billing-mode',
+    kind: 'string',
+    constant: hoconSpellingOf(DYNAMODB_BILLING_MODES, DEFAULT_DYNAMODB_BILLING_MODE),
+  },
+  {
+    key: 'actor-ts.persistence.snapshot-store.dynamodb.table-ready-timeout',
+    kind: 'duration',
+    constant: DEFAULT_DYNAMODB_TABLE_READY_TIMEOUT_MS,
+  },
   { key: 'actor-ts.persistence.snapshot-store.dynamodb.auto-create-tables', kind: 'bool', constant: DEFAULT_AUTO_CREATE_TABLES },
-  { key: 'actor-ts.persistence.durable-state.dynamodb.billing-mode', kind: 'string', constant: hoconSpellingOf(DYNAMODB_BILLING_MODES, DEFAULT_DYNAMODB_BILLING_MODE) },
-  { key: 'actor-ts.persistence.durable-state.dynamodb.table-ready-timeout', kind: 'duration', constant: DEFAULT_DYNAMODB_TABLE_READY_TIMEOUT_MS },
+  {
+    key: 'actor-ts.persistence.durable-state.dynamodb.billing-mode',
+    kind: 'string',
+    constant: hoconSpellingOf(DYNAMODB_BILLING_MODES, DEFAULT_DYNAMODB_BILLING_MODE),
+  },
+  {
+    key: 'actor-ts.persistence.durable-state.dynamodb.table-ready-timeout',
+    kind: 'duration',
+    constant: DEFAULT_DYNAMODB_TABLE_READY_TIMEOUT_MS,
+  },
   { key: 'actor-ts.persistence.durable-state.dynamodb.auto-create-tables', kind: 'bool', constant: DEFAULT_AUTO_CREATE_TABLES },
   // Cassandra's two blocks.  The topology pair is published under both because
   // the journal and the snapshot store are selected independently and may name
   // different clusters, and both copies are pinned to the one constant
   // `createCassandraClient` reads — two published numbers with one number
   // behind them is exactly what this table exists to keep honest.
-  { key: 'actor-ts.persistence.journal.cassandra.local-data-center', kind: 'string', constant: DEFAULT_CASSANDRA_LOCAL_DATA_CENTER },
+  {
+    key: 'actor-ts.persistence.journal.cassandra.local-data-center',
+    kind: 'string',
+    constant: DEFAULT_CASSANDRA_LOCAL_DATA_CENTER,
+  },
   { key: 'actor-ts.persistence.journal.cassandra.port', kind: 'int', constant: DEFAULT_CASSANDRA_PORT },
   { key: 'actor-ts.persistence.journal.cassandra.events-table', kind: 'string', constant: DEFAULT_EVENTS_TABLE },
   { key: 'actor-ts.persistence.journal.cassandra.metadata-table', kind: 'string', constant: DEFAULT_CASSANDRA_METADATA_TABLE },
   { key: 'actor-ts.persistence.journal.cassandra.all-ids-table', kind: 'string', constant: DEFAULT_CASSANDRA_ALL_IDS_TABLE },
-  { key: 'actor-ts.persistence.journal.cassandra.compaction-marks-table', kind: 'string', constant: DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE },
+  {
+    key: 'actor-ts.persistence.journal.cassandra.compaction-marks-table',
+    kind: 'string',
+    constant: DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE,
+  },
   { key: 'actor-ts.persistence.journal.cassandra.tag-index-table', kind: 'string', constant: DEFAULT_CASSANDRA_TAG_INDEX_TABLE },
   { key: 'actor-ts.persistence.journal.cassandra.partition-size', kind: 'int', constant: DEFAULT_CASSANDRA_PARTITION_SIZE },
   { key: 'actor-ts.persistence.journal.cassandra.auto-create-tables', kind: 'bool', constant: DEFAULT_AUTO_CREATE_TABLES },
@@ -1065,9 +1446,21 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // NOT the field being absent — absent means on, because a Cassandra INSERT is
   // an upsert and without the Paxos claim two concurrent appends silently
   // overwrite one another.  A published `off` would be a correctness change.
-  { key: 'actor-ts.persistence.journal.cassandra.lightweight-transactions', kind: 'bool', constant: DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS },
-  { key: 'actor-ts.persistence.journal.cassandra.repair-on-recovery', kind: 'bool', constant: DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY },
-  { key: 'actor-ts.persistence.snapshot-store.cassandra.local-data-center', kind: 'string', constant: DEFAULT_CASSANDRA_LOCAL_DATA_CENTER },
+  {
+    key: 'actor-ts.persistence.journal.cassandra.lightweight-transactions',
+    kind: 'bool',
+    constant: DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS,
+  },
+  {
+    key: 'actor-ts.persistence.journal.cassandra.repair-on-recovery',
+    kind: 'bool',
+    constant: DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY,
+  },
+  {
+    key: 'actor-ts.persistence.snapshot-store.cassandra.local-data-center',
+    kind: 'string',
+    constant: DEFAULT_CASSANDRA_LOCAL_DATA_CENTER,
+  },
   { key: 'actor-ts.persistence.snapshot-store.cassandra.port', kind: 'int', constant: DEFAULT_CASSANDRA_PORT },
   { key: 'actor-ts.persistence.snapshot-store.cassandra.snapshots-table', kind: 'string', constant: DEFAULT_SNAPSHOTS_TABLE },
   { key: 'actor-ts.persistence.snapshot-store.cassandra.keep-n', kind: 'int', constant: DEFAULT_SNAPSHOT_KEEP_N },
@@ -1076,18 +1469,54 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // blocks.  The class is published kebab-case and the constant is CQL's class
   // name, so the row goes through the reader's table, as the DynamoDB billing
   // mode's does.  The data-center list ships as a comment, so it has no row.
-  { key: 'actor-ts.persistence.journal.cassandra.replication.class', kind: 'string', constant: hoconSpellingOf(CASSANDRA_REPLICATION_CLASSES, DEFAULT_CASSANDRA_REPLICATION_CLASS) },
-  { key: 'actor-ts.persistence.journal.cassandra.replication.replication-factor', kind: 'int', constant: DEFAULT_CASSANDRA_REPLICATION_FACTOR },
-  { key: 'actor-ts.persistence.snapshot-store.cassandra.replication.class', kind: 'string', constant: hoconSpellingOf(CASSANDRA_REPLICATION_CLASSES, DEFAULT_CASSANDRA_REPLICATION_CLASS) },
-  { key: 'actor-ts.persistence.snapshot-store.cassandra.replication.replication-factor', kind: 'int', constant: DEFAULT_CASSANDRA_REPLICATION_FACTOR },
+  {
+    key: 'actor-ts.persistence.journal.cassandra.replication.class',
+    kind: 'string',
+    constant: hoconSpellingOf(CASSANDRA_REPLICATION_CLASSES, DEFAULT_CASSANDRA_REPLICATION_CLASS),
+  },
+  {
+    key: 'actor-ts.persistence.journal.cassandra.replication.replication-factor',
+    kind: 'int',
+    constant: DEFAULT_CASSANDRA_REPLICATION_FACTOR,
+  },
+  {
+    key: 'actor-ts.persistence.snapshot-store.cassandra.replication.class',
+    kind: 'string',
+    constant: hoconSpellingOf(CASSANDRA_REPLICATION_CLASSES, DEFAULT_CASSANDRA_REPLICATION_CLASS),
+  },
+  {
+    key: 'actor-ts.persistence.snapshot-store.cassandra.replication.replication-factor',
+    kind: 'int',
+    constant: DEFAULT_CASSANDRA_REPLICATION_FACTOR,
+  },
 
   /* --- object storage --- */
   { key: 'actor-ts.persistence.snapshot-store.object-storage.keep-n', kind: 'int', constant: DEFAULT_SNAPSHOT_KEEP_N },
-  { key: 'actor-ts.persistence.snapshot-store.object-storage.max-decompressed-bytes', kind: 'bytes', constant: DEFAULT_MAX_DECOMPRESSED_BYTES },
-  { key: 'actor-ts.persistence.snapshot-store.object-storage.compression.algorithm', kind: 'string', constant: DEFAULT_OBJECT_STORAGE_COMPRESSION_ALGORITHM },
-  { key: 'actor-ts.persistence.snapshot-store.object-storage.encryption.mode', kind: 'string', constant: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE },
-  { key: 'actor-ts.persistence.snapshot-store.object-storage.filesystem.lock-timeout', kind: 'duration', constant: DEFAULT_LOCK_TIMEOUT_MS },
-  { key: 'actor-ts.persistence.snapshot-store.object-storage.filesystem.stale-lock', kind: 'duration', constant: DEFAULT_STALE_LOCK_MS },
+  {
+    key: 'actor-ts.persistence.snapshot-store.object-storage.max-decompressed-bytes',
+    kind: 'bytes',
+    constant: DEFAULT_MAX_DECOMPRESSED_BYTES,
+  },
+  {
+    key: 'actor-ts.persistence.snapshot-store.object-storage.compression.algorithm',
+    kind: 'string',
+    constant: DEFAULT_OBJECT_STORAGE_COMPRESSION_ALGORITHM,
+  },
+  {
+    key: 'actor-ts.persistence.snapshot-store.object-storage.encryption.mode',
+    kind: 'string',
+    constant: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE,
+  },
+  {
+    key: 'actor-ts.persistence.snapshot-store.object-storage.filesystem.lock-timeout',
+    kind: 'duration',
+    constant: DEFAULT_LOCK_TIMEOUT_MS,
+  },
+  {
+    key: 'actor-ts.persistence.snapshot-store.object-storage.filesystem.stale-lock',
+    kind: 'duration',
+    constant: DEFAULT_STALE_LOCK_MS,
+  },
 
   /* --- projection --- */
   { key: 'actor-ts.projection.recovery-strategy', kind: 'string', constant: DEFAULT_PROJECTION_RECOVERY_STRATEGY },
@@ -1604,10 +2033,7 @@ function bareNumber(literal: ConfigValue | undefined): number | undefined {
   return undefined;
 }
 
-const assertedKeys = new Set<string>([
-  ...DOCUMENTED_DEFAULTS.map((entry) => entry.key),
-  ...DELIBERATE_DIVERGENCES,
-]);
+const assertedKeys = new Set<string>([...DOCUMENTED_DEFAULTS.map((entry) => entry.key), ...DELIBERATE_DIVERGENCES]);
 const unassertedKeys = new Set<string>(UNASSERTED_LEAVES);
 
 const reference = Config.parseString(REFERENCE_CONF);
@@ -1620,10 +2046,7 @@ const readers = {
   string: (key: string) => reference.getString(key),
   bool: (key: string) => reference.getBoolean(key),
   list: (key: string) => reference.getStringList(key),
-} as const satisfies Record<
-  DefaultKind,
-  (key: string) => number | string | boolean | readonly string[]
->;
+} as const satisfies Record<DefaultKind, (key: string) => number | string | boolean | readonly string[]>;
 
 /* ------------------------ each label against its reader ------------------------ */
 
@@ -1634,11 +2057,13 @@ const readers = {
  */
 const probes: readonly ConfigProbe[] = CONFIG_READER_REGISTRY.flatMap((entry) => [
   { label: entryLabel(entry), read: entry.read },
-  ...(entry.contexts ?? []).map((context): ConfigProbe => ({
-    label: `${entryLabel(entry)} [${context.name}]`,
-    read: entry.read,
-    overlay: context.overlay,
-  })),
+  ...(entry.contexts ?? []).map(
+    (context): ConfigProbe => ({
+      label: `${entryLabel(entry)} [${context.name}]`,
+      read: entry.read,
+      overlay: context.overlay,
+    }),
+  ),
 ]);
 const baselines = probes.map((probe) => baselineOf(probe, reference));
 
@@ -1648,7 +2073,8 @@ type UnionRow = {
   readonly reason: string;
 };
 
-const WORD_OR_COUNT = 'the leaf is the word auto or a count: the reader hands any other word to getInt, '
+const WORD_OR_COUNT =
+  'the leaf is the word auto or a count: the reader hands any other word to getInt, '
   + 'which refuses it as the wrong kind, so the check sets a count';
 
 /**
@@ -1663,21 +2089,33 @@ const UNION_ROWS: ReadonlyMap<string, UnionRow> = new Map<string, UnionRow>([
   ['actor-ts.offload-pool.size', { value: 3, reason: WORD_OR_COUNT }],
   ['actor-ts.worker-cluster.workers', { value: 3, reason: WORD_OR_COUNT }],
   ['actor-ts.worker-mesh.workers', { value: 3, reason: WORD_OR_COUNT }],
-  ['actor-ts.backoff-supervisor.reset-counter', {
-    value: '5s',
-    reason: 'the leaf is the word after-min-stable or a duration: the reader parses any other word as a '
-      + 'duration and refuses it as one, so the check sets a duration',
-  }],
-  ['actor-ts.backoff-supervisor.drain-grace', {
-    value: '5ms',
-    reason: 'the leaf is the word auto or a duration: the reader parses any other word as a duration and '
-      + 'refuses it as one, so the check sets a duration',
-  }],
-  ['actor-ts.cluster.failure-detector.phi.expected-response-after', {
-    value: '5s',
-    reason: 'the leaf is the word auto or a duration: the reader parses any other word as a duration and '
-      + 'refuses it as one, so the check sets a duration',
-  }],
+  [
+    'actor-ts.backoff-supervisor.reset-counter',
+    {
+      value: '5s',
+      reason:
+        'the leaf is the word after-min-stable or a duration: the reader parses any other word as a '
+        + 'duration and refuses it as one, so the check sets a duration',
+    },
+  ],
+  [
+    'actor-ts.backoff-supervisor.drain-grace',
+    {
+      value: '5ms',
+      reason:
+        'the leaf is the word auto or a duration: the reader parses any other word as a duration and '
+        + 'refuses it as one, so the check sets a duration',
+    },
+  ],
+  [
+    'actor-ts.cluster.failure-detector.phi.expected-response-after',
+    {
+      value: '5s',
+      reason:
+        'the leaf is the word auto or a duration: the reader parses any other word as a duration and '
+        + 'refuses it as one, so the check sets a duration',
+    },
+  ],
 ]);
 
 /**
@@ -1704,7 +2142,12 @@ function quantityOf(literal: ConfigValue | undefined, parse: (input: string) => 
 }
 
 const SWITCH_FLIPS: ReadonlyMap<string, string> = new Map([
-  ['on', 'off'], ['off', 'on'], ['yes', 'no'], ['no', 'yes'], ['true', 'false'], ['false', 'true'],
+  ['on', 'off'],
+  ['off', 'on'],
+  ['yes', 'no'],
+  ['no', 'yes'],
+  ['true', 'false'],
+  ['false', 'true'],
 ]);
 
 /** The other value of a switch (`false` for `true`, `on` for `off`); `true` for a literal that is none. */
@@ -1772,14 +2215,14 @@ function expectTakenAsLabelled(key: string, kind: DefaultKind): void {
   expect(
     verdict.kindMismatches,
     `${key} is labelled ${kind}, and ${JSON.stringify(value)}, a value of that kind, is refused as the wrong `
-    + `kind by ${verdict.kindMismatches.join('; ')}. Relabel the row to the kind its reader takes; a leaf that `
-    + 'takes a word or a quantity goes into UNION_ROWS with the other arm\'s value.',
+      + `kind by ${verdict.kindMismatches.join('; ')}. Relabel the row to the kind its reader takes; a leaf that `
+      + "takes a word or a quantity goes into UNION_ROWS with the other arm's value.",
   ).toEqual([]);
   expect(
     verdict.observedBy.length + verdict.refusedBy.length,
     `${key} is labelled ${kind}, and no registered reader answers to ${JSON.stringify(value)}: none of the `
-    + `${probes.length} probes changed its answer or refused it. Register the reader that reads the key in `
-    + 'tests/util/ConfigReaderRegistry.ts, or fix the one that should.',
+      + `${probes.length} probes changed its answer or refused it. Register the reader that reads the key in `
+      + 'tests/util/ConfigReaderRegistry.ts, or fix the one that should.',
   ).toBeGreaterThan(0);
 }
 
@@ -1794,13 +2237,13 @@ function expectOffKindRefused(key: string, kind: DefaultKind): void {
     expect(
       verdict.observedBy,
       `${key} is labelled ${kind}, whose getter refuses ${JSON.stringify(value)}, but `
-      + `${verdict.observedBy.join(', ')} took it and answered differently: that reader takes the key with an `
-      + 'accessor of another kind. Relabel the row to the kind it takes.',
+        + `${verdict.observedBy.join(', ')} took it and answered differently: that reader takes the key with an `
+        + 'accessor of another kind. Relabel the row to the kind it takes.',
     ).toEqual([]);
     expect(
       verdict.kindMismatches.length + verdict.refusedBy.length,
       `${key} is labelled ${kind}, and no registered reader refused ${JSON.stringify(value)}, which its getter `
-      + 'refuses: the reader drops the value without a word, or does not read the key at all.',
+        + 'refuses: the reader drops the value without a word, or does not read the key at all.',
     ).toBeGreaterThan(0);
   }
 }
@@ -1821,12 +2264,12 @@ describe('documented defaults match the constants they are published from', () =
     expect(
       assertedKeys.has(leaf) || unassertedKeys.has(leaf),
       `${leaf} ships in reference.conf — and therefore on both reference-conf.mdx `
-      + 'pages — but this test says nothing about its value. Add it to '
-      + 'DOCUMENTED_DEFAULTS with the DEFAULT_* constant it is published from; if '
-      + 'it has no constant, or is a level name, a placeholder or a feature '
-      + 'switch, put it in the matching unasserted group and say why there. '
-      + 'A new block landing with no entry at all is how the dead-letters keys '
-      + 'went unasserted for a day.',
+        + 'pages — but this test says nothing about its value. Add it to '
+        + 'DOCUMENTED_DEFAULTS with the DEFAULT_* constant it is published from; if '
+        + 'it has no constant, or is a level name, a placeholder or a feature '
+        + 'switch, put it in the matching unasserted group and say why there. '
+        + 'A new block landing with no entry at all is how the dead-letters keys '
+        + 'went unasserted for a day.',
     ).toBe(true);
   });
 
@@ -1841,8 +2284,7 @@ describe('documented defaults match the constants they are published from', () =
     // Same reasoning as NoDeadConfigKeys' KNOWN_DEAD_KEYS check: an exemption
     // that outlives its key silently excuses nothing and reads as coverage.
     for (const key of UNASSERTED_LEAVES) {
-      expect(referenceLeaves, `${key} is listed as unasserted but is no longer in reference.conf`)
-        .toContain(key);
+      expect(referenceLeaves, `${key} is listed as unasserted but is no longer in reference.conf`).toContain(key);
     }
     expect(new Set(UNASSERTED_LEAVES).size).toBe(UNASSERTED_LEAVES.length);
   });
@@ -1869,13 +2311,14 @@ describe('documented defaults match the constants they are published from', () =
       expect(
         bare === undefined || bare === 0,
         `${key} is labelled ${kind} but publishes the bare number ${String(bare)}, which names no unit: `
-        + 'getNumber, getDuration and getBytes read it alike, and getInt too when it is whole. Publish it with '
-        + 'its unit, in REFERENCE_CONF and both reference-conf.mdx pages, or relabel the row int or number if '
-        + 'its reader takes a plain number.',
+          + 'getNumber, getDuration and getBytes read it alike, and getInt too when it is whole. Publish it with '
+          + 'its unit, in REFERENCE_CONF and both reference-conf.mdx pages, or relabel the row int or number if '
+          + 'its reader takes a plain number.',
       ).toBe(true);
     }
     const published = readers[kind](key);
-    const message = `reference.conf publishes a different default for ${key} than the constant it is `
+    const message =
+      `reference.conf publishes a different default for ${key} than the constant it is `
       + 'documented from. Both language reference-conf.mdx pages are byte-pinned to '
       + 'REFERENCE_CONF, so this value is already on the docs site — change whichever '
       + 'of the two is wrong, not just the one that made this test red.';
@@ -1902,10 +2345,9 @@ describe('documented defaults match the constants they are published from', () =
     const row = DOCUMENTED_DEFAULTS.find((entry) => entry.key === key);
     expect(row, `${key} is in UNION_ROWS but not in DOCUMENTED_DEFAULTS`).toBeDefined();
     const verdict = observe(key, IN_KIND[row!.kind](rawLiteral(key)));
-    expect(
-      verdict.kindMismatches.length,
-      `a value of ${key}'s own label is taken now: drop it from UNION_ROWS`,
-    ).toBeGreaterThan(0);
+    expect(verdict.kindMismatches.length, `a value of ${key}'s own label is taken now: drop it from UNION_ROWS`).toBeGreaterThan(
+      0,
+    );
   });
 
   test.each([...UNIT_LESS_LITERALS.keys()])('%s still publishes a bare number', (key) => {
@@ -1913,10 +2355,7 @@ describe('documented defaults match the constants they are published from', () =
     const row = DOCUMENTED_DEFAULTS.find((entry) => entry.key === key);
     expect(row?.kind === 'duration' || row?.kind === 'bytes', `${key} is no duration or bytes row`).toBe(true);
     const bare = bareNumber(rawLiteral(key));
-    expect(
-      bare !== undefined && bare !== 0,
-      `${key} publishes its unit now: drop it from UNIT_LESS_LITERALS`,
-    ).toBe(true);
+    expect(bare !== undefined && bare !== 0, `${key} publishes its unit now: drop it from UNIT_LESS_LITERALS`).toBe(true);
   });
 
   test.each([...DELIBERATE_DIVERGENCES])('%s is still a deliberate divergence', (key) => {

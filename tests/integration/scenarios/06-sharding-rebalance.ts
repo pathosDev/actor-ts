@@ -27,11 +27,7 @@ type WhoResponse = {
   readonly value: number;
 };
 
-async function whoFromAny(
-  liveHosts: ReadonlyArray<string>,
-  controlPort: number,
-  entityId: string,
-): Promise<WhoResponse> {
+async function whoFromAny(liveHosts: ReadonlyArray<string>, controlPort: number, entityId: string): Promise<WhoResponse> {
   // Try each live host until one returns successfully.  After a
   // node has left, requests via its sibling routes still work — but
   // not via the departed node itself.
@@ -39,7 +35,7 @@ async function whoFromAny(
   for (const h of liveHosts) {
     try {
       const response = await fetch(`http://${h}:${controlPort}/test/sharding/who?id=${encodeURIComponent(entityId)}`);
-      if (response.ok) return await response.json() as WhoResponse;
+      if (response.ok) return (await response.json()) as WhoResponse;
       lastErr = new Error(`HTTP ${response.status} from ${h}: ${await response.text()}`);
     } catch (e) {
       lastErr = e;
@@ -52,7 +48,6 @@ async function leaveCommand(host: string, controlPort: number): Promise<void> {
   const response = await fetch(`http://${host}:${controlPort}/test/leave`, { method: 'POST' });
   if (!response.ok) throw new Error(`/test/leave on ${host} → ${response.status}`);
 }
-
 
 export const scenario: Scenario = {
   name: '06-sharding-rebalance',
@@ -127,9 +122,13 @@ export const scenario: Scenario = {
       }
     }
     if (stillOnVictim > 0) {
-      throw new Error(`[06] ${stillOnVictim} of ${entitiesOnVictim.length} entities still report ${victim} as host after rebalance`);
+      throw new Error(
+        `[06] ${stillOnVictim} of ${entitiesOnVictim.length} entities still report ${victim} as host after rebalance`,
+      );
     }
-    console.log(`[06] all ${relocated} ex-victim entities relocated to ${newHosts.size} surviving hosts: ${[...newHosts].join(', ')}`);
+    console.log(
+      `[06] all ${relocated} ex-victim entities relocated to ${newHosts.size} surviving hosts: ${[...newHosts].join(', ')}`,
+    );
 
     // Note: the entity's `value` counter on the new host starts
     // fresh (sharded entities aren't persistent unless backed by

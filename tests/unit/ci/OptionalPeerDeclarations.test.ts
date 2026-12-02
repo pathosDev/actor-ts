@@ -217,9 +217,7 @@ function librarySources(): readonly string[] {
  * something.
  */
 function optionalPeersImportedLiterallyFrom(sources: readonly string[]): readonly string[] {
-  return optionalPeers
-    .filter((peer) => sources.some((source) => literalSpecifier(peer).test(source)))
-    .sort();
+  return optionalPeers.filter((peer) => sources.some((source) => literalSpecifier(peer).test(source))).sort();
 }
 
 /**
@@ -256,16 +254,16 @@ describe('optional peer declarations', () => {
     expect(
       optionalPeers.length,
       'No optional peers found in the root package.json. Either '
-      + '`peerDependenciesMeta` was renamed or its entries stopped carrying '
-      + '`optional: true` — every assertion below filters this list and would '
-      + 'pass trivially.',
+        + '`peerDependenciesMeta` was renamed or its entries stopped carrying '
+        + '`optional: true` — every assertion below filters this list and would '
+        + 'pass trivially.',
     ).toBeGreaterThan(20);
     expect(rootDevDependencies.length).toBeGreaterThan(10);
     expect(
       brokerDependencies.length,
       'tests/integration/brokers/package.json declares almost nothing. It is '
-      + 'the manifest that owns the Docker-covered peers; an empty one makes '
-      + 'the coverage test below pass by having nothing to compare.',
+        + 'the manifest that owns the Docker-covered peers; an empty one makes '
+        + 'the coverage test below pass by having nothing to compare.',
     ).toBeGreaterThan(10);
     expect(rootScopedTestSources().length).toBeGreaterThan(100);
   });
@@ -309,22 +307,22 @@ describe('optional peer declarations', () => {
     expect(
       declaredPeers.length,
       'No peer dependencies found in the root package.json — `peerDependencies` '
-      + 'was renamed or emptied, so the assertion below filters an empty list '
-      + 'and cannot report anything.',
+        + 'was renamed or emptied, so the assertion below filters an empty list '
+        + 'and cannot report anything.',
     ).toBeGreaterThan(20);
     const mandatory = declaredPeers.filter((peer) => !optionalPeers.includes(peer));
     expect(
       mandatory,
       'These peers are declared in `peerDependencies` with no '
-      + '`peerDependenciesMeta` entry marking them `optional: true`, so npm 7+ '
-      + 'installs them into every consumer that does not already have them — '
-      + 'plain-JavaScript consumers and production images included, for a '
-      + 'package the library may never load. They are also invisible to every '
-      + 'other assertion in this file, which reads its subject list out of '
-      + '`peerDependenciesMeta`: a mandatory peer is not exempted from the '
-      + 'two-context split, it is never checked against it. Add '
-      + '`"<name>": { "optional": true }` — the version range keeps documenting '
-      + 'the supported floor either way (#781).',
+        + '`peerDependenciesMeta` entry marking them `optional: true`, so npm 7+ '
+        + 'installs them into every consumer that does not already have them — '
+        + 'plain-JavaScript consumers and production images included, for a '
+        + 'package the library may never load. They are also invisible to every '
+        + 'other assertion in this file, which reads its subject list out of '
+        + '`peerDependenciesMeta`: a mandatory peer is not exempted from the '
+        + 'two-context split, it is never checked against it. Add '
+        + '`"<name>": { "optional": true }` — the version range keeps documenting '
+        + 'the supported floor either way (#781).',
     ).toEqual([]);
   });
 
@@ -357,16 +355,16 @@ describe('optional peer declarations', () => {
     expect(
       metaRows.length,
       'No `peerDependenciesMeta` entries found in the root package.json — the '
-      + 'field was renamed or emptied, so this assertion filters an empty list.',
+        + 'field was renamed or emptied, so this assertion filters an empty list.',
     ).toBeGreaterThan(20);
     const phantom = metaRows.filter((name) => !declaredPeers.includes(name));
     expect(
       phantom,
       'These packages have a `peerDependenciesMeta` entry but are not declared '
-      + 'in `peerDependencies`, so the entry describes nothing npm will ever '
-      + 'read — and it silently pads `optionalPeers`, which is the list every '
-      + 'other assertion in this file checks. Remove the row, or add the peer '
-      + 'declaration it was meant to annotate (#781).',
+        + 'in `peerDependencies`, so the entry describes nothing npm will ever '
+        + 'read — and it silently pads `optionalPeers`, which is the list every '
+        + 'other assertion in this file checks. Remove the row, or add the peer '
+        + 'declaration it was meant to annotate (#781).',
     ).toEqual([]);
   });
 
@@ -410,8 +408,8 @@ describe('optional peer declarations', () => {
     expect(
       packagesAt,
       'bun.lock has no top-level `packages` map, so the workspace region below '
-      + 'could not be bounded — the lockfile format changed and this read needs '
-      + 'rewriting rather than relaxing.',
+        + 'could not be bounded — the lockfile format changed and this read needs '
+        + 'rewriting rather than relaxing.',
     ).toBeGreaterThan(0);
     const workspaceRegion = lockfile.slice(0, packagesAt);
     // Guards the guard: an `optionalPeers` that moved, was renamed, or gained a
@@ -420,28 +418,27 @@ describe('optional peer declarations', () => {
     // reason.
     expect(
       workspaceRegion.split('"optionalPeers"').length - 1,
-      'Expected exactly one `optionalPeers` array in bun.lock\'s workspace '
-      + 'region. Zero means bun stopped recording the split and this assertion '
-      + 'is comparing against nothing; more than one means the repository grew '
-      + 'a second workspace and the read has to say which one it means.',
+      "Expected exactly one `optionalPeers` array in bun.lock's workspace "
+        + 'region. Zero means bun stopped recording the split and this assertion '
+        + 'is comparing against nothing; more than one means the repository grew '
+        + 'a second workspace and the read has to say which one it means.',
     ).toBe(1);
 
     const arrayStart = workspaceRegion.indexOf('"optionalPeers"');
     const arrayEnd = workspaceRegion.indexOf(']', arrayStart);
-    const recorded = [
-      ...workspaceRegion.slice(arrayStart + '"optionalPeers"'.length, arrayEnd)
-        .matchAll(/"([^"]+)"/g),
-    ].map((match) => match[1] ?? '').sort();
+    const recorded = [...workspaceRegion.slice(arrayStart + '"optionalPeers"'.length, arrayEnd).matchAll(/"([^"]+)"/g)]
+      .map((match) => match[1] ?? '')
+      .sort();
 
     expect(
       recorded,
-      'bun.lock\'s root `optionalPeers` array and package.json\'s optional '
-      + '`peerDependenciesMeta` entries name different packages, which means '
-      + 'the lockfile was not regenerated after the manifest changed. Nothing '
-      + 'else catches this — `bun install --frozen-lockfile` exits 0 on it, '
-      + 'because an optional peer has no resolution for the frozen check to '
-      + 'compare. Run `bun install` and commit the lockfile alongside the '
-      + 'manifest edit (#781).',
+      "bun.lock's root `optionalPeers` array and package.json's optional "
+        + '`peerDependenciesMeta` entries name different packages, which means '
+        + 'the lockfile was not regenerated after the manifest changed. Nothing '
+        + 'else catches this — `bun install --frozen-lockfile` exits 0 on it, '
+        + 'because an optional peer has no resolution for the frozen check to '
+        + 'compare. Run `bun install` and commit the lockfile alongside the '
+        + 'manifest edit (#781).',
     ).toEqual([...optionalPeers]);
   });
 
@@ -453,21 +450,21 @@ describe('optional peer declarations', () => {
    * nothing checked.
    */
   test('every optional peer is declared in one of the two contexts', () => {
-    const undeclared = optionalPeers.filter((peer) =>
-      !rootDevDependencies.includes(peer)
-      && !brokerDependencies.includes(peer)
-      && !DELIBERATELY_UNDECLARED.includes(peer));
+    const undeclared = optionalPeers.filter(
+      (peer) =>
+        !rootDevDependencies.includes(peer) && !brokerDependencies.includes(peer) && !DELIBERATELY_UNDECLARED.includes(peer),
+    );
     expect(
       undeclared,
       'These optional peers are declared in neither the root `devDependencies` '
-      + 'nor tests/integration/brokers/package.json, so nothing ever installs '
-      + 'them and the structural stubs standing in for their types are checked '
-      + 'against nothing. Add the package to the root manifest when a suite can '
-      + 'import the real module in-process, or to the brokers manifest when it '
-      + 'earns its coverage against a live broker in Docker (see AGENTS.md, '
-      + '*Runtime portability*). Note `bun add` no-ops for a package already '
-      + 'listed as an optional peer — write the entry by hand, then `bun '
-      + 'install`.',
+        + 'nor tests/integration/brokers/package.json, so nothing ever installs '
+        + 'them and the structural stubs standing in for their types are checked '
+        + 'against nothing. Add the package to the root manifest when a suite can '
+        + 'import the real module in-process, or to the brokers manifest when it '
+        + 'earns its coverage against a live broker in Docker (see AGENTS.md, '
+        + '*Runtime portability*). Note `bun add` no-ops for a package already '
+        + 'listed as an optional peer — write the entry by hand, then `bun '
+        + 'install`.',
     ).toEqual([]);
   });
 
@@ -491,12 +488,12 @@ describe('optional peer declarations', () => {
     expect(
       DELIBERATELY_UNDECLARED,
       'DELIBERATELY_UNDECLARED has an entry again. That is a claim that one '
-      + 'optional peer is installed nowhere and its structural stub is checked '
-      + 'against nothing — the exact state #676 closed. If it is genuinely the '
-      + 'right call, say so here as well as beside the entry: which of the two '
-      + 'contexts it cannot live in and why, and the issue that removes it. '
-      + 'Reaching for a `--ignore` in lint:audit instead is not the answer — '
-      + 'see the note on the constant.',
+        + 'optional peer is installed nowhere and its structural stub is checked '
+        + 'against nothing — the exact state #676 closed. If it is genuinely the '
+        + 'right call, say so here as well as beside the entry: which of the two '
+        + 'contexts it cannot live in and why, and the issue that removes it. '
+        + 'Reaching for a `--ignore` in lint:audit instead is not the answer — '
+        + 'see the note on the constant.',
     ).toEqual([]);
   });
 
@@ -517,16 +514,17 @@ describe('optional peer declarations', () => {
     expect(
       notAPeerAnyMore,
       'DELIBERATELY_UNDECLARED names packages that are no longer optional peers '
-      + '(removed, renamed, or misspelled). Delete them — a dead exemption is a '
-      + 'gap the coverage test can never report.',
+        + '(removed, renamed, or misspelled). Delete them — a dead exemption is a '
+        + 'gap the coverage test can never report.',
     ).toEqual([]);
-    const quietlyDeclared = DELIBERATELY_UNDECLARED.filter((peer) =>
-      rootDevDependencies.includes(peer) || brokerDependencies.includes(peer));
+    const quietlyDeclared = DELIBERATELY_UNDECLARED.filter(
+      (peer) => rootDevDependencies.includes(peer) || brokerDependencies.includes(peer),
+    );
     expect(
       quietlyDeclared,
       'These are on the allow-list but ARE declared now, so the exemption is '
-      + 'spent. Remove the entry and the issue reference with it — that is how '
-      + 'the list stays a to-do rather than a permanent excuse.',
+        + 'spent. Remove the entry and the issue reference with it — that is how '
+        + 'the list stays a to-do rather than a permanent excuse.',
     ).toEqual([]);
   });
 
@@ -545,9 +543,9 @@ describe('optional peer declarations', () => {
     expect(
       imported.length,
       'No optional peer is imported by literal specifier from a root-scoped '
-      + 'test any more. The scan below is a substring match over test sources; '
-      + 'if the import style changed, it stopped finding anything and this '
-      + 'assertion stopped meaning anything.',
+        + 'test any more. The scan below is a substring match over test sources; '
+        + 'if the import style changed, it stopped finding anything and this '
+        + 'assertion stopped meaning anything.',
     ).toBeGreaterThan(0);
     // And that it still DISCRIMINATES, which a count cannot show. `amqplib` is
     // imported by literal specifier — three times, under
@@ -558,21 +556,21 @@ describe('optional peer declarations', () => {
     expect(
       imported,
       'The scan picked up `amqplib`, which is declared in the brokers manifest '
-      + 'on purpose. Either FOREIGN_MANIFEST_TREES stopped excluding '
-      + 'tests/integration/brokers, or withoutCommentLines stopped dropping '
-      + 'prose — both would make the assertion below demand root '
-      + 'devDependencies for every Docker-only peer.',
+        + 'on purpose. Either FOREIGN_MANIFEST_TREES stopped excluding '
+        + 'tests/integration/brokers, or withoutCommentLines stopped dropping '
+        + 'prose — both would make the assertion below demand root '
+        + 'devDependencies for every Docker-only peer.',
     ).not.toContain('amqplib');
     const hoistingDependent = imported.filter((peer) => !rootDevDependencies.includes(peer));
     expect(
       hoistingDependent,
       'These optional peers are imported by literal specifier from a test that '
-      + '`bun test` / `bun run smoke` resolves against the ROOT manifest, but '
-      + 'the root manifest does not declare them. They resolve today only '
-      + 'because something else happens to pull them in transitively, and that '
-      + 'edge is not ours to rely on — when it goes, the suite fails with a '
-      + '"Cannot find module" that looks nothing like a dependency-declaration '
-      + 'bug. Add each one to the root `devDependencies` (#676).',
+        + '`bun test` / `bun run smoke` resolves against the ROOT manifest, but '
+        + 'the root manifest does not declare them. They resolve today only '
+        + 'because something else happens to pull them in transitively, and that '
+        + 'edge is not ours to rely on — when it goes, the suite fails with a '
+        + '"Cannot find module" that looks nothing like a dependency-declaration '
+        + 'bug. Add each one to the root `devDependencies` (#676).',
     ).toEqual([]);
   });
 
@@ -629,20 +627,20 @@ describe('optional peer declarations', () => {
     expect(
       sources.length,
       'The src/ tree walk found almost nothing. Every assertion here filters '
-      + 'that list, and a filter over an empty list reports no violations.',
+        + 'that list, and a filter over an empty list reports no violations.',
     ).toBeGreaterThan(400);
     const leaked = optionalPeersImportedLiterallyFrom(sources);
     expect(
       leaked,
       'These optional peers are named by a literal import specifier in `src/`. '
-      + 'The library must reach every optional peer through a lazy '
-      + '`lazyImportModule(name)` and a hand-written structural type, for two '
-      + 'reasons that both outlive the install: the build compile has no '
-      + 'access to a peer that only tests/integration/brokers/package.json '
-      + 'declares, and an exported type that imports one would put that '
-      + 'specifier into a published `.d.ts`, where a consumer who took the '
-      + '"optional" at its word cannot resolve it. Widen the structural stub '
-      + 'instead (#676).',
+        + 'The library must reach every optional peer through a lazy '
+        + '`lazyImportModule(name)` and a hand-written structural type, for two '
+        + 'reasons that both outlive the install: the build compile has no '
+        + 'access to a peer that only tests/integration/brokers/package.json '
+        + 'declares, and an exported type that imports one would put that '
+        + 'specifier into a published `.d.ts`, where a consumer who took the '
+        + '"optional" at its word cannot resolve it. Widen the structural stub '
+        + 'instead (#676).',
     ).toEqual([]);
   });
 });
@@ -665,15 +663,14 @@ describe('the optional-peer rule in AGENTS.md', () => {
     expect(
       rule,
       'The optional-peer rule must name tests/integration/brokers/package.json '
-      + 'as the second dependency context. Naming only the root '
-      + '`devDependencies` is the state that contradicted '
-      + "tsconfig.dev.json's exclude entry.",
+        + 'as the second dependency context. Naming only the root '
+        + '`devDependencies` is the state that contradicted '
+        + "tsconfig.dev.json's exclude entry.",
     ).toContain('tests/integration/brokers/package.json');
     expect(rule).toContain('devDependencies');
     expect(
       rule,
-      'The rule must point at the guard that enforces it, so the split cannot '
-      + 'be changed in prose alone.',
+      'The rule must point at the guard that enforces it, so the split cannot ' + 'be changed in prose alone.',
     ).toContain('OptionalPeerDeclarations.test.ts');
   });
 
@@ -690,10 +687,10 @@ describe('the optional-peer rule in AGENTS.md', () => {
     expect(
       workingStandards.replace(/\s+/g, ' '),
       'AGENTS.md still carries "so the test suite can exercise them". Adding a '
-      + 'devDependency does not make any suite exercise the package — nothing '
-      + 'in tests/ is conditioned on module availability, so no suite changes '
-      + 'behaviour when one appears. Say what it actually buys: a test that '
-      + 'imports the real module and checks the shape the adapter destructures.',
+        + 'devDependency does not make any suite exercise the package — nothing '
+        + 'in tests/ is conditioned on module availability, so no suite changes '
+        + 'behaviour when one appears. Say what it actually buys: a test that '
+        + 'imports the real module and checks the shape the adapter destructures.',
     ).not.toMatch(/so the test suite can exercise them/);
   });
 });

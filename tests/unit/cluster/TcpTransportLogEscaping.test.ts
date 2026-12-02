@@ -30,9 +30,15 @@ type RecordingSocket = TcpSocketLike & { destroyed: boolean };
 function recordingSocket(): RecordingSocket {
   return {
     destroyed: false,
-    write(): boolean { return true; },
-    end(): void { /* not asserted on */ },
-    destroy(): void { this.destroyed = true; },
+    write(): boolean {
+      return true;
+    },
+    end(): void {
+      /* not asserted on */
+    },
+    destroy(): void {
+      this.destroyed = true;
+    },
   };
 }
 
@@ -44,7 +50,12 @@ interface TransportInternals {
 const internals = (transport: TcpTransport): TransportInternals => transport as unknown as TransportInternals;
 
 function handshake(kind: 'hello' | 'hello-ack', address: NodeAddress): Uint8Array {
-  return encodeFrame({ kind, wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: address.toJSON() });
+  return encodeFrame({
+    kind,
+    wireVersion: CLUSTER_WIRE_VERSION,
+    minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+    self: address.toJSON(),
+  });
 }
 
 /** An accepted socket that has announced `identity`, on a fresh transport. */
@@ -78,7 +89,9 @@ describe('TcpTransport escapes a peer-supplied address in its log lines (#1629)'
 
   test('the handler-threw WARN names the peer escaped', async () => {
     const { transport, log, socket } = acceptedFrom(forger);
-    transport.setHandler(() => { throw new Error('boom'); });
+    transport.setHandler(() => {
+      throw new Error('boom');
+    });
     internals(transport).onData(socket, encodeFrame({ kind: 'extension-frame' } as never));
 
     const lines = warnings(log).filter((line) => line.startsWith('wire handler threw'));
@@ -125,18 +138,21 @@ describe('TcpTransport escapes a peer-supplied address in its log lines (#1629)'
     await transport.shutdown();
   });
 
-  test('a peer\'s hello-refused reason is escaped as well', async () => {
+  test("a peer's hello-refused reason is escaped as well", async () => {
     const log = new RecordingLogger();
     const transport = new TcpTransport(self, log);
     const socket = recordingSocket();
     internals(transport).attachInbound(socket);
-    internals(transport).onData(socket, encodeFrame({
-      kind: 'hello-refused',
-      self: forger.toJSON(),
-      wireVersion: CLUSTER_WIRE_VERSION,
-      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
-      reason: 'too old\n2026-11-14T00:00:00Z ERROR forged',
-    }));
+    internals(transport).onData(
+      socket,
+      encodeFrame({
+        kind: 'hello-refused',
+        self: forger.toJSON(),
+        wireVersion: CLUSTER_WIRE_VERSION,
+        minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+        reason: 'too old\n2026-11-14T00:00:00Z ERROR forged',
+      }),
+    );
 
     const lines = warnings(log).filter((line) => line.startsWith('cluster handshake with'));
     expect(lines).toHaveLength(1);

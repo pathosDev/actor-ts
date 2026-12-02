@@ -41,8 +41,7 @@ describe('WorkerBroker — register / unregister', () => {
     const broker = new WorkerBroker();
     const address = addr(1);
     broker.register(address, new FakePort());
-    expect(() => broker.register(address, new FakePort()))
-      .toThrow(/already registered/);
+    expect(() => broker.register(address, new FakePort())).toThrow(/already registered/);
   });
 
   test('unregister closes the port and clears the slot', () => {
@@ -54,7 +53,7 @@ describe('WorkerBroker — register / unregister', () => {
     expect(port.closed).toBe(true);
     expect(port.onmessage).toBeNull();
     // After unregister: registered() should no longer include it.
-    expect(broker.registered().map(x => x.toString())).not.toContain(address.toString());
+    expect(broker.registered().map((x) => x.toString())).not.toContain(address.toString());
   });
 
   test('unregister of unknown address is a no-op', () => {
@@ -67,7 +66,10 @@ describe('WorkerBroker — register / unregister', () => {
     broker.register(addr(1), new FakePort());
     broker.register(addr(2), new FakePort());
     broker.register(addr(3), new FakePort());
-    const out = broker.registered().map(address => address.toString()).sort();
+    const out = broker
+      .registered()
+      .map((address) => address.toString())
+      .sort();
     expect(out).toEqual(['sys@host:1', 'sys@host:2', 'sys@host:3']);
   });
 });
@@ -217,7 +219,9 @@ describe('WorkerBroker — malformed frames', () => {
     const aPort = new FakePort();
     const cPort = new FakePort();
     const exploding = new FakePort();
-    exploding.postMessage = (): void => { throw new Error('DataCloneError'); };
+    exploding.postMessage = (): void => {
+      throw new Error('DataCloneError');
+    };
     broker.register(addr(1), aPort);
     broker.register(addr(2), exploding);
     broker.register(addr(3), cPort);
@@ -263,7 +267,7 @@ describe('WorkerBroker — sender identity comes from the channel', () => {
    * worker-mesh counterpart of `tests/multi-node/ClusterSecurity.test.ts`'s
    * "a heartbeat is credited to the connection, not to the address it names".
    */
-  test('a forged `from` is rewritten to the sending port\'s registered address', () => {
+  test("a forged `from` is rewritten to the sending port's registered address", () => {
     const broker = new WorkerBroker();
     const p1 = new FakePort();
     const p2 = new FakePort();
@@ -334,8 +338,7 @@ describe('WorkerBroker — sender identity comes from the channel', () => {
     aPort.inject(envelope(claimed, addr(2)));
 
     expect(bPort.posted.length).toBe(1);
-    expect((bPort.posted[0] as BrokeredMessage).from.incarnation)
-      .toBe('a-claimed-incarnation');
+    expect((bPort.posted[0] as BrokeredMessage).from.incarnation).toBe('a-claimed-incarnation');
   });
 
   test('a forged frame for an unknown destination is still dropped', () => {
@@ -360,7 +363,9 @@ describe('WorkerBroker — drops are counted and reported (#1276)', () => {
   /** A clock the test moves by hand, so the fold can be crossed without a thirty-second wait. */
   class ManualClock implements Clock {
     nowMs = 0;
-    now(): number { return this.nowMs; }
+    now(): number {
+      return this.nowMs;
+    }
   }
 
   const NO_DROPS = { malformed: 0, 'unknown-destination': 0, unroutable: 0 };
@@ -388,7 +393,7 @@ describe('WorkerBroker — drops are counted and reported (#1276)', () => {
     expect(broker.dropped().malformed).toBe(3);
     expect(messagesAt(logger, 'warn')).toEqual([
       '[worker] broker dropped 1 frame(s), most recently from sys@host:1 — the envelope is not a BrokeredMessage — '
-      + 'its address fields failed the shape check, and nothing past them was read',
+        + 'its address fields failed the shape check, and nothing past them was read',
     ]);
     expect(messagesAt(logger, 'debug')).toEqual([]);
 
@@ -436,13 +441,13 @@ describe('WorkerBroker — drops are counted and reported (#1276)', () => {
     expect(messagesAt(logger, 'warn')).toEqual([]);
     expect(messagesAt(logger, 'debug')).toEqual([
       '[worker] broker dropped 1 frame(s), most recently from sys@host:1 — no worker is registered at the destination '
-      + 'address — expected briefly after a worker dies, while its siblings\' gossip catches up with the '
-      + 'failure detector',
+        + "address — expected briefly after a worker dies, while its siblings' gossip catches up with the "
+        + 'failure detector',
     ]);
     expect(aPort.posted).toEqual([]);
   });
 
-  test('a destination port that throws is counted as unroutable and reported with the port\'s error', () => {
+  test("a destination port that throws is counted as unroutable and reported with the port's error", () => {
     const logger = new RecordingLogger();
     const broker = new WorkerBroker(logger, new ManualClock());
     const aPort = new FakePort();
@@ -450,7 +455,9 @@ describe('WorkerBroker — drops are counted and reported (#1276)', () => {
     const exploding = new FakePort();
     // The shape a real `MessagePort` throws — a `DOMException` whose *name* is
     // `DataCloneError`; the line quotes the name, never the message.
-    exploding.postMessage = (): void => { throw new DOMException('The object can not be cloned.', 'DataCloneError'); };
+    exploding.postMessage = (): void => {
+      throw new DOMException('The object can not be cloned.', 'DataCloneError');
+    };
     broker.register(addr(1), aPort);
     broker.register(addr(2), exploding);
     broker.register(addr(3), cPort);
@@ -506,7 +513,9 @@ describe('WorkerBroker — drops are counted and reported (#1276)', () => {
     const broker = new WorkerBroker(logger, new ManualClock());
     const aPort = new FakePort();
     const exploding = new FakePort();
-    exploding.postMessage = (): void => { throw new Error('the port refused it'); };
+    exploding.postMessage = (): void => {
+      throw new Error('the port refused it');
+    };
     broker.register(addr(1), aPort);
     broker.register(addr(2), exploding);
     const marker = 'NEVER-IN-A-LOG-LINE';
@@ -543,7 +552,13 @@ describe('WorkerBroker — drops are counted and reported (#1276)', () => {
       aPort.inject(envelope(addr(1), addr(999)));
 
       const warned = warnSpy.mock.calls.map((call) => String(call[0]));
-      expect(warned.filter((line) => line.includes('[worker] broker dropped 1 frame(s), most recently from sys@host:1 — the envelope is not a BrokeredMessage'))).toHaveLength(1);
+      expect(
+        warned.filter((line) =>
+          line.includes(
+            '[worker] broker dropped 1 frame(s), most recently from sys@host:1 — the envelope is not a BrokeredMessage',
+          ),
+        ),
+      ).toHaveLength(1);
       // `ConsoleLogger` at `Info` hides the debug line, which is the point of
       // that level for the reason that bursts after every crash.
       expect(debugSpy.mock.calls).toEqual([]);
@@ -608,7 +623,9 @@ describe('WorkerBroker — drops are counted and reported (#1276)', () => {
       expect(broker.dropped()).toEqual({ ...NO_DROPS, malformed: 1, 'unknown-destination': 1 });
       const fallback = errorSpy.mock.calls.map((call) => String(call[0]));
       expect(fallback).toHaveLength(2);
-      expect(fallback[0]).toMatch(/^\[worker\] broker dropped 1 frame\(s\), most recently from sys@host:1 — the envelope is not a BrokeredMessage/);
+      expect(fallback[0]).toMatch(
+        /^\[worker\] broker dropped 1 frame\(s\), most recently from sys@host:1 — the envelope is not a BrokeredMessage/,
+      );
       expect(fallback[0]).toMatch(/logger threw while reporting this: the log sink is down\)$/);
       expect(fallback[1]).toMatch(/no worker is registered at the destination address/);
     } finally {
@@ -628,7 +645,9 @@ describe('WorkerBroker — drops are counted and reported (#1276)', () => {
     const broker = new WorkerBroker(logger, new ManualClock());
     const aPort = new FakePort();
     const hostile = new FakePort();
-    hostile.postMessage = (): void => { throw Object.create(null); };
+    hostile.postMessage = (): void => {
+      throw Object.create(null);
+    };
     broker.register(addr(1), aPort);
     broker.register(addr(2), hostile);
 
@@ -637,7 +656,7 @@ describe('WorkerBroker — drops are counted and reported (#1276)', () => {
     expect(broker.dropped()).toEqual({ ...NO_DROPS, unroutable: 1 });
     expect(messagesAt(logger, 'warn')).toEqual([
       '[worker] broker dropped 1 frame(s), most recently from sys@host:1 — the destination port refused the frame: '
-      + 'a non-Error object',
+        + 'a non-Error object',
     ]);
   });
 
@@ -648,7 +667,7 @@ describe('WorkerBroker — drops are counted and reported (#1276)', () => {
    * the error's *name* is the runtime's own vocabulary, and only it reaches
    * the line.
    */
-  test('the unroutable detail carries the error\'s name and never its message', () => {
+  test("the unroutable detail carries the error's name and never its message", () => {
     const logger = new RecordingLogger();
     const broker = new WorkerBroker(logger, new ManualClock());
     const aPort = new FakePort();

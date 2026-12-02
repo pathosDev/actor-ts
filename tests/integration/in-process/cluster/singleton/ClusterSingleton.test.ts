@@ -3,11 +3,7 @@ import { Actor } from '../../../../../src/Actor.js';
 import { ActorSystem } from '../../../../../src/ActorSystem.js';
 import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../../src/cluster/ClusterOptions.js';
-import {
-  ClusterSingletonProxy,
-  SingletonKey,
-  StartSingletonOptions,
-} from '../../../../../src/cluster/singleton/index.js';
+import { ClusterSingletonProxy, SingletonKey, StartSingletonOptions } from '../../../../../src/cluster/singleton/index.js';
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
 import { LogLevel, NoopLogger } from '../../../../../src/Logger.js';
@@ -60,12 +56,12 @@ describe('ClusterSingleton — single node', () => {
     const probe = kit.createTestProbe();
 
     class Echo extends Actor<string> {
-      override onReceive(m: string): void { probe.tell(`got:${m}`); }
+      override onReceive(m: string): void {
+        probe.tell(`got:${m}`);
+      }
     }
 
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('echo')
-      .withActor(Echo);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('echo').withActor(Echo);
     const singletonRef = nodeA.cluster.singleton.start(singletonOptions);
     // Wait until the proxy can locate the leader.
     await waitFor(() => nodeA.cluster.leader().nonEmpty);
@@ -86,11 +82,12 @@ describe('ClusterSingleton — single node', () => {
     const probe = kit.createTestProbe();
 
     class Echo extends Actor<string> {
-      override onReceive(m: string): void { probe.tell(`got:${m}`); }
+      override onReceive(m: string): void {
+        probe.tell(`got:${m}`);
+      }
     }
-    const options = (): StartSingletonOptions<string> => StartSingletonOptions.create<string>()
-      .withTypeName('echo3')
-      .withActor(Echo);
+    const options = (): StartSingletonOptions<string> =>
+      StartSingletonOptions.create<string>().withTypeName('echo3').withActor(Echo);
 
     const first = nodeA.cluster.singleton.start(options());
     await waitFor(() => nodeA.cluster.leader().nonEmpty);
@@ -104,11 +101,15 @@ describe('ClusterSingleton — single node', () => {
     // Stopping is asynchronous — the manager's cell keeps its name until
     // termination settles, so a restart in the same turn cannot succeed.  It
     // has to say why rather than surfacing the raw "name is not unique".
-    expect(() => nodeA.cluster.singleton.start(options()))
-      .toThrow(/is still stopping on this node/);
+    expect(() => nodeA.cluster.singleton.start(options())).toThrow(/is still stopping on this node/);
 
     await waitFor(() => {
-      try { nodeA.cluster.singleton.start(options()); return true; } catch { return false; }
+      try {
+        nodeA.cluster.singleton.start(options());
+        return true;
+      } catch {
+        return false;
+      }
     }, 2_000);
 
     const second = nodeA.cluster.singleton.start(options());
@@ -130,9 +131,7 @@ describe('ClusterSingleton — single node', () => {
     class Idle extends Actor<string> {
       override onReceive(): void {}
     }
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('idle')
-      .withActor(Idle);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('idle').withActor(Idle);
     nodeA.cluster.singleton.start(singletonOptions);
     expect(nodeA.cluster.singleton.isStarted('idle')).toBe(true);
 
@@ -158,11 +157,11 @@ describe('ClusterSingleton — single node', () => {
     const probe = kit.createTestProbe();
 
     class Echo extends Actor<string> {
-      override onReceive(m: string): void { probe.tell(m); }
+      override onReceive(m: string): void {
+        probe.tell(m);
+      }
     }
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('echo2')
-      .withActor(Echo);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('echo2').withActor(Echo);
     const singletonRef = nodeA.cluster.singleton.start(singletonOptions);
 
     for (const message of ['a', 'b', 'c']) singletonRef.tell(message);
@@ -179,15 +178,17 @@ describe('ClusterSingleton — two nodes', () => {
   test('only the leader hosts the singleton; follower forwards through proxy', async () => {
     const nodeA = await startNode('sng-2a', 'h', 52101);
     const nodeB = await startNode('sng-2a', 'h', 52102, ['sng-2a@h:52101']);
-    await waitFor(() =>
-      nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-    );
+    await waitFor(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2);
 
     const received: Array<{ where: 'a' | 'b'; message: string }> = [];
 
     class Echo extends Actor<string> {
-      constructor(private readonly where: 'a' | 'b') { super(); }
-      override onReceive(m: string): void { received.push({ where: this.where, message: m }); }
+      constructor(private readonly where: 'a' | 'b') {
+        super();
+      }
+      override onReceive(m: string): void {
+        received.push({ where: this.where, message: m });
+      }
     }
 
     const aSingletonOptions = StartSingletonOptions.create<string>()
@@ -201,10 +202,11 @@ describe('ClusterSingleton — two nodes', () => {
 
     // Everything below reads `leader()`, so wait for both nodes to have one
     // rather than betting 150 ms on the election (#418).
-    await awaitCondition(
-      () => nodeA.cluster.leader().nonEmpty && nodeB.cluster.leader().nonEmpty,
-      { timeoutMs: 4_000, intervalMs: 20, label: 'both nodes elected a leader' },
-    );
+    await awaitCondition(() => nodeA.cluster.leader().nonEmpty && nodeB.cluster.leader().nonEmpty, {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'both nodes elected a leader',
+    });
 
     // Whichever node is leader is the one actually running the child.
     const leaderOption = nodeA.cluster.leader();
@@ -214,19 +216,21 @@ describe('ClusterSingleton — two nodes', () => {
 
     // Tell via the follower's proxy — it must arrive at the leader's child.
     (hostedOnA ? bRef : aRef).tell('via-follower');
-    await waitFor(() => received.some(r => r.message === 'via-follower'), 1_500);
+    await waitFor(() => received.some((r) => r.message === 'via-follower'), 1_500);
 
     // Tell via the leader's proxy — arrives at the same child.
     (hostedOnA ? aRef : bRef).tell('via-leader');
-    await waitFor(() => received.some(r => r.message === 'via-leader'), 1_500);
+    await waitFor(() => received.some((r) => r.message === 'via-leader'), 1_500);
 
     // Both messages must have been received by the same node (the leader).
-    const hosts = new Set(received.map(r => r.where));
+    const hosts = new Set(received.map((r) => r.where));
     expect(hosts.size).toBe(1);
     expect(hosts.has(hostedOnA ? 'a' : 'b')).toBe(true);
 
-    nodeA.cluster.singleton.stop('echo'); nodeB.cluster.singleton.stop('echo');
-    await stop(nodeA); await stop(nodeB);
+    nodeA.cluster.singleton.stop('echo');
+    nodeB.cluster.singleton.stop('echo');
+    await stop(nodeA);
+    await stop(nodeB);
   });
 
   test('leader failover moves the singleton to the surviving node', async () => {
@@ -236,8 +240,12 @@ describe('ClusterSingleton — two nodes', () => {
 
     const hosts: string[] = [];
     class Marker extends Actor<string> {
-      constructor(private readonly where: string) { super(); }
-      override preStart(): void { hosts.push(this.where); }
+      constructor(private readonly where: string) {
+        super();
+      }
+      override preStart(): void {
+        hosts.push(this.where);
+      }
       override onReceive(): void {}
     }
 
@@ -256,7 +264,8 @@ describe('ClusterSingleton — two nodes', () => {
 
     // Tear down the current leader — the other node should take over.
     const leaderIsA = nodeA.cluster.leader().exists((l) => l.address.equals(nodeA.cluster.selfAddress));
-    if (leaderIsA) await stop(nodeA); else await stop(nodeB);
+    if (leaderIsA) await stop(nodeA);
+    else await stop(nodeB);
 
     const surviving = leaderIsA ? nodeB : nodeA;
     const expectedNextHost = firstHost === 'a' ? 'b' : 'a';
@@ -289,8 +298,12 @@ describe('ClusterSingleton — two nodes', () => {
     const hosts: string[] = [];
     const errors: Error[] = [];
     class Marker extends Actor<string> {
-      constructor(private readonly where: string) { super(); }
-      override preStart(): void { hosts.push(this.where); }
+      constructor(private readonly where: string) {
+        super();
+      }
+      override preStart(): void {
+        hosts.push(this.where);
+      }
       override async postStop(): Promise<void> {
         // Slow shutdown — keeps the cell in the parent's _children
         // map well past the reconcile that fires when the other node
@@ -326,10 +339,7 @@ describe('ClusterSingleton — two nodes', () => {
       .withTypeName('marker')
       .withActor(() => new Marker('a'));
     nodeA.cluster.singleton.start(aSingletonOptions);
-    await waitFor(() =>
-      nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      2_000,
-    );
+    await waitFor(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, 2_000);
     await waitFor(() => hosts.includes('a'), 2_000);
 
     // Stop A immediately — its leave message reaches B while B's
@@ -338,12 +348,9 @@ describe('ClusterSingleton — two nodes', () => {
     // this is where `spawn` threw "name not unique"; with the fix,
     // the spawn waits for the `Terminated` message and then runs.
     await stop(nodeA);
-    await waitFor(
-      () => hosts.filter(h => h === 'b').length >= 2,
-      3_000,
-    );
+    await waitFor(() => hosts.filter((h) => h === 'b').length >= 2, 3_000);
     expect(errors).toEqual([]);
-    expect(hosts.filter(h => h === 'b').length).toBeGreaterThanOrEqual(2);
+    expect(hosts.filter((h) => h === 'b').length).toBeGreaterThanOrEqual(2);
 
     await stop(nodeB);
   });
@@ -358,8 +365,12 @@ describe('ClusterSingleton — role filter', () => {
 
     const hosts: string[] = [];
     class Marker extends Actor<string> {
-      constructor(private readonly where: string) { super(); }
-      override preStart(): void { hosts.push(this.where); }
+      constructor(private readonly where: string) {
+        super();
+      }
+      override preStart(): void {
+        hosts.push(this.where);
+      }
       override onReceive(): void {}
     }
 
@@ -378,7 +389,9 @@ describe('ClusterSingleton — role filter', () => {
     // positive, so wait for it — the 300 ms budget was the flake, since a
     // loaded run can miss the election entirely and then read an empty array.
     await awaitCondition(() => hosts.includes('a'), {
-      timeoutMs: 4_000, intervalMs: 20, label: 'the role-tagged node started hosting',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the role-tagged node started hosting',
     });
     // "B does not host it" is the negative half; that one genuinely needs a
     // window in which nothing else appears.
@@ -387,7 +400,8 @@ describe('ClusterSingleton — role filter', () => {
     // The singleton must only exist on node A (the role-tagged one).
     expect(hosts).toEqual(['a']);
 
-    await stop(nodeA); await stop(nodeB);
+    await stop(nodeA);
+    await stop(nodeB);
   });
 
   /**
@@ -409,9 +423,15 @@ describe('ClusterSingleton — role filter', () => {
     const hosts: string[] = [];
     const received: string[] = [];
     class Marker extends Actor<string> {
-      constructor(private readonly where: string) { super(); }
-      override preStart(): void { hosts.push(this.where); }
-      override onReceive(m: string): void { received.push(`${this.where}:${m}`); }
+      constructor(private readonly where: string) {
+        super();
+      }
+      override preStart(): void {
+        hosts.push(this.where);
+      }
+      override onReceive(m: string): void {
+        received.push(`${this.where}:${m}`);
+      }
     }
 
     const aSingletonOptions = StartSingletonOptions.create<string>()
@@ -434,7 +454,8 @@ describe('ClusterSingleton — role filter', () => {
     await waitFor(() => received.length > 0);
     expect(received).toEqual(['b:ping']);
 
-    await stop(nodeA); await stop(nodeB);
+    await stop(nodeA);
+    await stop(nodeB);
   });
 
   /**
@@ -450,7 +471,9 @@ describe('ClusterSingleton — role filter', () => {
     const received: string[] = [];
     class Ingress extends Actor<string> {
       static readonly singleton = SingletonKey.of<string>('keyed-ingress', 'worker');
-      override onReceive(m: string): void { received.push(m); }
+      override onReceive(m: string): void {
+        received.push(m);
+      }
     }
 
     // Only node B hosts.  Node A never starts it — it just takes a ref.
@@ -461,7 +484,8 @@ describe('ClusterSingleton — role filter', () => {
     await waitFor(() => received.length > 0);
     expect(received).toEqual(['hello']);
 
-    await stop(nodeA); await stop(nodeB);
+    await stop(nodeA);
+    await stop(nodeB);
   });
 });
 
@@ -527,7 +551,13 @@ describe('ClusterSingleton — proxy buffer bound', () => {
   });
 });
 
-async function startNodeWithRole(systemName: string, host: string, port: number, seeds: string[], roles: string[]): Promise<Node> {
+async function startNodeWithRole(
+  systemName: string,
+  host: string,
+  port: number,
+  seeds: string[],
+  roles: string[],
+): Promise<Node> {
   const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const kit = TestKit.create(systemName, kitOptions);
   const clusterOptions = ClusterOptions.create()

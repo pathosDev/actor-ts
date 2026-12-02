@@ -1,21 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type {
-  AttributeValue,
-  Span,
-  SpanContext,
-  SpanKind,
-  SpanOptions,
-  SpanStatus,
-  TraceCarrier,
-  Tracer,
-} from './Tracer.js';
+import type { AttributeValue, Span, SpanContext, SpanKind, SpanOptions, SpanStatus, TraceCarrier, Tracer } from './Tracer.js';
 import { highResNow } from '../runtime/Detect.js';
-import {
-  decodeTraceparent,
-  encodeTraceparent,
-  newSpanId,
-  newTraceId,
-} from './Tracer.js';
+import { decodeTraceparent, encodeTraceparent, newSpanId, newTraceId } from './Tracer.js';
 
 /**
  * Reference {@link Tracer} implementation.  Generates real ids,
@@ -99,7 +85,9 @@ class RecordingSpan implements Span {
     Object.assign(this._attributes, initialAttributes);
   }
 
-  context(): SpanContext { return this._context; }
+  context(): SpanContext {
+    return this._context;
+  }
 
   setAttribute(key: string, value: AttributeValue): this {
     if (!this._ended) this._attributes[key] = value;
@@ -131,7 +119,9 @@ class RecordingSpan implements Span {
     this.tracer._recordEnd(this.snapshot());
   }
 
-  get ended(): boolean { return this._ended; }
+  get ended(): boolean {
+    return this._ended;
+  }
 
   /** @internal — used by the tracer when emitting the recording. */
   snapshot(): RecordedSpan {
@@ -145,9 +135,9 @@ class RecordingSpan implements Span {
       // Both or neither: half a pair cannot produce a duration.
       ...(this._startHighResolutionMs !== undefined && this._endHighResolutionMs !== undefined
         ? {
-          startHighResolutionMs: this._startHighResolutionMs,
-          endHighResolutionMs: this._endHighResolutionMs,
-        }
+            startHighResolutionMs: this._startHighResolutionMs,
+            endHighResolutionMs: this._endHighResolutionMs,
+          }
         : {}),
       attributes: { ...this._attributes },
       status: this._status,
@@ -185,7 +175,8 @@ export class RecordingTracer implements Tracer {
     const traceId = parentContext?.traceId ?? newTraceId();
     const spanId = newSpanId();
     const context: SpanContext = {
-      traceId, spanId,
+      traceId,
+      spanId,
       traceFlags: sampled ? 1 : 0,
       ...(parentContext?.traceState ? { traceState: parentContext.traceState } : {}),
     };
@@ -223,10 +214,14 @@ export class RecordingTracer implements Tracer {
   }
 
   /** Snapshot of every ended span — primarily for tests. */
-  recorded(): ReadonlyArray<RecordedSpan> { return [...this._recorded]; }
+  recorded(): ReadonlyArray<RecordedSpan> {
+    return [...this._recorded];
+  }
 
   /** Clear the recording buffer.  Spans currently in flight are unaffected. */
-  reset(): void { this._recorded.length = 0; }
+  reset(): void {
+    this._recorded.length = 0;
+  }
 
   /** @internal — invoked from `Span.end()`. */
   _recordEnd(span: RecordedSpan): void {

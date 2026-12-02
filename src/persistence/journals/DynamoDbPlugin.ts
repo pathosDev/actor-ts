@@ -14,10 +14,7 @@ import {
   readDynamoDbJournalOptionsFromConfig,
   readDynamoDbSnapshotStoreOptionsFromConfig,
 } from './DynamoDbPluginOptions.js';
-import type {
-  RegisterDynamoDbPluginsOptions,
-  RegisterDynamoDbPluginsOptionsType,
-} from './DynamoDbPluginOptions.js';
+import type { RegisterDynamoDbPluginsOptions, RegisterDynamoDbPluginsOptionsType } from './DynamoDbPluginOptions.js';
 
 /** Canonical plug-in IDs for the DynamoDB journal, snapshot, and durable-state stores. */
 export const DYNAMODB_JOURNAL_PLUGIN_ID = 'actor-ts.persistence.journal.dynamodb';
@@ -77,9 +74,16 @@ export function registerDynamoDbPlugins(
   ext: PersistenceExtension,
   options: RegisterDynamoDbPluginsOptions = {},
 ): DynamoDbPluginHandles {
-  const resolvedOptions = (options as RegisterDynamoDbPluginsOptionsType);
+  const resolvedOptions = options as RegisterDynamoDbPluginsOptionsType;
   const {
-    operations, region, endpoint, clientConfig, maxAttempts, retryMode, requestTimeoutMs, connectionTimeoutMs,
+    operations,
+    region,
+    endpoint,
+    clientConfig,
+    maxAttempts,
+    retryMode,
+    requestTimeoutMs,
+    connectionTimeoutMs,
     serializer,
   } = resolvedOptions;
   // A shared façade overrides a leaf's own; every other shared connection
@@ -88,37 +92,65 @@ export function registerDynamoDbPlugins(
   // refused by that store's validator, like the same pair set on the leaf itself.
   const shared = { operations };
   const connection = {
-    region, endpoint, clientConfig, maxAttempts, retryMode, requestTimeoutMs, connectionTimeoutMs, serializer,
+    region,
+    endpoint,
+    clientConfig,
+    maxAttempts,
+    retryMode,
+    requestTimeoutMs,
+    connectionTimeoutMs,
+    serializer,
   };
 
   const journal = mergeLeafOptions<Partial<DynamoDbJournalOptionsType>>(resolvedOptions.journal, shared, connection);
-  const snapshotStore = mergeLeafOptions<Partial<DynamoDbSnapshotStoreOptionsType>>(resolvedOptions.snapshotStore, shared, connection);
-  const durableState = mergeLeafOptions<Partial<DynamoDbDurableStateStoreOptionsType>>(resolvedOptions.durableStateStore, shared, connection);
+  const snapshotStore = mergeLeafOptions<Partial<DynamoDbSnapshotStoreOptionsType>>(
+    resolvedOptions.snapshotStore,
+    shared,
+    connection,
+  );
+  const durableState = mergeLeafOptions<Partial<DynamoDbDurableStateStoreOptionsType>>(
+    resolvedOptions.durableStateStore,
+    shared,
+    connection,
+  );
 
   ext.registerJournal(
     DYNAMODB_JOURNAL_PLUGIN_ID,
-    (system: ActorSystem) => new DynamoDbJournal(mergeOptions<DynamoDbJournalOptionsType>(
-      ext.storeSerializerDefaults(),
-      readDynamoDbJournalOptionsFromConfig(system.config, DYNAMODB_JOURNAL_PLUGIN_ID),
-      journal,
-    )),
+    (system: ActorSystem) =>
+      new DynamoDbJournal(
+        mergeOptions<DynamoDbJournalOptionsType>(
+          ext.storeSerializerDefaults(),
+          readDynamoDbJournalOptionsFromConfig(system.config, DYNAMODB_JOURNAL_PLUGIN_ID),
+          journal,
+        ),
+      ),
   );
   ext.registerSnapshotStore(
     DYNAMODB_SNAPSHOT_PLUGIN_ID,
-    (system: ActorSystem) => new DynamoDbSnapshotStore(mergeOptions<DynamoDbSnapshotStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readDynamoDbSnapshotStoreOptionsFromConfig(system.config, DYNAMODB_SNAPSHOT_PLUGIN_ID),
-      snapshotStore,
-    )),
+    (system: ActorSystem) =>
+      new DynamoDbSnapshotStore(
+        mergeOptions<DynamoDbSnapshotStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readDynamoDbSnapshotStoreOptionsFromConfig(system.config, DYNAMODB_SNAPSHOT_PLUGIN_ID),
+          snapshotStore,
+        ),
+      ),
   );
   // One instance, whichever way it is reached — see `registerPostgresPlugins`.
-  const durableStateStoreLazy = Lazy.of(() => new DynamoDbDurableStateStore(
-    mergeOptions<DynamoDbDurableStateStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readDynamoDbDurableStateStoreOptionsFromConfig(ext.config, DYNAMODB_DURABLE_STATE_PLUGIN_ID),
-      durableState,
-    ),
-  ));
+  const durableStateStoreLazy = Lazy.of(
+    () =>
+      new DynamoDbDurableStateStore(
+        mergeOptions<DynamoDbDurableStateStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readDynamoDbDurableStateStoreOptionsFromConfig(ext.config, DYNAMODB_DURABLE_STATE_PLUGIN_ID),
+          durableState,
+        ),
+      ),
+  );
   ext.registerDurableStateStore(DYNAMODB_DURABLE_STATE_PLUGIN_ID, () => durableStateStoreLazy.get());
-  return { get durableStateStore(): DynamoDbDurableStateStore { return durableStateStoreLazy.get(); } };
+  return {
+    get durableStateStore(): DynamoDbDurableStateStore {
+      return durableStateStoreLazy.get();
+    },
+  };
 }

@@ -6,9 +6,7 @@ import { LogLevel, NoopLogger } from '../../src/Logger.js';
 import { awaitCondition } from '../util/AwaitCondition.js';
 
 const newSystem = (name = 'pp-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
@@ -16,14 +14,19 @@ describe('PoisonPill', () => {
   test('stops the actor after processing previously-enqueued messages', async () => {
     const trace: string[] = [];
     class A extends Actor<string> {
-      override onReceive(m: string): void { trace.push(`recv:${m}`); }
-      override postStop(): void { trace.push('stopped'); }
+      override onReceive(m: string): void {
+        trace.push(`recv:${m}`);
+      }
+      override postStop(): void {
+        trace.push('stopped');
+      }
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
-    ref.tell('a'); ref.tell('b');
-    ref.stop();          // PoisonPill
-    ref.tell('c');       // should not be delivered
+    ref.tell('a');
+    ref.tell('b');
+    ref.stop(); // PoisonPill
+    ref.tell('c'); // should not be delivered
     // `stopped` is the terminal event, so waiting on it also covers both
     // handlers; `recv:c` never arriving is what the assertion then pins.
     await awaitCondition(() => trace.includes('stopped'), {
@@ -38,7 +41,9 @@ describe('PoisonPill', () => {
     let stopped = false;
     class A extends Actor<string> {
       override onReceive(_: string): void {}
-      override postStop(): void { stopped = true; }
+      override postStop(): void {
+        stopped = true;
+      }
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
@@ -56,7 +61,9 @@ describe('Kill', () => {
   test('Kill causes a supervised failure — default supervision restarts', async () => {
     let starts = 0;
     class A extends Actor<string> {
-      override preStart(): void { starts++; }
+      override preStart(): void {
+        starts++;
+      }
       override onReceive(_: string): void {}
     }
     const sys = newSystem();

@@ -49,9 +49,7 @@ export type K8sCredentials = {
  * `null` (rather than throwing) when the token or the CA cert is not there, so
  * the caller can fall back to explicit options.
  */
-export async function loadInClusterCredentials(
-  paths: ServiceAccountPaths,
-): Promise<K8sCredentials | null> {
+export async function loadInClusterCredentials(paths: ServiceAccountPaths): Promise<K8sCredentials | null> {
   const fs = await fsLazy.get();
   try {
     const [token, caCert, ns] = await Promise.all([
@@ -61,16 +59,12 @@ export async function loadInClusterCredentials(
     ]);
     if (!token || !caCert) return null;
     // KUBERNETES_SERVICE_HOST is set by the kubelet in every Pod.
-    const host = (globalThis as { process?: { env?: Record<string, string | undefined> } })
-      .process?.env?.KUBERNETES_SERVICE_HOST;
-    const port = (globalThis as { process?: { env?: Record<string, string | undefined> } })
-      .process?.env?.KUBERNETES_SERVICE_PORT_HTTPS
-      ?? (globalThis as { process?: { env?: Record<string, string | undefined> } })
-        .process?.env?.KUBERNETES_SERVICE_PORT
+    const host = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.KUBERNETES_SERVICE_HOST;
+    const port =
+      (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.KUBERNETES_SERVICE_PORT_HTTPS
+      ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.KUBERNETES_SERVICE_PORT
       ?? '443';
-    const apiServerUrl = host
-      ? `https://${host}:${port}`
-      : 'https://kubernetes.default.svc';
+    const apiServerUrl = host ? `https://${host}:${port}` : 'https://kubernetes.default.svc';
     return {
       apiServerUrl,
       authToken: token.trim(),
@@ -133,9 +127,7 @@ async function statMountedToken(paths: ServiceAccountPaths): Promise<number | nu
  * mtime newer than the bytes and miss the rotation entirely until something
  * came back 401.
  */
-async function readMountedCredentials(
-  paths: ServiceAccountPaths,
-): Promise<MountedCredentials | null> {
+async function readMountedCredentials(paths: ServiceAccountPaths): Promise<MountedCredentials | null> {
   const tokenModifiedAt = await statMountedToken(paths);
   const credentials = await loadInClusterCredentials(paths);
   if (!credentials) return null;
@@ -221,10 +213,7 @@ export interface K8sFetchClient {
  * `AbortError`'s `cause`; the rejection unwraps to it so `renewalPass`
  * reports which host went quiet and after how long rather than "aborted".
  */
-export async function k8sRequest(
-  creds: K8sCredentials,
-  options: K8sRequestOptions,
-): Promise<K8sResponse> {
+export async function k8sRequest(creds: K8sCredentials, options: K8sRequestOptions): Promise<K8sResponse> {
   const client = options.client ?? (await defaultClient.get());
   return client.request(creds, options);
 }
@@ -233,15 +222,16 @@ export async function k8sRequest(
 const defaultClient: Lazy<Promise<K8sFetchClient>> = Lazy.of(async () => {
   const httpsModule = 'node:https';
   const urlModule = 'node:url';
-  const https = await import(httpsModule) as typeof import('node:https');
-  const { URL } = await import(urlModule) as typeof import('node:url');
+  const https = (await import(httpsModule)) as typeof import('node:https');
+  const { URL } = (await import(urlModule)) as typeof import('node:url');
   return {
     async request(creds: K8sCredentials, options: K8sRequestOptions): Promise<K8sResponse> {
       const url = new URL(options.path, creds.apiServerUrl);
       const deadline = new AbortController();
-      const timer = setTimeout(() => deadline.abort(new Error(
-        `k8s request timeout: no answer from ${url.host} within ${options.timeoutMs}ms`,
-      )), options.timeoutMs);
+      const timer = setTimeout(
+        () => deadline.abort(new Error(`k8s request timeout: no answer from ${url.host} within ${options.timeoutMs}ms`)),
+        options.timeoutMs,
+      );
       return new Promise<K8sResponse>((resolve, reject) => {
         const bodyString = options.body === undefined ? null : JSON.stringify(options.body);
         const headers: Record<string, string> = {
@@ -252,32 +242,38 @@ const defaultClient: Lazy<Promise<K8sFetchClient>> = Lazy.of(async () => {
           headers['Content-Type'] = 'application/json';
           headers['Content-Length'] = String(Buffer.byteLength(bodyString));
         }
-        const req = https.request({
-          method: options.method,
-          hostname: url.hostname,
-          port: url.port || 443,
-          path: url.pathname + url.search,
-          headers,
-          ca: creds.caCert,
-          // Beyond this the K8s API server is probably unreachable and the
-          // lease ought to be considered lost.  The number comes from the
-          // caller (`operationTimeoutMs`) rather than sitting here, because
-          // the renewal loop's in-flight guard reasons from it.
-          signal: deadline.signal,
-        }, (res) => {
-          const chunks: Buffer[] = [];
-          res.on('data', (c: Buffer) => chunks.push(c));
-          res.on('error', reject);
-          res.on('end', () => {
-            const raw = Buffer.concat(chunks).toString('utf8');
-            let parsed: unknown = raw;
-            if (raw.length > 0) {
-              try { parsed = JSON.parse(raw); }
-              catch { /* leave as string */ }
-            }
-            resolve({ status: res.statusCode ?? 0, body: parsed });
-          });
-        });
+        const req = https.request(
+          {
+            method: options.method,
+            hostname: url.hostname,
+            port: url.port || 443,
+            path: url.pathname + url.search,
+            headers,
+            ca: creds.caCert,
+            // Beyond this the K8s API server is probably unreachable and the
+            // lease ought to be considered lost.  The number comes from the
+            // caller (`operationTimeoutMs`) rather than sitting here, because
+            // the renewal loop's in-flight guard reasons from it.
+            signal: deadline.signal,
+          },
+          (res) => {
+            const chunks: Buffer[] = [];
+            res.on('data', (c: Buffer) => chunks.push(c));
+            res.on('error', reject);
+            res.on('end', () => {
+              const raw = Buffer.concat(chunks).toString('utf8');
+              let parsed: unknown = raw;
+              if (raw.length > 0) {
+                try {
+                  parsed = JSON.parse(raw);
+                } catch {
+                  /* leave as string */
+                }
+              }
+              resolve({ status: res.statusCode ?? 0, body: parsed });
+            });
+          },
+        );
         req.on('error', (error: Error & { cause?: unknown }) => {
           reject(error.name === 'AbortError' && error.cause instanceof Error ? error.cause : error);
         });
@@ -329,7 +325,9 @@ export async function getLease(
   call: K8sCallOptions,
 ): Promise<K8sLeaseObject | null> {
   const response = await k8sRequest(creds, {
-    method: 'GET', path: leasePath(namespace, name), ...call,
+    method: 'GET',
+    path: leasePath(namespace, name),
+    ...call,
   });
   if (response.status === 404) return null;
   if (response.status !== 200) throw new K8sLeaseError(`GET lease ${namespace}/${name} → HTTP ${response.status}`, response);
@@ -354,7 +352,10 @@ export async function createLease(
     spec: { ...spec, leaseTransitions: 1 },
   };
   const response = await k8sRequest(creds, {
-    method: 'POST', path: leasePath(namespace), body, ...call,
+    method: 'POST',
+    path: leasePath(namespace),
+    body,
+    ...call,
   });
   if (response.status === 201) return response.body as K8sLeaseObject;
   if (response.status === 409) return null;
@@ -380,10 +381,8 @@ export async function updateLease(
   });
   if (response.status === 200) return response.body as K8sLeaseObject;
   if (response.status === 409) return null;
-  if (response.status === 404) return null;  // someone deleted it between get + put
-  throw new K8sLeaseError(
-    `PUT lease ${lease.metadata.namespace}/${lease.metadata.name} → HTTP ${response.status}`, response,
-  );
+  if (response.status === 404) return null; // someone deleted it between get + put
+  throw new K8sLeaseError(`PUT lease ${lease.metadata.namespace}/${lease.metadata.name} → HTTP ${response.status}`, response);
 }
 
 /**
@@ -425,7 +424,10 @@ export async function deleteLease(
 /* ---------------------------- errors --------------------------------- */
 
 export class K8sLeaseError extends Error {
-  constructor(message: string, public readonly response: K8sResponse) {
+  constructor(
+    message: string,
+    public readonly response: K8sResponse,
+  ) {
     super(message);
     this.name = 'K8sLeaseError';
   }

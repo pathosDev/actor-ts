@@ -59,11 +59,7 @@ type EndpointDeadline = { readonly requestDeadlineMs?: number };
  * and a normalised socket; the closure (built by the `websocket()`
  * directive) owns the codec, target ref and per-route policy.
  */
-export type WebsocketConnectHandler = (
-  system: ActorSystem,
-  request: HttpRequest,
-  socket: WebsocketSocketAdapter,
-) => void;
+export type WebsocketConnectHandler = (system: ActorSystem, request: HttpRequest, socket: WebsocketSocketAdapter) => void;
 
 /**
  * Resolve a WebSocket route's policy against a system's configuration —
@@ -146,16 +142,21 @@ export type Middleware = (
  */
 export type Route =
   | {
-    readonly kind: 'terminal';
-    readonly method: HttpMethod;
-    readonly handler: (request: HttpRequest) => Promise<HttpResponse> | HttpResponse;
-    /** A `streamedBody()` route's own options, resolved against HOCON when the tree compiles. */
-    readonly streamedBody?: Partial<StreamedBodyOptionsType>;
-  }
+      readonly kind: 'terminal';
+      readonly method: HttpMethod;
+      readonly handler: (request: HttpRequest) => Promise<HttpResponse> | HttpResponse;
+      /** A `streamedBody()` route's own options, resolved against HOCON when the tree compiles. */
+      readonly streamedBody?: Partial<StreamedBodyOptionsType>;
+    }
   | { readonly kind: 'path'; readonly segment: string; readonly child: Route }
   | { readonly kind: 'concat'; readonly routes: ReadonlyArray<Route> }
   | { readonly kind: 'middleware'; readonly middleware: Middleware; readonly child: Route }
-  | { readonly kind: 'websocket'; readonly connect: WebsocketConnectHandler; readonly resolvePolicy: WebsocketPolicyResolver; readonly authorize?: (request: HttpRequest) => HttpResponse | null }
+  | {
+      readonly kind: 'websocket';
+      readonly connect: WebsocketConnectHandler;
+      readonly resolvePolicy: WebsocketPolicyResolver;
+      readonly authorize?: (request: HttpRequest) => HttpResponse | null;
+    }
   | { readonly kind: 'fallback'; readonly handler: (request: HttpRequest) => Promise<HttpResponse> | HttpResponse }
   | { readonly kind: 'cors'; readonly options: Partial<CorsOptionsType>; readonly child: Route };
 
@@ -248,10 +249,7 @@ type ConfigAwareMiddleware = Middleware & { readonly [MIDDLEWARE_RESOLUTION]?: M
  * not copy it — a wrapper built that way keeps its own behaviour instead of
  * being replaced by the middleware it copied from.
  */
-export function configAwareMiddleware(
-  block: string,
-  resolve: (config: Config | undefined) => Middleware,
-): Middleware {
+export function configAwareMiddleware(block: string, resolve: (config: Config | undefined) => Middleware): Middleware {
   let standalone: Middleware | undefined;
   const middleware: Middleware = (request, next) => {
     standalone ??= resolve(undefined);
@@ -297,7 +295,8 @@ const CONFIG_AWARE_MIDDLEWARE_BLOCKS: readonly ConfigAwareMiddlewareBlock[] = [
   {
     block: ConfigKeys.http.requestTimeout.root,
     middleware: 'requestTimeout()',
-    note: `It bounds a handler's answer; ${ConfigKeys.http.server.requestTimeout}, which bounds receiving the request, is a different key. `
+    note:
+      `It bounds a handler's answer; ${ConfigKeys.http.server.requestTimeout}, which bounds receiving the request, is a different key. `
       + `The Hono backend under Bun still derives its idle timeout from it while ${ConfigKeys.http.server.idleTimeout} is unset.`,
   },
   {
@@ -335,12 +334,14 @@ export type CompiledServerRoutes = {
 export function compileServerRoutes(route: Route, config: Config): CompiledServerRoutes {
   const resolvedBlocks = new Set<string>();
   const endpoints = compileNode(route, [], config, resolvedBlocks);
-  const unreadConfiguration = CONFIG_AWARE_MIDDLEWARE_BLOCKS
-    .filter(({ block }) => !resolvedBlocks.has(block) && configuresBlock(config, block))
-    .map(({ block, middleware, note }) =>
+  const unreadConfiguration = CONFIG_AWARE_MIDDLEWARE_BLOCKS.filter(
+    ({ block }) => !resolvedBlocks.has(block) && configuresBlock(config, block),
+  ).map(
+    ({ block, middleware, note }) =>
       `${block} is configured, but no ${middleware} in this route tree read it, so no middleware on this server applies it. `
       + `A ${middleware} wrapped in a function of your own is out of compile()'s sight and runs on its code options `
-      + `and the built-in defaults: hand it to withMiddleware(...) as it is. ${note}`);
+      + `and the built-in defaults: hand it to withMiddleware(...) as it is. ${note}`,
+  );
   return { endpoints, unreadConfiguration };
 }
 
@@ -363,13 +364,19 @@ function configuresBlock(config: Config, block: string): boolean {
 function sameConfigValue(left: unknown, right: unknown): boolean {
   if (left === right) return true;
   if (Array.isArray(left) || Array.isArray(right)) {
-    return Array.isArray(left) && Array.isArray(right) && left.length === right.length
-      && left.every((item, index) => sameConfigValue(item, right[index]));
+    return (
+      Array.isArray(left)
+      && Array.isArray(right)
+      && left.length === right.length
+      && left.every((item, index) => sameConfigValue(item, right[index]))
+    );
   }
   if (!isPlainObject(left) || !isPlainObject(right)) return false;
   const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length
-    && keys.every((key) => Object.hasOwn(right, key) && sameConfigValue(left[key], right[key]));
+  return (
+    keys.length === Object.keys(right).length
+    && keys.every((key) => Object.hasOwn(right, key) && sameConfigValue(left[key], right[key]))
+  );
 }
 
 /**
@@ -467,16 +474,16 @@ function bodyMethodRoute(method: HttpMethod, handler: BufferedHandler | Streamed
   };
 }
 
-export const get     = (h: BufferedHandler): Route => methodRoute('GET', h);
+export const get = (h: BufferedHandler): Route => methodRoute('GET', h);
 /** A POST route — a plain handler, or `streamedBody(…)` for a body read as a stream. */
-export const post    = (h: BufferedHandler | StreamedBodyRoute): Route => bodyMethodRoute('POST', h);
+export const post = (h: BufferedHandler | StreamedBodyRoute): Route => bodyMethodRoute('POST', h);
 /** A PUT route — a plain handler, or `streamedBody(…)` for a body read as a stream. */
-export const put     = (h: BufferedHandler | StreamedBodyRoute): Route => bodyMethodRoute('PUT', h);
+export const put = (h: BufferedHandler | StreamedBodyRoute): Route => bodyMethodRoute('PUT', h);
 /** A DELETE route — a plain handler, or `streamedBody(…)` for a body read as a stream. */
-export const del     = (h: BufferedHandler | StreamedBodyRoute): Route => bodyMethodRoute('DELETE', h);
+export const del = (h: BufferedHandler | StreamedBodyRoute): Route => bodyMethodRoute('DELETE', h);
 /** A PATCH route — a plain handler, or `streamedBody(…)` for a body read as a stream. */
-export const patch   = (h: BufferedHandler | StreamedBodyRoute): Route => bodyMethodRoute('PATCH', h);
-export const head    = (h: BufferedHandler): Route => methodRoute('HEAD', h);
+export const patch = (h: BufferedHandler | StreamedBodyRoute): Route => bodyMethodRoute('PATCH', h);
+export const head = (h: BufferedHandler): Route => methodRoute('HEAD', h);
 export const options = (h: BufferedHandler): Route => methodRoute('OPTIONS', h);
 
 /* ------------------------- Convenience responses -------------------------- */
@@ -607,10 +614,7 @@ export function isExplicitExternalRedirect(response: HttpResponse): boolean {
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 
 /** The `location` a redirect status carries, matched case-insensitively, or `undefined`.  @internal */
-export function redirectLocationOf(
-  status: number,
-  headers: Readonly<Record<string, string>> | undefined,
-): string | undefined {
+export function redirectLocationOf(status: number, headers: Readonly<Record<string, string>> | undefined): string | undefined {
   if (!REDIRECT_STATUSES.has(status) || headers === undefined) return undefined;
   for (const [name, value] of Object.entries(headers)) {
     if (name.toLowerCase() === 'location') return value;
@@ -625,7 +629,10 @@ export function redirectLocationOf(
  * on this origin with — a control character, a non-HTTP scheme, a value no
  * URL parser accepts.  @internal
  */
-export function redirectTargetOrigin(location: string, requestHost: string): { readonly host: string; readonly origin: string } | null {
+export function redirectTargetOrigin(
+  location: string,
+  requestHost: string,
+): { readonly host: string; readonly origin: string } | null {
   if (CONTROL_CHARACTERS.test(location)) return null;
   const candidate = location.trimStart().replaceAll('\\', '/');
   let target: URL;
@@ -704,8 +711,11 @@ type WebsocketAcceptResponse = HttpResponse & { readonly [WEBSOCKET_ACCEPT]: tru
  * onto a decorated response produces an ordinary mutable object, which is
  * fine — forging one still requires the symbol.
  */
-const WEBSOCKET_ACCEPT_SENTINEL: WebsocketAcceptResponse =
-  Object.freeze({ status: 101, body: null, [WEBSOCKET_ACCEPT]: true as const });
+const WEBSOCKET_ACCEPT_SENTINEL: WebsocketAcceptResponse = Object.freeze({
+  status: 101,
+  body: null,
+  [WEBSOCKET_ACCEPT]: true as const,
+});
 
 /**
  * Read acceptance off a middleware's return value.
@@ -720,8 +730,10 @@ const WEBSOCKET_ACCEPT_SENTINEL: WebsocketAcceptResponse =
  * identity check had.
  */
 function isWebsocketAccept(response: HttpResponse): boolean {
-  return (response as Partial<WebsocketAcceptResponse>)[WEBSOCKET_ACCEPT] === true
-    && response.status === WEBSOCKET_ACCEPT_SENTINEL.status;
+  return (
+    (response as Partial<WebsocketAcceptResponse>)[WEBSOCKET_ACCEPT] === true
+    && response.status === WEBSOCKET_ACCEPT_SENTINEL.status
+  );
 }
 
 /**
@@ -752,31 +764,40 @@ export function compile(route: Route, prefix: string[] = [], config?: Config): C
 }
 
 /** {@link compile}'s recursion, carrying the blocks the middleware it resolved read. */
-function compileNode(route: Route, prefix: string[], config: Config | undefined, resolvedBlocks: Set<string>): CompiledEndpoint[] {
+function compileNode(
+  route: Route,
+  prefix: string[],
+  config: Config | undefined,
+  resolvedBlocks: Set<string>,
+): CompiledEndpoint[] {
   return match(route)
-    .with({ kind: 'terminal' }, (r): CompiledEndpoint[] => [{
-      kind: 'http',
-      method: r.method,
-      pattern: buildPattern(prefix),
-      handler: r.handler,
-      ...(r.streamedBody === undefined ? {} : { streamedBody: resolveStreamedBody(r.streamedBody, config) }),
-    }])
+    .with({ kind: 'terminal' }, (r): CompiledEndpoint[] => [
+      {
+        kind: 'http',
+        method: r.method,
+        pattern: buildPattern(prefix),
+        handler: r.handler,
+        ...(r.streamedBody === undefined ? {} : { streamedBody: resolveStreamedBody(r.streamedBody, config) }),
+      },
+    ])
     .with({ kind: 'websocket' }, (r): CompiledEndpoint[] => {
       // Innermost gate: a route-level upgrade check (the CSWSH Origin
       // allowlist from `websocket({ allowedOrigins })`) if the node
       // carries one, else accept unconditionally.  Enclosing
       // withMiddleware() nodes fold their checks around this below.
       const gate = r.authorize;
-      return [{
-        kind: 'websocket',
-        method: 'GET',
-        pattern: buildPattern(prefix),
-        connect: r.connect,
-        resolvePolicy: r.resolvePolicy,
-        authorize: gate
-          ? async (request): Promise<HttpResponse | null> => gate(request)
-          : async (): Promise<HttpResponse | null> => null,
-      }];
+      return [
+        {
+          kind: 'websocket',
+          method: 'GET',
+          pattern: buildPattern(prefix),
+          connect: r.connect,
+          resolvePolicy: r.resolvePolicy,
+          authorize: gate
+            ? async (request): Promise<HttpResponse | null> => gate(request)
+            : async (): Promise<HttpResponse | null> => null,
+        },
+      ];
     })
     .with({ kind: 'path' }, (r) => compileNode(r.child, [...prefix, r.segment], config, resolvedBlocks))
     .with({ kind: 'concat' }, (r) => r.routes.flatMap((child) => compileNode(child, prefix, config, resolvedBlocks)))
@@ -784,8 +805,8 @@ function compileNode(route: Route, prefix: string[], config: Config | undefined,
       if (prefix.length > 0) {
         throw new Error(
           'fallback() must sit at the root of the route tree — the not-found '
-          + 'handler is server-global, so a fallback scoped under path()/'
-          + 'pathPrefix() is not supported.',
+            + 'handler is server-global, so a fallback scoped under path()/'
+            + 'pathPrefix() is not supported.',
         );
       }
       return [{ kind: 'fallback', handler: r.handler }];
@@ -815,7 +836,10 @@ function compileNode(route: Route, prefix: string[], config: Config | undefined,
         const inner = c.authorize;
         const authorize = async (request: HttpRequest): Promise<HttpResponse | null> => {
           try {
-            const response = await middleware(request, async (override?: HttpRequest) => (await inner(override ?? request)) ?? WEBSOCKET_ACCEPT_SENTINEL);
+            const response = await middleware(
+              request,
+              async (override?: HttpRequest) => (await inner(override ?? request)) ?? WEBSOCKET_ACCEPT_SENTINEL,
+            );
             // Structural: the middleware returned something descended from
             // the sentinel → accept.  That covers both passing it through
             // untouched and decorating it (`securityHeaders()`, `hsts()`,
@@ -846,7 +870,9 @@ function compileNode(route: Route, prefix: string[], config: Config | undefined,
         return { ...c, ...deadline(c), authorize };
       });
     })
-    .with({ kind: 'cors' }, (r) => expandCors(compileNode(r.child, prefix, config, resolvedBlocks), resolveCorsPolicy(r.options, config)))
+    .with({ kind: 'cors' }, (r) =>
+      expandCors(compileNode(r.child, prefix, config, resolvedBlocks), resolveCorsPolicy(r.options, config)),
+    )
     .exhaustive();
 }
 
@@ -869,17 +895,16 @@ function wrapHandler(
     // `next(override?)` lets a middleware replace the request the handler
     // (and any inner middleware) sees — the override threads through the
     // stacked wraps because each wrap's `handler` is the next-inner one.
-    const next = async (override?: HttpRequest): Promise<HttpResponse> =>
-      Promise.resolve(handler(override ?? request));
+    const next = async (override?: HttpRequest): Promise<HttpResponse> => Promise.resolve(handler(override ?? request));
     return Promise.resolve(middleware(request, next));
   };
 }
 
 function buildPattern(segments: string[]): string {
   const cleaned = segments
-    .flatMap(s => s.split('/'))
-    .map(s => s.trim())
-    .filter(s => s.length > 0);
+    .flatMap((s) => s.split('/'))
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
   if (cleaned.length === 0) return '/';
   return '/' + cleaned.join('/');
 }
@@ -900,7 +925,11 @@ function buildPattern(segments: string[]): string {
  * the answer is its output, e.g. a number from `z.coerce.number().int()`.  A
  * rejection is a 400 whose issues start with the parameter's name.
  */
-export function queryParam<S extends StandardSchemaV1>(request: HttpRequest, name: string, schema: S): Promise<InferSchemaOutput<S>>;
+export function queryParam<S extends StandardSchemaV1>(
+  request: HttpRequest,
+  name: string,
+  schema: S,
+): Promise<InferSchemaOutput<S>>;
 export function queryParam(request: HttpRequest, name: string): string | undefined;
 export function queryParam(request: HttpRequest, name: string, schema?: StandardSchemaV1): unknown {
   const raw = rawQueryParam(request, name);
@@ -926,7 +955,11 @@ function rawQueryParam(request: HttpRequest, name: string): string | undefined {
  * parameter is still the route's bug — a 500, before any schema runs — and a
  * rejected one is the client's 400.
  */
-export function pathParam<S extends StandardSchemaV1>(request: HttpRequest, name: string, schema: S): Promise<InferSchemaOutput<S>>;
+export function pathParam<S extends StandardSchemaV1>(
+  request: HttpRequest,
+  name: string,
+  schema: S,
+): Promise<InferSchemaOutput<S>>;
 export function pathParam(request: HttpRequest, name: string): string;
 export function pathParam(request: HttpRequest, name: string, schema?: StandardSchemaV1): unknown {
   if (schema === undefined) return requiredPathParam(request, name);

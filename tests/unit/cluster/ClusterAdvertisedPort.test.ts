@@ -165,7 +165,11 @@ const started: ActorSystem[] = [];
 afterEach(async () => {
   const systems = started.splice(0, started.length);
   for (const system of systems) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -175,15 +179,8 @@ function newSystem(name: string): ActorSystem {
   return system;
 }
 
-async function joinOn(
-  name: string,
-  port: number,
-  options: Partial<ClusterOptionsType> = {},
-): Promise<Cluster> {
-  const clusterOptions = ClusterOptions.create()
-    .withHost('127.0.0.1')
-    .withPort(port)
-    .withSeeds([]);
+async function joinOn(name: string, port: number, options: Partial<ClusterOptionsType> = {}): Promise<Cluster> {
+  const clusterOptions = ClusterOptions.create().withHost('127.0.0.1').withPort(port).withSeeds([]);
   const joinOptions = { ...clusterOptions, ...options } as ClusterOptionsType;
   const system = newSystem(name);
   // Built for the address the join resolves — it refuses a transport that
@@ -210,8 +207,7 @@ describe('Cluster.join gossips the advertised port, not the bound one', () => {
   });
 
   test('a nonsense advertisedPort refuses the join outright', async () => {
-    await expect(joinOn('advertised-port-3', 57303, { advertisedPort: 0 }))
-      .rejects.toThrow(OptionsError);
+    await expect(joinOn('advertised-port-3', 57303, { advertisedPort: 0 })).rejects.toThrow(OptionsError);
   });
 
   test('a HOCON advertised-port reaches the join — the key ships wired', async () => {
@@ -243,9 +239,7 @@ describe('Cluster.join gossips the advertised port, not the bound one', () => {
   });
 
   test('bootstrapCluster forwards it too — the election orders on the identity', async () => {
-    const transport = new InMemoryTransport(
-      new NodeAddress('bootstrap-port', '127.0.0.1', 3000),
-    );
+    const transport = new InMemoryTransport(new NodeAddress('bootstrap-port', '127.0.0.1', 3000));
     const bootstrapOptions = ClusterBootstrapOptions.create('bootstrap-port')
       .withHost('127.0.0.1')
       .withPort(57304)
@@ -291,16 +285,28 @@ class DiallingTransport implements Transport {
 
   constructor(private readonly inner: InMemoryTransport) {}
 
-  get self(): NodeAddress { return this.inner.self; }
-  start(): Promise<void> { return this.inner.start(); }
-  shutdown(): Promise<void> { return this.inner.shutdown(); }
-  setHandler(handler: WireHandler): void { this.inner.setHandler(handler); }
+  get self(): NodeAddress {
+    return this.inner.self;
+  }
+  start(): Promise<void> {
+    return this.inner.start();
+  }
+  shutdown(): Promise<void> {
+    return this.inner.shutdown();
+  }
+  setHandler(handler: WireHandler): void {
+    this.inner.setHandler(handler);
+  }
   send(to: NodeAddress, message: WireMessage): void {
     this.dialled.push(to.toString());
     this.inner.send(to, message);
   }
-  disconnect(peer: NodeAddress): void { this.inner.disconnect(peer); }
-  peers(): NodeAddress[] { return this.inner.peers(); }
+  disconnect(peer: NodeAddress): void {
+    this.inner.disconnect(peer);
+  }
+  peers(): NodeAddress[] {
+    return this.inner.peers();
+  }
 }
 
 /**
@@ -339,16 +345,15 @@ function answerFor(query: Buffer, octets: readonly number[]): Buffer {
  * `node:dns/promises` honours a server named `host:port` — so this costs one
  * datagram and no real name resolution.
  */
-async function withDnsAnswering(
-  octets: readonly number[],
-  body: () => Promise<void>,
-): Promise<void> {
+async function withDnsAnswering(octets: readonly number[], body: () => Promise<void>): Promise<void> {
   const dns = await import('node:dns/promises');
   const socket: Socket = createSocket('udp4');
   socket.on('message', (message, remote) => {
     socket.send(answerFor(message, octets), remote.port, remote.address);
   });
-  await new Promise<void>((resolve) => { socket.bind(0, '127.0.0.1', resolve); });
+  await new Promise<void>((resolve) => {
+    socket.bind(0, '127.0.0.1', resolve);
+  });
   // `setServers` is process-wide, so the restore below is not optional — and
   // neither is closing the socket, which would otherwise hold the loop open.
   const savedServers = dns.getServers();
@@ -468,12 +473,8 @@ describe('bootstrapCluster resolves the advertised port for the pre-join steps',
     // both have to resolve something before they can stamp it on an address.
     const name = 'advertised-port-discovery';
     const serviceName = 'nodes.actor-ts.test';
-    const config = Config.parseString(
-      `actor-ts.cluster.bootstrap.discovery.service-name = "${serviceName}"`,
-    );
-    const transport = new DiallingTransport(
-      new InMemoryTransport(new NodeAddress(name, '127.0.0.1', 3000)),
-    );
+    const config = Config.parseString(`actor-ts.cluster.bootstrap.discovery.service-name = "${serviceName}"`);
+    const transport = new DiallingTransport(new InMemoryTransport(new NodeAddress(name, '127.0.0.1', 3000)));
 
     await withDnsAnswering([10, 0, 0, 9], async () => {
       const bootstrapOptions = ClusterBootstrapOptions.create(name)

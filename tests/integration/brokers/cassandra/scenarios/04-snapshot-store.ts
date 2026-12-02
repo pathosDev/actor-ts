@@ -70,10 +70,7 @@ export const scenario: BrokerScenario<CassandraContext> = {
         2,
         'keepN = 2 keeps the second-newest',
       );
-      assert(
-        (await snapshotStore.loadBefore<AccountState>(pruneId, 2)).isNone(),
-        'keepN = 2 pruned everything older',
-      );
+      assert((await snapshotStore.loadBefore<AccountState>(pruneId, 2)).isNone(), 'keepN = 2 pruned everything older');
 
       await snapshotStore.delete(latestId, 9);
       assert(
@@ -89,7 +86,7 @@ export const scenario: BrokerScenario<CassandraContext> = {
       assertEqual(
         snapshotIdentity,
         journalIdentity,
-        'the snapshot store lost the IF NOT EXISTS claim and read back the journal\'s identity',
+        "the snapshot store lost the IF NOT EXISTS claim and read back the journal's identity",
       );
       assertEqual(journal.storageLocality, 'shared', 'a Cassandra cluster is shared storage');
       assertEqual(snapshotStore.storageLocality, 'shared', 'and so is the snapshot store over it');
@@ -102,11 +99,7 @@ export const scenario: BrokerScenario<CassandraContext> = {
       await snapshotStore.close();
       await journal.close();
       const stillAlive = await client.execute('SELECT release_version FROM system.local');
-      assertEqual(
-        stillAlive.rows.length,
-        1,
-        'closing two stores left the injected client connected',
-      );
+      assertEqual(stillAlive.rows.length, 1, 'closing two stores left the injected client connected');
     } finally {
       await snapshotStore.close();
       await journal.close();

@@ -40,9 +40,7 @@ type Event = WrittenEvent;
 type State = { total: number };
 
 function makeSystem(name: string): { system: ActorSystem; journal: InMemoryJournal } {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   const journal = new InMemoryJournal();
   const ext = system.extension(PersistenceExtensionId);
@@ -65,19 +63,30 @@ class Ledger extends PersistentActor<Command, Event, State> {
    */
   recovered = false;
 
-  constructor(persistenceId: string, private readonly leaseImpl: Lease | null = null) {
+  constructor(
+    persistenceId: string,
+    private readonly leaseImpl: Lease | null = null,
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
 
-  override lease(): Lease | null { return this.leaseImpl; }
+  override lease(): Lease | null {
+    return this.leaseImpl;
+  }
 
   /** `isLeaseHolder` is protected; re-expose it for assertions. */
-  get holds(): boolean { return this.isLeaseHolder; }
+  get holds(): boolean {
+    return this.isLeaseHolder;
+  }
 
-  initialState(): State { return { total: 0 }; }
+  initialState(): State {
+    return { total: 0 };
+  }
 
-  override onRecoveryComplete(): void { this.recovered = true; }
+  override onRecoveryComplete(): void {
+    this.recovered = true;
+  }
 
   onEvent(state: State, event: Event): State {
     return match(event)
@@ -109,7 +118,9 @@ class SingleHolderLease implements Lease {
   held = false;
   constructor(private readonly key: string) {}
 
-  static reset(): void { SingleHolderLease.holders.clear(); }
+  static reset(): void {
+    SingleHolderLease.holders.clear();
+  }
 
   async acquire(): Promise<boolean> {
     if (SingleHolderLease.holders.has(this.key)) return false;
@@ -123,11 +134,15 @@ class SingleHolderLease implements Lease {
     this.held = false;
   }
 
-  checkAlive(): boolean { return this.held; }
+  checkAlive(): boolean {
+    return this.held;
+  }
 
   onLost(handler: (reason: string) => void): () => void {
     this.lostHandlers.push(handler);
-    return () => { this.lostHandlers = this.lostHandlers.filter((h) => h !== handler); };
+    return () => {
+      this.lostHandlers = this.lostHandlers.filter((h) => h !== handler);
+    };
   }
 
   /** Simulate a TTL expiry / fence from elsewhere. */
@@ -258,10 +273,10 @@ describe('PersistentActor fencing (#1166)', () => {
     ref.tell({ kind: 'write', amount: 3 });
     // Both writes are durable, or one of them recorded an error — either way the
     // outcome is settled, which is what the 100 ms was waiting for.
-    await awaitCondition(
-      async () => (await journal.highestSeq('ledger-4')) === 2 || ledger.lastError !== null,
-      { timeoutMs: 3_000, label: 'both writes were answered' },
-    );
+    await awaitCondition(async () => (await journal.highestSeq('ledger-4')) === 2 || ledger.lastError !== null, {
+      timeoutMs: 3_000,
+      label: 'both writes were answered',
+    });
 
     expect(ledger.lastError).toBeNull();
     expect(ledger.holds).toBe(true);

@@ -24,9 +24,7 @@
 export function encodeIncoming(senderUsername: string, opus: Uint8Array): Uint8Array {
   const nameBytes = new TextEncoder().encode(senderUsername);
   if (nameBytes.length > 255) {
-    throw new Error(
-      `frame envelope: username '${senderUsername}' is ${nameBytes.length} bytes, max 255`,
-    );
+    throw new Error(`frame envelope: username '${senderUsername}' is ${nameBytes.length} bytes, max 255`);
   }
   const out = new Uint8Array(1 + nameBytes.length + opus.byteLength);
   out[0] = nameBytes.length;

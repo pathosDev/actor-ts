@@ -32,9 +32,7 @@ afterEach(async () => {
 });
 
 async function startServer(routes: Route): Promise<string> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('entity-tags', systemOptions);
   systems.push(system);
   const backend = new FastifyBackend({ logger: false });
@@ -52,30 +50,32 @@ function describeValue(value: unknown): string {
 
 /** One hostile body per tag, as the real encoder writes it — so each is a well-formed instruction. */
 const HOSTILE_BODIES: Readonly<Record<string, unknown>> = {
-  'date': encodeJsonTree(new Date(0)),
-  'bytes': encodeJsonTree(new Uint8Array([1])),
-  'map': encodeJsonTree(new Map([['a', 1]])),
-  'set': encodeJsonTree(new Set([1])),
+  date: encodeJsonTree(new Date(0)),
+  bytes: encodeJsonTree(new Uint8Array([1])),
+  map: encodeJsonTree(new Map([['a', 1]])),
+  set: encodeJsonTree(new Set([1])),
   'bidirectional-map': { __bidirectionalmap__: [['a', 1]] },
   'bidirectional-multi-map': { __bidirectionalmultimap__: [['a', [1]]] },
-  'bigint': { __bigint__: '1' },
-  'number': { __number__: 'nan' },
-  'undefined': { __undefined__: true },
-  'regexp': { __regexp__: { source: '(a+)+$', flags: 'g' } },
-  'url': { __url__: 'file:///etc/passwd' },
-  'error': { __error__: { name: 'TypeError', message: 'x' } },
+  bigint: { __bigint__: '1' },
+  number: { __number__: 'nan' },
+  undefined: { __undefined__: true },
+  regexp: { __regexp__: { source: '(a+)+$', flags: 'g' } },
+  url: { __url__: 'file:///etc/passwd' },
+  error: { __error__: { name: 'TypeError', message: 'x' } },
   'typed-array': encodeJsonTree(new Float64Array([1])),
 };
 
 describe('entity() — plain JSON by default (#967)', () => {
   test('every tag posted to a live route reaches the handler as plain data', async () => {
     expect(Object.keys(HOSTILE_BODIES).sort()).toEqual([...JSON_TREE_TAG_NAMES].sort());
-    const url = await startServer(post((request) => {
-      const body = entity<Record<string, unknown>>(request);
-      const seen: Record<string, string> = {};
-      for (const [name, value] of Object.entries(body)) seen[name] = describeValue(value);
-      return completeJson(Status.OK, { seen, keys: Object.keys(body) });
-    }));
+    const url = await startServer(
+      post((request) => {
+        const body = entity<Record<string, unknown>>(request);
+        const seen: Record<string, string> = {};
+        for (const [name, value] of Object.entries(body)) seen[name] = describeValue(value);
+        return completeJson(Status.OK, { seen, keys: Object.keys(body) });
+      }),
+    );
 
     const response = await fetch(`${url}/`, {
       method: 'POST',
@@ -83,16 +83,18 @@ describe('entity() — plain JSON by default (#967)', () => {
       body: JSON.stringify(HOSTILE_BODIES),
     });
     expect(response.status).toBe(200);
-    const { seen, keys } = await response.json() as { seen: Record<string, string>; keys: string[] };
+    const { seen, keys } = (await response.json()) as { seen: Record<string, string>; keys: string[] };
     expect(keys.sort()).toEqual(Object.keys(HOSTILE_BODIES).sort());
     for (const name of JSON_TREE_TAG_NAMES) expect(seen[name]).toBe('plain-object');
   });
 
   test('the bigint shape stays an object, so a numeric guard does not pass it', async () => {
-    const url = await startServer(post((request) => {
-      const body = entity<{ amount: unknown }>(request);
-      return completeJson(Status.OK, { passesGuard: (body.amount as number) > 0 });
-    }));
+    const url = await startServer(
+      post((request) => {
+        const body = entity<{ amount: unknown }>(request);
+        return completeJson(Status.OK, { passesGuard: (body.amount as number) > 0 });
+      }),
+    );
     const response = await fetch(`${url}/`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -103,7 +105,11 @@ describe('entity() — plain JSON by default (#967)', () => {
 
   test('a body without a content-type is decoded the same way', () => {
     const request: HttpRequest = {
-      method: 'POST', path: '/', headers: {}, query: {}, params: {},
+      method: 'POST',
+      path: '/',
+      headers: {},
+      query: {},
+      params: {},
       body: new TextEncoder().encode('{"pattern":{"__regexp__":{"source":"a","flags":""}}}'),
     };
     const body = entity<{ pattern: unknown }>(request);
@@ -114,10 +120,12 @@ describe('entity() — plain JSON by default (#967)', () => {
 describe('entity() — per-tag opt-in', () => {
   test('a route that opts in to date gets a Date, and nothing else it did not ask for', async () => {
     const entityOptions = EntityOptions.create().withTags(['date']);
-    const url = await startServer(post((request) => {
-      const body = entity<{ when: unknown }>(request, entityOptions);
-      return completeJson(Status.OK, { when: describeValue(body.when) });
-    }));
+    const url = await startServer(
+      post((request) => {
+        const body = entity<{ when: unknown }>(request, entityOptions);
+        return completeJson(Status.OK, { when: describeValue(body.when) });
+      }),
+    );
     const response = await fetch(`${url}/`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -128,10 +136,12 @@ describe('entity() — per-tag opt-in', () => {
 
   test('a tag outside the opt-in is a 400 naming it, not a value of another class', async () => {
     const entityOptions = EntityOptions.create().withTags(['date']);
-    const url = await startServer(post((request) => {
-      entity(request, entityOptions);
-      return completeJson(Status.OK, { reached: true });
-    }));
+    const url = await startServer(
+      post((request) => {
+        entity(request, entityOptions);
+        return completeJson(Status.OK, { reached: true });
+      }),
+    );
     const response = await fetch(`${url}/`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -143,7 +153,11 @@ describe('entity() — per-tag opt-in', () => {
 
   test('a plain options object works as well as the builder', () => {
     const request: HttpRequest = {
-      method: 'POST', path: '/', headers: { 'content-type': 'application/json' }, query: {}, params: {},
+      method: 'POST',
+      path: '/',
+      headers: { 'content-type': 'application/json' },
+      query: {},
+      params: {},
       body: new TextEncoder().encode('{"n":{"__bigint__":"5"}}'),
     };
     expect(entity<{ n: unknown }>(request, { tags: ['bigint'] }).n).toBe(5n);
@@ -151,13 +165,19 @@ describe('entity() — per-tag opt-in', () => {
 
   test('an unknown tag name is refused when the options are validated', () => {
     const request: HttpRequest = {
-      method: 'POST', path: '/', headers: { 'content-type': 'application/json' }, query: {}, params: {},
+      method: 'POST',
+      path: '/',
+      headers: { 'content-type': 'application/json' },
+      query: {},
+      params: {},
       body: new TextEncoder().encode('{}'),
     };
     let thrown: unknown;
     try {
       entity(request, { tags: ['regex' as never] });
-    } catch (e) { thrown = e; }
+    } catch (e) {
+      thrown = e;
+    }
     // A route's own typo is a server bug, not the client's 400.
     expect(thrown).not.toBeInstanceOf(HttpError);
     expect(String(thrown)).toContain('regex');

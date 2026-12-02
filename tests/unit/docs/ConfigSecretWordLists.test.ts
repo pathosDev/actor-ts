@@ -31,10 +31,7 @@ const PINNED = [
 ] as const;
 
 /** The pages `TroubleshootingConfigDump.test.ts` pins, which this file leaves to it. */
-const PINNED_ELSEWHERE = [
-  join('operations', 'troubleshooting.mdx'),
-  join('de', 'operations', 'troubleshooting.mdx'),
-] as const;
+const PINNED_ELSEWHERE = [join('operations', 'troubleshooting.mdx'), join('de', 'operations', 'troubleshooting.mdx')] as const;
 
 /**
  * The lines under `heading`, up to the next heading of the same level or a
@@ -63,7 +60,10 @@ function proseOf(lines: readonly string[]): string {
     }
     if (!inFence) prose.push(line);
   }
-  return prose.join(' ').replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ').replace(/\s+/g, ' ');
+  return prose
+    .join(' ')
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ')
+    .replace(/\s+/g, ' ');
 }
 
 /**
@@ -78,8 +78,7 @@ function proseOf(lines: readonly string[]): string {
  * `und`, `sowie` join a list as `or` and `oder` do, and so does a comma alone.
  */
 function codeSpanLists(prose: string): string[][] {
-  return [...prose.matchAll(CODE_SPAN_LIST)]
-    .map((match) => [...match[0].matchAll(/`([^`]+)`/g)].map((span) => span[1]!));
+  return [...prose.matchAll(CODE_SPAN_LIST)].map((match) => [...match[0].matchAll(/`([^`]+)`/g)].map((span) => span[1]!));
 }
 
 /** A run of code spans joined the ways {@link codeSpanLists} reads as a list. */
@@ -94,8 +93,7 @@ const CODE_SPAN_LIST = new RegExp(
 );
 
 /** A list naming both of these is a list of the words, not a list that mentions one. */
-const isSecretWordList = (spans: readonly string[]): boolean =>
-  spans.includes('password') && spans.includes('secret');
+const isSecretWordList = (spans: readonly string[]): boolean => spans.includes('password') && spans.includes('secret');
 
 /** The lists of the secret words in some lines of a page — what the census and the exactly-one check both count. */
 function secretWordLists(lines: readonly string[]): string[][] {
@@ -141,7 +139,16 @@ describe('every page listing the secret words lists the ones the pattern accepts
     // make every list below compare equal to an empty one.  `pass` and
     // `authorization` joined the eight with #1759.
     expect(wordsThePatternAccepts()).toEqual([
-      'auth', 'authorization', 'credential', 'key', 'pass', 'passphrase', 'passwd', 'password', 'secret', 'token',
+      'auth',
+      'authorization',
+      'credential',
+      'key',
+      'pass',
+      'passphrase',
+      'passwd',
+      'password',
+      'secret',
+      'token',
     ]);
   });
 
@@ -171,8 +178,7 @@ describe('every page listing the secret words lists the ones the pattern accepts
 describe('the census and the exactly-one check read a list of the words however it is joined (#1546)', () => {
   const words = ['password', 'passphrase', 'passwd', 'secret', 'token', 'key', 'credential', 'auth'];
   const spans = words.map((word) => `\`${word}\``);
-  const joined = (separator: string, last = separator): string =>
-    `${spans.slice(0, -1).join(separator)}${last}${spans.at(-1)!}`;
+  const joined = (separator: string, last = separator): string => `${spans.slice(0, -1).join(separator)}${last}${spans.at(-1)!}`;
 
   test.each([
     ['commas and "or"', [`withheld when a word is ${joined(', ', ' or ')}.`]],
@@ -189,7 +195,10 @@ describe('the census and the exactly-one check read a list of the words however 
     ['the cells of a table row', [`| withheld | ${joined(' | ')} |`]],
     ['a bulleted list', ['The dump withholds:', '', ...spans.map((span) => `- ${span}`)]],
     ['a numbered list', ['The dump withholds:', '', ...spans.map((span, index) => `${String(index + 1)}. ${span}`)]],
-    ['a list wrapped across lines', [`withheld when a word is ${spans.slice(0, 4).join(', ')},`, `${joined(', ', ' and ').split(', ').slice(4).join(', ')}.`]],
+    [
+      'a list wrapped across lines',
+      [`withheld when a word is ${spans.slice(0, 4).join(', ')},`, `${joined(', ', ' and ').split(', ').slice(4).join(', ')}.`],
+    ],
   ])('a list joined by %s is one list of the eight words', (_joiner, lines) => {
     const lists = secretWordLists(lines);
     expect(lists).toHaveLength(1);
@@ -199,7 +208,10 @@ describe('the census and the exactly-one check read a list of the words however 
   test('a stale list beside the corrected one is a second list, whatever joins it', () => {
     const section = [
       `A value is withheld when a word of its key is ${joined(', ', ' or ')}.`,
-      `Older releases withheld ${spans.filter((span) => span !== '`passwd`').join(', ').replace(/, (`auth`)$/, ' and $1')} only.`,
+      `Older releases withheld ${spans
+        .filter((span) => span !== '`passwd`')
+        .join(', ')
+        .replace(/, (`auth`)$/, ' and $1')} only.`,
     ];
     expect(secretWordLists(section)).toHaveLength(2);
   });

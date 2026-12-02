@@ -42,16 +42,18 @@ const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
  */
 const installReaddirCounter = async (): Promise<void> => {
   const real = await fsLazy.get();
-  fsLazy.setOverride(Promise.resolve({
-    path: real.path,
-    fs: {
-      ...real.fs,
-      readdir: (p: string, options: { withFileTypes: true }): Promise<DirectoryEntry[]> => {
-        directoriesRead.push(p);
-        return real.fs.readdir(p, options);
+  fsLazy.setOverride(
+    Promise.resolve({
+      path: real.path,
+      fs: {
+        ...real.fs,
+        readdir: (p: string, options: { withFileTypes: true }): Promise<DirectoryEntry[]> => {
+          directoriesRead.push(p);
+          return real.fs.readdir(p, options);
+        },
       },
-    },
-  }));
+    }),
+  );
 };
 
 /** One snapshot per entity, laid out the way `ObjectStorageSnapshotStore` does. */
@@ -72,7 +74,11 @@ beforeEach(async () => {
 
 afterEach(() => {
   fsLazy.reset();
-  try { rmSync(tmpRoot, { recursive: true, force: true }); } catch { /* ignore */ }
+  try {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
 });
 
 describe('FilesystemObjectStorageBackend — list is prefix-scoped (#746)', () => {
@@ -228,9 +234,7 @@ describe('FilesystemObjectStorageBackend — limited listings stay a prefix of t
     // walk, or the early exit would change behaviour nobody asked it to.
     for (let i = 0; i < 3; i++) await backend.put(`p/${i}`, bytes(String(i)));
 
-    expect((await backend.list({ prefix: 'p/', limit: 0 })).map((i) => i.key))
-      .toEqual(['p/0', 'p/1', 'p/2']);
-    expect((await backend.list({ prefix: 'p/', limit: -1 })).map((i) => i.key))
-      .toEqual(['p/0', 'p/1']);
+    expect((await backend.list({ prefix: 'p/', limit: 0 })).map((i) => i.key)).toEqual(['p/0', 'p/1', 'p/2']);
+    expect((await backend.list({ prefix: 'p/', limit: -1 })).map((i) => i.key)).toEqual(['p/0', 'p/1']);
   });
 });

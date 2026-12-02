@@ -194,7 +194,9 @@ class PingActor extends Actor<VolleyMessage> {
   private onStartVolley(message: StartVolleyMessage): void {
     this.exchanges = message.exchanges;
     this.completed = 0;
-    this.sender.forEach((replyTo) => { this.replyTo = replyTo; });
+    this.sender.forEach((replyTo) => {
+      this.replyTo = replyTo;
+    });
     // The sender is an explicit argument in actor-ts — there is no ambient
     // "current actor".  Omitting it leaves the partner with an empty
     // `sender`, so the volley starts and never comes back.
@@ -273,22 +275,32 @@ class ParallelWorkload {
   private messageIndex = 0;
   private total = 0;
 
-  constructor(readonly workload: WorkloadCase, private readonly parallel: ParallelSystem) {}
+  constructor(
+    readonly workload: WorkloadCase,
+    private readonly parallel: ParallelSystem,
+  ) {}
 
   get notes(): string {
-    return `Sixty-four actors placed on ${this.parallel.resolvedWorkers} worker thread(s) by `
+    return (
+      `Sixty-four actors placed on ${this.parallel.resolvedWorkers} worker thread(s) by `
       + '`actor-ts.parallelism.workers = auto` (available parallelism minus the main thread); '
-      + 'every message crosses the thread boundary once each way. No sharding (#529).';
+      + 'every message crosses the thread boundary once each way. No sharding (#529).'
+    );
   }
 
-  setup(): Promise<void> { return this.parallel.setup(); }
+  setup(): Promise<void> {
+    return this.parallel.setup();
+  }
 
   /** One message to every actor; returns how many replies carried the right result. */
   async run(): Promise<number> {
     const rounds = this.workload.workIterationsPerMessage ?? 0;
     const message = this.messageIndex++;
-    const replies = await Promise.all(this.parallel.workers.map((ref, actor) =>
-      ref.ask<number>({ kind: 'work', seed: workSeed(actor, message), rounds }, REPLY_TIMEOUT_MS)));
+    const replies = await Promise.all(
+      this.parallel.workers.map((ref, actor) =>
+        ref.ask<number>({ kind: 'work', seed: workSeed(actor, message), rounds }, REPLY_TIMEOUT_MS),
+      ),
+    );
     let correct = 0;
     for (let actor = 0; actor < replies.length; actor++) {
       const reply = replies[actor]!;
@@ -298,15 +310,15 @@ class ParallelWorkload {
     return correct;
   }
 
-  checksum(): number { return this.total; }
+  checksum(): number {
+    return this.total;
+  }
 }
 
 /* ---------------------------------- arm ---------------------------------- */
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('comparison-actor-ts', systemOptions);
 
   const counterRef = system.spawnAnonymous(CounterActor);
@@ -326,10 +338,18 @@ async function main(): Promise<void> {
   const spawnBatch = async (batch: number): Promise<number> => {
     let onAllStarted!: () => void;
     let onAllStopped!: () => void;
-    const allStarted = new Promise<void>((resolve) => { onAllStarted = resolve; });
-    const allStopped = new Promise<void>((resolve) => { onAllStopped = resolve; });
+    const allStarted = new Promise<void>((resolve) => {
+      onAllStarted = resolve;
+    });
+    const allStopped = new Promise<void>((resolve) => {
+      onAllStopped = resolve;
+    });
     const latch: LifecycleLatch = {
-      startedCount: 0, stoppedCount: 0, expected: batch, onAllStarted, onAllStopped,
+      startedCount: 0,
+      stoppedCount: 0,
+      expected: batch,
+      onAllStarted,
+      onAllStopped,
     };
     lifecycleLatch = latch;
 
@@ -366,18 +386,19 @@ async function main(): Promise<void> {
     },
     {
       workload: pingPongWorkload,
-      run: () => pingRef.ask<number>(
-        { kind: 'startVolley', exchanges: pingPongWorkload.opsPerIteration },
-        REPLY_TIMEOUT_MS,
-      ),
+      run: () => pingRef.ask<number>({ kind: 'startVolley', exchanges: pingPongWorkload.opsPerIteration }, REPLY_TIMEOUT_MS),
     },
-    ...[parallelLight, parallelHeavy].map((parallel): ArmCase => ({
-      workload: parallel.workload,
-      get notes(): string { return parallel.notes; },
-      setup: () => parallel.setup(),
-      run: () => parallel.run(),
-      checksum: () => parallel.checksum(),
-    })),
+    ...[parallelLight, parallelHeavy].map(
+      (parallel): ArmCase => ({
+        workload: parallel.workload,
+        get notes(): string {
+          return parallel.notes;
+        },
+        setup: () => parallel.setup(),
+        run: () => parallel.run(),
+        checksum: () => parallel.checksum(),
+      }),
+    ),
   ];
 
   await runArm({

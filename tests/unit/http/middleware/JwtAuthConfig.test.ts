@@ -43,7 +43,10 @@ const SECRET = 'configured-secret-of-at-least-32-bytes!';
 const OTHER_SECRET = 'a-different-secret-of-at-least-32-bytes';
 
 const base64url = (bytes: Uint8Array): string =>
-  btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 const jsonSegment = (value: unknown): string => base64url(encoder.encode(JSON.stringify(value)));
 
 const hs256Token = async (secret: string, claims: Record<string, unknown> = {}, keyId?: string): Promise<string> => {
@@ -65,7 +68,14 @@ const request = (token: string): HttpRequest => ({
 
 /** The compiled endpoint for `middleware` under `config` — what `bind()` builds. */
 const endpointUnder = (middleware: Middleware, config: Config | undefined): CompiledRoute => {
-  const [endpoint] = compile(withMiddleware(middleware, get(() => completeText(Status.OK, 'ok'))), [], config) as CompiledRoute[];
+  const [endpoint] = compile(
+    withMiddleware(
+      middleware,
+      get(() => completeText(Status.OK, 'ok')),
+    ),
+    [],
+    config,
+  ) as CompiledRoute[];
   return endpoint!;
 };
 
@@ -181,17 +191,23 @@ describe('JwtAuth over actor-ts.http.jwt', () => {
     expect(wrongSecret.status).toBe(Status.Unauthorized);
   });
 
-  test('what the route names in code wins per field, and a list from code replaces the block\'s whole', async () => {
+  test("what the route names in code wins per field, and a list from code replaces the block's whole", async () => {
     const jwtOptions = JwtAuthOptions.create()
       .withClock(fixedClock)
       .withIssuer('https://code.example/')
       .withSecrets({ keyId: 'code', secret: OTHER_SECRET });
     const endpoint = endpointUnder(JwtAuth(jwtOptions), hs256Block);
     // The issuer from code, the secret from code — and algorithms still from the block.
-    expect((await answer(endpoint, await hs256Token(OTHER_SECRET, { iss: 'https://code.example/' }, 'code'))).status).toBe(Status.OK);
-    expect((await answer(endpoint, await hs256Token(OTHER_SECRET, { iss: 'https://auth.example/' }, 'code'))).status).toBe(Status.Unauthorized);
+    expect((await answer(endpoint, await hs256Token(OTHER_SECRET, { iss: 'https://code.example/' }, 'code'))).status).toBe(
+      Status.OK,
+    );
+    expect((await answer(endpoint, await hs256Token(OTHER_SECRET, { iss: 'https://auth.example/' }, 'code'))).status).toBe(
+      Status.Unauthorized,
+    );
     // The block's secret is gone, not appended to: a token signed with it names no key here.
-    expect((await answer(endpoint, await hs256Token(SECRET, { iss: 'https://code.example/' }, 'main'))).status).toBe(Status.Unauthorized);
+    expect((await answer(endpoint, await hs256Token(SECRET, { iss: 'https://code.example/' }, 'main'))).status).toBe(
+      Status.Unauthorized,
+    );
   });
 
   test('the realm from the block is the one the challenge advertises', async () => {
@@ -202,7 +218,9 @@ describe('JwtAuth over actor-ts.http.jwt', () => {
 
   test('with algorithms neither in code nor in the block, the tree fails to compile, naming both places', () => {
     expect(() => endpointUnder(JwtAuth(), Config.parseString('actor-ts.system.name = x'))).toThrow(/algorithms is required/);
-    expect(() => endpointUnder(JwtAuth(), Config.parseString('actor-ts.system.name = x'))).toThrow('actor-ts.http.jwt.algorithms');
+    expect(() => endpointUnder(JwtAuth(), Config.parseString('actor-ts.system.name = x'))).toThrow(
+      'actor-ts.http.jwt.algorithms',
+    );
   });
 
   test('a block that cannot work fails the compile with the same OptionsError code gets — "none" included', () => {

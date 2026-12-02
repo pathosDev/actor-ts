@@ -41,10 +41,7 @@ function selectingAllThree(): ActorSystemOptionsBuilder {
       },
     },
   };
-  return ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig(config);
+  return ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
 }
 
 describe('a store set in code survives a later registration of the selected plug-in', () => {

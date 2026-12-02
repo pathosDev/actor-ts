@@ -73,10 +73,23 @@ function emittedFamilies(): ReadonlySet<string> {
 
 /** PromQL functions and keywords that carry an underscore — not series names. */
 const PROMQL_WORDS: ReadonlySet<string> = new Set([
-  'histogram_quantile', 'label_replace', 'label_join', 'count_values',
-  'avg_over_time', 'min_over_time', 'max_over_time', 'sum_over_time',
-  'count_over_time', 'quantile_over_time', 'last_over_time', 'present_over_time',
-  'absent_over_time', 'stddev_over_time', 'stdvar_over_time', 'group_left', 'group_right',
+  'histogram_quantile',
+  'label_replace',
+  'label_join',
+  'count_values',
+  'avg_over_time',
+  'min_over_time',
+  'max_over_time',
+  'sum_over_time',
+  'count_over_time',
+  'quantile_over_time',
+  'last_over_time',
+  'present_over_time',
+  'absent_over_time',
+  'stddev_over_time',
+  'stdvar_over_time',
+  'group_left',
+  'group_right',
 ]);
 
 const HISTOGRAM_SERIES_SUFFIX = /_(?:bucket|count|sum)$/;
@@ -110,7 +123,7 @@ function seriesSelectedBy(query: string): string[] {
 const STOCK_PREFIXED_METRIC = new RegExp(
   // `actor_ts_` prefixes the stores' table names, never a metric.
   '\\b(?:actor(?!_ts_)|cluster|sharding|persistence|migration|distributed_data|router|offload|worker_mesh|websocket_client)'
-  + '_[a-z0-9_]*_(?:total|seconds|ms|bucket|count|sum|size|depth|up|state|stalled|pending|hosted)\\b',
+    + '_[a-z0-9_]*_(?:total|seconds|ms|bucket|count|sum|size|depth|up|state|stalled|pending|hosted)\\b',
   'g',
 );
 

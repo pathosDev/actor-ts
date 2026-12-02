@@ -72,8 +72,12 @@ class CapturingLogger implements Logger {
   error(message: string, ..._args: unknown[]): void {
     this.records.push({ level: 'error', message });
   }
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 
   /** Records this projection produced, at one level. */
   at(level: LogRecord['level'], projection: string): LogRecord[] {
@@ -83,7 +87,9 @@ class CapturingLogger implements Logger {
 
 /** Collects dead letters so a test can assert on what a `skip` published. */
 class DeadLetterCollector extends Actor<unknown> {
-  constructor(private readonly sink: DeadLetter[]) { super(); }
+  constructor(private readonly sink: DeadLetter[]) {
+    super();
+  }
   override onReceive(message: unknown): void {
     if (message instanceof DeadLetter) this.sink.push(message);
   }
@@ -91,7 +97,9 @@ class DeadLetterCollector extends Actor<unknown> {
 
 /** Collects `ActorStopped` so a test can prove the `fail` arm really stopped. */
 class StoppedCollector extends Actor<unknown> {
-  constructor(private readonly sink: string[]) { super(); }
+  constructor(private readonly sink: string[]) {
+    super();
+  }
   override onReceive(message: unknown): void {
     if (message instanceof ActorStopped) this.sink.push(message.actor.path.toString());
   }
@@ -111,9 +119,7 @@ type Fixture = {
 function newFixture(name: string): Fixture {
   const scheduler = new ManualScheduler();
   const logger = new CapturingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withScheduler(scheduler);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withScheduler(scheduler);
   const system = ActorSystem.create(name, systemOptions);
   system.extension(MetricsExtensionId).enable();
 
@@ -143,11 +149,7 @@ function newFixture(name: string): Fixture {
 
 /** Three events on one pid: `n` 1, 2, 3.  Event 2 is the designated poison. */
 async function seedThreeEvents(journal: InMemoryJournal): Promise<void> {
-  await journal.append(
-    'poison',
-    [{ event: { n: 1 } }, { event: { n: 2 } }, { event: { n: 3 } }],
-    0,
-  );
+  await journal.append('poison', [{ event: { n: 1 } }, { event: { n: 2 } }, { event: { n: 3 } }], 0);
 }
 
 /**
@@ -180,15 +182,11 @@ async function settle(): Promise<void> {
 }
 
 function failureCount(system: ActorSystem, projection: string, reason: string): number {
-  return metricsOf(system)
-    .counter('persistence_projection_failures_total', { projection, reason })
-    .value;
+  return metricsOf(system).counter('persistence_projection_failures_total', { projection, reason }).value;
 }
 
 function skippedCount(system: ActorSystem, projection: string): number {
-  return metricsOf(system)
-    .counter('persistence_projection_events_skipped_total', { projection })
-    .value;
+  return metricsOf(system).counter('persistence_projection_events_skipped_total', { projection }).value;
 }
 
 function stalledGauge(system: ActorSystem, projection: string): number {
@@ -228,8 +226,7 @@ describe('projection recovery strategy — fail', () => {
     expect(seen).toEqual([1]);
     expect(attempts).toBe(2);
     expect(stalledGauge(fixture.system, 'fail-proj')).toBe(1);
-    expect(fixture.logger.at('error', 'fail-proj').some((r) => r.message.includes('stopped')))
-      .toBe(true);
+    expect(fixture.logger.at('error', 'fail-proj').some((r) => r.message.includes('stopped'))).toBe(true);
 
     // The cursor stayed on the last committed event, so a restart resumes at
     // the poison event once the cause is fixed rather than skipping it.
@@ -329,7 +326,10 @@ describe('projection recovery strategy — retry-and-skip', () => {
       .withRetryBackoffMs(100)
       .withMaxRetryBackoffMs(1_000)
       .withHandle((ev) => {
-        if (ev.event.n === 2) { poisonAttempts++; throw new Error('poison'); }
+        if (ev.event.n === 2) {
+          poisonAttempts++;
+          throw new Error('poison');
+        }
         seen.push(ev.event.n);
       })
       .withLiveOptions({ pollIntervalMs: 10 });
@@ -384,7 +384,10 @@ describe('projection recovery strategy — retry-and-skip', () => {
       .withRetryBackoffMs(10)
       .withMaxRetryBackoffMs(10)
       .withHandle((ev) => {
-        if (ev.event.n === 2) { poisonAttempts++; throw new Error('poison'); }
+        if (ev.event.n === 2) {
+          poisonAttempts++;
+          throw new Error('poison');
+        }
         seen.push(ev.event.n);
       })
       .withLiveOptions({ pollIntervalMs: 10 });
@@ -428,7 +431,10 @@ describe('projection recovery strategy — retry-and-fail (the default)', () => 
       .withPersistenceId('poison')
       .withRetryBackoffMs(50)
       .withHandle((ev) => {
-        if (ev.event.n === 2 && throwOnce) { throwOnce = false; throw new Error('transient'); }
+        if (ev.event.n === 2 && throwOnce) {
+          throwOnce = false;
+          throw new Error('transient');
+        }
         seen.push(ev.event.n);
       })
       .withLiveOptions({ pollIntervalMs: 10 });
@@ -462,7 +468,10 @@ describe('projection recovery strategy — retry-and-fail (the default)', () => 
       .withRetryBackoffMs(10)
       .withMaxRetryBackoffMs(10)
       .withHandle((ev) => {
-        if (ev.event.n === 2) { poisonAttempts++; throw new Error('poison'); }
+        if (ev.event.n === 2) {
+          poisonAttempts++;
+          throw new Error('poison');
+        }
       })
       .withLiveOptions({ pollIntervalMs: 10 });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
@@ -500,7 +509,9 @@ describe('projection onFailure hook', () => {
       .withMaxRetries(1)
       .withRetryBackoffMs(10)
       .withMaxRetryBackoffMs(10)
-      .withOnFailure((failure) => { failures.push(failure); })
+      .withOnFailure((failure) => {
+        failures.push(failure);
+      })
       .withHandle((ev) => {
         if (ev.event.n === 2) throw new Error('poison');
         seen.push(ev.event.n);
@@ -539,7 +550,9 @@ describe('projection onFailure hook', () => {
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('poison')
       .withRecoveryStrategy('skip')
-      .withOnFailure(() => { throw new Error('the reporter is broken too'); })
+      .withOnFailure(() => {
+        throw new Error('the reporter is broken too');
+      })
       .withHandle((ev) => {
         if (ev.event.n === 2) throw new Error('poison');
         seen.push(ev.event.n);
@@ -549,8 +562,7 @@ describe('projection onFailure hook', () => {
 
     await waitFor(() => seen.length === 2);
     expect(seen).toEqual([1, 3]);
-    expect(fixture.logger.at('error', 'bad-hook-proj').some((r) => r.message.includes('hook threw')))
-      .toBe(true);
+    expect(fixture.logger.at('error', 'bad-hook-proj').some((r) => r.message.includes('hook threw'))).toBe(true);
 
     ref.stop();
     await fixture.system.terminate();
@@ -576,9 +588,13 @@ describe('ProjectionOptionsValidator', () => {
 
   test('rejects a strategy outside the closed vocabulary', () => {
     const validator = new ProjectionOptionsValidator<CountedEvent>();
-    expect(refusedField(() => validator.validate({
-      recoveryStrategy: 'retry-forever' as never,
-    }))).toBe('recoveryStrategy');
+    expect(
+      refusedField(() =>
+        validator.validate({
+          recoveryStrategy: 'retry-forever' as never,
+        }),
+      ),
+    ).toBe('recoveryStrategy');
   });
 
   test('rejects a negative retry budget and a non-positive backoff', () => {
@@ -589,8 +605,7 @@ describe('ProjectionOptionsValidator', () => {
 
   test('rejects a backoff cap below the first delay', () => {
     const validator = new ProjectionOptionsValidator<CountedEvent>();
-    expect(refusedField(() => validator.validate({ retryBackoffMs: 5_000, maxRetryBackoffMs: 100 })))
-      .toBe('maxRetryBackoffMs');
+    expect(refusedField(() => validator.validate({ retryBackoffMs: 5_000, maxRetryBackoffMs: 100 }))).toBe('maxRetryBackoffMs');
   });
 
   test('accepts an unset field — the defaults fill it in', () => {
@@ -615,8 +630,7 @@ describe('ProjectionOptionsValidator', () => {
     // Not a supervised failure inside the actor's constructor: the caller
     // has to see this, because a restarting group guardian would just re-run
     // the same bad value forever.
-    expect(() => ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions))
-      .toThrow(OptionsError);
+    expect(() => ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions)).toThrow(OptionsError);
     void fixture.system.terminate();
   });
 });
@@ -647,7 +661,9 @@ describe('projection poll failures', () => {
       .withPersistenceId('poison')
       .withRetryBackoffMs(10)
       .withMaxRetryBackoffMs(10)
-      .withHandle((ev) => { seen.push(ev.event.n); })
+      .withHandle((ev) => {
+        seen.push(ev.event.n);
+      })
       .withLiveOptions({ pollIntervalMs: 10 });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
 
@@ -712,8 +728,7 @@ async function seedSevenEvents(journal: InMemoryJournal): Promise<void> {
   await journal.append('poison', entries, 0);
 }
 
-const numbersOf = (events: ReadonlyArray<PersistentEvent<CountedEvent>>): number[] =>
-  events.map((event) => event.event.n);
+const numbersOf = (events: ReadonlyArray<PersistentEvent<CountedEvent>>): number[] => events.map((event) => event.event.n);
 
 /** What `onFailure` reported, reduced to what a test compares — `'none'` for an absent group. */
 function reported(failure: ProjectionFailure<CountedEvent>): {
@@ -751,7 +766,9 @@ describe('grouped handler — a failing group (#1448)', () => {
       .withMaxRetries(2)
       .withRetryBackoffMs(100)
       .withMaxRetryBackoffMs(1_000)
-      .withOnFailure((failure) => { failures.push(failure); })
+      .withOnFailure((failure) => {
+        failures.push(failure);
+      })
       .withGroupAfterEnvelopes(3)
       .withHandleGroup((events) => {
         calls.push(numbersOf(events));
@@ -784,12 +801,7 @@ describe('grouped handler — a failing group (#1448)', () => {
     await waitFor(() => offsetStore.saves.includes(7));
     await waitFor(() => fixture.deadLetters.length === 1);
 
-    expect(calls).toEqual([
-      [1, 2, 3],
-      [4, 5, 6], [4, 5, 6], [4, 5, 6],
-      [4], [5], [5], [5], [6],
-      [7],
-    ]);
+    expect(calls).toEqual([[1, 2, 3], [4, 5, 6], [4, 5, 6], [4, 5, 6], [4], [5], [5], [5], [6], [7]]);
     expect(offsetStore.saves).toEqual([3, 4, 5, 6, 7]);
     expect(deadLetterNumbers(fixture)).toEqual([5]);
     expect(skippedCount(fixture.system, 'group-retry-skip')).toBe(1);
@@ -837,7 +849,9 @@ describe('grouped handler — a failing group (#1448)', () => {
       .withOffsetStore(offsetStore)
       .withPersistenceId('poison')
       .withRecoveryStrategy('skip')
-      .withOnFailure((failure) => { failures.push(failure); })
+      .withOnFailure((failure) => {
+        failures.push(failure);
+      })
       .withGroupAfterEnvelopes(3)
       .withHandleGroup((events) => {
         calls.push(numbersOf(events));
@@ -916,7 +930,9 @@ describe('grouped handler — a failing group (#1448)', () => {
       .withOffsetStore(offsetStore)
       .withPersistenceId('poison')
       .withRecoveryStrategy('skip')
-      .withOnFailure((failure) => { failures.push(failure); })
+      .withOnFailure((failure) => {
+        failures.push(failure);
+      })
       .withGroupAfterEnvelopes(3)
       // A sink that refuses this batch but takes each of its records — the
       // case where skipping the group would have dropped three good events.
@@ -932,9 +948,7 @@ describe('grouped handler — a failing group (#1448)', () => {
     expect(calls).toEqual([[1, 2, 3], [4, 5, 6], [4], [5], [6], [7]]);
     expect(offsetStore.saves).toEqual([3, 4, 5, 6, 7]);
     expect(skippedCount(fixture.system, 'group-batch-refused')).toBe(0);
-    expect(failures.map(reported)).toEqual([
-      { event: 4, group: [4, 5, 6], attempt: 1, action: 'retry' },
-    ]);
+    expect(failures.map(reported)).toEqual([{ event: 4, group: [4, 5, 6], attempt: 1, action: 'retry' }]);
     // The split is progress, not a stall: nothing after it failed, so nothing
     // may leave the gauge raised.
     expect(stalledGauge(fixture.system, 'group-batch-refused')).toBe(0);
@@ -946,7 +960,7 @@ describe('grouped handler — a failing group (#1448)', () => {
     await fixture.system.terminate();
   });
 
-  test('fail: stops before the group\'s first event, with the cursor where it was', async () => {
+  test("fail: stops before the group's first event, with the cursor where it was", async () => {
     const fixture = newFixture('proj-group-fail');
     await seedSevenEvents(fixture.journal);
     const offsetStore = new RecordingOffsetStore();
@@ -959,7 +973,9 @@ describe('grouped handler — a failing group (#1448)', () => {
       .withOffsetStore(offsetStore)
       .withPersistenceId('poison')
       .withRecoveryStrategy('fail')
-      .withOnFailure((failure) => { failures.push(failure); })
+      .withOnFailure((failure) => {
+        failures.push(failure);
+      })
       .withGroupAfterEnvelopes(3)
       .withHandleGroup((events) => {
         calls.push(numbersOf(events));
@@ -974,16 +990,18 @@ describe('grouped handler — a failing group (#1448)', () => {
 
     // Never split: n=4 is not delivered alone, so a restart re-sends the
     // whole group from the event the cursor still points before.
-    expect(calls).toEqual([[1, 2, 3], [4, 5, 6]]);
+    expect(calls).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+    ]);
     expect(offsetStore.saves).toEqual([3]);
     expect(await offsetStore.loadSequence('group-fail', 'poison')).toBe(3);
-    expect(failures.map(reported)).toEqual([
-      { event: 4, group: [4, 5, 6], attempt: 1, action: 'stop' },
-    ]);
+    expect(failures.map(reported)).toEqual([{ event: 4, group: [4, 5, 6], attempt: 1, action: 'stop' }]);
     expect(fixture.deadLetters).toHaveLength(0);
     expect(stalledGauge(fixture.system, 'group-fail')).toBe(1);
-    expect(fixture.logger.at('error', 'group-fail')
-      .some((record) => record.message.includes('stopped at group poison#4..poison#6'))).toBe(true);
+    expect(
+      fixture.logger.at('error', 'group-fail').some((record) => record.message.includes('stopped at group poison#4..poison#6')),
+    ).toBe(true);
 
     await fixture.system.terminate();
   });
@@ -1004,7 +1022,9 @@ describe('grouped handler — a failing group (#1448)', () => {
       .withMaxRetries(2)
       .withRetryBackoffMs(10)
       .withMaxRetryBackoffMs(10)
-      .withOnFailure((failure) => { failures.push(failure); })
+      .withOnFailure((failure) => {
+        failures.push(failure);
+      })
       .withGroupAfterEnvelopes(3)
       .withHandleGroup((events) => {
         calls.push(numbersOf(events));
@@ -1021,7 +1041,12 @@ describe('grouped handler — a failing group (#1448)', () => {
     fixture.scheduler.advance(60_000);
     await settle();
 
-    expect(calls).toEqual([[1, 2, 3], [4, 5, 6], [4, 5, 6], [4, 5, 6]]);
+    expect(calls).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+      [4, 5, 6],
+      [4, 5, 6],
+    ]);
     expect(offsetStore.saves).toEqual([3]);
     expect(failures.map(reported)).toEqual([
       { event: 4, group: [4, 5, 6], attempt: 1, action: 'retry' },
@@ -1054,7 +1079,9 @@ describe('grouped handler — a failing group (#1448)', () => {
       .withMaxRetries(2)
       .withRetryBackoffMs(100)
       .withMaxRetryBackoffMs(1_000)
-      .withOnFailure((failure) => { failures.push(failure); })
+      .withOnFailure((failure) => {
+        failures.push(failure);
+      })
       .withGroupAfterEnvelopes(3)
       .withHandleGroup((events) => {
         calls.push(numbersOf(events));
@@ -1070,7 +1097,11 @@ describe('grouped handler — a failing group (#1448)', () => {
     fixture.scheduler.advance(200);
     await waitFor(() => offsetStore.saves.includes(3));
 
-    expect(calls).toEqual([[1, 2], [1, 2, 3], [1, 2, 3]]);
+    expect(calls).toEqual([
+      [1, 2],
+      [1, 2, 3],
+      [1, 2, 3],
+    ]);
     expect(offsetStore.saves).toEqual([3]);
     expect(failures.map(reported)).toEqual([
       { event: 1, group: [1, 2], attempt: 1, action: 'retry' },
@@ -1086,8 +1117,16 @@ describe('grouped handler — a failing group (#1448)', () => {
     // One append per stream, `a` before `b`: should both land on one
     // timestamp, the persistenceId breaks the tie, so the order is defined
     // either way — a1..a4, then b1..b3.
-    await fixture.journal.append('a', [1, 2, 3, 4].map((n) => ({ event: { n }, tags: ['orders'] })), 0);
-    await fixture.journal.append('b', [5, 6, 7].map((n) => ({ event: { n }, tags: ['orders'] })), 0);
+    await fixture.journal.append(
+      'a',
+      [1, 2, 3, 4].map((n) => ({ event: { n }, tags: ['orders'] })),
+      0,
+    );
+    await fixture.journal.append(
+      'b',
+      [5, 6, 7].map((n) => ({ event: { n }, tags: ['orders'] })),
+      0,
+    );
     const offsetStore = new RecordingOffsetStore();
 
     const calls: number[][] = [];
@@ -1186,7 +1225,9 @@ describe('grouped handler — a failing group (#1448)', () => {
       .withOffsetStore(offsetStore)
       .withPersistenceId('poison')
       .withRecoveryStrategy('skip')
-      .withOnFailure((failure) => { failures.push(failure); })
+      .withOnFailure((failure) => {
+        failures.push(failure);
+      })
       .withGroupAfterEnvelopes(3)
       // n=7 is the short tail of the tick, alone in its group.
       .withHandleGroup((events) => {
@@ -1203,15 +1244,13 @@ describe('grouped handler — a failing group (#1448)', () => {
     // attempt is the per-event one: skipped once, reported without a group.
     expect(calls).toEqual([[1, 2, 3], [4, 5, 6], [7]]);
     expect(deadLetterNumbers(fixture)).toEqual([7]);
-    expect(failures.map(reported)).toEqual([
-      { event: 7, group: 'none', attempt: 1, action: 'skip' },
-    ]);
+    expect(failures.map(reported)).toEqual([{ event: 7, group: 'none', attempt: 1, action: 'skip' }]);
 
     ref.stop();
     await fixture.system.terminate();
   });
 
-  test('a handle projection\'s failure carries no group', async () => {
+  test("a handle projection's failure carries no group", async () => {
     const fixture = newFixture('proj-handle-no-group');
     await seedThreeEvents(fixture.journal);
 
@@ -1223,7 +1262,9 @@ describe('grouped handler — a failing group (#1448)', () => {
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('poison')
       .withRecoveryStrategy('skip')
-      .withOnFailure((failure) => { failures.push(failure); })
+      .withOnFailure((failure) => {
+        failures.push(failure);
+      })
       .withHandle((ev) => {
         if (ev.event.n === 2) throw new Error('poison');
         seen.push(ev.event.n);
@@ -1232,9 +1273,7 @@ describe('grouped handler — a failing group (#1448)', () => {
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
 
     await waitFor(() => seen.length === 2);
-    expect(failures.map(reported)).toEqual([
-      { event: 2, group: 'none', attempt: 1, action: 'skip' },
-    ]);
+    expect(failures.map(reported)).toEqual([{ event: 2, group: 'none', attempt: 1, action: 'skip' }]);
 
     ref.stop();
     await fixture.system.terminate();

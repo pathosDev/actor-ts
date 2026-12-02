@@ -6,10 +6,7 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
 import { MemberConfigurationMismatch } from '../../../src/cluster/ClusterEvents.js';
-import {
-  SERIALIZATION_BINDINGS_DIGEST_FACT,
-  SERIALIZATION_DECODABLE_IDS_FACT,
-} from '../../../src/cluster/Constants.js';
+import { SERIALIZATION_BINDINGS_DIGEST_FACT, SERIALIZATION_DECODABLE_IDS_FACT } from '../../../src/cluster/Constants.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import { RemoteActorRef } from '../../../src/cluster/RemoteActorRef.js';
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
@@ -78,18 +75,22 @@ describe('SerializationExtension.bindingsDigest', () => {
   });
 
   test('changes when a class is renamed, rebound, or a serializer added', () => {
-    const base = (name: string, serializerId: number) => (extension: SerializationExtension): void => {
-      extension.register(textSerializer(100, 'a'));
-      extension.registerClass(name, Order);
-      extension.bind(Order, serializerId);
-    };
+    const base =
+      (name: string, serializerId: number) =>
+      (extension: SerializationExtension): void => {
+        extension.register(textSerializer(100, 'a'));
+        extension.registerClass(name, Order);
+        extension.bind(Order, serializerId);
+      };
     const reference = digestOf(base('order', 100));
     expect(digestOf(base('order-v2', 100))).not.toBe(reference);
     expect(digestOf(base('order', 2))).not.toBe(reference);
-    expect(digestOf((extension) => {
-      base('order', 100)(extension);
-      extension.register(textSerializer(101, 'b'));
-    })).not.toBe(reference);
+    expect(
+      digestOf((extension) => {
+        base('order', 100)(extension);
+        extension.register(textSerializer(101, 'b'));
+      }),
+    ).not.toBe(reference);
   });
 
   test('encodingSerializerIds lists the bound serializers only, not the default', () => {
@@ -120,24 +121,34 @@ const delivered: unknown[] = [];
 
 afterEach(async () => {
   for (const node of running.splice(0)) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   delivered.length = 0;
 });
 
 class Sink extends Actor<unknown> {
-  override onReceive(message: unknown): void { delivered.push(message); }
+  override onReceive(message: unknown): void {
+    delivered.push(message);
+  }
 }
 
 async function startNode(port: number, seeds: string[], enforce = false): Promise<Node> {
   const logger = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create(SYSTEM, systemOptions);
   const events: MemberConfigurationMismatch[] = [];
-  system.eventStream.subscribeFunction(MemberConfigurationMismatch, (event) => { events.push(event); });
+  system.eventStream.subscribeFunction(MemberConfigurationMismatch, (event) => {
+    events.push(event);
+  });
   const clusterOptions = ClusterOptions.create()
     .withHost(HOST)
     .withPort(port)
@@ -163,10 +174,11 @@ function bindOrder(node: Node): void {
 async function pair(enforce = false): Promise<{ sender: Node; receiver: Node }> {
   const sender = await startNode(25_510, [], enforce);
   const receiver = await startNode(25_511, [`${SYSTEM}@${HOST}:25510`], enforce);
-  await awaitCondition(
-    () => sender.cluster.upMembers().length === 2 && receiver.cluster.upMembers().length === 2,
-    { timeoutMs: 4_000, intervalMs: 20, label: 'both nodes up' },
-  );
+  await awaitCondition(() => sender.cluster.upMembers().length === 2 && receiver.cluster.upMembers().length === 2, {
+    timeoutMs: 4_000,
+    intervalMs: 20,
+    label: 'both nodes up',
+  });
   return { sender, receiver };
 }
 
@@ -186,7 +198,8 @@ describe('the serialization facts are checked between nodes (#450)', () => {
     const { sender, receiver } = await pair();
     bindOrder(sender);
     await awaitCondition(
-      () => factsOf(sender, SERIALIZATION_BINDINGS_DIGEST_FACT).length === 1
+      () =>
+        factsOf(sender, SERIALIZATION_BINDINGS_DIGEST_FACT).length === 1
         && factsOf(receiver, SERIALIZATION_BINDINGS_DIGEST_FACT).length === 1
         && factsOf(sender, SERIALIZATION_DECODABLE_IDS_FACT).length === 1,
       { timeoutMs: 4_000, intervalMs: 20, label: 'both sides reported the divergence' },
@@ -206,15 +219,22 @@ describe('the serialization facts are checked between nodes (#450)', () => {
     // The sender judges against the receiver's latest record it holds, so it
     // binds only once the receiver's restated ids have reached it.
     await awaitCondition(
-      () => sender.cluster.getMembers().some((member) => member.address.port === receiver.port
-        && member.configurationFacts?.[SERIALIZATION_DECODABLE_IDS_FACT] === `1,2,${ORDER_SERIALIZER_ID}`),
-      { timeoutMs: 4_000, intervalMs: 20, label: 'the sender holds the receiver\'s new decodable ids' },
+      () =>
+        sender.cluster
+          .getMembers()
+          .some(
+            (member) =>
+              member.address.port === receiver.port
+              && member.configurationFacts?.[SERIALIZATION_DECODABLE_IDS_FACT] === `1,2,${ORDER_SERIALIZER_ID}`,
+          ),
+      { timeoutMs: 4_000, intervalMs: 20, label: "the sender holds the receiver's new decodable ids" },
     );
     bindOrder(sender);
-    await awaitCondition(
-      () => factsOf(sender, SERIALIZATION_BINDINGS_DIGEST_FACT).length === 1,
-      { timeoutMs: 4_000, intervalMs: 20, label: 'the digest divergence was reported' },
-    );
+    await awaitCondition(() => factsOf(sender, SERIALIZATION_BINDINGS_DIGEST_FACT).length === 1, {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the digest divergence was reported',
+    });
     // The digests differ (the receiver binds nothing), the ids do not: the
     // receiver can read everything the sender writes.  An absence after the
     // digest report: the decodable-ids comparison ran on the same records.
@@ -225,18 +245,25 @@ describe('the serialization facts are checked between nodes (#450)', () => {
   test('under enforce, a bound message for a peer that cannot decode it is refused at the sender', async () => {
     const { sender, receiver } = await pair(true);
     bindOrder(sender);
-    await awaitCondition(
-      () => factsOf(sender, SERIALIZATION_DECODABLE_IDS_FACT).length === 1,
-      { timeoutMs: 4_000, intervalMs: 20, label: 'the sender learnt what the receiver decodes' },
-    );
+    await awaitCondition(() => factsOf(sender, SERIALIZATION_DECODABLE_IDS_FACT).length === 1, {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the sender learnt what the receiver decodes',
+    });
     const sink = receiver.system.spawn(Sink, 'sink');
     const remote = new RemoteActorRef(new NodeAddress(SYSTEM, HOST, receiver.port), sink.path.toString(), sender.cluster);
     remote.tell(new Order('sku-1'));
     remote.tell(new Order('sku-2'));
     remote.tell({ kind: 'unbound' });
-    await awaitCondition(() => delivered.length === 1, { timeoutMs: 4_000, intervalMs: 20, label: 'the unbound message arrived' });
+    await awaitCondition(() => delivered.length === 1, {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the unbound message arrived',
+    });
     expect(delivered).toEqual([{ kind: 'unbound' }]);
-    expect(sender.logger.find('error', `refusing to send a message bound to serializer id ${ORDER_SERIALIZER_ID}`)).toHaveLength(1);
+    expect(sender.logger.find('error', `refusing to send a message bound to serializer id ${ORDER_SERIALIZER_ID}`)).toHaveLength(
+      1,
+    );
     // Refused before the wire: the receiver never saw an id it would have to drop.
     expect(receiver.logger.find('warn', 'which is not registered on this node')).toHaveLength(0);
   }, 10_000);

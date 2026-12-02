@@ -63,10 +63,7 @@ import {
 import type { Tracer } from './tracing/Tracer.js';
 import { DeadLetterRef } from './internal/DeadLetterRef.js';
 import { DeadLetterQueue } from './deadletters/DeadLetterQueue.js';
-import {
-  readDeadLetterQueueOptionsFromConfig,
-  type DeadLetterQueueOptionsType,
-} from './deadletters/DeadLetterQueueOptions.js';
+import { readDeadLetterQueueOptionsFromConfig, type DeadLetterQueueOptionsType } from './deadletters/DeadLetterQueueOptions.js';
 import { configDumpLines, startupRecordLine } from './diagnostics/ConfigDump.js';
 import { unknownConfigKeyWarnings } from './diagnostics/UnknownConfigKeys.js';
 import {
@@ -103,11 +100,12 @@ import {
 } from './diagnostics/MessageBoundaryOptions.js';
 import { SerializationExtensionId } from './serialization/SerializationExtension.js';
 import type { ParallelismOptionsType } from './parallelism/ParallelismOptions.js';
-import type {
-  PersistenceBehaviorOptions,
-  PersistenceBehaviorOptionsType,
-} from './persistence/PersistenceBehaviorOptions.js';
-import { holdsUnknownPersistenceKey, PersistenceExtensionId, selectsPersistencePlugin } from './persistence/PersistenceExtension.js';
+import type { PersistenceBehaviorOptions, PersistenceBehaviorOptionsType } from './persistence/PersistenceBehaviorOptions.js';
+import {
+  holdsUnknownPersistenceKey,
+  PersistenceExtensionId,
+  selectsPersistencePlugin,
+} from './persistence/PersistenceExtension.js';
 import type { HttpServerBackend } from './http/backend/HttpServerBackend.js';
 import { DEFAULT_HTTP_BIND_HOST } from './http/Constants.js';
 import { HttpExtensionId, type ServerBuilder } from './http/HttpExtension.js';
@@ -164,7 +162,9 @@ export class ActorSystem {
    * a component reading it advances with `advance()` instead of with the wall
    * clock, and a test can say "a minute passed" in a millisecond.
    */
-  get clock(): Clock { return this.scheduler; }
+  get clock(): Clock {
+    return this.scheduler;
+  }
 
   /**
    * @internal This system's scheduler when its time is virtual, `null` when it
@@ -197,10 +197,14 @@ export class ActorSystem {
   private readonly rootLog: Logger;
   private _log: Logger;
   /** The system logger every actor's and subsystem's logger is derived from. */
-  get log(): Logger { return this._log; }
+  get log(): Logger {
+    return this._log;
+  }
 
   /** @internal The logger as configured, before any stamped fields — see {@link rootLog}. */
-  get _configuredLogger(): Logger { return this.rootLog; }
+  get _configuredLogger(): Logger {
+    return this.rootLog;
+  }
 
   /**
    * @internal Stamp `fields` onto every log line from here on — the cluster
@@ -230,7 +234,9 @@ export class ActorSystem {
    * system terminates with the identical `shutdown-drain-timeout`, so that is
    * how long the main thread waits for it before stopping the thread.
    */
-  get _shutdownDrainTimeoutMs(): number { return this.shutdownDrainTimeoutMs; }
+  get _shutdownDrainTimeoutMs(): number {
+    return this.shutdownDrainTimeoutMs;
+  }
   /**
    * @internal What `ActorSystemOptions.withParallelism` carried, kept for the
    * extension's factory — the one extension the system constructs itself.
@@ -465,18 +471,15 @@ export class ActorSystem {
     // depends on the name.
     this.config = buildConfig(options);
     this.name = name ?? readSystemNameFromConfig(this.config) ?? 'default';
-    this.dispatcher =
-      options.dispatcher ?? createDispatcher(readDispatcherOptionsFromConfig(this.config));
+    this.dispatcher = options.dispatcher ?? createDispatcher(readDispatcherOptionsFromConfig(this.config));
     // Whether this system built its own scheduler, which is the same question
     // as "may this system shut it down" — see `_rootTerminated`.
     this.ownsScheduler = options.scheduler === undefined;
     this.scheduler = options.scheduler ?? new Scheduler();
     this._virtualScheduler = this.scheduler.isVirtual ? this.scheduler : null;
     this.eventStream = new EventStream();
-    this.loggerCloseTimeoutMs =
-      readLoggerCloseTimeoutFromConfig(this.config) ?? DEFAULT_SINK_CLOSE_TIMEOUT_MS;
-    this.shutdownDrainTimeoutMs =
-      readShutdownDrainTimeoutFromConfig(this.config) ?? DEFAULT_SHUTDOWN_DRAIN_TIMEOUT_MS;
+    this.loggerCloseTimeoutMs = readLoggerCloseTimeoutFromConfig(this.config) ?? DEFAULT_SINK_CLOSE_TIMEOUT_MS;
+    this.shutdownDrainTimeoutMs = readShutdownDrainTimeoutFromConfig(this.config) ?? DEFAULT_SHUTDOWN_DRAIN_TIMEOUT_MS;
     this._actorThroughput = readActorThroughputFromConfig(this.config) ?? DEFAULT_ACTOR_THROUGHPUT;
     // Throws on a value no ask could arm, and does so here rather than at the
     // first ask: the mistake is in the config file, so the failure belongs at
@@ -523,8 +526,7 @@ export class ActorSystem {
     // not a slot to claim.  It also settles the shared-dispatcher case in
     // the only stable direction — first system wins, rather than whichever
     // system happened to be constructed last.
-    this.dispatcherErrorSink = (error, dispatcherId) =>
-      this._reportDispatcherError(error, dispatcherId, null);
+    this.dispatcherErrorSink = (error, dispatcherId) => this._reportDispatcherError(error, dispatcherId, null);
     this.dispatcher.onError ??= this.dispatcherErrorSink;
     // And the same again for the scheduler, which had the identical hole:
     // a throwing `scheduleOnceFunction` task reached only `console.error`
@@ -562,17 +564,15 @@ export class ActorSystem {
     // happen the moment the first cell exists.  Explicit over HOCON over the
     // built-in `off`, field by field, so naming one mode leaves the other to
     // the file.
-    const messageBoundary = mergeOptions<MessageBoundaryOptionsType>(
-      {},
-      readMessageBoundaryOptionsFromConfig(this.config),
-      { ...(options.messageBoundary as Partial<MessageBoundaryOptionsType> | undefined) },
-    );
+    const messageBoundary = mergeOptions<MessageBoundaryOptionsType>({}, readMessageBoundaryOptionsFromConfig(this.config), {
+      ...(options.messageBoundary as Partial<MessageBoundaryOptionsType> | undefined),
+    });
     new MessageBoundaryOptionsValidator().validate(messageBoundary);
     this._messageBoundary = MessageBoundaryCheck.isEnabled(messageBoundary)
       ? new MessageBoundaryCheck(
-        { log: this.log, serialization: () => this.extensions.get(SerializationExtensionId) },
-        messageBoundary,
-      )
+          { log: this.log, serialization: () => this.extensions.get(SerializationExtensionId) },
+          messageBoundary,
+        )
       : null;
     // After `attachLogger` above, so the dump reaches the configured sinks
     // rather than only whatever the logger writes to before it is wired; and
@@ -582,11 +582,15 @@ export class ActorSystem {
     // The startup record (#996).  A logger that throws must not cost the
     // system its start: the line is diagnostics, and so is the failure.
     try {
-      this.log.info(startupRecordLine(this.name, this.dispatcher.id, LogLevel[this.log.level] ?? String(this.log.level), this.config));
+      this.log.info(
+        startupRecordLine(this.name, this.dispatcher.id, LogLevel[this.log.level] ?? String(this.log.level), this.config),
+      );
       // A misspelled key loads clean and leaves the default in force, so the
       // operator's own `actor-ts.*` keys that nothing reads are named here.
       for (const line of unknownConfigKeyWarnings(this.config)) this.log.warn(line);
-    } catch { /* a broken logger is reported where it is used for something that matters */ }
+    } catch {
+      /* a broken logger is reported where it is used for something that matters */
+    }
     if (diagnostics.logConfigOnStart) this.log.info(configDumpLines(this.config));
     const deadLetterRef = new DeadLetterRef(this.name, this.eventStream, {
       log: this.log,
@@ -620,34 +624,21 @@ export class ActorSystem {
     // knob must not blank the rest of the config block out.
     this.deadLetterQueue = new DeadLetterQueue(
       this,
-      mergeOptions<DeadLetterQueueOptionsType>(
-        {},
-        readDeadLetterQueueOptionsFromConfig(this.config),
-        { ...(options.deadLetters as Partial<DeadLetterQueueOptionsType> | undefined) },
-      ),
+      mergeOptions<DeadLetterQueueOptionsType>({}, readDeadLetterQueueOptionsFromConfig(this.config), {
+        ...(options.deadLetters as Partial<DeadLetterQueueOptionsType> | undefined),
+      }),
     );
     if (this.deadLetterQueue.store !== 'off') {
       deadLetterRef._setSink((deadLetter) => this.deadLetterQueue._capture(deadLetter));
     }
 
     // Construct the supervisor chain: /  ->  /user, /system.
-    this.rootCell = new ActorCell<unknown>(
-      this,
-      { factory: () => new Guardian() },
-      null,
-      '',
-    );
+    this.rootCell = new ActorCell<unknown>(this, { factory: () => new Guardian() }, null, '');
 
-    const userRef = this.rootCell.spawn(
-      () => new Guardian(userGuardianStrategy),
-      USER_GUARDIAN_NAME,
-    );
+    const userRef = this.rootCell.spawn(() => new Guardian(userGuardianStrategy), USER_GUARDIAN_NAME);
     this.userGuardianCell = (userRef as LocalActorRef<unknown>).getCell();
 
-    const systemRef = this.rootCell.spawn(
-      () => new Guardian(systemGuardianStrategy),
-      SYSTEM_GUARDIAN_NAME,
-    );
+    const systemRef = this.rootCell.spawn(() => new Guardian(systemGuardianStrategy), SYSTEM_GUARDIAN_NAME);
     this.systemGuardianCell = (systemRef as LocalActorRef<unknown>).getCell();
 
     // The root stops its two children in sequence, not together — see
@@ -689,7 +680,8 @@ export class ActorSystem {
     const persistenceOptions = options.persistence;
     const warmUpOptedOut =
       (persistenceOptions?.behavior as Partial<PersistenceBehaviorOptionsType> | undefined)?.autoStart === false;
-    const persistenceWorkInCreate = (persistenceOptions?.plugins?.length ?? 0) > 0
+    const persistenceWorkInCreate =
+      (persistenceOptions?.plugins?.length ?? 0) > 0
       || persistenceOptions?.journal !== undefined
       || persistenceOptions?.snapshotStore !== undefined
       || persistenceOptions?.durableStateStore !== undefined
@@ -715,11 +707,9 @@ export class ActorSystem {
     // would construct `CoordinatedShutdown` for every system in the process
     // to register a task with nothing to do.
     if (this.deadLetterQueue.store !== 'off') {
-      this.extensions.get(CoordinatedShutdownId).addFrameworkTask(
-        Phases.BeforeActorSystemTerminate,
-        'flush-dead-letter-queue',
-        () => this.deadLetterQueue.flush(),
-      );
+      this.extensions
+        .get(CoordinatedShutdownId)
+        .addFrameworkTask(Phases.BeforeActorSystemTerminate, 'flush-dead-letter-queue', () => this.deadLetterQueue.flush());
     }
 
     // Last, because a mesh start spawns under `/system` and the extension's
@@ -758,13 +748,10 @@ export class ActorSystem {
    * `actor-ts.system.name` and, failing that, to `"default"` — so a
    * deployment can name its system from config without a rebuild.
    */
-  static create(
-    name?: string,
-    options: ActorSystemOptions = {},
-  ): ActorSystem {
+  static create(name?: string, options: ActorSystemOptions = {}): ActorSystem {
     ActorSystem.halfBuilt = null;
     try {
-      return new ActorSystem(name, (options as Partial<ActorSystemOptionsType>));
+      return new ActorSystem(name, options as Partial<ActorSystemOptionsType>);
     } catch (error) {
       // The constructor attaches the logger early and validates later
       // subsystems after it, so an invalid value — a dead-letter option from
@@ -836,12 +823,8 @@ export class ActorSystem {
    * Note — the default backend serves on the runtime's own `node:http`
    * and needs no package at all (#413).
    */
-  http(
-    port: number,
-    options: { readonly host?: string; readonly backend?: HttpServerBackend } = {},
-  ): ServerBuilder {
-    const builder = this.extensions.get(HttpExtensionId)
-      .newServerAt(options.host ?? DEFAULT_HTTP_BIND_HOST, port);
+  http(port: number, options: { readonly host?: string; readonly backend?: HttpServerBackend } = {}): ServerBuilder {
+    const builder = this.extensions.get(HttpExtensionId).newServerAt(options.host ?? DEFAULT_HTTP_BIND_HOST, port);
     return options.backend ? builder.useBackend(options.backend) : builder;
   }
 
@@ -913,7 +896,9 @@ export class ActorSystem {
    * `terminate()` was called: one that runs the pipeline first leaves this
    * false until the pipeline's last phase gets there.
    */
-  _isTerminating(): boolean { return this._terminating || this._terminated; }
+  _isTerminating(): boolean {
+    return this._terminating || this._terminated;
+  }
 
   /**
    * Spawn a typed Behavior under `/user` with a deterministic name —
@@ -937,7 +922,9 @@ export class ActorSystem {
   }
 
   /** @internal The uid for a new cell's path; never repeats within this system. */
-  _nextActorUid(): number { return ++this._actorUidCounter; }
+  _nextActorUid(): number {
+    return ++this._actorUidCounter;
+  }
 
   /**
    * @internal Spawn a framework-owned actor under `/system/<group>`.
@@ -951,12 +938,7 @@ export class ActorSystem {
    * Deliberately internal: this is not an extension point for applications,
    * and `/user` stays the only place user code can spawn a top-level actor.
    */
-  _spawnSystemActor<T>(
-    actor: ActorClassOrFactory<T>,
-    group: SystemGroup,
-    name: string,
-    options?: ActorOptions<T>,
-  ): ActorRef<T> {
+  _spawnSystemActor<T>(actor: ActorClassOrFactory<T>, group: SystemGroup, name: string, options?: ActorOptions<T>): ActorRef<T> {
     if (this._terminating || this._terminated) {
       throw new Error(`Cannot create actors on a terminated ActorSystem '${this.name}'`);
     }
@@ -1171,7 +1153,9 @@ export class ActorSystem {
     this.coordinatedStartup._abandon();
     const runInProgress = this.coordinatedShutdownRunInProgress();
     if (runInProgress !== null) {
-      const teardownAfterRun = (): void => { void this._teardown(); };
+      const teardownAfterRun = (): void => {
+        void this._teardown();
+      };
       runInProgress.then(teardownAfterRun, teardownAfterRun);
       return Promise.resolve();
     }
@@ -1189,9 +1173,7 @@ export class ActorSystem {
    * refuse, its config inside a call that has nothing to do with it.
    */
   private coordinatedShutdownRunInProgress(): Promise<void> | null {
-    return this.extensions.has(CoordinatedShutdownId)
-      ? this.extensions.get(CoordinatedShutdownId)._runInProgress
-      : null;
+    return this.extensions.has(CoordinatedShutdownId) ? this.extensions.get(CoordinatedShutdownId)._runInProgress : null;
   }
 
   /**
@@ -1204,8 +1186,7 @@ export class ActorSystem {
    * phase — still unbound and left.
    */
   private coordinatedShutdownHasBegun(): boolean {
-    return this.extensions.has(CoordinatedShutdownId)
-      && this.extensions.get(CoordinatedShutdownId).isRunning;
+    return this.extensions.has(CoordinatedShutdownId) && this.extensions.get(CoordinatedShutdownId).isRunning;
   }
 
   /**
@@ -1277,7 +1258,9 @@ export class ActorSystem {
     this.coordinatedStartup._abandon();
     this._terminating = true;
     const terminated = this.whenTerminated();
-    const startStopCascade = (): void => { this.rootCell.enqueueSystem({ kind: 'terminate' }); };
+    const startStopCascade = (): void => {
+      this.rootCell.enqueueSystem({ kind: 'terminate' });
+    };
     if (this.shutdownDrainTimeoutMs <= 0) {
       if (this._terminationPreludes.length === 0) {
         startStopCascade();
@@ -1345,11 +1328,13 @@ export class ActorSystem {
   /** Every prelude, together; one that throws is logged and does not hold the others up. */
   private async runTerminationPreludes(): Promise<void> {
     const preludes = this._terminationPreludes.splice(0);
-    await Promise.all(preludes.map((prelude) =>
-      prelude().catch((error: unknown) => {
-        this.log.error('a termination prelude failed; shutting the actors down regardless', error);
-      }),
-    ));
+    await Promise.all(
+      preludes.map((prelude) =>
+        prelude().catch((error: unknown) => {
+          this.log.error('a termination prelude failed; shutting the actors down regardless', error);
+        }),
+      ),
+    );
   }
 
   /**
@@ -1407,9 +1392,7 @@ export class ActorSystem {
    * tick, or a `tell` from a promise the handler did not await, can still
    * arrive after this resolves.
    */
-  async awaitQuiescence(
-    timeoutMs: number = this.shutdownDrainTimeoutMs,
-  ): Promise<boolean> {
+  async awaitQuiescence(timeoutMs: number = this.shutdownDrainTimeoutMs): Promise<boolean> {
     if (this._terminated) return true;
     // Probed once before any sleep, so an already-idle system pays nothing at
     // all — which matters because every `terminate()` goes through here.  It
@@ -1543,9 +1526,7 @@ export class ActorSystem {
    */
   private onStartupFailed(reason: StartupFailedReason, error: Error): void {
     this.log.error(`${error.message} — shutting the system down`, reason.cause);
-    void this.runCoordinatedShutdownThenTeardown(
-      (coordinatedShutdown) => coordinatedShutdown._runForFailure(reason),
-    );
+    void this.runCoordinatedShutdownThenTeardown((coordinatedShutdown) => coordinatedShutdown._runForFailure(reason));
   }
 
   /** Promise that resolves when the system has finished shutting down. */
@@ -1556,7 +1537,9 @@ export class ActorSystem {
     });
   }
 
-  get isTerminated(): boolean { return this._terminated; }
+  get isTerminated(): boolean {
+    return this._terminated;
+  }
 
   /**
    * Run until the process is asked to stop, then shut down gracefully —
@@ -1623,9 +1606,7 @@ export class ActorSystem {
    *   process that owns SIGTERM itself can turn off — the wait and the
    *   keep-alive are unaffected, only the handlers go.
    */
-  async runUntilTerminated(
-    signals?: ReadonlyArray<ProcessSignal>,
-  ): Promise<void> {
+  async runUntilTerminated(signals?: ReadonlyArray<ProcessSignal>): Promise<void> {
     const coordinatedShutdown = this.extension(CoordinatedShutdownId);
     // `signals !== undefined` is an explicit request and outranks the config
     // key, which only decides the default.  Gating inside
@@ -1792,22 +1773,20 @@ export class ActorSystem {
     // would ask an operator to tune a number they have no separate
     // information about.
     const closeLogger = closeOf(this.rootLog);
-    const closeSinks = (): Promise<void> => closeLogger === undefined
-      ? Promise.resolve()
-      : withinBudget(closeLogger, this.loggerCloseTimeoutMs, 'logger close');
+    const closeSinks = (): Promise<void> =>
+      closeLogger === undefined ? Promise.resolve() : withinBudget(closeLogger, this.loggerCloseTimeoutMs, 'logger close');
 
     if (this.deadLetterQueue.store === 'off') {
       // The overwhelmingly common path, and deliberately kept free of the
       // extra timer `withinBudget` would arm for a flush with nothing to do.
-      if (closeLogger === undefined) { finish(); return; }
+      if (closeLogger === undefined) {
+        finish();
+        return;
+      }
       void closeSinks().then(finish, finish);
       return;
     }
-    void withinBudget(
-      () => this.deadLetterQueue.flush(),
-      this.loggerCloseTimeoutMs,
-      'dead-letter flush',
-    )
+    void withinBudget(() => this.deadLetterQueue.flush(), this.loggerCloseTimeoutMs, 'dead-letter flush')
       .then(() => {
         // After the flush, so a letter produced by the teardown itself is
         // still captured; before the sinks close, so nothing starts a write
@@ -1827,10 +1806,10 @@ function buildConfig(options: ActorSystemOptionsType): Config {
       ? Config.empty()
       : options.config instanceof Config
         ? options.config
-        // A spread of a `Config`, and a class instance anywhere in the tree,
-        // are refused there, for every route that builds one from an object
-        // (#1473).
-        : Config.fromObject(options.config);
+        : // A spread of a `Config`, and a class instance anywhere in the tree,
+          // are refused there, for every route that builds one from an object
+          // (#1473).
+          Config.fromObject(options.config);
   return Config.load({
     appConfPath: options.configFile,
     referenceConfPath: options.referenceConfigFile,
@@ -1853,9 +1832,7 @@ function buildConfig(options: ActorSystemOptionsType): Config {
 
 /** `actor-ts.system.name`; the system calls itself `"default"` when it is unset. */
 export function readSystemNameFromConfig(config: Config): string | undefined {
-  return config.hasPath(ConfigKeys.system.name)
-    ? config.getString(ConfigKeys.system.name)
-    : undefined;
+  return config.hasPath(ConfigKeys.system.name) ? config.getString(ConfigKeys.system.name) : undefined;
 }
 
 /** `actor-ts.system.shutdown-drain-timeout` — the `terminate()` drain budget. */
@@ -1877,7 +1854,9 @@ export function readShutdownDrainTimeoutFromConfig(config: Config): number | und
  * otherwise empty loop is not guaranteed to fire at all.
  */
 function sleep(ms: number): Promise<void> {
-  return new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 /** Is `cell` and every cell below it out of work? */
@@ -1894,7 +1873,9 @@ function isSubtreeQuiescent(cell: ActorCell<unknown>, skipped?: ReadonlySet<Acto
   if (skipped?.has(cell)) return true;
   if (!cell._isQuiescent()) return false;
   let quiet = true;
-  cell._eachChildCell((child) => { quiet &&= isSubtreeQuiescent(child, skipped); });
+  cell._eachChildCell((child) => {
+    quiet &&= isSubtreeQuiescent(child, skipped);
+  });
   return quiet;
 }
 
@@ -1918,7 +1899,9 @@ function isSubtreeQuiescent(cell: ActorCell<unknown>, skipped?: ReadonlySet<Acto
  */
 function holdEventLoopOpen(): () => void {
   const keepAlive = setInterval(() => {}, EVENT_LOOP_KEEPALIVE_INTERVAL_MS);
-  return () => { clearInterval(keepAlive); };
+  return () => {
+    clearInterval(keepAlive);
+  };
 }
 
 /* ----------------------------- Logger helpers ----------------------------- */
@@ -1940,11 +1923,7 @@ function holdEventLoopOpen(): () => void {
  * dead-letter ref and the message-boundary check keep the instance they were
  * handed, and every actor caches a logger derived from it on first use.
  */
-function resolveLogger(
-  options: ActorSystemOptionsType,
-  config: Config,
-  closeTimeoutMs: number,
-): Logger {
+function resolveLogger(options: ActorSystemOptionsType, config: Config, closeTimeoutMs: number): Logger {
   if (options.logger !== undefined) return options.logger;
   const level = options.logLevel ?? readLoggerLevelFromConfig(config);
   if (options.otelLogs !== undefined) return buildOtelLogsLogger(options.otelLogs, config, level);
@@ -1981,9 +1960,7 @@ function buildOtelLogsLogger(otelLogs: OtelLogsAdapterOptions, config: Config, l
 
 /** `actor-ts.logger.close-timeout` — the grace `terminate()` gives the logger to flush. */
 export function readLoggerCloseTimeoutFromConfig(config: Config): number | undefined {
-  return config.hasPath(ConfigKeys.logger.closeTimeout)
-    ? config.getTimerDuration(ConfigKeys.logger.closeTimeout)
-    : undefined;
+  return config.hasPath(ConfigKeys.logger.closeTimeout) ? config.getTimerDuration(ConfigKeys.logger.closeTimeout) : undefined;
 }
 
 /** A logger's `attach`, if it has one — a structural, not nominal, check. */
@@ -2050,11 +2027,7 @@ function flushOf(log: Logger): (() => Promise<void>) | undefined {
  * about the logger runs beside the one that is — and a message about a
  * flush that timed out must not depend on the sink being flushed.
  */
-async function withinBudget(
-  operation: () => Promise<void>,
-  budgetMs: number,
-  what: string,
-): Promise<void> {
+async function withinBudget(operation: () => Promise<void>, budgetMs: number, what: string): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
@@ -2110,7 +2083,7 @@ export function readAskTimeoutFromConfig(config: Config): number | undefined {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new OptionsError(
       `${ConfigKeys.actor.askTimeout} must be a positive finite duration `
-      + `(got ${String(timeoutMs)}) — an ask that arms no deadline can never settle`,
+        + `(got ${String(timeoutMs)}) — an ask that arms no deadline can never settle`,
       'actor-ts.actor',
       'ask-timeout',
       timeoutMs,
@@ -2145,11 +2118,11 @@ function warnIfAskTimeoutUndercutsScatterGather(log: Logger, askTimeoutMs: numbe
   if (askTimeoutMs >= MINIMUM_ASK_TIMEOUT_FOR_SCATTER_GATHER_MS) return;
   log.warn(
     `${ConfigKeys.actor.askTimeout} = ${askTimeoutMs}ms is below `
-    + `${MINIMUM_ASK_TIMEOUT_FOR_SCATTER_GATHER_MS}ms, the least a scatter-gather router left `
-    + `on its ${DEFAULT_SCATTER_GATHER_TIMEOUT_MS}ms default needs to report before the caller `
-    + 'gives up — so `pool.ask(message)` will raise AskTimeoutError instead of the '
-    + 'AggregateError naming the failing routees (#1088).  Raise the ask timeout, or give the '
-    + 'router its own ScatterGatherOptions.withTimeoutMs().',
+      + `${MINIMUM_ASK_TIMEOUT_FOR_SCATTER_GATHER_MS}ms, the least a scatter-gather router left `
+      + `on its ${DEFAULT_SCATTER_GATHER_TIMEOUT_MS}ms default needs to report before the caller `
+      + 'gives up — so `pool.ask(message)` will raise AskTimeoutError instead of the '
+      + 'AggregateError naming the failing routees (#1088).  Raise the ask timeout, or give the '
+      + 'router its own ScatterGatherOptions.withTimeoutMs().',
   );
 }
 
@@ -2191,7 +2164,7 @@ export type DispatcherConfiguration = {
 export function readDispatcherOptionsFromConfig(config: Config): DispatcherConfiguration {
   const keys = ConfigKeys.dispatcher;
   const out: {
-    -readonly [K in keyof DispatcherConfiguration]?: DispatcherConfiguration[K]
+    -readonly [K in keyof DispatcherConfiguration]?: DispatcherConfiguration[K];
   } = {};
   if (config.hasPath(keys.default)) {
     const kind = dispatcherKindOf(config.getString(keys.default));
@@ -2216,7 +2189,6 @@ function createDispatcher(configured: DispatcherConfiguration): Dispatcher {
     .with('hybrid', () => new HybridDispatcher() as Dispatcher)
     .with('immediate', () => new ImmediateDispatcher() as Dispatcher)
     .with('microtask', () => new MicrotaskDispatcher() as Dispatcher)
-    .with('throughput', () =>
-      new ThroughputDispatcher(configured.throughput ?? DEFAULT_DISPATCHER_THROUGHPUT) as Dispatcher)
+    .with('throughput', () => new ThroughputDispatcher(configured.throughput ?? DEFAULT_DISPATCHER_THROUGHPUT) as Dispatcher)
     .exhaustive();
 }

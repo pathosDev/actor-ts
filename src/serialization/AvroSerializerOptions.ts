@@ -55,8 +55,7 @@ export type AvroSerializerOptionsType<T = unknown> = {
  *       .withId(100);
  *     const serializer = new AvroSerializer(avroOptions);
  */
-export class AvroSerializerOptionsBuilder<T = unknown>
-  extends OptionsBuilder<AvroSerializerOptionsType<T>> {
+export class AvroSerializerOptionsBuilder<T = unknown> extends OptionsBuilder<AvroSerializerOptionsType<T>> {
   /** Start a fresh builder. */
   static create<T = unknown>(): AvroSerializerOptionsBuilder<T> {
     return new AvroSerializerOptionsBuilder<T>();
@@ -88,8 +87,7 @@ export class AvroSerializerOptionsBuilder<T = unknown>
  * a wire contract that outlives the process — a bad one is discovered
  * when old rows stop decoding, so it is rejected at construction instead.
  */
-export class AvroSerializerOptionsValidator<T = unknown>
-  extends OptionsValidator<AvroSerializerOptionsType<T>> {
+export class AvroSerializerOptionsValidator<T = unknown> extends OptionsValidator<AvroSerializerOptionsType<T>> {
   constructor() {
     super('AvroSerializerOptions');
   }
@@ -110,7 +108,6 @@ export class AvroSerializerOptionsValidator<T = unknown>
  * {@link AvroSerializerOptionsBuilder} OR a plain
  * {@link AvroSerializerOptionsType} object.
  */
-export type AvroSerializerOptions<T = unknown> =
-  AvroSerializerOptionsBuilder<T> | Partial<AvroSerializerOptionsType<T>>;
+export type AvroSerializerOptions<T = unknown> = AvroSerializerOptionsBuilder<T> | Partial<AvroSerializerOptionsType<T>>;
 /** Value alias so `AvroSerializerOptions.create()` resolves to the builder. */
 export const AvroSerializerOptions = AvroSerializerOptionsBuilder;

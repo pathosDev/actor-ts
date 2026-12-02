@@ -3,7 +3,10 @@ import { JournalError } from '../../persistence/JournalTypes.js';
 import type { CassandraClientLike, CassandraConnection } from '../../persistence/journals/CassandraClient.js';
 import { createCassandraClient, keyspaceDdl } from '../../persistence/journals/CassandraClient.js';
 import { assertSafeIdentifier } from '../../persistence/storage/SqlIdentifier.js';
-import type { CassandraRememberEntitiesStoreOptions, CassandraRememberEntitiesStoreOptionsType } from './CassandraRememberEntitiesStoreOptions.js';
+import type {
+  CassandraRememberEntitiesStoreOptions,
+  CassandraRememberEntitiesStoreOptionsType,
+} from './CassandraRememberEntitiesStoreOptions.js';
 import type { RememberEntitiesStore, RememberEvent, StartedEvent, StoppedEvent } from './RememberEntitiesStore.js';
 
 type RememberRow = {
@@ -57,7 +60,7 @@ export class CassandraRememberEntitiesStore implements RememberEntitiesStore {
   private stopped = false;
 
   constructor(options: CassandraRememberEntitiesStoreOptions) {
-    this.options = (options as Partial<CassandraRememberEntitiesStoreOptionsType>);
+    this.options = options as Partial<CassandraRememberEntitiesStoreOptionsType>;
     this.client = this.options.client ?? (undefined as unknown as CassandraClientLike);
     this.ownsClient = !this.options.client;
   }
@@ -112,10 +115,12 @@ export class CassandraRememberEntitiesStore implements RememberEntitiesStore {
         this.throwIfClosed();
       }
       if (this.options.autoCreateTables ?? true) {
-        await this.client.execute(rememberEntitiesDdl({
-          keyspace: this.options.keyspace as string,
-          table: this.options.table,
-        }));
+        await this.client.execute(
+          rememberEntitiesDdl({
+            keyspace: this.options.keyspace as string,
+            table: this.options.table,
+          }),
+        );
       }
       this.throwIfClosed();
     } catch (e) {
@@ -136,7 +141,11 @@ export class CassandraRememberEntitiesStore implements RememberEntitiesStore {
     if (!this.ownsClient || !this.client) return;
     const client = this.client;
     this.client = undefined as unknown as CassandraClientLike;
-    try { await client.shutdown(); } catch { /* the start's own failure is the one to report */ }
+    try {
+      await client.shutdown();
+    } catch {
+      /* the start's own failure is the one to report */
+    }
   }
 
   async append(typeName: string, event: RememberEvent): Promise<void> {
@@ -179,20 +188,18 @@ export class CassandraRememberEntitiesStore implements RememberEntitiesStore {
       this.readOptions(),
     );
     const rows = response.rows as unknown as RememberRow[];
-    return rows.map((r): RememberEvent => ({
-      kind: 'started',
-      shardId: Number(r.shard_id),
-      entityId: r.entity_id,
-    }));
+    return rows.map(
+      (r): RememberEvent => ({
+        kind: 'started',
+        shardId: Number(r.shard_id),
+        entityId: r.entity_id,
+      }),
+    );
   }
 
   async clear(typeName: string): Promise<void> {
     await this.ensureStarted();
-    await this.client.execute(
-      `DELETE FROM ${this.qualified()} WHERE type_name = ?`,
-      [typeName],
-      this.readOptions(),
-    );
+    await this.client.execute(`DELETE FROM ${this.qualified()} WHERE type_name = ?`, [typeName], this.readOptions());
   }
 
   /**
@@ -210,10 +217,18 @@ export class CassandraRememberEntitiesStore implements RememberEntitiesStore {
     this.stopped = true;
     const pending = this.startPromise;
     if (pending !== null) {
-      try { await pending; } catch { /* the caller that started it reports the failure */ }
+      try {
+        await pending;
+      } catch {
+        /* the caller that started it reports the failure */
+      }
     }
     if (this.ownsClient && this.client) {
-      try { await this.client.shutdown(); } catch { /* ignore */ }
+      try {
+        await this.client.shutdown();
+      } catch {
+        /* ignore */
+      }
     }
   }
 
@@ -232,9 +247,7 @@ export class CassandraRememberEntitiesStore implements RememberEntitiesStore {
    * `doStart()` stay at the driver default either way, as in the siblings.
    */
   private readOptions(): { prepare: boolean; consistency?: number } {
-    return this.options.consistency === undefined
-      ? { prepare: true }
-      : { prepare: true, consistency: this.options.consistency };
+    return this.options.consistency === undefined ? { prepare: true } : { prepare: true, consistency: this.options.consistency };
   }
 
   private async ensureStarted(): Promise<void> {
@@ -246,7 +259,9 @@ export class CassandraRememberEntitiesStore implements RememberEntitiesStore {
     await this.start();
   }
 
-  private get table(): string { return this.options.table ?? 'remember_entities'; }
+  private get table(): string {
+    return this.options.table ?? 'remember_entities';
+  }
 
   private qualified(): string {
     // keyspace + table are interpolated into CQL (identifiers can't be bound),
@@ -274,17 +289,16 @@ export class CassandraRememberEntitiesStore implements RememberEntitiesStore {
  * through their guarded `qualified()` and never had a second door (security
  * audit #615).
  */
-export function rememberEntitiesDdl(args: {
-  readonly keyspace: string;
-  readonly table?: string;
-}): string {
+export function rememberEntitiesDdl(args: { readonly keyspace: string; readonly table?: string }): string {
   const table = args.table ?? 'remember_entities';
-  return `CREATE TABLE IF NOT EXISTS ${assertSafeIdentifier(args.keyspace, 'keyspace')}`
+  return (
+    `CREATE TABLE IF NOT EXISTS ${assertSafeIdentifier(args.keyspace, 'keyspace')}`
     + `.${assertSafeIdentifier(table, 'remember-entities table')} (`
     + ` type_name text,`
     + ` shard_id int,`
     + ` entity_id text,`
     + ` started_at bigint,`
     + ` PRIMARY KEY ((type_name), shard_id, entity_id)`
-    + ` ) WITH CLUSTERING ORDER BY (shard_id ASC, entity_id ASC)`;
+    + ` ) WITH CLUSTERING ORDER BY (shard_id ASC, entity_id ASC)`
+  );
 }

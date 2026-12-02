@@ -53,17 +53,23 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
 
 async function startNode(systemName: string, port: number, downing?: DowningProvider): Promise<NodeHandle> {
   const log = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create(systemName, systemOptions);
   const address = new NodeAddress(systemName, SELF_HOST, port);
   const clusterOptions = ClusterOptions.create()
@@ -126,7 +132,7 @@ describe('membership transitions are logged at info, once per edge (#994)', () =
     expect(linesAbout(node.log, peer, 'parked at unreachable')[0]!.message).toContain('downing provider');
   });
 
-  test('a peer\'s graceful leave is an info line', async () => {
+  test("a peer's graceful leave is an info line", async () => {
     const node = await startNode('transition-leave', 19_521);
     const peer = new NodeAddress('transition-leave', PEER_HOST, 19_522);
     gossipSelfRecord(node.cluster, peer, 'up');
@@ -153,11 +159,15 @@ describe('membership transitions are logged at info, once per edge (#994)', () =
     // bring nothing: at debug they drown in exactly this.
     const node = await startNode('transition-gossip', 19_541);
     const peer = new NodeAddress('transition-gossip', PEER_HOST, 19_542);
-    const handleWire = (node.cluster as unknown as {
-      handleWire(from: NodeAddress, message: unknown): void;
-    }).handleWire.bind(node.cluster);
+    const handleWire = (
+      node.cluster as unknown as {
+        handleWire(from: NodeAddress, message: unknown): void;
+      }
+    ).handleWire.bind(node.cluster);
     handleWire(peer, {
-      kind: 'gossip', from: peer.toJSON(), sequence: Date.now(),
+      kind: 'gossip',
+      from: peer.toJSON(),
+      sequence: Date.now(),
       members: [{ address: peer.toJSON(), status: 'up', version: Date.now(), roles: [] }],
     });
     const receipts = node.log.records.filter((record) => record.message.startsWith(`gossip from ${peer}`));

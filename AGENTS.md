@@ -365,6 +365,26 @@ run-local files (`manifest.json`, `cost.json`, `.graphify_*`) are ignored.
   examples demonstrating an undeclared optional peer. Its header says which
   CI job covers each. Adding to that list is not a way to make a compile
   error go away: the rule is a *different manifest*, not a difficult error.
+- **`bun run check`** passes — `biome ci .`, the formatter and the linter
+  read-only, exactly what the `lint` workflow runs (#417). `bun run format`
+  fixes the formatting half; a lint finding is fixed in the code, or — when
+  the rule is wrong for this repository — turned off in `biome.json` with
+  its reason in `CONTRIBUTING.md`, never silenced per line to get a commit
+  through. Scope is `files.includes` in `biome.json`: the TypeScript and
+  `.mjs` of `src/`, `tests/`, `examples/`, `benchmarks/` and `scripts/`;
+  `docs/`, `devtools-ui/` and the example frontends have toolchains of their
+  own. `lineEnding` is `auto`, so on Windows the check expects the CRLF a
+  `core.autocrlf=true` clone checks out, and LF on CI.
+
+  Several guards under `tests/unit/ci/` read source *text*, so a layout the
+  formatter chooses can move what they see. `SleepRatchet` wants a fixed
+  delay's reason on the wait's line or the line above — when Biome expands a
+  one-line callback, move the comment into it, beside the wait.
+  `AwaitConditionBudgets` reads a test's third argument with or without the
+  trailing comma Biome adds. A docs fence held byte for byte to a source twin
+  (`SnapshotStoreBackendOverrideSample`, the routing recipe in
+  `ClusterRouterOverMesh`) is written in the layout the formatter keeps, in
+  both languages.
 - **`bun test`** is green. Line coverage floor is **≥ 90 %** —
   `bun run test:coverage:gate`.
 
@@ -678,6 +698,12 @@ run-local files (`manifest.json`, `cost.json`, `.graphify_*`) are ignored.
 
 ## Code style
 
+- **Formatting is Biome's** (#417), configured to the style the code already
+  had: two-space indent, single quotes, semicolons, trailing commas, a
+  130-column line, `||`/`&&` leading a continuation line. Do not hand-format
+  against it; `bun run format` settles any disagreement, and
+  `.git-blame-ignore-revs` keeps the one commit that reformatted the tree out
+  of `git blame`.
 - **Strict TypeScript.** ESM with the **`.js` import suffix** on
   relative imports (required by the build's module resolution).
 - Discriminated-union handling via **`ts-pattern`**

@@ -12,7 +12,6 @@
  *     store.
  */
 import { describe, expect, test } from 'bun:test';
-import { Actor } from '../../../../../src/Actor.js';
 import { ActorSystem } from '../../../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../../../src/Logger.js';
@@ -34,7 +33,8 @@ describe('wrapEventAsEnvelope — pure helper', () => {
   test('wraps a raw event with version 1 by default', () => {
     const out = wrapEventAsEnvelope({ kind: 'deposited', amount: 100 }, () => 'BankAccount.Deposited');
     expect(out).toEqual({
-      _v: 1, _t: 'BankAccount.Deposited',
+      _v: 1,
+      _t: 'BankAccount.Deposited',
       _e: { kind: 'deposited', amount: 100 },
     });
   });
@@ -46,7 +46,7 @@ describe('wrapEventAsEnvelope — pure helper', () => {
     // case the function hands back its argument, so the returned value is the
     // input envelope, not the `JournalEnvelope<typeof env>` the signature
     // promises for a fresh wrap.
-    expect<unknown>(out).toBe(env);   // same reference, no copy
+    expect<unknown>(out).toBe(env); // same reference, no copy
   });
 
   test('honours explicit version override', () => {
@@ -79,15 +79,18 @@ describe('wrapStateAsEnvelope — pure helper', () => {
 describe('migrateInMemoryJournal — bulk rewrite', () => {
   test('wraps raw events while preserving sequence numbers, timestamps, and tags', async () => {
     const journal = new InMemoryJournal();
-    await journal.append('user-1', [
-      { event: { kind: 'deposited', amount: 50 }, tags: ['account', 'user-1'] },
-      { event: { kind: 'deposited', amount: 25 }, tags: ['account', 'user-1'] },
-    ], 0);
+    await journal.append(
+      'user-1',
+      [
+        { event: { kind: 'deposited', amount: 50 }, tags: ['account', 'user-1'] },
+        { event: { kind: 'deposited', amount: 25 }, tags: ['account', 'user-1'] },
+      ],
+      0,
+    );
     await journal.append('user-2', [{ event: { kind: 'withdrawn', amount: 10 } }], 0);
 
     const before1 = await journal.read('user-1', 0);
-    const result = await migrateInMemoryJournal(journal,
-      (e: { kind: string }) => `BankAccount.${e.kind}`);
+    const result = await migrateInMemoryJournal(journal, (e: { kind: string }) => `BankAccount.${e.kind}`);
     expect(result).toEqual({ inspected: 3, wrapped: 3, skipped: 0 });
 
     const after1 = await journal.read('user-1', 0);
@@ -111,19 +114,21 @@ describe('migrateInMemoryJournal — bulk rewrite', () => {
 
   test('after migration, an actor with a defaultsAdapter can replay the journal', async () => {
     type DepositedV1 = { kind: 'deposited'; amount: number };
-    interface DepositedV2 extends DepositedV1 { currency: 'USD' | 'EUR' }
+    interface DepositedV2 extends DepositedV1 {
+      currency: 'USD' | 'EUR';
+    }
 
     const journal = new InMemoryJournal();
-    await journal.append('account-1', [
-      { event: { kind: 'deposited', amount: 100 } },
-      { event: { kind: 'deposited', amount: 30 } },
-    ], 0);
+    await journal.append(
+      'account-1',
+      [{ event: { kind: 'deposited', amount: 100 } }, { event: { kind: 'deposited', amount: 30 } }],
+      0,
+    );
 
     // The codebase has been upgraded to ship an EventAdapter; legacy
     // events still in the journal don't have envelope markers.  Run
     // the one-shot migration.
-    const result = await migrateInMemoryJournal(journal,
-      (e: DepositedV1) => 'BankAccount.Deposited');
+    const result = await migrateInMemoryJournal(journal, (e: DepositedV1) => 'BankAccount.Deposited');
     expect(result.wrapped).toBe(2);
 
     // Now stand up an actor with the adapter and replay.
@@ -136,16 +141,18 @@ describe('migrateInMemoryJournal — bulk rewrite', () => {
           defaults: { 1: { currency: 'USD' } },
         });
       }
-      initialState() { return { balance: 0, currency: '' }; }
+      initialState() {
+        return { balance: 0, currency: '' };
+      }
       onEvent(summary: { balance: number; currency: string }, e: DepositedV2) {
         return { balance: summary.balance + e.amount, currency: e.currency };
       }
-      async onCommand(_s: { balance: number; currency: string }, _c: unknown) { /* read-only */ }
+      async onCommand(_s: { balance: number; currency: string }, _c: unknown) {
+        /* read-only */
+      }
     }
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('migrate-replay', sysOptions);
     sys.extension(PersistenceExtensionId).setJournal(journal);
     try {
@@ -153,7 +160,7 @@ describe('migrateInMemoryJournal — bulk rewrite', () => {
       // Send a no-op message so we can wait for recovery to complete.
       // (PersistentActor processes the recovery before the first user
       // message lands.)
-      const reply = await ref.ask<{ balance: number; currency: string }>({ kind: 'snapshot' }, 1_000,).catch(() => null);
+      const reply = await ref.ask<{ balance: number; currency: string }>({ kind: 'snapshot' }, 1_000).catch(() => null);
       void reply;
       // Direct state read via internal API isn't exposed; instead we
       // rely on the journal having been recovered without throwing.
@@ -171,8 +178,7 @@ describe('migrateInMemoryJournal — bulk rewrite', () => {
       persistenceIds: async () => ['x'],
       read: async () => [],
     } as unknown as InMemoryJournal;
-    await expect(migrateInMemoryJournal(fakeJournal, () => 'T'))
-      .rejects.toThrow(/_remapForMigration/);
+    await expect(migrateInMemoryJournal(fakeJournal, () => 'T')).rejects.toThrow(/_remapForMigration/);
   });
 });
 
@@ -182,30 +188,26 @@ describe('migrateSnapshotStore — bulk rewrite', () => {
     await store.save('user-1', 1, { balance: 50 });
     await store.save('user-2', 1, { balance: 200 });
 
-    const result = await migrateSnapshotStore(store, ['user-1', 'user-2'],
-      (summary: { balance: number }) => 'BankAccount.State');
+    const result = await migrateSnapshotStore(store, ['user-1', 'user-2'], (summary: { balance: number }) => 'BankAccount.State');
     expect(result).toEqual({ inspected: 2, wrapped: 2, skipped: 0 });
 
     const u1 = await store.loadLatest('user-1');
     expect(isEnvelope(u1.toNullable()?.state)).toBe(true);
 
-    const second = await migrateSnapshotStore(store, ['user-1', 'user-2'],
-      (summary: { balance: number }) => 'BankAccount.State');
+    const second = await migrateSnapshotStore(store, ['user-1', 'user-2'], (summary: { balance: number }) => 'BankAccount.State');
     expect(second).toEqual({ inspected: 2, wrapped: 0, skipped: 2 });
   });
 
   test('skips pids that have no snapshot at all', async () => {
     const store = new InMemorySnapshotStore();
-    const result = await migrateSnapshotStore(store, ['no-such-pid'],
-      (summary: unknown) => 'T');
+    const result = await migrateSnapshotStore(store, ['no-such-pid'], (summary: unknown) => 'T');
     expect(result.inspected).toBe(0);
   });
 });
 
 describe('formatMigrationResult', () => {
   test('produces a one-line summary', () => {
-    const summary = formatMigrationResult('events',
-      { inspected: 10, wrapped: 7, skipped: 3 });
+    const summary = formatMigrationResult('events', { inspected: 10, wrapped: 7, skipped: 3 });
     expect(summary).toBe('events: 7 wrapped, 3 already enveloped, 10 inspected');
   });
 });

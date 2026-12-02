@@ -79,8 +79,7 @@ describe('parseSize', () => {
     // the longest fraction any unit can still make whole.  One digit more
     // cannot be.
     expect(parseSize('0.00000000000000088817841970012523233890533447265625PiB')).toBe(1);
-    expect(() => parseSize('0.000000000000000888178419700125232338905334472656251PiB'))
-      .toThrow(/is not a whole number of bytes/);
+    expect(() => parseSize('0.000000000000000888178419700125232338905334472656251PiB')).toThrow(/is not a whole number of bytes/);
   });
 
   test('a number that is not a whole count of bytes is refused, as from code it is no size', () => {
@@ -116,9 +115,7 @@ describe('parseSize', () => {
   // The assertion names the unknown-unit message on purpose: a fix that only
   // rejected the non-finite result would throw "Invalid size" instead.
   test('the unit lookup is own-property-only', () => {
-    expect(() => parseSize('1constructor')).toThrow(
-      /Unknown size unit "constructor" in 1constructor/,
-    );
+    expect(() => parseSize('1constructor')).toThrow(/Unknown size unit "constructor" in 1constructor/);
     expect(() => parseSize('1 CONSTRUCTOR')).toThrow(/Unknown size unit/);
     for (const member of ['toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf']) {
       expect(() => parseSize(`1${member}`)).toThrow();
@@ -133,14 +130,28 @@ describe('parseSize', () => {
   // `1KiB` and every other capitalised unit the docs use.
   test('every declared unit still resolves', () => {
     const declared: ReadonlyArray<readonly [string, number]> = [
-      ['1B', 1], ['1byte', 1], ['1Bytes', 1],
-      ['1K', 1024], ['1KiB', 1024], ['1kibibytes', 1024],
-      ['1KB', 1000], ['1kilobytes', 1000],
-      ['1M', 1024 ** 2], ['1MiB', 1024 ** 2], ['1mebibytes', 1024 ** 2],
-      ['1MB', 1e6], ['1MEGABYTES', 1e6],
-      ['1G', 1024 ** 3], ['1GiB', 1024 ** 3], ['1gigabytes', 1e9],
-      ['1T', 1024 ** 4], ['1TiB', 1024 ** 4], ['1terabytes', 1e12],
-      ['1P', 1024 ** 5], ['1PiB', 1024 ** 5], ['1petabytes', 1e15],
+      ['1B', 1],
+      ['1byte', 1],
+      ['1Bytes', 1],
+      ['1K', 1024],
+      ['1KiB', 1024],
+      ['1kibibytes', 1024],
+      ['1KB', 1000],
+      ['1kilobytes', 1000],
+      ['1M', 1024 ** 2],
+      ['1MiB', 1024 ** 2],
+      ['1mebibytes', 1024 ** 2],
+      ['1MB', 1e6],
+      ['1MEGABYTES', 1e6],
+      ['1G', 1024 ** 3],
+      ['1GiB', 1024 ** 3],
+      ['1gigabytes', 1e9],
+      ['1T', 1024 ** 4],
+      ['1TiB', 1024 ** 4],
+      ['1terabytes', 1e12],
+      ['1P', 1024 ** 5],
+      ['1PiB', 1024 ** 5],
+      ['1petabytes', 1e15],
     ];
     for (const [input, expected] of declared) {
       expect(parseSize(input)).toBe(expected);

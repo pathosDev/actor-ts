@@ -29,7 +29,10 @@ export async function run({ actorTs }) {
 
   /** Holds the first asker and answers it once told to, so the ask is settled by a reply. */
   class Holder extends Actor {
-    constructor() { super(); this.waiting = null; }
+    constructor() {
+      super();
+      this.waiting = null;
+    }
     onReceive(message) {
       if (message !== 'release') {
         this.waiting = this.sender.toNullable();
@@ -41,9 +44,7 @@ export async function run({ actorTs }) {
   }
 
   const scheduler = new Scheduler();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('smoke-long-delay', systemOptions);
   let oneShot = null;
   let interval = null;
@@ -53,19 +54,31 @@ export async function run({ actorTs }) {
     let oneShotFired = false;
     let ticks = 0;
     let askOutcome = 'pending';
-    oneShot = scheduler.scheduleOnceFunction(CEILING_PLUS_ONE_MS, () => { oneShotFired = true; });
-    interval = scheduler.scheduleAtFixedRateFunction(1, CEILING_PLUS_ONE_MS, () => { ticks += 1; });
+    oneShot = scheduler.scheduleOnceFunction(CEILING_PLUS_ONE_MS, () => {
+      oneShotFired = true;
+    });
+    interval = scheduler.scheduleAtFixedRateFunction(1, CEILING_PLUS_ONE_MS, () => {
+      ticks += 1;
+    });
     holder = system.spawn(Holder, 'holder');
     pendingAsk = holder.ask('hold', CEILING_PLUS_ONE_MS).then(
-      (reply) => { askOutcome = `replied ${reply}`; },
-      (error) => { askOutcome = `rejected ${error?.constructor?.name ?? error}`; },
+      (reply) => {
+        askOutcome = `replied ${reply}`;
+      },
+      (error) => {
+        askOutcome = `rejected ${error?.constructor?.name ?? error}`;
+      },
     );
 
-    await new Promise((resolve) => { setTimeout(resolve, OBSERVE_FOR_MS); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, OBSERVE_FOR_MS);
+    });
 
     if (oneShotFired) throw new Error(`a ${CEILING_PLUS_ONE_MS} ms one-shot fired within ${OBSERVE_FOR_MS} ms`);
     if (ticks !== 1) {
-      throw new Error(`a ${CEILING_PLUS_ONE_MS} ms interval ticked ${ticks} times in ${OBSERVE_FOR_MS} ms (expected the first tick only)`);
+      throw new Error(
+        `a ${CEILING_PLUS_ONE_MS} ms interval ticked ${ticks} times in ${OBSERVE_FOR_MS} ms (expected the first tick only)`,
+      );
     }
     if (askOutcome !== 'pending') {
       throw new Error(`an ask with a ${CEILING_PLUS_ONE_MS} ms deadline settled within ${OBSERVE_FOR_MS} ms: ${askOutcome}`);

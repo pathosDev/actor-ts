@@ -6,9 +6,7 @@ import { LogLevel, NoopLogger } from '../../src/Logger.js';
 import { awaitCondition, sleep } from '../util/AwaitCondition.js';
 
 const newSystem = (name = 'rt-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
@@ -16,9 +14,14 @@ describe('ReceiveTimeout', () => {
   test('fires ReceiveTimeout after the configured idle period', async () => {
     let fired = 0;
     class A extends Actor<unknown> {
-      override preStart(): void { this.context.setReceiveTimeout(40); }
+      override preStart(): void {
+        this.context.setReceiveTimeout(40);
+      }
       override onReceive(_m: unknown): void {}
-      override onReceiveTimeout(): void { fired++; this.self.stop(); }
+      override onReceiveTimeout(): void {
+        fired++;
+        this.self.stop();
+      }
     }
     const sys = newSystem();
     sys.spawn(A, 'a');
@@ -36,9 +39,13 @@ describe('ReceiveTimeout', () => {
   test('user messages reset the idle clock', async () => {
     let fired = 0;
     class A extends Actor<unknown> {
-      override preStart(): void { this.context.setReceiveTimeout(50); }
+      override preStart(): void {
+        this.context.setReceiveTimeout(50);
+      }
       override onReceive(_m: unknown): void {}
-      override onReceiveTimeout(): void { fired++; }
+      override onReceiveTimeout(): void {
+        fired++;
+      }
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
@@ -69,7 +76,9 @@ describe('ReceiveTimeout', () => {
         this.context.cancelReceiveTimeout();
       }
       override onReceive(_m: unknown): void {}
-      override onReceiveTimeout(): void { fired++; }
+      override onReceiveTimeout(): void {
+        fired++;
+      }
     }
     const sys = newSystem();
     sys.spawn(A, 'a');

@@ -43,10 +43,7 @@ export interface ProcessSignals {
  * Signals no runtime lets a process catch.  The kernel handles both itself,
  * and asking to be told about them throws rather than being ignored.
  */
-export const UNCATCHABLE_SIGNALS: ReadonlySet<ProcessSignal> = new Set<ProcessSignal>([
-  'SIGKILL',
-  'SIGSTOP',
-]);
+export const UNCATCHABLE_SIGNALS: ReadonlySet<ProcessSignal> = new Set<ProcessSignal>(['SIGKILL', 'SIGSTOP']);
 
 /**
  * The only two signals Windows can deliver to a Deno process — the console
@@ -54,7 +51,4 @@ export const UNCATCHABLE_SIGNALS: ReadonlySet<ProcessSignal> = new Set<ProcessSi
  * layer to emulate: `SIGTERM` never arrives on Windows no matter who asks
  * for it, so refusing to register it loses nothing and avoids the throw.
  */
-export const WINDOWS_DELIVERABLE_SIGNALS: ReadonlySet<ProcessSignal> = new Set<ProcessSignal>([
-  'SIGINT',
-  'SIGBREAK',
-]);
+export const WINDOWS_DELIVERABLE_SIGNALS: ReadonlySet<ProcessSignal> = new Set<ProcessSignal>(['SIGINT', 'SIGBREAK']);

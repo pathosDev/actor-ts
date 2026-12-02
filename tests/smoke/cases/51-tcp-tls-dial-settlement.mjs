@@ -48,8 +48,8 @@ const HANDSHAKE_DEADLINE_MS = 1_500;
 export async function run({ actorTs, loadEntry }) {
   // The TCP backend is runtime plumbing, not public API, so it is not on the
   // harness's root barrel — reach it the way the peer-certificate case does.
-  const fromBuild = globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1'
-    || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
+  const fromBuild =
+    globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1' || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
   const tcpPath = fromBuild ? '../../../dist/runtime/tcp/index.js' : '../../../src/runtime/tcp/index.ts';
   const { getTcpBackend } = await import(new URL(tcpPath, import.meta.url).href);
   const backend = await getTcpBackend();
@@ -86,10 +86,12 @@ export async function run({ actorTs, loadEntry }) {
 
     // 1. A trusted dial is open when it resolves, and its first write arrives.
     const trusted = recordingHandlers();
-    const client = keep(await settleWithin(
-      backend.connect({ host: '127.0.0.1', port: tlsListener.port, tls: { ca: material.ca }, handlers: trusted.handlers }),
-      'the trusted TLS dial',
-    ));
+    const client = keep(
+      await settleWithin(
+        backend.connect({ host: '127.0.0.1', port: tlsListener.port, tls: { ca: material.ca }, handlers: trusted.handlers }),
+        'the trusted TLS dial',
+      ),
+    );
     if (trusted.calls.join(',') !== 'open') {
       throw new Error(`a trusted TLS dial resolved with [${trusted.calls}] run, not [open]`);
     }
@@ -99,8 +101,13 @@ export async function run({ actorTs, loadEntry }) {
     // 2. A peer the CA does not sign rejects the dial, and no handler runs.
     const untrusted = recordingHandlers();
     const outcome = await settleWithin(
-      backend.connect({ host: '127.0.0.1', port: tlsListener.port, tls: { ca: stranger.ca }, handlers: untrusted.handlers })
-        .then((socket) => { keep(socket); return 'resolved'; }, (error) => error),
+      backend.connect({ host: '127.0.0.1', port: tlsListener.port, tls: { ca: stranger.ca }, handlers: untrusted.handlers }).then(
+        (socket) => {
+          keep(socket);
+          return 'resolved';
+        },
+        (error) => error,
+      ),
       'the untrusted TLS dial',
     );
     if (!(outcome instanceof Error)) {
@@ -109,10 +116,12 @@ export async function run({ actorTs, loadEntry }) {
     // A second trusted round trip is the clock: whatever the untrusted dial's
     // socket still had to report has been reported by the time it is answered.
     const clock = recordingHandlers();
-    keep(await settleWithin(
-      backend.connect({ host: '127.0.0.1', port: tlsListener.port, tls: { ca: material.ca }, handlers: clock.handlers }),
-      'the clock dial',
-    )).write(Uint8Array.of(0x78));
+    keep(
+      await settleWithin(
+        backend.connect({ host: '127.0.0.1', port: tlsListener.port, tls: { ca: material.ca }, handlers: clock.handlers }),
+        'the clock dial',
+      ),
+    ).write(Uint8Array.of(0x78));
     await until(() => clock.calls.includes('data'), 'the clock dial was answered');
     if (untrusted.calls.length > 0) {
       throw new Error(`a rejected TLS dial ran [${untrusted.calls}]; a dial that fails runs no handler`);
@@ -125,9 +134,13 @@ export async function run({ actorTs, loadEntry }) {
       host: '127.0.0.1',
       port: 0,
       handlers: {
-        onOpen: (socket) => { silentAccepted.push(keep(socket)); },
+        onOpen: (socket) => {
+          silentAccepted.push(keep(socket));
+        },
         onData: noop,
-        onClose: (socket) => { silentClosed.push(socket); },
+        onClose: (socket) => {
+          silentClosed.push(socket);
+        },
         onError: noop,
       },
     });
@@ -136,10 +149,20 @@ export async function run({ actorTs, loadEntry }) {
     const stalled = recordingHandlers();
     const stalledOutcome = backend
       .connect({
-        host: '127.0.0.1', port: silentListener.port, tls: { ca: material.ca }, handlers: stalled.handlers, signal: controller.signal,
+        host: '127.0.0.1',
+        port: silentListener.port,
+        tls: { ca: material.ca },
+        handlers: stalled.handlers,
+        signal: controller.signal,
       })
-      .then((socket) => { keep(socket); return 'resolved'; }, (error) => error);
-    await until(() => silentAccepted.length === 1, 'the stalled dial\'s TCP connect landed');
+      .then(
+        (socket) => {
+          keep(socket);
+          return 'resolved';
+        },
+        (error) => error,
+      );
+    await until(() => silentAccepted.length === 1, "the stalled dial's TCP connect landed");
     const reason = new Error('the dial was given up while its handshake waited');
     controller.abort(reason);
     const settled = await settleWithin(stalledOutcome, 'the abandoned TLS dial');
@@ -175,14 +198,16 @@ export async function run({ actorTs, loadEntry }) {
 
     const rejected = await firstWarning(stranger.ca, tlsListener.port, 'the transport reported the untrusted peer');
     if (!rejected.warning.startsWith(`could not connect to ${rejected.peer} within ${CONNECT_DEADLINE_MS} ms`)) {
-      throw new Error(`a TLS transport dialling a peer the CA does not sign logged "${rejected.warning}", not "could not connect"`);
+      throw new Error(
+        `a TLS transport dialling a peer the CA does not sign logged "${rejected.warning}", not "could not connect"`,
+      );
     }
 
     const stalledPeer = await firstWarning(material.ca, silentListener.port, 'the transport reported the stalled handshake');
     if (!stalledPeer.warning.startsWith(`could not connect to ${stalledPeer.peer} within ${CONNECT_DEADLINE_MS} ms`)) {
       throw new Error(
         `a TLS transport whose peer stalled the handshake logged "${stalledPeer.warning}"; `
-        + `the connect deadline of ${CONNECT_DEADLINE_MS} ms should have given the dial up`,
+          + `the connect deadline of ${CONNECT_DEADLINE_MS} ms should have given the dial up`,
       );
     }
   } finally {
@@ -200,16 +225,26 @@ function capturingLogger(level) {
     level,
     debug() {},
     info() {},
-    warn(message) { warnings.push(message); },
+    warn(message) {
+      warnings.push(message);
+    },
     error() {},
-    withSource() { return logger; },
-    withFields() { return logger; },
+    withSource() {
+      return logger;
+    },
+    withFields() {
+      return logger;
+    },
   };
   return { logger, warnings };
 }
 
 function release(socket) {
-  try { socket.destroy?.() ?? socket.end(); } catch { /* already gone */ }
+  try {
+    socket.destroy?.() ?? socket.end();
+  } catch {
+    /* already gone */
+  }
 }
 
 /** Counts every handler call, so "no handler ran" is an assertion and not a hope. */
@@ -218,10 +253,18 @@ function recordingHandlers() {
   return {
     calls,
     handlers: {
-      onOpen: () => { calls.push('open'); },
-      onData: () => { calls.push('data'); },
-      onClose: () => { calls.push('close'); },
-      onError: () => { calls.push('error'); },
+      onOpen: () => {
+        calls.push('open');
+      },
+      onData: () => {
+        calls.push('data');
+      },
+      onClose: () => {
+        calls.push('close');
+      },
+      onError: () => {
+        calls.push('error');
+      },
     },
   };
 }
@@ -293,25 +336,33 @@ function objectIdentifier(dotted) {
 
 function utcTime(date) {
   const two = (value) => String(value).padStart(2, '0');
-  return element(0x17, text(
-    two(date.getUTCFullYear() % 100) + two(date.getUTCMonth() + 1) + two(date.getUTCDate())
-      + two(date.getUTCHours()) + two(date.getUTCMinutes()) + two(date.getUTCSeconds()) + 'Z',
-  ));
+  return element(
+    0x17,
+    text(
+      two(date.getUTCFullYear() % 100)
+        + two(date.getUTCMonth() + 1)
+        + two(date.getUTCDate())
+        + two(date.getUTCHours())
+        + two(date.getUTCMinutes())
+        + two(date.getUTCSeconds())
+        + 'Z',
+    ),
+  );
 }
 
 const distinguishedName = (commonName) =>
   sequence(element(0x31, sequence(objectIdentifier('2.5.4.3'), element(0x0c, text(commonName)))));
 
 function extension(identifier, critical, value) {
-  return sequence(
-    objectIdentifier(identifier),
-    ...(critical ? [element(0x01, Uint8Array.of(0xff))] : []),
-    element(0x04, value),
-  );
+  return sequence(objectIdentifier(identifier), ...(critical ? [element(0x01, Uint8Array.of(0xff))] : []), element(0x04, value));
 }
 
 const keyIdentifier = (publicKey) =>
-  new Uint8Array(createHash('sha1').update(publicKey.export({ type: 'spki', format: 'der' })).digest());
+  new Uint8Array(
+    createHash('sha1')
+      .update(publicKey.export({ type: 'spki', format: 'der' }))
+      .digest(),
+  );
 
 function certificate({ subject, issuer, publicKey, signingKey, extensions }) {
   const serialNumber = randomBytes(8);
@@ -330,7 +381,10 @@ function certificate({ subject, issuer, publicKey, signingKey, extensions }) {
   );
   const signature = new Uint8Array(sign('sha256', toBeSigned, signingKey));
   const der = sequence(toBeSigned, ecdsaWithSha256, element(0x03, Uint8Array.of(0), signature));
-  const lines = Buffer.from(der).toString('base64').match(/.{1,64}/g) ?? [];
+  const lines =
+    Buffer.from(der)
+      .toString('base64')
+      .match(/.{1,64}/g) ?? [];
   return `-----BEGIN CERTIFICATE-----\n${lines.join('\n')}\n-----END CERTIFICATE-----\n`;
 }
 

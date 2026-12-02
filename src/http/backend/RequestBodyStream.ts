@@ -81,52 +81,55 @@ export type LimitedRequestBody = {
  */
 export function limitedRequestBody(source: RequestBodySource, parameters: LimitedRequestBodyParameters): LimitedRequestBody {
   const progress: RequestBodyProgress = { state: 'unread', bytesRead: 0 };
-  const body = new ReadableStream<Uint8Array>({
-    pull: async (controller) => {
-      if (progress.state === 'unread') {
-        progress.state = 'reading';
-        parameters.onFirstPull?.();
-      }
-      for (;;) {
-        let chunk: Uint8Array | null;
-        try {
-          chunk = await source.read();
-        } catch (err) {
-          progress.state = 'aborted';
-          source.stop();
-          controller.error(err instanceof RequestBodyAbortedError ? err : new RequestBodyAbortedError(err));
-          return;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull: async (controller) => {
+        if (progress.state === 'unread') {
+          progress.state = 'reading';
+          parameters.onFirstPull?.();
         }
-        if (chunk === null) {
-          if (parameters.declaredLength !== undefined && progress.bytesRead < parameters.declaredLength) {
+        for (;;) {
+          let chunk: Uint8Array | null;
+          try {
+            chunk = await source.read();
+          } catch (err) {
             progress.state = 'aborted';
-            controller.error(new RequestBodyAbortedError());
+            source.stop();
+            controller.error(err instanceof RequestBodyAbortedError ? err : new RequestBodyAbortedError(err));
             return;
           }
-          progress.state = 'ended';
-          controller.close();
+          if (chunk === null) {
+            if (parameters.declaredLength !== undefined && progress.bytesRead < parameters.declaredLength) {
+              progress.state = 'aborted';
+              controller.error(new RequestBodyAbortedError());
+              return;
+            }
+            progress.state = 'ended';
+            controller.close();
+            return;
+          }
+          // An empty chunk answers nothing the consumer asked for; read on
+          // rather than return, which would leave its read pending on a pull
+          // the stream may never schedule again.
+          if (chunk.byteLength === 0) continue;
+          progress.bytesRead += chunk.byteLength;
+          if (progress.bytesRead > parameters.maxBytes) {
+            progress.state = 'over-limit';
+            source.stop();
+            controller.error(new RequestBodyTooLargeError(parameters.maxBytes));
+            return;
+          }
+          controller.enqueue(chunk);
           return;
         }
-        // An empty chunk answers nothing the consumer asked for; read on
-        // rather than return, which would leave its read pending on a pull
-        // the stream may never schedule again.
-        if (chunk.byteLength === 0) continue;
-        progress.bytesRead += chunk.byteLength;
-        if (progress.bytesRead > parameters.maxBytes) {
-          progress.state = 'over-limit';
-          source.stop();
-          controller.error(new RequestBodyTooLargeError(parameters.maxBytes));
-          return;
-        }
-        controller.enqueue(chunk);
-        return;
-      }
+      },
+      cancel: () => {
+        if (progress.state === 'unread' || progress.state === 'reading') progress.state = 'cancelled';
+        source.stop();
+      },
     },
-    cancel: () => {
-      if (progress.state === 'unread' || progress.state === 'reading') progress.state = 'cancelled';
-      source.stop();
-    },
-  }, { highWaterMark: 0 });
+    { highWaterMark: 0 },
+  );
   return { body, progress };
 }
 
@@ -147,8 +150,11 @@ export function remainderForcesClose(progress: RequestBodyProgress, declaredLeng
   return match(progress.state)
     .with('ended', () => false)
     .with('over-limit', 'aborted', 'cancelled', () => true)
-    .with('unread', 'reading', () =>
-      declaredLength === undefined || declaredLength - progress.bytesRead > STREAMED_BODY_DRAIN_LIMIT_BYTES)
+    .with(
+      'unread',
+      'reading',
+      () => declaredLength === undefined || declaredLength - progress.bytesRead > STREAMED_BODY_DRAIN_LIMIT_BYTES,
+    )
     .exhaustive();
 }
 
@@ -197,7 +203,10 @@ export function nodeRequestBodySource(request: NodeRequestReadable): RequestBody
     pending?.();
   };
   const onReadable = (): void => notify();
-  const onEnd = (): void => { ended = true; notify(); };
+  const onEnd = (): void => {
+    ended = true;
+    notify();
+  };
   const onGone = (cause?: unknown): void => {
     if (!ended && failure === null) failure = new RequestBodyAbortedError(cause);
     notify();
@@ -224,7 +233,9 @@ export function nodeRequestBodySource(request: NodeRequestReadable): RequestBody
         const chunk = request.read();
         if (chunk !== null && chunk !== undefined) return asBytes(chunk);
         if (ended) return null;
-        await new Promise<void>((resolve) => { wake = resolve; });
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
       }
     },
     stop: () => {
@@ -303,14 +314,16 @@ export function webRequestBodySource(
     reader.cancel().catch(() => undefined);
   };
   return {
-    get taken() { return reader !== undefined; },
+    get taken() {
+      return reader !== undefined;
+    },
     read: async () => {
       if (stopped) return null;
       const current = take();
       if (current === null) return null;
       try {
         const { done, value } = await current.read();
-        return done ? null : value ?? new Uint8Array(0);
+        return done ? null : (value ?? new Uint8Array(0));
       } catch (err) {
         throw new RequestBodyAbortedError(err);
       }
@@ -337,7 +350,9 @@ export function webRequestBodySource(
       const current = take();
       if (current === null) return true;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const expired = new Promise<'expired'>((resolve) => { timer = setTimeout(() => resolve('expired'), withinMs); });
+      const expired = new Promise<'expired'>((resolve) => {
+        timer = setTimeout(() => resolve('expired'), withinMs);
+      });
       let drained = 0;
       try {
         for (;;) {
@@ -554,32 +569,37 @@ export function denoSendsItsOwnContinue(): boolean {
  * The body is re-streamed chunk for chunk; status and headers are kept.
  */
 export function releasedAfterBody(response: Response, release: () => void): Response {
-  const later = (): void => { setTimeout(release, 0); };
+  const later = (): void => {
+    setTimeout(release, 0);
+  };
   const original = response.body;
   if (original === null) {
     later();
     return response;
   }
   const reader = original.getReader();
-  const body = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      try {
-        const { done, value } = await reader.read();
-        if (done) {
-          controller.close();
+  const body = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        try {
+          const { done, value } = await reader.read();
+          if (done) {
+            controller.close();
+            later();
+            return;
+          }
+          controller.enqueue(value);
+        } catch (err) {
+          controller.error(err);
           later();
-          return;
         }
-        controller.enqueue(value);
-      } catch (err) {
-        controller.error(err);
+      },
+      cancel(reason) {
+        reader.cancel(reason).catch(() => undefined);
         later();
-      }
+      },
     },
-    cancel(reason) {
-      reader.cancel(reason).catch(() => undefined);
-      later();
-    },
-  }, { highWaterMark: 0 });
+    { highWaterMark: 0 },
+  );
   return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
 }

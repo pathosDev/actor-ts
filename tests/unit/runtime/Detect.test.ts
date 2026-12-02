@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import {
-  detectRuntime,
-  hasBun,
-  hasDeno,
-  highResNow,
-  setRuntimeOverride,
-} from '../../../src/runtime/Detect.js';
+import { detectRuntime, hasBun, hasDeno, highResNow, setRuntimeOverride } from '../../../src/runtime/Detect.js';
 
 afterEach(() => setRuntimeOverride(null));
 

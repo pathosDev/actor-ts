@@ -21,17 +21,8 @@
  * Note: `prom-client` is an optional peer dep — install it before
  * running:  `npm install prom-client`.
  */
-import {
-  Actor,
-  ActorSystem,
-  CoordinatedShutdownId,
-  Phases,
-} from '../../src/index.js';
-import {
-  MetricsExtensionId,
-  promClientRegistry,
-  PromClientAdapterOptions,
-} from '../../src/metrics/index.js';
+import { Actor, ActorSystem, CoordinatedShutdownId, Phases } from '../../src/index.js';
+import { MetricsExtensionId, promClientRegistry, PromClientAdapterOptions } from '../../src/metrics/index.js';
 import { attachDevTools } from '../devtools.js';
 
 // `prom-client` is a peer dep; we resolve it lazily so the framework
@@ -72,9 +63,7 @@ const promAdapterOptions = PromClientAdapterOptions.create()
   .withClient(client)
   .withRegistry(registry)
   .withNamePrefix('actor_ts_');
-system.extension(MetricsExtensionId).useRegistry(
-  promClientRegistry(promAdapterOptions),
-);
+system.extension(MetricsExtensionId).useRegistry(promClientRegistry(promAdapterOptions));
 
 // 4. Drive a steady stream so the framework's stock counters tick.
 const worker = system.spawn(Worker, 'worker');
@@ -105,19 +94,25 @@ console.log('press Ctrl+C to exit');
 // pipeline explicitly — the same phase the framework's own HTTP bindings
 // unbind in.
 const coordinatedShutdown = system.extension(CoordinatedShutdownId);
-coordinatedShutdown.addTask(Phases.ServiceUnbind, 'stop-metrics-server', () => { server.stop(); });
-coordinatedShutdown.addTask(Phases.BeforeServiceUnbind, 'stop-load', () => { clearInterval(tick); });
+coordinatedShutdown.addTask(Phases.ServiceUnbind, 'stop-metrics-server', () => {
+  server.stop();
+});
+coordinatedShutdown.addTask(Phases.BeforeServiceUnbind, 'stop-load', () => {
+  clearInterval(tick);
+});
 
 await system.runUntilTerminated();
 
 /** Optional-peer-dep load.  Tells the user clearly when prom-client is missing. */
-async function loadPromClient(): Promise<typeof import('prom-client') & { register: { metrics(): Promise<string>; contentType: string } }> {
+async function loadPromClient(): Promise<
+  typeof import('prom-client') & { register: { metrics(): Promise<string>; contentType: string } }
+> {
   try {
     return (await import('prom-client')) as never;
   } catch {
     process.stderr.write(
       'This example needs `prom-client` (optional peer dep).\n'
-      + 'Install it: `npm install prom-client` (or `bun add prom-client`).\n',
+        + 'Install it: `npm install prom-client` (or `bun add prom-client`).\n',
     );
     process.exit(1);
   }

@@ -76,20 +76,16 @@ describe('readPersistenceBehaviorOptionsFromConfig', () => {
     // `off` is the value a deployment writes to keep the stores closed until
     // their first operation; read as anything but `false` it would be the
     // switch an operator flips without effect.
-    expectExactOptions(
-      readPersistenceBehaviorOptionsFromConfig(Config.parseString('actor-ts.persistence.auto-start = off')),
-      { autoStart: false },
-    );
-    expectExactOptions(
-      readPersistenceBehaviorOptionsFromConfig(Config.parseString('actor-ts.persistence.auto-start = on')),
-      { autoStart: true },
-    );
+    expectExactOptions(readPersistenceBehaviorOptionsFromConfig(Config.parseString('actor-ts.persistence.auto-start = off')), {
+      autoStart: false,
+    });
+    expectExactOptions(readPersistenceBehaviorOptionsFromConfig(Config.parseString('actor-ts.persistence.auto-start = on')), {
+      autoStart: true,
+    });
   });
 
   test('an absent block yields nothing at all, not a bag of undefined', () => {
-    const options = readPersistenceBehaviorOptionsFromConfig(
-      Config.parseString('actor-ts.system.name = x'),
-    );
+    const options = readPersistenceBehaviorOptionsFromConfig(Config.parseString('actor-ts.system.name = x'));
 
     expectExactOptions(options, {});
   });
@@ -98,17 +94,15 @@ describe('readPersistenceBehaviorOptionsFromConfig', () => {
     // `journal { plugin }` is the only thing this block held before #874, and
     // it belongs to a different reader.  A behaviour reader that answered for
     // it would be reading another block's leaf.
-    const options = readPersistenceBehaviorOptionsFromConfig(Config.parseString(
-      'actor-ts.persistence.journal.plugin = "actor-ts.persistence.journal.sqlite"',
-    ));
+    const options = readPersistenceBehaviorOptionsFromConfig(
+      Config.parseString('actor-ts.persistence.journal.plugin = "actor-ts.persistence.journal.sqlite"'),
+    );
 
     expectExactOptions(options, {});
   });
 
   test('a partial block leaves the unset leaves out', () => {
-    const options = readPersistenceBehaviorOptionsFromConfig(
-      Config.parseString('actor-ts.persistence.recovery-timeout = 90ms'),
-    );
+    const options = readPersistenceBehaviorOptionsFromConfig(Config.parseString('actor-ts.persistence.recovery-timeout = 90ms'));
 
     expectExactOptions(options, { recoveryTimeoutMs: 90 });
   });
@@ -118,9 +112,7 @@ describe('readPersistenceBehaviorOptionsFromConfig', () => {
     // SQLite `path` reader drops its placeholder would make the documented
     // off-switch fall through to the default id, and silently give every
     // actor a breaker it asked not to have.
-    const options = readPersistenceBehaviorOptionsFromConfig(
-      Config.parseString('actor-ts.persistence.journal-breaker = ""'),
-    );
+    const options = readPersistenceBehaviorOptionsFromConfig(Config.parseString('actor-ts.persistence.journal-breaker = ""'));
 
     expectExactOptions(options, { journalBreaker: '' });
   });
@@ -194,7 +186,6 @@ describe('PersistenceBehaviorOptionsBuilder', () => {
       serializerFromRegistry: true,
     });
     // Unset fields stay unset, so a builder never competes with HOCON.
-    expect(ownKeyPaths(PersistenceBehaviorOptions.create().withRecoveryTimeoutMs(1)))
-      .toEqual(['recoveryTimeoutMs']);
+    expect(ownKeyPaths(PersistenceBehaviorOptions.create().withRecoveryTimeoutMs(1))).toEqual(['recoveryTimeoutMs']);
   });
 });

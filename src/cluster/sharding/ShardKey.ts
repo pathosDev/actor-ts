@@ -38,10 +38,7 @@ export class ShardKey<TCommand = unknown> {
     public readonly extractEntityId?: (command: TCommand) => string,
   ) {}
 
-  static of<TCommand>(
-    typeName: string,
-    extractEntityId?: (command: TCommand) => string,
-  ): ShardKey<TCommand> {
+  static of<TCommand>(typeName: string, extractEntityId?: (command: TCommand) => string): ShardKey<TCommand> {
     return new ShardKey<TCommand>(typeName, extractEntityId);
   }
 
@@ -49,8 +46,12 @@ export class ShardKey<TCommand = unknown> {
   // TCommand in a parameter position, so the type is invariant and a
   // `ShardKey<Command>` would not be assignable to a `ShardKey<unknown>`
   // parameter.  Comparing keys of different entity types is meaningless anyway.
-  equals(other: ShardKey<TCommand>): boolean { return this.typeName === other.typeName; }
-  toString(): string { return `ShardKey(${this.typeName})`; }
+  equals(other: ShardKey<TCommand>): boolean {
+    return this.typeName === other.typeName;
+  }
+  toString(): string {
+    return `ShardKey(${this.typeName})`;
+  }
 }
 
 /**
@@ -76,10 +77,7 @@ export interface ShardEntityClass<TCommand> extends ShardKeyedClass<TCommand> {
 }
 
 /** Anything that names a sharded entity type: its key, or the class declaring it. */
-export type ShardReference<TCommand = unknown> =
-  | ShardKey<TCommand>
-  | ShardKeyedClass<TCommand>
-  | string;
+export type ShardReference<TCommand = unknown> = ShardKey<TCommand> | ShardKeyedClass<TCommand> | string;
 
 /** Narrow any {@link ShardReference} to the key it names. */
 export function shardKeyOf<TCommand>(reference: ShardReference<TCommand>): ShardKey<TCommand> {

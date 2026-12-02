@@ -124,15 +124,16 @@ class ParallelismWorkerService {
         from,
         message.requestId,
         `no actor class is exported as '${message.actorClass}' on worker ${this.context.cluster.selfAddress} — `
-        + `the module exports: ${[...this.context.actors.keys()].join(', ') || '(none)'}`,
+          + `the module exports: ${[...this.context.actors.keys()].join(', ') || '(none)'}`,
       );
       return;
     }
     try {
       const options = message.options as ActorOptions<unknown> | undefined;
-      const ref = message.nameSource === 'generated'
-        ? this.context.system._spawnWithGeneratedName(actorClass, message.name, options)
-        : this.context.system.spawn(actorClass, message.name, options);
+      const ref =
+        message.nameSource === 'generated'
+          ? this.context.system._spawnWithGeneratedName(actorClass, message.name, options)
+          : this.context.system.spawn(actorClass, message.name, options);
       const spawned: ParallelismSpawnedMessage = {
         kind: 'parallelism-spawned',
         requestId: message.requestId,

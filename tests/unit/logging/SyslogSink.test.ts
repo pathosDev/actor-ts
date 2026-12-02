@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { LogLevel } from '../../../src/Logger.js';
-import {
-  DEFAULT_SYSLOG_FACILITY,
-  frameForStream,
-  syslogMessageFor,
-} from '../../../src/logging/SyslogFrame.js';
+import { DEFAULT_SYSLOG_FACILITY, frameForStream, syslogMessageFor } from '../../../src/logging/SyslogFrame.js';
 import { SyslogSink } from '../../../src/logging/SyslogSink.js';
 import { SyslogSinkOptions } from '../../../src/logging/SyslogSinkOptions.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
@@ -26,9 +22,7 @@ const parts = { facility: 16, hostName: 'web-01', appName: 'orders', processId: 
 
 describe('RFC 5424 frame', () => {
   it('lays out the header exactly as the RFC specifies', () => {
-    expect(syslogMessageFor(record(), parts)).toBe(
-      '<134>1 2026-08-12T09:41:02.113Z web-01 orders 1234 - - placing order',
-    );
+    expect(syslogMessageFor(record(), parts)).toBe('<134>1 2026-08-12T09:41:02.113Z web-01 orders 1234 - - placing order');
   });
 
   it('computes the priority as facility · 8 + severity', () => {
@@ -47,10 +41,13 @@ describe('RFC 5424 frame', () => {
   });
 
   it('appends the record fields to MSG', () => {
-    const message = syslogMessageFor(record({
-      source: 'actor-ts://orders/user/order',
-      fields: { tenant: 'acme' },
-    }), parts);
+    const message = syslogMessageFor(
+      record({
+        source: 'actor-ts://orders/user/order',
+        fields: { tenant: 'acme' },
+      }),
+      parts,
+    );
 
     expect(message).toEndWith('actor-ts://orders/user/order - placing order {tenant=acme}');
   });
@@ -122,8 +119,12 @@ class RecordingSyslogSink extends SyslogSink {
 
   protected override createWire() {
     return {
-      send: async (message: string) => { this.sent.push(message); },
-      close: async () => { this.closes += 1; },
+      send: async (message: string) => {
+        this.sent.push(message);
+      },
+      close: async () => {
+        this.closes += 1;
+      },
     };
   }
 }
@@ -169,10 +170,7 @@ describe('SyslogSink delivery', () => {
 
 describe('SyslogSinkOptions', () => {
   it('accepts the fluent builder', () => {
-    const options = SyslogSinkOptions.create()
-      .withHost('logs.internal')
-      .withTransport('tcp')
-      .withFacility(20);
+    const options = SyslogSinkOptions.create().withHost('logs.internal').withTransport('tcp').withFacility(20);
 
     expect(new SyslogSink(options).name).toBe('syslog');
   });
@@ -188,8 +186,7 @@ describe('SyslogSinkOptions', () => {
   });
 
   it('rejects TLS material on a transport that cannot use it', () => {
-    expect(() => new SyslogSink({ transport: 'udp', tls: { ca: 'x' } }))
-      .toThrow(/tls is only supported when transport is tls/);
+    expect(() => new SyslogSink({ transport: 'udp', tls: { ca: 'x' } })).toThrow(/tls is only supported when transport is tls/);
   });
 
   it('rejects an invalid port', () => {
@@ -197,7 +194,6 @@ describe('SyslogSinkOptions', () => {
   });
 
   it('validates the nested delivery block', () => {
-    expect(() => new SyslogSink({ delivery: { queueCapacity: -5 } }))
-      .toThrow(/delivery\.queueCapacity/);
+    expect(() => new SyslogSink({ delivery: { queueCapacity: -5 } })).toThrow(/delivery\.queueCapacity/);
   });
 });

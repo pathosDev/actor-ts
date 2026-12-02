@@ -117,40 +117,38 @@ export type GroupSummary = {
 export type IncomingSource =
   | { readonly kind: 'peer' }
   | { readonly kind: 'group'; readonly group: GroupName }
-  | { readonly kind: 'room';  readonly room:  VoiceRoomName };
+  | { readonly kind: 'room'; readonly room: VoiceRoomName };
 
 export type ServerMessage =
   // — auth (identical to chat) —
-  | { readonly kind: 'logged-in';    readonly username: Username; readonly token: string }
+  | { readonly kind: 'logged-in'; readonly username: Username; readonly token: string }
   | { readonly kind: 'login-failed'; readonly reason: string }
-  | { readonly kind: 'system';       readonly text: string }
+  | { readonly kind: 'system'; readonly text: string }
 
   // — initial directory snapshot, sent once after login —
   | {
       readonly kind: 'directory';
-      readonly users:  ReadonlyArray<Username>;
+      readonly users: ReadonlyArray<Username>;
       readonly groups: ReadonlyArray<GroupSummary>;
-      readonly rooms:  ReadonlyArray<VoiceRoomName>;
+      readonly rooms: ReadonlyArray<VoiceRoomName>;
     }
 
   // — live updates —
-  | { readonly kind: 'online-users';      readonly users: ReadonlyArray<Username> }
-  | { readonly kind: 'room-participants'; readonly room: VoiceRoomName;
-                                          readonly users: ReadonlyArray<Username> }
+  | { readonly kind: 'online-users'; readonly users: ReadonlyArray<Username> }
+  | { readonly kind: 'room-participants'; readonly room: VoiceRoomName; readonly users: ReadonlyArray<Username> }
 
   // — voice control echoes —
-  | { readonly kind: 'voice-target-ok';     readonly mode: 'peer'|'group'|'room';
-                                            readonly key: string }
-  | { readonly kind: 'voice-target-failed'; readonly mode: 'peer'|'group'|'room';
-                                            readonly key: string;
-                                            readonly reason: string }
+  | { readonly kind: 'voice-target-ok'; readonly mode: 'peer' | 'group' | 'room'; readonly key: string }
+  | {
+      readonly kind: 'voice-target-failed';
+      readonly mode: 'peer' | 'group' | 'room';
+      readonly key: string;
+      readonly reason: string;
+    }
 
   // — incoming-stream framing for the playback module —
-  | { readonly kind: 'voice-incoming-start';
-      readonly from: Username;
-      readonly source: IncomingSource }
-  | { readonly kind: 'voice-incoming-end';
-      readonly from: Username };
+  | { readonly kind: 'voice-incoming-start'; readonly from: Username; readonly source: IncomingSource }
+  | { readonly kind: 'voice-incoming-end'; readonly from: Username };
 
 /* ============================================================== */
 /* Encoding helpers                                                 */

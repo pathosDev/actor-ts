@@ -51,9 +51,7 @@ export function createTestActorSystem(options: TestActorSystemOptions = {}): Act
   // Quiet defaults first; each explicit `rest` field then overrides its slot
   // (the builder's setters overwrite by key), matching the old
   // `{ logger, logLevel, ...rest }` spread precedence exactly.
-  const builder = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const builder = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (rest.logger !== undefined) builder.withLogger(rest.logger);
   if (rest.logLevel !== undefined) builder.withLogLevel(rest.logLevel);
   if (rest.dispatcher !== undefined) builder.withDispatcher(rest.dispatcher);

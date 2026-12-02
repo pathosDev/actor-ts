@@ -36,12 +36,13 @@ describe('the shipped default drains rather than severs (#997)', () => {
     expect(readHttpShutdownGracePeriodFromConfig(Config.parseString(REFERENCE_CONF))).toBe(DEFAULT_HTTP_SHUTDOWN_GRACE_PERIOD_MS);
   });
 
-  test('it fits inside service-requests-done\'s default budget, with room for the forced close', () => {
+  test("it fits inside service-requests-done's default budget, with room for the forced close", () => {
     // The drain is a service-requests-done task: a window as long as the phase
     // budget would time the phase out on every shutdown that had to force.
-    const system = ActorSystem.create('shutdown-drain-budget', ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off));
+    const system = ActorSystem.create(
+      'shutdown-drain-budget',
+      ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+    );
     systems.push(system);
     const budget = system.extension(CoordinatedShutdownId).phaseDefinition(Phases.ServiceRequestsDone)!.timeoutMs;
     expect(DEFAULT_HTTP_SHUTDOWN_GRACE_PERIOD_MS).toBeLessThan(budget);
@@ -53,9 +54,7 @@ describe('a health-check registry first built while a shutdown runs (#997)', () 
     // The registry is built on first use.  One first asked for once the run
     // is under way missed the before-service-unbind task that would have
     // turned it red, and must not answer ready for the rest of the drain.
-    const options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('shutdown-drain-late-registry', options);
     systems.push(system);
     const shutdown = system.extension(CoordinatedShutdownId);
@@ -78,16 +77,16 @@ describe('a health-check registry first built while a shutdown runs (#997)', () 
     // Red from the moment it is built — and not also registered for the
     // before-service-unbind task, which has not run yet and would add the
     // same check a second time.
-    const options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('shutdown-drain-early-registry', options);
     systems.push(system);
     const shutdown = system.extension(CoordinatedShutdownId);
     // Phases with no dependencies run in name order, so this one runs first.
     const earlyPhase = 'a-phase-ahead-of-unbind';
     shutdown.addPhase({ name: earlyPhase, timeoutMs: 5_000, dependsOn: [], recover: true });
-    shutdown.addTask(earlyPhase, 'test-early-registry', () => { healthChecksOf(system); });
+    shutdown.addTask(earlyPhase, 'test-early-registry', () => {
+      healthChecksOf(system);
+    });
     let readiness: ReadonlyArray<{ name: string; status: boolean }> | undefined;
     shutdown.addTask(Phases.ServiceUnbind, 'test-read-readiness', async () => {
       readiness = await healthChecksOf(system).checkReadiness();

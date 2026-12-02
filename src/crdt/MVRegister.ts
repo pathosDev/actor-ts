@@ -1,11 +1,6 @@
 import type { Crdt, ReplicaId } from './Crdt.js';
 import { MAX_MV_REGISTER_ENTRIES } from './Constants.js';
-import {
-  assertBoundedArray,
-  assertCounterValue,
-  assertPlainObject,
-  safeEntries,
-} from './CrdtWireValidation.js';
+import { assertBoundedArray, assertCounterValue, assertPlainObject, safeEntries } from './CrdtWireValidation.js';
 
 /**
  * Multi-Value Register.  Like {@link LWWRegister}, but instead of
@@ -44,7 +39,9 @@ type MVEntry<V> = {
 export class MVRegister<V> implements Crdt<MVRegister<V>> {
   private constructor(private readonly entries: ReadonlyArray<MVEntry<V>>) {}
 
-  static empty<V>(): MVRegister<V> { return new MVRegister<V>([]); }
+  static empty<V>(): MVRegister<V> {
+    return new MVRegister<V>([]);
+  }
 
   /**
    * Assign `value` on behalf of `replica`.  Subsumes everything
@@ -78,10 +75,14 @@ export class MVRegister<V> implements Crdt<MVRegister<V>> {
   }
 
   /** `true` iff `values().length > 1` — two or more concurrent writes. */
-  get hasConflict(): boolean { return this.entries.length > 1; }
+  get hasConflict(): boolean {
+    return this.entries.length > 1;
+  }
 
   /** Number of currently-live values (typically 1). */
-  get size(): number { return this.entries.length; }
+  get size(): number {
+    return this.entries.length;
+  }
 
   merge(other: MVRegister<V>): MVRegister<V> {
     const all: MVEntry<V>[] = [...this.entries, ...other.entries];
@@ -117,10 +118,7 @@ export class MVRegister<V> implements Crdt<MVRegister<V>> {
       // commutative even in that degenerate case.  Two entries with
       // identical (value, vc) are the same logical state and dedupe
       // to one.
-      const key = JSON.stringify([
-        entry.value,
-        Array.from(entry.vc.entries()).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-      ]);
+      const key = JSON.stringify([entry.value, Array.from(entry.vc.entries()).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))]);
       if (seen.has(key)) continue;
       seen.add(key);
       survivors.push(entry);
@@ -193,11 +191,13 @@ export class MVRegister<V> implements Crdt<MVRegister<V>> {
   /** Drop `removed` from every clock.  @see {@link Crdt.pruningCleanup} */
   pruningCleanup(removed: ReplicaId): MVRegister<V> {
     if (!this.entries.some((entry) => entry.vc.has(removed))) return this;
-    return new MVRegister<V>(this.entries.map((entry) => {
-      const clock = new Map(entry.vc);
-      clock.delete(removed);
-      return { value: entry.value, vc: clock };
-    }));
+    return new MVRegister<V>(
+      this.entries.map((entry) => {
+        const clock = new Map(entry.vc);
+        clock.delete(removed);
+        return { value: entry.value, vc: clock };
+      }),
+    );
   }
 
   toJSON(): MVRegisterJson<V> {
@@ -238,19 +238,14 @@ export class MVRegister<V> implements Crdt<MVRegister<V>> {
     // Order-independent: every entry on this side must have a partner
     // on the other side with the same value + vc.
     return this.entries.every((a) =>
-      other.entries.some((b) =>
-        JSON.stringify(a.value) === JSON.stringify(b.value)
-        && vcEqual(a.vc, b.vc)
-      ));
+      other.entries.some((b) => JSON.stringify(a.value) === JSON.stringify(b.value) && vcEqual(a.vc, b.vc)),
+    );
   }
 }
 
 /* ------------------------------ helpers --------------------------------- */
 
-function vcEqual(
-  left: ReadonlyMap<ReplicaId, number>,
-  right: ReadonlyMap<ReplicaId, number>,
-): boolean {
+function vcEqual(left: ReadonlyMap<ReplicaId, number>, right: ReadonlyMap<ReplicaId, number>): boolean {
   if (left.size !== right.size) return false;
   for (const [replicaId, version] of left) if (right.get(replicaId) !== version) return false;
   return true;
@@ -264,10 +259,7 @@ function vcEqual(
  *
  * "Strictly" because equal clocks count as concurrent, not dominating.
  */
-function vcStrictlyDominates(
-  a: ReadonlyMap<ReplicaId, number>,
-  b: ReadonlyMap<ReplicaId, number>,
-): boolean {
+function vcStrictlyDominates(a: ReadonlyMap<ReplicaId, number>, b: ReadonlyMap<ReplicaId, number>): boolean {
   let strict = false;
   // Check every replica in b — a must be >= there.
   for (const [k, vb] of b) {

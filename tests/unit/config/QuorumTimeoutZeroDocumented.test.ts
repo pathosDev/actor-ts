@@ -56,9 +56,7 @@ afterEach(async () => {
 });
 
 async function join2(name: string, port: number, seeds: string[]): Promise<Cluster> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   const clusterOptions = ClusterOptions.create()
@@ -101,9 +99,9 @@ describe('a quorum deadline of 0 is armed like any other (#856)', () => {
     const a = await withSilentReplica('quorum-zero-doc-write', 47_861);
     const handle = a.system.extension(DistributedDataId).start(a);
 
-    const { rejection, elapsedMs } = await settlementOf(handle.updateAsync(
-      'k', GCounter.empty, (counter) => counter.increment('a', 1), { consistency: 'all', timeoutMs: 0 },
-    ));
+    const { rejection, elapsedMs } = await settlementOf(
+      handle.updateAsync('k', GCounter.empty, (counter) => counter.increment('a', 1), { consistency: 'all', timeoutMs: 0 }),
+    );
 
     expect((rejection as Error | undefined)?.message).toContain('timed out after 0ms');
     // Far below the 5 s default it would wait out were the 0 read as unset.
@@ -128,23 +126,76 @@ describe('a quorum deadline of 0 is armed like any other (#856)', () => {
 
 describe('the published reason for refusing quorum-timeout = 0 (#856)', () => {
   // The false mechanism, in each spelling it was published in.
-  const RETIRED = ['would arm no timer', 'would arm no deadline', 'arms no timer', 'never settle', 'keinen Timer stellen', 'gar keine Frist stellen', 'nie zum Abschluss'];
+  const RETIRED = [
+    'would arm no timer',
+    'would arm no deadline',
+    'arms no timer',
+    'never settle',
+    'keinen Timer stellen',
+    'gar keine Frist stellen',
+    'nie zum Abschluss',
+  ];
   const page = (relative: string): string => readFileSync(join(DOCS_ROOT, relative), 'utf8');
   const source = (relative: string): string => readFileSync(join(REPOSITORY_ROOT, relative), 'utf8');
 
   // [where, its text, a phrase that opens the quorum-deadline passage, the reason it has to give]
   test.each([
-    ['reference.conf', REFERENCE_CONF, 'Deadline for an updateAsync / getAsync whose call names no timeoutMs', 'so it expires at the next timer tick -- a write fails there and a read settles for what this replica alone holds -- unless every replica it waits on has already answered'],
-    ['reference/configuration.mdx', page('reference/configuration.mdx'), '`quorum-timeout` is the deadline a quorum call gets', 'so it expires at the next timer tick — a write fails there and a read settles for what this replica alone holds — unless every replica it waits on has already answered'],
-    ['de/reference/configuration.mdx', page('de/reference/configuration.mdx'), '`quorum-timeout` ist die Deadline, die ein Quorum-Aufruf bekommt', 'sie läuft also beim nächsten Timer-Tick ab — ein Write scheitert dort, und ein Read begnügt sich mit dem, was diese Replika allein hält —, sofern nicht jede Replika, auf die der Request wartet, schon geantwortet hat'],
-    ['distributed-data/quorum-reads-writes.mdx', page('distributed-data/quorum-reads-writes.mdx'), 'It is independent of the gossip interval', '`0` is armed like any other deadline, so it would expire at the next timer tick: a write would fail there and a read settle for what this replica alone holds, unless every replica had already answered'],
-    ['de/distributed-data/quorum-reads-writes.mdx', page('de/distributed-data/quorum-reads-writes.mdx'), 'Die Frist ist unabhängig vom Gossip-Intervall', 'sie liefe also beim nächsten Timer-Tick ab: Ein Write scheiterte dort, und ein Read begnügte sich mit dem, was diese Replika allein hält, sofern nicht jede Replika schon geantwortet hätte'],
-    ['the quorumTimeout JSDoc', source('src/crdt/DistributedDataOptions.ts'), 'Deadline in ms for an `updateAsync` / `getAsync` whose call names no `timeoutMs`', 'it expires at the next timer tick — a write fails there and a read settles for what this replica alone holds — unless every replica it waits on has already answered'],
-    ['the validator\'s comment', source('src/crdt/DistributedDataOptions.ts'), 'Positive, where the ceiling below is non-negative', 'it would expire nearly every quorum request at the next timer tick'],
+    [
+      'reference.conf',
+      REFERENCE_CONF,
+      'Deadline for an updateAsync / getAsync whose call names no timeoutMs',
+      'so it expires at the next timer tick -- a write fails there and a read settles for what this replica alone holds -- unless every replica it waits on has already answered',
+    ],
+    [
+      'reference/configuration.mdx',
+      page('reference/configuration.mdx'),
+      '`quorum-timeout` is the deadline a quorum call gets',
+      'so it expires at the next timer tick — a write fails there and a read settles for what this replica alone holds — unless every replica it waits on has already answered',
+    ],
+    [
+      'de/reference/configuration.mdx',
+      page('de/reference/configuration.mdx'),
+      '`quorum-timeout` ist die Deadline, die ein Quorum-Aufruf bekommt',
+      'sie läuft also beim nächsten Timer-Tick ab — ein Write scheitert dort, und ein Read begnügt sich mit dem, was diese Replika allein hält —, sofern nicht jede Replika, auf die der Request wartet, schon geantwortet hat',
+    ],
+    [
+      'distributed-data/quorum-reads-writes.mdx',
+      page('distributed-data/quorum-reads-writes.mdx'),
+      'It is independent of the gossip interval',
+      '`0` is armed like any other deadline, so it would expire at the next timer tick: a write would fail there and a read settle for what this replica alone holds, unless every replica had already answered',
+    ],
+    [
+      'de/distributed-data/quorum-reads-writes.mdx',
+      page('de/distributed-data/quorum-reads-writes.mdx'),
+      'Die Frist ist unabhängig vom Gossip-Intervall',
+      'sie liefe also beim nächsten Timer-Tick ab: Ein Write scheiterte dort, und ein Read begnügte sich mit dem, was diese Replika allein hält, sofern nicht jede Replika schon geantwortet hätte',
+    ],
+    [
+      'the quorumTimeout JSDoc',
+      source('src/crdt/DistributedDataOptions.ts'),
+      'Deadline in ms for an `updateAsync` / `getAsync` whose call names no `timeoutMs`',
+      'it expires at the next timer tick — a write fails there and a read settles for what this replica alone holds — unless every replica it waits on has already answered',
+    ],
+    [
+      "the validator's comment",
+      source('src/crdt/DistributedDataOptions.ts'),
+      'Positive, where the ceiling below is non-negative',
+      'it would expire nearly every quorum request at the next timer tick',
+    ],
     // Two test comments kept the false mechanism after the pages dropped it;
     // each is found by its test's title, which a reverted comment keeps.
-    ['DistributedDataConfigDefaults\' comment on the refusal', source('tests/unit/config/DistributedDataConfigDefaults.test.ts'), 'takes a positive default quorum deadline and refuses 0', 'a deadline of 0 is armed like any other, so it would expire nearly every request at the next timer tick'],
-    ['DistributedDataQuorumCaps\' comment on the refusal', source('tests/unit/crdt/DistributedDataQuorumCaps.test.ts'), 'quorum-timeout = 0 is refused at start, naming the field', 'A deadline of 0 is armed like any other, so it would expire nearly every request at the next timer tick'],
+    [
+      "DistributedDataConfigDefaults' comment on the refusal",
+      source('tests/unit/config/DistributedDataConfigDefaults.test.ts'),
+      'takes a positive default quorum deadline and refuses 0',
+      'a deadline of 0 is armed like any other, so it would expire nearly every request at the next timer tick',
+    ],
+    [
+      "DistributedDataQuorumCaps' comment on the refusal",
+      source('tests/unit/crdt/DistributedDataQuorumCaps.test.ts'),
+      'quorum-timeout = 0 is refused at start, naming the field',
+      'A deadline of 0 is armed like any other, so it would expire nearly every request at the next timer tick',
+    ],
   ])('%s gives the reason the replicator bears out', (_where, text, opening, reason) => {
     const passage = passageOf(prose(text), opening);
     expect(passage).toContain(reason);

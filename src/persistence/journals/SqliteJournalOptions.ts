@@ -100,7 +100,9 @@ export const SqliteJournalOptions = SqliteJournalOptionsBuilder;
  * domain worth restating here.
  */
 export class SqliteJournalOptionsValidator extends OptionsValidator<SqliteJournalOptionsType> {
-  constructor() { super('SqliteJournalOptions'); }
+  constructor() {
+    super('SqliteJournalOptions');
+  }
 
   protected rules(s: Partial<SqliteJournalOptionsType>): void {
     // No pre-opened handle stands in for the path: the journal opens its own (#491).

@@ -82,22 +82,30 @@ describe('the startup phase budget bounds a task the documented main awaits', ()
     const command = runtime.command;
     const name = command === null ? `${runtime.name} (not installed here)` : runtime.name;
 
-    (command === null ? test.skip : test)(`${name}: a task that never settles fails at its budget, named in an ERROR line`, () => {
-      const child = runFixture(command!, 'hung');
-      expect(child.everything).not.toContain('unsettled top-level await');
-      expect({ status: child.status, signal: child.signal }).toEqual({ status: 3, signal: null });
-      expect(child.everything).toMatch(
-        /ERROR Startup task "hung-connect" in phase "persistence-start" failed: the phase's 300 ms budget ran out/,
-      );
-      expect(child.stdout).toContain('REJECTED Startup task "hung-connect" in phase "persistence-start" failed');
-    }, 30_000);
+    (command === null ? test.skip : test)(
+      `${name}: a task that never settles fails at its budget, named in an ERROR line`,
+      () => {
+        const child = runFixture(command!, 'hung');
+        expect(child.everything).not.toContain('unsettled top-level await');
+        expect({ status: child.status, signal: child.signal }).toEqual({ status: 3, signal: null });
+        expect(child.everything).toMatch(
+          /ERROR Startup task "hung-connect" in phase "persistence-start" failed: the phase's 300 ms budget ran out/,
+        );
+        expect(child.stdout).toContain('REJECTED Startup task "hung-connect" in phase "persistence-start" failed');
+      },
+      30_000,
+    );
 
-    (command === null ? test.skip : test)(`${name}: a task that finishes leaves no budget holding the process open`, () => {
-      const child = runFixture(command!, 'quick');
-      // Killed at the child's 20 s cap, it would report signal SIGTERM and no
-      // status: the minute-long budget of the finished task kept it alive.
-      expect({ status: child.status, signal: child.signal }).toEqual({ status: 0, signal: null });
-      expect(child.stdout).toContain('READY');
-    }, 30_000);
+    (command === null ? test.skip : test)(
+      `${name}: a task that finishes leaves no budget holding the process open`,
+      () => {
+        const child = runFixture(command!, 'quick');
+        // Killed at the child's 20 s cap, it would report signal SIGTERM and no
+        // status: the minute-long budget of the finished task kept it alive.
+        expect({ status: child.status, signal: child.signal }).toEqual({ status: 0, signal: null });
+        expect(child.stdout).toContain('READY');
+      },
+      30_000,
+    );
   }
 });

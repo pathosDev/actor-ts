@@ -73,7 +73,7 @@ export function discoverSuites(repositoryRoot = REPOSITORY_ROOT) {
     if (!present.includes(expected)) {
       throw new Error(
         `${BROKERS_DIRECTORY}/${entry.name} holds ${present.join(', ')} but no ${expected}. `
-        + 'A suite\'s compose file must be named after its directory, or nothing can discover it.',
+          + "A suite's compose file must be named after its directory, or nothing can discover it.",
       );
     }
     suites.push({ name: entry.name, composeFile: `${BROKERS_DIRECTORY}/${entry.name}/${expected}` });
@@ -116,9 +116,18 @@ export function parseArguments(argv) {
   let all = false;
   const names = [];
   for (const argument of argv) {
-    if (argument === '--down') { mode = 'down'; continue; }
-    if (argument === '--logs') { mode = 'logs'; continue; }
-    if (argument === '--all') { all = true; continue; }
+    if (argument === '--down') {
+      mode = 'down';
+      continue;
+    }
+    if (argument === '--logs') {
+      mode = 'logs';
+      continue;
+    }
+    if (argument === '--all') {
+      all = true;
+      continue;
+    }
     if (argument.startsWith('-')) throw new Error(`integration-compose: unknown flag ${argument}`);
     names.push(argument);
   }
@@ -143,16 +152,12 @@ export function selectSuites(options, suites) {
     return suites;
   }
   if (options.names.length === 0) {
-    throw new Error(
-      `integration-compose: name a suite or pass --all. Available: ${suites.map((s) => s.name).join(', ')}`,
-    );
+    throw new Error(`integration-compose: name a suite or pass --all. Available: ${suites.map((s) => s.name).join(', ')}`);
   }
   return options.names.map((name) => {
     const suite = suites.find((s) => s.name === name);
     if (!suite) {
-      throw new Error(
-        `integration-compose: no suite '${name}'. Available: ${suites.map((s) => s.name).join(', ')}`,
-      );
+      throw new Error(`integration-compose: no suite '${name}'. Available: ${suites.map((s) => s.name).join(', ')}`);
     }
     return suite;
   });

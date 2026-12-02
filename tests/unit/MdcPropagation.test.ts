@@ -37,9 +37,7 @@ describe('LogContext — actor-to-actor propagation', () => {
       }
     }
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('mdc-1', sysOptions);
     try {
       const actorRef = sys.spawn(Receiver, 'r');
@@ -74,9 +72,7 @@ describe('LogContext — actor-to-actor propagation', () => {
       }
     }
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('mdc-chain', sysOptions);
     try {
       const bottom = sys.spawn(Bottom, 'b');
@@ -91,8 +87,8 @@ describe('LogContext — actor-to-actor propagation', () => {
         label: 'the context reached the bottom actor',
       });
       expect(observed).toEqual([
-        { requestId: 'req-9', user: 'u-1' },   // middle saw it
-        { requestId: 'req-9', user: 'u-1' },   // bottom saw the same
+        { requestId: 'req-9', user: 'u-1' }, // middle saw it
+        { requestId: 'req-9', user: 'u-1' }, // bottom saw the same
       ]);
     } finally {
       await sys.terminate();
@@ -110,11 +106,11 @@ describe('LogContext — actor-to-actor propagation', () => {
     // ambient; that lives in the #718 block below.
     const observed: Array<Record<string, unknown>> = [];
     class R extends Actor<string> {
-      override onReceive(): void { observed.push({ ...LogContext.get() }); }
+      override onReceive(): void {
+        observed.push({ ...LogContext.get() });
+      }
     }
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('mdc-none', sysOptions);
     try {
       const actorRef = sys.spawn(R, 'r');
@@ -152,15 +148,17 @@ describe('LogContext — actor-to-actor propagation', () => {
     // `toEqual`, which is why the earlier case cannot catch this.
     const frozenness: boolean[] = [];
     class R extends Actor<string> {
-      override onReceive(): void { frozenness.push(Object.isFrozen(LogContext.get())); }
+      override onReceive(): void {
+        frozenness.push(Object.isFrozen(LogContext.get()));
+      }
     }
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('mdc-empty-scope', sysOptions);
     try {
       const actorRef = sys.spawn(R, 'r');
-      LogContext.run({}, () => { actorRef.tell('from-empty-scope'); });
+      LogContext.run({}, () => {
+        actorRef.tell('from-empty-scope');
+      });
       await awaitCondition(() => frozenness.length === 1, {
         timeoutMs: 4_000,
         label: 'the receiver handled the message sent from an empty scope',
@@ -171,16 +169,14 @@ describe('LogContext — actor-to-actor propagation', () => {
     }
   });
 
-  test('two parallel tells in different contexts don\'t cross-contaminate', async () => {
+  test("two parallel tells in different contexts don't cross-contaminate", async () => {
     const observed = new Map<string, Record<string, unknown>>();
     class R extends Actor<{ id: string }> {
       override onReceive(m: { id: string }): void {
         observed.set(m.id, { ...LogContext.get() });
       }
     }
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('mdc-parallel', sysOptions);
     try {
       const actorRef = sys.spawn(R, 'r');
@@ -206,7 +202,9 @@ type CollectorMessage = BufferMessage | DrainMessage;
 
 /** Records the context each item was delivered under. */
 class ContextRecordingSink extends Actor<string> {
-  constructor(private readonly observed: Map<string, Record<string, unknown>>) { super(); }
+  constructor(private readonly observed: Map<string, Record<string, unknown>>) {
+    super();
+  }
 
   override onReceive(item: string): void {
     this.observed.set(item, { ...LogContext.get() });
@@ -222,7 +220,9 @@ class ContextRecordingSink extends Actor<string> {
 class LeakingCollector extends Actor<CollectorMessage> {
   private readonly buffered: string[] = [];
 
-  constructor(private readonly sink: ActorRef<string>) { super(); }
+  constructor(private readonly sink: ActorRef<string>) {
+    super();
+  }
 
   override onReceive(message: CollectorMessage): void {
     match(message)
@@ -252,7 +252,9 @@ class LeakingCollector extends Actor<CollectorMessage> {
 class IsolatingCollector extends Actor<CollectorMessage> {
   private readonly buffered: Array<LogContextEntry<string>> = [];
 
-  constructor(private readonly sink: ActorRef<string>) { super(); }
+  constructor(private readonly sink: ActorRef<string>) {
+    super();
+  }
 
   override onReceive(message: CollectorMessage): void {
     match(message)
@@ -282,7 +284,9 @@ class IsolatingCollector extends Actor<CollectorMessage> {
 
 /** Starts detached background work that must not inherit the turn's context. */
 class DetachedWorker extends Actor<string> {
-  constructor(private readonly observed: Array<Record<string, unknown>>) { super(); }
+  constructor(private readonly observed: Array<Record<string, unknown>>) {
+    super();
+  }
 
   override onReceive(_m: string): void {
     LogContext.runFresh(async () => {
@@ -296,13 +300,11 @@ class DetachedWorker extends Actor<string> {
 
 describe('LogContext — deferred work across tenant boundaries (#129)', () => {
   const quietSystem = (name: string): ActorSystem => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     return ActorSystem.create(name, sysOptions);
   };
 
-  test('an un-awaited drain stamps the draining turn\'s context on every buffered item', async () => {
+  test("an un-awaited drain stamps the draining turn's context on every buffered item", async () => {
     const observed = new Map<string, Record<string, unknown>>();
     const sys = quietSystem('mdc-leak');
     try {
@@ -361,7 +363,7 @@ describe('LogContext — deferred work across tenant boundaries (#129)', () => {
     }
   });
 
-  test('runFresh keeps detached background work from inheriting the turn\'s context', async () => {
+  test("runFresh keeps detached background work from inheriting the turn's context", async () => {
     const observed: Array<Record<string, unknown>> = [];
     const sys = quietSystem('mdc-runfresh');
     try {
@@ -391,7 +393,9 @@ type Observation = readonly [message: string, context: Record<string, unknown>];
 
 /** Records the context of every delivery, including framework-sent ones. */
 class Recorder extends Actor<string> {
-  constructor(private readonly observed: Observation[]) { super(); }
+  constructor(private readonly observed: Observation[]) {
+    super();
+  }
 
   override onReceive(message: string): void {
     this.observed.push([message, { ...LogContext.get() }]);
@@ -412,9 +416,13 @@ class IdleReporter extends Actor<unknown> {
   constructor(
     private readonly observed: Observation[],
     private readonly sink: ActorRef<string>,
-  ) { super(); }
+  ) {
+    super();
+  }
 
-  override preStart(): void { this.context.setReceiveTimeout(25); }
+  override preStart(): void {
+    this.context.setReceiveTimeout(25);
+  }
 
   override onReceive(_message: unknown): void {}
 
@@ -434,7 +442,9 @@ class Ticker extends Actor<TimerMessage> {
   constructor(
     private readonly observed: Observation[],
     private readonly sink: ActorRef<string>,
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override onReceive(message: TimerMessage): void {
     match(message)
@@ -456,7 +466,9 @@ class Ticker extends Actor<TimerMessage> {
 
 /** Spawns a child, so the child's lifecycle hooks can report their context. */
 class Spawner extends Actor<string> {
-  constructor(private readonly observed: Observation[]) { super(); }
+  constructor(private readonly observed: Observation[]) {
+    super();
+  }
 
   override onReceive(_message: string): void {
     this.context.spawn(() => new LifecycleReporter(this.observed), 'child');
@@ -464,7 +476,9 @@ class Spawner extends Actor<string> {
 }
 
 class LifecycleReporter extends Actor<string> {
-  constructor(private readonly observed: Observation[]) { super(); }
+  constructor(private readonly observed: Observation[]) {
+    super();
+  }
 
   override preStart(): void {
     this.observed.push(['preStart', { ...LogContext.get() }]);
@@ -475,9 +489,7 @@ class LifecycleReporter extends Actor<string> {
 
 describe('LogContext — a context-less delivery runs cleared (#718)', () => {
   const quietSystem = (name: string): ActorSystem => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     return ActorSystem.create(name, sysOptions);
   };
 
@@ -546,9 +558,7 @@ describe('LogContext — a context-less delivery runs cleared (#718)', () => {
         label: 'every message across the three turns was handled',
       });
 
-      const poisoned = observed
-        .slice(2)
-        .filter(([, context]) => Object.keys(context).length > 0);
+      const poisoned = observed.slice(2).filter(([, context]) => Object.keys(context).length > 0);
       expect(poisoned).toEqual([]);
       expect(observed[1]).toEqual(['correlated', { tenant: 'A' }]);
     } finally {
@@ -587,7 +597,7 @@ describe('LogContext — a context-less delivery runs cleared (#718)', () => {
     }
   });
 
-  test('a framework ReceiveTimeout does not carry the last request\'s context', async () => {
+  test("a framework ReceiveTimeout does not carry the last request's context", async () => {
     // The half of the finding with no user-side escape hatch: the application
     // never arms this timer, `_resetReceiveTimer` does, after every message.
     const observed: Observation[] = [];
@@ -597,10 +607,10 @@ describe('LogContext — a context-less delivery runs cleared (#718)', () => {
       const reporter = sys.spawn(() => new IdleReporter(observed, sink), 'reporter');
       LogContext.run({ tenant: 'A', userId: 'alice' }, () => reporter.tell('request'));
 
-      await awaitCondition(
-        () => observed.some(([message]) => message === 'from-receive-timeout'),
-        { timeoutMs: 4_000, label: 'the timeout fired and its downstream tell arrived' },
-      );
+      await awaitCondition(() => observed.some(([message]) => message === 'from-receive-timeout'), {
+        timeoutMs: 4_000,
+        label: 'the timeout fired and its downstream tell arrived',
+      });
 
       const byMessage = new Map<string, Record<string, unknown>>(observed);
       expect(byMessage.get('receive-timeout')).toEqual({});
@@ -610,7 +620,7 @@ describe('LogContext — a context-less delivery runs cleared (#718)', () => {
     }
   });
 
-  test('a periodic timer tick does not carry the arming request\'s context', async () => {
+  test("a periodic timer tick does not carry the arming request's context", async () => {
     // Armed by user code through `context.timers`, but delivered by the system
     // scheduler — so the clear belongs to the scheduler, which is where a tick
     // stops belonging to the request that armed it.
@@ -621,10 +631,10 @@ describe('LogContext — a context-less delivery runs cleared (#718)', () => {
       const ticker = sys.spawn(() => new Ticker(observed, sink), 'ticker');
       LogContext.run({ tenant: 'A', userId: 'alice' }, () => ticker.tell({ kind: 'startTimer' }));
 
-      await awaitCondition(
-        () => observed.some(([message]) => message === 'from-tick'),
-        { timeoutMs: 4_000, label: 'the tick fired and its downstream tell arrived' },
-      );
+      await awaitCondition(() => observed.some(([message]) => message === 'from-tick'), {
+        timeoutMs: 4_000,
+        label: 'the tick fired and its downstream tell arrived',
+      });
 
       const byMessage = new Map<string, Record<string, unknown>>(observed);
       expect(byMessage.get('tick')).toEqual({});
@@ -634,7 +644,7 @@ describe('LogContext — a context-less delivery runs cleared (#718)', () => {
     }
   });
 
-  test('a scheduled bare function does not run under the arming request\'s context', async () => {
+  test("a scheduled bare function does not run under the arming request's context", async () => {
     // `scheduleOnceFunction` / `scheduleAtFixedRateFunction` never pass through
     // an `ActorCell` at all, so a fix on the delivery side alone would leave
     // this one leaking.
@@ -689,10 +699,10 @@ describe('LogContext — a context-less delivery runs cleared (#718)', () => {
     try {
       const spawner = sys.spawn(() => new Spawner(observed), 'spawner');
       LogContext.run({ tenant: 'A', userId: 'alice' }, () => spawner.tell('spawn-a-child'));
-      await awaitCondition(
-        () => observed.some(([message]) => message === 'preStart'),
-        { timeoutMs: 4_000, label: 'the child started' },
-      );
+      await awaitCondition(() => observed.some(([message]) => message === 'preStart'), {
+        timeoutMs: 4_000,
+        label: 'the child started',
+      });
       expect(observed.find(([message]) => message === 'preStart')).toEqual(['preStart', {}]);
     } finally {
       await sys.terminate();

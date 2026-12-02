@@ -39,7 +39,7 @@ async function inc(host: string, controlPort: number, id: string): Promise<void>
 async function getState(host: string, controlPort: number, id: string): Promise<number> {
   const response = await fetch(`http://${host}:${controlPort}/test/persistence/state?id=${encodeURIComponent(id)}`);
   if (!response.ok) throw new Error(`/test/persistence/state on ${host} → ${response.status}: ${await response.text()}`);
-  const body = await response.json() as StateResponse;
+  const body = (await response.json()) as StateResponse;
   return body.count;
 }
 
@@ -88,7 +88,7 @@ export const scenario: Scenario = {
     //    (state=5), then process the new inc (state=6).
     console.log('[11] sending /inc — implicitly respawns the actor, expecting count to climb to 6...');
     await inc(target, context.controlPort, ID);
-    await sleep(300);  // give recovery time
+    await sleep(300); // give recovery time
 
     count = await getState(target, context.controlPort, ID);
     if (count !== 6) {

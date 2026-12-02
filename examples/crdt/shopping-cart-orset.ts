@@ -47,7 +47,7 @@ function main(): void {
   // either side could win.  With OR-Set, the add carries a fresh tag
   // that A's remove can't see, so the item survives.
   const aAfterRemove = cartA.remove({ sku: 'COFFEE', name: 'Single-origin Ethiopian' });
-  const bAfterReadd  = cartB.add(REPLICA_B, { sku: 'COFFEE', name: 'Single-origin Ethiopian' });
+  const bAfterReadd = cartB.add(REPLICA_B, { sku: 'COFFEE', name: 'Single-origin Ethiopian' });
 
   show('A locally  ', aAfterRemove);
   show('B locally  ', bAfterReadd);
@@ -59,17 +59,12 @@ function main(): void {
   // The whole point: order doesn't matter — merge in the other
   // direction yields the same result.
   const reverse = bAfterReadd.merge(aAfterRemove);
-  console.log(
-    `\nmerge order independent? ${
-      JSON.stringify(converged.toJSON()) === JSON.stringify(reverse.toJSON())
-    }`,
-  );
+  console.log(`\nmerge order independent? ${JSON.stringify(converged.toJSON()) === JSON.stringify(reverse.toJSON())}`);
 
   // Sanity: merging the same state twice is a no-op.
   console.log(
     `idempotent (merge(c, c) === c)? ${
-      JSON.stringify(converged.merge(converged).toJSON())
-        === JSON.stringify(converged.toJSON())
+      JSON.stringify(converged.merge(converged).toJSON()) === JSON.stringify(converged.toJSON())
     }`,
   );
 }

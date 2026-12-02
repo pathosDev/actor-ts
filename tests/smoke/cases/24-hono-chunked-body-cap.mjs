@@ -58,21 +58,23 @@ export async function run({ actorTs, loadEntry }) {
     return;
   }
 
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('smoke-hono-chunked-body-cap', systemOptions);
 
   let binding;
   let handlerCalls = 0;
   try {
     const backendOptions = HonoBackendOptions.create().withMaxBodyBytes(CAP_BYTES);
-    const routes = path('up', post((request) => {
-      handlerCalls++;
-      return completeJson(200, { length: request.body ? request.body.byteLength : 0 });
-    }));
+    const routes = path(
+      'up',
+      post((request) => {
+        handlerCalls++;
+        return completeJson(200, { length: request.body ? request.body.byteLength : 0 });
+      }),
+    );
     try {
-      binding = await system.extension(HttpExtensionId)
+      binding = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', await freePort())
         .useBackend(new HonoBackend(backendOptions))
         .bind(routes);
@@ -122,22 +124,30 @@ async function streamOverCapBody(port) {
   let bytesWritten = 0;
   let hungUp = false;
   const answered = () => received.includes('\r\n\r\n');
-  socket.on('data', (data) => { received += data.toString('latin1'); });
-  socket.on('error', () => { hungUp = true; /* the peer hung up — a valid outcome */ });
-  socket.on('close', () => { hungUp = true; });
+  socket.on('data', (data) => {
+    received += data.toString('latin1');
+  });
+  socket.on('error', () => {
+    hungUp = true; /* the peer hung up — a valid outcome */
+  });
+  socket.on('close', () => {
+    hungUp = true;
+  });
   try {
     await new Promise((resolve, reject) => {
       socket.once('connect', resolve);
       socket.once('error', reject);
     });
 
-    const write = (data) => { if (!socket.destroyed && socket.writable) socket.write(data); };
+    const write = (data) => {
+      if (!socket.destroyed && socket.writable) socket.write(data);
+    };
     write(
       'POST /up HTTP/1.1\r\n'
-      + `Host: 127.0.0.1:${port}\r\n`
-      + 'Content-Type: application/octet-stream\r\n'
-      + 'Transfer-Encoding: chunked\r\n'
-      + 'Connection: close\r\n\r\n',
+        + `Host: 127.0.0.1:${port}\r\n`
+        + 'Content-Type: application/octet-stream\r\n'
+        + 'Transfer-Encoding: chunked\r\n'
+        + 'Connection: close\r\n\r\n',
     );
 
     // No terminating `0\r\n\r\n` is ever written: only a backend that measures

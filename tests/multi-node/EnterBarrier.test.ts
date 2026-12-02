@@ -16,7 +16,9 @@ describe('MultiNodeSpec.enterBarrier', () => {
     });
     await spec.start();
   });
-  afterAll(async () => { await spec.stop(); });
+  afterAll(async () => {
+    await spec.stop();
+  });
 
   test('barrier resolves once every role has entered', async () => {
     // Stagger the entrants so the barrier exercises the parking
@@ -81,9 +83,7 @@ describe('MultiNodeSpec.enterBarrier', () => {
 
   test('reusing a barrier name across rounds works (slot resets)', async () => {
     for (let round = 0; round < 3; round++) {
-      await Promise.all(['a', 'b', 'c'].map((role) =>
-        spec.enterBarrier('repeat', role),
-      ));
+      await Promise.all(['a', 'b', 'c'].map((role) => spec.enterBarrier('repeat', role)));
       expect(spec.pendingBarrierCount).toBe(0);
     }
   });
@@ -95,31 +95,25 @@ describe('MultiNodeSpec.enterBarrier', () => {
     let secondError: Error | null = null;
     try {
       await spec.enterBarrier('double-enter', 'a');
-    } catch (e) { secondError = e as Error; }
+    } catch (e) {
+      secondError = e as Error;
+    }
     expect(secondError).not.toBeNull();
     expect(secondError!.message).toContain('already entered');
     // Other roles must still be able to enter and complete the barrier
     // (a is still parked from its FIRST call, which is legitimate).
-    await Promise.all([
-      spec.enterBarrier('double-enter', 'b'),
-      spec.enterBarrier('double-enter', 'c'),
-      first,
-    ]);
+    await Promise.all([spec.enterBarrier('double-enter', 'b'), spec.enterBarrier('double-enter', 'c'), first]);
   });
 
   test('rejects when role is not in the participants list', async () => {
-    await expect(
-      spec.enterBarrier('not-allowed', 'a', { participants: ['b', 'c'] }),
-    ).rejects.toThrow(/not in the participants/);
+    await expect(spec.enterBarrier('not-allowed', 'a', { participants: ['b', 'c'] })).rejects.toThrow(/not in the participants/);
   });
 
   test('times out when fewer than expected entrants arrive', async () => {
     // Only `a` enters — `b` and `c` skip.  After 200 ms the barrier
     // must reject for `a` (we override the default 2_000ms timeout
     // to keep the test fast).
-    await expect(
-      spec.enterBarrier('lonely', 'a', { timeoutMs: 200 }),
-    ).rejects.toThrow(/timed out/);
+    await expect(spec.enterBarrier('lonely', 'a', { timeoutMs: 200 })).rejects.toThrow(/timed out/);
     // Slot was cleaned up so a fresh attempt can succeed.
     expect(spec.pendingBarrierCount).toBe(0);
   });

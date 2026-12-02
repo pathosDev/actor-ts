@@ -58,13 +58,23 @@ class LeasedCounter extends ReplicatedEventSourcedActor<Command, Event, State> {
    * Fixed names rather than the node-address default: these replicas all
    * share one node, so the default would give them the same id.
    */
-  override get replicaId(): string { return this.replica; }
+  override get replicaId(): string {
+    return this.replica;
+  }
 
-  initialState(): State { return { value: 0 }; }
-  onEvent(s: State, e: Event): State { return { value: s.value + e.n }; }
+  initialState(): State {
+    return { value: 0 };
+  }
+  onEvent(s: State, e: Event): State {
+    return { value: s.value + e.n };
+  }
 
-  override lease(): Lease | null { return this.leaseInstance; }
-  override onLeaseLost(reason: string): void { this.leaseLossEvents.push(reason); }
+  override lease(): Lease | null {
+    return this.leaseInstance;
+  }
+  override onLeaseLost(reason: string): void {
+    this.leaseLossEvents.push(reason);
+  }
 
   /*
    * `isLeaseHolder`, `state` and `self` are protected on the base classes
@@ -76,11 +86,17 @@ class LeasedCounter extends ReplicatedEventSourcedActor<Command, Event, State> {
    */
 
   /** Whether this replica currently holds the lease (observer when false). */
-  get leaseHeld(): boolean { return this.isLeaseHolder; }
+  get leaseHeld(): boolean {
+    return this.isLeaseHolder;
+  }
   /** The replicated state as this replica has folded it so far. */
-  get currentState(): State { return this.state; }
+  get currentState(): State {
+    return this.state;
+  }
   /** This replica's own ref, for driving commands straight at it. */
-  get ref(): ActorRef<Command> { return this.self; }
+  get ref(): ActorRef<Command> {
+    return this.self;
+  }
 
   async onCommand(s: State, c: Command): Promise<void> {
     if (c.kind === 'getValue') {
@@ -97,12 +113,14 @@ class LeasedCounter extends ReplicatedEventSourcedActor<Command, Event, State> {
   }
 }
 
-async function bootCluster(name: string, port: number): Promise<{
-  sys: ActorSystem; cluster: Cluster;
+async function bootCluster(
+  name: string,
+  port: number,
+): Promise<{
+  sys: ActorSystem;
+  cluster: Cluster;
 }> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(name, sysOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -120,13 +138,10 @@ describe('ReplicatedEventSourcedActor — optional Lease (#89)', () => {
     const { sys, cluster } = await bootCluster('lease-default', 70_001);
     let actor: LeasedCounter | null = null;
     try {
-      sys.spawn(
-        () => {
-          actor = new LeasedCounter('no-lease', 'r1', null);
-          return actor as unknown as Actor<unknown>;
-        },
-        'a',
-      );
+      sys.spawn(() => {
+        actor = new LeasedCounter('no-lease', 'r1', null);
+        return actor as unknown as Actor<unknown>;
+      }, 'a');
       await awaitCondition(() => actor !== null, { ...WAIT, label: 'the actor was constructed' });
       expect(actor!.leaseHeld).toBe(true);
 
@@ -135,7 +150,8 @@ describe('ReplicatedEventSourcedActor — optional Lease (#89)', () => {
       ref.tell({ kind: 'add', n: 5 } as Command);
       ref.tell({ kind: 'add', n: 7 } as Command);
       await awaitCondition(() => actor!.currentState.value === 12, {
-        ...WAIT, label: 'both adds folded into the replicated state',
+        ...WAIT,
+        label: 'both adds folded into the replicated state',
       });
       expect(actor!.currentState.value).toBe(12);
       expect(actor!.lastPersistError).toBeNull();
@@ -154,39 +170,29 @@ describe('ReplicatedEventSourcedActor — optional Lease (#89)', () => {
     let a: LeasedCounter | null = null;
     let b: LeasedCounter | null = null;
     try {
-      const leaseAOptions = LeaseOptions.create()
-        .withName('shared-pid')
-        .withOwner('a')
-        .withTtlMs(30_000);
+      const leaseAOptions = LeaseOptions.create().withName('shared-pid').withOwner('a').withTtlMs(30_000);
       const leaseA = new InMemoryLease(leaseAOptions);
-      const leaseBOptions = LeaseOptions.create()
-        .withName('shared-pid')
-        .withOwner('b')
-        .withTtlMs(30_000);
+      const leaseBOptions = LeaseOptions.create().withName('shared-pid').withOwner('b').withTtlMs(30_000);
       const leaseB = new InMemoryLease(leaseBOptions);
-      sys.spawn(
-        () => {
-          a = new LeasedCounter('lease-a', 'r-a', leaseA);
-          return a as unknown as Actor<unknown>;
-        },
-        'a',
-      );
+      sys.spawn(() => {
+        a = new LeasedCounter('lease-a', 'r-a', leaseA);
+        return a as unknown as Actor<unknown>;
+      }, 'a');
       // a must actually hold the lease before b races for it, or the test
       // proves nothing about contention.
       await awaitCondition(() => leaseA.checkAlive(), {
-        ...WAIT, label: 'replica a holds the shared lease',
+        ...WAIT,
+        label: 'replica a holds the shared lease',
       });
-      sys.spawn(
-        () => {
-          b = new LeasedCounter('lease-b', 'r-b', leaseB);
-          return b as unknown as Actor<unknown>;
-        },
-        'b',
-      );
+      sys.spawn(() => {
+        b = new LeasedCounter('lease-b', 'r-b', leaseB);
+        return b as unknown as Actor<unknown>;
+      }, 'b');
       // The true→false flip is the refusal itself — the only thing that
       // produces it is `acquire()` coming back false.
       await awaitCondition(() => b !== null && !b.leaseHeld, {
-        ...WAIT, label: 'replica b was refused and dropped to observer mode',
+        ...WAIT,
+        label: 'replica b was refused and dropped to observer mode',
       });
 
       expect(a!.leaseHeld).toBe(true);
@@ -195,7 +201,8 @@ describe('ReplicatedEventSourcedActor — optional Lease (#89)', () => {
       // Holder writes → state advances.
       a!.ref.tell({ kind: 'add', n: 10 } as Command);
       await awaitCondition(() => a!.currentState.value === 10, {
-        ...WAIT, label: 'the holder persisted its add',
+        ...WAIT,
+        label: 'the holder persisted its add',
       });
       expect(a!.currentState.value).toBe(10);
       expect(a!.lastPersistError).toBeNull();
@@ -203,7 +210,8 @@ describe('ReplicatedEventSourcedActor — optional Lease (#89)', () => {
       // Observer writes → onCommand catches a throw, state stays put.
       b!.ref.tell({ kind: 'add', n: 99 } as Command);
       await awaitCondition(() => b!.lastPersistError !== null, {
-        ...WAIT, label: 'the observer\'s persist threw',
+        ...WAIT,
+        label: "the observer's persist threw",
       });
       expect(b!.currentState.value).toBe(0);
       expect(b!.lastPersistError).not.toBeNull();
@@ -223,21 +231,15 @@ describe('ReplicatedEventSourcedActor — optional Lease (#89)', () => {
       // a TTL no stall on a loaded runner can cross: a renewal that comes round
       // after the deadline gives the lease up (#937), and the only loss this
       // case is about is the wipe.
-      const leaseOptions = LeaseOptions.create()
-        .withName('losable')
-        .withOwner('a')
-        .withTtlMs(2_000)
-        .withRenewalIntervalMs(50);
+      const leaseOptions = LeaseOptions.create().withName('losable').withOwner('a').withTtlMs(2_000).withRenewalIntervalMs(50);
       const lease = new InMemoryLease(leaseOptions);
-      sys.spawn(
-        () => {
-          a = new LeasedCounter('lease-loss', 'r-a', lease);
-          return a as unknown as Actor<unknown>;
-        },
-        'a',
-      );
+      sys.spawn(() => {
+        a = new LeasedCounter('lease-loss', 'r-a', lease);
+        return a as unknown as Actor<unknown>;
+      }, 'a');
       await awaitCondition(() => lease.checkAlive(), {
-        ...WAIT, label: 'the actor acquired the losable lease',
+        ...WAIT,
+        label: 'the actor acquired the losable lease',
       });
       expect(a!.leaseHeld).toBe(true);
 
@@ -250,7 +252,9 @@ describe('ReplicatedEventSourcedActor — optional Lease (#89)', () => {
       // one.  What the test is about is the *reaction* to loss, not the
       // cadence, so wait for the callback.
       await awaitCondition(() => a!.leaseLossEvents.length > 0, {
-        ...WAIT, intervalMs: 20, label: 'the renewal loop reported the lost lease',
+        ...WAIT,
+        intervalMs: 20,
+        label: 'the renewal loop reported the lost lease',
       });
 
       expect(a!.leaseHeld).toBe(false);
@@ -259,7 +263,8 @@ describe('ReplicatedEventSourcedActor — optional Lease (#89)', () => {
       // Persist now throws.
       a!.ref.tell({ kind: 'add', n: 1 } as Command);
       await awaitCondition(() => a!.lastPersistError !== null, {
-        ...WAIT, label: 'the persist after the loss threw',
+        ...WAIT,
+        label: 'the persist after the loss threw',
       });
       expect(a!.lastPersistError).not.toBeNull();
       expect(a!.currentState.value).toBe(0);
@@ -273,21 +278,16 @@ describe('ReplicatedEventSourcedActor — optional Lease (#89)', () => {
     inMemoryLeaseStore._clear();
     const { sys, cluster } = await bootCluster('lease-handover', 70_004);
     try {
-      const firstOptions = LeaseOptions.create()
-        .withName('handover')
-        .withOwner('first')
-        .withTtlMs(30_000);
+      const firstOptions = LeaseOptions.create().withName('handover').withOwner('first').withTtlMs(30_000);
       const first = new InMemoryLease(firstOptions);
       let ref1: LeasedCounter | null = null;
-      const a1 = sys.spawn(
-        () => {
-          ref1 = new LeasedCounter('handover-1', 'r-1', first);
-          return ref1 as unknown as Actor<unknown>;
-        },
-        'a1',
-      );
+      const a1 = sys.spawn(() => {
+        ref1 = new LeasedCounter('handover-1', 'r-1', first);
+        return ref1 as unknown as Actor<unknown>;
+      }, 'a1');
       await awaitCondition(() => first.checkAlive(), {
-        ...WAIT, label: 'the first actor acquired the handover lease',
+        ...WAIT,
+        label: 'the first actor acquired the handover lease',
       });
       expect(ref1!.leaseHeld).toBe(true);
 
@@ -296,26 +296,22 @@ describe('ReplicatedEventSourcedActor — optional Lease (#89)', () => {
       // wait here is what made this test a coin flip under load.
       a1.stop();
       await awaitCondition(() => inMemoryLeaseStore.peek('handover') === undefined, {
-        ...WAIT, label: 'postStop released the handover lease',
+        ...WAIT,
+        label: 'postStop released the handover lease',
       });
 
       // Fresh actor with a different owner can immediately acquire
       // the same lease name.
-      const secondOptions = LeaseOptions.create()
-        .withName('handover')
-        .withOwner('second')
-        .withTtlMs(30_000);
+      const secondOptions = LeaseOptions.create().withName('handover').withOwner('second').withTtlMs(30_000);
       const second = new InMemoryLease(secondOptions);
       let ref2: LeasedCounter | null = null;
-      sys.spawn(
-        () => {
-          ref2 = new LeasedCounter('handover-2', 'r-2', second);
-          return ref2 as unknown as Actor<unknown>;
-        },
-        'a2',
-      );
+      sys.spawn(() => {
+        ref2 = new LeasedCounter('handover-2', 'r-2', second);
+        return ref2 as unknown as Actor<unknown>;
+      }, 'a2');
       await awaitCondition(() => second.checkAlive(), {
-        ...WAIT, label: 'the second actor acquired the released lease',
+        ...WAIT,
+        label: 'the second actor acquired the released lease',
       });
       expect(ref2!.leaseHeld).toBe(true);
     } finally {

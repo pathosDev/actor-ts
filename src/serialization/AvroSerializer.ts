@@ -1,11 +1,7 @@
 import { asNodeBuffer, ownedBytes } from './ByteViews.js';
 import { SerializationError, type Serializer } from './Serializer.js';
 import { AvroSerializerOptionsValidator } from './AvroSerializerOptions.js';
-import type {
-  AvroSerializerOptions,
-  AvroSerializerOptionsType,
-  AvroType,
-} from './AvroSerializerOptions.js';
+import type { AvroSerializerOptions, AvroSerializerOptionsType, AvroType } from './AvroSerializerOptions.js';
 
 /**
  * Avro `Serializer` — compact, schema-driven binary for a single type.
@@ -57,7 +53,9 @@ export class AvroSerializer<T = unknown> implements Serializer<T> {
     this.includesManifest = this.typeManifest !== '';
   }
 
-  manifest(_obj: T): string { return this.typeManifest; }
+  manifest(_obj: T): string {
+    return this.typeManifest;
+  }
 
   toBinary(obj: T): Uint8Array {
     try {
@@ -85,9 +83,7 @@ export class AvroSerializer<T = unknown> implements Serializer<T> {
    */
   private assertManifest(manifest: string): void {
     if (!this.includesManifest || manifest === '' || manifest === this.typeManifest) return;
-    throw new SerializationError(
-      `${this.describe()} cannot decode a payload written with manifest '${manifest}'`,
-    );
+    throw new SerializationError(`${this.describe()} cannot decode a payload written with manifest '${manifest}'`);
   }
 
   private describe(): string {

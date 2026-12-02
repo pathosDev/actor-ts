@@ -85,8 +85,7 @@ describe('every key ConfigKeys declares under actor-ts.persistence is accepted (
     expect(DECLARED.length).toBeGreaterThan(200);
     expect(DECLARED.filter((key) => !key.path.startsWith('actor-ts.persistence.'))).toEqual([]);
     expect(DECLARED.filter((key) => shippedAt(key.path) === undefined).length).toBeGreaterThan(20);
-    expect(DECLARED.filter((key) => !isBlock(key.path) && shippedAt(key.path) !== undefined).length)
-      .toBeGreaterThan(100);
+    expect(DECLARED.filter((key) => !isBlock(key.path) && shippedAt(key.path) !== undefined).length).toBeGreaterThan(100);
   });
 
   test('the shipped reference.conf passes as it stands', () => {
@@ -105,7 +104,8 @@ describe('every key ConfigKeys declares under actor-ts.persistence is accepted (
 describe('what the check refuses, naming the full key and what to do (#1729)', () => {
   test('a key directly under actor-ts.persistence that is no axis and no key a reader takes', () => {
     const refusal = refusalOf(() =>
-      refuseUnknownPersistenceKeys(Config.parseString('actor-ts.persistence.jornal { plugin = "x" }')));
+      refuseUnknownPersistenceKeys(Config.parseString('actor-ts.persistence.jornal { plugin = "x" }')),
+    );
 
     expect(refusal.message).toBe(
       'Config at "actor-ts.persistence.jornal" is not a key actor-ts.persistence takes — it takes the journal, '
@@ -113,28 +113,39 @@ describe('what the check refuses, naming the full key and what to do (#1729)', (
         + 'snapshot-is-optional, allow-fully-compacted-recovery, allow-non-atomic-batch-append, journal-breaker, '
         + 'snapshot-breaker, auto-start and serializer-from-registry.  Read by nothing, it would '
         + 'leave a default in force, so it is refused rather than ignored: correct the spelling, or move a '
-        + 'plug-in\'s settings into its block under the axis it serves, such as '
+        + "plug-in's settings into its block under the axis it serves, such as "
         + 'actor-ts.persistence.journal.<plug-in> { … }.',
     );
   });
 
   test('a value directly in an axis block other than its selector', () => {
-    const refusal = refusalOf(() =>
-      refuseUnknownPersistenceKeys(Config.parseString('actor-ts.persistence.journal.plugn = "x"')));
+    const refusal = refusalOf(() => refuseUnknownPersistenceKeys(Config.parseString('actor-ts.persistence.journal.plugn = "x"')));
 
     expect(refusal.message).toBe(
       'Config at "actor-ts.persistence.journal.plugn" is not a key the journal block takes — it takes plugin = '
         + '"<plugin id>" beside the blocks of its plug-ins.  Read by nothing, it would leave the store its plugin '
         + 'field selects in force, so it is refused rather than ignored: correct the spelling, or move a '
-        + 'plug-in\'s settings into its block, actor-ts.persistence.journal.<plug-in> { … }.',
+        + "plug-in's settings into its block, actor-ts.persistence.journal.<plug-in> { … }.",
     );
   });
 
   test.each([
-    { hocon: 'actor-ts.persistence.snapshot-store.keep-n = 3', key: 'actor-ts.persistence.snapshot-store.keep-n', block: 'snapshot-store' },
-    { hocon: 'actor-ts.persistence.durable-state.table = "state"', key: 'actor-ts.persistence.durable-state.table', block: 'durable-state' },
+    {
+      hocon: 'actor-ts.persistence.snapshot-store.keep-n = 3',
+      key: 'actor-ts.persistence.snapshot-store.keep-n',
+      block: 'snapshot-store',
+    },
+    {
+      hocon: 'actor-ts.persistence.durable-state.table = "state"',
+      key: 'actor-ts.persistence.durable-state.table',
+      block: 'durable-state',
+    },
     // A plug-in's id where its block belongs: the id names a section, not a value.
-    { hocon: 'actor-ts.persistence.durable-state.object-storage = "bucket"', key: 'actor-ts.persistence.durable-state.object-storage', block: 'durable-state' },
+    {
+      hocon: 'actor-ts.persistence.durable-state.object-storage = "bucket"',
+      key: 'actor-ts.persistence.durable-state.object-storage',
+      block: 'durable-state',
+    },
     { hocon: 'actor-ts.persistence.journal.in-memory = true', key: 'actor-ts.persistence.journal.in-memory', block: 'journal' },
   ])('$key in the $block block, over the shipped reference.conf', ({ hocon, key, block }) => {
     const refusal = refusalOf(() => refuseUnknownPersistenceKeys(Config.parseString(hocon).withFallback(reference)));
@@ -144,21 +155,23 @@ describe('what the check refuses, naming the full key and what to do (#1729)', (
 
   test.each(['null', '[a, b]', 'true', '3', '"x"'])('a value of any kind beside the selector, here %s', (value) => {
     const refusal = refusalOf(() =>
-      refuseUnknownPersistenceKeys(Config.parseString(`actor-ts.persistence.journal.table = ${value}`)));
+      refuseUnknownPersistenceKeys(Config.parseString(`actor-ts.persistence.journal.table = ${value}`)),
+    );
 
     expect(refusal.message).toStartWith('Config at "actor-ts.persistence.journal.table" is not a key ');
   });
 
   test('a key no bare HOCON key can spell is named quoted, as it was written', () => {
     const refusal = refusalOf(() =>
-      refuseUnknownPersistenceKeys(Config.parseString('actor-ts.persistence.journal { "my.plugin" = 1 }')));
+      refuseUnknownPersistenceKeys(Config.parseString('actor-ts.persistence.journal { "my.plugin" = 1 }')),
+    );
 
     expect(refusal.message).toStartWith('Config at "actor-ts.persistence.journal."my.plugin"" is not a key ');
   });
 });
 
 describe('what the check leaves to others (#1729)', () => {
-  test('a block in an axis is a plug-in\'s, a third-party plug-in\'s included, whatever it holds', () => {
+  test("a block in an axis is a plug-in's, a third-party plug-in's included, whatever it holds", () => {
     const config = Config.parseString(
       'actor-ts.persistence.journal.my-plugin { tabel = "events", nested { anything = 1 } }',
     ).withFallback(reference);
@@ -172,7 +185,7 @@ describe('what the check leaves to others (#1729)', () => {
     'actor-ts.persistence.journal.plugin = null',
     'actor-ts.persistence.snapshot-store.plugin = { a = 1 }',
     'actor-ts = "x"',
-  ])('the selection reader\'s own refusals pass through untouched: %s', (hocon) => {
+  ])("the selection reader's own refusals pass through untouched: %s", (hocon) => {
     expect(() => refuseUnknownPersistenceKeys(Config.parseString(hocon))).not.toThrow();
   });
 
@@ -187,8 +200,7 @@ describe('what the check accepts comes from ConfigKeys, not a list beside it (#1
     const grown = { ...ConfigKeys.persistence, futureSetting: 'actor-ts.persistence.future-setting' };
     const config = Config.parseString('actor-ts.persistence.future-setting = 1');
 
-    expect(() => refuseUnknownPersistenceKeys(config))
-      .toThrow('Config at "actor-ts.persistence.future-setting" is not a key ');
+    expect(() => refuseUnknownPersistenceKeys(config)).toThrow('Config at "actor-ts.persistence.future-setting" is not a key ');
     expect(() => refuseUnknownPersistenceKeys(config, grown)).not.toThrow();
   });
 
@@ -210,8 +222,9 @@ describe('what the check accepts comes from ConfigKeys, not a list beside it (#1
     };
     const config = Config.parseString('actor-ts.persistence.journal.selector = "x"');
 
-    expect(() => refuseUnknownPersistenceKeys(config))
-      .toThrow('Config at "actor-ts.persistence.journal.selector" is not a key the journal block takes');
+    expect(() => refuseUnknownPersistenceKeys(config)).toThrow(
+      'Config at "actor-ts.persistence.journal.selector" is not a key the journal block takes',
+    );
     expect(() => refuseUnknownPersistenceKeys(config, renamed)).not.toThrow();
   });
 });

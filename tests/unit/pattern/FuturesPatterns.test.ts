@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../../src/Actor.js';
-import { ActorSystem } from '../../../src/ActorSystem.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { after, pipeTo, retry, Success, Failure } from '../../../src/pattern/index.js';
 import type { RetryOptions } from '../../../src/pattern/index.js';
@@ -13,9 +12,7 @@ import { sleep } from '../../util/AwaitCondition.js';
 
 describe('pipeTo', () => {
   test('resolves pipe the value as Success by default', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('pipe-s', kitOptions);
     const probe = kit.createTestProbe();
     const promise = Promise.resolve(42);
@@ -27,9 +24,7 @@ describe('pipeTo', () => {
   });
 
   test('rejections pipe as Failure', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('pipe-f', kitOptions);
     const probe = kit.createTestProbe();
     pipeTo(Promise.reject(new Error('boom')), probe);
@@ -40,9 +35,7 @@ describe('pipeTo', () => {
   });
 
   test('wrap=false sends raw value, drops rejections', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('pipe-raw', kitOptions);
     const probe = kit.createTestProbe();
     pipeTo(Promise.resolve({ ok: 1 }), probe, { wrap: false });
@@ -55,9 +48,7 @@ describe('pipeTo', () => {
   });
 
   test('delivers through an actor with sender attribution', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('pipe-sender', kitOptions);
     const probe = kit.createTestProbe();
 
@@ -69,7 +60,7 @@ describe('pipeTo', () => {
     const holder = kit.system.spawnAnonymous(Holder);
     pipeTo(Promise.resolve('hello'), holder, { sender: probe });
 
-    const got = await probe.receiveOne(200) as { value: string; sender: string | null };
+    const got = (await probe.receiveOne(200)) as { value: string; sender: string | null };
     expect(got.value).toBe('hello');
     expect(got.sender).toBe(probe.path.name);
     await kit.system.terminate();
@@ -81,7 +72,10 @@ describe('after', () => {
     const delayMs = 30;
     let invoked = false;
     const start = performance.now();
-    const promise = after(delayMs, () => { invoked = true; return Promise.resolve('done'); });
+    const promise = after(delayMs, () => {
+      invoked = true;
+      return Promise.resolve('done');
+    });
     // The deterministic half of the contract: the factory waits for the
     // timer instead of running on the way in.
     expect(invoked).toBe(false);
@@ -98,7 +92,9 @@ describe('after', () => {
     let caught: unknown = null;
     try {
       await after(10, () => Promise.reject(new Error('later-fail')));
-    } catch (e) { caught = e; }
+    } catch (e) {
+      caught = e;
+    }
     expect((caught as Error).message).toBe('later-fail');
   });
 
@@ -106,7 +102,11 @@ describe('after', () => {
     const promise = after(200, () => Promise.resolve('never'));
     promise.cancel();
     let caught: unknown = null;
-    try { await promise; } catch (e) { caught = e; }
+    try {
+      await promise;
+    } catch (e) {
+      caught = e;
+    }
     expect((caught as Error).message).toContain('cancelled');
   });
 });
@@ -114,11 +114,14 @@ describe('after', () => {
 describe('retry', () => {
   test('returns first success within attempts', async () => {
     let calls = 0;
-    const value = await retry(async () => {
-      calls++;
-      if (calls < 3) throw new Error('nope');
-      return 'win';
-    }, { attempts: 5, delayMs: 1 });
+    const value = await retry(
+      async () => {
+        calls++;
+        if (calls < 3) throw new Error('nope');
+        return 'win';
+      },
+      { attempts: 5, delayMs: 1 },
+    );
     expect(value).toBe('win');
     expect(calls).toBe(3);
   });
@@ -127,11 +130,16 @@ describe('retry', () => {
     let calls = 0;
     let caught: unknown = null;
     try {
-      await retry(async () => {
-        calls++;
-        throw new Error(`fail-${calls}`);
-      }, { attempts: 3, delayMs: 1 });
-    } catch (e) { caught = e; }
+      await retry(
+        async () => {
+          calls++;
+          throw new Error(`fail-${calls}`);
+        },
+        { attempts: 3, delayMs: 1 },
+      );
+    } catch (e) {
+      caught = e;
+    }
     expect(calls).toBe(3);
     expect((caught as Error).message).toBe('fail-3');
   });
@@ -141,11 +149,16 @@ describe('retry', () => {
     class FatalError extends Error {}
     let caught: unknown = null;
     try {
-      await retry(async () => {
-        calls++;
-        throw new FatalError('stop');
-      }, { attempts: 5, delayMs: 1, shouldRetry: (err) => !(err instanceof FatalError) });
-    } catch (e) { caught = e; }
+      await retry(
+        async () => {
+          calls++;
+          throw new FatalError('stop');
+        },
+        { attempts: 5, delayMs: 1, shouldRetry: (err) => !(err instanceof FatalError) },
+      );
+    } catch (e) {
+      caught = e;
+    }
     expect(calls).toBe(1);
     expect(caught).toBeInstanceOf(FatalError);
   });
@@ -160,21 +173,27 @@ describe('retry', () => {
     const attemptTimes: number[] = [];
     let calls = 0;
     try {
-      await retry(async () => {
-        calls++;
-        attemptTimes.push(scheduler.now());
-        throw new Error('fail');
-      }, {
-        attempts: 3,
-        delayMs: 20,
-        factor: 2,
-        maxDelayMs: 30,
-        sleep: (ms) => new Promise<void>((resolve) => {
-          scheduler.scheduleOnceFunction(ms, resolve);
-          scheduler.advance(ms);
-        }),
-      });
-    } catch { /* ignore */ }
+      await retry(
+        async () => {
+          calls++;
+          attemptTimes.push(scheduler.now());
+          throw new Error('fail');
+        },
+        {
+          attempts: 3,
+          delayMs: 20,
+          factor: 2,
+          maxDelayMs: 30,
+          sleep: (ms) =>
+            new Promise<void>((resolve) => {
+              scheduler.scheduleOnceFunction(ms, resolve);
+              scheduler.advance(ms);
+            }),
+        },
+      );
+    } catch {
+      /* ignore */
+    }
     expect(calls).toBe(3);
     // Waits of 20ms, then 40ms (20 × 2) clamped to maxDelayMs = 30.
     expect(attemptTimes).toEqual([0, 20, 50]);
@@ -183,11 +202,19 @@ describe('retry', () => {
   test('onAttempt hook fires for each failure', async () => {
     const errors: string[] = [];
     try {
-      await retry(async () => { throw new Error('x'); }, {
-        attempts: 3, delayMs: 1,
-        onAttempt: (err, n) => errors.push(`${n}:${err.message}`),
-      });
-    } catch { /* ignore */ }
+      await retry(
+        async () => {
+          throw new Error('x');
+        },
+        {
+          attempts: 3,
+          delayMs: 1,
+          onAttempt: (err, n) => errors.push(`${n}:${err.message}`),
+        },
+      );
+    } catch {
+      /* ignore */
+    }
     expect(errors).toEqual(['1:x', '2:x', '3:x']);
   });
 
@@ -195,7 +222,9 @@ describe('retry', () => {
     let caught: unknown = null;
     try {
       await retry(async () => 1, { attempts: 0 });
-    } catch (e) { caught = e; }
+    } catch (e) {
+      caught = e;
+    }
     expect((caught as Error).message).toContain('>= 1');
   });
 
@@ -226,8 +255,16 @@ describe('retry', () => {
     let calls = 0;
     let caught: unknown = null;
     try {
-      await retry(async () => { calls++; return 1; }, { attempts: Number.NaN });
-    } catch (e) { caught = e; }
+      await retry(
+        async () => {
+          calls++;
+          return 1;
+        },
+        { attempts: Number.NaN },
+      );
+    } catch (e) {
+      caught = e;
+    }
 
     expect(caught).toBeInstanceOf(OptionsError);
     expect((caught as OptionsError).field).toBe('attempts');
@@ -240,11 +277,14 @@ describe('retry', () => {
     // The edge the refusal must not take with it: an unbounded attempt count
     // is a legal schedule, and it retries until the factory stops failing.
     let unboundedCalls = 0;
-    const value = await retry(async () => {
-      unboundedCalls++;
-      if (unboundedCalls <= 3) throw new Error('down');
-      return 'ok';
-    }, { attempts: Number.POSITIVE_INFINITY, delayMs: 0, sleep: () => Promise.resolve() });
+    const value = await retry(
+      async () => {
+        unboundedCalls++;
+        if (unboundedCalls <= 3) throw new Error('down');
+        return 'ok';
+      },
+      { attempts: Number.POSITIVE_INFINITY, delayMs: 0, sleep: () => Promise.resolve() },
+    );
     expect(value).toBe('ok');
     expect(unboundedCalls).toBe(4);
   });
@@ -257,13 +297,23 @@ describe('retry', () => {
     // else in the tree states it.
     const requestedDelays: number[] = [];
     try {
-      await retry(async () => { throw new Error('fail'); }, {
-        attempts: 4,
-        delayMs: 1_000,
-        factor: 10_000,
-        sleep: (ms) => { requestedDelays.push(ms); return Promise.resolve(); },
-      });
-    } catch { /* expected */ }
+      await retry(
+        async () => {
+          throw new Error('fail');
+        },
+        {
+          attempts: 4,
+          delayMs: 1_000,
+          factor: 10_000,
+          sleep: (ms) => {
+            requestedDelays.push(ms);
+            return Promise.resolve();
+          },
+        },
+      );
+    } catch {
+      /* expected */
+    }
     // 1e3, then 1e7 and 1e11 both cut down to the 60 s ceiling.
     expect(requestedDelays).toEqual([1_000, 60_000, 60_000]);
   });
@@ -279,14 +329,24 @@ describe('retry', () => {
     // otherwise reach the timer.
     const requestedDelays: number[] = [];
     try {
-      await retry(async () => { throw new Error('fail'); }, {
-        attempts: 4,
-        delayMs: 1_000,
-        factor: 10_000,
-        maxDelayMs: Number.POSITIVE_INFINITY,
-        sleep: (ms) => { requestedDelays.push(ms); return Promise.resolve(); },
-      });
-    } catch { /* expected */ }
+      await retry(
+        async () => {
+          throw new Error('fail');
+        },
+        {
+          attempts: 4,
+          delayMs: 1_000,
+          factor: 10_000,
+          maxDelayMs: Number.POSITIVE_INFINITY,
+          sleep: (ms) => {
+            requestedDelays.push(ms);
+            return Promise.resolve();
+          },
+        },
+      );
+    } catch {
+      /* expected */
+    }
     // 1e3, 1e7, then 1e11 — the third would overflow, and lands on the clamp.
     expect(requestedDelays).toEqual([1_000, 10_000_000, 2_147_483_647]);
     for (const ms of requestedDelays) expect(ms).toBeLessThanOrEqual(2_147_483_647);
@@ -315,16 +375,26 @@ describe('retry', () => {
     let draw = 0;
     const requestedDelays: number[] = [];
     try {
-      await retry(async () => { throw new Error('fail'); }, {
-        attempts: 4,
-        delayMs: 1e308,
-        factor: 1e10,
-        maxDelayMs: Number.POSITIVE_INFINITY,
-        randomFactor: 1,
-        random: () => randomDraws[draw++] ?? 0,
-        sleep: (ms) => { requestedDelays.push(ms); return Promise.resolve(); },
-      });
-    } catch { /* expected */ }
+      await retry(
+        async () => {
+          throw new Error('fail');
+        },
+        {
+          attempts: 4,
+          delayMs: 1e308,
+          factor: 1e10,
+          maxDelayMs: Number.POSITIVE_INFINITY,
+          randomFactor: 1,
+          random: () => randomDraws[draw++] ?? 0,
+          sleep: (ms) => {
+            requestedDelays.push(ms);
+            return Promise.resolve();
+          },
+        },
+      );
+    } catch {
+      /* expected */
+    }
     // Draw 0 → multiplier 0 → a delay of 0, which is not slept on.  Draw 0.25
     // → multiplier 0.5 → half the ceiling; draw 1 → multiplier 2 → the
     // ceiling.  Against an infinite base both of the latter would be the
@@ -341,15 +411,25 @@ describe('retry', () => {
     const scheduleWith = async (random: () => number, randomFactor?: number): Promise<number[]> => {
       const requestedDelays: number[] = [];
       try {
-        await retry(async () => { throw new Error('fail'); }, {
-          attempts: 3,
-          delayMs: 100,
-          factor: 2,
-          randomFactor,
-          random,
-          sleep: (ms) => { requestedDelays.push(ms); return Promise.resolve(); },
-        });
-      } catch { /* expected */ }
+        await retry(
+          async () => {
+            throw new Error('fail');
+          },
+          {
+            attempts: 3,
+            delayMs: 100,
+            factor: 2,
+            randomFactor,
+            random,
+            sleep: (ms) => {
+              requestedDelays.push(ms);
+              return Promise.resolve();
+            },
+          },
+        );
+      } catch {
+        /* expected */
+      }
       return requestedDelays;
     };
 
@@ -377,16 +457,29 @@ describe('retry', () => {
   test('a zero randomFactor takes no draw from the injected random source', async () => {
     let draws = 0;
     const requestedDelays: number[] = [];
-    const counting = (): number => { draws++; return 1; };
+    const counting = (): number => {
+      draws++;
+      return 1;
+    };
     try {
-      await retry(async () => { throw new Error('fail'); }, {
-        attempts: 3,
-        delayMs: 100,
-        factor: 2,
-        random: counting,
-        sleep: (ms) => { requestedDelays.push(ms); return Promise.resolve(); },
-      });
-    } catch { /* expected */ }
+      await retry(
+        async () => {
+          throw new Error('fail');
+        },
+        {
+          attempts: 3,
+          delayMs: 100,
+          factor: 2,
+          random: counting,
+          sleep: (ms) => {
+            requestedDelays.push(ms);
+            return Promise.resolve();
+          },
+        },
+      );
+    } catch {
+      /* expected */
+    }
     // Two delays were computed, so the jitter helper ran twice and declined
     // to draw both times.
     expect(requestedDelays).toEqual([100, 200]);
@@ -409,7 +502,9 @@ describe('retry', () => {
       try {
         await retry(async () => 1, { attempts: 2, delayMs: 1, randomFactor });
         return 'not rejected';
-      } catch (e) { return (e as Error).message; }
+      } catch (e) {
+        return (e as Error).message;
+      }
     };
 
     expect(await rejectedBy(1.5)).toContain('randomFactor must be in [0, 1] (got 1.5)');
@@ -472,11 +567,7 @@ describe('retry', () => {
     // Already refused by `> 1` before the finiteness check existed — kept as
     // the control that says the repair did not simply move where the
     // infinite edge is caught.
-    [
-      'an infinite randomFactor',
-      { delayMs: 1_000, randomFactor: Number.POSITIVE_INFINITY },
-      'randomFactor',
-    ],
+    ['an infinite randomFactor', { delayMs: 1_000, randomFactor: Number.POSITIVE_INFINITY }, 'randomFactor'],
   ];
 
   for (const [label, shape, field] of malformedSchedules) {
@@ -485,12 +576,23 @@ describe('retry', () => {
       let factoryCalls = 0;
       let caught: unknown = null;
       try {
-        await retry(async () => { factoryCalls++; throw new Error('fail'); }, {
-          attempts: 4,
-          sleep: (ms) => { requestedDelays.push(ms); return Promise.resolve(); },
-          ...shape,
-        });
-      } catch (e) { caught = e; }
+        await retry(
+          async () => {
+            factoryCalls++;
+            throw new Error('fail');
+          },
+          {
+            attempts: 4,
+            sleep: (ms) => {
+              requestedDelays.push(ms);
+              return Promise.resolve();
+            },
+            ...shape,
+          },
+        );
+      } catch (e) {
+        caught = e;
+      }
 
       // `OptionsError`, like every other refused argument in the tree — a
       // caller can discriminate it from the error the factory itself threw,
@@ -512,15 +614,20 @@ describe('retry', () => {
     // default, `maxDelayMs: Infinity` is the documented opt-out of the
     // ceiling, and `factor: 1` is the documented constant schedule.
     const requestedDelays: number[] = [];
-    const sleep = (ms: number): Promise<void> => { requestedDelays.push(ms); return Promise.resolve(); };
+    const sleep = (ms: number): Promise<void> => {
+      requestedDelays.push(ms);
+      return Promise.resolve();
+    };
 
     expect(await retry(async () => 'ok', { attempts: 2, delayMs: 0, sleep })).toBe('ok');
-    expect(await retry(async () => 'ok', {
-      attempts: 2,
-      delayMs: 1,
-      maxDelayMs: Number.POSITIVE_INFINITY,
-      sleep,
-    })).toBe('ok');
+    expect(
+      await retry(async () => 'ok', {
+        attempts: 2,
+        delayMs: 1,
+        maxDelayMs: Number.POSITIVE_INFINITY,
+        sleep,
+      }),
+    ).toBe('ok');
     expect(await retry(async () => 'ok', { attempts: 2, delayMs: 1, factor: 1, sleep })).toBe('ok');
     expect(await retry(async () => 'ok', { attempts: 2, delayMs: 1, maxDelayMs: 0, sleep })).toBe('ok');
 

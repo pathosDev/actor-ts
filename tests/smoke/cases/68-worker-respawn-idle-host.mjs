@@ -27,7 +27,10 @@ export const description = 'a pending respawn holds the event loop through its b
 /** Generous for hosted runners; the whole path was 200–300 ms locally. */
 const REPLACEMENT_BUDGET_MS = 10_000;
 
-const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const sleep = (ms) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 /** Poll `predicate` until true or the budget runs out; returns whether it held. */
 async function awaitUntil(predicate, budgetMs) {
@@ -49,7 +52,9 @@ export async function run({ actorTs, loadEntry }) {
   // respawn — resolves a promise.  Waiting on it holds no handle.
   let spawns = 0;
   let onRespawned;
-  const respawned = new Promise((resolve) => { onRespawned = resolve; });
+  const respawned = new Promise((resolve) => {
+    onRespawned = resolve;
+  });
   const countingBackend = {
     containsWorkerErrors: runtimeBackend.containsWorkerErrors,
     spawn(url, options) {

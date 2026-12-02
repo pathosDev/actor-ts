@@ -105,9 +105,8 @@ export class ClusterMailboxDepthAgent {
 
   private start(): void {
     if (this.release !== null) return;
-    this.release = this.cluster._registerEnvelopeHandler(
-      MAILBOX_DEPTH_AGENT_PATH,
-      (envelope, from) => this.onEnvelope(envelope.body, from),
+    this.release = this.cluster._registerEnvelopeHandler(MAILBOX_DEPTH_AGENT_PATH, (envelope, from) =>
+      this.onEnvelope(envelope.body, from),
     );
   }
 

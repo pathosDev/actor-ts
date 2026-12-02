@@ -110,16 +110,13 @@ export class PhiAccrualOptionsValidator extends OptionsValidator<PhiAccrualOptio
     // first frame — the defect this field exists to keep away (#1451).
     const estimate = s.expectedResponseAfterMs;
     if (
-      estimate !== undefined && estimate !== 'auto'
+      estimate !== undefined
+      && estimate !== 'auto'
       && (typeof estimate !== 'number' || !Number.isFinite(estimate) || estimate <= 0)
     ) {
       this.fail('expectedResponseAfterMs', "must be a positive finite number or 'auto'", estimate);
     }
-    if (
-      s.downThreshold !== undefined &&
-      s.unreachableThreshold !== undefined &&
-      s.downThreshold <= s.unreachableThreshold
-    ) {
+    if (s.downThreshold !== undefined && s.unreachableThreshold !== undefined && s.downThreshold <= s.unreachableThreshold) {
       this.fail('downThreshold', 'must exceed unreachableThreshold', s.downThreshold);
     }
   }

@@ -13,9 +13,7 @@ import type { ConfigObject } from '../../../../src/index.js';
 import { OptionsError } from '../../../../src/util/OptionsValidator.js';
 
 function systemWith(config?: ConfigObject): ActorSystem {
-  let options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  let options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (config) options = options.withConfig(config);
   return ActorSystem.create('persistence-ext', options);
 }

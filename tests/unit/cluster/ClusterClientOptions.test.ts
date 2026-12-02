@@ -22,8 +22,7 @@ describe('ClusterClientOptions validation', () => {
   test('rejects empty contactPoints', () => {
     const options = ClusterClientOptions.create().withContactPoints([]);
     expect(() => new ClusterClient(options, noConfig())).toThrow(OptionsError);
-    expect(() => new ClusterClient(options, noConfig()))
-      .toThrow(/contactPoints must contain at least one entry/);
+    expect(() => new ClusterClient(options, noConfig())).toThrow(/contactPoints must contain at least one entry/);
   });
 
   test('rejects missing contactPoints (plain object)', () => {
@@ -31,16 +30,12 @@ describe('ClusterClientOptions validation', () => {
   });
 
   test('rejects a non-positive askTimeoutMs', () => {
-    const options = ClusterClientOptions.create()
-      .withContactPoints(['sys@127.0.0.1:2551'])
-      .withAskTimeoutMs(0);
+    const options = ClusterClientOptions.create().withContactPoints(['sys@127.0.0.1:2551']).withAskTimeoutMs(0);
     expect(() => new ClusterClient(options, noConfig())).toThrow(OptionsError);
   });
 
   test('rejects a non-positive connectTimeoutMs', () => {
-    const options = ClusterClientOptions.create()
-      .withContactPoints(['sys@127.0.0.1:2551'])
-      .withConnectTimeoutMs(0);
+    const options = ClusterClientOptions.create().withContactPoints(['sys@127.0.0.1:2551']).withConnectTimeoutMs(0);
     expect(() => new ClusterClient(options, noConfig())).toThrow(OptionsError);
   });
 
@@ -60,9 +55,7 @@ describe('half a TLS client credential is refused (#1085)', () => {
   const AUTHORITY = '-----BEGIN CERTIFICATE-----\nstand-in-ca\n-----END CERTIFICATE-----\n';
 
   function refusalOf(tls: TlsTransportOptionsType): unknown {
-    const options = ClusterClientOptions.create()
-      .withContactPoints(['sys@127.0.0.1:2551'])
-      .withTls(tls);
+    const options = ClusterClientOptions.create().withContactPoints(['sys@127.0.0.1:2551']).withTls(tls);
     try {
       new ClusterClient(options, noConfig());
       return undefined;

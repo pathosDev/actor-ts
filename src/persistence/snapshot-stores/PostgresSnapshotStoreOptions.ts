@@ -98,7 +98,9 @@ export const PostgresSnapshotStoreOptions = PostgresSnapshotStoreOptionsBuilder;
 
 /** The connection rules every Postgres store shares — see `PostgresOptionsValidatorBase`. */
 export class PostgresSnapshotStoreOptionsValidator extends PostgresOptionsValidatorBase<PostgresSnapshotStoreOptionsType> {
-  constructor() { super('PostgresSnapshotStoreOptions'); }
+  constructor() {
+    super('PostgresSnapshotStoreOptions');
+  }
 
   protected rules(s: Partial<PostgresSnapshotStoreOptionsType>): void {
     this.checkConnection(s);

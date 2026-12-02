@@ -148,8 +148,7 @@ const assertSafeWriteKey = makeKeyValidator(FilesystemWriteKeyRules);
 function isWithinRoot(pathMod: FsModule['path'], root: string, candidate: string): boolean {
   const normalizedRoot = pathMod.resolve(root);
   const normalizedCandidate = pathMod.resolve(candidate);
-  return normalizedCandidate === normalizedRoot
-    || normalizedCandidate.startsWith(normalizedRoot + pathMod.sep);
+  return normalizedCandidate === normalizedRoot || normalizedCandidate.startsWith(normalizedRoot + pathMod.sep);
 }
 
 /**
@@ -180,8 +179,7 @@ function isWithinRoot(pathMod: FsModule['path'], root: string, candidate: string
 function assertWithinRoot(pathMod: FsModule['path'], root: string, fullPath: string): void {
   if (!isWithinRoot(pathMod, root, fullPath)) {
     throw new ObjectStorageBackendError(
-      `path-traversal blocked: resolved path "${pathMod.resolve(fullPath)}" ` +
-      `escapes root "${pathMod.resolve(root)}"`,
+      `path-traversal blocked: resolved path "${pathMod.resolve(fullPath)}" ` + `escapes root "${pathMod.resolve(root)}"`,
     );
   }
 }
@@ -198,11 +196,7 @@ function assertWithinRoot(pathMod: FsModule['path'], root: string, fullPath: str
  * containment check that reads an unreadable path as "absent" has quietly
  * turned itself off.
  */
-async function realPathOrNull(
-  fs: FsModule['fs'],
-  candidate: string,
-  key: string,
-): Promise<string | null> {
+async function realPathOrNull(fs: FsModule['fs'], candidate: string, key: string): Promise<string | null> {
   try {
     return await fs.realpath(candidate);
   } catch (e) {
@@ -248,8 +242,7 @@ async function realPathWithinRoot(
   if (realCandidate === null) return null;
   if (!isWithinRoot(pathMod, realRoot, realCandidate)) {
     throw new ObjectStorageBackendError(
-      `path-traversal blocked for key ${key}: "${candidate}" resolves to ` +
-      `"${realCandidate}", outside root "${realRoot}"`,
+      `path-traversal blocked for key ${key}: "${candidate}" resolves to ` + `"${realCandidate}", outside root "${realRoot}"`,
     );
   }
   return realCandidate;
@@ -277,11 +270,11 @@ export class FilesystemObjectStorageBackend implements ObjectStorageBackend {
   private readonly staleLockMs: number;
 
   constructor(options: FilesystemObjectStorageOptions) {
-    const resolvedOptions = (options as FilesystemObjectStorageOptionsType);
+    const resolvedOptions = options as FilesystemObjectStorageOptionsType;
     new FilesystemObjectStorageOptionsValidator().validate(resolvedOptions);
-    this.dir           = resolvedOptions.dir;
+    this.dir = resolvedOptions.dir;
     this.lockTimeoutMs = resolvedOptions.lockTimeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS;
-    this.staleLockMs   = resolvedOptions.staleLockMs   ?? DEFAULT_STALE_LOCK_MS;
+    this.staleLockMs = resolvedOptions.staleLockMs ?? DEFAULT_STALE_LOCK_MS;
   }
 
   async put(key: string, body: Uint8Array, options: PutOptions = {}): Promise<{ etag: string }> {
@@ -359,9 +352,7 @@ export class FilesystemObjectStorageBackend implements ObjectStorageBackend {
         existing = new Uint8Array(await fs.readFile(fullPath));
       } catch (e) {
         if ((e as { code?: string })?.code !== 'ENOENT') {
-          throw new ObjectStorageBackendError(
-            `filesystem put-read-current failed for ${key}`, e,
-          );
+          throw new ObjectStorageBackendError(`filesystem put-read-current failed for ${key}`, e);
         }
         // ENOENT → object doesn't exist yet; `existing` stays undefined,
         // which is what both CAS branches below read it for.
@@ -373,9 +364,7 @@ export class FilesystemObjectStorageBackend implements ObjectStorageBackend {
       // has already answered.  It used to test the derived etag's
       // definedness instead — same answer, one SHA-256 to reach it.
       if (options.ifNoneMatch === '*' && existing !== undefined) {
-        throw new ObjectStorageConcurrencyError(
-          key, `key ${key} already exists; ifNoneMatch=* rejected`,
-        );
+        throw new ObjectStorageConcurrencyError(key, `key ${key} already exists; ifNoneMatch=* rejected`);
       }
       if (options.ifMatch !== undefined) {
         // Derived inside the branch that reads its value, not beside the
@@ -412,7 +401,11 @@ export class FilesystemObjectStorageBackend implements ObjectStorageBackend {
         await fs.writeFile(tmpPath, body);
         await fs.rename(tmpPath, fullPath);
       } catch (e) {
-        try { await fs.unlink(tmpPath); } catch { /* may not exist */ }
+        try {
+          await fs.unlink(tmpPath);
+        } catch {
+          /* may not exist */
+        }
         throw wrapError(e, ObjectStorageBackendError, `filesystem put-write failed for ${key}`);
       }
 
@@ -442,7 +435,11 @@ export class FilesystemObjectStorageBackend implements ObjectStorageBackend {
           await fs.writeFile(metaTmpPath, meta);
           await fs.rename(metaTmpPath, metaPath);
         } catch (e) {
-          try { await fs.unlink(metaTmpPath); } catch { /* may not exist */ }
+          try {
+            await fs.unlink(metaTmpPath);
+          } catch {
+            /* may not exist */
+          }
           throw wrapError(e, ObjectStorageBackendError, `filesystem put-meta failed for ${key}`);
         }
       }
@@ -491,7 +488,9 @@ export class FilesystemObjectStorageBackend implements ObjectStorageBackend {
         const meta = JSON.parse(metaRaw) as { contentEncoding?: string; contentType?: string };
         contentEncoding = meta.contentEncoding;
         contentType = meta.contentType;
-      } catch { /* unreadable or malformed sidecar → leave undefined */ }
+      } catch {
+        /* unreadable or malformed sidecar → leave undefined */
+      }
     }
     return some({
       body,
@@ -522,12 +521,18 @@ export class FilesystemObjectStorageBackend implements ObjectStorageBackend {
     await realPathWithinRoot(fs, path, realRoot, parentDirectory, key);
     const release = await acquireLock(fs, lockPath, this.lockTimeoutMs, this.staleLockMs);
     try {
-      try { await fs.unlink(fullPath); }
-      catch (e) {
-        if ((e as { code?: string })?.code === 'ENOENT') { /* idempotent */ }
-        else throw wrapError(e, ObjectStorageBackendError, `filesystem delete failed for ${key}`);
+      try {
+        await fs.unlink(fullPath);
+      } catch (e) {
+        if ((e as { code?: string })?.code === 'ENOENT') {
+          /* idempotent */
+        } else throw wrapError(e, ObjectStorageBackendError, `filesystem delete failed for ${key}`);
       }
-      try { await fs.unlink(fullPath + '.meta.json'); } catch { /* sidecar may not exist */ }
+      try {
+        await fs.unlink(fullPath + '.meta.json');
+      } catch {
+        /* sidecar may not exist */
+      }
     } finally {
       await release();
     }
@@ -569,9 +574,7 @@ export class FilesystemObjectStorageBackend implements ObjectStorageBackend {
       // An unresolvable root has nothing to list — the same empty answer the
       // walk's own ENOENT branch gives.
       if (realRoot === null) return [];
-      await realPathWithinRoot(
-        fs, path, realRoot, path.join(root, startDirectory), `list prefix ${options.prefix}`,
-      );
+      await realPathWithinRoot(fs, path, realRoot, path.join(root, startDirectory), `list prefix ${options.prefix}`);
     }
     // Only a positive limit can prune the walk.  `0` and negatives keep
     // whatever the `slice` below has always done with them.
@@ -580,8 +583,9 @@ export class FilesystemObjectStorageBackend implements ObjectStorageBackend {
     const walk = async (rel: string): Promise<void> => {
       const full = path.join(root, rel);
       let entries: DirectoryEntry[];
-      try { entries = await fs.readdir(full, { withFileTypes: true }); }
-      catch (e) {
+      try {
+        entries = await fs.readdir(full, { withFileTypes: true });
+      } catch (e) {
         const code = (e as { code?: string })?.code;
         // A prefix naming a directory nothing ever wrote to is an empty
         // listing, not a fault — reachable only now that the walk starts at
@@ -604,8 +608,8 @@ export class FilesystemObjectStorageBackend implements ObjectStorageBackend {
         if (ent.isDirectory()) {
           await walk(childRel);
         } else if (ent.isFile() && childRel.startsWith(options.prefix)) {
-          if (childRel.endsWith('.meta.json')) continue;        // metadata sidecar
-          if (childRel.endsWith('.lock')) continue;             // per-key write lock
+          if (childRel.endsWith('.meta.json')) continue; // metadata sidecar
+          if (childRel.endsWith('.lock')) continue; // per-key write lock
           // Crash-leftover temp file — a body `put` never got to rename into
           // place, so it is partial and was never a committed object.
           if (TMP_FILE_RE.test(childRel) || LEGACY_TMP_FILE_RE.test(childRel)) continue;
@@ -635,16 +639,10 @@ export class FilesystemObjectStorageBackend implements ObjectStorageBackend {
    * `get` and `list` do not use this: for a read, an absent root simply means
    * nothing is stored, so they take the `null` and answer empty.
    */
-  private async requireCanonicalRoot(
-    fs: FsModule['fs'],
-    key: string,
-    operation: string,
-  ): Promise<string> {
+  private async requireCanonicalRoot(fs: FsModule['fs'], key: string, operation: string): Promise<string> {
     const realRoot = await realPathOrNull(fs, this.dir, key);
     if (realRoot === null) {
-      throw new ObjectStorageBackendError(
-        `filesystem ${operation} failed for ${key}: root "${this.dir}" does not resolve`,
-      );
+      throw new ObjectStorageBackendError(`filesystem ${operation} failed for ${key}: root "${this.dir}" does not resolve`);
     }
     return realRoot;
   }
@@ -662,11 +660,7 @@ export interface DirectoryEntry {
 export type FsModule = {
   fs: {
     mkdir(p: string, opts?: { recursive?: boolean }): Promise<void>;
-    writeFile(
-      p: string,
-      body: Uint8Array | string,
-      options?: { flag?: string; encoding?: string },
-    ): Promise<void>;
+    writeFile(p: string, body: Uint8Array | string, options?: { flag?: string; encoding?: string }): Promise<void>;
     readFile(p: string): Promise<Buffer>;
     readFile(p: string, encoding: 'utf8'): Promise<string>;
     stat(p: string): Promise<{ size: number; mtime: Date }>;
@@ -844,13 +838,13 @@ async function acquireLock(
   // throw on non-EEXIST error, or throw on total-timeout-exhausted.
   for (;;) {
     try {
-      await fs.writeFile(
-        lockPath,
-        `${process.pid} ${new Date().toISOString()}\n`,
-        { flag: 'wx' },
-      );
+      await fs.writeFile(lockPath, `${process.pid} ${new Date().toISOString()}\n`, { flag: 'wx' });
       return async () => {
-        try { await fs.unlink(lockPath); } catch { /* swallow — release is best-effort */ }
+        try {
+          await fs.unlink(lockPath);
+        } catch {
+          /* swallow — release is best-effort */
+        }
       };
     } catch (e) {
       const code = (e as { code?: string })?.code;
@@ -862,9 +856,7 @@ async function acquireLock(
       // benign retry signals; only genuinely unexpected codes (EROFS,
       // ENOSPC, …) should bubble out as a backend error.
       if (code !== 'EEXIST' && code !== 'EPERM' && code !== 'EBUSY') {
-        throw new ObjectStorageBackendError(
-          `failed to acquire lock ${lockPath} (code=${code ?? '<none>'})`, e,
-        );
+        throw new ObjectStorageBackendError(`failed to acquire lock ${lockPath} (code=${code ?? '<none>'})`, e);
       }
       const elapsed = Date.now() - start;
       if (elapsed >= totalTimeoutMs) {
@@ -874,9 +866,7 @@ async function acquireLock(
         // lock disappears between EEXIST and lstat (winner finished mid-
         // check), `continue` lets us retake it normally.
         if (reclaimAttempted) {
-          throw new ObjectStorageBackendError(
-            `timed out acquiring lock ${lockPath} after ${totalTimeoutMs}ms`,
-          );
+          throw new ObjectStorageBackendError(`timed out acquiring lock ${lockPath} after ${totalTimeoutMs}ms`);
         }
         reclaimAttempted = true;
         let entry: { mtime: Date; isFile(): boolean; isSymbolicLink(): boolean };
@@ -904,7 +894,7 @@ async function acquireLock(
           // planted link turned the reclaim into a spin (see `reclaimAttempted`).
           throw new ObjectStorageBackendError(
             `refusing to reclaim lock ${lockPath}: not a regular file `
-            + `(${entry.isSymbolicLink() ? 'symbolic link' : 'directory or special file'})`,
+              + `(${entry.isSymbolicLink() ? 'symbolic link' : 'directory or special file'})`,
           );
         }
         if (Date.now() - entry.mtime.getTime() > staleLockMs) {
@@ -915,12 +905,14 @@ async function acquireLock(
           // follow a link, so the worst a winner of that race gets is our own
           // lock file removed, which is the outcome of an ordinary
           // two-reclaimer race anyway.
-          try { await fs.unlink(lockPath); } catch { /* race with another reclaimer is fine */ }
+          try {
+            await fs.unlink(lockPath);
+          } catch {
+            /* race with another reclaimer is fine */
+          }
           continue;
         }
-        throw new ObjectStorageBackendError(
-          `timed out acquiring lock ${lockPath} after ${totalTimeoutMs}ms`,
-        );
+        throw new ObjectStorageBackendError(`timed out acquiring lock ${lockPath} after ${totalTimeoutMs}ms`);
       }
       await new Promise<void>((r) => setTimeout(r, backoffMs));
       backoffMs = Math.min(100, backoffMs * 2);
@@ -958,7 +950,7 @@ function requireEtagSubtle(): SubtleCrypto {
   try {
     return requireSubtle(
       'The filesystem object-storage backend derives its compare-and-swap '
-      + 'ETag from SHA-256 and so requires WebCrypto — Node, Bun, or Deno.',
+        + 'ETag from SHA-256 and so requires WebCrypto — Node, Bun, or Deno.',
     );
   } catch (e) {
     throw new ObjectStorageBackendError((e as Error).message, e);

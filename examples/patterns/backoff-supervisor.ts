@@ -16,15 +16,9 @@
  *      and replayed against the freshly-spawned incarnation, with their
  *      original senders preserved so the replies still flow back.
  */
-import {
-  Actor,
-  ActorSystem,
-  BackoffSupervisor,
-} from '../../src/index.js';
+import { Actor, ActorSystem, BackoffSupervisor } from '../../src/index.js';
 
-type Command =
-  | { kind: 'fetch'; id: number }
-  | { kind: 'crash' };
+type Command = { kind: 'fetch'; id: number } | { kind: 'crash' };
 
 class FlakyConnector extends Actor<Command> {
   static failuresLeft = 3;

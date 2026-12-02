@@ -53,14 +53,13 @@ type Tier = {
  * series is still short enough to send.
  */
 const TIERS: ReadonlyArray<{ resolutionMs: number; capacity: number }> = [
-  { resolutionMs: 1_000, capacity: 900 },      // 15 minutes at 1s
-  { resolutionMs: 15_000, capacity: 960 },     // 4 hours at 15s
-  { resolutionMs: 120_000, capacity: 720 },    // 24 hours at 2min
+  { resolutionMs: 1_000, capacity: 900 }, // 15 minutes at 1s
+  { resolutionMs: 15_000, capacity: 960 }, // 4 hours at 15s
+  { resolutionMs: 120_000, capacity: 720 }, // 24 hours at 2min
 ];
 
 /** Longest span a client may ask for — the coarsest tier's reach. */
-export const HISTORY_MAXIMUM_SPAN_MS =
-  TIERS[TIERS.length - 1]!.resolutionMs * TIERS[TIERS.length - 1]!.capacity;
+export const HISTORY_MAXIMUM_SPAN_MS = TIERS[TIERS.length - 1]!.resolutionMs * TIERS[TIERS.length - 1]!.capacity;
 
 export class StatsHistoryStore {
   private readonly tiers: Tier[] = TIERS.map((tier) => ({
@@ -84,13 +83,16 @@ export class StatsHistoryStore {
    * impossible (it does not go back that far) and pointless (eighty-six
    * thousand points on a 600-pixel chart).
    */
-  query(spanMs: number, nowMs = Date.now()): {
+  query(
+    spanMs: number,
+    nowMs = Date.now(),
+  ): {
     readonly resolutionMs: number;
     readonly points: ReadonlyArray<HistoryPoint>;
   } {
     const wanted = Math.min(Math.max(spanMs, 1_000), HISTORY_MAXIMUM_SPAN_MS);
-    const tier = this.tiers.find((candidate) =>
-      candidate.resolutionMs * candidate.capacity >= wanted) ?? this.tiers[this.tiers.length - 1]!;
+    const tier =
+      this.tiers.find((candidate) => candidate.resolutionMs * candidate.capacity >= wanted) ?? this.tiers[this.tiers.length - 1]!;
 
     const from = nowMs - wanted;
     const points = tier.points.filter((point) => point.atMs >= from);

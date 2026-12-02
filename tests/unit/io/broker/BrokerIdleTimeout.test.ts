@@ -63,8 +63,13 @@ class DrivableScheduler extends Scheduler {
     const entry: ArmedTask = { delayMs, task, cancelled: false };
     this.armed.push(entry);
     return {
-      cancel: (): boolean => { entry.cancelled = true; return inner.cancel(); },
-      get isCancelled(): boolean { return inner.isCancelled; },
+      cancel: (): boolean => {
+        entry.cancelled = true;
+        return inner.cancel();
+      },
+      get isCancelled(): boolean {
+        return inner.isCancelled;
+      },
     };
   }
 
@@ -76,7 +81,9 @@ class DrivableScheduler extends Scheduler {
   }
 
   /** Run the most recently armed task now, without waiting out its delay. */
-  fireLast(): void { this.last().task(); }
+  fireLast(): void {
+    this.last().task();
+  }
 }
 
 /** Collects warn records so a test can assert a failure was *reported*. */
@@ -85,10 +92,16 @@ class CapturingLogger implements Logger {
   readonly warnings: string[] = [];
   debug(): void {}
   info(): void {}
-  warn(message: string): void { this.warnings.push(message); }
+  warn(message: string): void {
+    this.warnings.push(message);
+  }
   error(): void {}
-  withSource(): Logger { return this; }
-  withFields(): Logger { return this; }
+  withSource(): Logger {
+    return this;
+  }
+  withFields(): Logger {
+    return this;
+  }
 }
 
 /**
@@ -113,20 +126,37 @@ class IdleBroker extends BrokerActor<IdleOptions, never, string> {
     this.abortable = abortable;
   }
 
-  protected configKey(): string { return 'actor-ts.io.broker.idle-fake'; }
-  protected builtInDefaultOptions(): Partial<IdleOptions> { return {}; }
-  protected readOptionsFromConfig(_config: Config): Partial<IdleOptions> { return {}; }
-  protected requiredOptions(): ReadonlyArray<keyof IdleOptions> { return ['endpoint']; }
-  protected endpointLabel(): string { return this.options.endpoint ?? '<none>'; }
+  protected configKey(): string {
+    return 'actor-ts.io.broker.idle-fake';
+  }
+  protected builtInDefaultOptions(): Partial<IdleOptions> {
+    return {};
+  }
+  protected readOptionsFromConfig(_config: Config): Partial<IdleOptions> {
+    return {};
+  }
+  protected requiredOptions(): ReadonlyArray<keyof IdleOptions> {
+    return ['endpoint'];
+  }
+  protected endpointLabel(): string {
+    return this.options.endpoint ?? '<none>';
+  }
 
-  protected override idleTimeoutMs(): number | undefined { return this.options.idleTimeoutMs; }
-  protected override connectTimeoutMs(): number | undefined { return this.options.connectTimeoutMs; }
+  protected override idleTimeoutMs(): number | undefined {
+    return this.options.idleTimeoutMs;
+  }
+  protected override connectTimeoutMs(): number | undefined {
+    return this.options.connectTimeoutMs;
+  }
 
   protected override abortConnectAttempt(cause: Error): void {
     this.aborts.push(cause.message);
     // The unabortable variant delegates to the base implementation — the one
     // that warns instead of quietly doing nothing.
-    if (!this.abortable) { super.abortConnectAttempt(cause); return; }
+    if (!this.abortable) {
+      super.abortConnectAttempt(cause);
+      return;
+    }
     const reject = this.rejectParkedConnect;
     this.rejectParkedConnect = null;
     this.resolveParkedConnect = null;
@@ -152,15 +182,24 @@ class IdleBroker extends BrokerActor<IdleOptions, never, string> {
   protected override onCommand(_command: never): void {}
 
   override async preStart(): Promise<void> {
-    try { await super.preStart(); }
-    finally { this.firstConnectSettled = true; }
+    try {
+      await super.preStart();
+    } finally {
+      this.firstConnectSettled = true;
+    }
   }
 
   /* -------------------------- test surface --------------------------- */
 
-  publicNoteInbound(): void { this.noteInboundActivity(); }
-  publicConnectionState(): string { return this.connectionState; }
-  publicSimulateLoss(): void { this.handleConnectionLost(new Error('simulated loss')); }
+  publicNoteInbound(): void {
+    this.noteInboundActivity();
+  }
+  publicConnectionState(): string {
+    return this.connectionState;
+  }
+  publicSimulateLoss(): void {
+    this.handleConnectionLost(new Error('simulated loss'));
+  }
 
   /**
    * Let a parked connect finish.  A test that leaves one parked would hang
@@ -177,7 +216,9 @@ class IdleBroker extends BrokerActor<IdleOptions, never, string> {
 
 /** A subclass with a connect deadline but no way to abort — the warning path. */
 class UnabortableBroker extends IdleBroker {
-  constructor(options: Partial<IdleOptions> = {}) { super(options, false); }
+  constructor(options: Partial<IdleOptions> = {}) {
+    super(options, false);
+  }
 }
 
 function spawnBroker<B extends IdleBroker>(
@@ -186,7 +227,9 @@ function spawnBroker<B extends IdleBroker>(
   configure: (broker: B) => void = () => {},
 ): Promise<B> {
   let resolve!: (broker: B) => void;
-  const ready = new Promise<B>((r) => { resolve = r; });
+  const ready = new Promise<B>((r) => {
+    resolve = r;
+  });
   system.spawnAnonymous(() => {
     const broker = make();
     configure(broker);
@@ -199,7 +242,8 @@ function spawnBroker<B extends IdleBroker>(
 /** Wait for `preStart`'s first connect attempt to settle, either way. */
 function awaitFirstConnect(broker: IdleBroker): Promise<void> {
   return awaitCondition(() => broker.firstConnectSettled, {
-    timeoutMs: 4_000, label: "the broker's first connect attempt settled",
+    timeoutMs: 4_000,
+    label: "the broker's first connect attempt settled",
   });
 }
 
@@ -207,11 +251,14 @@ function awaitFirstConnect(broker: IdleBroker): Promise<void> {
 function collectDisconnectCauses(system: ActorSystem): string[] {
   const causes: string[] = [];
   system.eventStream.subscribe(
-    system.spawnAnonymous(() => new (class extends Actor<unknown> {
-      override onReceive(message: unknown): void {
-        causes.push((message as BrokerDisconnected).cause?.message ?? '<no cause>');
-      }
-    })()),
+    system.spawnAnonymous(
+      () =>
+        new (class extends Actor<unknown> {
+          override onReceive(message: unknown): void {
+            causes.push((message as BrokerDisconnected).cause?.message ?? '<no cause>');
+          }
+        })(),
+    ),
     BrokerDisconnected,
   );
   return causes;
@@ -223,18 +270,23 @@ describe('BrokerActor — read-idle deadline (#753)', () => {
   test('inbound silence past the deadline reports the loss and reconnects', async () => {
     const system = createTestActorSystem({ name: 'idle-expire' });
     const causes = collectDisconnectCauses(system);
-    const broker = await spawnBroker(system, () => new IdleBroker({
-      endpoint: 'silent.local',
-      idleTimeoutMs: 20,
-      reconnect: { initialDelayMs: 5, maxDelayMs: 5, randomFactor: 0 },
-    }));
+    const broker = await spawnBroker(
+      system,
+      () =>
+        new IdleBroker({
+          endpoint: 'silent.local',
+          idleTimeoutMs: 20,
+          reconnect: { initialDelayMs: 5, maxDelayMs: 5, randomFactor: 0 },
+        }),
+    );
     await awaitFirstConnect(broker);
     expect(broker.publicConnectionState()).toBe('connected');
 
     // Nothing ever calls noteInboundActivity — which is exactly a peer that
     // has vanished without saying so.
     await awaitCondition(() => causes.length > 0, {
-      timeoutMs: 4_000, label: 'the idle deadline reported the connection lost',
+      timeoutMs: 4_000,
+      label: 'the idle deadline reported the connection lost',
     });
     expect(causes[0]).toContain('idle timeout');
     expect(causes[0]).toContain('silent.local');
@@ -242,7 +294,8 @@ describe('BrokerActor — read-idle deadline (#753)', () => {
     // The point of routing through handleConnectionLost: the reconnect
     // machinery runs, rather than the actor sitting on a dead connection.
     await awaitCondition(() => broker.connectAttempts >= 2, {
-      timeoutMs: 4_000, label: 'the idle timeout started a reconnect cycle',
+      timeoutMs: 4_000,
+      label: 'the idle timeout started a reconnect cycle',
     });
     await system.terminate();
   });
@@ -254,9 +307,15 @@ describe('BrokerActor — read-idle deadline (#753)', () => {
     const baseline = scheduler.armed.length;
     // Long enough that the real timer cannot fire during the test — the firing
     // is done by hand, so what is asserted is the callback's decision.
-    const broker = await spawnBroker(system, () => new IdleBroker({
-      endpoint: 'busy.local', idleTimeoutMs: 60_000, reconnect: false,
-    }));
+    const broker = await spawnBroker(
+      system,
+      () =>
+        new IdleBroker({
+          endpoint: 'busy.local',
+          idleTimeoutMs: 60_000,
+          reconnect: false,
+        }),
+    );
     await awaitFirstConnect(broker);
     expect(scheduler.armed.length).toBe(baseline + 1);
     expect(scheduler.last().delayMs).toBe(60_000);
@@ -277,9 +336,14 @@ describe('BrokerActor — read-idle deadline (#753)', () => {
     const scheduler = new DrivableScheduler();
     const system = createTestActorSystem({ name: 'idle-off', scheduler });
     const baseline = scheduler.armed.length;
-    const broker = await spawnBroker(system, () => new IdleBroker({
-      endpoint: 'quiet.local', reconnect: false,
-    }));
+    const broker = await spawnBroker(
+      system,
+      () =>
+        new IdleBroker({
+          endpoint: 'quiet.local',
+          reconnect: false,
+        }),
+    );
     await awaitFirstConnect(broker);
     // A successful connect with reconnect off schedules nothing of its own, so
     // a one-shot armed here could only be the deadline.
@@ -292,9 +356,15 @@ describe('BrokerActor — read-idle deadline (#753)', () => {
     const scheduler = new DrivableScheduler();
     const system = createTestActorSystem({ name: 'idle-dropped', scheduler });
     const baseline = scheduler.armed.length;
-    const broker = await spawnBroker(system, () => new IdleBroker({
-      endpoint: 'dropped.local', idleTimeoutMs: 60_000, reconnect: false,
-    }));
+    const broker = await spawnBroker(
+      system,
+      () =>
+        new IdleBroker({
+          endpoint: 'dropped.local',
+          idleTimeoutMs: 60_000,
+          reconnect: false,
+        }),
+    );
     await awaitFirstConnect(broker);
     const deadline = scheduler.armed[baseline]!;
 
@@ -313,9 +383,15 @@ describe('BrokerActor — read-idle deadline (#753)', () => {
     const scheduler = new DrivableScheduler();
     const system = createTestActorSystem({ name: 'idle-stop', scheduler });
     const causes = collectDisconnectCauses(system);
-    const broker = await spawnBroker(system, () => new IdleBroker({
-      endpoint: 'stopped.local', idleTimeoutMs: 60_000, reconnect: false,
-    }));
+    const broker = await spawnBroker(
+      system,
+      () =>
+        new IdleBroker({
+          endpoint: 'stopped.local',
+          idleTimeoutMs: 60_000,
+          reconnect: false,
+        }),
+    );
     await awaitFirstConnect(broker);
     const deadline = scheduler.last();
     expect(deadline.delayMs).toBe(60_000);
@@ -339,7 +415,9 @@ describe('BrokerActor — connect deadline (#753)', () => {
     const broker = await spawnBroker(
       system,
       () => new IdleBroker({ endpoint: 'stalled.local', connectTimeoutMs: 20, reconnect: false }),
-      (b) => { b.parkConnect = true; },
+      (b) => {
+        b.parkConnect = true;
+      },
     );
     await awaitFirstConnect(broker);
     expect(broker.aborts.length).toBe(1);
@@ -353,9 +431,15 @@ describe('BrokerActor — connect deadline (#753)', () => {
     const scheduler = new DrivableScheduler();
     const system = createTestActorSystem({ name: 'connect-in-time', scheduler });
     const baseline = scheduler.armed.length;
-    const broker = await spawnBroker(system, () => new IdleBroker({
-      endpoint: 'prompt.local', connectTimeoutMs: 60_000, reconnect: false,
-    }));
+    const broker = await spawnBroker(
+      system,
+      () =>
+        new IdleBroker({
+          endpoint: 'prompt.local',
+          connectTimeoutMs: 60_000,
+          reconnect: false,
+        }),
+    );
     await awaitFirstConnect(broker);
     expect(broker.aborts).toEqual([]);
     expect(broker.publicConnectionState()).toBe('connected');
@@ -369,17 +453,21 @@ describe('BrokerActor — connect deadline (#753)', () => {
   test('a deadline nothing can act on is reported, not swallowed', async () => {
     const logger = new CapturingLogger();
     const system = createTestActorSystem({
-      name: 'connect-unabortable', logger, logLevel: LogLevel.Warn,
+      name: 'connect-unabortable',
+      logger,
+      logLevel: LogLevel.Warn,
     });
     const broker = await spawnBroker(
       system,
       () => new UnabortableBroker({ endpoint: 'deaf.local', connectTimeoutMs: 20, reconnect: false }),
-      (b) => { b.parkConnect = true; },
+      (b) => {
+        b.parkConnect = true;
+      },
     );
-    await awaitCondition(
-      () => logger.warnings.some((w) => w.includes('cannot abort an in-flight connect')),
-      { timeoutMs: 4_000, label: 'the unabortable connect deadline was reported' },
-    );
+    await awaitCondition(() => logger.warnings.some((w) => w.includes('cannot abort an in-flight connect')), {
+      timeoutMs: 4_000,
+      label: 'the unabortable connect deadline was reported',
+    });
     // The attempt really does keep running — that is what the warning says,
     // and claiming otherwise is how #751 happened one interface over.
     expect(broker.firstConnectSettled).toBe(false);

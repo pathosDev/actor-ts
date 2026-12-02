@@ -58,8 +58,7 @@ describe('the German chat-sample mirror translates its code comments', () => {
 
   test('no German code comment is still the English one', () => {
     const english = new Set(fenceComments(ENGLISH_PAGE).map((comment) => comment.text));
-    const untranslated = fenceComments(GERMAN_PAGE)
-      .filter((comment) => english.has(comment.text));
+    const untranslated = fenceComments(GERMAN_PAGE).filter((comment) => english.has(comment.text));
 
     expect(
       untranslated.map((comment) => `${GERMAN_PAGE}:${comment.lineNumber}  ${comment.text}`),

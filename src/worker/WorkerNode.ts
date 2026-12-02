@@ -1,17 +1,8 @@
 import { NodeAddress } from '../cluster/NodeAddress.js';
-import {
-  MessageChannelTransport,
-  type BrokeredMessage,
-  type PortLike,
-} from '../cluster/transports/MessageChannelTransport.js';
+import { MessageChannelTransport, type BrokeredMessage, type PortLike } from '../cluster/transports/MessageChannelTransport.js';
 import type { Transport } from '../cluster/Transport.js';
 import { nodeWorkerScope, webWorkerScope, type WorkerScope } from '../runtime/worker/WorkerScope.js';
-import type {
-  WorkerHelloMessage,
-  WorkerInitMessage,
-  WorkerReadyMessage,
-  WorkerTransportMessage,
-} from './WorkerCluster.js';
+import type { WorkerHelloMessage, WorkerInitMessage, WorkerReadyMessage, WorkerTransportMessage } from './WorkerCluster.js';
 
 export interface WorkerNodeContext<TInit = unknown> {
   readonly self: NodeAddress;
@@ -42,7 +33,7 @@ export const WorkerNode = {
   async join<TInit = unknown>(): Promise<WorkerNodeContext<TInit>> {
     // The Web Worker scope is found synchronously so the hello can go out in
     // this very turn; only the Node fallback needs an import.
-    const scope = webWorkerScope() ?? await nodeWorkerScope();
+    const scope = webWorkerScope() ?? (await nodeWorkerScope());
     if (scope === null) throw new Error('WorkerNode.join() must run inside a Worker');
 
     // ---- Phase 1: wait for the init frame from main. ----
@@ -118,9 +109,8 @@ export const WorkerNode = {
       transport,
       initData: init.data as TInit,
       ready(data?: unknown): void {
-        const message: WorkerReadyMessage = data === undefined
-          ? { kind: 'worker-ready', self: init.self }
-          : { kind: 'worker-ready', self: init.self, data };
+        const message: WorkerReadyMessage =
+          data === undefined ? { kind: 'worker-ready', self: init.self } : { kind: 'worker-ready', self: init.self, data };
         scope.post(message);
       },
     };
@@ -142,8 +132,12 @@ function buildWorkerPort(scope: WorkerScope): PortLike {
       const message: WorkerTransportMessage = { kind: 'worker-transport', envelope };
       scope.post(message);
     },
-    get onmessage() { return handler; },
-    set onmessage(h: ((e: { data: unknown }) => void) | null) { handler = h; },
+    get onmessage() {
+      return handler;
+    },
+    set onmessage(h: ((e: { data: unknown }) => void) | null) {
+      handler = h;
+    },
     close() {
       handler = null;
       scope.offMessage(listener);

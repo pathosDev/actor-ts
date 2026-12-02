@@ -58,8 +58,7 @@ describe('FrameDecoder honours maxDocumentBytes', () => {
     // Four bytes of header and nothing else is enough to refuse.
     const decoder = new FrameDecoder(undefined, { maxDocumentBytes: 1024 });
 
-    expect(() => decoder.push(headerClaiming(64 * 1024)))
-      .toThrow(/exceeds maxDocumentBytes 1024/);
+    expect(() => decoder.push(headerClaiming(64 * 1024))).toThrow(/exceeds maxDocumentBytes 1024/);
   });
 
   test('a frame inside the ceiling still decodes', () => {
@@ -86,7 +85,8 @@ describe('FrameDecoder honours maxDocumentBytes', () => {
     const decoder = new FrameDecoder(2048, { maxDocumentBytes: 1024 });
 
     expect(() => decoder.push(headerClaiming(4096))).toThrow(/maxFrameBytes 2048/);
-    expect(() => new FrameDecoder(8192, { maxDocumentBytes: 1024 }).push(headerClaiming(4096)))
-      .toThrow(/exceeds maxDocumentBytes 1024/);
+    expect(() => new FrameDecoder(8192, { maxDocumentBytes: 1024 }).push(headerClaiming(4096))).toThrow(
+      /exceeds maxDocumentBytes 1024/,
+    );
   });
 });

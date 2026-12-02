@@ -46,11 +46,12 @@ const MAXIMUM_DOCUMENT_BYTES = 384;
 const MAXIMUM_NESTING_DEPTH = 4;
 
 /** `undefined` lists every name, so it means here what it means to `decodeJsonTree`. */
-const decoderFor = (tags: readonly JsonTreeTagName[] | undefined): FrameDecoder => new FrameDecoder(
-  MAXIMUM_FRAME_BYTES,
-  { maxNestingDepth: MAXIMUM_NESTING_DEPTH, maxDocumentBytes: MAXIMUM_DOCUMENT_BYTES },
-  { admittedTags: tags ?? JSON_TREE_TAG_NAMES },
-);
+const decoderFor = (tags: readonly JsonTreeTagName[] | undefined): FrameDecoder =>
+  new FrameDecoder(
+    MAXIMUM_FRAME_BYTES,
+    { maxNestingDepth: MAXIMUM_NESTING_DEPTH, maxDocumentBytes: MAXIMUM_DOCUMENT_BYTES },
+    { admittedTags: tags ?? JSON_TREE_TAG_NAMES },
+  );
 
 /** What a whole stream amounted to: the frames, the refusals, the bytes held back, and the error that ended it. */
 type StreamResult = {
@@ -69,7 +70,9 @@ function feed(chunks: readonly Uint8Array[], tags: readonly JsonTreeTagName[] | 
     const outcome = outcomeOf(() => decoder.push(chunk));
     if (outcome.kind === 'threw') {
       return {
-        frames, refused: decoder.refusedFrames, pending: decoder.pendingBytes(),
+        frames,
+        refused: decoder.refusedFrames,
+        pending: decoder.pendingBytes(),
         error: String((outcome.error as Error).message),
         foreign: foreignError(outcome, [FrameDecodeError]),
       };
@@ -127,116 +130,135 @@ const canonical = (frame: unknown): number[] => [...new CborEncoder().encode(fra
 
 describe('FrameDecoder over arbitrary bytes', () => {
   test('property: noise in any split returns frames or throws FrameDecodeError, the same for every split', () => {
-    fc.assert(fc.property(fc.uint8Array({ maxLength: 160 }), splits, admittedTagsArbitrary(), (bytes, lengths, tags) => {
-      const whole = feed([bytes], tags);
-      const split = feed(chunksOf(bytes, lengths), tags);
-      expect([whole.foreign, split.foreign]).toEqual([null, null]);
-      expect(comparable(split, whole)).toEqual(comparable(whole, whole));
-      const admitted = tags === undefined ? undefined : new Set(tags);
-      expect(split.frames.flatMap((frame) => unadmittedClassesIn(frame, admitted))).toEqual([]);
-      expect(split.pending).toBeLessThanOrEqual(bytes.byteLength);
-    }));
+    fc.assert(
+      fc.property(fc.uint8Array({ maxLength: 160 }), splits, admittedTagsArbitrary(), (bytes, lengths, tags) => {
+        const whole = feed([bytes], tags);
+        const split = feed(chunksOf(bytes, lengths), tags);
+        expect([whole.foreign, split.foreign]).toEqual([null, null]);
+        expect(comparable(split, whole)).toEqual(comparable(whole, whole));
+        const admitted = tags === undefined ? undefined : new Set(tags);
+        expect(split.frames.flatMap((frame) => unadmittedClassesIn(frame, admitted))).toEqual([]);
+        expect(split.pending).toBeLessThanOrEqual(bytes.byteLength);
+      }),
+    );
   });
 
   test('property: a frame stream cut at every offset decodes exactly as the uncut stream', () => {
-    fc.assert(fc.property(documents, admittedTagsArbitrary(), (values, tags) => {
-      const stream = streamOf(values);
-      const whole = feed([stream], tags);
-      expect(whole.foreign).toBeNull();
-      const disagreeing: number[] = [];
-      for (let cut = 0; cut <= stream.byteLength; cut++) {
-        const split = feed([stream.subarray(0, cut), stream.subarray(cut)], tags);
-        if (split.foreign !== null) disagreeing.push(cut);
-        else if (!Bun.deepEquals(comparable(split, whole), comparable(whole, whole), true)) disagreeing.push(cut);
-      }
-      expect(disagreeing).toEqual([]);
-    }));
+    fc.assert(
+      fc.property(documents, admittedTagsArbitrary(), (values, tags) => {
+        const stream = streamOf(values);
+        const whole = feed([stream], tags);
+        expect(whole.foreign).toBeNull();
+        const disagreeing: number[] = [];
+        for (let cut = 0; cut <= stream.byteLength; cut++) {
+          const split = feed([stream.subarray(0, cut), stream.subarray(cut)], tags);
+          if (split.foreign !== null) disagreeing.push(cut);
+          else if (!Bun.deepEquals(comparable(split, whole), comparable(whole, whole), true)) disagreeing.push(cut);
+        }
+        expect(disagreeing).toEqual([]);
+      }),
+    );
   });
 
   test('property: a length prefix or payload byte overwritten with anything is refused with FrameDecodeError', () => {
-    fc.assert(fc.property(
-      documents, byteReplacementsArbitrary(), fc.option(fc.oneof(fc.nat({ max: 2 * MAXIMUM_FRAME_BYTES }), fc.nat({ max: 0xffffffff })), { nil: undefined }), splits, admittedTagsArbitrary(),
-      (values, replacements, claim, lengths, tags) => {
-        const stream = withBytesReplaced(streamOf(values), replacements);
-        if (claim !== undefined) new DataView(stream.buffer).setUint32(0, claim, false);
-        const whole = feed([stream], tags);
-        const split = feed(chunksOf(stream, lengths), tags);
-        expect([whole.foreign, split.foreign]).toEqual([null, null]);
-        expect(comparable(split, whole)).toEqual(comparable(whole, whole));
-        // A claim past either cap is refused on the header, before its payload is buffered.
-        if (claim !== undefined && claim > MAXIMUM_FRAME_BYTES) expect(whole.error).toContain('maxFrameBytes');
-        else if (claim !== undefined && claim > MAXIMUM_DOCUMENT_BYTES) expect(whole.error).toContain('maxDocumentBytes');
-      },
-    ));
+    fc.assert(
+      fc.property(
+        documents,
+        byteReplacementsArbitrary(),
+        fc.option(fc.oneof(fc.nat({ max: 2 * MAXIMUM_FRAME_BYTES }), fc.nat({ max: 0xffffffff })), { nil: undefined }),
+        splits,
+        admittedTagsArbitrary(),
+        (values, replacements, claim, lengths, tags) => {
+          const stream = withBytesReplaced(streamOf(values), replacements);
+          if (claim !== undefined) new DataView(stream.buffer).setUint32(0, claim, false);
+          const whole = feed([stream], tags);
+          const split = feed(chunksOf(stream, lengths), tags);
+          expect([whole.foreign, split.foreign]).toEqual([null, null]);
+          expect(comparable(split, whole)).toEqual(comparable(whole, whole));
+          // A claim past either cap is refused on the header, before its payload is buffered.
+          if (claim !== undefined && claim > MAXIMUM_FRAME_BYTES) expect(whole.error).toContain('maxFrameBytes');
+          else if (claim !== undefined && claim > MAXIMUM_DOCUMENT_BYTES) expect(whole.error).toContain('maxDocumentBytes');
+        },
+      ),
+    );
   });
 
   test('property: every frame is what the JSON-tree walker makes of its payload, under the same list and ceiling', () => {
-    fc.assert(fc.property(documents, admittedTagsArbitrary(), (values, tags) => {
-      const fitting = values.filter((value) => new TextEncoder().encode(JSON.stringify(value)).byteLength <= MAXIMUM_DOCUMENT_BYTES);
-      fc.pre(fitting.length > 0);
-      const expectedFrames: unknown[] = [];
-      let expectedRefusals = 0;
-      let expectedError: string | null = null;
-      for (const value of fitting) {
-        // The walker is handed what the wire carried, not the generated value:
-        // `JSON.stringify(-0)` is `0`, so the two differ by exactly the frame.
-        const carried: unknown = JSON.parse(JSON.stringify(value));
-        const reference = outcomeOf(() => decodeJsonTree(carried, { maxNestingDepth: MAXIMUM_NESTING_DEPTH, tags }));
-        if (reference.kind === 'decoded') {
-          expectedFrames.push(reference.value);
-        } else if (reference.error instanceof RefusedTagError) {
-          expectedRefusals += 1;
-        } else {
-          expect(reference.error).toBeInstanceOf(SerializationError);
-          expectedError = `Invalid wire frame payload: ${(reference.error as Error).message}`;
-          break;
+    fc.assert(
+      fc.property(documents, admittedTagsArbitrary(), (values, tags) => {
+        const fitting = values.filter(
+          (value) => new TextEncoder().encode(JSON.stringify(value)).byteLength <= MAXIMUM_DOCUMENT_BYTES,
+        );
+        fc.pre(fitting.length > 0);
+        const expectedFrames: unknown[] = [];
+        let expectedRefusals = 0;
+        let expectedError: string | null = null;
+        for (const value of fitting) {
+          // The walker is handed what the wire carried, not the generated value:
+          // `JSON.stringify(-0)` is `0`, so the two differ by exactly the frame.
+          const carried: unknown = JSON.parse(JSON.stringify(value));
+          const reference = outcomeOf(() => decodeJsonTree(carried, { maxNestingDepth: MAXIMUM_NESTING_DEPTH, tags }));
+          if (reference.kind === 'decoded') {
+            expectedFrames.push(reference.value);
+          } else if (reference.error instanceof RefusedTagError) {
+            expectedRefusals += 1;
+          } else {
+            expect(reference.error).toBeInstanceOf(SerializationError);
+            expectedError = `Invalid wire frame payload: ${(reference.error as Error).message}`;
+            break;
+          }
         }
-      }
-      const result = feed([streamOf(fitting)], tags);
-      expect(result.foreign).toBeNull();
-      expect(result.error).toBe(expectedError);
-      if (expectedError === null) {
-        expect(result.frames.map(canonical)).toEqual(expectedFrames.map(canonical));
-        expect(result.refused).toBe(expectedRefusals);
-      }
-    }));
+        const result = feed([streamOf(fitting)], tags);
+        expect(result.foreign).toBeNull();
+        expect(result.error).toBe(expectedError);
+        if (expectedError === null) {
+          expect(result.frames.map(canonical)).toEqual(expectedFrames.map(canonical));
+          expect(result.refused).toBe(expectedRefusals);
+        }
+      }),
+    );
   });
 
   test('property: a payload nested far past the depth ceiling ends the connection with FrameDecodeError', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 50_000 }), fc.constantFrom('[', '{"a":'), (depth, opener) => {
-      const closer = opener === '[' ? ']' : '}';
-      const payload = new TextEncoder().encode(opener.repeat(depth) + '0' + closer.repeat(depth));
-      const decoder = new FrameDecoder(payload.byteLength + 4, { maxNestingDepth: MAXIMUM_NESTING_DEPTH });
-      const outcome = outcomeOf(() => decoder.push(frameOf(payload)));
-      expect(foreignError(outcome, [FrameDecodeError])).toBeNull();
-      // `depth` containers put the innermost one at level depth - 1.
-      expect(outcome.kind).toBe(depth - 1 > MAXIMUM_NESTING_DEPTH ? 'threw' : 'decoded');
-    }), { numRuns: 40 });
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 50_000 }), fc.constantFrom('[', '{"a":'), (depth, opener) => {
+        const closer = opener === '[' ? ']' : '}';
+        const payload = new TextEncoder().encode(opener.repeat(depth) + '0' + closer.repeat(depth));
+        const decoder = new FrameDecoder(payload.byteLength + 4, { maxNestingDepth: MAXIMUM_NESTING_DEPTH });
+        const outcome = outcomeOf(() => decoder.push(frameOf(payload)));
+        expect(foreignError(outcome, [FrameDecodeError])).toBeNull();
+        // `depth` containers put the innermost one at level depth - 1.
+        expect(outcome.kind).toBe(depth - 1 > MAXIMUM_NESTING_DEPTH ? 'threw' : 'decoded');
+      }),
+      { numRuns: 40 },
+    );
   });
 
   test('property: assembling any stream in any split copies each byte a bounded number of times', () => {
-    fc.assert(fc.property(documents, splits, (values, lengths) => {
-      const stream = streamOf(values);
-      const realSet = Uint8Array.prototype.set;
-      const realCopyWithin = Uint8Array.prototype.copyWithin;
-      let copied = 0;
-      Uint8Array.prototype.set = function (this: Uint8Array, source: ArrayLike<number>, offset?: number): void {
-        copied += source.length;
-        realSet.call(this, source, offset);
-      };
-      Uint8Array.prototype.copyWithin = function (this: Uint8Array, target: number, start: number, end?: number): Uint8Array {
-        copied += (end ?? this.length) - start;
-        return realCopyWithin.call(this, target, start, end);
-      };
-      try {
-        feed(chunksOf(stream, lengths), undefined);
-      } finally {
-        Uint8Array.prototype.set = realSet;
-        Uint8Array.prototype.copyWithin = realCopyWithin;
-      }
-      // Once on arrival, plus once per doubling and per compaction a byte
-      // lives through — a constant multiple, never a function of the split.
-      expect(copied).toBeLessThanOrEqual(stream.byteLength * 4);
-    }));
+    fc.assert(
+      fc.property(documents, splits, (values, lengths) => {
+        const stream = streamOf(values);
+        const realSet = Uint8Array.prototype.set;
+        const realCopyWithin = Uint8Array.prototype.copyWithin;
+        let copied = 0;
+        Uint8Array.prototype.set = function (this: Uint8Array, source: ArrayLike<number>, offset?: number): void {
+          copied += source.length;
+          realSet.call(this, source, offset);
+        };
+        Uint8Array.prototype.copyWithin = function (this: Uint8Array, target: number, start: number, end?: number): Uint8Array {
+          copied += (end ?? this.length) - start;
+          return realCopyWithin.call(this, target, start, end);
+        };
+        try {
+          feed(chunksOf(stream, lengths), undefined);
+        } finally {
+          Uint8Array.prototype.set = realSet;
+          Uint8Array.prototype.copyWithin = realCopyWithin;
+        }
+        // Once on arrival, plus once per doubling and per compaction a byte
+        // lives through — a constant multiple, never a function of the split.
+        expect(copied).toBeLessThanOrEqual(stream.byteLength * 4);
+      }),
+    );
   });
 });

@@ -62,10 +62,7 @@ import {
   readCassandraSnapshotStoreOptionsFromConfig,
 } from '../../../src/persistence/journals/CassandraPluginOptions.js';
 import { readInMemorySnapshotStoreOptionsFromConfig } from '../../../src/persistence/snapshot-stores/InMemorySnapshotStoreOptions.js';
-import {
-  readPersistencePluginIdsFromConfig,
-  type PersistencePluginIds,
-} from '../../../src/persistence/PersistenceExtension.js';
+import { readPersistencePluginIdsFromConfig, type PersistencePluginIds } from '../../../src/persistence/PersistenceExtension.js';
 import { DEFAULT_MONGO_AUTO_CREATE_INDEXES } from '../../../src/persistence/Constants.js';
 import { DEFAULT_MONGO_DATABASE } from '../../../src/persistence/journals/MongoClient.js';
 import {
@@ -159,15 +156,17 @@ describe('readSqliteJournalOptionsFromConfig', () => {
   });
 
   test('reads every leaf, kebab mapped to camelCase and the duration to ms', () => {
-    const options = readSqliteJournalOptionsFromConfig(sqliteConfig(
-      ConfigKeys.persistence.journal.sqlite.root,
-      `
+    const options = readSqliteJournalOptionsFromConfig(
+      sqliteConfig(
+        ConfigKeys.persistence.journal.sqlite.root,
+        `
         path = "./events.db"
         events-table = "journal"
         wal = on
         busy-timeout = 250ms
       `,
-    ));
+      ),
+    );
 
     expectExactOptions(options, {
       path: './events.db',
@@ -181,9 +180,7 @@ describe('readSqliteJournalOptionsFromConfig', () => {
     // `""` is the placeholder the block publishes for "not set".  Forwarded
     // verbatim it would be a value the operator never wrote, and the store
     // would refuse an empty path instead of reporting a missing one (#1492).
-    const options = readSqliteJournalOptionsFromConfig(
-      sqliteConfig(ConfigKeys.persistence.journal.sqlite.root, 'path = ""'),
-    );
+    const options = readSqliteJournalOptionsFromConfig(sqliteConfig(ConfigKeys.persistence.journal.sqlite.root, 'path = ""'));
 
     expectExactOptions(options, {});
   });
@@ -191,10 +188,9 @@ describe('readSqliteJournalOptionsFromConfig', () => {
   test('a live object written into the block is not read, whatever it is called', () => {
     // The mitigation is the absent path, not a filter that could be forgotten:
     // a driver, a pre-opened handle and a serializer have no leaf at all.
-    const options = readSqliteJournalOptionsFromConfig(sqliteConfig(
-      ConfigKeys.persistence.journal.sqlite.root,
-      'driver = "bun:sqlite", database = "handle", serializer = "cbor"',
-    ));
+    const options = readSqliteJournalOptionsFromConfig(
+      sqliteConfig(ConfigKeys.persistence.journal.sqlite.root, 'driver = "bun:sqlite", database = "handle", serializer = "cbor"'),
+    );
 
     expectExactOptions(options, {});
     expect(JSON.stringify(options)).not.toContain('cbor');
@@ -208,10 +204,7 @@ describe('readSqliteJournalOptionsFromConfig', () => {
       actor-ts.persistence.journal.app.events-table = "custom"
     `);
 
-    expectExactOptions(
-      readSqliteJournalOptionsFromConfig(config, 'actor-ts.persistence.journal.app'),
-      { eventsTable: 'custom' },
-    );
+    expectExactOptions(readSqliteJournalOptionsFromConfig(config, 'actor-ts.persistence.journal.app'), { eventsTable: 'custom' });
     expectExactOptions(readSqliteJournalOptionsFromConfig(config), { eventsTable: 'canonical' });
   });
 });
@@ -242,10 +235,12 @@ describe('readSqliteSnapshotStoreOptionsFromConfig', () => {
   });
 
   test('reads every leaf', () => {
-    const options = readSqliteSnapshotStoreOptionsFromConfig(sqliteConfig(
-      ConfigKeys.persistence.snapshotStore.sqlite.root,
-      'path = "./snap.db", snapshots-table = "snaps", keep-n = 5, busy-timeout = 2s',
-    ));
+    const options = readSqliteSnapshotStoreOptionsFromConfig(
+      sqliteConfig(
+        ConfigKeys.persistence.snapshotStore.sqlite.root,
+        'path = "./snap.db", snapshots-table = "snaps", keep-n = 5, busy-timeout = 2s',
+      ),
+    );
 
     expectExactOptions(options, {
       path: './snap.db',
@@ -282,10 +277,12 @@ describe('readSqliteDurableStateStoreOptionsFromConfig', () => {
   });
 
   test('reads every leaf', () => {
-    const options = readSqliteDurableStateStoreOptionsFromConfig(sqliteConfig(
-      ConfigKeys.persistence.durableState.sqlite.root,
-      'path = "./state.db", table = "kv", auto-create-tables = off, busy-timeout = 100ms',
-    ));
+    const options = readSqliteDurableStateStoreOptionsFromConfig(
+      sqliteConfig(
+        ConfigKeys.persistence.durableState.sqlite.root,
+        'path = "./state.db", table = "kv", auto-create-tables = off, busy-timeout = 100ms',
+      ),
+    );
 
     expectExactOptions(options, {
       path: './state.db',
@@ -301,10 +298,7 @@ describe('the three blocks are read independently', () => {
     // All three carry a `path` and a `busy-timeout`, so a reader that composed
     // its paths from the wrong root would read plausible values and pass every
     // assertion above.
-    const config = sqliteConfig(
-      ConfigKeys.persistence.journal.sqlite.root,
-      'path = "./events.db", busy-timeout = 7s',
-    );
+    const config = sqliteConfig(ConfigKeys.persistence.journal.sqlite.root, 'path = "./events.db", busy-timeout = 7s');
 
     expectExactOptions(readSqliteJournalOptionsFromConfig(config), { path: './events.db', busyTimeoutMs: 7_000 });
     expectExactOptions(readSqliteSnapshotStoreOptionsFromConfig(config), {});
@@ -495,9 +489,7 @@ describe('the relational family reads its own block', () => {
     // Every one of the fifteen blocks spells its table leaves the same way, so
     // a reader pointed at a sibling root reads a real value and looks correct.
     const others = relationalReaders.filter((entry) => entry.root !== root);
-    const config = Config.parseString(
-      others.map((entry) => `${entry.root}.auto-create-tables = off`).join('\n'),
-    );
+    const config = Config.parseString(others.map((entry) => `${entry.root}.auto-create-tables = off`).join('\n'));
 
     expectExactOptions(read(config), {});
   });
@@ -519,31 +511,37 @@ describe('the relational connection halves', () => {
   });
 
   test('libSQL reads url and auth-token, and drops both when empty', () => {
-    const set = readLibSqlJournalOptionsFromConfig(Config.parseString(`
+    const set = readLibSqlJournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.libsql.root} {
         url = "libsql://db.turso.io"
         auth-token = "secret"
       }
-    `));
-    const unset = readLibSqlJournalOptionsFromConfig(Config.parseString(`
+    `),
+    );
+    const unset = readLibSqlJournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.libsql.root} {
         url = ""
         auth-token = ""
       }
-    `));
+    `),
+    );
 
     expectExactOptions(set, { url: 'libsql://db.turso.io', authToken: 'secret' });
     expectExactOptions(unset, {});
   });
 
   test('D1 reads its three coordinates, and keeps the published base-url', () => {
-    const options = readD1JournalOptionsFromConfig(Config.parseString(`
+    const options = readD1JournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.cloudflareD1.root} {
         account-id  = "acct"
         database-id = "db-uuid"
         api-token   = "token"
       }
-    `));
+    `),
+    );
 
     expectExactOptions(options, { accountId: 'acct', databaseId: 'db-uuid', apiToken: 'token' });
   });
@@ -560,19 +558,18 @@ describe('the relational connection halves', () => {
     ]);
   });
 
-  test.each(d1Readers)(
-    '$name reads timeout and max-response-bytes with their units',
-    ({ read, root }) => {
-      const options = read(Config.parseString(`
+  test.each(d1Readers)('$name reads timeout and max-response-bytes with their units', ({ read, root }) => {
+    const options = read(
+      Config.parseString(`
         ${root} {
           timeout            = 5s
           max-response-bytes = 128M
         }
-      `));
+      `),
+    );
 
-      expectExactOptions(options, { timeoutMs: 5_000, maxResponseBytes: 128 * 1024 * 1024 });
-    },
-  );
+    expectExactOptions(options, { timeoutMs: 5_000, maxResponseBytes: 128 * 1024 * 1024 });
+  });
 
   test('a live object written into a block is not read, whatever it is called', () => {
     // The mitigation is the absent path, not a filter that could be forgotten:
@@ -581,7 +578,8 @@ describe('the relational connection halves', () => {
     // Nor do the driver's own spellings of a typed leaf: `max` and
     // `maxPoolSize` read nothing, so `max-pool-size` is the one key that
     // reaches the pool size (#1490).
-    const options = readPostgresJournalOptionsFromConfig(Config.parseString(`
+    const options = readPostgresJournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.postgres.root} {
         pool = "handle"
         pool-config = { max = 10 }
@@ -589,7 +587,8 @@ describe('the relational connection halves', () => {
         max = 10
         maxPoolSize = 5
       }
-    `));
+    `),
+    );
 
     expectExactOptions(options, {});
     expect(JSON.stringify(options)).not.toContain('cbor');
@@ -745,13 +744,16 @@ describe('the typed connection leaves are comment-only but read (#1490)', () => 
     expectExactOptions(read(Config.parseString(`${root} { ${body} }`)), expected);
   });
 
-  test.each(connectionLeafReaders)('$name reads them from a custom block root, and only there', ({ read, root, body, expected }) => {
-    const custom = `${root}-custom`;
-    const config = Config.parseString(`${custom} { ${body} }`);
+  test.each(connectionLeafReaders)(
+    '$name reads them from a custom block root, and only there',
+    ({ read, root, body, expected }) => {
+      const custom = `${root}-custom`;
+      const config = Config.parseString(`${custom} { ${body} }`);
 
-    expectExactOptions(read(config, custom), expected);
-    expectExactOptions(read(config), {});
-  });
+      expectExactOptions(read(config, custom), expected);
+      expectExactOptions(read(config), {});
+    },
+  );
 
   test.each(connectionLeafReaders)('$name reads only its own root', ({ read, root }) => {
     // The leaves are spelled the same under every root, so a reader handed a
@@ -759,10 +761,9 @@ describe('the typed connection leaves are comment-only but read (#1490)', () => 
     // has to exist for that to show: a reader returns early for an absent one,
     // which would pass this test whatever keys it held.
     const others = connectionLeafReaders.filter((entry) => entry.root !== root);
-    const config = Config.parseString([
-      `${root}.auto-create-tables = off`,
-      ...others.map((entry) => `${entry.root} { ${entry.body} }`),
-    ].join('\n'));
+    const config = Config.parseString(
+      [`${root}.auto-create-tables = off`, ...others.map((entry) => `${entry.root} { ${entry.body} }`)].join('\n'),
+    );
 
     expectExactOptions(read(config), { autoCreateTables: false });
   });
@@ -777,12 +778,14 @@ describe('the relational table halves', () => {
     const derived = readPostgresJournalOptionsFromConfig(
       Config.parseString(`${ConfigKeys.persistence.journal.postgres.root}.events-table = "journal"`),
     );
-    const pinned = readPostgresJournalOptionsFromConfig(Config.parseString(`
+    const pinned = readPostgresJournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.postgres.root} {
         events-table = "journal"
         tags-table   = "journal_labels"
       }
-    `));
+    `),
+    );
 
     expectExactOptions(derived, { eventsTable: 'journal' });
     expectExactOptions(pinned, { eventsTable: 'journal', tagsTable: 'journal_labels' });
@@ -814,10 +817,9 @@ describe('the relational table halves', () => {
       actor-ts.persistence.journal.ledger.events-table   = "custom"
     `);
 
-    expectExactOptions(
-      readPostgresJournalOptionsFromConfig(config, 'actor-ts.persistence.journal.ledger'),
-      { eventsTable: 'custom' },
-    );
+    expectExactOptions(readPostgresJournalOptionsFromConfig(config, 'actor-ts.persistence.journal.ledger'), {
+      eventsTable: 'custom',
+    });
     expectExactOptions(readPostgresJournalOptionsFromConfig(config), { eventsTable: 'canonical' });
   });
 });
@@ -971,11 +973,8 @@ describe('the non-relational family reads its own block', () => {
     // Every Mongo block spells `database-name` the same way and every DynamoDB
     // block spells `region` the same way, so a reader pointed at a sibling root
     // reads a real value and looks correct.
-    const others = [...relationalReaders, ...nonRelationalReaders]
-      .filter((entry) => entry.root !== root);
-    const config = Config.parseString(
-      others.map((entry) => `${entry.root}.keep-n = 7`).join('\n'),
-    );
+    const others = [...relationalReaders, ...nonRelationalReaders].filter((entry) => entry.root !== root);
+    const config = Config.parseString(others.map((entry) => `${entry.root}.keep-n = 7`).join('\n'));
 
     expectExactOptions(read(config), {});
   });
@@ -993,18 +992,22 @@ describe('the non-relational connection halves', () => {
   });
 
   test('DynamoDB reads region and endpoint, and drops both when empty', () => {
-    const set = readDynamoDbJournalOptionsFromConfig(Config.parseString(`
+    const set = readDynamoDbJournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.dynamodb.root} {
         region   = "eu-central-1"
         endpoint = "http://localhost:8000"
       }
-    `));
-    const unset = readDynamoDbJournalOptionsFromConfig(Config.parseString(`
+    `),
+    );
+    const unset = readDynamoDbJournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.dynamodb.root} {
         region   = ""
         endpoint = ""
       }
-    `));
+    `),
+    );
 
     expectExactOptions(set, { region: 'eu-central-1', endpoint: 'http://localhost:8000' });
     expectExactOptions(unset, {});
@@ -1014,18 +1017,22 @@ describe('the non-relational connection halves', () => {
     // `contactPoints` is the one LIST-shaped placeholder in the reference
     // configuration.  Passed through, `[]` would outrank the seeds the register
     // helper was given and the driver would refuse to connect at all.
-    const empty = readCassandraJournalOptionsFromConfig(Config.parseString(`
+    const empty = readCassandraJournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.cassandra.root} {
         contact-points = []
         keyspace = ""
       }
-    `));
-    const seeded = readCassandraJournalOptionsFromConfig(Config.parseString(`
+    `),
+    );
+    const seeded = readCassandraJournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.cassandra.root} {
         contact-points = ["10.0.0.1", "10.0.0.2"]
         keyspace = "app"
       }
-    `));
+    `),
+    );
 
     expectExactOptions(empty, {});
     expectExactOptions(seeded, { contactPoints: ['10.0.0.1', '10.0.0.2'], keyspace: 'app' });
@@ -1037,12 +1044,14 @@ describe('the non-relational connection halves', () => {
     // and `reference.conf` ships them as comments.  Read all the same, so an
     // application.conf can still pin them.
     const shipped = readCassandraJournalOptionsFromConfig(reference);
-    const pinned = readCassandraJournalOptionsFromConfig(Config.parseString(`
+    const pinned = readCassandraJournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.cassandra.root} {
         consistency = 6
         serial-consistency = 9
       }
-    `));
+    `),
+    );
 
     // Absent, not merely `undefined`: `toBeUndefined` cannot tell the two apart.
     expect(shipped).not.toHaveProperty('consistency');
@@ -1056,10 +1065,9 @@ describe('the non-relational connection halves', () => {
       actor-ts.persistence.journal.ledger.keyspace    = "custom"
     `);
 
-    expectExactOptions(
-      readCassandraJournalOptionsFromConfig(config, 'actor-ts.persistence.journal.ledger'),
-      { keyspace: 'custom' },
-    );
+    expectExactOptions(readCassandraJournalOptionsFromConfig(config, 'actor-ts.persistence.journal.ledger'), {
+      keyspace: 'custom',
+    });
     expectExactOptions(readCassandraJournalOptionsFromConfig(config), { keyspace: 'canonical' });
   });
 });
@@ -1084,14 +1092,16 @@ describe('the DynamoDB provisioning leaves', () => {
   });
 
   test.each(dynamoDbReaders)('$name reads every provisioning leaf, the billing mode through its table', ({ read, root }) => {
-    const options = read(Config.parseString(`
+    const options = read(
+      Config.parseString(`
       ${root} {
         billing-mode = provisioned
         provisioned-throughput { read-capacity-units = 10, write-capacity-units = 4 }
         table-ready-timeout = 2m
         auto-create-tables = off
       }
-    `));
+    `),
+    );
 
     expectExactOptions(options, {
       billingMode: 'PROVISIONED',
@@ -1132,24 +1142,29 @@ describe('the DynamoDB provisioning leaves', () => {
   test('a published pair would be refused under the default billing mode', () => {
     // Why the pair ships as a comment: set beside the default pay-per-request
     // mode, every DynamoDB store refuses it.
-    const options = readDynamoDbJournalOptionsFromConfig(Config.parseString(`
+    const options = readDynamoDbJournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.dynamodb.root} {
         billing-mode = pay-per-request
         provisioned-throughput { read-capacity-units = 5, write-capacity-units = 5 }
       }
-    `));
+    `),
+    );
 
-    expect(() => new DynamoDbJournalOptionsValidator().validate(options))
-      .toThrow("provisionedThroughput is only used when billingMode is 'PROVISIONED'");
+    expect(() => new DynamoDbJournalOptionsValidator().validate(options)).toThrow(
+      "provisionedThroughput is only used when billingMode is 'PROVISIONED'",
+    );
   });
 
   test('a half pair is passed through, so the validator names the missing half', () => {
-    const options = readDynamoDbJournalOptionsFromConfig(Config.parseString(`
+    const options = readDynamoDbJournalOptionsFromConfig(
+      Config.parseString(`
       ${ConfigKeys.persistence.journal.dynamodb.root} {
         billing-mode = provisioned
         provisioned-throughput.read-capacity-units = 10
       }
-    `));
+    `),
+    );
 
     // The missing half omitted rather than written as `undefined`.  Widened,
     // because the field's type has no room for half a pair — which is the
@@ -1158,8 +1173,9 @@ describe('the DynamoDB provisioning leaves', () => {
       billingMode: 'PROVISIONED',
       provisionedThroughput: { readCapacityUnits: 10 },
     });
-    expect(() => new DynamoDbJournalOptionsValidator().validate(options))
-      .toThrow('provisionedThroughput.writeCapacityUnits must be an integer >= 1');
+    expect(() => new DynamoDbJournalOptionsValidator().validate(options)).toThrow(
+      'provisionedThroughput.writeCapacityUnits must be an integer >= 1',
+    );
   });
 });
 
@@ -1312,26 +1328,28 @@ describe('the typed client leaves are comment-only but read (#1490)', () => {
 
   test.each(clientLeafReaders)('$name reads only its own root', ({ read, root, marker, markerRead }) => {
     const others = clientLeafReaders.filter((entry) => entry.root !== root);
-    const config = Config.parseString([
-      `${root}.${marker}`,
-      ...others.map((entry) => `${entry.root} { ${entry.body} }`),
-    ].join('\n'));
+    const config = Config.parseString(
+      [`${root}.${marker}`, ...others.map((entry) => `${entry.root} { ${entry.body} }`)].join('\n'),
+    );
 
     expectExactOptions(read(config), markerRead);
   });
 
-  test.each(clientLeafReaders)('$name leaves the driver\'s own spellings unread', ({ read, root, marker, markerRead, driverSpellings }) => {
-    // The leaves are kebab-case like every HOCON key; the driver's camelCase
-    // names are not a second spelling of them.
-    const config = Config.parseString(`
+  test.each(clientLeafReaders)(
+    "$name leaves the driver's own spellings unread",
+    ({ read, root, marker, markerRead, driverSpellings }) => {
+      // The leaves are kebab-case like every HOCON key; the driver's camelCase
+      // names are not a second spelling of them.
+      const config = Config.parseString(`
       ${root} {
         ${marker}
         ${driverSpellings}
       }
     `);
 
-    expectExactOptions(read(config), markerRead);
-  });
+      expectExactOptions(read(config), markerRead);
+    },
+  );
 });
 
 describe('the DynamoDB retry-mode leaf', () => {
@@ -1387,21 +1405,28 @@ describe('the Cassandra replication leaves', () => {
   });
 
   test.each(cassandraReaders)('$name reads the class through its table and the factor as an int', ({ read, root }) => {
-    const options = read(Config.parseString(`
+    const options = read(
+      Config.parseString(`
       ${root}.replication {
         class = simple-strategy
         replication-factor = 3
       }
-    `));
+    `),
+    );
 
     expectExactOptions(options, { replication: { class: 'SimpleStrategy', replicationFactor: 3 } });
   });
 
   test.each(cassandraReaders)('$name reads the data centers, in order, into the map the keyspace DDL takes', ({ read, root }) => {
-    const options = read(networkTopology(root, `[
+    const options = read(
+      networkTopology(
+        root,
+        `[
       { name = "eu-west-1", replication-factor = 3 }
       { name = us.east, replication-factor = 0 }
-    ]`));
+    ]`,
+      ),
+    );
 
     // `us.east` unquoted: as a value it is one name, which as a key it could
     // not be — it would nest.
@@ -1410,15 +1435,16 @@ describe('the Cassandra replication leaves', () => {
     });
   });
 
-  test.each(cassandraReaders)('$name refuses CQL\'s class name, naming the key and the kebab-case values', ({ read, root }) => {
+  test.each(cassandraReaders)("$name refuses CQL's class name, naming the key and the kebab-case values", ({ read, root }) => {
     const config = Config.parseString(`${root}.replication.class = NetworkTopologyStrategy`);
 
     expect(() => read(config)).toThrow(ConfigError);
     expect(() => read(config)).toThrow(
       `${root}.replication.class must be one of simple-strategy | network-topology-strategy (got "NetworkTopologyStrategy")`,
     );
-    expect(() => read(Config.parseString(`${root}.replication.class = everywhere`)))
-      .toThrow(`${root}.replication.class must be one of simple-strategy | network-topology-strategy`);
+    expect(() => read(Config.parseString(`${root}.replication.class = everywhere`))).toThrow(
+      `${root}.replication.class must be one of simple-strategy | network-topology-strategy`,
+    );
   });
 
   test('the data centers are comment-only: no reader reads them from reference.conf', () => {
@@ -1442,21 +1468,46 @@ describe('the Cassandra replication leaves', () => {
   // operator is pointed at the line rather than at the keyspace DDL that would
   // otherwise refuse it later, or not at all.
   test.each([
-    ['a factor written as a string', '[{ name = dc1, replication-factor = "3" }]', 'data-centers[0].replication-factor must be a non-negative integer (got "3")'],
-    ['a fractional factor', '[{ name = dc1, replication-factor = 2.5 }]', 'data-centers[0].replication-factor must be a non-negative integer (got 2.5)'],
-    ['a negative factor', '[{ name = dc1, replication-factor = -1 }]', 'data-centers[0].replication-factor must be a non-negative integer (got -1)'],
+    [
+      'a factor written as a string',
+      '[{ name = dc1, replication-factor = "3" }]',
+      'data-centers[0].replication-factor must be a non-negative integer (got "3")',
+    ],
+    [
+      'a fractional factor',
+      '[{ name = dc1, replication-factor = 2.5 }]',
+      'data-centers[0].replication-factor must be a non-negative integer (got 2.5)',
+    ],
+    [
+      'a negative factor',
+      '[{ name = dc1, replication-factor = -1 }]',
+      'data-centers[0].replication-factor must be a non-negative integer (got -1)',
+    ],
     ['a missing factor', '[{ name = dc1 }]', 'data-centers[0].replication-factor must be a non-negative integer (got undefined)'],
     ['a numeric name', '[{ name = 7, replication-factor = 3 }]', 'data-centers[0].name must be a non-empty string (got 7)'],
     ['an empty name', '[{ name = "", replication-factor = 3 }]', 'data-centers[0].name must be a non-empty string (got "")'],
-    ['the field spelled the way code spells it', '[{ name = dc1, replicationFactor = 3 }]', 'data-centers[0].replicationFactor is not a data-center field'],
-    ['a name given twice', '[{ name = dc1, replication-factor = 3 }, { name = dc1, replication-factor = 1 }]', 'data-centers[1].name repeats data center "dc1"'],
-    ['an entry that is no object', '[{ name = dc1, replication-factor = 3 }, "dc2"]', 'data-centers[1] must be an object { name, replication-factor }'],
+    [
+      'the field spelled the way code spells it',
+      '[{ name = dc1, replicationFactor = 3 }]',
+      'data-centers[0].replicationFactor is not a data-center field',
+    ],
+    [
+      'a name given twice',
+      '[{ name = dc1, replication-factor = 3 }, { name = dc1, replication-factor = 1 }]',
+      'data-centers[1].name repeats data center "dc1"',
+    ],
+    [
+      'an entry that is no object',
+      '[{ name = dc1, replication-factor = 3 }, "dc2"]',
+      'data-centers[1] must be an object { name, replication-factor }',
+    ],
   ])('%s is refused naming its path', (_case, dataCenters, message) => {
     const root = ConfigKeys.persistence.snapshotStore.cassandra.root;
 
     expect(() => readCassandraSnapshotStoreOptionsFromConfig(networkTopology(root, dataCenters))).toThrow(ConfigError);
-    expect(() => readCassandraSnapshotStoreOptionsFromConfig(networkTopology(root, dataCenters)))
-      .toThrow(`${root}.replication.${message}`);
+    expect(() => readCassandraSnapshotStoreOptionsFromConfig(networkTopology(root, dataCenters))).toThrow(
+      `${root}.replication.${message}`,
+    );
   });
 
   test('data centers under simple-strategy are refused rather than ignored', () => {
@@ -1466,8 +1517,9 @@ describe('the Cassandra replication leaves', () => {
     const root = ConfigKeys.persistence.journal.cassandra.root;
     const config = Config.parseString(`${root}.replication.data-centers = [{ name = dc1, replication-factor = 3 }]`);
 
-    expect(() => readCassandraJournalOptionsFromConfig(config.withFallback(reference)))
-      .toThrow(`${root}.replication.data-centers is only used when ${root}.replication.class is network-topology-strategy`);
+    expect(() => readCassandraJournalOptionsFromConfig(config.withFallback(reference))).toThrow(
+      `${root}.replication.data-centers is only used when ${root}.replication.class is network-topology-strategy`,
+    );
   });
 });
 
@@ -1543,7 +1595,7 @@ describe('readPersistencePluginIdsFromConfig', () => {
     expectExactOptions(readPersistencePluginIdsFromConfig(reference), IN_MEMORY_PLUGIN_IDS);
   });
 
-  test('an absent selector falls back to its own axis\'s in-memory store', () => {
+  test("an absent selector falls back to its own axis's in-memory store", () => {
     expectExactOptions(readPersistencePluginIdsFromConfig(unrelated), IN_MEMORY_PLUGIN_IDS);
   });
 
@@ -1564,7 +1616,11 @@ describe('readPersistencePluginIdsFromConfig', () => {
   // in-memory store with no error: a deployment that wrote the plug-in id onto
   // the block lost its journal or its state on the next restart.
   test.each([
-    { key: 'actor-ts.persistence.journal', written: '"actor-ts.persistence.journal.sqlite"', mustBe: 'must be a block with a plugin field' },
+    {
+      key: 'actor-ts.persistence.journal',
+      written: '"actor-ts.persistence.journal.sqlite"',
+      mustBe: 'must be a block with a plugin field',
+    },
     { key: 'actor-ts.persistence.snapshot-store', written: 'null', mustBe: 'must be a block with a plugin field' },
     { key: 'actor-ts.persistence.durable-state', written: '[a]', mustBe: 'must be a block with a plugin field' },
     { key: 'actor-ts.persistence', written: '"postgres"', mustBe: 'must be a block' },
@@ -1577,9 +1633,7 @@ describe('readPersistencePluginIdsFromConfig', () => {
   });
 
   test.each(PLUGIN_SELECTORS)('$selector moves $field and nothing else', ({ field, selector }) => {
-    const options = readPersistencePluginIdsFromConfig(
-      Config.parseString(`${selector} = "actor-ts.persistence.custom"`),
-    );
+    const options = readPersistencePluginIdsFromConfig(Config.parseString(`${selector} = "actor-ts.persistence.custom"`));
 
     expectExactOptions(options, { ...IN_MEMORY_PLUGIN_IDS, [field]: 'actor-ts.persistence.custom' });
   });
@@ -1596,24 +1650,23 @@ describe('readPersistencePluginIdsFromConfig', () => {
     },
   );
 
-  test.each(PLUGIN_SELECTORS)(
-    '$selector holding no id is refused, not read as the in-memory default',
-    ({ selector }) => {
-      const config = Config.parseString(`${selector} = null`);
+  test.each(PLUGIN_SELECTORS)('$selector holding no id is refused, not read as the in-memory default', ({ selector }) => {
+    const config = Config.parseString(`${selector} = null`);
 
-      expect(() => readPersistencePluginIdsFromConfig(config)).toThrow(ConfigError);
-      expect(() => readPersistencePluginIdsFromConfig(config)).toThrow(selector);
-    },
-  );
+    expect(() => readPersistencePluginIdsFromConfig(config)).toThrow(ConfigError);
+    expect(() => readPersistencePluginIdsFromConfig(config)).toThrow(selector);
+  });
 
   // Null is one way to hold no id; a block and a list are the other two, and a
   // reader that took a list's first entry, or a block's first value, as the id
   // would still refuse null.  The exact refusal, so that no other error that
   // happens to name the key — an unknown plug-in's — can stand in for it.
-  test.each(PLUGIN_SELECTORS.flatMap(({ selector }) => [
-    { selector, shape: 'a block', written: '{ a = 1 }', got: 'object' },
-    { selector, shape: 'a list', written: '[a, b]', got: 'list' },
-  ]))('$selector holding $shape is refused, naming it', ({ selector, written, got }) => {
+  test.each(
+    PLUGIN_SELECTORS.flatMap(({ selector }) => [
+      { selector, shape: 'a block', written: '{ a = 1 }', got: 'object' },
+      { selector, shape: 'a list', written: '[a, b]', got: 'list' },
+    ]),
+  )('$selector holding $shape is refused, naming it', ({ selector, written, got }) => {
     const config = Config.parseString(`${selector} = ${written}`);
 
     expect(() => readPersistencePluginIdsFromConfig(config)).toThrow(ConfigError);
@@ -1623,10 +1676,12 @@ describe('readPersistencePluginIdsFromConfig', () => {
   // The id reaches the lookup as written.  Trimmed, a padded id naming a
   // registered plug-in would be selected rather than refused as unknown;
   // case-folded, a plug-in registered under a mixed-case id could never be.
-  test.each(PLUGIN_SELECTORS.flatMap(({ field, selector }) => [
-    { field, selector, id: 'Acme.Persistence.Custom' },
-    { field, selector, id: '  actor-ts.persistence.custom  ' },
-  ]))('$selector passes "$id" through verbatim', ({ field, selector, id }) => {
+  test.each(
+    PLUGIN_SELECTORS.flatMap(({ field, selector }) => [
+      { field, selector, id: 'Acme.Persistence.Custom' },
+      { field, selector, id: '  actor-ts.persistence.custom  ' },
+    ]),
+  )('$selector passes "$id" through verbatim', ({ field, selector, id }) => {
     const options = readPersistencePluginIdsFromConfig(Config.parseString(`${selector} = ${JSON.stringify(id)}`));
 
     expectExactOptions(options, { ...IN_MEMORY_PLUGIN_IDS, [field]: id });

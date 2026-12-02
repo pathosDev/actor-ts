@@ -91,10 +91,12 @@ export class LokiSink extends BatchingSink {
    */
   private pushRequestFor(records: readonly LogRecord[]): unknown {
     return {
-      streams: [{
-        stream: this.labels,
-        values: records.map((record) => this.valueFor(record)),
-      }],
+      streams: [
+        {
+          stream: this.labels,
+          values: records.map((record) => this.valueFor(record)),
+        },
+      ],
     };
   }
 

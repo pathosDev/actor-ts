@@ -30,7 +30,10 @@ describe('JsonTree — tagged round-trips', () => {
     expect(rt(at)).toBeInstanceOf(Date);
     expect((rt(at) as Date).toISOString()).toBe(at.toISOString());
 
-    const map = new Map<unknown, unknown>([['a', 1], [2n, new Set(['x'])]]);
+    const map = new Map<unknown, unknown>([
+      ['a', 1],
+      [2n, new Set(['x'])],
+    ]);
     const decodedMap = rt(map) as Map<unknown, unknown>;
     expect(decodedMap).toBeInstanceOf(Map);
     expect(decodedMap.get('a')).toBe(1);
@@ -72,8 +75,7 @@ describe('JsonTree — undefined policy', () => {
   });
 
   test("'omit' preserves undefined value positions via the __undefined__ tag (#889)", () => {
-    expect(encodeJsonTree([1, undefined, 2], { undefinedValues: 'omit' }))
-      .toEqual([1, { __undefined__: true }, 2]);
+    expect(encodeJsonTree([1, undefined, 2], { undefinedValues: 'omit' })).toEqual([1, { __undefined__: true }, 2]);
     expect(rt([1, undefined, 2], { undefinedValues: 'omit' })).toEqual([1, undefined, 2]);
     expect(rt(new Set([undefined]), { undefinedValues: 'omit' })).toEqual(new Set([undefined]));
     const map = rt(new Map([['k', undefined]]), { undefinedValues: 'omit' }) as Map<string, unknown>;
@@ -152,7 +154,8 @@ describe('JsonTree — cycles and DAGs', () => {
   test('a DAG (shared sibling reference) is allowed and duplicated', () => {
     const shared = { v: 1 };
     const encoded = encodeJsonTree({ left: shared, right: shared }) as {
-      left: { v: number }; right: { v: number };
+      left: { v: number };
+      right: { v: number };
     };
     expect(encoded.left).toEqual({ v: 1 });
     expect(encoded.right).toEqual({ v: 1 });
@@ -179,8 +182,7 @@ describe('JsonTree — literal escape and decode tightening', () => {
 
   test('a tag key next to other keys is plain data — no escape, no decode', () => {
     expect(encodeJsonTree({ __set__: [1], other: 2 })).toEqual({ __set__: [1], other: 2 });
-    expect(decodeJsonTree({ __date__: '2024-01-01', extra: 1 }))
-      .toEqual({ __date__: '2024-01-01', extra: 1 });
+    expect(decodeJsonTree({ __date__: '2024-01-01', extra: 1 })).toEqual({ __date__: '2024-01-01', extra: 1 });
   });
 
   test('an unknown single "__x__"-style key is plain data', () => {
@@ -204,10 +206,8 @@ describe('JsonTree — literal escape and decode tightening', () => {
     expect(() => decodeJsonTree({ __regexp__: { source: 'a', flags: 'zz' } })).toThrow(SerializationError);
     expect(() => decodeJsonTree({ __url__: '/relative' })).toThrow(SerializationError);
     // Three bytes cannot be a whole number of Int32Array elements.
-    expect(() => decodeJsonTree({ __typedarray__: { kind: 'Int32Array', data: 'AAAA' } }))
-      .toThrow(SerializationError);
-    expect(() => decodeJsonTree({ __typedarray__: { kind: 'NotAView', data: '' } }))
-      .toThrow(SerializationError);
+    expect(() => decodeJsonTree({ __typedarray__: { kind: 'Int32Array', data: 'AAAA' } })).toThrow(SerializationError);
+    expect(() => decodeJsonTree({ __typedarray__: { kind: 'NotAView', data: '' } })).toThrow(SerializationError);
     // A string that is not an integer once made BigInt() throw a raw
     // SyntaxError (#1449); the spelling check refuses it before the parse now.
     expect(() => decodeJsonTree({ __bigint__: 'abc' })).toThrow(SerializationError);
@@ -312,8 +312,7 @@ describe('JsonTree — the __bigint__ digit bound', () => {
       expect(value.toString().replace('-', '').length).toBeLessThanOrEqual(2467);
       const error = thrownBy(() => decodeJsonTree({ __bigint__: value.toString() }));
       expect(error).toBeInstanceOf(SerializationError);
-      expect((error as Error).message)
-        .toBe('Malformed __bigint__ tag: expected an integer from -2^8192 to 2^8192 - 1');
+      expect((error as Error).message).toBe('Malformed __bigint__ tag: expected an integer from -2^8192 to 2^8192 - 1');
     }
   });
 
@@ -329,9 +328,11 @@ describe('JsonTree — the __bigint__ digit bound', () => {
       expect(encodeJsonTree(value)).toEqual({ __bigint__: value.toString() });
       expect(rt(value)).toBe(value);
     }
-    fc.assert(fc.property(fc.bigInt({ min: smallest, max: largest }), (value) => {
-      expect(decodeJsonTree(JSON.parse(JSON.stringify(encodeJsonTree(value))))).toBe(value);
-    }));
+    fc.assert(
+      fc.property(fc.bigInt({ min: smallest, max: largest }), (value) => {
+        expect(decodeJsonTree(JSON.parse(JSON.stringify(encodeJsonTree(value))))).toBe(value);
+      }),
+    );
   });
 
   // Written, a value past either end is a journal row every recovery fails
@@ -622,9 +623,7 @@ describe('JsonTree — BidirectionalMap (#1035)', () => {
   });
 
   test('a nested Map stays a Map inside it', () => {
-    const source = new BidirectionalMap<string, Map<string, number>>([
-      ['inner', new Map([['x', 1]])],
-    ]);
+    const source = new BidirectionalMap<string, Map<string, number>>([['inner', new Map([['x', 1]])]]);
     const decoded = rt(source) as BidirectionalMap<string, Map<string, number>>;
 
     expect(decoded.get('inner')).toBeInstanceOf(Map);
@@ -679,7 +678,14 @@ describe('JsonTree — BidirectionalMultiMap (#1037)', () => {
   });
 
   test('only the forward adjacency list is written', () => {
-    expect(encodeJsonTree(new BidirectionalMultiMap([['news', 'ada'], ['news', 'grace']]))).toEqual({
+    expect(
+      encodeJsonTree(
+        new BidirectionalMultiMap([
+          ['news', 'ada'],
+          ['news', 'grace'],
+        ]),
+      ),
+    ).toEqual({
       __bidirectionalmultimap__: [['news', ['ada', 'grace']]],
     });
   });
@@ -691,7 +697,10 @@ describe('JsonTree — BidirectionalMultiMap (#1037)', () => {
 
   test('rich types survive on both the left and the right side', () => {
     const when = new Date('2026-01-02T03:04:05.000Z');
-    const source = new BidirectionalMultiMap<Date, bigint>([[when, 7n], [when, 8n]]);
+    const source = new BidirectionalMultiMap<Date, bigint>([
+      [when, 7n],
+      [when, 8n],
+    ]);
     const decoded = rt(source) as BidirectionalMultiMap<Date, bigint>;
 
     const [left] = [...decoded.lefts()];
@@ -812,9 +821,7 @@ describe('JsonTree — base64 helpers', () => {
   test('a pooled decode is copied out, so one payload cannot read another (#619)', () => {
     const secretBase64 = toBase64(new TextEncoder().encode('SECRET-SESSION-TOKEN-abcdefghij'));
     const attackerBase64 = toBase64(new Uint8Array([1, 2, 3, 4]));
-    const [secret, attacker] = withPooledBufferAllocator(
-      () => [fromBase64(secretBase64), fromBase64(attackerBase64)] as const,
-    );
+    const [secret, attacker] = withPooledBufferAllocator(() => [fromBase64(secretBase64), fromBase64(attackerBase64)] as const);
 
     expect(attacker.byteOffset).toBe(0);
     expect(attacker.buffer.byteLength).toBe(attacker.byteLength);

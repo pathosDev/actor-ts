@@ -2,11 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { ActorSystem } from '../../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../../src/ActorSystemOptions.js';
 import type { Config } from '../../../../src/config/Config.js';
-import {
-  CoordinatedShutdownId,
-  Phases,
-  UnknownReason,
-} from '../../../../src/CoordinatedShutdown.js';
+import { CoordinatedShutdownId, Phases, UnknownReason } from '../../../../src/CoordinatedShutdown.js';
 import { BrokerActor } from '../../../../src/io/broker/BrokerActor.js';
 import type { BrokerCommonOptionsType } from '../../../../src/io/broker/BrokerOptions.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
@@ -33,20 +29,38 @@ type NoopMessage = { readonly kind: 'noop' };
 class RecordingBroker extends BrokerActor<RecordingOptions, NoopMessage, string, string> {
   static disconnects: string[] = [];
 
-  constructor(options: Partial<RecordingOptions> = {}) { super(options); }
+  constructor(options: Partial<RecordingOptions> = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return 'actor-ts.io.broker.recording'; }
-  protected builtInDefaultOptions(): Partial<RecordingOptions> { return { endpoint: 'fake://x' }; }
-  protected readOptionsFromConfig(_config: Config): Partial<RecordingOptions> { return {}; }
-  protected requiredOptions(): ReadonlyArray<keyof RecordingOptions> { return ['endpoint']; }
-  protected endpointLabel(): string { return this.options.endpoint ?? '<none>'; }
+  protected configKey(): string {
+    return 'actor-ts.io.broker.recording';
+  }
+  protected builtInDefaultOptions(): Partial<RecordingOptions> {
+    return { endpoint: 'fake://x' };
+  }
+  protected readOptionsFromConfig(_config: Config): Partial<RecordingOptions> {
+    return {};
+  }
+  protected requiredOptions(): ReadonlyArray<keyof RecordingOptions> {
+    return ['endpoint'];
+  }
+  protected endpointLabel(): string {
+    return this.options.endpoint ?? '<none>';
+  }
 
-  protected async connectImplementation(): Promise<void> { /* nothing to open */ }
+  protected async connectImplementation(): Promise<void> {
+    /* nothing to open */
+  }
   protected async disconnectImplementation(): Promise<void> {
     RecordingBroker.disconnects.push(this.self.path.toString());
   }
-  protected async dispatchOutgoing(): Promise<void> { /* never sends */ }
-  protected onCommand(): void { /* never receives */ }
+  protected async dispatchOutgoing(): Promise<void> {
+    /* never sends */
+  }
+  protected onCommand(): void {
+    /* never receives */
+  }
 }
 
 const newSystem = (name: string, autoRegisterTasks = true): ActorSystem => {
@@ -85,11 +99,9 @@ describe('broker teardown runs in service-stop', () => {
     await awaitCondition(() => serviceStopTaskNames(system).length === 1);
 
     const seenAtClusterLeave: string[][] = [];
-    system.extension(CoordinatedShutdownId).addTask(
-      Phases.ClusterLeave,
-      'observe',
-      () => { seenAtClusterLeave.push([...RecordingBroker.disconnects]); },
-    );
+    system.extension(CoordinatedShutdownId).addTask(Phases.ClusterLeave, 'observe', () => {
+      seenAtClusterLeave.push([...RecordingBroker.disconnects]);
+    });
 
     await system.extension(CoordinatedShutdownId).run(UnknownReason.instance);
 
@@ -146,31 +158,47 @@ class ParkedReconnectBroker extends BrokerActor<RecordingOptions, NoopMessage, s
   static releaseGate: (() => void) | null = null;
   static resumed = false;
 
-  constructor(options: Partial<RecordingOptions> = {}) { super(options); }
+  constructor(options: Partial<RecordingOptions> = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return 'actor-ts.io.broker.parked'; }
+  protected configKey(): string {
+    return 'actor-ts.io.broker.parked';
+  }
   protected builtInDefaultOptions(): Partial<RecordingOptions> {
     return { endpoint: 'fake://parked', reconnect: { initialDelayMs: 5, randomFactor: 0 } };
   }
-  protected readOptionsFromConfig(_config: Config): Partial<RecordingOptions> { return {}; }
-  protected requiredOptions(): ReadonlyArray<keyof RecordingOptions> { return ['endpoint']; }
-  protected endpointLabel(): string { return this.options.endpoint ?? '<none>'; }
+  protected readOptionsFromConfig(_config: Config): Partial<RecordingOptions> {
+    return {};
+  }
+  protected requiredOptions(): ReadonlyArray<keyof RecordingOptions> {
+    return ['endpoint'];
+  }
+  protected endpointLabel(): string {
+    return this.options.endpoint ?? '<none>';
+  }
 
   protected async connectImplementation(): Promise<void> {
     ParkedReconnectBroker.attempts += 1;
     if (ParkedReconnectBroker.attempts === 1) throw new Error('first connect refused');
-    await new Promise<void>((resolve) => { ParkedReconnectBroker.releaseGate = resolve; });
+    await new Promise<void>((resolve) => {
+      ParkedReconnectBroker.releaseGate = resolve;
+    });
     ParkedReconnectBroker.handleOpen = true;
     ParkedReconnectBroker.resumed = true;
   }
   protected async disconnectImplementation(): Promise<void> {
     ParkedReconnectBroker.handleOpen = false;
   }
-  protected async dispatchOutgoing(): Promise<void> { /* never sends */ }
-  protected onCommand(): void { /* never receives */ }
+  protected async dispatchOutgoing(): Promise<void> {
+    /* never sends */
+  }
+  protected onCommand(): void {
+    /* never receives */
+  }
 }
 
-describe('service-stop ends the instance\'s right to a connection (#1223)', () => {
+describe("service-stop ends the instance's right to a connection (#1223)", () => {
   test('a reconnect that resumes after service-stop does not leave a live handle behind', async () => {
     ParkedReconnectBroker.attempts = 0;
     ParkedReconnectBroker.handleOpen = false;
@@ -179,7 +207,8 @@ describe('service-stop ends the instance\'s right to a connection (#1223)', () =
     const system = newSystem('broker-parked-reconnect');
     system.spawn(ParkedReconnectBroker, 'orders');
     await awaitCondition(() => ParkedReconnectBroker.releaseGate !== null, {
-      timeoutMs: 4_000, label: 'the second connect attempt parked on its gate',
+      timeoutMs: 4_000,
+      label: 'the second connect attempt parked on its gate',
     });
 
     // Runs after service-stop has closed the transport and before the
@@ -187,13 +216,15 @@ describe('service-stop ends the instance\'s right to a connection (#1223)', () =
     system.extension(CoordinatedShutdownId).addTask(Phases.ClusterLeave, 'resume-parked-connect', async () => {
       ParkedReconnectBroker.releaseGate!();
       await awaitCondition(() => ParkedReconnectBroker.resumed, {
-        timeoutMs: 4_000, label: 'the parked connect resumed',
+        timeoutMs: 4_000,
+        label: 'the parked connect resumed',
       });
       // The base class adopts or abandons what the attempt opened once the
       // subclass's promise settles; give that continuation its turn.  Not
       // fatal here when it never comes — the assertion below is the verdict.
       await awaitCondition(() => !ParkedReconnectBroker.handleOpen, {
-        timeoutMs: 1_000, label: 'the resumed connection was abandoned',
+        timeoutMs: 1_000,
+        label: 'the resumed connection was abandoned',
       }).catch(() => undefined);
     });
 

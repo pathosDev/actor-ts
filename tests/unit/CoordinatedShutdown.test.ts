@@ -22,9 +22,7 @@ import { awaitCondition, sleep } from '../util/AwaitCondition.js';
 import { RecordingLogger } from '../util/RecordingLogger.js';
 
 const newSystem = (name = 'cs-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
@@ -52,10 +50,18 @@ describe('CoordinatedShutdown basics', () => {
     const cs = sys.extension(CoordinatedShutdownId);
     const order: string[] = [];
 
-    cs.addTask(Phases.BeforeServiceUnbind, 't-a', r => { order.push(`a:${r.name}`); });
-    cs.addTask(Phases.ServiceUnbind,       't-b', r => { order.push(`b:${r.name}`); });
-    cs.addTask(Phases.ClusterLeave,        't-c', r => { order.push(`c:${r.name}`); });
-    cs.addTask(Phases.BeforeActorSystemTerminate, 't-d', r => { order.push(`d:${r.name}`); });
+    cs.addTask(Phases.BeforeServiceUnbind, 't-a', (r) => {
+      order.push(`a:${r.name}`);
+    });
+    cs.addTask(Phases.ServiceUnbind, 't-b', (r) => {
+      order.push(`b:${r.name}`);
+    });
+    cs.addTask(Phases.ClusterLeave, 't-c', (r) => {
+      order.push(`c:${r.name}`);
+    });
+    cs.addTask(Phases.BeforeActorSystemTerminate, 't-d', (r) => {
+      order.push(`d:${r.name}`);
+    });
 
     await cs.run(new ProcessTerminateReason('SIGTERM'));
 
@@ -130,8 +136,12 @@ describe('CoordinatedShutdown error handling', () => {
     const sys = newSystem();
     const cs = sys.extension(CoordinatedShutdownId);
     const events: string[] = [];
-    cs.addTask(Phases.ServiceUnbind, 'boom', () => { throw new Error('bad'); });
-    cs.addTask(Phases.ServiceRequestsDone, 'ok', () => { events.push('after-boom'); });
+    cs.addTask(Phases.ServiceUnbind, 'boom', () => {
+      throw new Error('bad');
+    });
+    cs.addTask(Phases.ServiceRequestsDone, 'ok', () => {
+      events.push('after-boom');
+    });
     await cs.run();
     expect(events).toEqual(['after-boom']);
     expect(sys.isTerminated).toBe(true);
@@ -147,7 +157,9 @@ describe('CoordinatedShutdown error handling', () => {
     // The 50 ms IS the assertion: it has to outrun the 5 ms phase budget set
     // above, which is what makes the timeout fire.
     cs.addTask(Phases.ServiceUnbind, 'slow', () => Bun.sleep(50));
-    cs.addTask(Phases.ServiceRequestsDone, 'next', () => { seen.push('next'); });
+    cs.addTask(Phases.ServiceRequestsDone, 'next', () => {
+      seen.push('next');
+    });
     await cs.run();
     expect(seen).toEqual(['next']);
     // Give the slow task a chance to settle naturally before the process exits.
@@ -181,13 +193,22 @@ describe('CoordinatedShutdown custom phases', () => {
   test('addPhase rejects duplicate and unknown dependencies', async () => {
     const sys = newSystem();
     const cs = sys.extension(CoordinatedShutdownId);
-    expect(() => cs.addPhase({
-      name: Phases.ServiceUnbind, // already exists
-      timeoutMs: 1_000, dependsOn: [], recover: true,
-    })).toThrow(/already exists/);
-    expect(() => cs.addPhase({
-      name: 'custom', timeoutMs: 1_000, dependsOn: ['unknown'], recover: true,
-    })).toThrow(/unknown/);
+    expect(() =>
+      cs.addPhase({
+        name: Phases.ServiceUnbind, // already exists
+        timeoutMs: 1_000,
+        dependsOn: [],
+        recover: true,
+      }),
+    ).toThrow(/already exists/);
+    expect(() =>
+      cs.addPhase({
+        name: 'custom',
+        timeoutMs: 1_000,
+        dependsOn: ['unknown'],
+        recover: true,
+      }),
+    ).toThrow(/unknown/);
     await sys.terminate();
   });
 
@@ -201,8 +222,12 @@ describe('CoordinatedShutdown custom phases', () => {
       dependsOn: [Phases.ActorSystemTerminate],
       recover: true,
     });
-    cs.addTask(Phases.ActorSystemTerminate, 'core', () => { order.push('core'); });
-    cs.addTask('custom-late', 'tail', () => { order.push('tail'); });
+    cs.addTask(Phases.ActorSystemTerminate, 'core', () => {
+      order.push('core');
+    });
+    cs.addTask('custom-late', 'tail', () => {
+      order.push('tail');
+    });
     await cs.run();
     expect(order).toEqual(['core', 'tail']);
   });
@@ -224,12 +249,16 @@ describe('CoordinatedShutdown — removing tasks', () => {
     const shutdown = system.extension(CoordinatedShutdownId);
     const ran: string[] = [];
 
-    shutdown.addTask(Phases.ServiceUnbind, 'release', async () => { ran.push('first'); });
+    shutdown.addTask(Phases.ServiceUnbind, 'release', async () => {
+      ran.push('first');
+    });
     expect(shutdown.removeTask(Phases.ServiceUnbind, 'release')).toBe(true);
 
     // The point of removal: the same name can be registered again, which
     // is what lets a component re-acquire a resource it gave back.
-    shutdown.addTask(Phases.ServiceUnbind, 'release', async () => { ran.push('second'); });
+    shutdown.addTask(Phases.ServiceUnbind, 'release', async () => {
+      ran.push('second');
+    });
 
     await shutdown.run();
     expect(ran).toEqual(['second']);
@@ -395,13 +424,12 @@ describe('ActorSystem.runUntilTerminated', () => {
   test('waits for tasks that share the final phase with the terminator', async () => {
     const system = newSystem('run-until-terminated-final-phase');
     let sibling = false;
-    system.extension(CoordinatedShutdownId).addTask(
-      Phases.ActorSystemTerminate,
-      'slow-sibling',
+    system.extension(CoordinatedShutdownId).addTask(Phases.ActorSystemTerminate, 'slow-sibling', async () => {
       // The delay is the fixture: it is what keeps the sibling in flight past
       // the point `whenTerminated()` alone would have resolved.
-      async () => { await sleep(30); sibling = true; },
-    );
+      await sleep(30);
+      sibling = true;
+    });
 
     const running = system.runUntilTerminated(['SIGTERM']);
     void system.extension(CoordinatedShutdownId).run(ActorSystemTerminateReason.instance);
@@ -445,10 +473,14 @@ describe('framework task auto-registration', () => {
     const shutdown = system.extension(CoordinatedShutdownId);
     const ran: string[] = [];
 
-    expect(shutdown.addFrameworkTask(Phases.ServiceStop, 'framework', () => {
-      ran.push('framework');
-    })).toBe(false);
-    shutdown.addTask(Phases.ServiceStop, 'mine', () => { ran.push('mine'); });
+    expect(
+      shutdown.addFrameworkTask(Phases.ServiceStop, 'framework', () => {
+        ran.push('framework');
+      }),
+    ).toBe(false);
+    shutdown.addTask(Phases.ServiceStop, 'mine', () => {
+      ran.push('mine');
+    });
 
     await shutdown.run(UnknownReason.instance);
     expect(ran).toEqual(['mine']);
@@ -476,10 +508,7 @@ describe('framework task auto-registration', () => {
 const ABOVE_THE_TEST_TIMEOUT = '30s';
 
 /** A system whose log a test can read, with `actor-ts.coordinated-shutdown` set to `settings`. */
-const withRecordedLog = (
-  name: string,
-  settings: ConfigObject = {},
-): { system: ActorSystem; log: RecordingLogger } => {
+const withRecordedLog = (name: string, settings: ConfigObject = {}): { system: ActorSystem; log: RecordingLogger } => {
   const log = new RecordingLogger();
   const systemOptions = ActorSystemOptions.create()
     .withLogger(log)
@@ -488,9 +517,8 @@ const withRecordedLog = (
 };
 
 /** What `runOneTask` logs when a phase budget abandons a task — the trace a self-await leaves. */
-const timeoutWarnings = (log: RecordingLogger): string[] => log.records
-  .filter((record) => record.message.includes('timed out'))
-  .map((record) => record.message);
+const timeoutWarnings = (log: RecordingLogger): string[] =>
+  log.records.filter((record) => record.message.includes('timed out')).map((record) => record.message);
 
 describe('system.terminate() and the pipeline', () => {
   test('the timeout probe sees a real phase timeout, so its silence below means something', async () => {
@@ -514,7 +542,9 @@ describe('system.terminate() and the pipeline', () => {
       const { system } = withRecordedLog('terminate-bare');
       const shutdown = system.extension(CoordinatedShutdownId);
       const ran: string[] = [];
-      shutdown.addTask(Phases.ServiceUnbind, 'unbind', () => { ran.push('service-unbind'); });
+      shutdown.addTask(Phases.ServiceUnbind, 'unbind', () => {
+        ran.push('service-unbind');
+      });
 
       await system.terminate(options);
 
@@ -528,9 +558,11 @@ describe('system.terminate() and the pipeline', () => {
     const { system } = withRecordedLog('terminate-runs-pipeline');
     const shutdown = system.extension(CoordinatedShutdownId);
     const seen: string[] = [];
-    const record = (phase: string) => (reason: Reason): void => {
-      seen.push(`${phase} ${reason.name} terminated=${system.isTerminated}`);
-    };
+    const record =
+      (phase: string) =>
+      (reason: Reason): void => {
+        seen.push(`${phase} ${reason.name} terminated=${system.isTerminated}`);
+      };
     shutdown.addTask(Phases.ServiceUnbind, 'unbind', record(Phases.ServiceUnbind));
     shutdown.addTask(Phases.ClusterLeave, 'leave', record(Phases.ClusterLeave));
     shutdown.addTask(Phases.BeforeActorSystemTerminate, 'last-call', record(Phases.BeforeActorSystemTerminate));
@@ -546,7 +578,7 @@ describe('system.terminate() and the pipeline', () => {
     expect(system.isTerminated).toBe(true);
   });
 
-  test('it finishes inside the terminator\'s budget, with no timeout warning', async () => {
+  test("it finishes inside the terminator's budget, with no timeout warning", async () => {
     const { system, log } = withRecordedLog('terminate-no-self-await', {
       phases: { 'actor-system-terminate': { timeout: ABOVE_THE_TEST_TIMEOUT } },
     });
@@ -565,17 +597,13 @@ describe('system.terminate() and the pipeline', () => {
   test('it resolves once the pipeline has finished, not merely once the system is down', async () => {
     const { system } = withRecordedLog('terminate-awaits-final-phase');
     let sibling = 'pending';
-    system.extension(CoordinatedShutdownId).addTask(
-      Phases.ActorSystemTerminate,
-      'outlives-the-teardown',
-      async () => {
-        await system.whenTerminated();
-        // The delay is the fixture: it keeps this sibling of the terminator in
-        // flight after the system is already down.
-        await sleep(20);
-        sibling = 'done';
-      },
-    );
+    system.extension(CoordinatedShutdownId).addTask(Phases.ActorSystemTerminate, 'outlives-the-teardown', async () => {
+      await system.whenTerminated();
+      // The delay is the fixture: it keeps this sibling of the terminator in
+      // flight after the system is already down.
+      await sleep(20);
+      sibling = 'done';
+    });
 
     await system.terminate({ runCoordinatedShutdown: true });
 
@@ -586,7 +614,9 @@ describe('system.terminate() and the pipeline', () => {
     const { system } = withRecordedLog('terminate-without-terminator', { 'terminate-actor-system': false });
     const shutdown = system.extension(CoordinatedShutdownId);
     const seen: boolean[] = [];
-    shutdown.addTask(Phases.ActorSystemTerminate, 'last', () => { seen.push(system.isTerminated); });
+    shutdown.addTask(Phases.ActorSystemTerminate, 'last', () => {
+      seen.push(system.isTerminated);
+    });
 
     await system.terminate({ runCoordinatedShutdown: true });
 
@@ -607,7 +637,9 @@ describe('system.terminate() and the pipeline', () => {
       ran.push('service-stop');
       throw new Error('boom');
     });
-    shutdown.addTask(Phases.ClusterLeave, 'after-the-halt', () => { ran.push('cluster-leave'); });
+    shutdown.addTask(Phases.ClusterLeave, 'after-the-halt', () => {
+      ran.push('cluster-leave');
+    });
 
     await system.terminate({ runCoordinatedShutdown: true });
 
@@ -622,7 +654,9 @@ describe('system.terminate() and the pipeline', () => {
     const { system } = withRecordedLog('terminate-joins-teardown');
     const shutdown = system.extension(CoordinatedShutdownId);
     const ran: string[] = [];
-    shutdown.addTask(Phases.ServiceUnbind, 'unbind', () => { ran.push('service-unbind'); });
+    shutdown.addTask(Phases.ServiceUnbind, 'unbind', () => {
+      ran.push('service-unbind');
+    });
 
     const bare = system.terminate();
     await system.terminate({ runCoordinatedShutdown: true });
@@ -658,7 +692,9 @@ describe('system.terminate() and the pipeline', () => {
     const { system } = withRecordedLog('terminate-config-overridden', { 'run-by-actor-system-terminate': true });
     const shutdown = system.extension(CoordinatedShutdownId);
     const ran: string[] = [];
-    shutdown.addTask(Phases.ServiceUnbind, 'unbind', () => { ran.push('service-unbind'); });
+    shutdown.addTask(Phases.ServiceUnbind, 'unbind', () => {
+      ran.push('service-unbind');
+    });
 
     await system.terminate({ runCoordinatedShutdown: false });
 
@@ -702,12 +738,13 @@ describe('system.terminate() and the pipeline', () => {
     await system.terminate({ runCoordinatedShutdown: true });
 
     expect(system.isTerminated).toBe(true);
-    expect(log.records.some((record) => record.level === 'error'
-      && record.message.includes('could not be built'))).toBe(true);
+    expect(log.records.some((record) => record.level === 'error' && record.message.includes('could not be built'))).toBe(true);
   });
 });
 
-class Idle extends Actor<unknown> { override onReceive(): void {} }
+class Idle extends Actor<unknown> {
+  override onReceive(): void {}
+}
 
 /**
  * Whether the system still takes a spawn — refused from the moment a teardown
@@ -771,7 +808,9 @@ describe('terminate() while a run is in flight', () => {
     const { system } = withRecordedLog('terminate-in-task-fired');
     const shutdown = system.extension(CoordinatedShutdownId);
     const seen: string[] = [];
-    shutdown.addTask(Phases.ServiceUnbind, 'fires-terminate', () => { void system.terminate(); });
+    shutdown.addTask(Phases.ServiceUnbind, 'fires-terminate', () => {
+      void system.terminate();
+    });
     shutdown.addTask(Phases.ClusterLeave, 'later', () => {
       seen.push(`later accepts spawns=${acceptsSpawns(system)}`);
     });
@@ -809,7 +848,9 @@ describe('terminate() while a run is in flight', () => {
     });
     const shutdown = system.extension(CoordinatedShutdownId);
     let release!: () => void;
-    const held = new Promise<void>((resolve) => { release = resolve; });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     shutdown.addTask(Phases.ServiceUnbind, 'held-open', () => held);
     const run = shutdown.run(ActorSystemTerminateReason.instance);
 
@@ -826,7 +867,9 @@ describe('terminate() while a run is in flight', () => {
     const { system } = withRecordedLog('terminate-beside-terminator');
     const shutdown = system.extension(CoordinatedShutdownId);
     const order: string[] = [];
-    void system.whenTerminated().then(() => { order.push('system down'); });
+    void system.whenTerminated().then(() => {
+      order.push('system down');
+    });
     // Same phase as the terminator, which starts first and has already begun
     // the teardown by the time this asks.
     shutdown.addTask(Phases.ActorSystemTerminate, 'beside-the-terminator', async () => {
@@ -849,7 +892,9 @@ describe('terminate() while a run is in flight', () => {
       recover: true,
     });
     const seen: boolean[] = [];
-    shutdown.addTask('after-actor-system-terminate', 'observe', () => { seen.push(system.isTerminated); });
+    shutdown.addTask('after-actor-system-terminate', 'observe', () => {
+      seen.push(system.isTerminated);
+    });
 
     await shutdown.run(ActorSystemTerminateReason.instance);
 
@@ -860,8 +905,12 @@ describe('terminate() while a run is in flight', () => {
     const { system } = withRecordedLog('terminate-behind-run', { 'terminate-actor-system': false });
     const shutdown = system.extension(CoordinatedShutdownId);
     const seen: boolean[] = [];
-    shutdown.addTask(Phases.ServiceUnbind, 'asks-for-terminate', async () => { await system.terminate(); });
-    shutdown.addTask(Phases.ActorSystemTerminate, 'last', () => { seen.push(system.isTerminated); });
+    shutdown.addTask(Phases.ServiceUnbind, 'asks-for-terminate', async () => {
+      await system.terminate();
+    });
+    shutdown.addTask(Phases.ActorSystemTerminate, 'last', () => {
+      seen.push(system.isTerminated);
+    });
 
     await shutdown.run(ActorSystemTerminateReason.instance);
 
@@ -877,11 +926,15 @@ describe('terminate() while a run is in flight', () => {
     });
     const shutdown = system.extension(CoordinatedShutdownId);
     const seen: string[] = [];
-    shutdown.addTask(Phases.ServiceUnbind, 'asks-for-terminate', () => { void system.terminate(); });
+    shutdown.addTask(Phases.ServiceUnbind, 'asks-for-terminate', () => {
+      void system.terminate();
+    });
     shutdown.addTask(Phases.ServiceRequestsDone, 'between', () => {
       seen.push(`accepts spawns=${acceptsSpawns(system)}`);
     });
-    shutdown.addTask(Phases.ServiceStop, 'throws', () => { throw new Error('boom'); });
+    shutdown.addTask(Phases.ServiceStop, 'throws', () => {
+      throw new Error('boom');
+    });
 
     await expect(shutdown.run(ActorSystemTerminateReason.instance)).rejects.toThrow('boom');
 
@@ -917,7 +970,9 @@ describe('terminate() from a task of the first phase', () => {
     const { system } = withRecordedLog('terminate-first-phase-fired');
     const shutdown = system.extension(CoordinatedShutdownId);
     const seen: string[] = [];
-    shutdown.addTask(Phases.BeforeServiceUnbind, 'fires-terminate', () => { void system.terminate(); });
+    shutdown.addTask(Phases.BeforeServiceUnbind, 'fires-terminate', () => {
+      void system.terminate();
+    });
     shutdown.addTask(Phases.ClusterLeave, 'later', () => {
       seen.push(`later accepts spawns=${acceptsSpawns(system)}`);
     });
@@ -980,7 +1035,9 @@ describe('terminate() from a task of the first phase', () => {
     const { system } = withRecordedLog('terminate-first-phase-trigger');
     const shutdown = system.extension(CoordinatedShutdownId);
     const seen: string[] = [];
-    shutdown.addTask(Phases.BeforeServiceUnbind, 'fires-terminate', () => { void system.terminate(); });
+    shutdown.addTask(Phases.BeforeServiceUnbind, 'fires-terminate', () => {
+      void system.terminate();
+    });
     shutdown.addTask(Phases.ClusterLeave, 'later', () => {
       seen.push(`later accepts spawns=${acceptsSpawns(system)}`);
     });
@@ -1002,7 +1059,9 @@ const sigtermHandlerAddedBy = (install: () => void): (() => void) => {
   install();
   const added = process.listeners('SIGTERM').filter((listener) => !before.includes(listener));
   expect(added).toHaveLength(1);
-  return () => { added[0]!('SIGTERM'); };
+  return () => {
+    added[0]!('SIGTERM');
+  };
 };
 
 /** A recorded ERROR saying a pipeline halted — what the signal path reports a halt with. */
@@ -1022,9 +1081,13 @@ describe('a run a signal started that halts short of the terminator', () => {
   test('still ends in the teardown, says so, and leaves no rejection unhandled', async () => {
     const { system, log } = withRecordedLog('signal-run-halted', halting);
     const shutdown = system.extension(CoordinatedShutdownId);
-    shutdown.addTask(Phases.ServiceStop, 'throws', () => { throw new Error('boom'); });
+    shutdown.addTask(Phases.ServiceStop, 'throws', () => {
+      throw new Error('boom');
+    });
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
     process.on('unhandledRejection', onUnhandled);
     try {
       sigtermHandlerAddedBy(() => shutdown.installProcessHooks(['SIGTERM']))();
@@ -1041,15 +1104,20 @@ describe('a run a signal started that halts short of the terminator', () => {
     expect(reportsHalt(log)).toBe(true);
   });
 
-  test('runUntilTerminated() settles with the halt\'s error instead of waiting for good', async () => {
+  test("runUntilTerminated() settles with the halt's error instead of waiting for good", async () => {
     const { system } = withRecordedLog('signal-run-halted-main', halting);
-    system.extension(CoordinatedShutdownId)
-      .addTask(Phases.ServiceStop, 'throws', () => { throw new Error('boom'); });
+    system.extension(CoordinatedShutdownId).addTask(Phases.ServiceStop, 'throws', () => {
+      throw new Error('boom');
+    });
     let outcome = 'pending';
     const deliver = sigtermHandlerAddedBy(() => {
       void system.runUntilTerminated(['SIGTERM']).then(
-        () => { outcome = 'resolved'; },
-        (error: unknown) => { outcome = `rejected: ${(error as Error).message}`; },
+        () => {
+          outcome = 'resolved';
+        },
+        (error: unknown) => {
+          outcome = `rejected: ${(error as Error).message}`;
+        },
       );
     });
 
@@ -1073,9 +1141,13 @@ describe('a run a signal started that halts short of the terminator', () => {
       'terminate-actor-system': false,
     });
     const shutdown = system.extension(CoordinatedShutdownId);
-    shutdown.addTask(Phases.ServiceStop, 'throws', () => { throw new Error('boom'); });
+    shutdown.addTask(Phases.ServiceStop, 'throws', () => {
+      throw new Error('boom');
+    });
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
     process.on('unhandledRejection', onUnhandled);
     try {
       sigtermHandlerAddedBy(() => shutdown.installProcessHooks(['SIGTERM']))();
@@ -1122,7 +1194,9 @@ describe('with exit-process on, a halted run exits in place of the teardown', ()
   test('a run a signal started exits before the stand-in teardown, with a failure status', async () => {
     const { system, log } = withRecordedLog('signal-run-halted-exits', haltingAndExiting);
     const shutdown = system.extension(CoordinatedShutdownId);
-    shutdown.addTask(Phases.ServiceStop, 'throws', () => { throw new Error('boom'); });
+    shutdown.addTask(Phases.ServiceStop, 'throws', () => {
+      throw new Error('boom');
+    });
     const seen: string[] = [];
 
     await recordingExit(system, log, seen, async () => {
@@ -1144,8 +1218,9 @@ describe('with exit-process on, a halted run exits in place of the teardown', ()
 
   test('an opted-in terminate() exits before its teardown, with a failure status', async () => {
     const { system, log } = withRecordedLog('terminate-halted-exits', haltingAndExiting);
-    system.extension(CoordinatedShutdownId)
-      .addTask(Phases.ServiceStop, 'throws', () => { throw new Error('boom'); });
+    system.extension(CoordinatedShutdownId).addTask(Phases.ServiceStop, 'throws', () => {
+      throw new Error('boom');
+    });
     const seen: string[] = [];
 
     await recordingExit(system, log, seen, () => system.terminate({ runCoordinatedShutdown: true }));
@@ -1170,7 +1245,9 @@ describe('a phase budget longer than one host timer holds', () => {
       await sleep(25);
       order.push('task finished');
     });
-    shutdown.addTask(Phases.ServiceRequestsDone, 'next-phase', () => { order.push('next phase'); });
+    shutdown.addTask(Phases.ServiceRequestsDone, 'next-phase', () => {
+      order.push('next phase');
+    });
 
     await shutdown.run(ActorSystemTerminateReason.instance);
 
@@ -1187,7 +1264,9 @@ describe('a phase budget longer than one host timer holds', () => {
     const { system, log } = withRecordedLog('budget-first-link', { 'default-phase-timeout': '30d' });
     const shutdown = system.extension(CoordinatedShutdownId);
     let release!: () => void;
-    const held = new Promise<void>((resolve) => { release = resolve; });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     shutdown.addTask(Phases.ServiceUnbind, 'held-open', () => held);
     const spy = spyOn(globalThis, 'setTimeout');
     const run = shutdown.run(ActorSystemTerminateReason.instance);
@@ -1195,7 +1274,7 @@ describe('a phase budget longer than one host timer holds', () => {
     try {
       // `service-unbind` starts a microtask after `run()` returns.
       await awaitCondition(() => spy.mock.calls.some((call) => call[1] === MAX_TIMER_DELAY_MS), {
-        label: 'the task\'s budget was armed at the ceiling of one host timer',
+        label: "the task's budget was armed at the ceiling of one host timer",
       });
       // Copied out before the spy is restored, which clears what it recorded.
       firstLink = spy.mock.calls.find((call) => call[1] === MAX_TIMER_DELAY_MS)![0] as () => void;
@@ -1247,7 +1326,8 @@ describe('with exit-process on, a run for a node that could not join never exits
     const { system } = withRecordedLog('join-unsuccessful-exits-1', { 'exit-process': true });
 
     const statuses = await exitStatusesDuring(() =>
-      system.extension(CoordinatedShutdownId).run(ClusterJoinUnsuccessfulReason.instance));
+      system.extension(CoordinatedShutdownId).run(ClusterJoinUnsuccessfulReason.instance),
+    );
 
     expect(statuses).toEqual([1]);
     expect(system.isTerminated).toBe(true);
@@ -1257,7 +1337,8 @@ describe('with exit-process on, a run for a node that could not join never exits
     const { system } = withRecordedLog('join-unsuccessful-keeps-its-code', { 'exit-process': true, 'exit-code': 17 });
 
     const statuses = await exitStatusesDuring(() =>
-      system.extension(CoordinatedShutdownId).run(ClusterJoinUnsuccessfulReason.instance));
+      system.extension(CoordinatedShutdownId).run(ClusterJoinUnsuccessfulReason.instance),
+    );
 
     expect(statuses).toEqual([17]);
   });
@@ -1284,7 +1365,9 @@ describe('with exit-process on, a run for a node that could not join never exits
     const { system } = withRecordedLog('join-unsuccessful-joins-a-run', { 'exit-process': true });
     const shutdown = system.extension(CoordinatedShutdownId);
     let release!: () => void;
-    const held = new Promise<void>((resolve) => { release = resolve; });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     shutdown.addTask(Phases.ServiceUnbind, 'held-open', () => held);
 
     const statuses = await exitStatusesDuring(async () => {
@@ -1314,7 +1397,9 @@ describe('a halted run for a node that was told to go still ends in the teardown
   ] as const)('%s: the halt is reported, and the system is torn down', async (_trigger, reason) => {
     const { system, log } = withRecordedLog(`halted-${reason.name}`, halting);
     const shutdown = system.extension(CoordinatedShutdownId);
-    shutdown.addTask(Phases.ServiceStop, 'throws', () => { throw new Error('boom'); });
+    shutdown.addTask(Phases.ServiceStop, 'throws', () => {
+      throw new Error('boom');
+    });
 
     expect(await settled(shutdown.run(reason))).toBe('rejected: boom');
 
@@ -1333,7 +1418,9 @@ describe('a halted run for a node that was told to go still ends in the teardown
       'terminate-actor-system': false,
     });
     const shutdown = system.extension(CoordinatedShutdownId);
-    shutdown.addTask(Phases.ServiceStop, 'throws', () => { throw new Error('boom'); });
+    shutdown.addTask(Phases.ServiceStop, 'throws', () => {
+      throw new Error('boom');
+    });
 
     expect(await settled(shutdown.run(ClusterDowningReason.instance))).toBe('rejected: boom');
 
@@ -1345,7 +1432,9 @@ describe('a halted run for a node that was told to go still ends in the teardown
   test('a run() of your own, with any other reason, leaves the system as the halt found it', async () => {
     const { system } = withRecordedLog('halted-own-run', halting);
     const shutdown = system.extension(CoordinatedShutdownId);
-    shutdown.addTask(Phases.ServiceStop, 'throws', () => { throw new Error('boom'); });
+    shutdown.addTask(Phases.ServiceStop, 'throws', () => {
+      throw new Error('boom');
+    });
 
     expect(await settled(shutdown.run(UnknownReason.instance))).toBe('rejected: boom');
 
@@ -1380,7 +1469,9 @@ describe('with exit-process on, a run is in flight until it has exited', () => {
       .withLogger(logger)
       .withConfig({ 'actor-ts': { 'coordinated-shutdown': settings } });
     const system = ActorSystem.create(name, systemOptions);
-    logger.onFlush = () => { void system.terminate(); };
+    logger.onFlush = () => {
+      void system.terminate();
+    };
     return system;
   }
 
@@ -1400,7 +1491,7 @@ describe('with exit-process on, a run is in flight until it has exited', () => {
     return seen;
   }
 
-  test('a terminate() during the halted exit\'s flush starts no teardown in front of the exit', async () => {
+  test("a terminate() during the halted exit's flush starts no teardown in front of the exit", async () => {
     const system = systemWithFlushHook('in-flight-until-halted-exit', {
       phases: { 'service-stop': { recover: false } },
       'exit-process': true,
@@ -1419,7 +1510,7 @@ describe('with exit-process on, a run is in flight until it has exited', () => {
     });
   });
 
-  test('nor during a completed run\'s, with terminate-actor-system = false', async () => {
+  test("nor during a completed run's, with terminate-actor-system = false", async () => {
     const system = systemWithFlushHook('in-flight-until-completed-exit', {
       'exit-process': true,
       'terminate-actor-system': false,
@@ -1440,7 +1531,9 @@ describe('with exit-process on, a run is in flight until it has exited', () => {
     // every later terminate() into a call that starts nothing.
     const { system } = withRecordedLog('halted-run-settled', { phases: { 'service-stop': { recover: false } } });
     const shutdown = system.extension(CoordinatedShutdownId);
-    shutdown.addTask(Phases.ServiceStop, 'throws', () => { throw new Error('boom'); });
+    shutdown.addTask(Phases.ServiceStop, 'throws', () => {
+      throw new Error('boom');
+    });
 
     expect(await settled(shutdown.run(UnknownReason.instance))).toBe('rejected: boom');
 
@@ -1479,7 +1572,12 @@ describe('with exit-process on, the dead-letter flush before the exit is bounded
       throw new Error('the broker would not close');
     });
     const spy = spyOn(system.deadLetterQueue, 'flush').mockImplementation(flush);
-    return { system, restoreFlush: () => { spy.mockRestore(); } };
+    return {
+      system,
+      restoreFlush: () => {
+        spy.mockRestore();
+      },
+    };
   }
 
   /**
@@ -1513,10 +1611,7 @@ describe('with exit-process on, the dead-letter flush before the exit is bounded
   }
 
   test('a dead-letter flush that never settles cannot hold the exit open', async () => {
-    const { system, restoreFlush } = haltingWithDeadLetterFlush(
-      'dead-letter-flush-hangs',
-      () => new Promise<void>(() => {}),
-    );
+    const { system, restoreFlush } = haltingWithDeadLetterFlush('dead-letter-flush-hangs', () => new Promise<void>(() => {}));
 
     const { atExit, console: consoleLines } = await exitOf(system);
 
@@ -1526,10 +1621,9 @@ describe('with exit-process on, the dead-letter flush before the exit is bounded
     await system.terminate();
   });
 
-  test('a dead-letter flush that rejects neither skips the exit nor replaces the task\'s error', async () => {
-    const { system, restoreFlush } = haltingWithDeadLetterFlush(
-      'dead-letter-flush-fails',
-      () => Promise.reject(new Error('the dead-letter store is gone')),
+  test("a dead-letter flush that rejects neither skips the exit nor replaces the task's error", async () => {
+    const { system, restoreFlush } = haltingWithDeadLetterFlush('dead-letter-flush-fails', () =>
+      Promise.reject(new Error('the dead-letter store is gone')),
     );
 
     const { atExit, outcome, console: consoleLines } = await exitOf(system);

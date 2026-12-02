@@ -62,8 +62,8 @@ describe('Config accessors — type coercion & errors', () => {
 
   test('getString', () => {
     expect(config.getString('s')).toBe('text');
-    expect(config.getString('n')).toBe('42');     // number coerces
-    expect(config.getString('b')).toBe('true');   // boolean coerces
+    expect(config.getString('n')).toBe('42'); // number coerces
+    expect(config.getString('b')).toBe('true'); // boolean coerces
   });
 
   test('getInt / getNumber', () => {
@@ -251,15 +251,11 @@ describe('Config reads own properties only (#589)', () => {
 describe('Config reads durations and sizes own-property-only (#785)', () => {
   test('a poisoned unit on shutdown-drain-timeout throws instead of yielding NaN', () => {
     const config = Config.parseString('actor-ts { system { shutdown-drain-timeout = 1constructor } }');
-    expect(() => config.getDuration('actor-ts.system.shutdown-drain-timeout')).toThrow(
-      /Unknown duration unit "constructor"/,
-    );
+    expect(() => config.getDuration('actor-ts.system.shutdown-drain-timeout')).toThrow(/Unknown duration unit "constructor"/);
   });
 
   test('a poisoned unit on default-phase-timeout throws instead of yielding NaN', () => {
-    const config = Config.parseString(
-      'actor-ts { coordinated-shutdown { default-phase-timeout = 1constructor } }',
-    );
+    const config = Config.parseString('actor-ts { coordinated-shutdown { default-phase-timeout = 1constructor } }');
     expect(() => config.getDuration('actor-ts.coordinated-shutdown.default-phase-timeout')).toThrow(
       /Unknown duration unit "constructor"/,
     );
@@ -268,9 +264,7 @@ describe('Config reads durations and sizes own-property-only (#785)', () => {
   test('a poisoned unit on a byte bound throws instead of disabling the cap', () => {
     // `limit > NaN` is false, so a NaN cap compares false against everything.
     const config = Config.parseString('actor-ts { cluster { remote { max-frame-bytes = 1constructor } } }');
-    expect(() => config.getBytes('actor-ts.cluster.remote.max-frame-bytes')).toThrow(
-      /Unknown size unit "constructor"/,
-    );
+    expect(() => config.getBytes('actor-ts.cluster.remote.max-frame-bytes')).toThrow(/Unknown size unit "constructor"/);
   });
 
   test('a legitimate duration and size are unaffected', () => {
@@ -328,9 +322,7 @@ describe('Config refuses a non-finite number, duration or size (#1513)', () => {
     const infinite = Config.fromObject({
       'actor-ts': { cluster: { remote: { 'max-frame-bytes': Number.POSITIVE_INFINITY } } },
     });
-    expect(() => infinite.getBytes('actor-ts.cluster.remote.max-frame-bytes')).toThrow(
-      /is not a finite size \(got Infinity\)/,
-    );
+    expect(() => infinite.getBytes('actor-ts.cluster.remote.max-frame-bytes')).toThrow(/is not a finite size \(got Infinity\)/);
   });
 
   test('getNumber refuses a non-finite numeric override', () => {
@@ -338,9 +330,7 @@ describe('Config refuses a non-finite number, duration or size (#1513)', () => {
     // because `Number.isInteger` is false for both, but `getNumber` feeds
     // thresholds that are compared with `>` — `unreachable-threshold`,
     // `down-threshold` — where an Infinity never trips and downing stops.
-    expect(() => Config.fromObject({ n: Number.NaN }).getNumber('n')).toThrow(
-      /Config at "n" is not a finite number \(got NaN\)/,
-    );
+    expect(() => Config.fromObject({ n: Number.NaN }).getNumber('n')).toThrow(/Config at "n" is not a finite number \(got NaN\)/);
     expect(() => Config.fromObject({ n: Number.POSITIVE_INFINITY }).getNumber('n')).toThrow(
       /is not a finite number \(got Infinity\)/,
     );
@@ -379,9 +369,7 @@ describe('Config refuses a non-finite number, duration or size (#1513)', () => {
     expect(() => fromCode.getBytes('fraction')).toThrow(ConfigError);
     expect(() => fromCode.getBytes('fraction')).toThrow('Config at "fraction" is not a whole number of bytes (got 1.7)');
     const fromHocon = Config.parseString('a.max-bytes = 10.5');
-    expect(() => fromHocon.getBytes('a.max-bytes')).toThrow(
-      'Config at "a.max-bytes" is not a whole number of bytes (got 10.5)',
-    );
+    expect(() => fromHocon.getBytes('a.max-bytes')).toThrow('Config at "a.max-bytes" is not a whole number of bytes (got 10.5)');
     // A whole number written with a decimal point is a whole number of bytes.
     expect(Config.parseString('a = 1420.0').getBytes('a')).toBe(1_420);
   });
@@ -389,7 +377,11 @@ describe('Config refuses a non-finite number, duration or size (#1513)', () => {
   test('a string that does not parse is a ConfigError naming its key, and keeps the text of the parser (#1761)', () => {
     const config = Config.parseString(['a.duration = 5x', 'a.size = 1.1K'].join('\n'));
     let duration: unknown = null;
-    try { config.getDuration('a.duration'); } catch (e) { duration = e; }
+    try {
+      config.getDuration('a.duration');
+    } catch (e) {
+      duration = e;
+    }
     expect(duration).toBeInstanceOf(ConfigError);
     expect((duration as Error).message).toBe('Config at "a.duration" is not a valid duration: Unknown duration unit "x" in 5x');
     expect((duration as Error).cause).toBeInstanceOf(Error);

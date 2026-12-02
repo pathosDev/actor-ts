@@ -19,7 +19,7 @@ import {
  */
 export class MsSqlDurableStateStore extends RelationalDurableStateStore {
   constructor(options: MsSqlDurableStateStoreOptions = {}) {
-    const resolvedOptions = (options as MsSqlDurableStateStoreOptionsType);
+    const resolvedOptions = options as MsSqlDurableStateStoreOptionsType;
     new MsSqlDurableStateStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'MsSqlDurableStateStore',

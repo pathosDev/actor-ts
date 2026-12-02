@@ -32,11 +32,7 @@ import { ActorSystemOptions } from '../../../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
-import {
-  DistributedPubSubId,
-  Subscribe,
-  SubscribeAcknowledgment,
-} from '../../../../../src/cluster/pubsub/index.js';
+import { DistributedPubSubId, Subscribe, SubscribeAcknowledgment } from '../../../../../src/cluster/pubsub/index.js';
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
 import type { ConfigObject } from '../../../../../src/index.js';
 import { LogLevel, NoopLogger } from '../../../../../src/Logger.js';
@@ -96,23 +92,36 @@ type Observations = {
 class Counter extends ReplicatedEventSourcedActor<Command, Event, State> {
   readonly persistenceId: string;
 
-  constructor(persistenceId: string, private readonly observations: Observations) {
+  constructor(
+    persistenceId: string,
+    private readonly observations: Observations,
+  ) {
     super();
     this.persistenceId = persistenceId;
     observations.current = this;
   }
 
   /** The folded value, read by the test between messages. */
-  get value(): number { return this.state.value; }
+  get value(): number {
+    return this.state.value;
+  }
 
   /** A snapshot of the current state, taken by the test between messages. */
-  snapshotNow(): Promise<void> { return this.saveSnapshot(); }
+  snapshotNow(): Promise<void> {
+    return this.saveSnapshot();
+  }
 
-  initialState(): State { return { value: 0 }; }
+  initialState(): State {
+    return { value: 0 };
+  }
 
-  onEvent(state: State, event: Event): State { return { value: state.value + event.amount }; }
+  onEvent(state: State, event: Event): State {
+    return { value: state.value + event.amount };
+  }
 
-  override onRecoveryComplete(state: State): void { this.observations.recovered.push(state); }
+  override onRecoveryComplete(state: State): void {
+    this.observations.recovered.push(state);
+  }
 
   /** Records rather than rethrows, so a refused persist leaves the actor serving. */
   async onCommand(_state: State, command: Command): Promise<void> {
@@ -131,9 +140,13 @@ class Counter extends ReplicatedEventSourcedActor<Command, Event, State> {
 
 /** Records what the replication topic carries — the observable half of "nothing was broadcast". */
 class TopicProbe extends Actor<unknown> {
-  constructor(private readonly received: unknown[]) { super(); }
+  constructor(private readonly received: unknown[]) {
+    super();
+  }
 
-  override onReceive(message: unknown): void { this.received.push(message); }
+  override onReceive(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
 type Replica = {
@@ -152,9 +165,7 @@ async function startReplica(
   persistenceId: string,
   config?: ConfigObject,
 ): Promise<Replica> {
-  let options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  let options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (config) options = options.withConfig(config);
   const system = ActorSystem.create(name, options);
   const extension = system.extension(PersistenceExtensionId);
@@ -178,7 +189,11 @@ async function startReplica(
  */
 async function stopReplica(replica: Replica): Promise<void> {
   await assertCompletesWithin(replica.cluster.leave(), TEARDOWN_BUDGET_MS, `${replica.system.name}: cluster.leave() settled`);
-  await assertCompletesWithin(replica.system.terminate(), TEARDOWN_BUDGET_MS, `${replica.system.name}: system.terminate() settled`);
+  await assertCompletesWithin(
+    replica.system.terminate(),
+    TEARDOWN_BUDGET_MS,
+    `${replica.system.name}: system.terminate() settled`,
+  );
 }
 
 async function storedEnvelopes(journal: Journal, persistenceId: string): Promise<ReplicatedEventEnvelope<Event>[]> {
@@ -201,13 +216,15 @@ describe('ReplicatedEventSourcedActor — the local persist goes through the jou
       const mediator = replica.system.extension(DistributedPubSubId).start(replica.cluster);
       mediator.tell(new Subscribe(`replicated-es:${replica.persistenceId}`, probe, probe));
       await awaitCondition(() => received.some((m) => m instanceof SubscribeAcknowledgment), {
-        ...WAIT, label: 'the topic probe is subscribed',
+        ...WAIT,
+        label: 'the topic probe is subscribed',
       });
 
       replica.extension.journalBreaker!.setState('open');
       replica.ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-        ...WAIT, label: 'the persist was refused by the open breaker',
+        ...WAIT,
+        label: 'the persist was refused by the open breaker',
       });
 
       expect(replica.observations.persistFailures[0]).toBeInstanceOf(CircuitBreakerOpenError);
@@ -221,7 +238,8 @@ describe('ReplicatedEventSourcedActor — the local persist goes through the jou
       replica.extension.journalBreaker!.setState('closed');
       replica.ref.tell({ kind: 'add', amount: 2 });
       await awaitCondition(() => received.some(isEnvelope), {
-        ...WAIT, label: 'the persist after the breaker closed was broadcast',
+        ...WAIT,
+        label: 'the persist after the breaker closed was broadcast',
       });
       expect(received.filter(isEnvelope).map((e) => e.event.amount)).toEqual([2]);
       expect(replica.observations.current!.value).toBe(2);
@@ -236,14 +254,16 @@ describe('ReplicatedEventSourcedActor — the local persist goes through the jou
     try {
       replica.ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-        ...WAIT, label: 'the stalled append was cut at the call-timeout',
+        ...WAIT,
+        label: 'the stalled append was cut at the call-timeout',
       });
       expect(replica.observations.persistFailures[0]).toBeInstanceOf(CircuitBreakerTimeoutError);
 
       // The actor's turn ended, so the mailbox moves on.
       replica.ref.tell({ kind: 'add', amount: 2 });
       await awaitCondition(() => replica.observations.persistFailures.length === 2, {
-        ...WAIT, label: 'the next command was handled after the timed-out one',
+        ...WAIT,
+        label: 'the next command was handled after the timed-out one',
       });
       expect(replica.observations.persistFailures[1]).toBeInstanceOf(CircuitBreakerTimeoutError);
       expect(replica.observations.persisted).toEqual([]);
@@ -262,7 +282,8 @@ describe('ReplicatedEventSourcedActor — the local persist goes through the jou
     try {
       replica.ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-        ...WAIT, label: 'the stalled head probe was cut at the call-timeout',
+        ...WAIT,
+        label: 'the stalled head probe was cut at the call-timeout',
       });
       expect(replica.observations.persistFailures[0]).toBeInstanceOf(CircuitBreakerTimeoutError);
       // Cut while still probing: the append itself was never reached.
@@ -280,19 +301,22 @@ describe('ReplicatedEventSourcedActor — the local persist goes through the jou
     try {
       replica.ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-        ...WAIT, label: 'the held append was cut at the call-timeout',
+        ...WAIT,
+        label: 'the held append was cut at the call-timeout',
       });
       expect(replica.observations.persistFailures[0]).toBeInstanceOf(CircuitBreakerTimeoutError);
 
       // The write the actor was told had failed reaches the journal after all.
       journal.landAll();
       await awaitCondition(async () => (await journal.highestSeq(replica.persistenceId)) === 1, {
-        ...WAIT, label: 'the timed-out append landed late',
+        ...WAIT,
+        label: 'the timed-out append landed late',
       });
 
       replica.ref.tell({ kind: 'add', amount: 2 });
       await awaitCondition(() => replica.observations.persisted.includes(2), {
-        ...WAIT, label: 'the next persist succeeded',
+        ...WAIT,
+        label: 'the next persist succeeded',
       });
 
       const [late, next] = await storedEnvelopes(journal, replica.persistenceId);
@@ -317,7 +341,8 @@ describe('ReplicatedEventSourcedActor — the local persist goes through the jou
     try {
       for (let amount = 1; amount <= 10; amount++) replica.ref.tell({ kind: 'add', amount });
       await awaitCondition(() => replica.observations.persistFailures.length === 10, {
-        ...WAIT, label: 'all ten persists were answered',
+        ...WAIT,
+        label: 'all ten persists were answered',
       });
 
       for (const failure of replica.observations.persistFailures) {
@@ -339,16 +364,19 @@ describe('ReplicatedEventSourcedActor — the local persist goes through the jou
 async function landLateThenPersist(replica: Replica, journal: HeldAppendJournal): Promise<void> {
   replica.ref.tell({ kind: 'add', amount: 1 });
   await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-    ...WAIT, label: 'the held append was cut at the call-timeout',
+    ...WAIT,
+    label: 'the held append was cut at the call-timeout',
   });
   expect(replica.observations.current!.value).toBe(0);
   journal.landAll();
   await awaitCondition(() => replica.observations.current!.value === 1, {
-    ...WAIT, label: 'the timed-out append landed late and was folded',
+    ...WAIT,
+    label: 'the timed-out append landed late and was folded',
   });
   replica.ref.tell({ kind: 'add', amount: 2 });
   await awaitCondition(() => replica.observations.persisted.includes(2), {
-    ...WAIT, label: 'the next persist succeeded',
+    ...WAIT,
+    label: 'the next persist succeeded',
   });
   expect(replica.observations.current!.value).toBe(3);
 }
@@ -362,13 +390,24 @@ async function landLateThenPersist(replica: Replica, journal: HeldAppendJournal)
 async function snapshotBetweenLandingAndFold(replica: Replica, land: () => void): Promise<void> {
   let releaseFirst!: () => void;
   let releaseSecond!: () => void;
-  replica.ref.tell({ kind: 'hold', gate: new Promise<void>((resolve) => { releaseFirst = resolve; }) });
+  replica.ref.tell({
+    kind: 'hold',
+    gate: new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    }),
+  });
   replica.ref.tell({ kind: 'add', amount: 2 });
-  replica.ref.tell({ kind: 'hold', gate: new Promise<void>((resolve) => { releaseSecond = resolve; }) });
+  replica.ref.tell({
+    kind: 'hold',
+    gate: new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    }),
+  });
   try {
     land();
     await awaitCondition(async () => (await replica.extension.journal.highestSeq(replica.persistenceId)) === 1, {
-      ...WAIT, label: 'the first event landed',
+      ...WAIT,
+      label: 'the first event landed',
     });
     releaseFirst();
     await awaitCondition(() => replica.observations.persisted.includes(2), { ...WAIT, label: 'the second event persisted' });
@@ -402,7 +441,8 @@ async function restarted(
   const recoveriesBefore = replica.observations.recovered.length;
   const ref = replica.system.spawn(() => new Counter(replica.persistenceId, replica.observations), name);
   await awaitCondition(() => replica.observations.recovered.length === recoveriesBefore + 1, {
-    ...WAIT, label: `${name}: the restarted replica recovered`,
+    ...WAIT,
+    label: `${name}: the restarted replica recovered`,
   });
   return { ref, state: replica.observations.recovered.at(-1)! };
 }
@@ -419,14 +459,14 @@ async function subscribeProbe(replica: Replica): Promise<unknown[]> {
   const mediator = replica.system.extension(DistributedPubSubId).start(replica.cluster);
   mediator.tell(new Subscribe(`replicated-es:${replica.persistenceId}`, probe, probe));
   await awaitCondition(() => received.some((m) => m instanceof SubscribeAcknowledgment), {
-    ...WAIT, label: 'the topic probe is subscribed',
+    ...WAIT,
+    label: 'the topic probe is subscribed',
   });
   return received;
 }
 
 async function latestSnapshot(replica: Replica): Promise<ReplicatedSnapshot<Event, State> | undefined> {
-  const saved = await replica.extension.snapshotStore
-    .loadLatest<ReplicatedSnapshot<Event, State>>(replica.persistenceId);
+  const saved = await replica.extension.snapshotStore.loadLatest<ReplicatedSnapshot<Event, State>>(replica.persistenceId);
   return saved.isSome() ? saved.value.state : undefined;
 }
 
@@ -505,14 +545,21 @@ describe('ReplicatedEventSourcedActor — an append of unknown outcome is settle
     try {
       replica.ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-        ...WAIT, label: 'the held append was cut at the call-timeout',
+        ...WAIT,
+        label: 'the held append was cut at the call-timeout',
       });
       // Occupy the mailbox, so the fold of the landed event has to wait: the
       // mailbox is FIFO, and the fold is told only once the append lands.
-      replica.ref.tell({ kind: 'hold', gate: new Promise<void>((resolve) => { release = resolve; }) });
+      replica.ref.tell({
+        kind: 'hold',
+        gate: new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      });
       journal.landAll();
       await awaitCondition(async () => (await journal.highestSeq(replica.persistenceId)) === 1, {
-        ...WAIT, label: 'the timed-out append landed',
+        ...WAIT,
+        label: 'the timed-out append landed',
       });
 
       await replica.observations.current!.snapshotNow();
@@ -537,7 +584,8 @@ describe('ReplicatedEventSourcedActor — an append of unknown outcome is settle
     try {
       replica.ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-        ...WAIT, label: 'the held append was cut at the call-timeout',
+        ...WAIT,
+        label: 'the held append was cut at the call-timeout',
       });
       await snapshotBetweenLandingAndFold(replica, () => journal.landAll());
     } finally {
@@ -565,17 +613,22 @@ describe('ReplicatedEventSourcedActor — an append of unknown outcome is settle
     try {
       replica.ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-        ...WAIT, label: 'the held append was cut at the call-timeout',
+        ...WAIT,
+        label: 'the held append was cut at the call-timeout',
       });
       // Queued behind the held append, and cut before the journal is asked.
       replica.ref.tell({ kind: 'add', amount: 2 });
       await awaitCondition(() => replica.observations.persistFailures.length === 2, {
-        ...WAIT, label: 'the queued append was cut before its turn',
+        ...WAIT,
+        label: 'the queued append was cut before its turn',
       });
       expect(journal.heldCount).toBe(1);
 
       journal.landAll();
-      await awaitCondition(() => replica.observations.current!.value === 1, { ...WAIT, label: 'the held append landed and was folded' });
+      await awaitCondition(() => replica.observations.current!.value === 1, {
+        ...WAIT,
+        label: 'the held append landed and was folded',
+      });
       // The successor waits for every settling of the stopped instance.
       expect(await restartedState(replica, 'counter-after-cancel')).toEqual({ value: 1 });
       expect((await storedEnvelopes(journal, replica.persistenceId)).map((e) => e.event.amount)).toEqual([1]);
@@ -592,14 +645,17 @@ describe('ReplicatedEventSourcedActor — an append of unknown outcome is settle
       const received = await subscribeProbe(replica);
       replica.ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-        ...WAIT, label: 'the committed append was answered as failed',
+        ...WAIT,
+        label: 'the committed append was answered as failed',
       });
       await awaitCondition(() => replica.observations.current!.value === 1, {
-        ...WAIT, label: 'the read-back found the event and folded it',
+        ...WAIT,
+        label: 'the read-back found the event and folded it',
       });
       replica.ref.tell({ kind: 'add', amount: 2 });
       await awaitCondition(() => replica.observations.persisted.includes(2), {
-        ...WAIT, label: 'the next persist succeeded',
+        ...WAIT,
+        label: 'the next persist succeeded',
       });
       expect(replica.observations.current!.value).toBe(3);
       await awaitCondition(() => received.filter(isEnvelope).length === 2, { ...WAIT, label: 'both events were broadcast' });
@@ -623,7 +679,8 @@ describe('ReplicatedEventSourcedActor — an append of unknown outcome is settle
     try {
       replica.ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => replica.observations.persistFailures.length === 1, {
-        ...WAIT, label: 'the held append was cut at the call-timeout',
+        ...WAIT,
+        label: 'the held append was cut at the call-timeout',
       });
       expect(await gracefulStop(replica.ref, TEARDOWN_BUDGET_MS)).toBe(true);
       const received = await subscribeProbe(replica);
@@ -632,11 +689,14 @@ describe('ReplicatedEventSourcedActor — an append of unknown outcome is settle
       const recoveriesBefore = replica.observations.recovered.length;
       const successor = replica.system.spawn(() => new Counter(replica.persistenceId, replica.observations), 'counter-2');
       // An absence: the successor must NOT have recovered while the append is held.
-      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
       expect(replica.observations.recovered.length).toBe(recoveriesBefore);
       journal.landAll();
       await awaitCondition(() => replica.observations.recovered.length === recoveriesBefore + 1, {
-        ...WAIT, label: 'the successor recovered once the append landed',
+        ...WAIT,
+        label: 'the successor recovered once the append landed',
       });
       expect(replica.observations.recovered.at(-1)).toEqual({ value: 1 });
       // No peer had received it; the successor's recovery publishes it.
@@ -646,7 +706,10 @@ describe('ReplicatedEventSourcedActor — an append of unknown outcome is settle
       successor.tell({ kind: 'add', amount: 2 });
       await awaitCondition(() => replica.observations.persisted.includes(2), { ...WAIT, label: 'the next persist succeeded' });
       const stored = await storedEnvelopes(journal, replica.persistenceId);
-      expect(stored.map((e) => [e.event.amount, e.seqAtReplica])).toEqual([[1, 1], [2, 2]]);
+      expect(stored.map((e) => [e.event.amount, e.seqAtReplica])).toEqual([
+        [1, 1],
+        [2, 2],
+      ]);
     } finally {
       journal.landAll();
       await stopReplica(replica);

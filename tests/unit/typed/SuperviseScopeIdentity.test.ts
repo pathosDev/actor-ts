@@ -25,7 +25,10 @@ const newSystem = (name: string): ActorSystem => {
 /** The cell's own strategy records what escalated to it, and stops the actor. */
 const cellRecordsAndStops = (escalated: string[]): ActorOptions<string> =>
   ActorOptions.create<string>().withSupervisorStrategy(
-    new OneForOneStrategy((error) => { escalated.push(error.message); return Directive.Stop; }),
+    new OneForOneStrategy((error) => {
+      escalated.push(error.message);
+      return Directive.Stop;
+    }),
   );
 
 /** How many scopes the actor behind `ref` holds — read through the cell's inspection seam. */
@@ -42,19 +45,21 @@ describe('a rebuilt supervise wrapper with the same strategy object is the same 
     const handled: string[] = [];
     // Defined once, as the docs ask: the rebuilt wrappers share it.
     const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 2, withinTimeRangeMs: 60_000 });
-    const state = (): Behavior<string> => Behaviors.supervise(
-      Behaviors.receiveMessage<string>((message) => {
-        if (message === 'boom') throw new Error('crash');
-        handled.push(message);
-        return state();
-      }),
-    ).onFailure(strategy);
+    const state = (): Behavior<string> =>
+      Behaviors.supervise(
+        Behaviors.receiveMessage<string>((message) => {
+          if (message === 'boom') throw new Error('crash');
+          handled.push(message);
+          return state();
+        }),
+      ).onFailure(strategy);
 
     const ref = system.spawn(typedActor(state()), 'alternating', cellRecordsAndStops(escalated));
     for (const message of ['w1', 'boom', 'w2', 'boom', 'w3', 'boom']) ref.tell(message);
 
     await awaitCondition(() => escalated.length === 1, {
-      timeoutMs: 4_000, label: 'the third crash escalated to the cell',
+      timeoutMs: 4_000,
+      label: 'the third crash escalated to the cell',
     });
     expect(handled).toEqual(['w1', 'w2', 'w3']);
     await system.terminate();
@@ -64,9 +69,13 @@ describe('a rebuilt supervise wrapper with the same strategy object is the same 
     const system = newSystem('1241-flat');
     const handled: string[] = [];
     const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 3, withinTimeRangeMs: 60_000 });
-    const state = (): Behavior<string> => Behaviors.supervise(
-      Behaviors.receiveMessage<string>((message) => { handled.push(message); return state(); }),
-    ).onFailure(strategy);
+    const state = (): Behavior<string> =>
+      Behaviors.supervise(
+        Behaviors.receiveMessage<string>((message) => {
+          handled.push(message);
+          return state();
+        }),
+      ).onFailure(strategy);
 
     const ref = system.spawn(typedActor(state()), 'flat');
     for (let n = 0; n < 50; n++) ref.tell(`m${n}`);
@@ -82,7 +91,10 @@ describe('a rebuilt supervise wrapper with the same strategy object is the same 
     const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 3, withinTimeRangeMs: 60_000 });
     const behavior = Behaviors.supervise(
       Behaviors.supervise(
-        Behaviors.receiveMessage<string>((message) => { handled.push(message); return Behaviors.same; }),
+        Behaviors.receiveMessage<string>((message) => {
+          handled.push(message);
+          return Behaviors.same;
+        }),
       ).onFailure(strategy),
     ).onFailure(strategy);
 

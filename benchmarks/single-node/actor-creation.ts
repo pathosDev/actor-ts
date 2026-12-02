@@ -21,12 +21,12 @@
 import { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } from '../../src/index.js';
 import { runGroup } from '../lib/harness.js';
 
-class Noop extends Actor<unknown> { override onReceive(): void {} }
+class Noop extends Actor<unknown> {
+  override onReceive(): void {}
+}
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-create', systemOptions);
 
   const deploymentBlock = {
@@ -47,9 +47,7 @@ async function main(): Promise<void> {
     .withLogLevel(LogLevel.Off)
     .withConfig({ 'actor-ts': { deployment: deploymentBlock } });
   const deploymentSystem = ActorSystem.create('bench-create-deployment', deploymentOptions);
-  const controlOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const controlOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const controlSystem = ActorSystem.create('bench-create-control', controlOptions);
 
   await runGroup('single-node · actor-creation', [

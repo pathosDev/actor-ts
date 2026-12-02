@@ -22,8 +22,7 @@ export interface DynamoDbSnapshotStoreOptionsType extends DynamoDbOptionsBaseTyp
  *       .withRegion('eu-central-1')
  *       .withKeepN(5))
  */
-export class DynamoDbSnapshotStoreOptionsBuilder
-  extends DynamoDbOptionsBuilderBase<DynamoDbSnapshotStoreOptionsType> {
+export class DynamoDbSnapshotStoreOptionsBuilder extends DynamoDbOptionsBuilderBase<DynamoDbSnapshotStoreOptionsType> {
   /** Start a fresh builder.  Equivalent to `new DynamoDbSnapshotStoreOptionsBuilder()`. */
   static create(): DynamoDbSnapshotStoreOptionsBuilder {
     return new DynamoDbSnapshotStoreOptionsBuilder();
@@ -45,9 +44,7 @@ export class DynamoDbSnapshotStoreOptionsBuilder
  * {@link DynamoDbSnapshotStoreOptionsBuilder} OR a plain
  * {@link DynamoDbSnapshotStoreOptionsType} object.
  */
-export type DynamoDbSnapshotStoreOptions =
-  | DynamoDbSnapshotStoreOptionsBuilder
-  | Partial<DynamoDbSnapshotStoreOptionsType>;
+export type DynamoDbSnapshotStoreOptions = DynamoDbSnapshotStoreOptionsBuilder | Partial<DynamoDbSnapshotStoreOptionsType>;
 /** Value alias so `DynamoDbSnapshotStoreOptions.create()` resolves to the builder. */
 export const DynamoDbSnapshotStoreOptions = DynamoDbSnapshotStoreOptionsBuilder;
 
@@ -56,9 +53,10 @@ export const DynamoDbSnapshotStoreOptions = DynamoDbSnapshotStoreOptionsBuilder;
  * negatives are the documented way to disable pruning, so only a fractional
  * value is a mistake.
  */
-export class DynamoDbSnapshotStoreOptionsValidator
-  extends DynamoDbOptionsValidatorBase<DynamoDbSnapshotStoreOptionsType> {
-  constructor() { super('DynamoDbSnapshotStoreOptions'); }
+export class DynamoDbSnapshotStoreOptionsValidator extends DynamoDbOptionsValidatorBase<DynamoDbSnapshotStoreOptionsType> {
+  constructor() {
+    super('DynamoDbSnapshotStoreOptions');
+  }
 
   protected rules(s: Partial<DynamoDbSnapshotStoreOptionsType>): void {
     this.checkConnectionAndProvisioning(s);

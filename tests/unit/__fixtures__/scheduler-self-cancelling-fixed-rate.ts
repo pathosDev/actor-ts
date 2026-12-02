@@ -15,7 +15,9 @@
 import { Scheduler } from '../../../src/Scheduler.js';
 
 const scheduler = new Scheduler();
-const handle = scheduler.scheduleAtFixedRateFunction(10, 10, () => { handle.cancel(); });
+const handle = scheduler.scheduleAtFixedRateFunction(10, 10, () => {
+  handle.cancel();
+});
 
 setTimeout(() => {
   scheduler.shutdown();

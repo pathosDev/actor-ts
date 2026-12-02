@@ -36,7 +36,9 @@ export class FormUrlEncodedSerializer implements Serializer<FormFields> {
   readonly name = 'form-urlencoded';
   readonly includesManifest = false;
 
-  manifest(_obj: FormFields): string { return ''; }
+  manifest(_obj: FormFields): string {
+    return '';
+  }
 
   /**
    * Encode a flat record back into `a=1&b=2`.

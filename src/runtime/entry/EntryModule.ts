@@ -18,7 +18,11 @@ export function entryModuleUrl(): URL | null {
   const scope = globalThis as { Deno?: { mainModule?: string }; process?: { argv?: string[] } };
   const mainModule = scope.Deno?.mainModule;
   if (typeof mainModule === 'string' && mainModule.length > 0) {
-    try { return new URL(mainModule); } catch { /* not a URL: fall through to argv */ }
+    try {
+      return new URL(mainModule);
+    } catch {
+      /* not a URL: fall through to argv */
+    }
   }
   const script = scope.process?.argv?.[1];
   if (typeof script !== 'string' || script.length === 0) return null;

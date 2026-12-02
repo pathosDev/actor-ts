@@ -70,9 +70,7 @@ type NodeHandle = {
  */
 async function startNode(systemName: string, port: number, caps: CapOptions = {}): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, '10.0.114.1', port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -116,7 +114,10 @@ function gossipFrom(cluster: Cluster, from: NodeAddress, members: MemberData[]):
   // below it.  Still well inside `maxVersionSkewMs`.
   gossipSequence = Math.max(gossipSequence + 1, Date.now() + 60_000);
   internals(cluster).handleWire(from, {
-    kind: 'gossip', from: from.toJSON(), sequence: gossipSequence, members,
+    kind: 'gossip',
+    from: from.toJSON(),
+    sequence: gossipSequence,
+    members,
   });
 }
 
@@ -137,8 +138,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -190,9 +199,7 @@ describe('#114 — the version cap cannot be walked up in two steps', () => {
 
     // The real node starts and announces itself the ordinary way.
     const ownVersion = Date.now() + 1_000;
-    gossipFrom(node.cluster, claimed, [
-      { address: claimed.toJSON(), status: 'joining', version: ownVersion, roles: ['worker'] },
-    ]);
+    gossipFrom(node.cluster, claimed, [{ address: claimed.toJSON(), status: 'joining', version: ownVersion, roles: ['worker'] }]);
 
     const stored = memberIn(node.cluster, claimed);
     expect(Array.from(stored!.roles)).toEqual(['worker']);
@@ -212,12 +219,14 @@ describe('#114 — the version cap cannot be walked up in two steps', () => {
     expect(memberIn(node.cluster, claimed)).toBeUndefined();
 
     // Frame 2: the squat, 23 h ahead, with the roles.
-    gossipFrom(node.cluster, claimed, [{
-      address: claimed.toJSON(),
-      status: 'joining',
-      version: Date.now() + SQUAT_SKEW_MS,
-      roles: ATTACKER_ROLES,
-    }]);
+    gossipFrom(node.cluster, claimed, [
+      {
+        address: claimed.toJSON(),
+        status: 'joining',
+        version: Date.now() + SQUAT_SKEW_MS,
+        roles: ATTACKER_ROLES,
+      },
+    ]);
 
     expect(memberIn(node.cluster, claimed)).toBeUndefined();
     expect(node.cluster.upMembersWithRole('singleton-host')).toHaveLength(0);
@@ -230,13 +239,9 @@ describe('#114 — the version cap cannot be walked up in two steps', () => {
     nodes.push(node);
     const peer = squatTarget('ordinary-update');
 
-    gossipFrom(node.cluster, peer, [
-      { address: peer.toJSON(), status: 'joining', version: Date.now(), roles: ['worker'] },
-    ]);
+    gossipFrom(node.cluster, peer, [{ address: peer.toJSON(), status: 'joining', version: Date.now(), roles: ['worker'] }]);
     const laterVersion = Date.now() + MINUTE_MS;
-    gossipFrom(node.cluster, peer, [
-      { address: peer.toJSON(), status: 'leaving', version: laterVersion, roles: ['worker'] },
-    ]);
+    gossipFrom(node.cluster, peer, [{ address: peer.toJSON(), status: 'leaving', version: laterVersion, roles: ['worker'] }]);
 
     expect(memberIn(node.cluster, peer)!.status).toBe('leaving');
     expect(memberIn(node.cluster, peer)!.version).toBe(laterVersion);
@@ -259,8 +264,7 @@ describe('#114 — the version cap cannot be walked up in two steps', () => {
     }
     gossipFrom(node.cluster, claimed, records);
 
-    const refused = metricsOf(node.system)
-      .counter('cluster_gossip_records_refused_total', { reason: 'version-skew' });
+    const refused = metricsOf(node.system).counter('cluster_gossip_records_refused_total', { reason: 'version-skew' });
     expect(refused.value).toBe(5);
   });
 });
@@ -280,9 +284,7 @@ describe('#138 — the caps bound the map across bucket changes', () => {
 
     // The peer has to be an active member for its third-party claims to carry
     // authority — exactly the standing #562 grants a promoted node.
-    gossipFrom(node.cluster, peer, [
-      { address: peer.toJSON(), status: 'up', version: Date.now(), roles: [] },
-    ]);
+    gossipFrom(node.cluster, peer, [{ address: peer.toJSON(), status: 'up', version: Date.now(), roles: [] }]);
 
     const blockSize = 10;
     const sizes: number[] = [];
@@ -291,19 +293,27 @@ describe('#138 — the caps bound the map across bucket changes', () => {
       for (let i = 0; i < blockSize; i++) {
         block.push(new NodeAddress('reincarnation-pump', '10.0.138.99', 20_000 + cycle * 100 + i));
       }
-      gossipFrom(node.cluster, peer, block.map((address) => ({
-        address: address.toJSON(),
-        status: 'removed' as const,
-        version: Date.now(),
-        roles: [],
-        removedAt: Date.now(),
-      })));
-      gossipFrom(node.cluster, peer, block.map((address) => ({
-        address: address.toJSON(),
-        status: 'up' as const,
-        version: Date.now() + 1_000,
-        roles: [],
-      })));
+      gossipFrom(
+        node.cluster,
+        peer,
+        block.map((address) => ({
+          address: address.toJSON(),
+          status: 'removed' as const,
+          version: Date.now(),
+          roles: [],
+          removedAt: Date.now(),
+        })),
+      );
+      gossipFrom(
+        node.cluster,
+        peer,
+        block.map((address) => ({
+          address: address.toJSON(),
+          status: 'up' as const,
+          version: Date.now() + 1_000,
+          roles: [],
+        })),
+      );
       sizes.push(mapSize(node.cluster));
     }
 
@@ -325,9 +335,7 @@ describe('#138 — the caps bound the map across bucket changes', () => {
     nodes.push(node);
     const peer = new NodeAddress('conversion-pump', '10.0.138.2', 9_290);
 
-    gossipFrom(node.cluster, peer, [
-      { address: peer.toJSON(), status: 'up', version: Date.now(), roles: [] },
-    ]);
+    gossipFrom(node.cluster, peer, [{ address: peer.toJSON(), status: 'up', version: Date.now(), roles: [] }]);
 
     const blockSize = 10;
     for (let cycle = 0; cycle < 6; cycle++) {
@@ -335,19 +343,27 @@ describe('#138 — the caps bound the map across bucket changes', () => {
       for (let i = 0; i < blockSize; i++) {
         block.push(new NodeAddress('conversion-pump', '10.0.138.98', 30_000 + cycle * 100 + i));
       }
-      gossipFrom(node.cluster, peer, block.map((address) => ({
-        address: address.toJSON(),
-        status: 'up' as const,
-        version: Date.now(),
-        roles: [],
-      })));
-      gossipFrom(node.cluster, peer, block.map((address) => ({
-        address: address.toJSON(),
-        status: 'removed' as const,
-        version: Date.now() + 1_000,
-        roles: [],
-        removedAt: Date.now(),
-      })));
+      gossipFrom(
+        node.cluster,
+        peer,
+        block.map((address) => ({
+          address: address.toJSON(),
+          status: 'up' as const,
+          version: Date.now(),
+          roles: [],
+        })),
+      );
+      gossipFrom(
+        node.cluster,
+        peer,
+        block.map((address) => ({
+          address: address.toJSON(),
+          status: 'removed' as const,
+          version: Date.now() + 1_000,
+          roles: [],
+          removedAt: Date.now(),
+        })),
+      );
     }
 
     expect(mapSize(node.cluster)).toBeLessThanOrEqual(maxMembers + maxTombstones + 1);
@@ -359,9 +375,7 @@ describe('#138 — the caps bound the map across bucket changes', () => {
     node.system.extension(MetricsExtensionId).enable();
     const peer = new NodeAddress('cap-metric', '10.0.138.2', 9_290);
 
-    gossipFrom(node.cluster, peer, [
-      { address: peer.toJSON(), status: 'up', version: Date.now(), roles: [] },
-    ]);
+    gossipFrom(node.cluster, peer, [{ address: peer.toJSON(), status: 'up', version: Date.now(), roles: [] }]);
     const records: MemberData[] = [];
     for (let i = 0; i < 20; i++) {
       const address = new NodeAddress('cap-metric', '10.0.138.99', 40_000 + i);
@@ -369,8 +383,7 @@ describe('#138 — the caps bound the map across bucket changes', () => {
     }
     gossipFrom(node.cluster, peer, records);
 
-    const refused = metricsOf(node.system)
-      .counter('cluster_gossip_records_refused_total', { reason: 'map-cap' });
+    const refused = metricsOf(node.system).counter('cluster_gossip_records_refused_total', { reason: 'map-cap' });
     expect(refused.value).toBe(20);
   });
 });

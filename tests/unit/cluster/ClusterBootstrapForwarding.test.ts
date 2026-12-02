@@ -52,7 +52,11 @@ const started: BootstrappedCluster[] = [];
 
 afterEach(async () => {
   for (const node of started.splice(0)) {
-    try { await node.shutdown(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.shutdown();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -274,8 +278,7 @@ describe('the give-up refusal reads the deadline the join will arm (#1500, #860)
     // nothing beyond the shipped `0s`, so only the explicit value can trip it.
     const name = 'forwarding-give-up-refused';
     const transport = new CountingTransport(new NodeAddress(name, 'h', 45_821));
-    const bootstrapOptions = electedNode(name, 45_821, transport)
-      .withShutdownAfterUnsuccessfulJoinMs(budgetMs);
+    const bootstrapOptions = electedNode(name, 45_821, transport).withShutdownAfterUnsuccessfulJoinMs(budgetMs);
 
     const { caught, systems } = await observingSystems(async (created) => ({
       caught: await rejectionOf(bootstrapCluster(bootstrapOptions)),
@@ -321,11 +324,10 @@ describe('the give-up refusal reads the deadline the join will arm (#1500, #860)
     expect(mergedSettingsOf(node.cluster).shutdownAfterUnsuccessfulJoinMs).toBe(0);
   });
 
-  test('with nothing on the bootstrap options, the file\'s give-up inside the budget is still refused', async () => {
+  test("with nothing on the bootstrap options, the file's give-up inside the budget is still refused", async () => {
     const name = 'forwarding-give-up-file-refused';
     const transport = new CountingTransport(new NodeAddress(name, 'h', 45_851));
-    const bootstrapOptions = electedNode(name, 45_851, transport)
-      .withConfig(fileGiveUp(budgetMs));
+    const bootstrapOptions = electedNode(name, 45_851, transport).withConfig(fileGiveUp(budgetMs));
 
     const { caught, systems } = await observingSystems(async (created) => ({
       caught: await rejectionOf(bootstrapCluster(bootstrapOptions)),
@@ -350,8 +352,7 @@ describe('the give-up refusal reads the deadline the join will arm (#1500, #860)
     for (const { label, giveUpMs } of invalidCases) {
       const name = `forwarding-give-up-${label}`;
       const transport = new CountingTransport(new NodeAddress(name, 'h', 45_861));
-      const bootstrapOptions = electedNode(name, 45_861, transport)
-        .withShutdownAfterUnsuccessfulJoinMs(giveUpMs);
+      const bootstrapOptions = electedNode(name, 45_861, transport).withShutdownAfterUnsuccessfulJoinMs(giveUpMs);
 
       const { caught, systems } = await observingSystems(async (created) => ({
         caught: await rejectionOf(bootstrapCluster(bootstrapOptions)),
@@ -378,7 +379,9 @@ class RecordingSink implements LogSink {
   readonly minLevel = LogLevel.Debug;
   readonly records: LogRecord[] = [];
 
-  write(record: LogRecord): void { this.records.push(record); }
+  write(record: LogRecord): void {
+    this.records.push(record);
+  }
 }
 
 /** One `getLogger(name, version)` call, as the OTel logger provider received it. */
@@ -400,7 +403,11 @@ function fakeOtelLogs(): FakeOtelLogs {
       getLoggerProvider: () => ({
         getLogger(name, version) {
           getLoggerCalls.push([name, version]);
-          return { emit(record) { emitted.push(record); } };
+          return {
+            emit(record) {
+              emitted.push(record);
+            },
+          };
         },
       }),
     },
@@ -425,8 +432,9 @@ const fileLogger = Config.parseString(`actor-ts {
  * too and nothing reaches the real console.
  */
 async function withConsoleCaptured(run: (consoleLines: () => string[]) => Promise<void>): Promise<void> {
-  const spies = (['log', 'info', 'warn', 'error', 'debug'] as const)
-    .map((method) => spyOn(console, method).mockImplementation(() => {}));
+  const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
+    spyOn(console, method).mockImplementation(() => {}),
+  );
   const consoleLines = (): string[] => spies.flatMap((spy) => spy.mock.calls.map((call) => String(call[0])));
   try {
     await run(consoleLines);
@@ -436,11 +444,9 @@ async function withConsoleCaptured(run: (consoleLines: () => string[]) => Promis
 }
 
 describe('logSinks reaches ActorSystem.create only when set (#860)', () => {
-  test('an explicit sink list outranks the file\'s sinks', async () => {
+  test("an explicit sink list outranks the file's sinks", async () => {
     const sink = new RecordingSink();
-    const bootstrapOptions = singleNode('forwarding-log-sinks', 45_871)
-      .withConfig(fileLogger)
-      .withLogSinks([sink]);
+    const bootstrapOptions = singleNode('forwarding-log-sinks', 45_871).withConfig(fileLogger).withLogSinks([sink]);
 
     await withConsoleCaptured(async (consoleLines) => {
       const node = await bootstrapCluster(bootstrapOptions);
@@ -454,12 +460,10 @@ describe('logSinks reaches ActorSystem.create only when set (#860)', () => {
     });
   });
 
-  test('an explicit empty list is an answer too: no destination, the file\'s included', async () => {
+  test("an explicit empty list is an answer too: no destination, the file's included", async () => {
     // The `seeds: []` lesson (#836): `[]` is a value, so a forward guarded by
     // its length would hand the decision back to the file.
-    const bootstrapOptions = singleNode('forwarding-log-sinks-empty', 45_872)
-      .withConfig(fileLogger)
-      .withLogSinks([]);
+    const bootstrapOptions = singleNode('forwarding-log-sinks-empty', 45_872).withConfig(fileLogger).withLogSinks([]);
 
     await withConsoleCaptured(async (consoleLines) => {
       const node = await bootstrapCluster(bootstrapOptions);
@@ -475,9 +479,8 @@ describe('logSinks reaches ActorSystem.create only when set (#860)', () => {
     });
   });
 
-  test('unset, the file\'s sinks are the system logger', async () => {
-    const bootstrapOptions = singleNode('forwarding-log-sinks-unset', 45_873)
-      .withConfig(fileLogger);
+  test("unset, the file's sinks are the system logger", async () => {
+    const bootstrapOptions = singleNode('forwarding-log-sinks-unset', 45_873).withConfig(fileLogger);
 
     await withConsoleCaptured(async (consoleLines) => {
       const node = await bootstrapCluster(bootstrapOptions);
@@ -492,15 +495,13 @@ describe('logSinks reaches ActorSystem.create only when set (#860)', () => {
 });
 
 describe('otelLogs reaches ActorSystem.create only when set (#860, #1466)', () => {
-  test('the slot outranks the file\'s sinks, and is built by the system with the file\'s logger name under it', async () => {
+  test("the slot outranks the file's sinks, and is built by the system with the file's logger name under it", async () => {
     // Built by the system rather than handed over as a finished logger: the
     // file's `tracing.logger-name` reaches `getLogger`, which a bootstrap that
     // turned the slot into `withLogger(otelLogger(…))` would never consult.
     const otel = fakeOtelLogs();
     const otelLogsOptions = OtelLogsAdapterOptions.create().withApi(otel.api);
-    const bootstrapOptions = singleNode('forwarding-otel-logs', 45_881)
-      .withConfig(fileLogger)
-      .withOtelLogs(otelLogsOptions);
+    const bootstrapOptions = singleNode('forwarding-otel-logs', 45_881).withConfig(fileLogger).withOtelLogs(otelLogsOptions);
 
     await withConsoleCaptured(async (consoleLines) => {
       const node = await bootstrapCluster(bootstrapOptions);
@@ -515,11 +516,9 @@ describe('otelLogs reaches ActorSystem.create only when set (#860, #1466)', () =
     });
   });
 
-  test('a logger name on the slot outranks the file\'s', async () => {
+  test("a logger name on the slot outranks the file's", async () => {
     const otel = fakeOtelLogs();
-    const otelLogsOptions = OtelLogsAdapterOptions.create()
-      .withApi(otel.api)
-      .withLoggerName('from-code');
+    const otelLogsOptions = OtelLogsAdapterOptions.create().withApi(otel.api).withLoggerName('from-code');
     const bootstrapOptions = singleNode('forwarding-otel-logs-named', 45_882)
       .withConfig(fileLogger)
       .withOtelLogs(otelLogsOptions);
@@ -534,9 +533,8 @@ describe('otelLogs reaches ActorSystem.create only when set (#860, #1466)', () =
     });
   });
 
-  test('unset, the file\'s sinks are the system logger', async () => {
-    const bootstrapOptions = singleNode('forwarding-otel-logs-unset', 45_883)
-      .withConfig(fileLogger);
+  test("unset, the file's sinks are the system logger", async () => {
+    const bootstrapOptions = singleNode('forwarding-otel-logs-unset', 45_883).withConfig(fileLogger);
 
     await withConsoleCaptured(async (consoleLines) => {
       const node = await bootstrapCluster(bootstrapOptions);

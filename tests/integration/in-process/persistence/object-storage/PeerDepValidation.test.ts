@@ -58,35 +58,43 @@ let dir: string;
 async function withoutSubtleCrypto<Result>(body: () => Promise<Result>): Promise<Result> {
   const realCrypto = globalThis.crypto;
   const withoutSubtle = {
-    getRandomValues: <View extends ArrayBufferView | null>(array: View): View =>
-      realCrypto.getRandomValues(array),
+    getRandomValues: <View extends ArrayBufferView | null>(array: View): View => realCrypto.getRandomValues(array),
     randomUUID: () => realCrypto.randomUUID(),
     subtle: undefined,
   } as unknown as Crypto;
   Object.defineProperty(globalThis, 'crypto', {
-    value: withoutSubtle, configurable: true, writable: true,
+    value: withoutSubtle,
+    configurable: true,
+    writable: true,
   });
   try {
     return await body();
   } finally {
     Object.defineProperty(globalThis, 'crypto', {
-      value: realCrypto, configurable: true, writable: true,
+      value: realCrypto,
+      configurable: true,
+      writable: true,
     });
   }
 }
 
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'actor-ts-peerdep-')); });
-afterEach(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } });
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'actor-ts-peerdep-'));
+});
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+});
 
 describe('eager peer-dep validation (#18, #59)', () => {
   test('registration is now async and awaits the probe', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('peerdep-async', sysOptions);
     const ext = sys.extension(PersistenceExtensionId);
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'filesystem', dir });
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'filesystem', dir });
     const result = registerObjectStoragePlugins(ext, pluginOptions);
     // Should be a Promise — the new contract.
     expect(result).toBeInstanceOf(Promise);
@@ -95,9 +103,7 @@ describe('eager peer-dep validation (#18, #59)', () => {
   });
 
   test('gzip + none always probe-succeed (no peer-deps)', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('peerdep-gzip-none', sysOptions);
     const ext = sys.extension(PersistenceExtensionId);
     const gzipPluginOptions = ObjectStoragePluginOptions.create()
@@ -112,9 +118,7 @@ describe('eager peer-dep validation (#18, #59)', () => {
   });
 
   test('zstd probe-succeeds on Bun (which ships native zstd)', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('peerdep-zstd', sysOptions);
     const ext = sys.extension(PersistenceExtensionId);
     const pluginOptions = ObjectStoragePluginOptions.create()
@@ -128,7 +132,7 @@ describe('eager peer-dep validation (#18, #59)', () => {
     const result = compressionByPrefix({
       default: { algorithm: 'gzip' },
       'large/': { algorithm: 'zstd' },
-      'tiny/':  { algorithm: 'none' },
+      'tiny/': { algorithm: 'none' },
     });
     const known = knownConfigsOf(result);
     expect(known).toBeDefined();
@@ -148,40 +152,34 @@ describe('eager peer-dep validation (#18, #59)', () => {
   });
 
   test('opaque user resolver has no introspection metadata — validator skips it', async () => {
-    const opaque = (persistenceId: string) => persistenceId.startsWith('big-')
-      ? { algorithm: 'gzip' as const }
-      : undefined;
+    const opaque = (persistenceId: string) => (persistenceId.startsWith('big-') ? { algorithm: 'gzip' as const } : undefined);
     expect(knownConfigsOf(opaque)).toBeUndefined();
 
     // Should still register cleanly (the probe simply skips opaque
     // resolvers; first-use checks remain).
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('peerdep-opaque', sysOptions);
     const ext = sys.extension(PersistenceExtensionId);
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'filesystem', dir })
-      .withCompression(opaque);
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'filesystem', dir }).withCompression(opaque);
     await expect(registerObjectStoragePlugins(ext, pluginOptions)).resolves.toBeDefined();
     await sys.terminate();
   });
 
   test('compressionByPrefix-built resolver: every algo it could return is probed at registration', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('peerdep-prefix', sysOptions);
     const ext = sys.extension(PersistenceExtensionId);
     // Multiple algos in the spec — the probe should accept all of them
     // (gzip, zstd, none all available on Bun).
     const pluginOptions = ObjectStoragePluginOptions.create()
       .withBackend({ kind: 'filesystem', dir })
-      .withCompression(compressionByPrefix({
-        default: { algorithm: 'gzip' },
-        'big/':   { algorithm: 'zstd' },
-        'tiny/':  { algorithm: 'none' },
-      }));
+      .withCompression(
+        compressionByPrefix({
+          default: { algorithm: 'gzip' },
+          'big/': { algorithm: 'zstd' },
+          'tiny/': { algorithm: 'none' },
+        }),
+      );
     await expect(registerObjectStoragePlugins(ext, pluginOptions)).resolves.toBeDefined();
     await sys.terminate();
   });
@@ -203,14 +201,12 @@ describe('eager peer-dep validation (#18, #59)', () => {
       writable: true,
     });
     try {
-      await expect(probeEncryptionAvailability())
-        .rejects.toThrow(/SubtleCrypto is not available/);
+      await expect(probeEncryptionAvailability()).rejects.toThrow(/SubtleCrypto is not available/);
       // The opener is shared by every WebCrypto requirement in this
       // directory; the tail is the only part that says which one.  Pinned
       // separately so a refactor that lifts the guard into one helper cannot
       // quietly collapse the three messages into one generic string.
-      await expect(probeEncryptionAvailability())
-        .rejects.toThrow(/Client-side encryption requires WebCrypto/);
+      await expect(probeEncryptionAvailability()).rejects.toThrow(/Client-side encryption requires WebCrypto/);
     } finally {
       Object.defineProperty(globalThis, 'crypto', {
         value: realCrypto,
@@ -221,9 +217,7 @@ describe('eager peer-dep validation (#18, #59)', () => {
   });
 
   test('encryption probe: only fires when client-aes256-gcm is configured', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('peerdep-enc-server-side', sysOptions);
     const ext = sys.extension(PersistenceExtensionId);
     // sse-s3 / sse-kms are header-pass-throughs — they don't need
@@ -257,12 +251,10 @@ describe('eager peer-dep validation (#18, #59)', () => {
       writable: true,
     });
     try {
-      await expect(probeIntegrityAvailability())
-        .rejects.toThrow(/SubtleCrypto is not available/);
+      await expect(probeIntegrityAvailability()).rejects.toThrow(/SubtleCrypto is not available/);
       // Same reasoning as the encryption probe above: the tail is what
       // distinguishes this requirement from the other two.
-      await expect(probeIntegrityAvailability())
-        .rejects.toThrow(/Body integrity requires WebCrypto/);
+      await expect(probeIntegrityAvailability()).rejects.toThrow(/Body integrity requires WebCrypto/);
     } finally {
       Object.defineProperty(globalThis, 'crypto', {
         value: realCrypto,
@@ -292,10 +284,13 @@ describe('eager peer-dep validation (#18, #59)', () => {
    * first `put`, inside a persistence write, rather than at registration.
    */
   test('etag probe: the stand-alone pre-flight refuses a filesystem backend with no codecs', async () => {
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'filesystem', dir });
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'filesystem', dir });
     const error = await withoutSubtleCrypto(() =>
-      validateObjectStoragePeerDeps(pluginOptions).then(() => null, (e: unknown) => e));
+      validateObjectStoragePeerDeps(pluginOptions).then(
+        () => null,
+        (e: unknown) => e,
+      ),
+    );
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toMatch(/SubtleCrypto is not available/);
     // The tail, so a probe wired to the wrong capability's helper fails here
@@ -304,15 +299,16 @@ describe('eager peer-dep validation (#18, #59)', () => {
   });
 
   test('etag probe: registration fails, not the first put', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('peerdep-fs-etag', sysOptions);
     const ext = sys.extension(PersistenceExtensionId);
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'filesystem', dir });
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'filesystem', dir });
     const error = await withoutSubtleCrypto(() =>
-      registerObjectStoragePlugins(ext, pluginOptions).then(() => null, (e: unknown) => e));
+      registerObjectStoragePlugins(ext, pluginOptions).then(
+        () => null,
+        (e: unknown) => e,
+      ),
+    );
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toMatch(/SubtleCrypto is not available/);
     await sys.terminate();
@@ -323,10 +319,8 @@ describe('eager peer-dep validation (#18, #59)', () => {
     // service's own ETag — it derives nothing locally, so it was never part
     // of #786 and must not inherit its requirement.  Without this case a
     // probe that fired for every backend would pass every assertion above.
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 's3', bucket: 'b', region: 'auto' });
-    await expect(withoutSubtleCrypto(() => validateObjectStoragePeerDeps(pluginOptions)))
-      .resolves.toBeUndefined();
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 's3', bucket: 'b', region: 'auto' });
+    await expect(withoutSubtleCrypto(() => validateObjectStoragePeerDeps(pluginOptions))).resolves.toBeUndefined();
   });
 });
 
@@ -344,9 +338,7 @@ describe('#108 — encryption info is validated at plugin-init', () => {
   const masterKey = new Uint8Array(32).fill(0xab);
 
   async function registerWith(encryption: unknown): Promise<unknown> {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('peerdep-info', sysOptions);
     const ext = sys.extension(PersistenceExtensionId);
     const pluginOptions = ObjectStoragePluginOptions.create()
@@ -361,13 +353,11 @@ describe('#108 — encryption info is validated at plugin-init', () => {
   }
 
   test('a flat config with no info is rejected', async () => {
-    await expect(registerWith({ mode: 'client-aes256-gcm', masterKey }))
-      .rejects.toThrow(/encryption info is required/);
+    await expect(registerWith({ mode: 'client-aes256-gcm', masterKey })).rejects.toThrow(/encryption info is required/);
   });
 
   test('an empty info is rejected', async () => {
-    await expect(registerWith({ mode: 'client-aes256-gcm', masterKey, info: '' }))
-      .rejects.toThrow(/encryption info is required/);
+    await expect(registerWith({ mode: 'client-aes256-gcm', masterKey, info: '' })).rejects.toThrow(/encryption info is required/);
   });
 
   test('a config hidden behind an encryptionByPrefix resolver is still caught', async () => {
@@ -381,8 +371,7 @@ describe('#108 — encryption info is validated at plugin-init', () => {
   });
 
   test('a well-formed info registers cleanly', async () => {
-    await expect(registerWith({ mode: 'client-aes256-gcm', masterKey, info: 'acme/prod/snapshot/v1' }))
-      .resolves.toBeDefined();
+    await expect(registerWith({ mode: 'client-aes256-gcm', masterKey, info: 'acme/prod/snapshot/v1' })).resolves.toBeDefined();
   });
 
   test('server-side modes are unaffected — they never derive a subkey', async () => {

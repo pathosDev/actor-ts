@@ -6,14 +6,8 @@ import type { ActorRef } from '../../ActorRef.js';
 import { Lazy } from '../../util/Lazy.js';
 import { lazyImportModule } from '../../util/LazyImport.js';
 import { BrokerActor, type OutboundEnvelope } from './BrokerActor.js';
-import {
-  DEFAULT_MAX_OBJECT_BYTES,
-  JetStreamObjectStoreOptionsValidator,
-} from './JetStreamObjectStoreOptions.js';
-import type {
-  JetStreamObjectStoreOptions,
-  JetStreamObjectStoreOptionsType,
-} from './JetStreamObjectStoreOptions.js';
+import { DEFAULT_MAX_OBJECT_BYTES, JetStreamObjectStoreOptionsValidator } from './JetStreamObjectStoreOptions.js';
+import type { JetStreamObjectStoreOptions, JetStreamObjectStoreOptionsType } from './JetStreamObjectStoreOptions.js';
 
 /**
  * JetStream **Object Store** actor (#74).  Blob storage on top of
@@ -172,12 +166,7 @@ type ListCommand = {
   readonly target: ActorRef<JetStreamObjectStoreMessage>;
 };
 
-export type JetStreamObjectStoreCommand =
-  | PutCommand
-  | GetCommand
-  | DeleteCommand
-  | InfoCommand
-  | ListCommand;
+export type JetStreamObjectStoreCommand = PutCommand | GetCommand | DeleteCommand | InfoCommand | ListCommand;
 
 export class JetStreamObjectStoreActor extends BrokerActor<
   JetStreamObjectStoreOptionsType,
@@ -187,16 +176,22 @@ export class JetStreamObjectStoreActor extends BrokerActor<
   private natsConnection: ObjectStoreNatsConnectionLike | null = null;
   private store: ObjectStoreLike | null = null;
 
-  constructor(options: JetStreamObjectStoreOptions = {}) { super(options); }
+  constructor(options: JetStreamObjectStoreOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.jetstreamObjectStore.root; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.jetstreamObjectStore.root;
+  }
   protected builtInDefaultOptions(): Partial<JetStreamObjectStoreOptionsType> {
     return { maxObjectBytes: DEFAULT_MAX_OBJECT_BYTES };
   }
   protected readOptionsFromConfig(config: Config): Partial<JetStreamObjectStoreOptionsType> {
     return readJetStreamObjectStoreOptionsFromConfig(config);
   }
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_JETSTREAM_OBJECT_STORE_LEAVES; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_JETSTREAM_OBJECT_STORE_LEAVES;
+  }
   protected requiredOptions(): ReadonlyArray<keyof JetStreamObjectStoreOptionsType> {
     return ['servers', 'bucket'];
   }
@@ -205,7 +200,7 @@ export class JetStreamObjectStoreActor extends BrokerActor<
   }
   protected endpointLabel(): string {
     const servers = this.options.servers;
-    const joined = Array.isArray(servers) ? servers.join(',') : (typeof servers === 'string' ? servers : '');
+    const joined = Array.isArray(servers) ? servers.join(',') : typeof servers === 'string' ? servers : '';
     return `${joined}/object/${this.options.bucket ?? ''}`;
   }
 
@@ -216,9 +211,7 @@ export class JetStreamObjectStoreActor extends BrokerActor<
    */
   protected async createNatsConnection(): Promise<ObjectStoreNatsConnectionLike> {
     const nats = await natsLazy.get();
-    const servers = Array.isArray(this.options.servers)
-      ? [...this.options.servers]
-      : [this.options.servers as string];
+    const servers = Array.isArray(this.options.servers) ? [...this.options.servers] : [this.options.servers as string];
     return nats.connect({
       servers,
       token: this.options.token,
@@ -236,7 +229,9 @@ export class JetStreamObjectStoreActor extends BrokerActor<
    * through the JetStream client rather than through the connection, so a fake
    * connection alone no longer stands the actor up.
    */
-  protected jetStreamModule(): Promise<JetStreamModuleLike> { return jetStreamLazy.get(); }
+  protected jetStreamModule(): Promise<JetStreamModuleLike> {
+    return jetStreamLazy.get();
+  }
 
   /**
    * @internal Test seam — override to inject a fake object-store module.
@@ -246,7 +241,9 @@ export class JetStreamObjectStoreActor extends BrokerActor<
    * through the JetStream client rather than through the connection, so a fake
    * connection alone no longer stands the actor up.
    */
-  protected objectStoreModule(): Promise<ObjectStoreModuleLike> { return objectStoreLazy.get(); }
+  protected objectStoreModule(): Promise<ObjectStoreModuleLike> {
+    return objectStoreLazy.get();
+  }
 
   protected async connectImplementation(): Promise<void> {
     this.natsConnection = await this.createNatsConnection();
@@ -256,9 +253,10 @@ export class JetStreamObjectStoreActor extends BrokerActor<
     // `create` is create-or-open; `open` refuses a bucket that is not there.
     // That distinction is what `create: false` asks for, and in v3 it is the
     // method rather than a `bindOnly` flag on the options.
-    this.store = this.options.create === false
-      ? await manager.open(this.options.bucket as string)
-      : await manager.create(this.options.bucket as string, this.bucketOptions());
+    this.store =
+      this.options.create === false
+        ? await manager.open(this.options.bucket as string)
+        : await manager.create(this.options.bucket as string, this.bucketOptions());
 
     void this.natsConnection.closed().then((err) => {
       this.handleConnectionLost(err ?? new Error('nats connection closed'));
@@ -268,7 +266,11 @@ export class JetStreamObjectStoreActor extends BrokerActor<
   protected async disconnectImplementation(): Promise<void> {
     this.store = null;
     if (this.natsConnection) {
-      try { await this.natsConnection.drain(); } catch { /* best-effort */ }
+      try {
+        await this.natsConnection.drain();
+      } catch {
+        /* best-effort */
+      }
       this.natsConnection = null;
     }
   }
@@ -281,11 +283,11 @@ export class JetStreamObjectStoreActor extends BrokerActor<
     // The real command dispatcher: `onCommand` only buffers, so every
     // JetStreamObjectStoreCommand variant is handled here.
     await match(env.payload)
-      .with({ kind: 'put' },    (c) => this.onPut(c, store))
-      .with({ kind: 'get' },    (c) => this.onGet(c, store))
+      .with({ kind: 'put' }, (c) => this.onPut(c, store))
+      .with({ kind: 'get' }, (c) => this.onGet(c, store))
       .with({ kind: 'delete' }, (c) => this.onDelete(c, store))
-      .with({ kind: 'info' },   (c) => this.onInfo(c, store))
-      .with({ kind: 'list' },   (c) => this.onList(c, store))
+      .with({ kind: 'info' }, (c) => this.onInfo(c, store))
+      .with({ kind: 'list' }, (c) => this.onList(c, store))
       .exhaustive();
   }
 
@@ -313,9 +315,10 @@ export class JetStreamObjectStoreActor extends BrokerActor<
     const limit = this.maxObjectBytes();
     if (payload.byteLength > limit) {
       this.reportFailure(
-        'put', command.name,
+        'put',
+        command.name,
         `body is ${payload.byteLength} bytes, above the ${limit}-byte whole-object limit `
-        + '(raise maxObjectBytes, or split the object)',
+          + '(raise maxObjectBytes, or split the object)',
         command.target,
       );
       return null;
@@ -350,9 +353,10 @@ export class JetStreamObjectStoreActor extends BrokerActor<
       const limit = this.maxObjectBytes();
       if (info.size > limit) {
         this.reportFailure(
-          'get', command.name,
+          'get',
+          command.name,
           `object is ${info.size} bytes, above the ${limit}-byte whole-object limit `
-          + '(raise maxObjectBytes, or read it with the nats client directly)',
+            + '(raise maxObjectBytes, or read it with the nats client directly)',
           command.target,
         );
         return;
@@ -363,7 +367,10 @@ export class JetStreamObjectStoreActor extends BrokerActor<
         return;
       }
       command.target.tell({
-        kind: 'objectBody', name: command.name, payload, info: objectInfoOf(info),
+        kind: 'objectBody',
+        name: command.name,
+        payload,
+        info: objectInfoOf(info),
       });
     } catch (e) {
       this.reportFailure('get', command.name, messageOf(e), command.target);
@@ -460,7 +467,7 @@ export function readJetStreamObjectStoreOptionsFromConfig(
   keys: typeof ConfigKeys.io.broker.jetstreamObjectStore = ConfigKeys.io.broker.jetstreamObjectStore,
 ): Partial<JetStreamObjectStoreOptionsType> {
   const out: {
-    -readonly [K in keyof JetStreamObjectStoreOptionsType]?: JetStreamObjectStoreOptionsType[K]
+    -readonly [K in keyof JetStreamObjectStoreOptionsType]?: JetStreamObjectStoreOptionsType[K];
   } = {};
   if (config.hasPath(keys.servers)) out.servers = config.getStringList(keys.servers);
   if (config.hasPath(keys.token)) out.token = config.getString(keys.token);
@@ -571,7 +578,11 @@ export type ObjectInfoLike = {
 
 interface NatsModuleLike {
   connect(options: {
-    servers: string[]; token?: string; user?: string; pass?: string; name?: string;
+    servers: string[];
+    token?: string;
+    user?: string;
+    pass?: string;
+    name?: string;
   }): Promise<ObjectStoreNatsConnectionLike>;
 }
 
@@ -586,20 +597,22 @@ export interface JetStreamModuleLike {
  * refuses a bucket that does not exist.
  */
 export interface ObjectStoreModuleLike {
-  readonly Objm: new (client: ObjectStoreJetStreamClientLike) => {
+  readonly Objm: new (
+    client: ObjectStoreJetStreamClientLike,
+  ) => {
     create(bucket: string, options?: ObjectStoreBucketOptionsLike): Promise<ObjectStoreLike>;
     open(bucket: string): Promise<ObjectStoreLike>;
   };
 }
 
-const natsLazy: Lazy<Promise<NatsModuleLike>> = Lazy.of(
-  () => lazyImportModule<NatsModuleLike>('@nats-io/transport-node', { context: 'JetStreamObjectStoreActor' }),
+const natsLazy: Lazy<Promise<NatsModuleLike>> = Lazy.of(() =>
+  lazyImportModule<NatsModuleLike>('@nats-io/transport-node', { context: 'JetStreamObjectStoreActor' }),
 );
 
-const jetStreamLazy: Lazy<Promise<JetStreamModuleLike>> = Lazy.of(
-  () => lazyImportModule<JetStreamModuleLike>('@nats-io/jetstream', { context: 'JetStreamObjectStoreActor' }),
+const jetStreamLazy: Lazy<Promise<JetStreamModuleLike>> = Lazy.of(() =>
+  lazyImportModule<JetStreamModuleLike>('@nats-io/jetstream', { context: 'JetStreamObjectStoreActor' }),
 );
 
-const objectStoreLazy: Lazy<Promise<ObjectStoreModuleLike>> = Lazy.of(
-  () => lazyImportModule<ObjectStoreModuleLike>('@nats-io/obj', { context: 'JetStreamObjectStoreActor' }),
+const objectStoreLazy: Lazy<Promise<ObjectStoreModuleLike>> = Lazy.of(() =>
+  lazyImportModule<ObjectStoreModuleLike>('@nats-io/obj', { context: 'JetStreamObjectStoreActor' }),
 );

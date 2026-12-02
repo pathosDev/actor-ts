@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { jsonCodec, rawCodec, WebsocketDecodeError, WebsocketEncodeError } from '../../../../src/http/websocket/WebsocketCodec.js';
+import {
+  jsonCodec,
+  rawCodec,
+  WebsocketDecodeError,
+  WebsocketEncodeError,
+} from '../../../../src/http/websocket/WebsocketCodec.js';
 import type { WebsocketFrame } from '../../../../src/http/websocket/Types.js';
 
 type Out = { kind: 'pong'; n: number };
@@ -48,7 +53,9 @@ describe('jsonCodec', () => {
 
   test('validate failure surfaces as WebsocketDecodeError', () => {
     const codec = jsonCodec<Out, In>({
-      validate: (): In => { throw new Error('schema mismatch'); },
+      validate: (): In => {
+        throw new Error('schema mismatch');
+      },
     });
     expect(() => codec.decode({ kind: 'text', data: '{"kind":"nope"}' })).toThrow(WebsocketDecodeError);
   });

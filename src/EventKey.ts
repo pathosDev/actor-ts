@@ -31,9 +31,7 @@ export type EventClass<TEvent = unknown> = abstract new (...args: any[]) => TEve
  * merely typed as a string, so that `EventKey.of<UserLoggedInEvent>('user-loged-in')`
  * is a compile error rather than a subscription that quietly never matches.
  */
-export type KindOf<TEvent> = TEvent extends { kind: infer TKind extends string }
-  ? TKind
-  : string;
+export type KindOf<TEvent> = TEvent extends { kind: infer TKind extends string } ? TKind : string;
 
 /**
  * Named, type-tagged identity for a `kind`-discriminated event — the
@@ -78,8 +76,12 @@ export class EventKey<TEvent = unknown> {
     return new EventKey<TEvent>(kind);
   }
 
-  equals(other: EventKey): boolean { return this.kind === other.kind; }
-  toString(): string { return `EventKey(${this.kind})`; }
+  equals(other: EventKey): boolean {
+    return this.kind === other.kind;
+  }
+  toString(): string {
+    return `EventKey(${this.kind})`;
+  }
 }
 
 /**
@@ -98,7 +100,4 @@ export class EventKey<TEvent = unknown> {
  * (`subscribe<UserLoggedInEvent>(ref, 'user-logged-in')`), which is also what
  * makes the string itself checkable.  Prefer the key.
  */
-export type EventChannel<TEvent = unknown> =
-  | EventClass<TEvent>
-  | EventKey<TEvent>
-  | KindOf<TEvent>;
+export type EventChannel<TEvent = unknown> = EventClass<TEvent> | EventKey<TEvent> | KindOf<TEvent>;

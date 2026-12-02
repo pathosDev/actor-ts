@@ -1,8 +1,4 @@
-import type {
-  CassandraBatchQuery,
-  CassandraClientLike,
-  CassandraRowResult,
-} from '../../../../src/persistence/index.js';
+import type { CassandraBatchQuery, CassandraClientLike, CassandraRowResult } from '../../../../src/persistence/index.js';
 
 /**
  * In-memory CQL simulator sufficient for the plug-in tests.  It parses a
@@ -84,8 +80,13 @@ export class FakeCassandraClient implements CassandraClientLike {
    */
   readonly log: string[] = [];
 
-  async connect(): Promise<void> { this.connected = true; }
-  async shutdown(): Promise<void> { this.shuttingDown = true; this.connected = false; }
+  async connect(): Promise<void> {
+    this.connected = true;
+  }
+  async shutdown(): Promise<void> {
+    this.shuttingDown = true;
+    this.connected = false;
+  }
 
   async execute(
     query: string,
@@ -127,13 +128,18 @@ export class FakeCassandraClient implements CassandraClientLike {
     return this.tables.get(keyspaceDotTable)?.rows.length ?? 0;
   }
 
-  get isConnected(): boolean { return this.connected && !this.shuttingDown; }
+  get isConnected(): boolean {
+    return this.connected && !this.shuttingDown;
+  }
 
   /* ============================== internals ============================== */
 
   private stateOf(table: string): TableState {
     let state = this.tables.get(table);
-    if (!state) { state = { table, rows: [] }; this.tables.set(table, state); }
+    if (!state) {
+      state = { table, rows: [] };
+      this.tables.set(table, state);
+    }
     return state;
   }
 
@@ -141,7 +147,9 @@ export class FakeCassandraClient implements CassandraClientLike {
     const plan = parseInsert(statement);
     if (!plan) throw new Error(`FakeCassandraClient: cannot parse INSERT: ${statement}`);
     const row: Row = {};
-    plan.columns.forEach((col, i) => { row[col] = params[i]; });
+    plan.columns.forEach((col, i) => {
+      row[col] = params[i];
+    });
     const state = this.stateOf(plan.table);
     // Simple upsert semantics — replace if a row with the same PK exists.
     const existing = state.rows.findIndex((r) => samePrimaryKey(r, row));
@@ -161,18 +169,14 @@ export class FakeCassandraClient implements CassandraClientLike {
     const plan = parseUpdate(statement);
     if (!plan) throw new Error(`FakeCassandraClient: cannot parse UPDATE: ${statement}`);
     const state = this.stateOf(plan.table);
-    const index = state.rows.findIndex(
-      (row) => plan.filters.every((f) => coerce(row[f.column]) === coerce(params[f.index])),
-    );
+    const index = state.rows.findIndex((row) => plan.filters.every((f) => coerce(row[f.column]) === coerce(params[f.index])));
     const conditional = plan.conditions.length > 0;
     const current = index >= 0 ? state.rows[index]! : undefined;
     if (conditional) {
       // An UPDATE ... IF on a missing row never applies; Cassandra returns
       // `[applied]: false` with no further columns.
       if (current === undefined) return [{ '[applied]': false }];
-      const satisfied = plan.conditions.every(
-        (c) => coerce(current[c.column]) === coerce(params[c.index]),
-      );
+      const satisfied = plan.conditions.every((c) => coerce(current[c.column]) === coerce(params[c.index]));
       if (!satisfied) return [{ '[applied]': false, ...current }];
     }
     // An unconditional UPDATE on a missing row is an upsert in CQL: the PK
@@ -198,8 +202,11 @@ export class FakeCassandraClient implements CassandraClientLike {
     const clusterByPersistenceId = rows.length > 0 && rows.every((row) => row.sequence_nr === undefined);
     rows = rows.slice().sort((a, b) => {
       if (clusterByPersistenceId) {
-        return String(a.persistence_id) < String(b.persistence_id) ? -1
-          : String(a.persistence_id) > String(b.persistence_id) ? 1 : 0;
+        return String(a.persistence_id) < String(b.persistence_id)
+          ? -1
+          : String(a.persistence_id) > String(b.persistence_id)
+            ? 1
+            : 0;
       }
       const sa = typeof a.sequence_nr === 'number' ? a.sequence_nr : Number(a.sequence_nr ?? 0);
       const sb = typeof b.sequence_nr === 'number' ? b.sequence_nr : Number(b.sequence_nr ?? 0);
@@ -216,9 +223,7 @@ export class FakeCassandraClient implements CassandraClientLike {
       });
     }
     if (plan.limit !== null) {
-      const limit = plan.limit.kind === 'literal'
-        ? plan.limit.value
-        : Number(params[plan.limit.index]);
+      const limit = plan.limit.kind === 'literal' ? plan.limit.value : Number(params[plan.limit.index]);
       if (!Number.isNaN(limit)) rows = rows.slice(0, limit);
     }
     return rows;
@@ -320,11 +325,16 @@ function matches(
   const paramVal = params[filter.index];
   if (rowVal === undefined) return false;
   switch (filter.op) {
-    case '=':  return coerce(rowVal) === coerce(paramVal);
-    case '>=': return coerce(rowVal) >= coerce(paramVal);
-    case '>':  return coerce(rowVal) >  coerce(paramVal);
-    case '<=': return coerce(rowVal) <= coerce(paramVal);
-    case '<':  return coerce(rowVal) <  coerce(paramVal);
+    case '=':
+      return coerce(rowVal) === coerce(paramVal);
+    case '>=':
+      return coerce(rowVal) >= coerce(paramVal);
+    case '>':
+      return coerce(rowVal) > coerce(paramVal);
+    case '<=':
+      return coerce(rowVal) <= coerce(paramVal);
+    case '<':
+      return coerce(rowVal) < coerce(paramVal);
   }
 }
 

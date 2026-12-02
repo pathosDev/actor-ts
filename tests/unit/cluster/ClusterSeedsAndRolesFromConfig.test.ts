@@ -74,36 +74,30 @@ describe('readClusterOptionsFromConfig reads the seed list and the roles (#836)'
   });
 
   test('each leaf stands alone — one does not imply the other', () => {
-    expectExactOptions(
-      readClusterOptionsFromConfig(Config.parseString('actor-ts.cluster.roles = ["frontend"]')),
-      { roles: ['frontend'] },
-    );
-    expectExactOptions(
-      readClusterOptionsFromConfig(Config.parseString('actor-ts.cluster.seed-nodes = ["app@n1:2552"]')),
-      { seeds: ['app@n1:2552'] },
-    );
+    expectExactOptions(readClusterOptionsFromConfig(Config.parseString('actor-ts.cluster.roles = ["frontend"]')), {
+      roles: ['frontend'],
+    });
+    expectExactOptions(readClusterOptionsFromConfig(Config.parseString('actor-ts.cluster.seed-nodes = ["app@n1:2552"]')), {
+      seeds: ['app@n1:2552'],
+    });
   });
 
   test('an explicit seed list wins over the file, an unset one falls through', () => {
     const configured = Config.parseString('actor-ts.cluster.seed-nodes = ["app@from-file:2552"]');
 
-    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).seeds)
-      .toEqual(['app@from-file:2552']);
-    expect(withClusterConfigDefaults(
-      configured,
-      { host: 'h', port: 1, seeds: ['app@from-code:2552'] } as ClusterOptionsType,
-    ).seeds).toEqual(['app@from-code:2552']);
+    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).seeds).toEqual(['app@from-file:2552']);
+    expect(
+      withClusterConfigDefaults(configured, { host: 'h', port: 1, seeds: ['app@from-code:2552'] } as ClusterOptionsType).seeds,
+    ).toEqual(['app@from-code:2552']);
   });
 
   test('an explicit roles list wins over the file, an unset one falls through', () => {
     const configured = Config.parseString('actor-ts.cluster.roles = ["from-file"]');
 
-    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).roles)
-      .toEqual(['from-file']);
-    expect(withClusterConfigDefaults(
-      configured,
-      { host: 'h', port: 1, roles: ['from-code'] } as ClusterOptionsType,
-    ).roles).toEqual(['from-code']);
+    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).roles).toEqual(['from-file']);
+    expect(
+      withClusterConfigDefaults(configured, { host: 'h', port: 1, roles: ['from-code'] } as ClusterOptionsType).roles,
+    ).toEqual(['from-code']);
   });
 
   test('the per-entry substitution form is the one that works', () => {
@@ -136,9 +130,7 @@ describe('readClusterOptionsFromConfig reads the seed list and the roles (#836)'
     // the only one an operator could not predict from the others.
     process.env.ACTOR_TS_TEST_SEED_NODES = 'app@10.0.0.5:2552,app@10.0.0.6:2552';
     try {
-      const configured = Config.parseString(
-        'actor-ts.cluster.seed-nodes = ${?ACTOR_TS_TEST_SEED_NODES}',
-      );
+      const configured = Config.parseString('actor-ts.cluster.seed-nodes = ${?ACTOR_TS_TEST_SEED_NODES}');
 
       expect(configured.hasPath('actor-ts.cluster.seed-nodes')).toBe(true);
       expect(() => readClusterOptionsFromConfig(configured)).toThrow(ConfigError);
@@ -194,7 +186,11 @@ const started: ActorSystem[] = [];
 afterEach(async () => {
   const systems = started.splice(0, started.length);
   for (const system of systems) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -207,12 +203,7 @@ function newSystem(name: string, hocon?: string): ActorSystem {
 }
 
 /** A join that names everything except the two fields under test. */
-function joinOn(
-  system: ActorSystem,
-  name: string,
-  port: number,
-  extra: Partial<ClusterOptionsType> = {},
-): Promise<Cluster> {
+function joinOn(system: ActorSystem, name: string, port: number, extra: Partial<ClusterOptionsType> = {}): Promise<Cluster> {
   const clusterOptions = ClusterOptions.create()
     .withHost('127.0.0.1')
     .withPort(port)
@@ -226,10 +217,7 @@ describe('Cluster.join takes the seed list and the roles from config (#836)', ()
     // self-election a node self-elects exactly when its (self-excluded) seed
     // list is empty.  The seed here is nobody, so an inert key would show up
     // as a node that came `up` alone — which is the failure #836 is about.
-    const system = newSystem(
-      'seeds-hocon',
-      'actor-ts.cluster.seed-nodes = ["seeds-hocon@127.0.0.1:57402"]',
-    );
+    const system = newSystem('seeds-hocon', 'actor-ts.cluster.seed-nodes = ["seeds-hocon@127.0.0.1:57402"]');
 
     const cluster = await joinOn(system, 'seeds-hocon', 57401);
 
@@ -253,10 +241,7 @@ describe('Cluster.join takes the seed list and the roles from config (#836)', ()
     // The claim that reverses the published position, asserted rather than
     // argued: the designated first node reads the very file that names it and
     // still self-elects, because its own address is removed before dialling.
-    const system = newSystem(
-      'seeds-self',
-      'actor-ts.cluster.seed-nodes = ["seeds-self@127.0.0.1:57404"]',
-    );
+    const system = newSystem('seeds-self', 'actor-ts.cluster.seed-nodes = ["seeds-self@127.0.0.1:57404"]');
 
     const cluster = await joinOn(system, 'seeds-self', 57404);
 
@@ -265,10 +250,7 @@ describe('Cluster.join takes the seed list and the roles from config (#836)', ()
   });
 
   test('an explicit seed list still wins over the file', async () => {
-    const system = newSystem(
-      'seeds-explicit',
-      'actor-ts.cluster.seed-nodes = ["seeds-explicit@127.0.0.1:57406"]',
-    );
+    const system = newSystem('seeds-explicit', 'actor-ts.cluster.seed-nodes = ["seeds-explicit@127.0.0.1:57406"]');
 
     const cluster = await joinOn(system, 'seeds-explicit', 57405, { seeds: [] });
 
@@ -304,9 +286,7 @@ describe('Cluster.join takes the seed list and the roles from config (#836)', ()
     const system = newSystem('seeds-typo', 'actor-ts.cluster.seed-nodes = ["10.0.0.5"]');
     const transport = new InMemoryTransport(new NodeAddress('seeds-typo', '127.0.0.1', 57409));
 
-    await expect(
-      joinOn(system, 'seeds-typo', 57409, { transport }),
-    ).rejects.toThrow(OptionsError);
+    await expect(joinOn(system, 'seeds-typo', 57409, { transport })).rejects.toThrow(OptionsError);
     // Nothing was started: the registry only gains an entry in
     // `InMemoryTransport.start`, which `_start` reaches after the validator.
     expect(transport.peers().some((peer) => peer.port === 57409)).toBe(false);
@@ -375,12 +355,7 @@ describe('bootstrapCluster no longer shadows a configured seed list (#836)', () 
   });
 
   test('configured roles reach the join through bootstrapCluster too', async () => {
-    const { cluster, shutdown } = await bootstrapOn(
-      'bootstrap-roles',
-      57425,
-      'actor-ts.cluster.roles = ["backend"]',
-      [],
-    );
+    const { cluster, shutdown } = await bootstrapOn('bootstrap-roles', 57425, 'actor-ts.cluster.roles = ["backend"]', []);
     try {
       expect([...cluster.selfRoles]).toEqual(['backend']);
     } finally {
@@ -399,16 +374,28 @@ class DiallingTransport implements Transport {
 
   constructor(private readonly inner: InMemoryTransport) {}
 
-  get self(): NodeAddress { return this.inner.self; }
-  start(): Promise<void> { return this.inner.start(); }
-  shutdown(): Promise<void> { return this.inner.shutdown(); }
-  setHandler(handler: WireHandler): void { this.inner.setHandler(handler); }
+  get self(): NodeAddress {
+    return this.inner.self;
+  }
+  start(): Promise<void> {
+    return this.inner.start();
+  }
+  shutdown(): Promise<void> {
+    return this.inner.shutdown();
+  }
+  setHandler(handler: WireHandler): void {
+    this.inner.setHandler(handler);
+  }
   send(to: NodeAddress, message: WireMessage): void {
     this.dialled.push(to.toString());
     this.inner.send(to, message);
   }
-  disconnect(peer: NodeAddress): void { this.inner.disconnect(peer); }
-  peers(): NodeAddress[] { return this.inner.peers(); }
+  disconnect(peer: NodeAddress): void {
+    this.inner.disconnect(peer);
+  }
+  peers(): NodeAddress[] {
+    return this.inner.peers();
+  }
 }
 
 /**
@@ -486,10 +473,14 @@ describe('one static discovery list is correct on every node (#1499)', () => {
     // "Discovery named nothing" understates when the file's list applies: a
     // discovery answer that was only this node is filtered to nothing, which
     // is silence, and silence is what `seed-nodes` is for.
-    const cluster = await bootstrapNode('static-self', 57433, `
+    const cluster = await bootstrapNode(
+      'static-self',
+      57433,
+      `
       actor-ts.discovery.config.seeds = ["static-self@127.0.0.1:57433"]
       actor-ts.cluster.seed-nodes     = ["static-self@127.0.0.1:57434"]
-    `);
+    `,
+    );
 
     expect(cluster.expectsRemotePeers()).toBe(true);
     expect(cluster.selfElected).toBe(false);

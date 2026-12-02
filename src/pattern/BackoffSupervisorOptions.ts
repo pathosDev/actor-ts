@@ -217,9 +217,16 @@ export const DEFAULT_BACKOFF_FORWARD_DURING_GRACE = true;
  * known to carry them without a non-null assertion at every read site.
  */
 type DefaultedBackoffField =
-  'childName' | 'minBackoff' | 'maxBackoff' | 'randomFactor'
-  | 'resetCounter' | 'forward' | 'triggerOn' | 'maxStashSize'
-  | 'drainGraceMs' | 'forwardDuringGrace';
+  | 'childName'
+  | 'minBackoff'
+  | 'maxBackoff'
+  | 'randomFactor'
+  | 'resetCounter'
+  | 'forward'
+  | 'triggerOn'
+  | 'maxStashSize'
+  | 'drainGraceMs'
+  | 'forwardDuringGrace';
 
 /** The built-in layer — the lowest of the three, under HOCON and explicit options. */
 const builtInBackoffSupervisorDefaults: Required<Pick<BackoffSupervisorTuningType, DefaultedBackoffField>> = {
@@ -240,9 +247,8 @@ const builtInBackoffSupervisorDefaults: Required<Pick<BackoffSupervisorTuningTyp
  * caller gave them.  What `BackoffSupervisor` resolves in `preStart` and what
  * {@link BackoffSupervisorOptionsValidator} runs against.
  */
-export type BackoffSupervisorSettings<T> =
-  Omit<BackoffSupervisorOptionsType<T>, DefaultedBackoffField>
-  & Required<Pick<BackoffSupervisorOptionsType<T>, DefaultedBackoffField>>;
+export type BackoffSupervisorSettings<T> = Omit<BackoffSupervisorOptionsType<T>, DefaultedBackoffField> &
+  Required<Pick<BackoffSupervisorOptionsType<T>, DefaultedBackoffField>>;
 
 /**
  * Fluent builder for {@link BackoffSupervisorOptionsType}:
@@ -356,8 +362,11 @@ export class BackoffSupervisorOptionsValidator extends OptionsValidator<BackoffS
     // address it: the same rule as `nonNegativeNumber`, with the sentinel let
     // through.
     const drainGraceMs = s.drainGraceMs;
-    if (drainGraceMs !== undefined && drainGraceMs !== 'auto'
-      && (typeof drainGraceMs !== 'number' || !Number.isFinite(drainGraceMs) || drainGraceMs < 0)) {
+    if (
+      drainGraceMs !== undefined
+      && drainGraceMs !== 'auto'
+      && (typeof drainGraceMs !== 'number' || !Number.isFinite(drainGraceMs) || drainGraceMs < 0)
+    ) {
       this.fail('drainGraceMs', "must be a non-negative finite number or 'auto'", drainGraceMs);
     }
     this.nonEmptyString('childName');
@@ -372,8 +381,7 @@ export class BackoffSupervisorOptionsValidator extends OptionsValidator<BackoffS
     // it.  `!== null` because `typeof null` is also `'object'`, and a config
     // reader is not the only thing that can hand this validator a settings bag.
     const resetCounter = s.resetCounter;
-    if (typeof resetCounter === 'object' && resetCounter !== null
-      && (!Number.isFinite(resetCounter.ms) || resetCounter.ms < 0)) {
+    if (typeof resetCounter === 'object' && resetCounter !== null && (!Number.isFinite(resetCounter.ms) || resetCounter.ms < 0)) {
       this.fail('resetCounter.ms', 'must be a non-negative finite number', resetCounter.ms);
     }
   }
@@ -397,8 +405,15 @@ export class BackoffSupervisorOptionsValidator extends OptionsValidator<BackoffS
  */
 export type BackoffSupervisorConfigDefaults = Pick<
   BackoffSupervisorTuningType,
-  'minBackoff' | 'maxBackoff' | 'randomFactor' | 'maxStashSize'
-  | 'resetCounter' | 'forward' | 'triggerOn' | 'drainGraceMs' | 'forwardDuringGrace'
+  | 'minBackoff'
+  | 'maxBackoff'
+  | 'randomFactor'
+  | 'maxStashSize'
+  | 'resetCounter'
+  | 'forward'
+  | 'triggerOn'
+  | 'drainGraceMs'
+  | 'forwardDuringGrace'
 >;
 
 /**
@@ -440,9 +455,8 @@ export function readBackoffSupervisorOptionsFromConfig(config: Config): BackoffS
     // decides which reader applies, not the key — the shape
     // `worker-cluster.workers` already uses for `"auto"` versus a count.
     const raw = config.getString(keys.resetCounter);
-    out.resetCounter = raw === 'never' || raw === 'after-min-stable'
-      ? raw
-      : { kind: 'after-time', ms: config.getDuration(keys.resetCounter) };
+    out.resetCounter =
+      raw === 'never' || raw === 'after-min-stable' ? raw : { kind: 'after-time', ms: config.getDuration(keys.resetCounter) };
   }
   if (config.hasPath(keys.forward)) {
     out.forward = config.getString(keys.forward) as ForwardStrategy;
@@ -491,7 +505,6 @@ export function withBackoffSupervisorConfigDefaults<T>(
  * required here is what keeps `BackoffSupervisor.factory({})` a compile error
  * instead of a `preStart` failure.
  */
-export type BackoffSupervisorOptions<T> =
-  BackoffSupervisorOptionsBuilder<T> | BackoffSupervisorOptionsType<T>;
+export type BackoffSupervisorOptions<T> = BackoffSupervisorOptionsBuilder<T> | BackoffSupervisorOptionsType<T>;
 /** Value alias so `BackoffSupervisorOptions.create()` resolves to the builder. */
 export const BackoffSupervisorOptions = BackoffSupervisorOptionsBuilder;

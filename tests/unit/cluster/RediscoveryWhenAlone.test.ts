@@ -36,7 +36,11 @@ const systems: ActorSystem[] = [];
 
 afterEach(async () => {
   for (const system of systems.splice(0)) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -76,7 +80,8 @@ async function bootstrapped(port: number, provider: SeedProvider): Promise<Clust
   const result = await bootstrapCluster(bootstrapOptions);
   systems.push(result.system);
   await awaitCondition(() => result.cluster.selfMember()?.status === 'up', {
-    timeoutMs: 4_000, label: 'the bootstrapped node formed its cluster',
+    timeoutMs: 4_000,
+    label: 'the bootstrapped node formed its cluster',
   });
   return result.cluster;
 }
@@ -90,9 +95,16 @@ function changingProvider(): { provider: SeedProvider; lookups: () => number; an
   let lookups = 0;
   let current: NodeAddress[] = [];
   return {
-    provider: { lookup: async () => { lookups += 1; return current; } },
+    provider: {
+      lookup: async () => {
+        lookups += 1;
+        return current;
+      },
+    },
     lookups: () => lookups,
-    answer: (addresses) => { current = addresses; },
+    answer: (addresses) => {
+      current = addresses;
+    },
   };
 }
 
@@ -101,7 +113,10 @@ function recordSends(cluster: Cluster): NodeAddress[] {
   const sent: NodeAddress[] = [];
   const transport = (cluster as unknown as { transport: { send(to: NodeAddress, message: unknown): void } }).transport;
   const send = transport.send.bind(transport);
-  transport.send = (to, message) => { sent.push(to); send(to, message); };
+  transport.send = (to, message) => {
+    sent.push(to);
+    send(to, message);
+  };
   return sent;
 }
 
@@ -121,7 +136,8 @@ describe('a node bootstrapped through discovery looks again once it is alone (#1
     internals(lone).redialUnmetSeeds();
 
     await awaitCondition(() => foreignClusterReported(logger), {
-      timeoutMs: 4_000, label: 'the other cluster heard the lone node\'s probe',
+      timeoutMs: 4_000,
+      label: "the other cluster heard the lone node's probe",
     });
     expect(discovery.lookups()).toBe(atBootstrap + 1);
   });
@@ -170,7 +186,8 @@ describe('a node bootstrapped through discovery looks again once it is alone (#1
     // The unknown address is probed in the same step, so once it has been the
     // decision about the tombstoned one has been taken too.
     await awaitCondition(() => sent.some((address) => address.equals(unknown)), {
-      timeoutMs: 2_000, label: 'the unknown address was probed',
+      timeoutMs: 2_000,
+      label: 'the unknown address was probed',
     });
 
     expect(sent.some((address) => address.equals(tombstoned))).toBe(false);

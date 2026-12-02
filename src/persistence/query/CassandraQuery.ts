@@ -1,6 +1,6 @@
 import type { CassandraJournal } from '../journals/CassandraJournal.js';
 import type { CassandraClientLike } from '../journals/CassandraClient.js';
-import { JournalError, type PersistentEvent } from '../JournalTypes.js';
+import { JournalError } from '../JournalTypes.js';
 import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload } from '../storage/PayloadCodec.js';
 import { InMemoryQuery } from './InMemoryQuery.js';
@@ -53,9 +53,7 @@ export class CassandraQuery extends InMemoryQuery {
     this.access = cassandra as unknown as CassandraInternalAccess;
   }
 
-  override async currentEventsByTag<E>(
-    filter: TagFilter, fromOffset: Offset,
-  ): Promise<TaggedEvent<E>[]> {
+  override async currentEventsByTag<E>(filter: TagFilter, fromOffset: Offset): Promise<TaggedEvent<E>[]> {
     if (!this.cassandra.useTagIndex) {
       // No side table → fall back to the journal-walking scan.
       return super.currentEventsByTag<E>(filter, fromOffset);
@@ -108,8 +106,7 @@ export class CassandraQuery extends InMemoryQuery {
     let response;
     try {
       response = await this.access.client.execute(
-        `SELECT persistence_id, sequence_nr, timestamp, payload, tags FROM ${qualified} `
-        + `WHERE tag = ? AND timestamp >= ?`,
+        `SELECT persistence_id, sequence_nr, timestamp, payload, tags FROM ${qualified} ` + `WHERE tag = ? AND timestamp >= ?`,
         [tag, fromTimestamp],
         { prepare: true },
       );

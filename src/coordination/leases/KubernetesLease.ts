@@ -260,28 +260,24 @@ export class KubernetesLease implements Lease {
     // renewal that only comes round after the deadline gives the lease up
     // (#937), so the floor alone would lose any TTL of 500 ms or less on its
     // first tick.  An interval set explicitly is taken as given.
-    this.renewalIntervalMs = this.options.renewalIntervalMs ?? Math.max(
-      1,
-      Math.min(Math.max(500, Math.floor(this.options.ttlMs / 3)), Math.floor(this.options.ttlMs / 2)),
-    );
+    this.renewalIntervalMs =
+      this.options.renewalIntervalMs
+      ?? Math.max(1, Math.min(Math.max(500, Math.floor(this.options.ttlMs / 3)), Math.floor(this.options.ttlMs / 2)));
     this.scheduler = this.options.scheduler ?? null;
-    this.tokenReloadIntervalMs = this.options.tokenReloadIntervalMs
-      ?? DEFAULT_TOKEN_RELOAD_INTERVAL_MS;
-    this.operationTimeoutMs = this.options.operationTimeoutMs
-      ?? DEFAULT_K8S_OPERATION_TIMEOUT_MS;
-    this.leaseName = truncateLeaseName(
-      this.options.name,
-      this.options.leaseNameMaxLength ?? DEFAULT_LEASE_NAME_MAX_LENGTH,
-    );
+    this.tokenReloadIntervalMs = this.options.tokenReloadIntervalMs ?? DEFAULT_TOKEN_RELOAD_INTERVAL_MS;
+    this.operationTimeoutMs = this.options.operationTimeoutMs ?? DEFAULT_K8S_OPERATION_TIMEOUT_MS;
+    this.leaseName = truncateLeaseName(this.options.name, this.options.leaseNameMaxLength ?? DEFAULT_LEASE_NAME_MAX_LENGTH);
     this.callOptions = { client: this.options.client, timeoutMs: this.operationTimeoutMs };
     // The mount paths are read here and not inside the loader so an injected
     // `credentialLoader` still replaces the source whole — the seam is what
     // makes the in-cluster branch reachable from a test at all (#760).
-    this.credentialLoader = this.options.credentialLoader ?? createMountedCredentialLoader({
-      namespacePath: this.options.namespacePath ?? DEFAULT_SERVICE_ACCOUNT_NAMESPACE_PATH,
-      tokenPath: this.options.tokenPath ?? DEFAULT_SERVICE_ACCOUNT_TOKEN_PATH,
-      caPath: this.options.caPath ?? DEFAULT_SERVICE_ACCOUNT_CA_PATH,
-    });
+    this.credentialLoader =
+      this.options.credentialLoader
+      ?? createMountedCredentialLoader({
+        namespacePath: this.options.namespacePath ?? DEFAULT_SERVICE_ACCOUNT_NAMESPACE_PATH,
+        tokenPath: this.options.tokenPath ?? DEFAULT_SERVICE_ACCOUNT_TOKEN_PATH,
+        caPath: this.options.caPath ?? DEFAULT_SERVICE_ACCOUNT_CA_PATH,
+      });
   }
 
   /**
@@ -305,8 +301,8 @@ export class KubernetesLease implements Lease {
     if (namespace === undefined || namespace.length === 0) {
       throw new Error(
         'KubernetesLease: no namespace available.  Either set `namespace` (in code or as '
-        + 'actor-ts.coordination.lease.kubernetes.namespace), or run inside a Pod whose '
-        + 'ServiceAccount mount carries one.',
+          + 'actor-ts.coordination.lease.kubernetes.namespace), or run inside a Pod whose '
+          + 'ServiceAccount mount carries one.',
       );
     }
     return namespace;
@@ -360,9 +356,7 @@ export class KubernetesLease implements Lease {
    * unavailable mtime reads as *moved*, since a check that exists to skip
    * work must fall back to doing the work when it cannot be performed.
    */
-  private async revalidateInClusterCredentials(
-    cached: InClusterCredentials,
-  ): Promise<InClusterCredentials | null> {
+  private async revalidateInClusterCredentials(cached: InClusterCredentials): Promise<InClusterCredentials | null> {
     if (Date.now() - cached.loadedAt < this.tokenReloadIntervalMs) return cached;
     const tokenModifiedAt = await this.credentialLoader.tokenModifiedAt();
     if (tokenModifiedAt === null || tokenModifiedAt !== cached.tokenModifiedAt) return null;
@@ -385,8 +379,8 @@ export class KubernetesLease implements Lease {
     if (!mounted) {
       throw new Error(
         'KubernetesLease: no credentials available.  Either supply apiServerUrl '
-        + '+ authToken + caCert, or run inside a Pod with a mounted ServiceAccount '
-        + `(expected a token at ${this.options.tokenPath ?? DEFAULT_SERVICE_ACCOUNT_TOKEN_PATH}).`,
+          + '+ authToken + caCert, or run inside a Pod with a mounted ServiceAccount '
+          + `(expected a token at ${this.options.tokenPath ?? DEFAULT_SERVICE_ACCOUNT_TOKEN_PATH}).`,
       );
     }
     return {
@@ -413,9 +407,7 @@ export class KubernetesLease implements Lease {
    * caller above is a 5-second re-acquire loop, and the cache is what
    * decides whether that loop can ever recover.
    */
-  private async withFreshCredentials<T>(
-    operation: (credentials: K8sCredentials) => Promise<T>,
-  ): Promise<T> {
+  private async withFreshCredentials<T>(operation: (credentials: K8sCredentials) => Promise<T>): Promise<T> {
     const resolved = await this.resolveCredentials();
     try {
       return await operation(resolved.credentials);
@@ -481,9 +473,7 @@ export class KubernetesLease implements Lease {
   }
 
   /** The GET → CREATE-or-PUT itself, against one already-resolved credential. */
-  private async acquirePass(
-    credentials: K8sCredentials,
-  ): Promise<'success' | 'held-by-other' | 'race'> {
+  private async acquirePass(credentials: K8sCredentials): Promise<'success' | 'held-by-other' | 'race'> {
     const namespace = this.namespaceOf(credentials);
     const name = this.leaseName;
     const ttlSeconds = Math.max(1, Math.ceil(this.options.ttlMs / 1000));
@@ -494,12 +484,18 @@ export class KubernetesLease implements Lease {
 
     if (existing === null) {
       // No lease object yet — create.  CREATE returns null on 409 (race lost).
-      const created = await createLease(credentials, namespace, {
-        holderIdentity: this.options.owner,
-        leaseDurationSeconds: ttlSeconds,
-        acquireTime: now,
-        renewTime: now,
-      }, name, this.callOptions);
+      const created = await createLease(
+        credentials,
+        namespace,
+        {
+          holderIdentity: this.options.owner,
+          leaseDurationSeconds: ttlSeconds,
+          acquireTime: now,
+          renewTime: now,
+        },
+        name,
+        this.callOptions,
+      );
       if (!created) return 'race';
       this.held = true;
       this.currentLease = created;
@@ -569,20 +565,21 @@ export class KubernetesLease implements Lease {
    */
   private isStillHeldByOther(lease: K8sLeaseObject): boolean {
     const holder = lease.spec.holderIdentity;
-    if (!holder) return false;                       // unowned
+    if (!holder) return false; // unowned
     if (holder === this.options.owner) return false; // we already hold it
 
     const renewedAt = new Date(lease.spec.renewTime ?? '').getTime();
-    if (!Number.isFinite(renewedAt)) return true;    // missing / unparseable → assume live
+    if (!Number.isFinite(renewedAt)) return true; // missing / unparseable → assume live
     const now = Date.now();
-    if (renewedAt > now + this.options.ttlMs) return false;  // implausibly far ahead → not credible
+    if (renewedAt > now + this.options.ttlMs) return false; // implausibly far ahead → not credible
 
     /** How far a remote holder's TTL may exceed ours before we stop believing it. */
     const remoteDurationTolerance = 4;
     const remoteDurationMs = (lease.spec.leaseDurationSeconds ?? 0) * 1000;
-    const durationMs = Number.isFinite(remoteDurationMs) && remoteDurationMs > 0
-      ? Math.min(remoteDurationMs, this.options.ttlMs * remoteDurationTolerance)
-      : this.options.ttlMs;
+    const durationMs =
+      Number.isFinite(remoteDurationMs) && remoteDurationMs > 0
+        ? Math.min(remoteDurationMs, this.options.ttlMs * remoteDurationTolerance)
+        : this.options.ttlMs;
     return renewedAt + durationMs > now;
   }
 
@@ -666,7 +663,9 @@ export class KubernetesLease implements Lease {
    * the wall clock still counts the time a suspended host lost, which the
    * monotonic clock does not.
    */
-  checkAlive(): boolean { return this.held && !this.hasExpired(instantNow()); }
+  checkAlive(): boolean {
+    return this.held && !this.hasExpired(instantNow());
+  }
 
   onLost(handler: (reason: string) => void): () => void {
     this.onLostHandlers.add(handler);
@@ -694,12 +693,13 @@ export class KubernetesLease implements Lease {
 
   private startRenewalLoop(): void {
     if (this.renewalTimer) return;
-    const tick = (): void => { void this.renewOnce(); };
-    this.renewalTimer = this.scheduler === null
-      ? setInterval(tick, this.renewalIntervalMs)
-      : this.scheduler.scheduleAtFixedRateFunction(
-        this.renewalIntervalMs, this.renewalIntervalMs, tick,
-      );
+    const tick = (): void => {
+      void this.renewOnce();
+    };
+    this.renewalTimer =
+      this.scheduler === null
+        ? setInterval(tick, this.renewalIntervalMs)
+        : this.scheduler.scheduleAtFixedRateFunction(this.renewalIntervalMs, this.renewalIntervalMs, tick);
   }
 
   /** Disarm whichever kind of handle {@link startRenewalLoop} produced. */
@@ -731,9 +731,7 @@ export class KubernetesLease implements Lease {
     const sentAt = instantNow();
     const pastDeadlineMs = this.millisecondsPastDeadline(sentAt);
     if (pastDeadlineMs >= 0) {
-      this.fireLost(
-        `lease expired before it could be renewed (${Math.round(pastDeadlineMs)} ms past its deadline)`,
-      );
+      this.fireLost(`lease expired before it could be renewed (${Math.round(pastDeadlineMs)} ms past its deadline)`);
       return;
     }
     if (this.renewalInFlight !== null) return;
@@ -775,8 +773,7 @@ export class KubernetesLease implements Lease {
       },
     };
     try {
-      const result = await this.withFreshCredentials((credentials) =>
-        updateLease(credentials, updated, this.callOptions));
+      const result = await this.withFreshCredentials((credentials) => updateLease(credentials, updated, this.callOptions));
       // Everything below acts on the lease this tick renewed, and only while it
       // is still the current one.  `release()` or `fireLost()` may have dropped
       // it while the PUT was on the wire — the deadline check in `renewOnce`
@@ -793,9 +790,7 @@ export class KubernetesLease implements Lease {
       this.acceptedWriteSentAt = sentAt;
     } catch (e) {
       if (this.currentLease !== lease) return;
-      const message = e instanceof K8sLeaseError
-        ? `renewal http error: ${e.message}`
-        : `renewal error: ${(e as Error).message}`;
+      const message = e instanceof K8sLeaseError ? `renewal http error: ${e.message}` : `renewal error: ${(e as Error).message}`;
       this.fireLost(message);
     }
   }
@@ -835,7 +830,8 @@ export class KubernetesLease implements Lease {
    */
   private async reconcileRejectedRenewal(lease: K8sLeaseObject): Promise<void> {
     const current = await this.withFreshCredentials((credentials) =>
-      getLease(credentials, this.namespaceOf(credentials), this.leaseName, this.callOptions));
+      getLease(credentials, this.namespaceOf(credentials), this.leaseName, this.callOptions),
+    );
     if (this.currentLease !== lease) return;
     if (current === null) {
       this.fireLost('lease lost during renewal (the lease object was deleted)');
@@ -858,7 +854,11 @@ export class KubernetesLease implements Lease {
     this.stopRenewalLoop();
     this.currentLease = null;
     for (const handler of this.onLostHandlers) {
-      try { handler(reason); } catch { /* swallow */ }
+      try {
+        handler(reason);
+      } catch {
+        /* swallow */
+      }
     }
   }
 }

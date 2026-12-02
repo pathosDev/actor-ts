@@ -68,11 +68,7 @@ export class ORMap<K, V extends Crdt<V>> implements Crdt<ORMap<K, V>> {
   ) {}
 
   static empty<K, V extends Crdt<V>>(options: ORMapOptions<K> = {}): ORMap<K, V> {
-    return new ORMap<K, V>(
-      ORSet.empty<string>(),
-      new Map(),
-      options.identity ?? (defaultIdentity as (k: K) => string),
-    );
+    return new ORMap<K, V>(ORSet.empty<string>(), new Map(), options.identity ?? (defaultIdentity as (k: K) => string));
   }
 
   /** Set `key` to `value` on `replica`. */
@@ -91,10 +87,7 @@ export class ORMap<K, V extends Crdt<V>> implements Crdt<ORMap<K, V>> {
    * but with a single re-tag, so concurrent `update` + `remove`
    * resolves the same as concurrent `put` + `remove` would.
    */
-  update(
-    replica: ReplicaId, key: K,
-    factory: () => V, mutator: (current: V) => V,
-  ): ORMap<K, V> {
+  update(replica: ReplicaId, key: K, factory: () => V, mutator: (current: V) => V): ORMap<K, V> {
     const current = this.get(key) ?? factory();
     return this.put(replica, key, mutator(current));
   }
@@ -223,12 +216,8 @@ export class ORMap<K, V extends Crdt<V>> implements Crdt<ORMap<K, V>> {
     return {
       kind: 'ORMap',
       keyset: this.keyset.toJSON(),
-      values: Object.fromEntries(
-        Array.from(this.entries, ([id, entry]) => [id, entry.value.toJSON()] as const),
-      ),
-      keyValues: Object.fromEntries(
-        Array.from(this.entries, ([id, entry]) => [id, JSON.stringify(entry.key)] as const),
-      ),
+      values: Object.fromEntries(Array.from(this.entries, ([id, entry]) => [id, entry.value.toJSON()] as const)),
+      keyValues: Object.fromEntries(Array.from(this.entries, ([id, entry]) => [id, JSON.stringify(entry.key)] as const)),
     };
   }
 
@@ -279,13 +268,12 @@ export class ORMap<K, V extends Crdt<V>> implements Crdt<ORMap<K, V>> {
       const id = custom === undefined ? wireId : custom(key);
       if (id !== wireId) localIds.set(wireId, id);
       const existing = entries.get(id);
-      entries.set(id, existing === undefined
-        ? { key, value }
-        : { key: existing.key, value: existing.value.merge(value) });
+      entries.set(id, existing === undefined ? { key, value } : { key: existing.key, value: existing.value.merge(value) });
     }
-    const keyset = localIds.size === 0
-      ? ORSet.fromJSON<string>(json.keyset)
-      : ORSet.fromJSON<string>(remapKeysetIds(json.keyset, localIds), { identity: keysetIdentity });
+    const keyset =
+      localIds.size === 0
+        ? ORSet.fromJSON<string>(json.keyset)
+        : ORSet.fromJSON<string>(remapKeysetIds(json.keyset, localIds), { identity: keysetIdentity });
     return new ORMap<K, V>(keyset, entries, identity);
   }
 

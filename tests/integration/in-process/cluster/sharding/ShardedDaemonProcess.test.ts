@@ -85,9 +85,16 @@ describe('ShardedDaemonProcess — single node', () => {
 
     class Worker extends Actor<string> {
       private readonly index: number;
-      constructor(i: number) { super(); this.index = i; }
-      override preStart(): void { probe.tell(`start-${this.index}`); }
-      override onReceive(m: string): void { probe.tell(`${this.index}:${m}`); }
+      constructor(i: number) {
+        super();
+        this.index = i;
+      }
+      override preStart(): void {
+        probe.tell(`start-${this.index}`);
+      }
+      override onReceive(m: string): void {
+        probe.tell(`${this.index}:${m}`);
+      }
     }
 
     const daemonOptions = ShardedDaemonProcessOptions.create<string>()
@@ -100,7 +107,7 @@ describe('ShardedDaemonProcess — single node', () => {
     // their own message, so a fixed delay in front of them only ever added
     // 150 ms to a passing run (#418).
     const starts: string[] = [];
-    for (let i = 0; i < 4; i++) starts.push(await probe.receiveOne(1_000) as string);
+    for (let i = 0; i < 4; i++) starts.push((await probe.receiveOne(1_000)) as string);
     expect(new Set(starts)).toEqual(new Set(['start-0', 'start-1', 'start-2', 'start-3']));
 
     handle.tell(2, 'hello');
@@ -120,8 +127,12 @@ describe('ShardedDaemonProcess — single node', () => {
     type Job = { readonly kind: 'job'; readonly sequence: number };
 
     class JobWorker extends Actor<Job> {
-      override preStart(): void { probe.tell('start'); }
-      override onReceive(job: Job): void { probe.tell(`job-${job.sequence}`); }
+      override preStart(): void {
+        probe.tell('start');
+      }
+      override onReceive(job: Job): void {
+        probe.tell(`job-${job.sequence}`);
+      }
     }
 
     const daemonOptions = ShardedDaemonProcessOptions.create<Job>()
@@ -151,7 +162,9 @@ describe('ShardedDaemonProcess — single node', () => {
     const probe = nodeA.kit.createTestProbe();
 
     class Placed extends Actor<string> {
-      constructor(private readonly index: number) { super(); }
+      constructor(private readonly index: number) {
+        super();
+      }
       override preStart(): void {
         const shard = /\/shard-(\d+)\//.exec(this.self.path.toString())?.[1];
         probe.tell({ index: this.index, shard: Number(shard) });
@@ -167,7 +180,7 @@ describe('ShardedDaemonProcess — single node', () => {
 
     const placements = new Map<number, number>();
     while (placements.size < 100) {
-      const placement = await probe.receiveOne(3_000) as { index: number; shard: number };
+      const placement = (await probe.receiveOne(3_000)) as { index: number; shard: number };
       placements.set(placement.index, placement.shard);
     }
     expect([...placements.keys()].sort((a, b) => a - b)).toEqual(Array.from({ length: 100 }, (_, i) => i));
@@ -198,8 +211,12 @@ describe('ShardedDaemonProcess — single node', () => {
     expect(canonical.filter((entityId, index) => entityId !== String(index)).length).toBeGreaterThan(0);
 
     class Counted extends Actor<string> {
-      constructor(private readonly index: number) { super(); }
-      override preStart(): void { probe.tell(this.index); }
+      constructor(private readonly index: number) {
+        super();
+      }
+      override preStart(): void {
+        probe.tell(this.index);
+      }
       override onReceive(): void {}
     }
     const daemonOptions = ShardedDaemonProcessOptions.create<string>()
@@ -209,17 +226,20 @@ describe('ShardedDaemonProcess — single node', () => {
     const handle = ShardedDaemonProcess.init<string>(nodeA.system, nodeA.cluster, daemonOptions);
 
     const started: number[] = [];
-    for (let i = 0; i < numDaemons; i++) started.push(await probe.receiveOne(3_000) as number);
+    for (let i = 0; i < numDaemons; i++) started.push((await probe.receiveOne(3_000)) as number);
     expect(started.sort((a, b) => a - b)).toEqual(Array.from({ length: numDaemons }, (_, i) => i));
 
-    await awaitCondition(async () => {
-      const live = new Set<string>();
-      for (const event of await registry.load(typeName)) {
-        if (event.kind === 'started') live.add(event.entityId);
-        else live.delete(event.entityId);
-      }
-      return live.size === numDaemons && canonical.every((entityId) => live.has(entityId));
-    }, { timeoutMs: 3_000, intervalMs: 25, label: 'the registry holding exactly the canonical daemon ids' });
+    await awaitCondition(
+      async () => {
+        const live = new Set<string>();
+        for (const event of await registry.load(typeName)) {
+          if (event.kind === 'started') live.add(event.entityId);
+          else live.delete(event.entityId);
+        }
+        return live.size === numDaemons && canonical.every((entityId) => live.has(entityId));
+      },
+      { timeoutMs: 3_000, intervalMs: 25, label: 'the registry holding exactly the canonical daemon ids' },
+    );
     // No second copy of any daemon started while the stale ids retired.
     await probe.expectNoMessage(200);
 
@@ -234,10 +254,11 @@ describe('ShardedDaemonProcess — multi-node', () => {
     const nodeA = await startNode('sdp-m', 'h', 53101);
     const nodeB = await startNode('sdp-m', 'h', 53102, ['sdp-m@h:53101']);
     const nodeC = await startNode('sdp-m', 'h', 53103, ['sdp-m@h:53101']);
-    await waitFor(() =>
-      nodeA.cluster.upMembers().length === 3 &&
-      nodeB.cluster.upMembers().length === 3 &&
-      nodeC.cluster.upMembers().length === 3,
+    await waitFor(
+      () =>
+        nodeA.cluster.upMembers().length === 3
+        && nodeB.cluster.upMembers().length === 3
+        && nodeC.cluster.upMembers().length === 3,
     );
 
     // Each node needs a record so we can tell which node hosted which daemon.
@@ -245,11 +266,15 @@ describe('ShardedDaemonProcess — multi-node', () => {
     const hostedByB: Set<number> = new Set();
     const hostedByC: Set<number> = new Set();
 
-    const makeWorker = (i: number, where: Set<number>): ActorFactory<string> =>
-      () => new class extends Actor<string> {
-        override preStart(): void { where.add(i); }
-        override onReceive(): void {}
-      };
+    const makeWorker =
+      (i: number, where: Set<number>): ActorFactory<string> =>
+      () =>
+        new (class extends Actor<string> {
+          override preStart(): void {
+            where.add(i);
+          }
+          override onReceive(): void {}
+        })();
 
     const aDaemonOptions = ShardedDaemonProcessOptions.create<string>()
       .withName('workers')
@@ -291,16 +316,16 @@ describe('ShardedDaemonProcess — multi-node', () => {
     //
     // These sets are cumulative — a worker adds its index in `preStart` and
     // nothing removes it — so the condition is monotone and safe to poll.
-    await waitFor(
-      () => hostedByA.size >= 1 && hostedByB.size >= 1 && hostedByC.size >= 1,
-      20_000,
-    );
+    await waitFor(() => hostedByA.size >= 1 && hostedByB.size >= 1 && hostedByC.size >= 1, 20_000);
     const counts = [hostedByA.size, hostedByB.size, hostedByC.size].sort();
     expect(counts[0]).toBeGreaterThanOrEqual(1);
 
-    await nodeA.cluster.leave(); await nodeA.system.terminate();
-    await nodeB.cluster.leave(); await nodeB.system.terminate();
-    await nodeC.cluster.leave(); await nodeC.system.terminate();
+    await nodeA.cluster.leave();
+    await nodeA.system.terminate();
+    await nodeB.cluster.leave();
+    await nodeB.system.terminate();
+    await nodeC.cluster.leave();
+    await nodeC.system.terminate();
   }, 30_000);
 });
 
@@ -311,8 +336,12 @@ describe('ShardedDaemonProcess — liveness heartbeat', () => {
     const probe = kit.createTestProbe();
 
     class W extends Actor<string> {
-      constructor(private readonly i: number) { super(); }
-      override preStart(): void { probe.tell(`start-${this.i}`); }
+      constructor(private readonly i: number) {
+        super();
+      }
+      override preStart(): void {
+        probe.tell(`start-${this.i}`);
+      }
       override onReceive(): void {}
     }
 
@@ -336,7 +365,7 @@ describe('ShardedDaemonProcess — liveness heartbeat', () => {
     await sleep(250);
 
     handle.stop();
-    handle.stop();   // idempotent
+    handle.stop(); // idempotent
 
     await nodeA.cluster.leave();
     await nodeA.system.terminate();
@@ -348,8 +377,12 @@ describe('ShardedDaemonProcess — liveness heartbeat', () => {
     const probe = kit.createTestProbe();
 
     class W extends Actor<string> {
-      constructor(private readonly i: number) { super(); }
-      override preStart(): void { probe.tell(`start-${this.i}`); }
+      constructor(private readonly i: number) {
+        super();
+      }
+      override preStart(): void {
+        probe.tell(`start-${this.i}`);
+      }
       override onReceive(): void {}
     }
 
@@ -378,11 +411,7 @@ describe('ShardedDaemonProcess — liveness heartbeat', () => {
 class RecordingScheduler extends Scheduler {
   readonly fixedRates: Array<{ initialDelayMs: number; intervalMs: number }> = [];
 
-  override scheduleAtFixedRateFunction(
-    initialDelayMs: number,
-    intervalMs: number,
-    task: () => void,
-  ): Cancellable {
+  override scheduleAtFixedRateFunction(initialDelayMs: number, intervalMs: number, task: () => void): Cancellable {
     this.fixedRates.push({ initialDelayMs, intervalMs });
     return super.scheduleAtFixedRateFunction(initialDelayMs, intervalMs, task);
   }
@@ -400,8 +429,12 @@ describe('ShardedDaemonProcess — actor-ts.sharded-daemon-process.* HOCON keys'
     const probe = nodeA.kit.createTestProbe();
 
     class Worker extends Actor<string> {
-      constructor(private readonly index: number) { super(); }
-      override preStart(): void { probe.tell(`start-${this.index}`); }
+      constructor(private readonly index: number) {
+        super();
+      }
+      override preStart(): void {
+        probe.tell(`start-${this.index}`);
+      }
       override onReceive(): void {}
     }
 
@@ -434,8 +467,12 @@ describe('ShardedDaemonProcess — actor-ts.sharded-daemon-process.* HOCON keys'
     const probe = nodeA.kit.createTestProbe();
 
     class Worker extends Actor<string> {
-      constructor(private readonly index: number) { super(); }
-      override preStart(): void { probe.tell(`start-${this.index}`); }
+      constructor(private readonly index: number) {
+        super();
+      }
+      override preStart(): void {
+        probe.tell(`start-${this.index}`);
+      }
       override onReceive(): void {}
     }
 
@@ -471,8 +508,12 @@ describe('ShardedDaemonProcess — actor-ts.sharded-daemon-process.* HOCON keys'
     const probe = nodeA.kit.createTestProbe();
 
     class Worker extends Actor<string> {
-      constructor(private readonly index: number) { super(); }
-      override preStart(): void { probe.tell(`start-${this.index}`); }
+      constructor(private readonly index: number) {
+        super();
+      }
+      override preStart(): void {
+        probe.tell(`start-${this.index}`);
+      }
       override onReceive(): void {}
     }
 
@@ -499,8 +540,12 @@ describe('ShardedDaemonProcess — actor-ts.sharded-daemon-process.* HOCON keys'
     const probe = nodeA.kit.createTestProbe();
 
     class Worker extends Actor<string> {
-      constructor(private readonly index: number) { super(); }
-      override preStart(): void { probe.tell(`start-${this.index}`); }
+      constructor(private readonly index: number) {
+        super();
+      }
+      override preStart(): void {
+        probe.tell(`start-${this.index}`);
+      }
       override onReceive(): void {}
     }
 
@@ -511,7 +556,7 @@ describe('ShardedDaemonProcess — actor-ts.sharded-daemon-process.* HOCON keys'
     const handle = ShardedDaemonProcess.init<string>(nodeA.system, nodeA.cluster, daemonOptions);
 
     const starts: string[] = [];
-    for (let i = 0; i < 2; i++) starts.push(await probe.receiveOne(1_000) as string);
+    for (let i = 0; i < 2; i++) starts.push((await probe.receiveOne(1_000)) as string);
     expect(new Set(starts)).toEqual(new Set(['start-0', 'start-1']));
 
     handle.stop();
@@ -536,8 +581,12 @@ describe('ShardedDaemonProcess — a set with no role of its own inherits actor-
     const starts: number[] = [];
 
     class Worker extends Actor<string> {
-      constructor(private readonly index: number) { super(); }
-      override preStart(): void { starts.push(this.index); }
+      constructor(private readonly index: number) {
+        super();
+      }
+      override preStart(): void {
+        starts.push(this.index);
+      }
       override onReceive(): void {}
     }
 
@@ -577,8 +626,12 @@ describe('ShardedDaemonProcess — a set with no role of its own inherits actor-
     const probe = nodeA.kit.createTestProbe();
 
     class Worker extends Actor<string> {
-      constructor(private readonly index: number) { super(); }
-      override preStart(): void { probe.tell(`start-${this.index}`); }
+      constructor(private readonly index: number) {
+        super();
+      }
+      override preStart(): void {
+        probe.tell(`start-${this.index}`);
+      }
       override onReceive(): void {}
     }
 
@@ -589,7 +642,7 @@ describe('ShardedDaemonProcess — a set with no role of its own inherits actor-
     const handle = ShardedDaemonProcess.init<string>(nodeA.system, nodeA.cluster, daemonOptions);
 
     const starts: string[] = [];
-    for (let i = 0; i < 2; i++) starts.push(await probe.receiveOne(1_000) as string);
+    for (let i = 0; i < 2; i++) starts.push((await probe.receiveOne(1_000)) as string);
     expect(new Set(starts)).toEqual(new Set(['start-0', 'start-1']));
 
     handle.stop();

@@ -106,10 +106,7 @@ function childrenOf(value: unknown): unknown[] {
  * name, which leaves only the check that no unknown class and no re-parented
  * object (`__proto__` taken as a prototype) came out.
  */
-export function unadmittedClassesIn(
-  value: unknown,
-  admitted: ReadonlySet<JsonTreeTagName> | undefined,
-): string[] {
+export function unadmittedClassesIn(value: unknown, admitted: ReadonlySet<JsonTreeTagName> | undefined): string[] {
   const out: string[] = [];
   const pending: unknown[] = [value];
   while (pending.length > 0) {
@@ -198,9 +195,7 @@ export function withBytesReplaced(
 }
 
 /** Arbitrary `[index, byte]` replacements for {@link withBytesReplaced}. */
-export function byteReplacementsArbitrary(
-  maximum = 4,
-): fc.Arbitrary<ReadonlyArray<readonly [number, number]>> {
+export function byteReplacementsArbitrary(maximum = 4): fc.Arbitrary<ReadonlyArray<readonly [number, number]>> {
   return fc.array(fc.tuple(fc.nat(), fc.integer({ min: 0, max: 255 })), { minLength: 1, maxLength: maximum });
 }
 
@@ -231,8 +226,14 @@ export function richValueArbitrary(): fc.Arbitrary<unknown> {
       new URL('https://example.com/a?b=c'),
       new TypeError('t'),
       new Error('outer', { cause: new RangeError('inner') }),
-      new BidirectionalMap<unknown, unknown>([['a', 1], [2, 'b']]),
-      new BidirectionalMultiMap<unknown, unknown>([['a', 1], ['a', 2]]),
+      new BidirectionalMap<unknown, unknown>([
+        ['a', 1],
+        [2, 'b'],
+      ]),
+      new BidirectionalMultiMap<unknown, unknown>([
+        ['a', 1],
+        ['a', 2],
+      ]),
     ),
   );
   return fc.letrec<{ value: unknown }>((tie) => ({
@@ -249,9 +250,21 @@ export function richValueArbitrary(): fc.Arbitrary<unknown> {
 
 /** Every JSON-tree tag key, the framing escape among them. */
 const JSON_TREE_KEYS = [
-  '__date__', '__bytes__', '__map__', '__set__', '__bidirectionalmap__', '__bidirectionalmultimap__',
-  '__bigint__', '__number__', '__undefined__', '__regexp__', '__url__', '__error__', '__typedarray__',
-  '__literal__', '__serialized__',
+  '__date__',
+  '__bytes__',
+  '__map__',
+  '__set__',
+  '__bidirectionalmap__',
+  '__bidirectionalmultimap__',
+  '__bigint__',
+  '__number__',
+  '__undefined__',
+  '__regexp__',
+  '__url__',
+  '__error__',
+  '__typedarray__',
+  '__literal__',
+  '__serialized__',
 ] as const;
 
 /**
@@ -266,10 +279,36 @@ export function jsonTreeDocumentArbitrary(): fc.Arbitrary<unknown> {
   const text = fc.oneof(
     fc.string({ maxLength: 8 }),
     fc.constantFrom(
-      '', 'AAAA', 'AA==', '!!', 'nan', 'infinity', '-infinity', '-0', '0', '-', '12345678901234567890',
-      '2020-01-01T00:00:00Z', 'whenever', 'Float64Array', 'Uint8Array', 'DataView', 'ArrayBuffer', 'Error',
-      'AggregateError', 'TypeError', 'toString', 'constructor', '__proto__', 'g', 'gg', '(', 'a+', 'https://x',
-      'not a url', 'file:///etc/passwd',
+      '',
+      'AAAA',
+      'AA==',
+      '!!',
+      'nan',
+      'infinity',
+      '-infinity',
+      '-0',
+      '0',
+      '-',
+      '12345678901234567890',
+      '2020-01-01T00:00:00Z',
+      'whenever',
+      'Float64Array',
+      'Uint8Array',
+      'DataView',
+      'ArrayBuffer',
+      'Error',
+      'AggregateError',
+      'TypeError',
+      'toString',
+      'constructor',
+      '__proto__',
+      'g',
+      'gg',
+      '(',
+      'a+',
+      'https://x',
+      'not a url',
+      'file:///etc/passwd',
     ),
   );
   const key = fc.oneof(
@@ -337,14 +376,17 @@ export function hoconDocumentArbitrary(): fc.Arbitrary<string> {
     fc.array(bareKey, { minLength: 2, maxLength: 3 }).map((segments) => segments.join('.')),
     bareKey.map((segment) => JSON.stringify(segment)),
   );
-  return fc.letrec<{ value: string; object: string }>((tie) => ({
-    value: fc.oneof(
-      { depthSize: 'small', withCrossShrink: true },
-      scalar,
-      fc.array(tie('value'), { maxLength: 3 }).map((items) => `[${items.join(', ')}]`),
-      tie('object').map((body) => `{\n${body}}`),
-    ),
-    object: fc.array(fc.tuple(key, separator, tie('value'), lineEnd), { maxLength: 4 }).map((fields) =>
-      fields.map(([name, assign, value, end]) => `${name}${assign}${value}${end}`).join('')),
-  })).object.chain((body) => fc.constantFrom(body, `{\n${body}}`));
+  return fc
+    .letrec<{ value: string; object: string }>((tie) => ({
+      value: fc.oneof(
+        { depthSize: 'small', withCrossShrink: true },
+        scalar,
+        fc.array(tie('value'), { maxLength: 3 }).map((items) => `[${items.join(', ')}]`),
+        tie('object').map((body) => `{\n${body}}`),
+      ),
+      object: fc
+        .array(fc.tuple(key, separator, tie('value'), lineEnd), { maxLength: 4 })
+        .map((fields) => fields.map(([name, assign, value, end]) => `${name}${assign}${value}${end}`).join('')),
+    }))
+    .object.chain((body) => fc.constantFrom(body, `{\n${body}}`));
 }

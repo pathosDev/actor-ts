@@ -124,7 +124,19 @@ export const MAILBOX_WAIT_BUCKETS_SECONDS: ReadonlyArray<number> = Object.freeze
  * would be a bucket nothing can ever fall into.
  */
 export const MAILBOX_DEPTH_BUCKETS_MESSAGES: ReadonlyArray<number> = Object.freeze([
-  1, 2, 5, 10, 20, 50, 100, 200, 500, 1_000, 2_000, 5_000, MAILBOX_DEPTH_REPORTING_FLOOR,
+  1,
+  2,
+  5,
+  10,
+  20,
+  50,
+  100,
+  200,
+  500,
+  1_000,
+  2_000,
+  5_000,
+  MAILBOX_DEPTH_REPORTING_FLOOR,
 ]);
 
 /**

@@ -27,9 +27,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
-const DOCUMENTATION_ROOT = join(
-  import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs',
-);
+const DOCUMENTATION_ROOT = join(import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs');
 
 /**
  * The sizing section of each page, and how each language spells "user queue".
@@ -38,21 +36,30 @@ const DOCUMENTATION_ROOT = join(
  * the claim is matched by a regular expression because German inflects the
  * compound and English hyphenates it in attributive position.
  */
-const SIZING_SECTIONS: ReadonlyMap<string, {
-  readonly page: string;
-  readonly heading: string;
-  readonly userQueue: RegExp;
-}> = new Map([
-  ['en', {
-    page: join(DOCUMENTATION_ROOT, 'operations', 'tuning', 'mailbox-sizing.mdx'),
-    heading: 'Picking capacity',
-    userQueue: /user[ -]queue/i,
-  }],
-  ['de', {
-    page: join(DOCUMENTATION_ROOT, 'de', 'operations', 'tuning', 'mailbox-sizing.mdx'),
-    heading: 'Kapazität wählen',
-    userQueue: /User-Queue/i,
-  }],
+const SIZING_SECTIONS: ReadonlyMap<
+  string,
+  {
+    readonly page: string;
+    readonly heading: string;
+    readonly userQueue: RegExp;
+  }
+> = new Map([
+  [
+    'en',
+    {
+      page: join(DOCUMENTATION_ROOT, 'operations', 'tuning', 'mailbox-sizing.mdx'),
+      heading: 'Picking capacity',
+      userQueue: /user[ -]queue/i,
+    },
+  ],
+  [
+    'de',
+    {
+      page: join(DOCUMENTATION_ROOT, 'de', 'operations', 'tuning', 'mailbox-sizing.mdx'),
+      heading: 'Kapazität wählen',
+      userQueue: /User-Queue/i,
+    },
+  ],
 ]);
 
 /** One `## ` section of an MDX page, found by a substring of its heading. */

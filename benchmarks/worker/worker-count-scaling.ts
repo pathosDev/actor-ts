@@ -21,8 +21,8 @@
  */
 import { runGroup } from '../lib/harness.js';
 
-const ITERATIONS_PER_TASK = 200_000;   // arithmetic ops per crunch message
-const TASKS_PER_ITERATION = 200;       // work items dispatched per harness iteration
+const ITERATIONS_PER_TASK = 200_000; // arithmetic ops per crunch message
+const TASKS_PER_ITERATION = 200; // work items dispatched per harness iteration
 const MEASURED_ITERATIONS = 20;
 
 type WorkerHandle = {
@@ -111,8 +111,8 @@ async function main(): Promise<void> {
 
   console.log(
     `\n  Bun worker count scaling — ${TASKS_PER_ITERATION} CPU-bound tasks / iter,\n`
-    + `  each task = ${ITERATIONS_PER_TASK.toLocaleString('en-US')}-iter arithmetic loop on a separate worker thread\n`
-    + `  (auto = ${auto} on this machine — matches WorkerCluster.spawn({ workers: 'auto' }))\n`,
+      + `  each task = ${ITERATIONS_PER_TASK.toLocaleString('en-US')}-iter arithmetic loop on a separate worker thread\n`
+      + `  (auto = ${auto} on this machine — matches WorkerCluster.spawn({ workers: 'auto' }))\n`,
   );
 
   const fixed = [1, 2, 4, 8] as const;

@@ -59,7 +59,10 @@ function escapeRegExp(text: string): string {
 
 /** The excerpt line as a pattern over one source line. */
 function patternOf(line: string): RegExp {
-  const literal = line.split(/<[^>]*>|…/).map(escapeRegExp).join('[^\\n]*?');
+  const literal = line
+    .split(/<[^>]*>|…/)
+    .map(escapeRegExp)
+    .join('[^\\n]*?');
   return new RegExp(literal);
 }
 
@@ -94,7 +97,9 @@ describe('troubleshooting log excerpts', () => {
     });
 
     test(`${page}: every excerpt line matches a line src/ writes`, () => {
-      const lines = logFences(text).flatMap((fence) => fence.split('\n')).filter((line) => line.trim() !== '');
+      const lines = logFences(text)
+        .flatMap((fence) => fence.split('\n'))
+        .filter((line) => line.trim() !== '');
       const unmatched = lines.filter((line) => {
         const pattern = patternOf(line);
         return !sourceLines.some((sourceLine) => pattern.test(sourceLine));

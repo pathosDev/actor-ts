@@ -2,7 +2,12 @@ import { ConfigKeys } from '../../config/ConfigKeys.js';
 import { OptionsError } from '../../util/OptionsValidator.js';
 import { detectRuntime, runtimeVersion, type RuntimeKind, versionAtLeast } from '../../runtime/Detect.js';
 import { armChainedTimeout, type Cancellable, type HostTimers, unreferencedHostTimers } from '../../Scheduler.js';
-import { DEFAULT_HTTP2_SESSION_IDLE_TIMEOUT_MS, DEFAULT_HTTP_MAX_BODY_BYTES, DEFAULT_WEBSOCKET_MAX_FRAME_BYTES, DENO_NODE_HTTP_TIMEOUTS_SINCE } from '../Constants.js';
+import {
+  DEFAULT_HTTP2_SESSION_IDLE_TIMEOUT_MS,
+  DEFAULT_HTTP_MAX_BODY_BYTES,
+  DEFAULT_WEBSOCKET_MAX_FRAME_BYTES,
+  DENO_NODE_HTTP_TIMEOUTS_SINCE,
+} from '../Constants.js';
 import type { HttpServerOptionsType } from '../HttpServerOptions.js';
 import type { HttpMethod, HttpRequest, HttpResponse } from '../Types.js';
 import type { PreAttachBufferLimits, WebsocketSocketAdapter } from '../websocket/SocketAdapter.js';
@@ -216,9 +221,9 @@ export function bodyCapOf(backendName: string, maxBodyBytes: number | undefined,
   if (maxBodyBytes !== undefined && maxBodyBytes !== maxContentLength) {
     throw new Error(
       `${backendName}: the server's max-content-length is ${maxContentLength} bytes `
-      + `(${ConfigKeys.http.server.maxContentLength}, or withMaxContentLength in code), but this backend was built `
-      + `withMaxBodyBytes(${maxBodyBytes}).  One server holds one body cap: drop withMaxBodyBytes and let the `
-      + 'server option decide, or give both the same number.',
+        + `(${ConfigKeys.http.server.maxContentLength}, or withMaxContentLength in code), but this backend was built `
+        + `withMaxBodyBytes(${maxBodyBytes}).  One server holds one body cap: drop withMaxBodyBytes and let the `
+        + 'server option decide, or give both the same number.',
     );
   }
   return maxContentLength;
@@ -322,9 +327,9 @@ export type NodeHttpServerLike = {
    * identity rather than by position.  Naming the runtime's own types here
    * would be a second, weaker copy of `node:http`'s for no gain.
    */
-  on?: ((event: 'connection' | 'secureConnection', listener: (socket: ServerSocketLike) => void) => unknown)
-    & ((event: 'session', listener: (session: Http2SessionLike) => void) => unknown)
-    & ((event: 'request' | 'upgrade' | 'stream', listener: (...args: ReadonlyArray<unknown>) => void) => unknown);
+  on?: ((event: 'connection' | 'secureConnection', listener: (socket: ServerSocketLike) => void) => unknown) &
+    ((event: 'session', listener: (session: Http2SessionLike) => void) => unknown) &
+    ((event: 'request' | 'upgrade' | 'stream', listener: (...args: ReadonlyArray<unknown>) => void) => unknown);
 };
 
 /**
@@ -631,7 +636,9 @@ export function serverOptionsReportOf(
     // An idle timeout the runtime took at construction holds as surely as one
     // written after `listen()` — `Bun.serve`'s, on the Hono backend (#1487).
     ...(builtIn.idleTimeoutMs === true ? { idleTimeoutMs: true } : {}),
-    ...(builtIn.idleTimeoutHeldAtCeilingMs !== undefined ? { idleTimeoutHeldAtCeilingMs: builtIn.idleTimeoutHeldAtCeilingMs } : {}),
+    ...(builtIn.idleTimeoutHeldAtCeilingMs !== undefined
+      ? { idleTimeoutHeldAtCeilingMs: builtIn.idleTimeoutHeldAtCeilingMs }
+      : {}),
     ...(builtIn.idleTimeoutEarliestCutMs !== undefined ? { idleTimeoutEarliestCutMs: builtIn.idleTimeoutEarliestCutMs } : {}),
     // Every shipped backend holds a set body cap: an untouched one adopts it
     // and one built with a different cap was refused before it bound.
@@ -831,7 +838,12 @@ export function applyServerOptions(
   // (#1756).  An unset idle-timeout keeps the backend's own number, which Bun
   // would otherwise not apply either.
   if (http2Listener && detectRuntime() === 'bun') {
-    enforceHttp1BoundsOnHttp2Listener(server, options.idleTimeoutMs ?? server.keepAliveTimeout, options.requestTimeoutMs, hostTimers);
+    enforceHttp1BoundsOnHttp2Listener(
+      server,
+      options.idleTimeoutMs ?? server.keepAliveTimeout,
+      options.requestTimeoutMs,
+      hostTimers,
+    );
   }
   // Deno's node:http shim accepted `keepAliveTimeout` and `requestTimeout`
   // and applied neither before DENO_NODE_HTTP_TIMEOUTS_SINCE, so there a value
@@ -912,9 +924,7 @@ export function applyServerOptions(
  * on node v26.10.0 and 2.5 s on bun 1.4.2.
  */
 function headerDeadlineOf(headerTimeoutMs: number, requestTimeoutMs: number | undefined): number {
-  return requestTimeoutMs !== undefined && requestTimeoutMs > 0
-    ? Math.min(headerTimeoutMs, requestTimeoutMs)
-    : headerTimeoutMs;
+  return requestTimeoutMs !== undefined && requestTimeoutMs > 0 ? Math.min(headerTimeoutMs, requestTimeoutMs) : headerTimeoutMs;
 }
 
 /**
@@ -967,12 +977,22 @@ export function enforceSessionIdleTimeout(
     session.setTimeout(0);
     if (idleTimeoutMs === 0) return;
     if (typeof session.on !== 'function') {
-      session.setTimeout(idleTimeoutMs, () => { session.close(); });
+      session.setTimeout(idleTimeoutMs, () => {
+        session.close();
+      });
       return;
     }
     let openStreams = 0;
     let idle: Cancellable | undefined;
-    const arm = (): void => { idle = armChainedTimeout(() => { session.close(); }, idleTimeoutMs, hostTimers); };
+    const arm = (): void => {
+      idle = armChainedTimeout(
+        () => {
+          session.close();
+        },
+        idleTimeoutMs,
+        hostTimers,
+      );
+    };
     const disarm = (): void => {
       idle?.cancel();
       idle = undefined;
@@ -1081,9 +1101,16 @@ export function enforceHttp1BoundsOnHttp2Listener(
     connection.idle?.cancel();
     connection.idle = undefined;
     connection.requestsInFlight++;
-    const receive = receiveMs !== undefined && request!.complete !== true
-      ? armChainedTimeout(() => { expireHttp1Request(request!, response, connection.socket); }, receiveMs, hostTimers)
-      : undefined;
+    const receive =
+      receiveMs !== undefined && request!.complete !== true
+        ? armChainedTimeout(
+            () => {
+              expireHttp1Request(request!, response, connection.socket);
+            },
+            receiveMs,
+            hostTimers,
+          )
+        : undefined;
     let settled = false;
     const settle = (): void => {
       if (settled) return;
@@ -1091,7 +1118,13 @@ export function enforceHttp1BoundsOnHttp2Listener(
       receive?.cancel();
       connection.requestsInFlight--;
       if (connection.requestsInFlight === 0 && idleMs !== undefined) {
-        connection.idle = armChainedTimeout(() => { connection.socket.destroy(); }, idleMs, hostTimers);
+        connection.idle = armChainedTimeout(
+          () => {
+            connection.socket.destroy();
+          },
+          idleMs,
+          hostTimers,
+        );
       }
     };
     response?.once?.('finish', settle);
@@ -1104,7 +1137,11 @@ export function enforceHttp1BoundsOnHttp2Listener(
  * full by now is its handler's, and is left alone; one still arriving is
  * answered `408` when nothing has been written yet, and its connection goes.
  */
-function expireHttp1Request(request: Http1RequestLike, response: Http1ResponseLike | null | undefined, socket: ServerSocketLike): void {
+function expireHttp1Request(
+  request: Http1RequestLike,
+  response: Http1ResponseLike | null | undefined,
+  socket: ServerSocketLike,
+): void {
   if (request.complete === true) return;
   if (response?.headersSent !== true) socket.end?.(HEADER_TIMEOUT_RAW_RESPONSE);
   socket.destroy();
@@ -1195,8 +1232,16 @@ export function enforceStreamRequestTimeout(
   if (typeof server.on !== 'function') return;
   server.on('stream', (stream: unknown) => {
     if (!isHttp2Stream(stream) || requestReceivedInFull(stream)) return;
-    const deadline = armChainedTimeout(() => { expireStreamRequest(stream); }, requestTimeoutMs, hostTimers);
-    stream.once('close', () => { deadline.cancel(); });
+    const deadline = armChainedTimeout(
+      () => {
+        expireStreamRequest(stream);
+      },
+      requestTimeoutMs,
+      hostTimers,
+    );
+    stream.once('close', () => {
+      deadline.cancel();
+    });
   });
 }
 
@@ -1232,7 +1277,11 @@ function expireStreamRequest(stream: Http2StreamLike): void {
   } catch {
     // A stream that went away between the checks above and the write: the
     // cut is what was wanted, so make sure of it and say nothing.
-    try { stream.close(HTTP2_CANCEL); } catch { /* already gone */ }
+    try {
+      stream.close(HTTP2_CANCEL);
+    } catch {
+      /* already gone */
+    }
   }
 }
 
@@ -1424,13 +1473,17 @@ export function enforceHeaderTimeout(server: NodeHttpServerLike, deadlineMs: num
       timer: undefined,
       settled: false,
     };
-    deadline.timer = setTimeout(() => { expire(deadline); }, deadlineMs);
+    deadline.timer = setTimeout(() => {
+      expire(deadline);
+    }, deadlineMs);
     // Unreferenced, or an idle server with one open connection would hold the
     // process up for a header timeout after everything else had finished.
     (deadline.timer as { unref?: () => void }).unref?.();
     byObject.set(socket, deadline);
     if (endpoint !== undefined) byEndpoint.set(endpoint, deadline);
-    socket.once?.('close', () => { settle(deadline); });
+    socket.once?.('close', () => {
+      settle(deadline);
+    });
   });
   server.on('secureConnection', (socket) => {
     const deadline = deadlineOf(socket);
@@ -1582,10 +1635,7 @@ function connectionEndpointOf(candidate: object): string | undefined {
  * pretending, and the three counters beside it are what let a failing cap say
  * which half is missing.
  */
-export function enforceMaxConnections(
-  server: NodeHttpServerLike,
-  cap: number,
-): () => ConnectionCapReport {
+export function enforceMaxConnections(server: NodeHttpServerLike, cap: number): () => ConnectionCapReport {
   let seen = 0;
   let refused = 0;
   let held = 0;
@@ -1619,7 +1669,9 @@ export function enforceMaxConnections(
     // previous shape was: it decremented on the spot when `once` was missing,
     // so `held` never grew and the cap never fired at all.  A security
     // control that degrades has to degrade towards refusing.
-    socket.once?.('close', () => { held--; });
+    socket.once?.('close', () => {
+      held--;
+    });
   });
   return report;
 }
@@ -1680,7 +1732,11 @@ export type IdleTimeoutBounds = {
  * since `header-timeout`, `request-timeout` and `max-connections` cannot be
  * installed there, so `0` is no answer to a value that is too long.
  */
-export function refuseIdleTimeoutPastCeiling(runner: IdleTimeoutBounds, idleTimeoutMs: number | undefined, backendLabel: string): void {
+export function refuseIdleTimeoutPastCeiling(
+  runner: IdleTimeoutBounds,
+  idleTimeoutMs: number | undefined,
+  backendLabel: string,
+): void {
   const ceilingMs = runner.idleTimeoutCeilingMs;
   if (ceilingMs === undefined || idleTimeoutMs === undefined || idleTimeoutMs <= ceilingMs) return;
   throw new OptionsError(

@@ -156,7 +156,8 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const mode = args[0] === 'measure' || args[0] === 'record' ? args[0] : 'record';
   const rounds = Number(argument(args, 'rounds') ?? (mode === 'record' ? '5' : '3'));
-  if (!Number.isInteger(rounds) || rounds < 1) throw new Error(`--rounds must be a positive integer, got ${argument(args, 'rounds')}`);
+  if (!Number.isInteger(rounds) || rounds < 1)
+    throw new Error(`--rounds must be a positive integer, got ${argument(args, 'rounds')}`);
   const passThrough = args.filter((value) => value.startsWith('--group=') || value.startsWith('--exclude='));
   if (process.env.ACTOR_TS_BENCH_SMOKE === '1') throw new Error('smoke mode records nothing — unset ACTOR_TS_BENCH_SMOKE');
 
@@ -172,7 +173,9 @@ async function main(): Promise<void> {
     };
     mkdirSync(dirname(resolve(out)), { recursive: true });
     writeFileSync(out, `${JSON.stringify(document, null, 2)}\n`);
-    console.log(`\nwrote ${measurement.cases.length} case(s) to ${out}${measurement.failedRounds > 0 ? ` (${measurement.failedRounds} round(s) had a failed suite)` : ''}`);
+    console.log(
+      `\nwrote ${measurement.cases.length} case(s) to ${out}${measurement.failedRounds > 0 ? ` (${measurement.failedRounds} round(s) had a failed suite)` : ''}`,
+    );
     return;
   }
 

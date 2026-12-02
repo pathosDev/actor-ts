@@ -114,7 +114,9 @@ describe('allOf and anyOf (#1541)', () => {
   });
 
   test('a part that throws counts as failing instead of breaking the aggregate', async () => {
-    const throwing: HealthCheckFunction = () => { throw new Error('boom'); };
+    const throwing: HealthCheckFunction = () => {
+      throw new Error('boom');
+    };
     const result = await allOf('storage', passing, throwing)();
     expect(result.status).toBe(false);
     expect(result.detail).toContain('boom');
@@ -132,9 +134,7 @@ describe('singletonResponds (#1541)', () => {
       .withTransport(new InMemoryTransport(new NodeAddress('ready-singleton', 'h', port)));
     const cluster = await Cluster.join(system, clusterOptions);
     try {
-      const singletonOptions = StartSingletonOptions.create<ProbeMessage>()
-        .withTypeName('pricing')
-        .withActor(Responder);
+      const singletonOptions = StartSingletonOptions.create<ProbeMessage>().withTypeName('pricing').withActor(Responder);
       cluster.singleton.start(singletonOptions);
       const check = singletonResponds<ProbeMessage, string>(cluster, 'pricing', { kind: 'ping' }, { timeoutMs: 500 });
       await awaitCondition(async () => (await check()).status, {
@@ -155,11 +155,10 @@ describe('/ready carries the named results (#1541)', () => {
     healthChecksOf(system).addReadiness(actorAlive(system, '/user/ingest', { timeoutMs: 300 }));
     healthChecksOf(system).addReadiness(allOf('storage', passing, failing));
 
-    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0)
-      .bind(managementRoutes(system, null));
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(managementRoutes(system, null));
     try {
       const response = await fetch(`http://127.0.0.1:${binding.port}/ready`);
-      const body = await response.json() as { checks: Array<{ name: string; status: boolean; detail?: string }> };
+      const body = (await response.json()) as { checks: Array<{ name: string; status: boolean; detail?: string }> };
       expect(response.status).toBe(503);
       expect(body.checks).toContainEqual({ name: 'actor:/user/ingest', status: true });
       expect(body.checks).toContainEqual({ name: 'storage', status: false, detail: 'failing: it is down' });

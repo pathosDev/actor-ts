@@ -69,9 +69,7 @@ export interface PassivationStrategy {
  * the routing hot path — bounding nothing.  A `null` check on that path is one
  * branch; a null-object's `touch` is a megamorphic call plus a `Map` rewrite.
  */
-export function createPassivationStrategy(
-  config: PassivationStrategyConfig,
-): PassivationStrategy | null {
+export function createPassivationStrategy(config: PassivationStrategyConfig): PassivationStrategy | null {
   if (config.capacity <= 0) return null;
   return new CompositePassivationStrategy(config);
 }
@@ -243,13 +241,21 @@ class RecencyRegion implements ReplacementRegion {
     this.order.add(entityId);
   }
 
-  remove(entityId: string): boolean { return this.order.delete(entityId); }
+  remove(entityId: string): boolean {
+    return this.order.delete(entityId);
+  }
 
-  has(entityId: string): boolean { return this.order.has(entityId); }
+  has(entityId: string): boolean {
+    return this.order.has(entityId);
+  }
 
-  victim(): string | null { return this.order.values().next().value ?? null; }
+  victim(): string | null {
+    return this.order.values().next().value ?? null;
+  }
 
-  get size(): number { return this.order.size; }
+  get size(): number {
+    return this.order.size;
+  }
 }
 
 /**
@@ -287,7 +293,9 @@ class SegmentedRecencyRegion implements ReplacementRegion {
     this.demoteOverflow();
   }
 
-  add(entityId: string): void { this.probation.add(entityId); }
+  add(entityId: string): void {
+    this.probation.add(entityId);
+  }
 
   remove(entityId: string): boolean {
     return this.probation.remove(entityId) || this.protectedEntities.remove(entityId);
@@ -307,7 +315,9 @@ class SegmentedRecencyRegion implements ReplacementRegion {
     return this.probation.victim() ?? this.protectedEntities.victim();
   }
 
-  get size(): number { return this.probation.size + this.protectedEntities.size; }
+  get size(): number {
+    return this.probation.size + this.protectedEntities.size;
+  }
 
   private demoteOverflow(): void {
     while (this.protectedEntities.size > this.protectedCapacity) {
@@ -352,7 +362,10 @@ class FrequencyRegion implements ReplacementRegion {
   }
 
   add(entityId: string): void {
-    if (this.counts.has(entityId)) { this.touch(entityId); return; }
+    if (this.counts.has(entityId)) {
+      this.touch(entityId);
+      return;
+    }
     this.counts.set(entityId, 1);
     this.bucketFor(1).add(entityId);
     this.lowestCount = 1;
@@ -368,7 +381,9 @@ class FrequencyRegion implements ReplacementRegion {
     return true;
   }
 
-  has(entityId: string): boolean { return this.counts.has(entityId); }
+  has(entityId: string): boolean {
+    return this.counts.has(entityId);
+  }
 
   victim(): string | null {
     if (this.counts.size === 0) return null;
@@ -388,11 +403,16 @@ class FrequencyRegion implements ReplacementRegion {
     return repaired;
   }
 
-  get size(): number { return this.counts.size; }
+  get size(): number {
+    return this.counts.size;
+  }
 
   private bucketFor(count: number): Set<string> {
     let bucket = this.buckets.get(count);
-    if (!bucket) { bucket = new Set(); this.buckets.set(count, bucket); }
+    if (!bucket) {
+      bucket = new Set();
+      this.buckets.set(count, bucket);
+    }
     return bucket;
   }
 
@@ -425,7 +445,10 @@ class FrequencyRegion implements ReplacementRegion {
       if (halved < this.lowestCount) this.lowestCount = halved;
       if (halved > this.highestCount) this.highestCount = halved;
     }
-    if (this.counts.size === 0) { this.lowestCount = 0; this.highestCount = 0; }
+    if (this.counts.size === 0) {
+      this.lowestCount = 0;
+      this.highestCount = 0;
+    }
     this.accesses = 0;
   }
 }
@@ -463,20 +486,23 @@ class CompositePassivationStrategy implements PassivationStrategy {
     // At least one slot each, whatever the proportion rounds to: a window of
     // zero is "no window", which is a different configuration and is spelled
     // `admission-window-proportion = 0`.
-    this.windowCapacity = config.admissionWindowProportion > 0
-      ? Math.min(config.capacity - 1, Math.max(1, Math.floor(config.capacity * config.admissionWindowProportion)))
-      : 0;
+    this.windowCapacity =
+      config.admissionWindowProportion > 0
+        ? Math.min(config.capacity - 1, Math.max(1, Math.floor(config.capacity * config.admissionWindowProportion)))
+        : 0;
     this.window = this.windowCapacity > 0 ? new RecencyRegion() : null;
     this.mainCapacity = Math.max(1, config.capacity - this.windowCapacity);
     this.main = buildMainRegion(config, this.mainCapacity);
-    this.sketch = config.admissionFilter === 'frequency-sketch' && this.window !== null
-      ? new FrequencySketch(config.capacity)
-      : null;
+    this.sketch =
+      config.admissionFilter === 'frequency-sketch' && this.window !== null ? new FrequencySketch(config.capacity) : null;
   }
 
   touch(entityId: string): void {
     this.sketch?.record(entityId);
-    if ((this.window?.has(entityId) ?? false)) { this.window!.touch(entityId); return; }
+    if (this.window?.has(entityId) ?? false) {
+      this.window!.touch(entityId);
+      return;
+    }
     this.main.touch(entityId);
   }
 
@@ -486,7 +512,10 @@ class CompositePassivationStrategy implements PassivationStrategy {
     // from holding two orderings for one entity if that ever stops being true —
     // and delegating rather than recording first is what keeps the access from
     // being counted twice in the sketch.
-    if (this.has(entityId)) { this.touch(entityId); return null; }
+    if (this.has(entityId)) {
+      this.touch(entityId);
+      return null;
+    }
     this.sketch?.record(entityId);
 
     if (this.window === null) return this.promote(entityId, false);
@@ -508,7 +537,9 @@ class CompositePassivationStrategy implements PassivationStrategy {
     return (this.window?.has(entityId) ?? false) || this.main.has(entityId);
   }
 
-  get size(): number { return (this.window?.size ?? 0) + this.main.size; }
+  get size(): number {
+    return (this.window?.size ?? 0) + this.main.size;
+  }
 
   /**
    * Move `candidate` into the main region, evicting whichever of it and the
@@ -519,11 +550,16 @@ class CompositePassivationStrategy implements PassivationStrategy {
    * only that one is not the entity a message is waiting on.
    */
   private promote(candidate: string, fromWindow: boolean): string | null {
-    if (this.main.size < this.mainCapacity) { this.main.add(candidate); return null; }
+    if (this.main.size < this.mainCapacity) {
+      this.main.add(candidate);
+      return null;
+    }
     const victim = this.main.victim();
-    if (victim === null) { this.main.add(candidate); return null; }
-    if (this.sketch !== null && fromWindow
-      && this.sketch.estimate(candidate) <= this.sketch.estimate(victim)) {
+    if (victim === null) {
+      this.main.add(candidate);
+      return null;
+    }
+    if (this.sketch !== null && fromWindow && this.sketch.estimate(candidate) <= this.sketch.estimate(victim)) {
       // The incumbent has been used at least as often, so the candidate is the
       // one that goes.  Ties go to the incumbent deliberately: a scan produces
       // an unbounded supply of ids tied at one access, and letting each of them
@@ -548,18 +584,19 @@ class CompositePassivationStrategy implements PassivationStrategy {
  * policy plain LRU wearing a longer name — either way the configuration would
  * read as segmented and behave as something else.
  */
-function buildMainRegion(
-  config: PassivationStrategyConfig,
-  mainCapacity: number,
-): ReplacementRegion {
+function buildMainRegion(config: PassivationStrategyConfig, mainCapacity: number): ReplacementRegion {
   return match(config.replacement)
-    .with('segmented-least-recently-used', () => new SegmentedRecencyRegion(Math.min(
-      mainCapacity - 1,
-      Math.max(1, Math.round(mainCapacity * config.segmentedProtectedProportion)),
-    )) as ReplacementRegion)
-    .with('least-frequently-used', () => new FrequencyRegion(
-      Math.max(1, config.capacity * FREQUENCY_AGING_FACTOR),
-    ) as ReplacementRegion)
+    .with(
+      'segmented-least-recently-used',
+      () =>
+        new SegmentedRecencyRegion(
+          Math.min(mainCapacity - 1, Math.max(1, Math.round(mainCapacity * config.segmentedProtectedProportion))),
+        ) as ReplacementRegion,
+    )
+    .with(
+      'least-frequently-used',
+      () => new FrequencyRegion(Math.max(1, config.capacity * FREQUENCY_AGING_FACTOR)) as ReplacementRegion,
+    )
     .with('least-recently-used', () => new RecencyRegion() as ReplacementRegion)
     .exhaustive();
 }

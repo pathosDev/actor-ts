@@ -28,7 +28,6 @@ type PongReply = {
   readonly receivedAt: number;
 };
 
-
 export const scenario: Scenario = {
   name: '09-cluster-client',
   async run(context) {

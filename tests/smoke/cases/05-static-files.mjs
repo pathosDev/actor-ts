@@ -87,9 +87,8 @@ async function assertDirectiveShapes({ compile, getFromFile, StaticFilesOptions 
 
 export async function run({ actorTs, loadEntry }) {
   const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
-  const {
-    HttpExtensionId, compile, concat, getFromDirectory, getFromBrowseableDirectory, getFromFile, StaticFilesOptions,
-  } = await loadEntry('http');
+  const { HttpExtensionId, compile, concat, getFromDirectory, getFromBrowseableDirectory, getFromFile, StaticFilesOptions } =
+    await loadEntry('http');
 
   const root = await mkdtemp(join(tmpdir(), 'actor-ts-smoke-static-'));
   await writeFile(join(root, 'index.html'), '<h1>home</h1>');

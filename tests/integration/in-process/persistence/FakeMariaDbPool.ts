@@ -22,15 +22,18 @@ import type {
 import { pagePersistenceIds } from './PersistenceIdPaging.js';
 import { isTagJoinQuery, runTagJoinQuery } from './TagJoinQuery.js';
 
-type EventRow = { persistence_id: string; sequence_nr: number; payload: string; tags: string | null; timestamp: number; };
-type TagRow = { persistence_id: string; sequence_nr: number; tag: string; timestamp: number; };
-type SnapRow = { persistence_id: string; sequence_nr: number; payload: string; timestamp: number; };
-type StateRow = { persistence_id: string; revision: number; payload: string; timestamp: number; };
+type EventRow = { persistence_id: string; sequence_nr: number; payload: string; tags: string | null; timestamp: number };
+type TagRow = { persistence_id: string; sequence_nr: number; tag: string; timestamp: number };
+type SnapRow = { persistence_id: string; sequence_nr: number; payload: string; timestamp: number };
+type StateRow = { persistence_id: string; revision: number; payload: string; timestamp: number };
 
 class MariaDbDupError extends Error {
   readonly errno = 1062;
   readonly code = 'ER_DUP_ENTRY';
-  constructor(message: string) { super(message); this.name = 'MariaDbDupError'; }
+  constructor(message: string) {
+    super(message);
+    this.name = 'MariaDbDupError';
+  }
 }
 
 const ok = (affectedRows: number): MariaDbResult => ({ affectedRows, insertId: 0, warningStatus: 0 });
@@ -88,7 +91,9 @@ export class FakeMariaDbPool implements MariaDbPoolLike {
 
     if (/^SELECT COALESCE\(MAX\(sequence_nr\), 0\) AS hi FROM/i.test(sql)) {
       const table = tableFrom(sql, 'FROM');
-      const hi = (this.events.get(table) ?? []).filter((r) => r.persistence_id === valuesArray[0]).reduce((map, r) => Math.max(map, r.sequence_nr), 0);
+      const hi = (this.events.get(table) ?? [])
+        .filter((r) => r.persistence_id === valuesArray[0])
+        .reduce((map, r) => Math.max(map, r.sequence_nr), 0);
       return [{ hi: BigInt(hi) }];
     }
 
@@ -110,7 +115,13 @@ export class FakeMariaDbPool implements MariaDbPoolLike {
     if (/^INSERT INTO \w+\s*\(persistence_id, sequence_nr, payload, tags, timestamp\)/i.test(sql)) {
       const table = tableFrom(sql, 'INTO');
       const arr = this.events.get(table) ?? (this.events.set(table, []), this.events.get(table)!);
-      const [persistence_id, sequence_nr, payload, tags, timestamp] = valuesArray as [string, number, string, string | null, number];
+      const [persistence_id, sequence_nr, payload, tags, timestamp] = valuesArray as [
+        string,
+        number,
+        string,
+        string | null,
+        number,
+      ];
       if (arr.some((r) => r.persistence_id === persistence_id && r.sequence_nr === sequence_nr)) {
         throw new MariaDbDupError(`duplicate (${persistence_id}, ${sequence_nr})`);
       }
@@ -122,7 +133,9 @@ export class FakeMariaDbPool implements MariaDbPoolLike {
       const table = tableFrom(sql, 'INTO');
       const arr = this.tags.get(table) ?? (this.tags.set(table, []), this.tags.get(table)!);
       const [persistence_id, sequence_nr, tag, timestamp] = valuesArray as [string, number, string, number];
-      const dup = arr.some((r) => r.tag === tag && r.timestamp === timestamp && r.persistence_id === persistence_id && r.sequence_nr === sequence_nr);
+      const dup = arr.some(
+        (r) => r.tag === tag && r.timestamp === timestamp && r.persistence_id === persistence_id && r.sequence_nr === sequence_nr,
+      );
       if (!dup) arr.push({ persistence_id, sequence_nr, tag, timestamp });
       return ok(dup ? 0 : 1);
     }
@@ -132,7 +145,9 @@ export class FakeMariaDbPool implements MariaDbPoolLike {
       const hasUpper = sql.includes('sequence_nr <= ?');
       const [persistenceId, from, to] = valuesArray as [string, number, number?];
       const rows: MariaDbRow[] = (this.events.get(table) ?? [])
-        .filter((r) => r.persistence_id === persistenceId && r.sequence_nr >= from && (!hasUpper || r.sequence_nr <= (to as number)))
+        .filter(
+          (r) => r.persistence_id === persistenceId && r.sequence_nr >= from && (!hasUpper || r.sequence_nr <= (to as number)),
+        )
         .sort((a, b) => a.sequence_nr - b.sequence_nr)
         .map((r) => ({ ...r, sequence_nr: BigInt(r.sequence_nr), timestamp: BigInt(r.timestamp) }));
       return rows;
@@ -143,7 +158,8 @@ export class FakeMariaDbPool implements MariaDbPoolLike {
     // placeholders, which is why the emulation is shared.
     if (isTagJoinQuery(sql)) {
       return runTagJoinQuery(
-        sql, valuesArray,
+        sql,
+        valuesArray,
         (table) => this.tags.get(table) ?? [],
         (table) => this.events.get(table) ?? [],
       ).map((r) => ({ ...r, sequence_nr: BigInt(r.sequence_nr), timestamp: BigInt(r.timestamp) }));
@@ -159,19 +175,40 @@ export class FakeMariaDbPool implements MariaDbPoolLike {
       const table = tableFrom(sql, 'FROM');
       if (/sequence_nr <= \?/i.test(sql)) {
         const [persistenceId, toSeq] = valuesArray as [string, number];
-        const tagArr = this.tags.get(table); if (tagArr) this.tags.set(table, tagArr.filter((r) => !(r.persistence_id === persistenceId && r.sequence_nr <= toSeq)));
-        const evArr = this.events.get(table); if (evArr) this.events.set(table, evArr.filter((r) => !(r.persistence_id === persistenceId && r.sequence_nr <= toSeq)));
-        const snapArr = this.snaps.get(table); if (snapArr) this.snaps.set(table, snapArr.filter((r) => !(r.persistence_id === persistenceId && r.sequence_nr <= toSeq)));
+        const tagArr = this.tags.get(table);
+        if (tagArr)
+          this.tags.set(
+            table,
+            tagArr.filter((r) => !(r.persistence_id === persistenceId && r.sequence_nr <= toSeq)),
+          );
+        const evArr = this.events.get(table);
+        if (evArr)
+          this.events.set(
+            table,
+            evArr.filter((r) => !(r.persistence_id === persistenceId && r.sequence_nr <= toSeq)),
+          );
+        const snapArr = this.snaps.get(table);
+        if (snapArr)
+          this.snaps.set(
+            table,
+            snapArr.filter((r) => !(r.persistence_id === persistenceId && r.sequence_nr <= toSeq)),
+          );
         return ok(0);
       }
       if (/NOT IN/i.test(sql)) {
         const [persistenceId, , keepN] = valuesArray as [string, string, number];
-        const arr = (this.snaps.get(table) ?? []).filter((r) => r.persistence_id === persistenceId).sort((a, b) => b.sequence_nr - a.sequence_nr);
+        const arr = (this.snaps.get(table) ?? [])
+          .filter((r) => r.persistence_id === persistenceId)
+          .sort((a, b) => b.sequence_nr - a.sequence_nr);
         const keep = new Set(arr.slice(0, keepN).map((r) => r.sequence_nr));
-        this.snaps.set(table, (this.snaps.get(table) ?? []).filter((r) => r.persistence_id !== persistenceId || keep.has(r.sequence_nr)));
+        this.snaps.set(
+          table,
+          (this.snaps.get(table) ?? []).filter((r) => r.persistence_id !== persistenceId || keep.has(r.sequence_nr)),
+        );
         return ok(0);
       }
-      const st = this.states.get(table); if (st) st.delete(valuesArray[0] as string);
+      const st = this.states.get(table);
+      if (st) st.delete(valuesArray[0] as string);
       return ok(0);
     }
 
@@ -181,7 +218,11 @@ export class FakeMariaDbPool implements MariaDbPoolLike {
       const arr = this.snaps.get(table) ?? (this.snaps.set(table, []), this.snaps.get(table)!);
       const [persistence_id, sequence_nr, payload, timestamp] = valuesArray as [string, number, string, number];
       const existing = arr.find((r) => r.persistence_id === persistence_id && r.sequence_nr === sequence_nr);
-      if (existing) { existing.payload = payload; existing.timestamp = timestamp; return ok(2); }  // ON DUPLICATE KEY UPDATE
+      if (existing) {
+        existing.payload = payload;
+        existing.timestamp = timestamp;
+        return ok(2);
+      } // ON DUPLICATE KEY UPDATE
       arr.push({ persistence_id, sequence_nr, payload, timestamp });
       return ok(1);
     }
@@ -252,12 +293,22 @@ export class FakeMariaDbPool implements MariaDbPoolLike {
     const self = this;
     return {
       query: (text: string, values?: ReadonlyArray<unknown>) => self.query(text, values),
-      beginTransaction: async () => { /* no-op */ },
-      commit: async () => { /* no-op */ },
-      rollback: async () => { /* no-op */ },
-      release: () => { /* no-op */ },
+      beginTransaction: async () => {
+        /* no-op */
+      },
+      commit: async () => {
+        /* no-op */
+      },
+      rollback: async () => {
+        /* no-op */
+      },
+      release: () => {
+        /* no-op */
+      },
     };
   }
 
-  async end(): Promise<void> { this.ended = true; }
+  async end(): Promise<void> {
+    this.ended = true;
+  }
 }

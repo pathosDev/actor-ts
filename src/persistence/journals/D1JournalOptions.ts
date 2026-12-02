@@ -1,8 +1,4 @@
-import {
-  D1OptionsBuilderBase,
-  D1OptionsValidatorBase,
-  type D1OptionsBaseType,
-} from './D1OptionsBase.js';
+import { D1OptionsBuilderBase, D1OptionsValidatorBase, type D1OptionsBaseType } from './D1OptionsBase.js';
 import { assertSafeIdentifier } from '../storage/SqlIdentifier.js';
 
 export interface D1JournalOptionsType extends D1OptionsBaseType {
@@ -57,7 +53,9 @@ export const D1JournalOptions = D1JournalOptionsBuilder;
 
 /** Connection rules plus the table names, which are interpolated into SQL. */
 export class D1JournalOptionsValidator extends D1OptionsValidatorBase<D1JournalOptionsType> {
-  constructor() { super('D1JournalOptions'); }
+  constructor() {
+    super('D1JournalOptions');
+  }
 
   protected rules(s: Partial<D1JournalOptionsType>): void {
     this.checkConnection(s);

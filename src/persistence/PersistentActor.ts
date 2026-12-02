@@ -7,12 +7,7 @@ import { JournalConcurrencyError } from './JournalTypes.js';
 import type { JournalEntry, PersistentEvent, Snapshot } from './JournalTypes.js';
 import { NonAtomicBatchAppendError } from './PersistenceCapabilities.js';
 import { PersistenceExtensionId, type PersistenceExtension } from './PersistenceExtension.js';
-import type {
-  CompressionConfig,
-  EncryptionConfig,
-  IntegrityConfig,
-  PersistenceOptions,
-} from './PersistenceOptions.js';
+import type { CompressionConfig, EncryptionConfig, IntegrityConfig, PersistenceOptions } from './PersistenceOptions.js';
 import type { SnapshotStore } from './SnapshotStore.js';
 import {
   foldReplayHistory,
@@ -24,22 +19,13 @@ import {
 } from './Replay.js';
 import { assertValidPersistenceId } from './storage/PersistenceIdValidator.js';
 import type { EventAdapter, SnapshotAdapter } from './migration/Adapter.js';
-import {
-  decodeEvent,
-  decodeState,
-  encodeEvent,
-  encodeState,
-} from './migration/Envelope.js';
+import { encodeEvent, encodeState } from './migration/Envelope.js';
 
 /**
  * How often to take snapshots — called after every event apply.  Returning
  * true means "snapshot the current state".
  */
-export type SnapshotPolicy<State, Event> = (
-  seq: number,
-  state: State,
-  event: Event,
-) => boolean;
+export type SnapshotPolicy<State, Event> = (seq: number, state: State, event: Event) => boolean;
 
 /**
  * A recovery ran past `actor-ts.persistence.recovery-timeout` (#874).
@@ -56,11 +42,14 @@ export type SnapshotPolicy<State, Event> = (
  * restart re-reads the true head.
  */
 export class RecoveryTimeoutError extends Error {
-  constructor(readonly persistenceId: string, readonly timeoutMs: number) {
+  constructor(
+    readonly persistenceId: string,
+    readonly timeoutMs: number,
+  ) {
     super(
       `[persistence] '${persistenceId}' recovery did not complete within ${timeoutMs}ms `
-      + '— the journal or snapshot store accepted the request and did not answer '
-      + '(actor-ts.persistence.recovery-timeout)',
+        + '— the journal or snapshot store accepted the request and did not answer '
+        + '(actor-ts.persistence.recovery-timeout)',
     );
     this.name = 'RecoveryTimeoutError';
   }
@@ -86,11 +75,11 @@ export class UncoveredCompactionError extends Error {
   ) {
     super(
       `[persistence] '${persistenceId}' deleteHistory(${toSeq}) refused: `
-      + (coveringSeq === undefined
-        ? 'the snapshot store holds no snapshot for it'
-        : `the newest snapshot is at sequenceNr=${coveringSeq}`)
-      + `, and no snapshot at or above sequenceNr=${toSeq} covers the events it would delete, so the `
-      + 'state could not be reconstructed (compact only past a snapshot — saveSnapshot() first)',
+        + (coveringSeq === undefined
+          ? 'the snapshot store holds no snapshot for it'
+          : `the newest snapshot is at sequenceNr=${coveringSeq}`)
+        + `, and no snapshot at or above sequenceNr=${toSeq} covers the events it would delete, so the `
+        + 'state could not be reconstructed (compact only past a snapshot — saveSnapshot() first)',
     );
     this.name = 'UncoveredCompactionError';
   }
@@ -121,11 +110,7 @@ export class UncoveredCompactionError extends Error {
  * Bun and Node — and the validator admits any finite duration.  A shorter
  * deadline keeps the one timer it always had.
  */
-export async function withRecoveryDeadline<T>(
-  work: Promise<T>,
-  persistenceId: string,
-  timeoutMs: number,
-): Promise<T> {
+export async function withRecoveryDeadline<T>(work: Promise<T>, persistenceId: string, timeoutMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let chain: Cancellable | undefined;
   const deadline = new Promise<never>((_resolve, reject) => {
@@ -212,13 +197,19 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
    * in which it could answer a command.  Pending commands go to dead
    * letters rather than disappearing.
    */
-  onRecoveryFailure(reason: Error): void { throw reason; }
+  onRecoveryFailure(reason: Error): void {
+    throw reason;
+  }
 
   /** Snapshot policy — return true to snapshot the current state. */
-  snapshotPolicy(): SnapshotPolicy<State, Event> { return () => false; }
+  snapshotPolicy(): SnapshotPolicy<State, Event> {
+    return () => false;
+  }
 
   /** Optional tags attached to every persisted event (for Persistence Query). */
-  tagsFor(_event: Event): ReadonlyArray<string> | undefined { return undefined; }
+  tagsFor(_event: Event): ReadonlyArray<string> | undefined {
+    return undefined;
+  }
 
   /**
    * Optional event adapter for schema evolution.  When defined, every
@@ -228,7 +219,9 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
    * raw, non-envelope event in the journal will throw `MigrationError`.
    * See `src/persistence/migration/`.
    */
-  eventAdapter(): EventAdapter<Event> | undefined { return undefined; }
+  eventAdapter(): EventAdapter<Event> | undefined {
+    return undefined;
+  }
 
   /**
    * Optional snapshot adapter — same semantics as `eventAdapter`, but
@@ -236,7 +229,9 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
    * a snapshot adapter is set and a stored snapshot is not an envelope,
    * recovery throws.
    */
-  snapshotAdapter(): SnapshotAdapter<State> | undefined { return undefined; }
+  snapshotAdapter(): SnapshotAdapter<State> | undefined {
+    return undefined;
+  }
 
   /**
    * Per-actor compression — overrides the plugin default for THIS actor's
@@ -252,7 +247,9 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
    * compression default unusable — so it logs one warning naming the store
    * and the snapshot is written uncompressed (#960).
    */
-  compression(): CompressionConfig | undefined { return undefined; }
+  compression(): CompressionConfig | undefined {
+    return undefined;
+  }
 
   /**
    * Per-actor encryption — overrides the plugin default for THIS actor's
@@ -276,7 +273,9 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
    * this over the object-storage snapshot store starts cleanly and appends
    * its events in the clear.
    */
-  encryption(): EncryptionConfig | undefined { return undefined; }
+  encryption(): EncryptionConfig | undefined {
+    return undefined;
+  }
 
   /**
    * Per-actor body integrity — overrides the plugin default for THIS
@@ -300,7 +299,9 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
    * the journal's events on top of it unchecked, so a row edited in place
    * changes the recovered state without an error.
    */
-  integrity(): IntegrityConfig | undefined { return undefined; }
+  integrity(): IntegrityConfig | undefined {
+    return undefined;
+  }
 
   /* ----------------------------- Internal state ---------------------------- */
 
@@ -320,13 +321,19 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
   private _pendingCallbacks: Array<(state: State) => void | Promise<void>> = [];
 
   /** Current state — only reliable after recovery. */
-  protected get state(): State { return this._state; }
+  protected get state(): State {
+    return this._state;
+  }
 
   /** Highest sequence number reflected in `state`. */
-  protected get lastSequenceNr(): number { return this._seq; }
+  protected get lastSequenceNr(): number {
+    return this._seq;
+  }
 
   /** True while the actor is still replaying history. */
-  protected get recovering(): boolean { return this._recovering; }
+  protected get recovering(): boolean {
+    return this._recovering;
+  }
 
   /* ------------------------------- Fencing --------------------------------- */
 
@@ -340,7 +347,9 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
    * `null`; otherwise it tracks the lease.  Gate side-effecting work on it to
    * avoid the throw from `persist`.
    */
-  protected get isLeaseHolder(): boolean { return this._isLeaseHolder; }
+  protected get isLeaseHolder(): boolean {
+    return this._isLeaseHolder;
+  }
 
   /**
    * Optional fencing (#1166) — return a `Lease` and this entity becomes
@@ -367,7 +376,9 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
    * actor to non-holder and calls {@link onLeaseLost}; regaining it is
    * restart-driven.
    */
-  protected lease(): Lease | null { return null; }
+  protected lease(): Lease | null {
+    return null;
+  }
 
   /**
    * Called when a held lease is lost — a TTL expiry, a fence from another
@@ -437,7 +448,7 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
       // letters.
       this.log.error(
         `[persistence] '${this.persistenceId}' recovery failed and onRecoveryFailure `
-        + 'returned without rethrowing — stopping the actor',
+          + 'returned without rethrowing — stopping the actor',
         reason,
       );
       this.context.stopSelf();
@@ -536,9 +547,8 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
     // the same reason: an `onEvent` or an upcaster that cannot fold one
     // entity's history is a verdict on that entity, not a journal outage.
     const snapshot = await loadReplaySnapshot(request);
-    const { history, sequenceNr } = await this._persistence.callThroughJournalBreaker(
-      'replay',
-      () => this.readJournalHistory(request, snapshot),
+    const { history, sequenceNr } = await this._persistence.callThroughJournalBreaker('replay', () =>
+      this.readJournalHistory(request, snapshot),
     );
     const result = foldReplayHistory(request, history);
     this._state = result.state;
@@ -608,9 +618,9 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
   private fullyCompactedJournalError(head: number): JournalIntegrityError {
     return new JournalIntegrityError(
       `[persistence] '${this.persistenceId}' journal was compacted completely: it has seen events up to `
-      + `sequenceNr=${head}, holds none of them, and no snapshot covers them, so the state cannot be `
-      + 'reconstructed (compact only past a snapshot, or set '
-      + 'actor-ts.persistence.allow-fully-compacted-recovery = on to start from the initial state)',
+        + `sequenceNr=${head}, holds none of them, and no snapshot covers them, so the state cannot be `
+        + 'reconstructed (compact only past a snapshot, or set '
+        + 'actor-ts.persistence.allow-fully-compacted-recovery = on to start from the initial state)',
       this.persistenceId,
       head,
     );
@@ -626,7 +636,7 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
   private onSnapshotUnavailable(error: Error): void {
     this.log.warn(
       `[persistence] '${this.persistenceId}': snapshot store could not be read — `
-      + 'recovering by full journal replay (actor-ts.persistence.snapshot-is-optional)',
+        + 'recovering by full journal replay (actor-ts.persistence.snapshot-is-optional)',
       error,
     );
   }
@@ -636,7 +646,9 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
     this._leaseUnsubscribeLost = null;
     // Release rather than wait out the TTL, so the next owner can start now.
     if (this._lease && this._isLeaseHolder) {
-      await this._lease.release().catch(() => { /* best-effort */ });
+      await this._lease.release().catch(() => {
+        /* best-effort */
+      });
     }
     this._lease = null;
   }
@@ -647,18 +659,12 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
     if (!this._lease) return;
     this._isLeaseHolder = await this._lease.acquire();
     if (!this._isLeaseHolder) {
-      this.log.warn(
-        `[persistence] '${this.persistenceId}': lease is held elsewhere — `
-        + `this instance will not write`,
-      );
+      this.log.warn(`[persistence] '${this.persistenceId}': lease is held elsewhere — ` + `this instance will not write`);
       return;
     }
     this._leaseUnsubscribeLost = this._lease.onLost((reason) => {
       this._isLeaseHolder = false;
-      this.log.warn(
-        `[persistence] '${this.persistenceId}': lease lost — this instance may no longer write`,
-        { reason },
-      );
+      this.log.warn(`[persistence] '${this.persistenceId}': lease lost — this instance may no longer write`, { reason });
       try {
         const result = this.onLeaseLost(reason);
         if (result instanceof Promise) result.catch((e) => this.log.warn('onLeaseLost threw', e));
@@ -681,10 +687,7 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
    * applied to the state — use it to reply to the sender.  Further
    * incoming commands are deferred until the callback returns.
    */
-  protected async persist(
-    event: Event,
-    afterPersist?: (state: State) => void | Promise<void>,
-  ): Promise<void> {
+  protected async persist(event: Event, afterPersist?: (state: State) => void | Promise<void>): Promise<void> {
     await this.persistAll([event], afterPersist);
   }
 
@@ -703,16 +706,12 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
    * the journal, and the next recovery adopts the prefix as history.  A
    * journal that declares nothing is unknown and never refused.
    */
-  protected async persistAll(
-    events: ReadonlyArray<Event>,
-    afterPersist?: (state: State) => void | Promise<void>,
-  ): Promise<void> {
-    if (events.length === 0) { await afterPersist?.(this._state); return; }
-    if (
-      events.length > 1
-      && this._journal.atomicBatchAppend === false
-      && !this._persistence.behavior.allowNonAtomicBatchAppend
-    ) {
+  protected async persistAll(events: ReadonlyArray<Event>, afterPersist?: (state: State) => void | Promise<void>): Promise<void> {
+    if (events.length === 0) {
+      await afterPersist?.(this._state);
+      return;
+    }
+    if (events.length > 1 && this._journal.atomicBatchAppend === false && !this._persistence.behavior.allowNonAtomicBatchAppend) {
       throw new NonAtomicBatchAppendError(this._journal.constructor.name, this.persistenceId, events.length);
     }
     // Refuse before writing rather than after: the whole point of the lease is
@@ -721,8 +720,8 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
     if (this._lease && !this._isLeaseHolder) {
       throw new Error(
         `PersistentActor '${this.persistenceId}': cannot persist — this instance does not `
-        + `hold the entity's lease (another instance owns it, or the lease was lost). `
-        + `Gate on \`this.isLeaseHolder\` to avoid this.`,
+          + `hold the entity's lease (another instance owns it, or the lease was lost). `
+          + `Gate on \`this.isLeaseHolder\` to avoid this.`,
       );
     }
     this._persisting = true;
@@ -755,9 +754,8 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
         // `actor-ts.circuit-breaker.<journal-breaker>.call-timeout`, and a
         // `JournalConcurrencyError` is excluded from the failure count so the
         // ownership verdict below cannot open the breaker for everyone.
-        written = await this._persistence.callThroughJournalBreaker(
-          'append',
-          () => this._journal.append<unknown>(this.persistenceId, entries, this._seq),
+        written = await this._persistence.callThroughJournalBreaker('append', () =>
+          this._journal.append<unknown>(this.persistenceId, entries, this._seq),
         );
       } catch (e) {
         if (e instanceof JournalConcurrencyError) this.onSecondWriterDetected(e);
@@ -770,7 +768,7 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
       let shouldSnapshot = false;
       for (let i = 0; i < written.length; i++) {
         const pe = written[i]!;
-        const domainEvent = events[i]!;  // pre-envelope domain shape
+        const domainEvent = events[i]!; // pre-envelope domain shape
         this._state = this.onEvent(this._state, domainEvent);
         this._seq = pe.sequenceNr;
         if (policy(pe.sequenceNr, this._state, domainEvent)) shouldSnapshot = true;
@@ -817,7 +815,7 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
     this._isLeaseHolder = false;
     this.log.error(
       `[persistence] '${this.persistenceId}': conditional append lost — another live instance `
-      + `owns this entity. Stopping rather than restarting into a stale second writer.`,
+        + `owns this entity. Stopping rather than restarting into a stale second writer.`,
       error,
     );
     this.context.stopSelf();
@@ -844,7 +842,7 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
     } catch (e) {
       this.log.warn(
         `[persistence] '${this.persistenceId}': snapshot save at seq=${this._seq} failed after the `
-        + `append succeeded; the events are durable, the command completes, and a later snapshot retries.`,
+          + `append succeeded; the events are durable, the command completes, and a later snapshot retries.`,
         e,
       );
     }
@@ -867,11 +865,8 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
     // refused save count against that breaker (#1496): it guards the load
     // every recovery starts with, and a store that refuses writes but reads
     // fine must not fail every recovery on the node.
-    return this._persistence.callThroughSnapshotBreaker(
-      'save',
-      () => this._snapshotStore.save(
-        this.persistenceId, this._seq, wire as unknown as State, this.persistenceOptions(),
-      ),
+    return this._persistence.callThroughSnapshotBreaker('save', () =>
+      this._snapshotStore.save(this.persistenceId, this._seq, wire as unknown as State, this.persistenceOptions()),
     );
   }
 
@@ -934,21 +929,14 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
   protected async deleteHistory(toSeq: number): Promise<void> {
     if (toSeq <= 0) return;
     await this.assertCompactionCovered(toSeq);
-    await this._persistence.callThroughSnapshotBreaker(
-      'delete',
-      () => this._snapshotStore.delete(this.persistenceId, toSeq - 1),
-    );
-    await this._persistence.callThroughJournalBreaker(
-      'delete',
-      () => this._journal.delete(this.persistenceId, toSeq),
-    );
+    await this._persistence.callThroughSnapshotBreaker('delete', () => this._snapshotStore.delete(this.persistenceId, toSeq - 1));
+    await this._persistence.callThroughJournalBreaker('delete', () => this._journal.delete(this.persistenceId, toSeq));
   }
 
   /** Throw an {@link UncoveredCompactionError} unless deleting up to `toSeq` leaves a recoverable history. */
   private async assertCompactionCovered(toSeq: number): Promise<void> {
-    const latest = await this._persistence.callThroughSnapshotBreaker(
-      'load',
-      () => this._snapshotStore.loadLatest<unknown>(this.persistenceId, this.persistenceOptions()),
+    const latest = await this._persistence.callThroughSnapshotBreaker('load', () =>
+      this._snapshotStore.loadLatest<unknown>(this.persistenceId, this.persistenceOptions()),
     );
     const coveringSeq = latest.isSome() ? latest.toNullable().sequenceNr : undefined;
     if (coveringSeq !== undefined && coveringSeq >= toSeq) return;

@@ -55,7 +55,12 @@ const backends: Array<[name: string, make: () => HttpServerBackend, installsCap:
   // The native backend's default `node` listener is a `node:http` server of
   // its own, Express's case; its `runtime` listener is `Bun.serve` here, Hono's.
   ['native', () => new NativeHttpBackend(), true, true],
-  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')), false, true],
+  [
+    'native (runtime listener)',
+    () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')),
+    false,
+    true,
+  ],
 ];
 
 const live: Array<{ binding: ServerBinding; system: ActorSystem }> = [];
@@ -73,12 +78,11 @@ afterEach(async () => {
 const routes: Route = get(() => complete(Status.OK, 'ok'));
 
 async function start(backend: HttpServerBackend, maxConnections: number): Promise<ServerBinding> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('http-server-tuning-parity', systemOptions);
   const serverOptions = HttpServerOptions.create().withMaxConnections(maxConnections);
-  const binding = await system.extension(HttpExtensionId)
+  const binding = await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .useBackend(backend)
     .withServerOptions(serverOptions)
@@ -111,7 +115,9 @@ function open(binding: ServerBinding): Promise<Socket> {
       resolve(socket);
       socket.write('GET / HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n');
     });
-    socket.on('error', (error) => { if (!connected) reject(error); });
+    socket.on('error', (error) => {
+      if (!connected) reject(error);
+    });
     sockets.push(socket);
   });
 }
@@ -121,7 +127,9 @@ function closedWithin(socket: Socket, withinMs: number): Promise<boolean> {
   return new Promise((resolve) => {
     // Without this listener the socket stays paused and never emits 'close',
     // so every case reads as "left open" whatever the server did.
-    socket.on('data', () => { /* drain */ });
+    socket.on('data', () => {
+      /* drain */
+    });
     socket.once('close', () => resolve(true));
     const timer = setTimeout(() => resolve(false), withinMs);
     (timer as { unref?: () => void }).unref?.();
@@ -148,30 +156,33 @@ describe('the resolved server policy reaches each backend', () => {
     expect(closed, diagnosis).toBe(installsCap);
   });
 
-  test.each(backends)('%s says what it installed, on the binding listen() returns', async (_name, make, installsCap, installsIdleTimeout) => {
-    // What `HttpExtension.bind` warns from.  A backend that dropped the report
-    // would leave an inert policy unannounced — which is how all three shipped
-    // until #870 — so each one is held to returning it.  The cap's boolean
-    // covers three of the four fields here: under Bun, Hono has no server to
-    // install them on.  The idle timeout has its own: `Bun.serve` takes it
-    // when it is built (#1487).
-    const binding = await make().listen('127.0.0.1', 0, {
-      idleTimeoutMs: 5_000,
-      headerTimeoutMs: 60_000,
-      requestTimeoutMs: 20_000,
-      maxConnections: 5,
-    });
-    try {
-      expect(binding.serverOptionsReport).toEqual({
-        idleTimeoutMs: installsIdleTimeout,
-        headerTimeoutMs: installsCap,
-        requestTimeoutMs: installsCap,
-        maxConnections: installsCap,
+  test.each(backends)(
+    '%s says what it installed, on the binding listen() returns',
+    async (_name, make, installsCap, installsIdleTimeout) => {
+      // What `HttpExtension.bind` warns from.  A backend that dropped the report
+      // would leave an inert policy unannounced — which is how all three shipped
+      // until #870 — so each one is held to returning it.  The cap's boolean
+      // covers three of the four fields here: under Bun, Hono has no server to
+      // install them on.  The idle timeout has its own: `Bun.serve` takes it
+      // when it is built (#1487).
+      const binding = await make().listen('127.0.0.1', 0, {
+        idleTimeoutMs: 5_000,
+        headerTimeoutMs: 60_000,
+        requestTimeoutMs: 20_000,
+        maxConnections: 5,
       });
-    } finally {
-      await binding.unbind();
-    }
-  });
+      try {
+        expect(binding.serverOptionsReport).toEqual({
+          idleTimeoutMs: installsIdleTimeout,
+          headerTimeoutMs: installsCap,
+          requestTimeoutMs: installsCap,
+          maxConnections: installsCap,
+        });
+      } finally {
+        await binding.unbind();
+      }
+    },
+  );
 });
 
 /**
@@ -209,7 +220,9 @@ describe('a HOCON idle-timeout reaches every backend', () => {
           timer = setTimeout(() => resolve(null), withinMs);
         }
       });
-      socket.on('error', () => { /* observed as the close that follows */ });
+      socket.on('error', () => {
+        /* observed as the close that follows */
+      });
       socket.on('close', () => {
         if (timer) clearTimeout(timer);
         if (answeredAt === undefined) reject(new Error(`closed before the response completed: ${JSON.stringify(received)}`));
@@ -218,23 +231,24 @@ describe('a HOCON idle-timeout reaches every backend', () => {
     });
   }
 
-  test.each(backends)('%s', async (_name, make) => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off)
-      .withConfig(Config.parseString('actor-ts.http.server.idle-timeout = 2s'));
-    const system = ActorSystem.create('http-server-idle-timeout-parity', systemOptions);
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .useBackend(make())
-      .bind(routes);
-    live.push({ binding, system });
+  test.each(backends)(
+    '%s',
+    async (_name, make) => {
+      const systemOptions = ActorSystemOptions.create()
+        .withLogger(new NoopLogger())
+        .withLogLevel(LogLevel.Off)
+        .withConfig(Config.parseString('actor-ts.http.server.idle-timeout = 2s'));
+      const system = ActorSystem.create('http-server-idle-timeout-parity', systemOptions);
+      const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).useBackend(make()).bind(routes);
+      live.push({ binding, system });
 
-    const closedAfterMs = await idleCloseAfterResponse(binding, WITHIN_MS);
+      const closedAfterMs = await idleCloseAfterResponse(binding, WITHIN_MS);
 
-    expect(closedAfterMs, 'an idle keep-alive connection outlived idle-timeout = 2s by more than a sweep').not.toBeNull();
-    expect(binding.serverOptionsReport?.idleTimeoutMs).toBe(true);
-  }, 15_000);
+      expect(closedAfterMs, 'an idle keep-alive connection outlived idle-timeout = 2s by more than a sweep').not.toBeNull();
+      expect(binding.serverOptionsReport?.idleTimeoutMs).toBe(true);
+    },
+    15_000,
+  );
 });
 
 /**
@@ -361,35 +375,54 @@ describe('applyServerOptions', () => {
       let destroyed = false;
       let subscribedToStreams = false;
       const session: Http2SessionLike = {
-        setTimeout: (milliseconds, callback) => { timeouts.push({ milliseconds, callback }); return session; },
-        close: () => { closed++; },
-        destroy: () => { destroyed = true; },
+        setTimeout: (milliseconds, callback) => {
+          timeouts.push({ milliseconds, callback });
+          return session;
+        },
+        close: () => {
+          closed++;
+        },
+        destroy: () => {
+          destroyed = true;
+        },
         ...(reportsStreams
           ? {
-            on: () => { subscribedToStreams = true; return session; },
-            once: () => session,
-          }
+              on: () => {
+                subscribedToStreams = true;
+                return session;
+              },
+              once: () => session,
+            }
           : {}),
       };
       for (const listener of listeners.get('session') ?? []) listener(session);
       return {
         timeouts,
-        get closed() { return closed; },
-        get destroyed() { return destroyed; },
-        get subscribedToStreams() { return subscribedToStreams; },
+        get closed() {
+          return closed;
+        },
+        get destroyed() {
+          return destroyed;
+        },
+        get subscribedToStreams() {
+          return subscribedToStreams;
+        },
       };
     };
     return { server, openSession, subscribed: (event: string): number => listeners.get(event)?.length ?? 0 };
   }
 
-  test('idle-timeout reaches a session that cannot report its streams through the runtime\'s timer, and its expiry closes the session', () => {
+  test("idle-timeout reaches a session that cannot report its streams through the runtime's timer, and its expiry closes the session", () => {
     const { server, openSession } = sessionServer();
     applyServerOptions(server, { idleTimeoutMs: 800 });
 
     const opened = openSession();
 
     // Cleared first — whatever a backend armed — then armed with the value.
-    expect(opened.timeouts.map((t) => t.milliseconds), 'idle-timeout never reached the HTTP/2 session').toEqual([0, 800]);
+    expect(
+      opened.timeouts.map((t) => t.milliseconds),
+      'idle-timeout never reached the HTTP/2 session',
+    ).toEqual([0, 800]);
     expect(opened.closed, 'the session was closed before its timer fired').toBe(0);
     opened.timeouts[1]!.callback?.();
     // `close`, not `destroy`: whatever is still open finishes, and the client
@@ -398,14 +431,14 @@ describe('applyServerOptions', () => {
     expect(opened.destroyed, 'an idle session was torn down rather than closed').toBe(false);
   });
 
-  test('a session that reports its streams has the runtime\'s timer cleared and not re-armed — the framework\'s own governs it', () => {
+  test("a session that reports its streams has the runtime's timer cleared and not re-armed — the framework's own governs it", () => {
     const { server, openSession } = sessionServer();
     applyServerOptions(server, { idleTimeoutMs: 800 });
 
     const opened = openSession({ reportsStreams: true });
 
     expect(opened.timeouts.map((t) => t.milliseconds)).toEqual([0]);
-    expect(opened.subscribedToStreams, 'the idle timer never learned of the session\'s streams').toBe(true);
+    expect(opened.subscribedToStreams, "the idle timer never learned of the session's streams").toBe(true);
   });
 
   test('every session gets its own timer, not only the first', () => {
@@ -432,7 +465,7 @@ describe('applyServerOptions', () => {
     expect(opened.timeouts.map((t) => t.milliseconds)).toEqual([0]);
   });
 
-  test('an unset idle-timeout leaves a session\'s timer to the backend', () => {
+  test("an unset idle-timeout leaves a session's timer to the backend", () => {
     // The negative control: unset keeps the backend's own — on an HTTP/2
     // session Fastify's own session timer, 72 s on Node and 144 s on Bun.
     const { server, openSession, subscribed } = sessionServer();
@@ -470,10 +503,11 @@ describe('the header deadline is enforced here, not delegated', () => {
   const DEADLINE_MS = 25;
   const SETTLE_MS = 400;
 
-  const settle = (): Promise<void> => new Promise((resolve) => {
-    const timer = setTimeout(resolve, SETTLE_MS);
-    (timer as { unref?: () => void }).unref?.();
-  });
+  const settle = (): Promise<void> =>
+    new Promise((resolve) => {
+      const timer = setTimeout(resolve, SETTLE_MS);
+      (timer as { unref?: () => void }).unref?.();
+    });
 
   function fakeServer() {
     const listeners = new Map<string, FakeListener[]>();
@@ -492,16 +526,30 @@ describe('the header deadline is enforced here, not delegated', () => {
       let wrote = '';
       const closeListeners: Array<() => void> = [];
       const socket: FakeSocket = {
-        destroy: () => { destroyed = true; },
-        once: (_event, listener) => { closeListeners.push(listener); return socket; },
-        end: (data) => { wrote += data ?? ''; return socket; },
+        destroy: () => {
+          destroyed = true;
+        },
+        once: (_event, listener) => {
+          closeListeners.push(listener);
+          return socket;
+        },
+        end: (data) => {
+          wrote += data ?? '';
+          return socket;
+        },
       };
       emit('connection', socket);
       return {
         socket,
-        get destroyed() { return destroyed; },
-        get wrote() { return wrote; },
-        close: () => { for (const listener of closeListeners) listener(); },
+        get destroyed() {
+          return destroyed;
+        },
+        get wrote() {
+          return wrote;
+        },
+        close: () => {
+          for (const listener of closeListeners) listener();
+        },
       };
     };
     return { server, connect, emit };
@@ -640,11 +688,23 @@ describe('the connection cap is enforced here, not delegated', () => {
       let destroyed = false;
       const closeListeners: Array<() => void> = [];
       const socket: FakeSocket = {
-        destroy: () => { destroyed = true; },
-        once: (_event, listener) => { closeListeners.push(listener); return socket; },
+        destroy: () => {
+          destroyed = true;
+        },
+        once: (_event, listener) => {
+          closeListeners.push(listener);
+          return socket;
+        },
       };
       for (const listener of listeners) listener(socket);
-      return { get destroyed() { return destroyed; }, close: () => { for (const l of closeListeners) l(); } };
+      return {
+        get destroyed() {
+          return destroyed;
+        },
+        close: () => {
+          for (const l of closeListeners) l();
+        },
+      };
     };
     return { server, open };
   }
@@ -668,7 +728,12 @@ describe('the connection cap is enforced here, not delegated', () => {
     const openWithoutOnce = (): boolean => {
       let destroyed = false;
       // No `once` — the shape the old guard silently gave up on.
-      for (const listener of listeners) listener({ destroy: () => { destroyed = true; } });
+      for (const listener of listeners)
+        listener({
+          destroy: () => {
+            destroyed = true;
+          },
+        });
       return destroyed;
     };
 
@@ -760,13 +825,17 @@ const REQUEST_BYTES = 'GET / HTTP/1.1\r\nHost: localhost\r\nConnection: keep-ali
 describe('the connection cap on a bare node:http server', () => {
   test('holds without the runtime property, and says what it saw if it does not', async () => {
     const { createServer } = await import('node:http');
-    const server = createServer((_request, response) => { response.end('ok'); });
+    const server = createServer((_request, response) => {
+      response.end('ok');
+    });
     // Unset on purpose: with it, a runtime that honours the property would
     // close the socket and this case would pass without exercising the guard.
     expect(server.maxConnections).toBeUndefined();
 
     const report = enforceMaxConnections(server as unknown as NodeHttpServerLike, 1);
-    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
     const address = server.address();
     const port = typeof address === 'object' && address !== null ? address.port : 0;
 
@@ -781,18 +850,21 @@ describe('the connection cap on a bare node:http server', () => {
     // That is also the split #1409 could not explain — the header deadline held
     // on that runner while the cap did not, on what looked like the same event.
     // A slow-loris writes a partial header block; these dials wrote nothing.
-    const dial = (): Promise<Socket> => new Promise((resolve, reject) => {
-      let connected = false;
-      const socket = connect({ host: '127.0.0.1', port }, () => {
-        connected = true;
-        resolve(socket);
-        socket.write(REQUEST_BYTES);
+    const dial = (): Promise<Socket> =>
+      new Promise((resolve, reject) => {
+        let connected = false;
+        const socket = connect({ host: '127.0.0.1', port }, () => {
+          connected = true;
+          resolve(socket);
+          socket.write(REQUEST_BYTES);
+        });
+        // A refusal arrives as ECONNRESET rather than a clean FIN; it is observed
+        // by `closedWithin` below, so it must not reject the dial.
+        socket.on('error', (error) => {
+          if (!connected) reject(error);
+        });
+        sockets.push(socket);
       });
-      // A refusal arrives as ECONNRESET rather than a clean FIN; it is observed
-      // by `closedWithin` below, so it must not reject the dial.
-      socket.on('error', (error) => { if (!connected) reject(error); });
-      sockets.push(socket);
-    });
 
     try {
       await dial();
@@ -803,16 +875,18 @@ describe('the connection cap on a bare node:http server', () => {
       expect(
         closed,
         `the cap did not close the second connection — installed=${seen.installed} `
-        + `seen=${seen.seen} refused=${seen.refused} held=${seen.held}. `
-        + 'installed=false means the server exposed no `on`; seen=0 means the '
-        + 'connection event never arrived; refused>0 with closed=false means the '
-        + 'guard hung up and the peer did not observe it.',
+          + `seen=${seen.seen} refused=${seen.refused} held=${seen.held}. `
+          + 'installed=false means the server exposed no `on`; seen=0 means the '
+          + 'connection event never arrived; refused>0 with closed=false means the '
+          + 'guard hung up and the peer did not observe it.',
       ).toBe(true);
       expect(seen.installed).toBe(true);
       expect(seen.seen).toBe(2);
       expect(seen.refused).toBe(1);
     } finally {
-      await new Promise<void>((resolve) => { server.close(() => resolve()); });
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
     }
   });
 });

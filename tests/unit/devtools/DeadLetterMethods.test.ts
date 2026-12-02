@@ -5,10 +5,7 @@ import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
 import { DeadLetterMethods } from '../../../src/devtools/deadletters/DeadLetterMethods.js';
 import { DEAD_LETTER_ROWS } from '../../../src/devtools/protocol/index.js';
-import type {
-  DeadLettersResult,
-  DevToolsRequestMethod,
-} from '../../../src/devtools/protocol/index.js';
+import type { DeadLettersResult, DevToolsRequestMethod } from '../../../src/devtools/protocol/index.js';
 import type { DevToolsRequestHandler, DevToolsServer } from '../../../src/devtools/DevToolsServer.js';
 
 /** Minimal stand-in that only collects the registered handlers. */
@@ -57,10 +54,9 @@ function newSystem(name: string, store: 'off' | 'memory', maxEntries = 500): Act
 async function bury(system: ActorSystem, path: string, message: unknown): Promise<void> {
   const before = (await system.deadLetterQueue.list()).length;
   system.actorSelection(path).tell(message);
-  await awaitCondition(
-    async () => (await system.deadLetterQueue.list()).length > before,
-    { label: `the letter to ${path} was captured` },
-  );
+  await awaitCondition(async () => (await system.deadLetterQueue.list()).length > before, {
+    label: `the letter to ${path} was captured`,
+  });
 }
 
 describe('DeadLetterMethods', () => {
@@ -152,10 +148,9 @@ describe('DeadLetterMethods', () => {
     // Safe to poll on the count here, unlike the explain ring: the queue
     // is sized ABOVE what this sends, so nothing is dropped and the total
     // settles at exactly what was told rather than at the cap.
-    await awaitCondition(
-      async () => (await system.deadLetterQueue.list()).length >= DEAD_LETTER_ROWS + 5,
-      { label: 'every message reached the queue' },
-    );
+    await awaitCondition(async () => (await system.deadLetterQueue.list()).length >= DEAD_LETTER_ROWS + 5, {
+      label: 'every message reached the queue',
+    });
 
     const result = await invoke();
     expect(result.entries).toHaveLength(DEAD_LETTER_ROWS);

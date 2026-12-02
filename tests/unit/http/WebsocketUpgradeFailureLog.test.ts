@@ -31,21 +31,40 @@ type LogRecord = { readonly level: string; readonly message: string; readonly ar
 /** Keeps the arguments too: the error value is what a stack-formatting sink needs. */
 class RecordingLogger implements Logger {
   readonly records: LogRecord[] = [];
-  constructor(readonly level: LogLevel = LogLevel.Debug, private readonly root: RecordingLogger | null = null) {}
-  private record(level: string, message: string, args: unknown[]): void { (this.root ?? this).records.push({ level, message, args }); }
-  debug(message: string, ...args: unknown[]): void { this.record('debug', message, args); }
-  info(message: string, ...args: unknown[]): void { this.record('info', message, args); }
-  warn(message: string, ...args: unknown[]): void { this.record('warn', message, args); }
-  error(message: string, ...args: unknown[]): void { this.record('error', message, args); }
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.root ?? this); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.root ?? this); }
+  constructor(
+    readonly level: LogLevel = LogLevel.Debug,
+    private readonly root: RecordingLogger | null = null,
+  ) {}
+  private record(level: string, message: string, args: unknown[]): void {
+    (this.root ?? this).records.push({ level, message, args });
+  }
+  debug(message: string, ...args: unknown[]): void {
+    this.record('debug', message, args);
+  }
+  info(message: string, ...args: unknown[]): void {
+    this.record('info', message, args);
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.record('warn', message, args);
+  }
+  error(message: string, ...args: unknown[]): void {
+    this.record('error', message, args);
+  }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.root ?? this);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.root ?? this);
+  }
 }
 
 class RecordingBackend implements HttpServerBackend {
   readonly name = 'recording';
   readonly sockets: WebsocketRouteRegistration[] = [];
   registerRoute(_route: RouteRegistration): void {}
-  registerWebSocket(registration: WebsocketRouteRegistration): void { this.sockets.push(registration); }
+  registerWebSocket(registration: WebsocketRouteRegistration): void {
+    this.sockets.push(registration);
+  }
   async listen(host: string, port: number): Promise<ServerBinding> {
     return { host, port, unbind: async () => {} };
   }
@@ -68,16 +87,11 @@ const upgrade: HttpRequest = {
 
 async function authorizeWith(name: string, routes: Route) {
   const log = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create(name, systemOptions);
   try {
     const backend = new RecordingBackend();
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .useBackend(backend)
-      .bind(routes);
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).useBackend(backend).bind(routes);
     const response = await backend.sockets[0]!.authorize(upgrade);
     await binding.unbind();
     return { response, log };
@@ -88,10 +102,15 @@ async function authorizeWith(name: string, routes: Route) {
 
 describe('HttpExtension — a throw in a websocket upgrade is logged (#1065)', () => {
   test('the reproduction from the issue: one error record with the value, a redacted 500 naming its id', async () => {
-    const routes = path('socket', handleErrors(
-      () => null,
-      withMiddleware(async () => { throw new Error(LEAK); }, socketRoute),
-    ));
+    const routes = path(
+      'socket',
+      handleErrors(
+        () => null,
+        withMiddleware(async () => {
+          throw new Error(LEAK);
+        }, socketRoute),
+      ),
+    );
     const { response, log } = await authorizeWith('ws-upgrade-failure-log', routes);
 
     expect(response?.status).toBe(Status.InternalServerError);
@@ -111,10 +130,12 @@ describe('HttpExtension — a throw in a websocket upgrade is logged (#1065)', (
   });
 
   test('a deliberate HttpError still rejects the upgrade with its own status, and logs no error', async () => {
-    const routes = path('socket', withMiddleware(
-      () => { throw new HttpError(Status.Unauthorized, 'nope'); },
-      socketRoute,
-    ));
+    const routes = path(
+      'socket',
+      withMiddleware(() => {
+        throw new HttpError(Status.Unauthorized, 'nope');
+      }, socketRoute),
+    );
     const { response, log } = await authorizeWith('ws-upgrade-httperror', routes);
 
     expect(response?.status).toBe(Status.Unauthorized);
@@ -122,7 +143,10 @@ describe('HttpExtension — a throw in a websocket upgrade is logged (#1065)', (
   });
 
   test('a passing middleware still accepts the upgrade', async () => {
-    const routes = path('socket', withMiddleware(async (_request, next) => next(), socketRoute));
+    const routes = path(
+      'socket',
+      withMiddleware(async (_request, next) => next(), socketRoute),
+    );
     const { response } = await authorizeWith('ws-upgrade-accept', routes);
     expect(response).toBeNull();
   });

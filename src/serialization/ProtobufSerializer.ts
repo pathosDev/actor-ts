@@ -69,7 +69,9 @@ export class ProtobufSerializer<T = unknown> implements Serializer<T> {
     this.includesManifest = this.typeManifest !== '';
   }
 
-  manifest(_obj: T): string { return this.typeManifest; }
+  manifest(_obj: T): string {
+    return this.typeManifest;
+  }
 
   toBinary(obj: T): Uint8Array {
     const violation = this.messageType.verify?.(obj);
@@ -106,9 +108,7 @@ export class ProtobufSerializer<T = unknown> implements Serializer<T> {
    */
   private assertManifest(manifest: string): void {
     if (!this.includesManifest || manifest === '' || manifest === this.typeManifest) return;
-    throw new SerializationError(
-      `${this.describe()} cannot decode a payload written with manifest '${manifest}'`,
-    );
+    throw new SerializationError(`${this.describe()} cannot decode a payload written with manifest '${manifest}'`);
   }
 
   private describe(): string {

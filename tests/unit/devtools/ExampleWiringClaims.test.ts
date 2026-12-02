@@ -78,8 +78,7 @@ function exampleFiles(directory: string = EXAMPLES_ROOT, prefix = 'examples'): s
   return found;
 }
 
-const manifestCases: readonly ManifestCase[] =
-  (JSON.parse(readFileSync(MANIFEST, 'utf8')) as { cases: ManifestCase[] }).cases;
+const manifestCases: readonly ManifestCase[] = (JSON.parse(readFileSync(MANIFEST, 'utf8')) as { cases: ManifestCase[] }).cases;
 
 /**
  * Examples the manifest has watched finish on their own.  A skipped case is
@@ -87,9 +86,7 @@ const manifestCases: readonly ManifestCase[] =
  * about how it ends.
  */
 const selfTerminating: ReadonlySet<string> = new Set(
-  manifestCases
-    .filter((entry) => entry.skip === undefined && (entry.mode ?? 'exit') === 'exit')
-    .map((entry) => entry.file),
+  manifestCases.filter((entry) => entry.skip === undefined && (entry.mode ?? 'exit') === 'exit').map((entry) => entry.file),
 );
 
 /** Examples that import the shared harness. */
@@ -136,9 +133,9 @@ describe('the DevTools chapter describes the examples that exist', () => {
     expect(
       unwatchable.map(({ page, file }) => `${page} -> ${file}`),
       'These pages open a browser at an example the example gate has watched '
-      + 'run to completion on its own.  DevTools attaches and the process is '
-      + 'gone seconds later, so the reader finds nothing (#552).  Name a '
-      + 'manifest "serve" example instead.',
+        + 'run to completion on its own.  DevTools attaches and the process is '
+        + 'gone seconds later, so the reader finds nothing (#552).  Name a '
+        + 'manifest "serve" example instead.',
     ).toEqual([]);
   });
 
@@ -146,13 +143,13 @@ describe('the DevTools chapter describes the examples that exist', () => {
     expect(
       wiredButSelfTerminating,
       'These examples import the DevTools harness and the example gate has '
-      + 'watched them run to completion on their own, so `--devtools` binds a '
-      + 'port and logs a URL that is dead before a browser can open it.  That '
-      + 'is the gap #552 left behind and then closed, and it is what the '
-      + 'chapter now promises does not exist.  Drop the import — or, if the '
-      + 'example is genuinely worth watching, give it a reason to stay up and '
-      + 'reclassify it "serve" in the manifest, which makes the example gate '
-      + 'hold you to it.',
+        + 'watched them run to completion on their own, so `--devtools` binds a '
+        + 'port and logs a URL that is dead before a browser can open it.  That '
+        + 'is the gap #552 left behind and then closed, and it is what the '
+        + 'chapter now promises does not exist.  Drop the import — or, if the '
+        + 'example is genuinely worth watching, give it a reason to stay up and '
+        + 'reclassify it "serve" in the manifest, which makes the example gate '
+        + 'hold you to it.',
     ).toEqual([]);
   });
 });

@@ -118,16 +118,14 @@ export class TcpServerOptionsValidator extends BrokerOptionsValidator<TcpServerO
     this.commonRules(s);
     this.nonEmptyString('bindHost');
     // bindPort allows 0 ("let the OS pick"), so port() (min 1) is too strict.
-    if (
-      s.bindPort !== undefined &&
-      (!Number.isInteger(s.bindPort) || s.bindPort < 0 || s.bindPort > 65535)
-    ) {
+    if (s.bindPort !== undefined && (!Number.isInteger(s.bindPort) || s.bindPort < 0 || s.bindPort > 65535)) {
       this.fail('bindPort', 'must be an integer in [0, 65535]', s.bindPort);
     }
     // Infinity is the unlimited default, so nonNegativeInt would reject it.
     if (
-      s.maxConnections !== undefined && s.maxConnections !== Number.POSITIVE_INFINITY &&
-      (typeof s.maxConnections !== 'number' || !Number.isInteger(s.maxConnections) || s.maxConnections < 1)
+      s.maxConnections !== undefined
+      && s.maxConnections !== Number.POSITIVE_INFINITY
+      && (typeof s.maxConnections !== 'number' || !Number.isInteger(s.maxConnections) || s.maxConnections < 1)
     ) {
       this.fail('maxConnections', 'must be a positive integer or Infinity', s.maxConnections);
     }

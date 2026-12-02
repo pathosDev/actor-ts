@@ -31,7 +31,9 @@ export type PongMessage = {
 };
 
 export class EchoActor extends Actor<PingMessage> {
-  constructor(private readonly nodeName: string) { super(); }
+  constructor(private readonly nodeName: string) {
+    super();
+  }
   override onReceive(message: PingMessage): void {
     if (message.kind === 'ping' && message.replyTo) {
       message.replyTo.tell({

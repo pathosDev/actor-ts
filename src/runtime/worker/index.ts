@@ -99,7 +99,7 @@ export async function resolveWorkerBackend(
   explicit: WorkerBackend | undefined,
   report: (message: string) => void,
 ): Promise<WorkerBackend> {
-  const backend = explicit ?? await getWorkerBackend();
+  const backend = explicit ?? (await getWorkerBackend());
   if (backend.containsWorkerErrors !== true && !reportedUncontained.has(backend)) {
     reportedUncontained.add(backend);
     report(describeUncontainedBackend(backend));
@@ -116,16 +116,18 @@ export async function resolveWorkerBackend(
 function describeUncontainedBackend(backend: WorkerBackend): string {
   const name = backend.constructor?.name;
   // An object literal's constructor is `Object`, which names nothing.
-  const subject = typeof name === 'string' && name !== '' && name !== 'Object'
-    ? `worker backend ${name}`
-    : 'an anonymous worker backend';
+  const subject =
+    typeof name === 'string' && name !== '' && name !== 'Object' ? `worker backend ${name}` : 'an anonymous worker backend';
   // An explicit `false` is a declaration; anything else is its absence, and
   // the two deserve different words — the first author knows the gap, the
   // second may not know the member exists.
-  const declaration = backend.containsWorkerErrors === false
-    ? 'declares containsWorkerErrors=false'
-    : 'declares nothing about containment (containsWorkerErrors is not true)';
-  return `${subject} ${declaration} — an uncaught throw inside a worker `
+  const declaration =
+    backend.containsWorkerErrors === false
+      ? 'declares containsWorkerErrors=false'
+      : 'declares nothing about containment (containsWorkerErrors is not true)';
+  return (
+    `${subject} ${declaration} — an uncaught throw inside a worker `
     + "will terminate this process instead of reaching the framework's error handler; wire error containment "
-    + 'into its WorkerLike adapter (see cluster/worker-mesh, Failure containment)';
+    + 'into its WorkerLike adapter (see cluster/worker-mesh, Failure containment)'
+  );
 }

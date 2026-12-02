@@ -100,7 +100,8 @@ async function spawnMediator(node: Node, name: string): Promise<Mediator> {
     return captured;
   }, name);
   await awaitCondition(() => captured !== null, {
-    timeoutMs: 4_000, label: `the ${name} instance was captured`,
+    timeoutMs: 4_000,
+    label: `the ${name} instance was captured`,
   });
   return { ref: ref as ActorRef<unknown>, internals: captured! as unknown as MediatorInternals };
 }
@@ -135,10 +136,7 @@ function recordGossipFrames(transport: InMemoryTransport): RecordedGossip[] {
 
 /** As `handleGossip` sees a frame arriving from `peer`. */
 function gossipFrom(mediator: Mediator, peer: NodeAddress, topics: string[]): void {
-  mediator.internals.handleGossip(
-    { kind: 'pubsub-gossip', from: peer.toJSON(), entries: topics, version: 1 },
-    peer,
-  );
+  mediator.internals.handleGossip({ kind: 'pubsub-gossip', from: peer.toJSON(), entries: topics, version: 1 }, peer);
 }
 
 describe('DistributedPubSub — the registry reaches a peer that joins later (#1193)', () => {
@@ -160,7 +158,8 @@ describe('DistributedPubSub — the registry reaches a peer that joins later (#1
     // emits the event, so the new peer is already there when the arm runs.
     const second = await startNode(51_602, [`${SYSTEM}@${HOST}:51601`]);
     await awaitCondition(() => frames.length > 0, {
-      timeoutMs: 5_000, intervalMs: 20,
+      timeoutMs: 5_000,
+      intervalMs: 20,
       label: 'the joining member was told about the topic',
     });
 

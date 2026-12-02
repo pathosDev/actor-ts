@@ -23,8 +23,7 @@ const MEASURED_AFTER_DECODING = /maxOutputBytes=\d+ \(got \d+\)/;
 describe('BodyCodec — decompression cap (#3)', () => {
   test('gzip: decoding past maxOutputBytes throws', async () => {
     const framed = await encodeBody(big, { compression: 'gzip' });
-    await expect(decodeBody(framed, { maxOutputBytes: 1024 }))
-      .rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
+    await expect(decodeBody(framed, { maxOutputBytes: 1024 })).rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
   });
 
   test('gzip: decoding within the cap succeeds', async () => {
@@ -37,13 +36,12 @@ describe('BodyCodec — decompression cap (#3)', () => {
     const framed = await encodeBody(big, { compression: 'none' });
     // `none` has nothing to abort — the bytes are already in hand, so this is
     // the one path that legitimately reports a measured size.
-    await expect(decodeBody(framed, { maxOutputBytes: 1024 }))
-      .rejects.toThrow(MEASURED_AFTER_DECODING);
+    await expect(decodeBody(framed, { maxOutputBytes: 1024 })).rejects.toThrow(MEASURED_AFTER_DECODING);
   });
 
   test('the default cap admits normal-sized bodies', async () => {
     const framed = await encodeBody(big, { compression: 'gzip' });
-    const out = await decodeBody(framed);   // default 512 MiB
+    const out = await decodeBody(framed); // default 512 MiB
     expect(out.payload.length).toBe(big.length);
   });
 
@@ -92,11 +90,11 @@ describe('BodyCodec — zstd decompression cap (#580)', () => {
     expect(
       await zstdDecompressorRung(),
       'These cases pin a bound that is applied before the output is allocated, '
-      + 'and only the node:zlib rung applies one — the other two decode first. '
-      + 'Something earlier in this process took that rung away; a mock.module is '
-      + 'the usual way, since it is process-wide and permanent and mock.restore() '
-      + 'does not undo one (#1422). The suppressing file has to re-mock node:zlib '
-      + 'with the real module and call resetCompressionCache() on both edges.',
+        + 'and only the node:zlib rung applies one — the other two decode first. '
+        + 'Something earlier in this process took that rung away; a mock.module is '
+        + 'the usual way, since it is process-wide and permanent and mock.restore() '
+        + 'does not undo one (#1422). The suppressing file has to re-mock node:zlib '
+        + 'with the real module and call resetCompressionCache() on both edges.',
     ).toBe('node-zlib');
   });
 
@@ -105,14 +103,12 @@ describe('BodyCodec — zstd decompression cap (#580)', () => {
     // the cap has to act on the frame's declared output, not on its size.
     const bomb = await encodeBody(new Uint8Array(64 * 1024 * 1024), { compression: 'zstd' });
     expect(bomb.length).toBeLessThan(64 * 1024);
-    await expect(decodeBody(bomb, { maxOutputBytes: 1024 }))
-      .rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
+    await expect(decodeBody(bomb, { maxOutputBytes: 1024 })).rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
   });
 
   test('zstd: decoding past maxOutputBytes throws', async () => {
     const framed = await encodeBody(big, { compression: 'zstd' });
-    await expect(decodeBody(framed, { maxOutputBytes: 1024 }))
-      .rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
+    await expect(decodeBody(framed, { maxOutputBytes: 1024 })).rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
   });
 
   test('zstd: decoding within the cap succeeds', async () => {
@@ -123,7 +119,7 @@ describe('BodyCodec — zstd decompression cap (#580)', () => {
 
   test('zstd: the default cap admits normal-sized bodies', async () => {
     const framed = await encodeBody(big, { compression: 'zstd' });
-    const out = await decodeBody(framed);   // default 512 MiB
+    const out = await decodeBody(framed); // default 512 MiB
     expect(out.payload.length).toBe(big.length);
   });
 
@@ -143,8 +139,7 @@ describe('BodyCodec — zstd decompression cap (#580)', () => {
       const framed = await encodeBody(payload, { compression });
       const atCap = await decodeBody(framed, { maxOutputBytes: payload.length });
       expect(atCap.payload.length).toBe(payload.length);
-      await expect(decodeBody(framed, { maxOutputBytes: payload.length - 1 }))
-        .rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
+      await expect(decodeBody(framed, { maxOutputBytes: payload.length - 1 })).rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
     }
   });
 

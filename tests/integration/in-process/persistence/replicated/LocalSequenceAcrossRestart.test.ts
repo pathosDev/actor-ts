@@ -69,13 +69,21 @@ class Counter extends ReplicatedEventSourcedActor<Command, Event, State> {
     this.persistenceId = persistenceId;
   }
 
-  initialState(): State { return { value: 0 }; }
+  initialState(): State {
+    return { value: 0 };
+  }
 
-  onEvent(state: State, event: Event): State { return { value: state.value + event.amount }; }
+  onEvent(state: State, event: Event): State {
+    return { value: state.value + event.amount };
+  }
 
-  protected override snapshotPolicy(): SnapshotPolicy<State, Event> { return this.policy; }
+  protected override snapshotPolicy(): SnapshotPolicy<State, Event> {
+    return this.policy;
+  }
 
-  override onRecoveryComplete(state: State): void { this.observations.recovered.push(state); }
+  override onRecoveryComplete(state: State): void {
+    this.observations.recovered.push(state);
+  }
 
   async onCommand(_state: State, command: Command): Promise<void> {
     await this.persist({ kind: 'added', amount: command.amount });
@@ -93,9 +101,7 @@ type Node = {
 };
 
 async function startNode(name: string, port: number): Promise<Node> {
-  const system = ActorSystem.create(name, ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off));
+  const system = ActorSystem.create(name, ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
   const journal = new InMemoryJournal();
   const snapshots = new InMemorySnapshotStore();
   system.extension(PersistenceExtensionId).configure({ journal, snapshotStore: snapshots });
@@ -147,7 +153,7 @@ async function ownEnvelopes(node: Node, persistenceId: string): Promise<Replicat
 const NEVER: SnapshotPolicy<State, Event> = () => false;
 
 describe('ReplicatedEventSourcedActor — seqAtReplica continues across a restart (found while #1497)', () => {
-  test('without a snapshot: the full replay restores the counter from this replica\'s own events', async () => {
+  test("without a snapshot: the full replay restores the counter from this replica's own events", async () => {
     const node = await startNode('local-sequence-replay', 83_301);
     try {
       // A peer's event with a far higher number of its own, ahead of ours: it
@@ -190,10 +196,13 @@ describe('ReplicatedEventSourcedActor — seqAtReplica continues across a restar
       const policy = everyNEvents<State, Event>(2);
       const first = await spawnRecovered(node, 'ls-snapshot', observations, policy, 'first');
       await persistAll(first, observations, [1, 2, 3]);
-      await awaitCondition(async () => {
-        const stored = (await node.snapshots.loadLatest<ReplicatedSnapshot<Event, State>>('ls-snapshot')).toNullable();
-        return stored !== null && stored.state.journalSeqAtSnapshot === 2 && stored.state.localSeq === 2;
-      }, { ...WAIT, label: 'the snapshot after the second event was written' });
+      await awaitCondition(
+        async () => {
+          const stored = (await node.snapshots.loadLatest<ReplicatedSnapshot<Event, State>>('ls-snapshot')).toNullable();
+          return stored !== null && stored.state.journalSeqAtSnapshot === 2 && stored.state.localSeq === 2;
+        },
+        { ...WAIT, label: 'the snapshot after the second event was written' },
+      );
       expect(await gracefulStop(first, TEARDOWN_BUDGET_MS)).toBe(true);
 
       const second = await spawnRecovered(node, 'ls-snapshot', observations, policy, 'second');

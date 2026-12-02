@@ -97,21 +97,32 @@ test('GCounter increments survive a restart of the incrementing node at the same
 test('an ORSet add by a node restarted at the same address is still present after the next merge', async () => {
   const handles = new Map<string, DistributedDataHandle>();
   const spec = startSpec(handles);
-  const hasOn = (role: string, element: string): boolean =>
-    handles.get(role)!.get<ORSet<string>>('cart')?.has(element) ?? false;
+  const hasOn = (role: string, element: string): boolean => handles.get(role)!.get<ORSet<string>>('cart')?.has(element) ?? false;
   try {
     await spec.start();
     await spec.advanceUntil(() => converged(spec, ROLES), { budgetMs: BUDGET_MS, description: 'three members up' });
     const before = handles.get('b')!;
-    before.update<ORSet<string>>('cart', () => ORSet.empty<string>(), (set) => set.add(before.selfReplicaId(), 'apple'));
+    before.update<ORSet<string>>(
+      'cart',
+      () => ORSet.empty<string>(),
+      (set) => set.add(before.selfReplicaId(), 'apple'),
+    );
     await settle(spec, () => ROLES.every((role) => hasOn(role, 'apple')), 'every node holds the apple');
-    before.update<ORSet<string>>('cart', () => ORSet.empty<string>(), (set) => set.remove('apple'));
+    before.update<ORSet<string>>(
+      'cart',
+      () => ORSet.empty<string>(),
+      (set) => set.remove('apple'),
+    );
     await settle(spec, () => ROLES.every((role) => !hasOn(role, 'apple')), 'every node removed the apple');
     expect(ROLES.map((role) => hasOn(role, 'apple'))).toEqual([false, false, false]);
 
     await spec.restart('b');
     const after = handles.get('b')!;
-    after.update<ORSet<string>>('cart', () => ORSet.empty<string>(), (set) => set.add(after.selfReplicaId(), 'apple'));
+    after.update<ORSet<string>>(
+      'cart',
+      () => ORSet.empty<string>(),
+      (set) => set.add(after.selfReplicaId(), 'apple'),
+    );
     await spec.advanceUntil(() => converged(spec, ROLES), { budgetMs: BUDGET_MS, description: 'the new run is up everywhere' });
     await settle(spec, () => ROLES.every((role) => hasOn(role, 'apple')), 'every node holds the re-added apple');
     expect(ROLES.map((role) => hasOn(role, 'apple'))).toEqual([true, true, true]);

@@ -28,8 +28,16 @@
 import type { PromClientAdapterOptions, PromClientAdapterOptionsType } from './PromClientAdapterOptions.js';
 import { DEFAULT_PROM_CLIENT_NAME_PREFIX, PromClientAdapterOptionsValidator } from './PromClientAdapterOptions.js';
 import type {
-  Counter, CounterOptions, Gauge, GaugeOptions, Histogram, HistogramOptions,
-  Labels, LabelValue, MetricSample, MetricsRegistry,
+  Counter,
+  CounterOptions,
+  Gauge,
+  GaugeOptions,
+  Histogram,
+  HistogramOptions,
+  Labels,
+  LabelValue,
+  MetricSample,
+  MetricsRegistry,
 } from './Metrics.js';
 import { OptionsError } from '../util/OptionsValidator.js';
 import { PROMETHEUS_METRIC_NAME_PATTERN } from './Constants.js';
@@ -102,8 +110,8 @@ export interface PromClientRegistryLike {
 }
 
 export type PromClientLike = {
-  Counter:   new (options: PromConstructorOpts) => PromClientCounter;
-  Gauge:     new (options: PromConstructorOpts) => PromClientGauge;
+  Counter: new (options: PromConstructorOpts) => PromClientCounter;
+  Gauge: new (options: PromConstructorOpts) => PromClientGauge;
   Histogram: new (options: PromConstructorOpts & { buckets?: number[] }) => PromClientHistogram;
 };
 
@@ -198,14 +206,13 @@ function refuseUnusableNamePrefix(namePrefix: unknown): void {
  * overview — reports the figures as unavailable rather than as zero while
  * this bridge is installed.
  */
-export function promClientRegistry(
-  options: PromClientAdapterOptions,
-): MetricsRegistry {
+export function promClientRegistry(options: PromClientAdapterOptions): MetricsRegistry {
   const settings = options as PromClientAdapterOptionsType;
   new PromClientAdapterOptionsValidator().validate(settings);
   refuseUnusableNamePrefix(settings.namePrefix);
   const {
-    client, registry,
+    client,
+    registry,
     namePrefix = DEFAULT_PROM_CLIENT_NAME_PREFIX,
     maxSeriesPerFamily = DEFAULT_MAX_SERIES_PER_FAMILY,
     maxFamilies = DEFAULT_MAX_FAMILIES,
@@ -258,7 +265,11 @@ export function promClientRegistry(
     return out;
   }
 
-  function getOrCreateCounter(name: string, labels: Labels | undefined, options2: CounterOptions | undefined): CounterEntry | null {
+  function getOrCreateCounter(
+    name: string,
+    labels: Labels | undefined,
+    options2: CounterOptions | undefined,
+  ): CounterEntry | null {
     const fullN = fullName(name);
     const existing = families.get(fullN);
     if (existing) {
@@ -276,8 +287,12 @@ export function promClientRegistry(
       registers: [registry],
     });
     const entry: CounterEntry = {
-      kind: 'counter', help: options2?.help ?? fullN, labelNames, impl,
-      series: new Set(), overflowed: false,
+      kind: 'counter',
+      help: options2?.help ?? fullN,
+      labelNames,
+      impl,
+      series: new Set(),
+      overflowed: false,
     };
     families.set(fullN, entry);
     return entry;
@@ -301,14 +316,22 @@ export function promClientRegistry(
       registers: [registry],
     });
     const entry: GaugeEntry = {
-      kind: 'gauge', help: options2?.help ?? fullN, labelNames, impl,
-      series: new Set(), overflowed: false,
+      kind: 'gauge',
+      help: options2?.help ?? fullN,
+      labelNames,
+      impl,
+      series: new Set(),
+      overflowed: false,
     };
     families.set(fullN, entry);
     return entry;
   }
 
-  function getOrCreateHistogram(name: string, labels: Labels | undefined, options2: HistogramOptions | undefined): HistogramEntry | null {
+  function getOrCreateHistogram(
+    name: string,
+    labels: Labels | undefined,
+    options2: HistogramOptions | undefined,
+  ): HistogramEntry | null {
     const fullN = fullName(name);
     const existing = families.get(fullN);
     if (existing) {
@@ -328,9 +351,13 @@ export function promClientRegistry(
       registers: [registry],
     });
     const entry: HistogramEntry = {
-      kind: 'histogram', help: options2?.help ?? fullN, labelNames,
-      buckets: [...buckets], impl,
-      series: new Set(), overflowed: false,
+      kind: 'histogram',
+      help: options2?.help ?? fullN,
+      labelNames,
+      buckets: [...buckets],
+      impl,
+      series: new Set(),
+      overflowed: false,
     };
     families.set(fullN, entry);
     return entry;
@@ -380,7 +407,9 @@ export function promClientRegistry(
           mirror += delta;
           child.inc(delta);
         },
-        get value(): number { return mirror; },
+        get value(): number {
+          return mirror;
+        },
       };
     },
 
@@ -406,7 +435,9 @@ export function promClientRegistry(
           mirror -= delta;
           child.dec(delta);
         },
-        get value(): number { return mirror; },
+        get value(): number {
+          return mirror;
+        },
       };
     },
 
@@ -435,10 +466,18 @@ export function promClientRegistry(
           }
           child.observe(v);
         },
-        get buckets(): ReadonlyArray<number> { return bucketsWithInf; },
-        get counts(): ReadonlyArray<number> { return counts; },
-        get sum(): number { return sum; },
-        get count(): number { return count; },
+        get buckets(): ReadonlyArray<number> {
+          return bucketsWithInf;
+        },
+        get counts(): ReadonlyArray<number> {
+          return counts;
+        },
+        get sum(): number {
+          return sum;
+        },
+        get count(): number {
+          return count;
+        },
       };
     },
 

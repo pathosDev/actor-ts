@@ -80,11 +80,7 @@ export function randomString(length: number, exists?: ExistsPredicate): string;
  * `length` characters from the classes `options` enables, drawing again while
  * `exists` answers `true`.  Both arguments are documented on the overload above.
  */
-export function randomString(
-  length: number,
-  options: RandomStringOptions,
-  exists?: ExistsPredicate,
-): string;
+export function randomString(length: number, options: RandomStringOptions, exists?: ExistsPredicate): string;
 export function randomString(
   length: number,
   optionsOrExists: RandomStringOptions | ExistsPredicate = {},
@@ -198,11 +194,7 @@ export function randomUuid(exists?: ExistsPredicate): string {
  * is what keeps `randomId(12)` on the anonymous-spawn and `ask` paths exactly as
  * cheap as it was.
  */
-function drawUntilFree(
-  helper: string,
-  generate: () => string,
-  exists: ExistsPredicate | undefined,
-): string {
+function drawUntilFree(helper: string, generate: () => string, exists: ExistsPredicate | undefined): string {
   if (exists === undefined) return generate();
   for (let attempt = 1; attempt <= MAXIMUM_DRAW_ATTEMPTS; attempt++) {
     const candidate = generate();
@@ -210,7 +202,7 @@ function drawUntilFree(
   }
   throw new Error(
     `${helper} drew ${MAXIMUM_DRAW_ATTEMPTS} candidates and exists() said every one was taken — `
-    + 'the space may have nothing free left in it, or the predicate may be inverted (true means taken)',
+      + 'the space may have nothing free left in it, or the predicate may be inverted (true means taken)',
   );
 }
 

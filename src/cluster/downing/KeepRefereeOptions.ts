@@ -76,7 +76,7 @@ export class KeepRefereeOptionsValidator extends OptionsValidator<KeepRefereeOpt
       this.fail(
         'refereeAddress',
         `must be a node address of the form system@host:port, as a member's address prints `
-        + `(${error instanceof Error ? error.message : String(error)})`,
+          + `(${error instanceof Error ? error.message : String(error)})`,
         value,
       );
     }

@@ -17,15 +17,11 @@ export const name = 'bigint spelling and range';
 export const description = 'a __bigint__ decodes from the canonical spelling only, within the 8192-bit range';
 
 export async function run({ loadEntry, runtime }) {
-  const {
-    CborDecoder,
-    CborEncodeError,
-    CborEncoder,
-    decodeJsonTree,
-    encodeJsonTree,
-    SerializationError,
-  } = await loadEntry('serialization');
-  const fail = (message) => { throw new Error(message); };
+  const { CborDecoder, CborEncodeError, CborEncoder, decodeJsonTree, encodeJsonTree, SerializationError } =
+    await loadEntry('serialization');
+  const fail = (message) => {
+    throw new Error(message);
+  };
 
   /** What `fn` threw, or `undefined` if it returned. */
   const thrownBy = (fn) => {

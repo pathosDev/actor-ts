@@ -1,5 +1,4 @@
 import type { SqliteJournal } from '../journals/SqliteJournal.js';
-import type { PersistentEvent } from '../JournalTypes.js';
 import { JournalError } from '../JournalTypes.js';
 import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload } from '../storage/PayloadCodec.js';
@@ -67,9 +66,7 @@ export class SqliteQuery extends InMemoryQuery {
     super(sqlite);
   }
 
-  override async currentEventsByTag<E>(
-    filter: TagFilter, fromOffset: Offset,
-  ): Promise<TaggedEvent<E>[]> {
+  override async currentEventsByTag<E>(filter: TagFilter, fromOffset: Offset): Promise<TaggedEvent<E>[]> {
     const spec = normalizeTagFilter(filter);
     const allTags = spec.all ?? [];
     const anyTags = spec.any ?? [];

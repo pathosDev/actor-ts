@@ -37,19 +37,27 @@ let releaseStop: () => void = () => {};
 
 function holdStop(): Promise<void> {
   events.push('held');
-  return new Promise<void>((resolve) => { releaseStop = resolve; });
+  return new Promise<void>((resolve) => {
+    releaseStop = resolve;
+  });
 }
 
 /** A child that holds its parent in `terminating` until released. */
 class SlowGrandchild extends Actor<string> {
-  override async postStop(): Promise<void> { await holdStop(); }
+  override async postStop(): Promise<void> {
+    await holdStop();
+  }
   override onReceive(): void {}
 }
 
 /** Stops slowly in its own `postStop`. */
 class SlowToStop extends Actor<string> {
-  override preStart(): void { events.push('sibling:start'); }
-  override async postStop(): Promise<void> { await holdStop(); }
+  override preStart(): void {
+    events.push('sibling:start');
+  }
+  override async postStop(): Promise<void> {
+    await holdStop();
+  }
   override onReceive(): void {}
 }
 
@@ -63,8 +71,12 @@ class WaitsForItsChild extends Actor<string> {
 }
 
 class Failing extends Actor<string> {
-  override preStart(): void { events.push('failing:start'); }
-  override onReceive(): void { throw new Error('boom'); }
+  override preStart(): void {
+    events.push('failing:start');
+  }
+  override onReceive(): void {
+    throw new Error('boom');
+  }
 }
 
 type ParentCommand = 'stop-sibling' | 'fail';
@@ -89,7 +101,10 @@ function parentOf(sibling: new () => Actor<string>): new () => Actor<ParentComma
     }
 
     override onReceive(message: ParentCommand): void {
-      if (message === 'stop-sibling') { this.context.stop(this.stopping!); return; }
+      if (message === 'stop-sibling') {
+        this.context.stop(this.stopping!);
+        return;
+      }
       this.failing!.tell('go');
     }
   };
@@ -108,21 +123,25 @@ async function failWhileSiblingStops(name: string, sibling: new () => Actor<stri
   system = ActorSystem.create(name, ActorSystemOptions.create().withLogger(new NoopLogger()));
   const parent = system.spawn(parentOf(sibling), 'parent');
   await awaitCondition(() => events.includes('sibling:start') && events.includes('failing:start'), {
-    timeoutMs: 2_000, label: 'both children started',
+    timeoutMs: 2_000,
+    label: 'both children started',
   });
 
   parent.tell('stop-sibling');
   await awaitCondition(() => events.includes('held'), {
-    timeoutMs: 2_000, label: 'the sibling is stopping, and held there',
+    timeoutMs: 2_000,
+    label: 'the sibling is stopping, and held there',
   });
   parent.tell('fail');
   await awaitCondition(() => events.filter((event) => event === 'failing:start').length === 2, {
-    timeoutMs: 2_000, label: 'the failing child was restarted',
+    timeoutMs: 2_000,
+    label: 'the failing child was restarted',
   });
 
   releaseStop();
   await awaitCondition(() => events.includes('sibling:terminated'), {
-    timeoutMs: 2_000, label: 'the sibling\'s watcher was told it terminated',
+    timeoutMs: 2_000,
+    label: "the sibling's watcher was told it terminated",
   });
   expect(events.filter((event) => event === 'sibling:start')).toHaveLength(1);
 }

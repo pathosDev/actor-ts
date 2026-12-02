@@ -16,12 +16,7 @@ import {
   readCoordinatedShutdownOptionsFromConfig,
   type CoordinatedShutdownConfiguration,
 } from '../../../src/CoordinatedShutdown.js';
-import {
-  HybridDispatcher,
-  ImmediateDispatcher,
-  MicrotaskDispatcher,
-  ThroughputDispatcher,
-} from '../../../src/Dispatcher.js';
+import { HybridDispatcher, ImmediateDispatcher, MicrotaskDispatcher, ThroughputDispatcher } from '../../../src/Dispatcher.js';
 import { NoopLogger } from '../../../src/Logger.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import { expectExactOptions } from '../../util/ExactOptions.js';
@@ -71,24 +66,15 @@ describe('actor-ts.system', () => {
   });
 
   test('an absent leaf stays absent rather than being defaulted in', () => {
-    expectExactOptions(
-      readSystemNameFromConfig(Config.parseString('actor-ts.system.shutdown-drain-timeout = 1s')),
-      undefined,
-    );
-    expectExactOptions(
-      readShutdownDrainTimeoutFromConfig(Config.parseString('actor-ts.system.name = "billing"')),
-      undefined,
-    );
+    expectExactOptions(readSystemNameFromConfig(Config.parseString('actor-ts.system.shutdown-drain-timeout = 1s')), undefined);
+    expectExactOptions(readShutdownDrainTimeoutFromConfig(Config.parseString('actor-ts.system.name = "billing"')), undefined);
   });
 
   test('a drain budget of 0 is the documented opt-out, not an absent leaf', () => {
     // `0` is falsy, so a reader that turned "no value" into `undefined` with
     // `||` would hand the constructor the 2s default for a system that asked
     // not to drain at all.
-    expectExactOptions(
-      readShutdownDrainTimeoutFromConfig(Config.parseString('actor-ts.system.shutdown-drain-timeout = 0')),
-      0,
-    );
+    expectExactOptions(readShutdownDrainTimeoutFromConfig(Config.parseString('actor-ts.system.shutdown-drain-timeout = 0')), 0);
   });
 
   test('a drain budget that is not a finite duration is refused by the reader', () => {
@@ -106,17 +92,11 @@ describe('actor-ts.logger.close-timeout', () => {
   });
 
   test('the leaf reaches its reader as a duration', () => {
-    expectExactOptions(
-      readLoggerCloseTimeoutFromConfig(Config.parseString('actor-ts.logger.close-timeout = 1500ms')),
-      1_500,
-    );
+    expectExactOptions(readLoggerCloseTimeoutFromConfig(Config.parseString('actor-ts.logger.close-timeout = 1500ms')), 1_500);
   });
 
   test('an absent leaf stays absent rather than being defaulted in', () => {
-    expectExactOptions(
-      readLoggerCloseTimeoutFromConfig(Config.parseString('actor-ts.logger.level = "warn"')),
-      undefined,
-    );
+    expectExactOptions(readLoggerCloseTimeoutFromConfig(Config.parseString('actor-ts.logger.level = "warn"')), undefined);
   });
 });
 
@@ -139,21 +119,14 @@ describe('actor-ts.actor', () => {
   });
 
   test('an absent leaf stays absent rather than being defaulted in', () => {
-    expectExactOptions(
-      readActorThroughputFromConfig(Config.parseString('actor-ts.actor.ask-timeout = 2s')),
-      undefined,
-    );
-    expectExactOptions(
-      readAskTimeoutFromConfig(Config.parseString('actor-ts.actor.throughput = 64')),
-      undefined,
-    );
+    expectExactOptions(readActorThroughputFromConfig(Config.parseString('actor-ts.actor.ask-timeout = 2s')), undefined);
+    expectExactOptions(readAskTimeoutFromConfig(Config.parseString('actor-ts.actor.throughput = 64')), undefined);
   });
 
   test('throughput is a count: a duration there is refused, and a non-positive one is clamped to 1', () => {
     // A bare integer reads the same through getInt and getDuration, so the
     // case above cannot tell the two accessors apart; a unit can.
-    expect(() => readActorThroughputFromConfig(Config.parseString('actor-ts.actor.throughput = 64ms')))
-      .toThrow(ConfigError);
+    expect(() => readActorThroughputFromConfig(Config.parseString('actor-ts.actor.throughput = 64ms'))).toThrow(ConfigError);
     // Clamped rather than rejected (#409): 0 would leave every actor
     // accepting mail and never reading it.
     expectExactOptions(readActorThroughputFromConfig(Config.parseString('actor-ts.actor.throughput = 0')), 1);
@@ -203,14 +176,12 @@ describe('actor-ts.mailbox.default', () => {
 
   test('an absent leaf stays absent rather than being defaulted in', () => {
     expectExactOptions(readDefaultMailboxFromConfig(Config.empty()), {});
-    expectExactOptions(
-      readDefaultMailboxFromConfig(Config.parseString('actor-ts.mailbox.default.capacity = 4')),
-      { capacity: 4 },
-    );
-    expectExactOptions(
-      readDefaultMailboxFromConfig(Config.parseString('actor-ts.mailbox.default.overflow = "drop-new"')),
-      { overflow: 'drop-new' },
-    );
+    expectExactOptions(readDefaultMailboxFromConfig(Config.parseString('actor-ts.mailbox.default.capacity = 4')), {
+      capacity: 4,
+    });
+    expectExactOptions(readDefaultMailboxFromConfig(Config.parseString('actor-ts.mailbox.default.overflow = "drop-new"')), {
+      overflow: 'drop-new',
+    });
   });
 
   test('a capacity of 0 or below is the off switch, so it reads as absent', () => {
@@ -258,14 +229,11 @@ describe('actor-ts.dispatcher', () => {
     expectExactOptions(readDispatcherOptionsFromConfig(config), { kind: 'throughput', throughput: 42 });
   });
 
-  test.each(['hybrid', 'immediate', 'microtask', 'throughput'] as const)(
-    '"%s" is a kind the reader names',
-    (kind) => {
-      const config = Config.parseString(`actor-ts.dispatcher.default = "${kind}"`);
+  test.each(['hybrid', 'immediate', 'microtask', 'throughput'] as const)('"%s" is a kind the reader names', (kind) => {
+    const config = Config.parseString(`actor-ts.dispatcher.default = "${kind}"`);
 
-      expectExactOptions(readDispatcherOptionsFromConfig(config), { kind });
-    },
-  );
+    expectExactOptions(readDispatcherOptionsFromConfig(config), { kind });
+  });
 
   test('the kind is matched whatever its case', () => {
     const config = Config.parseString('actor-ts.dispatcher.default = "MicroTask"');
@@ -277,25 +245,18 @@ describe('actor-ts.dispatcher', () => {
     expectExactOptions(readDispatcherOptionsFromConfig(Config.empty()), {});
     // The throughput kind with no count of its own: the count stays absent,
     // for the built-in one to fill.
-    expectExactOptions(
-      readDispatcherOptionsFromConfig(Config.parseString('actor-ts.dispatcher.default = "throughput"')),
-      { kind: 'throughput' },
-    );
+    expectExactOptions(readDispatcherOptionsFromConfig(Config.parseString('actor-ts.dispatcher.default = "throughput"')), {
+      kind: 'throughput',
+    });
     // A count with no kind: nothing named the throughput dispatcher, so the
     // count is not read.
-    expectExactOptions(
-      readDispatcherOptionsFromConfig(Config.parseString('actor-ts.dispatcher.throughput = 42')),
-      {},
-    );
+    expectExactOptions(readDispatcherOptionsFromConfig(Config.parseString('actor-ts.dispatcher.throughput = 42')), {});
   });
 
   test('an unrecognised kind reads as no kind, the same answer an unset one gets', () => {
     // So the one default the system applies covers a typo too, rather than a
     // second copy of "hybrid" living in the reader.
-    expectExactOptions(
-      readDispatcherOptionsFromConfig(Config.parseString('actor-ts.dispatcher.default = "fast"')),
-      {},
-    );
+    expectExactOptions(readDispatcherOptionsFromConfig(Config.parseString('actor-ts.dispatcher.default = "fast"')), {});
   });
 
   test('under the throughput kind the count is an integer: a duration there is refused', () => {
@@ -323,9 +284,7 @@ describe('actor-ts.dispatcher', () => {
 
 describe('the dispatcher a system builds from actor-ts.dispatcher', () => {
   async function dispatcherFor(dispatcher: ConfigObject): Promise<unknown> {
-    const options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withConfig({ 'actor-ts': { dispatcher } });
+    const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withConfig({ 'actor-ts': { dispatcher } });
     const system = ActorSystem.create('core-config-dispatcher', options);
     const built = system.dispatcher;
     await system.terminate();

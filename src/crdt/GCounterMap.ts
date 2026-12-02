@@ -1,9 +1,6 @@
 import type { Crdt, CrdtIdentityFunction, ReplicaId } from './Crdt.js';
 import { GCounter, type GCounterJson } from './GCounter.js';
-import {
-  assertPlainObject,
-  safeEntries,
-} from './CrdtWireValidation.js';
+import { assertPlainObject, safeEntries } from './CrdtWireValidation.js';
 
 /**
  * Map of grow-only counters — `Map<K, GCounter>` with a CRDT merge
@@ -43,10 +40,7 @@ export class GCounterMap<K> implements Crdt<GCounterMap<K>> {
   ) {}
 
   static empty<K>(options: GCounterMapOptions<K> = {}): GCounterMap<K> {
-    return new GCounterMap<K>(
-      new Map(),
-      options.identity ?? (defaultIdentity as (k: K) => string),
-    );
+    return new GCounterMap<K>(new Map(), options.identity ?? (defaultIdentity as (k: K) => string));
   }
 
   /** Bump the counter under `key` by `delta` (default 1) on `replica`. */
@@ -83,20 +77,27 @@ export class GCounterMap<K> implements Crdt<GCounterMap<K>> {
     return Array.from(this.entries.values(), (e) => [e.key, e.counter.value()] as const);
   }
 
-  has(key: K): boolean { return this.entries.has(this.identity(key)); }
+  has(key: K): boolean {
+    return this.entries.has(this.identity(key));
+  }
 
   /** @see {@link Crdt.customIdentity} */
   customIdentity(): CrdtIdentityFunction | undefined {
     return this.identity === defaultIdentity ? undefined : this.identity;
   }
 
-  get size(): number { return this.entries.size; }
+  get size(): number {
+    return this.entries.size;
+  }
 
   merge(other: GCounterMap<K>): GCounterMap<K> {
     const next = new Map(this.entries);
     for (const [id, entry] of other.entries) {
       const ours = next.get(id);
-      if (!ours) { next.set(id, entry); continue; }
+      if (!ours) {
+        next.set(id, entry);
+        continue;
+      }
       next.set(id, {
         key: ours.key,
         counter: ours.counter.merge(entry.counter),
@@ -135,12 +136,8 @@ export class GCounterMap<K> implements Crdt<GCounterMap<K>> {
     // replica's state invisibly on the way out (#767).
     return {
       kind: 'GCounterMap',
-      counters: Object.fromEntries(
-        Array.from(this.entries, ([id, entry]) => [id, entry.counter.toJSON()] as const),
-      ),
-      keyValues: Object.fromEntries(
-        Array.from(this.entries, ([id, entry]) => [id, JSON.stringify(entry.key)] as const),
-      ),
+      counters: Object.fromEntries(Array.from(this.entries, ([id, entry]) => [id, entry.counter.toJSON()] as const)),
+      keyValues: Object.fromEntries(Array.from(this.entries, ([id, entry]) => [id, JSON.stringify(entry.key)] as const)),
     };
   }
 
@@ -151,9 +148,7 @@ export class GCounterMap<K> implements Crdt<GCounterMap<K>> {
    * two ids that collapse onto one key merge their counters, which is the
    * same join `merge` would have produced had both arrived separately.
    */
-  static fromJSON<K>(
-    json: GCounterMapJson, options: GCounterMapOptions<K> = {},
-  ): GCounterMap<K> {
+  static fromJSON<K>(json: GCounterMapJson, options: GCounterMapOptions<K> = {}): GCounterMap<K> {
     if (json.kind !== 'GCounterMap') {
       throw new Error(`GCounterMap.fromJSON: unexpected kind ${json.kind}`);
     }
@@ -171,9 +166,10 @@ export class GCounterMap<K> implements Crdt<GCounterMap<K>> {
       const counter = GCounter.fromJSON(counterJson as unknown as GCounterJson);
       const id = custom === undefined ? wireId : custom(key);
       const existing = entries.get(id);
-      entries.set(id, existing === undefined
-        ? { key, counter }
-        : { key: existing.key, counter: existing.counter.merge(counter) });
+      entries.set(
+        id,
+        existing === undefined ? { key, counter } : { key: existing.key, counter: existing.counter.merge(counter) },
+      );
     }
     return new GCounterMap<K>(entries, identity);
   }

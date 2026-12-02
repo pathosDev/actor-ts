@@ -150,7 +150,12 @@ describe('Kubernetes recipe (#1012, #1013)', () => {
       const resource = endpointsPath('namespace', 'service').split('/')[5];
       expect(resource).toBe('endpoints');
       const role = documentOfKind(documents, 'Role')[0]!;
-      expect(/resources: \[([^\]]*)\]/.exec(role)![1]!.split(',').map((s) => s.trim().replace(/"/g, ''))).toContain(resource);
+      expect(
+        /resources: \[([^\]]*)\]/
+          .exec(role)![1]!
+          .split(',')
+          .map((s) => s.trim().replace(/"/g, '')),
+      ).toContain(resource);
       expect(/verbs: \[([^\]]*)\]/.exec(role)![1]).toContain('"get"');
       const binding = documentOfKind(documents, 'RoleBinding')[0]!;
       expect(/roleRef:\n\s+kind: Role\n\s+name: (\S+)/.exec(binding)![1]).toBe(metadataName(role));
@@ -163,8 +168,9 @@ describe('Kubernetes recipe (#1012, #1013)', () => {
     });
 
     test(`${page.language}: every variable the manifest sets is read by the sample or by src/`, () => {
-      const unread = [...env.keys()].filter((name) =>
-        !sample.includes(`process.env.${name}`) && !(name in USER_VARIABLES) && !source.includes(name));
+      const unread = [...env.keys()].filter(
+        (name) => !sample.includes(`process.env.${name}`) && !(name in USER_VARIABLES) && !source.includes(name),
+      );
       expect(unread).toEqual([]);
     });
 
@@ -198,9 +204,9 @@ describe('Kubernetes recipe (#1012, #1013)', () => {
     test(`${page.language}: the coordinated-shutdown page orders PreStop before SIGTERM, as this page does`, () => {
       // Kubernetes runs the hook to completion and only then signals the
       // container; that ordering is why the grace period has to cover both.
-      const shutdownPage = readNormalised(page.path.replace(
-        /operations[\\/]deployment[\\/]kubernetes\.mdx$/, join('fundamentals', 'coordinated-shutdown.mdx'),
-      ));
+      const shutdownPage = readNormalised(
+        page.path.replace(/operations[\\/]deployment[\\/]kubernetes\.mdx$/, join('fundamentals', 'coordinated-shutdown.mdx')),
+      );
       const heading = shutdownPage.search(/^## K8s[ -]PreStop[ -]integration$/im);
       expect(heading).toBeGreaterThan(-1);
       const sequence = /^```\n([\s\S]*?)^```/m.exec(shutdownPage.slice(heading))![1]!;

@@ -67,9 +67,7 @@ const onWindows = process.platform === 'win32';
 const verbose = process.env.ACTOR_TS_EXAMPLES_VERBOSE === '1';
 const filters = process.argv.slice(2);
 
-const manifest = JSON.parse(
-  await readFile(join(harnessDirectory, 'examples.manifest.json'), 'utf8'),
-);
+const manifest = JSON.parse(await readFile(join(harnessDirectory, 'examples.manifest.json'), 'utf8'));
 
 const discovered = await discoverExamples(examplesRoot);
 const classified = new Set(manifest.cases.map((entry) => entry.file));
@@ -82,9 +80,7 @@ if (discovered.length === 0) {
 }
 
 const unclassified = discovered.filter((file) => !classified.has(file));
-const stale = manifest.cases
-  .map((entry) => entry.file)
-  .filter((file) => !discovered.includes(file));
+const stale = manifest.cases.map((entry) => entry.file).filter((file) => !discovered.includes(file));
 
 if (unclassified.length > 0 || stale.length > 0) {
   for (const file of unclassified) {
@@ -95,7 +91,7 @@ if (unclassified.length > 0 || stale.length > 0) {
   }
   console.error(
     '\n  Every example is either run by this gate or skipped with a reason.'
-    + '\n  Add a { "file": …, "expect": … } entry, or a { "file": …, "skip": "why" } one.',
+      + '\n  Add a { "file": …, "expect": … } entry, or a { "file": …, "skip": "why" } one.',
   );
   process.exit(1);
 }
@@ -122,15 +118,12 @@ if (manifestProblems.length > 0) {
   process.exit(1);
 }
 
-const selected = manifest.cases.filter(
-  (entry) => filters.length === 0 || filters.some((needle) => entry.file.includes(needle)),
-);
+const selected = manifest.cases.filter((entry) => filters.length === 0 || filters.some((needle) => entry.file.includes(needle)));
 const runnable = selected.filter((entry) => entry.skip === undefined);
 const skipped = selected.filter((entry) => entry.skip !== undefined);
 
 console.log(
-  `→ example gate: ${runnable.length} runnable, ${skipped.length} skipped, `
-  + `${discovered.length} classified in total\n`,
+  `→ example gate: ${runnable.length} runnable, ${skipped.length} skipped, ` + `${discovered.length} classified in total\n`,
 );
 
 let failed = 0;
@@ -191,7 +184,9 @@ async function runExample(entry) {
   let output = '';
   let readySeen = entry.expect === undefined;
   let resolveReady;
-  const ready = new Promise((resolveReadyPromise) => { resolveReady = resolveReadyPromise; });
+  const ready = new Promise((resolveReadyPromise) => {
+    resolveReady = resolveReadyPromise;
+  });
   const absorb = (chunk) => {
     output += chunk.toString('utf8');
     if (!readySeen && output.includes(entry.expect)) {
@@ -208,9 +203,10 @@ async function runExample(entry) {
   });
   const timedOut = delay(timeoutMs).then(() => ({ kind: 'timeout' }));
 
-  const first = mode === 'serve'
-    ? await Promise.race([exited, timedOut, ready.then(() => ({ kind: 'ready' }))])
-    : await Promise.race([exited, timedOut]);
+  const first =
+    mode === 'serve'
+      ? await Promise.race([exited, timedOut, ready.then(() => ({ kind: 'ready' }))])
+      : await Promise.race([exited, timedOut]);
 
   if (first.kind === 'spawn-error') {
     await stop(child);
@@ -220,9 +216,10 @@ async function runExample(entry) {
     await stop(child);
     return {
       ok: false,
-      reason: mode === 'serve'
-        ? `never printed ${JSON.stringify(entry.expect)} within ${timeoutMs}ms`
-        : `did not exit within ${timeoutMs}ms`,
+      reason:
+        mode === 'serve'
+          ? `never printed ${JSON.stringify(entry.expect)} within ${timeoutMs}ms`
+          : `did not exit within ${timeoutMs}ms`,
       output,
     };
   }
@@ -237,9 +234,7 @@ async function runExample(entry) {
   if (first.code !== 0) {
     return {
       ok: false,
-      reason: first.signal !== null && first.signal !== undefined
-        ? `killed by ${first.signal}`
-        : `exited ${first.code}`,
+      reason: first.signal !== null && first.signal !== undefined ? `killed by ${first.signal}` : `exited ${first.code}`,
       output,
     };
   }
@@ -313,7 +308,11 @@ function signalGroup(child, signal) {
   try {
     process.kill(-child.pid, signal);
   } catch {
-    try { child.kill(signal); } catch { /* already gone */ }
+    try {
+      child.kill(signal);
+    } catch {
+      /* already gone */
+    }
   }
 }
 
@@ -343,8 +342,12 @@ async function discoverExamples(root) {
   return found.sort();
 }
 
-function toPosixPath(path) { return path.split(sep).join(posix.sep); }
-function toNativePath(path) { return path.split(posix.sep).join(sep); }
+function toPosixPath(path) {
+  return path.split(sep).join(posix.sep);
+}
+function toNativePath(path) {
+  return path.split(posix.sep).join(sep);
+}
 
 function delay(ms) {
   return new Promise((resolveDelay) => {
@@ -356,5 +359,8 @@ function delay(ms) {
 function indent(text) {
   const body = text.trimEnd();
   if (body === '') return '';
-  return `${body.split('\n').map((line) => `    │ ${line}`).join('\n')}\n`;
+  return `${body
+    .split('\n')
+    .map((line) => `    │ ${line}`)
+    .join('\n')}\n`;
 }

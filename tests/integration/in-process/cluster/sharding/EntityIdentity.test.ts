@@ -29,7 +29,9 @@ type IdentityReport = {
 class IdentityEntity extends Actor<Command> {
   private seenInPreStart = '';
 
-  override preStart(): void { this.seenInPreStart = this.entityId; }
+  override preStart(): void {
+    this.seenInPreStart = this.entityId;
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -123,11 +125,9 @@ describe('a sharded entity knows its own id', () => {
     expect(again.entityId).toBe('a.b@x.com');
   });
 
-  test('every entity gets its own id, not the shard\'s or a neighbour\'s', async () => {
+  test("every entity gets its own id, not the shard's or a neighbour's", async () => {
     const ids = Array.from({ length: 12 }, (_, i) => `tenant-${i}`);
-    const reports = await Promise.all(
-      ids.map((id) => region.ask<IdentityReport>({ id, kind: 'who-am-i' }, 3_000)),
-    );
+    const reports = await Promise.all(ids.map((id) => region.ask<IdentityReport>({ id, kind: 'who-am-i' }, 3_000)));
 
     expect(reports.map((report) => report.entityId)).toEqual(ids);
   });

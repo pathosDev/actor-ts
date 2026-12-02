@@ -47,9 +47,7 @@ afterEach(async () => {
 });
 
 async function startNode(name: string, port: number, config?: ConfigObject): Promise<Cluster> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (config) systemOptions.withConfig(config);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
@@ -86,12 +84,15 @@ async function twoNodeCluster(prefix: string, basePort: number, config?: ConfigO
   const bOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const bSystem = ActorSystem.create(`${prefix}-b`, bOptions);
   systems.push(bSystem);
-  const b = await Cluster.join(bSystem, ClusterOptions.create()
-    .withHost('h')
-    .withPort(basePort + 1)
-    .withTransport(new InMemoryTransport(new NodeAddress(`${prefix}-b`, 'h', basePort + 1)))
-    .withGossipIntervalMs(80)
-    .withSeeds([`${prefix}-a@h:${basePort}`]));
+  const b = await Cluster.join(
+    bSystem,
+    ClusterOptions.create()
+      .withHost('h')
+      .withPort(basePort + 1)
+      .withTransport(new InMemoryTransport(new NodeAddress(`${prefix}-b`, 'h', basePort + 1)))
+      .withGossipIntervalMs(80)
+      .withSeeds([`${prefix}-a@h:${basePort}`]),
+  );
   clusters.push(b);
   await awaitCondition(() => a.upMembers().length >= 2, {
     timeoutMs: 4_000,
@@ -104,19 +105,14 @@ async function twoNodeCluster(prefix: string, basePort: number, config?: ConfigO
 describe('DistributedData pending-quorum cap', () => {
   test('a quorum write past the cap is refused, naming the knob', async () => {
     const a = await twoNodeCluster('cap-write', 47_301);
-    const distributedDataOptions = DistributedDataOptions.create()
-      .withMaxPendingQuorumRequests(2)
-      .withMaxQuorumTimeout(0);
+    const distributedDataOptions = DistributedDataOptions.create().withMaxPendingQuorumRequests(2).withMaxQuorumTimeout(0);
     const handle = a.system.extension(DistributedDataId).start(a, distributedDataOptions);
 
     // Node b never acks, so each of these occupies a slot for its full
     // deadline.  The first two fit the cap; the third has nowhere to go.
-    park(handle.updateAsync('k', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 30_000 }));
-    park(handle.updateAsync('k', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 30_000 }));
-    const third = handle.updateAsync('k', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 30_000 });
+    park(handle.updateAsync('k', GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 30_000 }));
+    park(handle.updateAsync('k', GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 30_000 }));
+    const third = handle.updateAsync('k', GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 30_000 });
 
     // Refused, not hung: the whole value of the cap is that the caller gets an
     // error instead of a promise the mailbox quietly orphaned.
@@ -127,15 +123,14 @@ describe('DistributedData pending-quorum cap', () => {
     // Same contract as a quorum timeout: the value is applied locally before
     // the quorum starts, and a refusal does not roll it back.
     const a = await twoNodeCluster('cap-local', 47_311);
-    const distributedDataOptions = DistributedDataOptions.create()
-      .withMaxPendingQuorumRequests(1)
-      .withMaxQuorumTimeout(0);
+    const distributedDataOptions = DistributedDataOptions.create().withMaxPendingQuorumRequests(1).withMaxQuorumTimeout(0);
     const handle = a.system.extension(DistributedDataId).start(a, distributedDataOptions);
 
-    park(handle.updateAsync('parked', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 30_000 }));
-    const refused = handle.updateAsync('counted', GCounter.empty,
-      (c) => c.increment('a', 5), { consistency: 'all', timeoutMs: 30_000 });
+    park(handle.updateAsync('parked', GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 30_000 }));
+    const refused = handle.updateAsync('counted', GCounter.empty, (c) => c.increment('a', 5), {
+      consistency: 'all',
+      timeoutMs: 30_000,
+    });
 
     await expect(refused).rejects.toThrow(/refused a quorum write/);
     expect(handle.get<GCounter>('counted')?.value()).toBe(5);
@@ -145,13 +140,10 @@ describe('DistributedData pending-quorum cap', () => {
     // Two half-budgets would only make the reachable total harder to state:
     // what the cap bounds is unsettled promises, and both flavours cost one.
     const a = await twoNodeCluster('cap-shared', 47_321);
-    const distributedDataOptions = DistributedDataOptions.create()
-      .withMaxPendingQuorumRequests(1)
-      .withMaxQuorumTimeout(0);
+    const distributedDataOptions = DistributedDataOptions.create().withMaxPendingQuorumRequests(1).withMaxQuorumTimeout(0);
     const handle = a.system.extension(DistributedDataId).start(a, distributedDataOptions);
 
-    park(handle.updateAsync('k', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 30_000 }));
+    park(handle.updateAsync('k', GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 30_000 }));
     const refusedRead = handle.getAsync<GCounter>('k', { consistency: 'all', timeoutMs: 30_000 });
 
     await expect(refusedRead).rejects.toThrow(/refused a quorum read/);
@@ -168,16 +160,24 @@ describe('DistributedData pending-quorum cap', () => {
     // count, not the outcome: timing out is fine, vanishing is not.
     const a = await twoNodeCluster('cap-burst', 47_341);
     const distributedDataOptions = DistributedDataOptions.create()
-      .withMaxPendingQuorumRequests(0)     // nothing refused — every request must be tracked
+      .withMaxPendingQuorumRequests(0) // nothing refused — every request must be tracked
       .withMaxQuorumTimeout(0);
     const handle = a.system.extension(DistributedDataId).start(a, distributedDataOptions);
 
-    const BURST = 12_000;                  // comfortably past the old 10 000 bound
+    const BURST = 12_000; // comfortably past the old 10 000 bound
     let settled = 0;
     const attempts = Array.from({ length: BURST }, (_, n) =>
-      handle.updateAsync(`k${n}`, GCounter.empty, (c) => c.increment('a', 1),
-        { consistency: 'all', timeoutMs: 150 })
-        .then(() => { settled++; }, () => { settled++; }));
+      handle
+        .updateAsync(`k${n}`, GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 150 })
+        .then(
+          () => {
+            settled++;
+          },
+          () => {
+            settled++;
+          },
+        ),
+    );
 
     await Promise.all(attempts);
     expect(settled).toBe(BURST);
@@ -185,17 +185,23 @@ describe('DistributedData pending-quorum cap', () => {
 
   test('0 disables the cap — the requests park instead of being refused', async () => {
     const a = await twoNodeCluster('cap-off', 47_331);
-    const distributedDataOptions = DistributedDataOptions.create()
-      .withMaxPendingQuorumRequests(0)
-      .withMaxQuorumTimeout(0);
+    const distributedDataOptions = DistributedDataOptions.create().withMaxPendingQuorumRequests(0).withMaxQuorumTimeout(0);
     const handle = a.system.extension(DistributedDataId).start(a, distributedDataOptions);
 
-    const attempts = [0, 1, 2].map((n) => handle.updateAsync(`k${n}`, GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 150 }));
+    const attempts = [0, 1, 2].map((n) =>
+      handle.updateAsync(`k${n}`, GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 150 }),
+    );
 
     // All three were tracked, so all three fail the *deadline* rather than the
     // cap — the distinction the error message carries.
-    const reasons = await Promise.all(attempts.map((p) => p.then(() => '', (e: Error) => e.message)));
+    const reasons = await Promise.all(
+      attempts.map((p) =>
+        p.then(
+          () => '',
+          (e: Error) => e.message,
+        ),
+      ),
+    );
     for (const reason of reasons) expect(reason).toMatch(/timed out after 150ms/);
   });
 
@@ -212,10 +218,11 @@ describe('DistributedData pending-quorum cap', () => {
     });
     const handle = a.system.extension(DistributedDataId).start(a);
 
-    park(handle.updateAsync('k', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 20_000 }));
-    const refused = handle.updateAsync('k', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 20_000 });
+    park(handle.updateAsync('k', GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 20_000 }));
+    const refused = handle.updateAsync('k', GCounter.empty, (c) => c.increment('a', 1), {
+      consistency: 'all',
+      timeoutMs: 20_000,
+    });
 
     await expect(refused).rejects.toThrow(/max-pending-quorum-requests = 1/);
   });
@@ -230,8 +237,10 @@ describe('DistributedData quorum-timeout ceiling', () => {
     // Ten minutes asked for; 120 ms is what the replica is willing to hold a
     // slot for.  Without the ceiling this test would hang for the ten.
     const started = Date.now();
-    const clamped = handle.updateAsync('k', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 600_000 });
+    const clamped = handle.updateAsync('k', GCounter.empty, (c) => c.increment('a', 1), {
+      consistency: 'all',
+      timeoutMs: 600_000,
+    });
 
     await expect(clamped).rejects.toThrow(/timed out after 120ms/);
     expect(Date.now() - started).toBeLessThan(10_000);
@@ -255,8 +264,13 @@ describe('DistributedData quorum-timeout ceiling', () => {
     const stillPending = Symbol('still pending');
     let marker: ReturnType<typeof setTimeout> | undefined;
     const settled = await Promise.race([
-      read.then(() => 'resolved' as const, (error: Error) => error.message),
-      new Promise<typeof stillPending>((resolve) => { marker = setTimeout(() => resolve(stillPending), 4_000); }),
+      read.then(
+        () => 'resolved' as const,
+        (error: Error) => error.message,
+      ),
+      new Promise<typeof stillPending>((resolve) => {
+        marker = setTimeout(() => resolve(stillPending), 4_000);
+      }),
     ]);
     clearTimeout(marker);
     expect(settled).toMatch(/cut short by maxQuorumTimeout after 120ms of the 600000ms requested/);
@@ -270,8 +284,9 @@ describe('DistributedData quorum-timeout ceiling', () => {
     const a = await twoNodeCluster('ceiling-read-refused', 47_431);
     const distributedDataOptions = DistributedDataOptions.create().withMaxQuorumTimeout(150);
     const handle = a.system.extension(DistributedDataId).start(a, distributedDataOptions);
-    await expect(handle.getAsync<GCounter>('k', { consistency: 'all', timeoutMs: 5_000 }))
-      .rejects.toThrow(/cut short by maxQuorumTimeout/);
+    await expect(handle.getAsync<GCounter>('k', { consistency: 'all', timeoutMs: 5_000 })).rejects.toThrow(
+      /cut short by maxQuorumTimeout/,
+    );
   }, 10_000);
 
   test('a timeout under the ceiling is left alone', async () => {
@@ -311,8 +326,7 @@ describe('DistributedData default quorum deadline (#856)', () => {
     });
     const handle = a.system.extension(DistributedDataId).start(a);
 
-    const unacknowledged = handle.updateAsync('k', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all' });
+    const unacknowledged = handle.updateAsync('k', GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all' });
 
     await expect(unacknowledged).rejects.toThrow(/timed out after 150ms/);
   }, 10_000);
@@ -341,8 +355,7 @@ describe('DistributedData default quorum deadline (#856)', () => {
     });
     const handle = a.system.extension(DistributedDataId).start(a);
 
-    const clamped = handle.updateAsync('k', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all' });
+    const clamped = handle.updateAsync('k', GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all' });
 
     await expect(clamped).rejects.toThrow(/timed out after 120ms/);
   }, 10_000);
@@ -358,7 +371,9 @@ describe('DistributedData default quorum deadline (#856)', () => {
     // A block body, so the arrow returns nothing: a `start` that wrongly
     // succeeds would otherwise hand the matcher its handle to print, and the
     // handle reaches the whole actor system.
-    expect(() => { a.system.extension(DistributedDataId).start(a); }).toThrow(/quorumTimeout/);
+    expect(() => {
+      a.system.extension(DistributedDataId).start(a);
+    }).toThrow(/quorumTimeout/);
   });
 });
 
@@ -366,32 +381,29 @@ describe('DistributedData quorum metrics', () => {
   test('pending depth, timeouts and refusals are all observable', async () => {
     const a = await twoNodeCluster('metrics', 47_371);
     const registry = a.system.extension(MetricsExtensionId).enable();
-    const distributedDataOptions = DistributedDataOptions.create()
-      .withMaxPendingQuorumRequests(1)
-      .withMaxQuorumTimeout(0);
+    const distributedDataOptions = DistributedDataOptions.create().withMaxPendingQuorumRequests(1).withMaxQuorumTimeout(0);
     const handle = a.system.extension(DistributedDataId).start(a, distributedDataOptions);
 
-    const parked = handle.updateAsync('k', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 150 });
+    const parked = handle.updateAsync('k', GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 150 });
     park(parked);
-    await awaitCondition(
-      () => registry.gauge('distributed_data_quorum_pending').value === 1,
-      { timeoutMs: 4_000, intervalMs: 10, label: 'the pending gauge rose' },
-    );
+    await awaitCondition(() => registry.gauge('distributed_data_quorum_pending').value === 1, {
+      timeoutMs: 4_000,
+      intervalMs: 10,
+      label: 'the pending gauge rose',
+    });
 
-    await expect(handle.updateAsync('k', GCounter.empty,
-      (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 150 }))
-      .rejects.toThrow(/refused a quorum write/);
-    expect(registry.counter('distributed_data_quorum_rejected_total', { operation: 'write' }).value)
-      .toBe(1);
+    await expect(
+      handle.updateAsync('k', GCounter.empty, (c) => c.increment('a', 1), { consistency: 'all', timeoutMs: 150 }),
+    ).rejects.toThrow(/refused a quorum write/);
+    expect(registry.counter('distributed_data_quorum_rejected_total', { operation: 'write' }).value).toBe(1);
 
     // The timeout path both counts and releases the slot, so a replica that
     // is merely slow does not look like one that is stuck.
-    await awaitCondition(
-      () => registry.gauge('distributed_data_quorum_pending').value === 0,
-      { timeoutMs: 4_000, intervalMs: 10, label: 'the pending gauge fell back' },
-    );
-    expect(registry.counter('distributed_data_quorum_timeouts_total', { operation: 'write' }).value)
-      .toBe(1);
+    await awaitCondition(() => registry.gauge('distributed_data_quorum_pending').value === 0, {
+      timeoutMs: 4_000,
+      intervalMs: 10,
+      label: 'the pending gauge fell back',
+    });
+    expect(registry.counter('distributed_data_quorum_timeouts_total', { operation: 'write' }).value).toBe(1);
   });
 });

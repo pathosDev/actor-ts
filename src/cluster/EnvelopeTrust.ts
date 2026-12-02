@@ -128,11 +128,17 @@ function admits(entry: string, path: string): boolean {
 export class EnvelopeTrust {
   private readonly trustedSelectionPaths: readonly string[];
   /** Refusals counted since each reason last reached the log. */
-  private readonly suppressed: Record<EnvelopeRefusalReason, number> =
-    { 'system-path': 0, 'guardian-path': 0, 'not-allow-listed': 0 };
+  private readonly suppressed: Record<EnvelopeRefusalReason, number> = {
+    'system-path': 0,
+    'guardian-path': 0,
+    'not-allow-listed': 0,
+  };
   /** When each reason last reached the log — `0` so the first one always does. */
-  private readonly lastReportedAt: Record<EnvelopeRefusalReason, number> =
-    { 'system-path': 0, 'guardian-path': 0, 'not-allow-listed': 0 };
+  private readonly lastReportedAt: Record<EnvelopeRefusalReason, number> = {
+    'system-path': 0,
+    'guardian-path': 0,
+    'not-allow-listed': 0,
+  };
 
   constructor(
     private readonly system: ActorSystem,
@@ -170,9 +176,7 @@ export class EnvelopeTrust {
     if (segments.length === 1) return 'guardian-path';
     if (!this.untrustedMode) return null;
     const path = guardianRootedPath(segments);
-    return this.trustedSelectionPaths.some((entry) => admits(entry, path))
-      ? null
-      : 'not-allow-listed';
+    return this.trustedSelectionPaths.some((entry) => admits(entry, path)) ? null : 'not-allow-listed';
   }
 
   /**
@@ -201,23 +205,24 @@ export class EnvelopeTrust {
    * names the party an operator would firewall.
    */
   report(from: NodeAddress, frame: RefusedFrameKind, reason: EnvelopeRefusalReason): void {
-    metricsOf(this.system).counter(
-      'cluster_envelope_refusals_total', { reason, frame },
-      {
-        help: 'Cumulative count of inbound envelopes refused because their target path '
-          + 'was outside what this node accepts by name.',
-      },
-    ).inc();
+    metricsOf(this.system)
+      .counter(
+        'cluster_envelope_refusals_total',
+        { reason, frame },
+        {
+          help:
+            'Cumulative count of inbound envelopes refused because their target path '
+            + 'was outside what this node accepts by name.',
+        },
+      )
+      .inc();
     this.suppressed[reason] += 1;
     const now = Date.now();
     if (now - this.lastReportedAt[reason] < ENVELOPE_REFUSAL_REPORT_INTERVAL_MS) return;
     this.lastReportedAt[reason] = now;
     const count = this.suppressed[reason];
     this.suppressed[reason] = 0;
-    this.log.warn(
-      `refused ${count} inbound ${frame} frame(s) — ${this.refusalDetail(reason)}; `
-      + `most recently from ${from}`,
-    );
+    this.log.warn(`refused ${count} inbound ${frame} frame(s) — ${this.refusalDetail(reason)}; ` + `most recently from ${from}`);
   }
 
   /** The operator-facing half of one {@link EnvelopeRefusalReason}. */
@@ -226,14 +231,17 @@ export class EnvelopeTrust {
     // incoming message, which is the exemption the delegation rule carves out —
     // and it is the same shape as `Cluster.refusalDetail` one seam over.
     if (reason === 'system-path') {
-      return 'the target path is under /system, which is reachable only through the '
-        + 'handler its owner registered, never by name';
+      return (
+        'the target path is under /system, which is reachable only through the ' + 'handler its owner registered, never by name'
+      );
     }
     if (reason === 'guardian-path') {
       return 'the target path is a guardian itself (such as /user), which is never addressable by name';
     }
-    return `untrusted-mode is on and the target path is not in trusted-selection-paths `
+    return (
+      `untrusted-mode is on and the target path is not in trusted-selection-paths `
       + `(${this.trustedSelectionPaths.length} entr`
-      + `${this.trustedSelectionPaths.length === 1 ? 'y' : 'ies'})`;
+      + `${this.trustedSelectionPaths.length === 1 ? 'y' : 'ies'})`
+    );
   }
 }

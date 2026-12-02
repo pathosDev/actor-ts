@@ -1,10 +1,6 @@
 import { armChainedTimeout, type Cancellable, unreferencedHostTimers } from '../Scheduler.js';
 import { MAX_TIMER_DELAY_MS } from '../util/Constants.js';
-import {
-  redactErrorCredentials,
-  redactParsedUrlCredentials,
-  redactUrlCredentials,
-} from '../util/RedactUrlCredentials.js';
+import { redactErrorCredentials, redactParsedUrlCredentials, redactUrlCredentials } from '../util/RedactUrlCredentials.js';
 import {
   DEFAULT_HTTP_CLIENT_MAX_REDIRECTS,
   DEFAULT_HTTP_CLIENT_MAX_RESPONSE_BYTES,
@@ -13,12 +9,7 @@ import {
   HttpClientOptionsValidator,
   HttpClientRequestLimitsValidator,
 } from './HttpClientOptions.js';
-import type {
-  HttpClientOptions,
-  HttpClientOptionsType,
-  HttpClientRequestLimits,
-  HttpRedirectMode,
-} from './HttpClientOptions.js';
+import type { HttpClientOptions, HttpClientOptionsType, HttpClientRequestLimits, HttpRedirectMode } from './HttpClientOptions.js';
 import type { HttpMethod } from './Types.js';
 
 /**
@@ -36,11 +27,7 @@ const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]
  * token to whichever host the previous one nominated — the exact credential
  * leak #625 assumed could not happen.
  */
-const CROSS_ORIGIN_STRIPPED_HEADERS: readonly string[] = [
-  'authorization',
-  'cookie',
-  'proxy-authorization',
-];
+const CROSS_ORIGIN_STRIPPED_HEADERS: readonly string[] = ['authorization', 'cookie', 'proxy-authorization'];
 
 /** Headers that describe a body, dropped with it when a hop rewrites to GET. */
 const BODY_DESCRIBING_HEADERS: readonly string[] = [
@@ -122,7 +109,7 @@ export class HttpResponseTooLargeError extends Error {
   ) {
     super(
       `HTTP response body from ${url} exceeded maxResponseBytes=${maxResponseBytes} `
-      + '— raise it on the request or on the HttpClient, or stream the endpoint yourself.',
+        + '— raise it on the request or on the HttpClient, or stream the endpoint yourself.',
     );
     this.name = 'HttpResponseTooLargeError';
   }
@@ -323,31 +310,24 @@ export class HttpClient {
     const from = redactParsedUrlCredentials(current);
     const to = target === undefined ? redactUrlCredentials(location) : redactParsedUrlCredentials(target);
     if (redirect === 'error') {
-      throw new HttpRedirectError(
-        `${from} answered ${status} redirecting to ${to}, and redirect is 'error'.`,
-        from, to, hops,
-      );
+      throw new HttpRedirectError(`${from} answered ${status} redirecting to ${to}, and redirect is 'error'.`, from, to, hops);
     }
     if (hops >= maxRedirects) {
       throw new HttpRedirectError(
         `${from} answered ${status} redirecting to ${to}, past maxRedirects=${maxRedirects}.`,
-        from, to, hops,
+        from,
+        to,
+        hops,
       );
     }
     if (target === undefined) {
-      throw new HttpRedirectError(
-        `${from} answered ${status} with an unparseable Location: ${to}`,
-        from, to, hops,
-      );
+      throw new HttpRedirectError(`${from} answered ${status} with an unparseable Location: ${to}`, from, to, hops);
     }
     // The platform refuses a non-HTTP(S) redirect target; a hand-rolled loop
     // that does not would let one hostile response turn an API call into a
     // `file:` read on a runtime whose fetch speaks that scheme.
     if (!FOLLOWABLE_SCHEMES.has(target.protocol)) {
-      throw new HttpRedirectError(
-        `${from} answered ${status} redirecting to a non-HTTP(S) target: ${to}`,
-        from, to, hops,
-      );
+      throw new HttpRedirectError(`${from} answered ${status} redirecting to a non-HTTP(S) target: ${to}`, from, to, hops);
     }
     return target;
   }
@@ -365,9 +345,10 @@ export class HttpClient {
     if (to.origin !== from.origin) {
       for (const name of CROSS_ORIGIN_STRIPPED_HEADERS) delete headers[name];
     }
-    const rewriteToGet = status === 303
-      ? hop.method !== 'GET' && hop.method !== 'HEAD'
-      : (status === 301 || status === 302) && hop.method === 'POST';
+    const rewriteToGet =
+      status === 303
+        ? hop.method !== 'GET' && hop.method !== 'HEAD'
+        : (status === 301 || status === 302) && hop.method === 'POST';
     if (!rewriteToGet) return { method: hop.method, headers, body: hop.body };
     for (const name of BODY_DESCRIBING_HEADERS) delete headers[name];
     return { method: 'GET', headers, body: undefined };
@@ -382,15 +363,21 @@ export class HttpClient {
   ): Promise<HttpClientResponse> {
     const buffer = await this.readCappedBody(response, url, maxResponseBytes, controller);
     const outHeaders: Record<string, string> = {};
-    response.headers.forEach((v, k) => { outHeaders[k.toLowerCase()] = v; });
+    response.headers.forEach((v, k) => {
+      outHeaders[k.toLowerCase()] = v;
+    });
     const answeredBy = url.toString();
     return {
       status: response.status,
       headers: outHeaders,
       body: buffer,
       url: answeredBy,
-      text(): string { return new TextDecoder().decode(buffer); },
-      json<T = unknown>(): T { return JSON.parse(new TextDecoder().decode(buffer)) as T; },
+      text(): string {
+        return new TextDecoder().decode(buffer);
+      },
+      json<T = unknown>(): T {
+        return JSON.parse(new TextDecoder().decode(buffer)) as T;
+      },
     };
   }
 
@@ -410,12 +397,7 @@ export class HttpClient {
    * A `null` body is not an error — 204, 304 and every HEAD response have no
    * stream at all, which `arrayBuffer()` used to paper over.
    */
-  private async readCappedBody(
-    response: Response,
-    url: URL,
-    maxBytes: number,
-    controller: AbortController,
-  ): Promise<Uint8Array> {
+  private async readCappedBody(response: Response, url: URL, maxBytes: number, controller: AbortController): Promise<Uint8Array> {
     const stream = response.body;
     if (stream === null) return new Uint8Array(0);
     const reader = stream.getReader();

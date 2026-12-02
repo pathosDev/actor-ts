@@ -13,9 +13,10 @@ describe('cached — basic round-trip', () => {
   test('first call runs handler; subsequent calls hit cache', async () => {
     const cache = new InMemoryCache();
     let calls = 0;
-    const handler = cached({ cache, ttlMs: 5_000, key: (request) => request.path })(
-      () => { calls++; return completeJson(Status.OK, { n: calls }); },
-    );
+    const handler = cached({ cache, ttlMs: 5_000, key: (request) => request.path })(() => {
+      calls++;
+      return completeJson(Status.OK, { n: calls });
+    });
     const r1 = await handler(makeRequest('/users/1'));
     const r2 = await handler(makeRequest('/users/1'));
     expect(r1.body).toEqual({ n: 1 });
@@ -26,9 +27,10 @@ describe('cached — basic round-trip', () => {
   test('different keys → independent cache slots', async () => {
     const cache = new InMemoryCache();
     let calls = 0;
-    const handler = cached({ cache, ttlMs: 5_000, key: (request) => request.path })(
-      () => { calls++; return complete(Status.OK, String(calls)); },
-    );
+    const handler = cached({ cache, ttlMs: 5_000, key: (request) => request.path })(() => {
+      calls++;
+      return complete(Status.OK, String(calls));
+    });
     await handler(makeRequest('/users/1'));
     await handler(makeRequest('/users/2'));
     await handler(makeRequest('/users/1'));
@@ -38,9 +40,10 @@ describe('cached — basic round-trip', () => {
   test('TTL: cache entry expires and the handler is rerun', async () => {
     const cache = new InMemoryCache();
     let calls = 0;
-    const handler = cached({ cache, ttlMs: 30, key: () => 'k' })(
-      () => { calls++; return complete(Status.OK, 'x'); },
-    );
+    const handler = cached({ cache, ttlMs: 30, key: () => 'k' })(() => {
+      calls++;
+      return complete(Status.OK, 'x');
+    });
     await handler(makeRequest('/'));
     // The elapsed time IS the assertion: 50 ms outlasts the 30 ms entry TTL, which
     // is what makes the handler run a second time.
@@ -60,21 +63,27 @@ describe('cached — status filtering', () => {
   test('default policy caches only 2xx', async () => {
     const cache = new InMemoryCache();
     let calls = 0;
-    const handler = cached({ cache, ttlMs: 5_000, key: () => 'k' })(
-      () => { calls++; return complete(Status.NotFound, { error: 'nope' }); },
-    );
+    const handler = cached({ cache, ttlMs: 5_000, key: () => 'k' })(() => {
+      calls++;
+      return complete(Status.NotFound, { error: 'nope' });
+    });
     await handler(makeRequest('/'));
     await handler(makeRequest('/'));
-    expect(calls).toBe(2);  // 404 not cached → handler runs every time
+    expect(calls).toBe(2); // 404 not cached → handler runs every time
   });
 
   test('cacheStatuses options in 404 (negative cache pattern)', async () => {
     const cache = new InMemoryCache();
     let calls = 0;
     const handler = cached({
-      cache, ttlMs: 5_000, key: () => 'k',
+      cache,
+      ttlMs: 5_000,
+      key: () => 'k',
       cacheStatuses: [200, 404],
-    })(() => { calls++; return complete(Status.NotFound, { error: 'nope' }); });
+    })(() => {
+      calls++;
+      return complete(Status.NotFound, { error: 'nope' });
+    });
     await handler(makeRequest('/'));
     await handler(makeRequest('/'));
     expect(calls).toBe(1);
@@ -85,11 +94,13 @@ describe('cached — stampede protection', () => {
   test('100 concurrent misses → handler runs exactly once', async () => {
     const cache = new InMemoryCache();
     let calls = 0;
-    const handler = cached({ cache, ttlMs: 5_000, key: () => 'hot' })(
+    const handler = cached({ cache, ttlMs: 5_000, key: () => 'hot' })(async () => {
+      calls++;
       // A fixture: the handler has to stay in flight while the other 99 requests
       // arrive, or there is no stampede for the protection to collapse.
-      async () => { calls++; await sleep(20); return completeJson(Status.OK, { n: calls }); },
-    );
+      await sleep(20);
+      return completeJson(Status.OK, { n: calls });
+    });
     const results = await Promise.all(Array.from({ length: 100 }, () => handler(makeRequest('/'))));
     expect(calls).toBe(1);
     for (const r of results) expect((r.body as { n: number }).n).toBe(1);
@@ -98,11 +109,13 @@ describe('cached — stampede protection', () => {
   test('after the in-flight resolves, the next request reads from cache', async () => {
     const cache = new InMemoryCache();
     let calls = 0;
-    const handler = cached({ cache, ttlMs: 5_000, key: () => 'k' })(
+    const handler = cached({ cache, ttlMs: 5_000, key: () => 'k' })(async () => {
+      calls++;
       // A fixture: the first call has to take measurable time, so that the second
       // request is answered from the cache rather than from a still-empty one.
-      async () => { calls++; await sleep(20); return complete(Status.OK, String(calls)); },
-    );
+      await sleep(20);
+      return complete(Status.OK, String(calls));
+    });
     await handler(makeRequest('/'));
     await handler(makeRequest('/'));
     expect(calls).toBe(1);
@@ -111,11 +124,13 @@ describe('cached — stampede protection', () => {
   test('concurrent misses on a status outside cacheStatuses still run the handler once and store nothing', async () => {
     const cache = new InMemoryCache();
     let calls = 0;
-    const handler = cached({ cache, ttlMs: 5_000, key: () => 'missing' })(
+    const handler = cached({ cache, ttlMs: 5_000, key: () => 'missing' })(async () => {
+      calls++;
       // A fixture: the handler has to stay in flight while the other requests
       // arrive, or there is no stampede for the protection to collapse.
-      async () => { calls++; await sleep(20); return completeJson(Status.NotFound, { error: 'nope' }); },
-    );
+      await sleep(20);
+      return completeJson(Status.NotFound, { error: 'nope' });
+    });
     const results = await Promise.all(Array.from({ length: 10 }, () => handler(makeRequest('/'))));
     expect(calls).toBe(1);
     for (const r of results) expect(r.status).toBe(Status.NotFound);
@@ -143,12 +158,13 @@ describe('cached — explicit invalidation', () => {
   test('cache.delete forces the next request to re-run the handler', async () => {
     const cache = new InMemoryCache();
     let calls = 0;
-    const keyFn = (): string => 'rsp:k';  // matches default keyPrefix='rsp:' + 'k'
-    const handler = cached({ cache, ttlMs: 5_000, key: () => 'k' })(
-      () => { calls++; return complete(Status.OK, String(calls)); },
-    );
+    const keyFn = (): string => 'rsp:k'; // matches default keyPrefix='rsp:' + 'k'
+    const handler = cached({ cache, ttlMs: 5_000, key: () => 'k' })(() => {
+      calls++;
+      return complete(Status.OK, String(calls));
+    });
     await handler(makeRequest('/'));
-    await cache.delete(keyFn());  // user-side invalidation
+    await cache.delete(keyFn()); // user-side invalidation
     await handler(makeRequest('/'));
     expect(calls).toBe(2);
   });
@@ -162,9 +178,7 @@ describe('cached — explicit invalidation', () => {
  * handler ran once for three callers and all three received Alice's body and
  * Alice's session cookie.
  */
-function request(
-  overrides: Partial<HttpRequest> & { headers?: Record<string, string> } = {},
-): HttpRequest {
+function request(overrides: Partial<HttpRequest> & { headers?: Record<string, string> } = {}): HttpRequest {
   return { method: 'GET', path: '/me', query: {}, params: {}, body: null, ...overrides, headers: overrides.headers ?? {} };
 }
 
@@ -207,11 +221,12 @@ describe('cached — #980 the issue scenario', () => {
   test('a concurrent caller does not take an in-flight credentialed response', async () => {
     const counter = { calls: 0 };
     const inner = sessionHandler(counter);
-    const handler = cached({ cache: new InMemoryCache(), ttlMs: 30_000, key: () => 'users:me' })(
+    const handler = cached({ cache: new InMemoryCache(), ttlMs: 30_000, key: () => 'users:me' })(async (r) => {
       // A fixture: the first request has to still be in flight when the
       // others arrive, which is the window the single-flight map covers.
-      async (r) => { await sleep(10); return inner(r); },
-    );
+      await sleep(10);
+      return inner(r);
+    });
     const [alice, bob, anonymous] = await Promise.all([
       handler(request({ headers: { authorization: 'Bearer alice' } })),
       handler(request({ headers: { authorization: 'Bearer bob' } })),
@@ -229,9 +244,10 @@ describe('cached — #980 credentialed requests', () => {
     test(`a request carrying ${header} neither reads nor feeds the cache without identity`, async () => {
       const cache = new InMemoryCache();
       let calls = 0;
-      const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(
-        () => { calls++; return completeJson(Status.OK, { n: calls }); },
-      );
+      const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(() => {
+        calls++;
+        return completeJson(Status.OK, { n: calls });
+      });
       await handler(request({ headers: { [header]: 'x' } }));
       expect((await cache.get('rsp:k')).isSome()).toBe(false);
       // An anonymous entry is not served to a credentialed caller either.
@@ -248,7 +264,10 @@ describe('cached — #980 credentialed requests', () => {
       ttlMs: 30_000,
       key: () => 'users:me',
       identity: (r) => r.headers['authorization'] ?? 'anonymous',
-    })((r) => { calls++; return completeJson(Status.OK, { user: r.headers['authorization'] }); });
+    })((r) => {
+      calls++;
+      return completeJson(Status.OK, { user: r.headers['authorization'] });
+    });
     await handler(request({ headers: { authorization: 'alice' } }));
     const aliceAgain = await handler(request({ headers: { authorization: 'alice' } }));
     const bob = await handler(request({ headers: { authorization: 'bob' } }));
@@ -265,7 +284,10 @@ describe('cached — #980 credentialed requests', () => {
       ttlMs: 30_000,
       key: (r) => r.path,
       identity: (r) => r.headers['x-scope'] ?? '',
-    })((r) => { calls++; return completeJson(Status.OK, { scope: r.headers['x-scope'], path: r.path }); });
+    })((r) => {
+      calls++;
+      return completeJson(Status.OK, { scope: r.headers['x-scope'], path: r.path });
+    });
     // Unencoded, both would be 'rsp:a:b:c'.
     await handler(request({ path: 'c', headers: { 'x-scope': 'a:b' } }));
     const other = await handler(request({ path: 'b:c', headers: { 'x-scope': 'a' } }));
@@ -289,10 +311,12 @@ describe('cached — #980 responses that must not be shared', () => {
     test(`a response carrying ${label} is not stored and not handed to a waiting request`, async () => {
       const cache = new InMemoryCache();
       let calls = 0;
-      const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(
+      const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(async (): Promise<HttpResponse> => {
+        calls++;
         // A fixture: long enough that the second request joins the flight.
-        async (): Promise<HttpResponse> => { calls++; await sleep(10); return { status: 200, headers, body: { n: calls } }; },
-      );
+        await sleep(10);
+        return { status: 200, headers, body: { n: calls } };
+      });
       const [first, second] = await Promise.all([handler(request()), handler(request())]);
       expect(first.body).toEqual({ n: 1 });
       expect(second.body).toEqual({ n: 2 });
@@ -303,14 +327,20 @@ describe('cached — #980 responses that must not be shared', () => {
   test('a streaming body is not stored and not handed to a waiting request', async () => {
     const cache = new InMemoryCache();
     let calls = 0;
-    const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(
-      async (): Promise<HttpResponse> => {
-        calls++;
-        // A fixture: long enough that the second request joins the flight.
-        await sleep(10);
-        return { status: 200, body: new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array([calls])); c.close(); } }) };
-      },
-    );
+    const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(async (): Promise<HttpResponse> => {
+      calls++;
+      // A fixture: long enough that the second request joins the flight.
+      await sleep(10);
+      return {
+        status: 200,
+        body: new ReadableStream<Uint8Array>({
+          start(c) {
+            c.enqueue(new Uint8Array([calls]));
+            c.close();
+          },
+        }),
+      };
+    });
     const [first, second] = await Promise.all([handler(request()), handler(request())]);
     expect(first.body).toBeInstanceOf(ReadableStream);
     expect(second.body).not.toBe(first.body);
@@ -322,9 +352,10 @@ describe('cached — #980 responses that must not be shared', () => {
     const cache = new InMemoryCache();
     await cache.set('rsp:k', { status: 200, headers: { 'set-cookie': 'session=alice' }, body: { user: 'alice' } });
     let calls = 0;
-    const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(
-      () => { calls++; return completeJson(Status.OK, { user: 'fresh' }); },
-    );
+    const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(() => {
+      calls++;
+      return completeJson(Status.OK, { user: 'fresh' });
+    });
     const response = await handler(request());
     expect(response.body).toEqual({ user: 'fresh' });
     expect(calls).toBe(1);
@@ -334,9 +365,10 @@ describe('cached — #980 responses that must not be shared', () => {
     const cache = new InMemoryCache();
     await cache.set('rsp:k', { status: 200, headers: { Vary: 'Authorization' }, body: { user: 'alice' } });
     let calls = 0;
-    const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(
-      () => { calls++; return completeJson(Status.OK, { user: 'fresh' }); },
-    );
+    const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(() => {
+      calls++;
+      return completeJson(Status.OK, { user: 'fresh' });
+    });
     const anonymous = await handler(request());
     expect(anonymous.body).toEqual({ user: 'fresh' });
     expect(calls).toBe(1);
@@ -346,12 +378,10 @@ describe('cached — #980 responses that must not be shared', () => {
 describe('cached — #980 Vary', () => {
   test('a response carrying Vary is served only to a request with the same header values', async () => {
     let calls = 0;
-    const handler = cached({ cache: new InMemoryCache(), ttlMs: 30_000, key: () => 'k' })(
-      (r): HttpResponse => {
-        calls++;
-        return { status: 200, headers: { Vary: 'Accept-Language' }, body: { language: r.headers['accept-language'] ?? null } };
-      },
-    );
+    const handler = cached({ cache: new InMemoryCache(), ttlMs: 30_000, key: () => 'k' })((r): HttpResponse => {
+      calls++;
+      return { status: 200, headers: { Vary: 'Accept-Language' }, body: { language: r.headers['accept-language'] ?? null } };
+    });
     await handler(request({ headers: { 'accept-language': 'de' } }));
     const germanAgain = await handler(request({ headers: { 'accept-language': 'de' } }));
     expect(germanAgain.body).toEqual({ language: 'de' });
@@ -367,14 +397,12 @@ describe('cached — #980 Vary', () => {
 
   test('a waiting request with different varied values runs the handler itself', async () => {
     let calls = 0;
-    const handler = cached({ cache: new InMemoryCache(), ttlMs: 30_000, key: () => 'k' })(
-      async (r): Promise<HttpResponse> => {
-        calls++;
-        // A fixture: long enough that the other two requests join the flight.
-        await sleep(10);
-        return { status: 200, headers: { vary: 'accept-language' }, body: { language: r.headers['accept-language'] } };
-      },
-    );
+    const handler = cached({ cache: new InMemoryCache(), ttlMs: 30_000, key: () => 'k' })(async (r): Promise<HttpResponse> => {
+      calls++;
+      // A fixture: long enough that the other two requests join the flight.
+      await sleep(10);
+      return { status: 200, headers: { vary: 'accept-language' }, body: { language: r.headers['accept-language'] } };
+    });
     const [german, english, germanToo] = await Promise.all([
       handler(request({ headers: { 'accept-language': 'de' } })),
       handler(request({ headers: { 'accept-language': 'en' } })),
@@ -389,9 +417,10 @@ describe('cached — #980 Vary', () => {
   test('varied credential values are stored as digests, never as the token or cookie itself', async () => {
     const cache = new InMemoryCache();
     let calls = 0;
-    const handler = cached({ cache, ttlMs: 30_000, key: (r) => r.path, identity: () => 'public' })(
-      (): HttpResponse => { calls++; return { status: 200, headers: { vary: 'Authorization, Cookie' }, body: { n: calls } }; },
-    );
+    const handler = cached({ cache, ttlMs: 30_000, key: (r) => r.path, identity: () => 'public' })((): HttpResponse => {
+      calls++;
+      return { status: 200, headers: { vary: 'Authorization, Cookie' }, body: { n: calls } };
+    });
     const token = 'Bearer eyJ-secret-token-1234';
     const sessionCookie = 'session=s3cr3t-session-id';
     await handler(request({ path: '/a', headers: { authorization: token, cookie: sessionCookie } }));
@@ -425,10 +454,11 @@ describe('cached — #980 methods', () => {
     test(`${method} is neither served from nor stored in the cache`, async () => {
       const cache = new InMemoryCache();
       let calls = 0;
-      const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(
-        () => { calls++; return completeJson(Status.OK, { n: calls }); },
-      );
-      await handler(request());                       // a GET entry exists
+      const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(() => {
+        calls++;
+        return completeJson(Status.OK, { n: calls });
+      });
+      await handler(request()); // a GET entry exists
       const response = await handler(request({ method }));
       expect(response.body).toEqual({ n: 2 });
       await handler(request({ method }));
@@ -441,7 +471,10 @@ describe('cached — #980 methods', () => {
     let calls = 0;
     const handler = cached({ cache, ttlMs: 30_000, key: () => 'k' })(
       // Answers HEAD without a body, as the static-file handler does.
-      (r) => { calls++; return completeJson(Status.OK, r.method === 'HEAD' ? null : { n: calls }); },
+      (r) => {
+        calls++;
+        return completeJson(Status.OK, r.method === 'HEAD' ? null : { n: calls });
+      },
     );
     await handler(request({ method: 'HEAD' }));
     expect((await cache.get('rsp:k')).isSome()).toBe(false);

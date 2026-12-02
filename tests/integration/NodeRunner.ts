@@ -18,14 +18,8 @@ import { ActorSystem } from '../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../src/ActorSystemOptions.js';
 import { Cluster } from '../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../src/cluster/ClusterOptions.js';
-import {
-  Actor,
-} from '../../src/index.js';
-import {
-  BearerTokenAuth,
-  HttpExtensionId,
-  IpAllowlist,
-} from '../../src/http/index.js';
+import { Actor } from '../../src/index.js';
+import { BearerTokenAuth, HttpExtensionId, IpAllowlist } from '../../src/http/index.js';
 import { JsonLogger, LogLevel } from '../../src/Logger.js';
 import { managementRoutes } from '../../src/management/index.js';
 import { ReceptionistId, ReceptionistOptions } from '../../src/discovery/index.js';
@@ -41,11 +35,7 @@ import { InMemoryJournal } from '../../src/persistence/journals/InMemoryJournal.
 import { InMemorySnapshotStore } from '../../src/persistence/snapshot-stores/InMemorySnapshotStore.js';
 import { MetricsExtensionId } from '../../src/metrics/MetricsExtension.js';
 import { CounterSingleton } from './lib/Singleton.js';
-import {
-  SHARDING_TYPE_NAME,
-  ShardedCounter,
-  type ShardedCommand,
-} from './lib/ShardedCounter.js';
+import { SHARDING_TYPE_NAME, ShardedCounter, type ShardedCommand } from './lib/ShardedCounter.js';
 import { EchoActor } from './lib/Echo.js';
 import { makeControlRoutes, WORKER_KEY } from './lib/ControlRoutes.js';
 
@@ -55,13 +45,19 @@ const HOST = process.env.HOST ?? NODE_NAME;
 const CLUSTER_PORT = Number(process.env.CLUSTER_PORT ?? 9000);
 const MGMT_PORT = Number(process.env.MGMT_PORT ?? 8080);
 const CONTROL_PORT = Number(process.env.CONTROL_PORT ?? 8090);
-const SEEDS = (process.env.SEEDS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const SEEDS = (process.env.SEEDS ?? '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 const MGMT_TOKEN = process.env.MGMT_TOKEN ?? 'integration-test-token';
 const LOG_LEVEL = (process.env.LOG_LEVEL ?? 'info').toLowerCase();
 // Comma-separated list of all node hostnames, used by scenario 13's
 // shutdown hook to forward a "I am shutting down" marker to a peer
 // that's still alive (so the controller can verify the hook fired).
-const PEERS = (process.env.PEERS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const PEERS = (process.env.PEERS ?? '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 /**
  * How long a process may outlive its actor system before the exit watchdog
@@ -80,12 +76,18 @@ const EXIT_CODE_LINGERING_PROCESS = 3;
 
 function parseLevel(name: string): LogLevel {
   switch (name) {
-    case 'debug': return LogLevel.Debug;
-    case 'info':  return LogLevel.Info;
-    case 'warn':  return LogLevel.Warn;
-    case 'error': return LogLevel.Error;
-    case 'off':   return LogLevel.Off;
-    default:      return LogLevel.Info;
+    case 'debug':
+      return LogLevel.Debug;
+    case 'info':
+      return LogLevel.Info;
+    case 'warn':
+      return LogLevel.Warn;
+    case 'error':
+      return LogLevel.Error;
+    case 'off':
+      return LogLevel.Off;
+    default:
+      return LogLevel.Info;
   }
 }
 
@@ -93,8 +95,7 @@ async function main(): Promise<void> {
   const logger = new JsonLogger(parseLevel(LOG_LEVEL), '', { node: NODE_NAME });
   logger.info('NodeRunner starting', { host: HOST, clusterPort: CLUSTER_PORT, seeds: SEEDS });
 
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger);
   const system = ActorSystem.create(SYSTEM_NAME, systemOptions);
   // Enable the metrics registry — defaults to NoopMetricsRegistry,
   // which would silently swallow every `counter.inc()` from
@@ -131,22 +132,18 @@ async function main(): Promise<void> {
   // Receptionist + auto-registered IdleWorker.  Tighter gossip
   // interval than the default 1s so convergence in scenarios is
   // observable inside the test budget.
-  const receptionistRef = system.extension(ReceptionistId).start(
-    cluster,
-    ReceptionistOptions.create().withGossipIntervalMs(250),
-  );
+  const receptionistRef = system.extension(ReceptionistId).start(cluster, ReceptionistOptions.create().withGossipIntervalMs(250));
   class IdleWorker extends Actor<unknown> {
-    override onReceive(_m: unknown): void { /* noop */ }
+    override onReceive(_m: unknown): void {
+      /* noop */
+    }
   }
   const worker = system.spawnAnonymous(IdleWorker);
   receptionistRef.tell(new Register(WORKER_KEY, worker));
   logger.info('Receptionist started + worker registered', { key: WORKER_KEY.id });
 
   // DistributedData.  Same gossip-interval tightening.
-  system.extension(DistributedDataId).start(
-    cluster,
-    DistributedDataOptions.create().withGossipInterval(250),
-  );
+  system.extension(DistributedDataId).start(cluster, DistributedDataOptions.create().withGossipInterval(250));
   logger.info('DistributedData started');
 
   // ClusterSingleton — every node spawns the manager; only the
@@ -186,12 +183,14 @@ async function main(): Promise<void> {
   const postShutdownMarker = async (phase: string): Promise<void> => {
     const peers = PEERS.filter((p) => p !== NODE_NAME);
     if (peers.length === 0) return;
-    await Promise.allSettled(peers.map((p) =>
-      fetch(`http://${p}:${CONTROL_PORT}/test/shutdown-trace/record?from=${encodeURIComponent(NODE_NAME)}&phase=${phase}`, {
-        method: 'POST',
-        signal: AbortSignal.timeout(1_000),
-      }).catch(() => null),
-    ));
+    await Promise.allSettled(
+      peers.map((p) =>
+        fetch(`http://${p}:${CONTROL_PORT}/test/shutdown-trace/record?from=${encodeURIComponent(NODE_NAME)}&phase=${phase}`, {
+          method: 'POST',
+          signal: AbortSignal.timeout(1_000),
+        }).catch(() => null),
+      ),
+    );
     logger.info('shutdown-trace marker posted to peers', { phase, peers });
   };
   coordinatedShutdown.addTask(Phases.BeforeServiceUnbind, 'integration-early-marker', async () => {
@@ -240,7 +239,7 @@ async function main(): Promise<void> {
     ipAllowlist: IpAllowlist({
       allow: [
         '10.0.0.0/8',
-        '172.16.0.0/12',     // docker's default bridge address pool
+        '172.16.0.0/12', // docker's default bridge address pool
         '192.168.0.0/16',
         '127.0.0.0/8',
         '::1/128',
@@ -291,10 +290,26 @@ async function main(): Promise<void> {
   // Stay alive until SIGTERM / SIGINT.
   const shutdown = async (signal: string): Promise<void> => {
     logger.warn('shutdown signal received', { signal });
-    try { await mgmtBinding.unbind(); } catch (e) { logger.error('mgmt unbind failed', e as Error); }
-    try { await controlBinding.unbind(); } catch (e) { logger.error('control unbind failed', e as Error); }
-    try { await cluster.leave(); } catch (e) { logger.error('cluster leave failed', e as Error); }
-    try { await system.terminate(); } catch (e) { logger.error('system terminate failed', e as Error); }
+    try {
+      await mgmtBinding.unbind();
+    } catch (e) {
+      logger.error('mgmt unbind failed', e as Error);
+    }
+    try {
+      await controlBinding.unbind();
+    } catch (e) {
+      logger.error('control unbind failed', e as Error);
+    }
+    try {
+      await cluster.leave();
+    } catch (e) {
+      logger.error('cluster leave failed', e as Error);
+    }
+    try {
+      await system.terminate();
+    } catch (e) {
+      logger.error('system terminate failed', e as Error);
+    }
     process.exit(0);
   };
   process.on('SIGTERM', () => void shutdown('SIGTERM'));

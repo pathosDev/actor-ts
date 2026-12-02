@@ -46,7 +46,9 @@ export type CounterStateReply = {
  * replays subsequent events to rebuild state.
  */
 export class PersistentCounter extends PersistentActor<CounterCommand, CounterEvent, CounterState> {
-  constructor(public readonly persistenceId: string) { super(); }
+  constructor(public readonly persistenceId: string) {
+    super();
+  }
 
   override initialState(): CounterState {
     return { count: 0 };

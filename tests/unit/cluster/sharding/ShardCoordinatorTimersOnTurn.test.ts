@@ -71,19 +71,24 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 type CoordinatorInternals = {
-  readonly regions: Map<string, {
-    readonly node: NodeAddress;
-    readonly path: string;
-    readonly proxy: boolean;
-    readonly shards: Set<number>;
-    lastSeenAtMs: number;
-    lastHeartbeatAtMs: number | null;
-    readonly seededFromSnapshot: boolean;
-  }>;
+  readonly regions: Map<
+    string,
+    {
+      readonly node: NodeAddress;
+      readonly path: string;
+      readonly proxy: boolean;
+      readonly shards: Set<number>;
+      lastSeenAtMs: number;
+      lastHeartbeatAtMs: number | null;
+      readonly seededFromSnapshot: boolean;
+    }
+  >;
   readonly rebalanceInProgress: Map<number, unknown>;
   readonly statsQueries: Map<number, { readonly awaiting: Set<string> }>;
   readonly shardMapPublishTimer: unknown;
@@ -106,8 +111,12 @@ let running: Harness | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   delivered = 0;
@@ -225,7 +234,7 @@ describe('the coordinator acts on its turn (#1750)', () => {
     expect(calls).not.toContain('onHandOffTimeout');
   }, 20_000);
 
-  test('the statistics deadline runs behind a region\'s answer already queued', async () => {
+  test("the statistics deadline runs behind a region's answer already queued", async () => {
     const harness = await startCoordinator('1750-stats', 44_624);
     // A second region that never answers, so the query is still open when the
     // local region's real answer has come back.
@@ -248,10 +257,10 @@ describe('the coordinator acts on its turn (#1750)', () => {
       timeoutMs: STATS_TIMEOUT_MS,
     };
     harness.tell(query);
-    await awaitCondition(
-      () => Array.from(harness.coordinator.statsQueries.values()).some((q) => q.awaiting.size === 1),
-      { timeoutMs: 4_000, label: 'the local region answered and the silent one is still awaited' },
-    );
+    await awaitCondition(() => Array.from(harness.coordinator.statsQueries.values()).some((q) => q.awaiting.size === 1), {
+      timeoutMs: 4_000,
+      label: 'the local region answered and the silent one is still awaited',
+    });
     const [queryId] = Array.from(harness.coordinator.statsQueries.keys());
     const calls = recordCalls(harness.coordinator, ['onShardRegionStats', 'answerStatsQuery']);
 
@@ -303,10 +312,10 @@ describe('the coordinator acts on its turn (#1750)', () => {
       timeoutMs: STATS_TIMEOUT_MS,
     };
     harness.tell(query);
-    await awaitCondition(
-      () => Array.from(harness.coordinator.statsQueries.values()).some((q) => q.awaiting.size === 1),
-      { timeoutMs: 4_000, label: 'the local region answered and the silent one is still awaited' },
-    );
+    await awaitCondition(() => Array.from(harness.coordinator.statsQueries.values()).some((q) => q.awaiting.size === 1), {
+      timeoutMs: 4_000,
+      label: 'the local region answered and the silent one is still awaited',
+    });
     const [queryId] = Array.from(harness.coordinator.statsQueries.keys());
     expect(answers).toEqual([]);
 
@@ -314,13 +323,15 @@ describe('the coordinator acts on its turn (#1750)', () => {
     await awaitCondition(() => answers.length === 1, { timeoutMs: 4_000, label: 'the deadline answered the query' });
     // The local region's count, and nothing from the region that stayed silent.
     expect(answers[0]!.correlationId).toBe(7);
-    expect(answers[0]!.shards).toEqual([{
-      shardId: SHARD,
-      node: harness.cluster.selfAddress.toJSON(),
-      regionPath: harness.regionPath,
-      entityCount: 1,
-      resident: true,
-    }]);
+    expect(answers[0]!.shards).toEqual([
+      {
+        shardId: SHARD,
+        node: harness.cluster.selfAddress.toJSON(),
+        regionPath: harness.regionPath,
+        entityCount: 1,
+        resident: true,
+      },
+    ]);
 
     // The silent region answers late: the query is closed, so nothing more goes out.
     const calls = recordCalls(harness.coordinator, ['onShardRegionStats']);

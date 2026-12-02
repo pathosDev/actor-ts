@@ -47,9 +47,7 @@ export class InMemorySnapshotStoreOptionsBuilder extends OptionsBuilder<InMemory
  * {@link InMemorySnapshotStoreOptionsBuilder} OR a plain
  * {@link InMemorySnapshotStoreOptionsType} object.
  */
-export type InMemorySnapshotStoreOptions =
-  | InMemorySnapshotStoreOptionsBuilder
-  | Partial<InMemorySnapshotStoreOptionsType>;
+export type InMemorySnapshotStoreOptions = InMemorySnapshotStoreOptionsBuilder | Partial<InMemorySnapshotStoreOptionsType>;
 /** Value alias so `InMemorySnapshotStoreOptions.create()` resolves to the builder. */
 export const InMemorySnapshotStoreOptions = InMemorySnapshotStoreOptionsBuilder;
 

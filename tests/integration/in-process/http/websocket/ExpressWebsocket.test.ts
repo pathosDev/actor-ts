@@ -51,19 +51,32 @@ function openSocket(url: string, timeoutMs = 4000): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const timer = setTimeout(() => reject(new Error('timeout opening ws')), timeoutMs);
-    socket.onopen = () => { clearTimeout(timer); resolve(socket); };
-    socket.onerror = () => { clearTimeout(timer); reject(new Error('ws errored before open')); };
-    socket.onclose = (e) => { clearTimeout(timer); reject(new Error(`ws closed before open (code ${e.code})`)); };
+    socket.onopen = () => {
+      clearTimeout(timer);
+      resolve(socket);
+    };
+    socket.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error('ws errored before open'));
+    };
+    socket.onclose = (e) => {
+      clearTimeout(timer);
+      reject(new Error(`ws closed before open (code ${e.code})`));
+    };
   });
 }
 
 function nextMessage<T>(socket: WebSocket, timeoutMs = 4000): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('timeout waiting for message')), timeoutMs);
-    socket.addEventListener('message', (e: MessageEvent) => {
-      clearTimeout(timer);
-      resolve(JSON.parse(String(e.data)) as T);
-    }, { once: true });
+    socket.addEventListener(
+      'message',
+      (e: MessageEvent) => {
+        clearTimeout(timer);
+        resolve(JSON.parse(String(e.data)) as T);
+      },
+      { once: true },
+    );
   });
 }
 
@@ -76,11 +89,23 @@ function upgradeRefused(url: string, timeoutMs = 4000): Promise<boolean> {
     socket.onopen = () => {
       opened = true;
       clearTimeout(timer);
-      try { socket.close(); } catch { /* ignore */ }
+      try {
+        socket.close();
+      } catch {
+        /* ignore */
+      }
       resolve(false);
     };
-    socket.onerror = () => { clearTimeout(timer); resolve(!opened); };
-    socket.onclose = () => { if (!opened) { clearTimeout(timer); resolve(true); } };
+    socket.onerror = () => {
+      clearTimeout(timer);
+      resolve(!opened);
+    };
+    socket.onclose = () => {
+      if (!opened) {
+        clearTimeout(timer);
+        resolve(true);
+      }
+    };
   });
 }
 
@@ -95,14 +120,17 @@ function rawUpgrade(port: number, method: string, target: string, timeoutMs = 40
     const connection = net.connect(port, '127.0.0.1', () => {
       connection.write(
         `${method} ${target} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n`
-        + 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n',
+          + 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n',
       );
     });
     const finish = (): void => {
       if (!connection.destroyed) connection.destroy();
       resolve(Buffer.concat(chunks).toString('utf8').split('\r\n')[0] ?? '');
     };
-    connection.on('data', (d: Buffer) => { chunks.push(d); if (chunks.length > 0) setTimeout(finish, 50); });
+    connection.on('data', (d: Buffer) => {
+      chunks.push(d);
+      if (chunks.length > 0) setTimeout(finish, 50);
+    });
     connection.on('close', finish);
     connection.on('error', finish);
     setTimeout(finish, timeoutMs);
@@ -115,7 +143,11 @@ describe('ExpressBackend — native app.use middleware at the WebSocket upgrade 
 
   afterEach(async () => {
     while (bindings.length) {
-      try { await bindings.shift()!.unbind(); } catch { /* ignore */ }
+      try {
+        await bindings.shift()!.unbind();
+      } catch {
+        /* ignore */
+      }
     }
     await Promise.all(systems.splice(0).map((s) => s.terminate().catch(() => {})));
   });
@@ -125,9 +157,7 @@ describe('ExpressBackend — native app.use middleware at the WebSocket upgrade 
     middleware: RequestHandler,
     makeRoutes: (server: ReturnType<ActorSystem['spawn']>) => Route,
   ): Promise<{ base: string; port: number }> {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('ws-express-native', systemOptions);
     systems.push(system);
     const application = express();
@@ -148,7 +178,10 @@ describe('ExpressBackend — native app.use middleware at the WebSocket upgrade 
     const { base } = await bindWithApp(
       (request, response, next) => {
         seen.push(String(request.url));
-        if (request.headers['x-token'] !== 'secret') { response.status(401).end('denied'); return; }
+        if (request.headers['x-token'] !== 'secret') {
+          response.status(401).end('denied');
+          return;
+        }
         next();
       },
       (s) => websocket('/ws', s),
@@ -170,7 +203,10 @@ describe('ExpressBackend — native app.use middleware at the WebSocket upgrade 
   test('a middleware that calls next() lets the handshake through', async () => {
     let calls = 0;
     const { base } = await bindWithApp(
-      (_request, _response, next) => { calls++; next(); },
+      (_request, _response, next) => {
+        calls++;
+        next();
+      },
       (s) => websocket('/ws', s),
     );
 
@@ -188,7 +224,10 @@ describe('ExpressBackend — native app.use middleware at the WebSocket upgrade 
       return queryParam(request, 'token') === 'ok' ? next() : complete(Status.Unauthorized, 'denied');
     };
     const { base } = await bindWithApp(
-      (_request, _response, next) => { order.push('native'); next(); },
+      (_request, _response, next) => {
+        order.push('native');
+        next();
+      },
       (s) => withMiddleware(dslGuard, websocket('/ws', s)),
     );
 
@@ -208,8 +247,18 @@ describe('ExpressBackend — native app.use middleware at the WebSocket upgrade 
   test('a plain GET to a websocket path still falls through to the HTTP tree', async () => {
     let calls = 0;
     const { port } = await bindWithApp(
-      (_request, _response, next) => { calls++; next(); },
-      (s) => concat(websocket('/ws', s), path('health', get(() => completeText(Status.OK, 'ok')))),
+      (_request, _response, next) => {
+        calls++;
+        next();
+      },
+      (s) =>
+        concat(
+          websocket('/ws', s),
+          path(
+            'health',
+            get(() => completeText(Status.OK, 'ok')),
+          ),
+        ),
     );
 
     // No `Upgrade:` header — this is an ordinary request and must not be
@@ -226,7 +275,9 @@ describe('ExpressBackend — native app.use middleware at the WebSocket upgrade 
 
   test('an upgrade to an unrouted path is answered 404, a non-GET upgrade 405', async () => {
     const { port } = await bindWithApp(
-      (_request, _response, next) => { next(); },
+      (_request, _response, next) => {
+        next();
+      },
       (s) => websocket('/ws', s),
     );
 

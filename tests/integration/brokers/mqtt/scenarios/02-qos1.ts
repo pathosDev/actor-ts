@@ -25,10 +25,7 @@ export const scenario: BrokerScenario<MqttContext> = {
         });
       }
 
-      await waitFor(`received >= 5 messages on ${tag}`,
-        () => inbox.received.filter((m) => m.topic === tag).length >= 5,
-        5_000,
-      );
+      await waitFor(`received >= 5 messages on ${tag}`, () => inbox.received.filter((m) => m.topic === tag).length >= 5, 5_000);
       // Verify each published payload was observed at least once.
       const seen = new Set(inbox.received.map((m) => m.payload.text()));
       for (let i = 0; i < 5; i++) {

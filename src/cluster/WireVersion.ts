@@ -62,9 +62,11 @@ export function wireVersionRefusal(announced: AnnouncedWireVersion, self: NodeAd
   const peerMin = isWireVersion(announced.minWireVersion) ? announced.minWireVersion : peerMax;
   const agreed = Math.min(CLUSTER_WIRE_VERSION, peerMax);
   if (agreed < Math.max(MIN_CLUSTER_WIRE_VERSION, peerMin)) {
-    return `it speaks cluster wire v${peerMin}..v${peerMax} and this node v${MIN_CLUSTER_WIRE_VERSION}..v`
+    return (
+      `it speaks cluster wire v${peerMin}..v${peerMax} and this node v${MIN_CLUSTER_WIRE_VERSION}..v`
       + `${CLUSTER_WIRE_VERSION}, so the two share no version. Nodes on either side of the `
-      + `v${MIN_CLUSTER_WIRE_VERSION} cut cannot form one cluster: upgrade every node, or roll this one back`;
+      + `v${MIN_CLUSTER_WIRE_VERSION} cut cannot form one cluster: upgrade every node, or roll this one back`
+    );
   }
   if (agreed >= 2 && self.incarnation === undefined) {
     return `it announced no incarnation, which cluster wire v${agreed} requires of every node address`;

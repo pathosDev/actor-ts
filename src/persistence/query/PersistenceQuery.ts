@@ -42,22 +42,14 @@ export interface PersistenceQuery {
    * appended.  The stream never completes on its own — break out of
    * the loop or call `return()` on the iterator to stop polling.
    */
-  eventsByPersistenceId<E>(
-    persistenceId: string,
-    fromSeq: number,
-    options?: LiveQueryOptions,
-  ): AsyncIterable<PersistentEvent<E>>;
+  eventsByPersistenceId<E>(persistenceId: string, fromSeq: number, options?: LiveQueryOptions): AsyncIterable<PersistentEvent<E>>;
 
   /**
    * One-shot read of every event for `persistenceId` whose
    * `sequenceNr >= fromSeq` (and `<= toSeq` if given).  Resolves
    * once with the events known at call time.
    */
-  currentEventsByPersistenceId<E>(
-    persistenceId: string,
-    fromSeq: number,
-    toSeq?: number,
-  ): Promise<PersistentEvent<E>[]>;
+  currentEventsByPersistenceId<E>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]>;
 
   /**
    * Live stream of every event matching `filter` whose offset is
@@ -75,11 +67,7 @@ export interface PersistenceQuery {
    * for `{ all: [tag] }`) or a {@link TagFilter} object that combines
    * `all` (intersect), `any` (union), and `not` (exclusion) operators.
    */
-  eventsByTag<E>(
-    filter: TagFilter,
-    fromOffset: Offset,
-    options?: LiveQueryOptions,
-  ): AsyncIterable<TaggedEvent<E>>;
+  eventsByTag<E>(filter: TagFilter, fromOffset: Offset, options?: LiveQueryOptions): AsyncIterable<TaggedEvent<E>>;
 
   /**
    * One-shot read of every event matching `filter` whose offset is
@@ -90,10 +78,7 @@ export interface PersistenceQuery {
    * has to read from behind it and deduplicate, which is what
    * `TagLookbackWindow` does for `eventsByTag` and for by-tag projections.
    */
-  currentEventsByTag<E>(
-    filter: TagFilter,
-    fromOffset: Offset,
-  ): Promise<TaggedEvent<E>[]>;
+  currentEventsByTag<E>(filter: TagFilter, fromOffset: Offset): Promise<TaggedEvent<E>[]>;
 
   /**
    * Snapshot of every persistence id known to the journal, as one
@@ -349,8 +334,7 @@ export function normalizeTagFilter(filter: TagFilter): TagFilterSpec {
     // that matches *every* event — so a malformed filter would widen a query
     // rather than fail it.
     throw new Error(
-      `invalid tag filter: expected a tag string or a { all, any, not } object, got ${
-        filter === null ? 'null' : typeof filter}`,
+      `invalid tag filter: expected a tag string or a { all, any, not } object, got ${filter === null ? 'null' : typeof filter}`,
     );
   }
   assertValidFilterTags('all', filter.all);
@@ -385,11 +369,9 @@ export function tagFilterCursorKey(filter: TagFilter): string {
   if (typeof filter === 'string') return filter;
   const operator = (name: string, tags: ReadonlyArray<string> | undefined): string =>
     tags !== undefined && tags.length > 0 ? `${name}(${[...tags].sort().join(',')})` : '';
-  const parts = [
-    operator('all', filter.all),
-    operator('any', filter.any),
-    operator('not', filter.not),
-  ].filter(part => part.length > 0);
+  const parts = [operator('all', filter.all), operator('any', filter.any), operator('not', filter.not)].filter(
+    (part) => part.length > 0,
+  );
   // `{}` matches everything; give it a name rather than an empty key, which
   // would collide with a projection whose tag was the empty string.
   return parts.length > 0 ? parts.join('+') : 'all-events';
@@ -401,10 +383,7 @@ export function tagFilterCursorKey(filter: TagFilter): string {
  * after the storage layer's coarse pre-filter.  Empty `all` / `not`
  * are no-ops; empty `any` matches nothing (see {@link TagFilter}).
  */
-export function eventMatchesTagFilter(
-  eventTags: ReadonlyArray<string> | undefined,
-  filter: TagFilterSpec,
-): boolean {
+export function eventMatchesTagFilter(eventTags: ReadonlyArray<string> | undefined, filter: TagFilterSpec): boolean {
   const tags = eventTags ?? [];
   if (filter.all && filter.all.length > 0) {
     for (const tag of filter.all) {
@@ -415,7 +394,10 @@ export function eventMatchesTagFilter(
     if (filter.any.length === 0) return false; // ∃ over ∅ ≡ false
     let anyMatch = false;
     for (const tag of filter.any) {
-      if (tags.includes(tag)) { anyMatch = true; break; }
+      if (tags.includes(tag)) {
+        anyMatch = true;
+        break;
+      }
     }
     if (!anyMatch) return false;
   }

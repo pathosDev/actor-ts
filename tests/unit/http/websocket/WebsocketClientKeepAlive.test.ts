@@ -87,7 +87,9 @@ const recordedRawSends: WebsocketFrame[] = [];
  * somebody else's message being evicted to make room for it.
  */
 class OverflowRecorder extends Actor<BrokerBufferOverflow> {
-  override onReceive(event: BrokerBufferOverflow): void { recordedOverflows.push(event); }
+  override onReceive(event: BrokerBufferOverflow): void {
+    recordedOverflows.push(event);
+  }
 }
 
 /** A WHATWG `WebSocket` as Node and Deno ship it: no `ping` method anywhere. */
@@ -103,20 +105,26 @@ class SilentSocket {
     this.listeners.set(event, existing);
   }
 
-  send(data: string | Uint8Array): void { this.sent.push(data); }
+  send(data: string | Uint8Array): void {
+    this.sent.push(data);
+  }
   close(): void {}
 
   fire(event: string, payload?: unknown): void {
     for (const listener of [...(this.listeners.get(event) ?? [])]) listener(payload);
   }
 
-  get isOpen(): boolean { return (this.listeners.get('message') ?? []).length > 0; }
+  get isOpen(): boolean {
+    return (this.listeners.get('message') ?? []).length > 0;
+  }
 }
 
 /** Bun's socket: the same, plus the non-standard `ping()` control frame. */
 class PingingSocket extends SilentSocket {
   pingCount = 0;
-  ping(): void { this.pingCount++; }
+  ping(): void {
+    this.pingCount++;
+  }
 }
 
 /**
@@ -139,7 +147,10 @@ class RefusingSocket extends SilentSocket {
   refusedSends = 0;
 
   override send(data: string | Uint8Array): void {
-    if (this.failSends) { this.refusedSends++; throw new Error('websocket send failed'); }
+    if (this.failSends) {
+      this.refusedSends++;
+      throw new Error('websocket send failed');
+    }
     super.send(data);
   }
 }
@@ -181,7 +192,9 @@ class HeartbeatClient extends DefaultKeepAliveClient {
  * the subclass can and has chosen not to, once per tick, forever.
  */
 class NullKeepAliveClient extends DefaultKeepAliveClient {
-  protected override keepAliveFrame(): WebsocketFrame | null { return null; }
+  protected override keepAliveFrame(): WebsocketFrame | null {
+    return null;
+  }
 }
 
 /**
@@ -302,8 +315,7 @@ describe('WebsocketClientActor — keepalive (#751)', () => {
    * created from one that fires and does nothing, and the second is the
    * defect — it is what convinces an operator the connection is kept warm.
    */
-  const recordedKeepAliveTimers = (): number[] =>
-    scheduledDelays.filter((delay) => delay === KEEP_ALIVE_INTERVAL_MS);
+  const recordedKeepAliveTimers = (): number[] => scheduledDelays.filter((delay) => delay === KEEP_ALIVE_INTERVAL_MS);
 
   /**
    * The wrapper counts **ticks**, not sends, and that distinction is the
@@ -324,9 +336,13 @@ describe('WebsocketClientActor — keepalive (#751)', () => {
     nativeSetInterval = globalThis.setInterval;
     globalThis.setInterval = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => {
       if (typeof delay === 'number') scheduledDelays.push(delay);
-      const counted = delay === KEEP_ALIVE_INTERVAL_MS && typeof handler === 'function'
-        ? (...handlerArgs: unknown[]): unknown => { keepAliveTicks++; return handler(...handlerArgs); }
-        : handler;
+      const counted =
+        delay === KEEP_ALIVE_INTERVAL_MS && typeof handler === 'function'
+          ? (...handlerArgs: unknown[]): unknown => {
+              keepAliveTicks++;
+              return handler(...handlerArgs);
+            }
+          : handler;
       return (nativeSetInterval as (...a: unknown[]) => unknown)(counted, delay, ...args);
     }) as typeof globalThis.setInterval;
   });
@@ -338,11 +354,7 @@ describe('WebsocketClientActor — keepalive (#751)', () => {
   });
 
   /** Spawns `clientClass` against `socket`; resolves once the socket is open. */
-  async function connectedClient(
-    name: string,
-    socket: SilentSocket,
-    clientClass: ClientClass,
-  ): Promise<RecordingLogger> {
+  async function connectedClient(name: string, socket: SilentSocket, clientClass: ClientClass): Promise<RecordingLogger> {
     const constructor: WebsocketClientConstructor = {
       create: (): WebsocketLike => {
         // The actor registers its 'open' listener after `create` returns, so
@@ -354,9 +366,7 @@ describe('WebsocketClientActor — keepalive (#751)', () => {
     websocketClientConstructor.setOverride(Promise.resolve(constructor));
 
     const log = new RecordingLogger();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create(name, systemOptions);
     systems.push(system);
     system.spawn(clientClass, 'client');
@@ -369,8 +379,7 @@ describe('WebsocketClientActor — keepalive (#751)', () => {
   }
 
   const keepAliveWarnings = (log: RecordingLogger): string[] =>
-    log.records.filter((record) => record.message.includes('pingIntervalMs is set'))
-      .map((record) => record.message);
+    log.records.filter((record) => record.message.includes('pingIntervalMs is set')).map((record) => record.message);
 
   test('no native ping() and no keepAliveFrame() override → no timer is armed', async () => {
     const socket = new SilentSocket();
@@ -515,9 +524,7 @@ describe('WebsocketClientActor — keepalive (#751)', () => {
     websocketClientConstructor.setOverride(Promise.resolve(constructor));
 
     const log = new RecordingLogger();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create('ws-keepalive-reconnect', systemOptions);
     systems.push(system);
     system.spawn(ReconnectingKeepAliveClient, 'client');
@@ -582,9 +589,7 @@ describe('WebsocketClientActor — keepalive (#751)', () => {
     websocketClientConstructor.setOverride(Promise.resolve(constructor));
 
     const log = new RecordingLogger();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create('ws-keepalive-buffer', systemOptions);
     systems.push(system);
     system.eventStream.subscribe(system.spawnAnonymous(OverflowRecorder), BrokerBufferOverflow);

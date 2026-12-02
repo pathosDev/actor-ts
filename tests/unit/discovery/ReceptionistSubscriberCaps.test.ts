@@ -32,9 +32,7 @@ import { awaitCondition } from '../../util/AwaitCondition.js';
  */
 
 const newKit = (name: string): TestKit => {
-  const kitOptions = TestKitOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return TestKit.create(name, kitOptions);
 };
 
@@ -62,9 +60,7 @@ interface ReceptionistInternals {
 describe('Receptionist — subscriber caps (#137)', () => {
   test('a Subscribe past maxSubscribersPerKey is answered with SubscribeRejected', async () => {
     const kit = newKit('recp-cap-key');
-    const receptionistOptions = ReceptionistOptions.create()
-      .withMaxSubscribersPerKey(2)
-      .withMaxSubscriptionsTotal(100);
+    const receptionistOptions = ReceptionistOptions.create().withMaxSubscribersPerKey(2).withMaxSubscriptionsTotal(100);
     const receptionist = kit.system.extension(ReceptionistId).start(null, receptionistOptions);
     const key = ServiceKey.of<string>('capped');
 
@@ -92,9 +88,7 @@ describe('Receptionist — subscriber caps (#137)', () => {
 
   test('maxSubscriptionsTotal counts across keys and names itself in the refusal', async () => {
     const kit = newKit('recp-cap-total');
-    const receptionistOptions = ReceptionistOptions.create()
-      .withMaxSubscribersPerKey(50)
-      .withMaxSubscriptionsTotal(2);
+    const receptionistOptions = ReceptionistOptions.create().withMaxSubscribersPerKey(50).withMaxSubscriptionsTotal(2);
     const receptionist = kit.system.extension(ReceptionistId).start(null, receptionistOptions);
 
     const first = kit.createTestProbe();
@@ -124,9 +118,7 @@ describe('Receptionist — subscriber caps (#137)', () => {
     // distinct-subscriber count the option used to be named after.  Which is not
     // a hypothetical: that count is now one getter away.
     const kit = newKit('recp-cap-pairs');
-    const receptionistOptions = ReceptionistOptions.create()
-      .withMaxSubscribersPerKey(50)
-      .withMaxSubscriptionsTotal(3);
+    const receptionistOptions = ReceptionistOptions.create().withMaxSubscribersPerKey(50).withMaxSubscriptionsTotal(3);
     const receptionist = kit.system.extension(ReceptionistId).start(null, receptionistOptions);
 
     const solo = kit.createTestProbe();
@@ -188,12 +180,18 @@ describe('Receptionist — subscriber caps (#137)', () => {
     // subscribe *is* the probe: there is no other observable for "the stopped
     // subscriber is gone", and a fixed sleep would only guess at when.
     let accepted: unknown = null;
-    await awaitCondition(async () => {
-      receptionist.tell(new Subscribe(key, waiting));
-      const reply = await waiting.receiveOne(1_000);
-      if (reply instanceof Listing) { accepted = reply; return true; }
-      return false;
-    }, { timeoutMs: 4_000, intervalMs: 25, label: 'death watch released the stopped subscriber' });
+    await awaitCondition(
+      async () => {
+        receptionist.tell(new Subscribe(key, waiting));
+        const reply = await waiting.receiveOne(1_000);
+        if (reply instanceof Listing) {
+          accepted = reply;
+          return true;
+        }
+        return false;
+      },
+      { timeoutMs: 4_000, intervalMs: 25, label: 'death watch released the stopped subscriber' },
+    );
     expect(accepted).toBeInstanceOf(Listing);
 
     await kit.system.terminate();
@@ -204,10 +202,7 @@ describe('Receptionist — subscriber caps (#137)', () => {
     // never reaches the actor is the defect the dead-key gate cannot see — it
     // runs the reader, not the actor.
     const cappedConfig = Config.parseString('actor-ts.cluster.receptionist.max-subscribers-per-key = 1');
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off)
-      .withConfig(cappedConfig);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(cappedConfig);
     const kit = TestKit.create('recp-hocon-cap', kitOptions);
     const receptionist = kit.system.extension(ReceptionistId).start(null);
     const key = ServiceKey.of<string>('from-config');
@@ -247,7 +242,8 @@ describe('Receptionist — subscriber caps (#137)', () => {
       return captured;
     }, 'capped-receptionist');
     await awaitCondition(() => captured !== null, {
-      timeoutMs: 4_000, label: 'the receptionist instance was captured',
+      timeoutMs: 4_000,
+      label: 'the receptionist instance was captured',
     });
     const internals = captured! as unknown as ReceptionistInternals;
 
@@ -260,7 +256,9 @@ describe('Receptionist — subscriber caps (#137)', () => {
       receptionist.tell(new Subscribe(ServiceKey.of<string>(`flood-${i}`), refused) as never);
     }
     await awaitCondition(() => refused.messageCount === 25, {
-      timeoutMs: 4_000, intervalMs: 25, label: 'all twenty-five subscribes were refused',
+      timeoutMs: 4_000,
+      intervalMs: 25,
+      label: 'all twenty-five subscribes were refused',
     });
 
     // Only the one accepted subscription's key survives.
@@ -286,7 +284,8 @@ describe('Receptionist — subscriber caps (#137)', () => {
       return captured;
     }, 'watched-receptionist');
     await awaitCondition(() => captured !== null, {
-      timeoutMs: 4_000, label: 'the receptionist instance was captured',
+      timeoutMs: 4_000,
+      label: 'the receptionist instance was captured',
     });
     const internals = captured! as unknown as ReceptionistInternals;
 
@@ -294,7 +293,9 @@ describe('Receptionist — subscriber caps (#137)', () => {
     receptionist.tell(new Subscribe(ServiceKey.of<string>('alpha'), doomed) as never);
     receptionist.tell(new Subscribe(ServiceKey.of<string>('beta'), doomed) as never);
     await awaitCondition(() => internals.subscriptions.size === 2, {
-      timeoutMs: 4_000, intervalMs: 25, label: 'both subscriptions were booked',
+      timeoutMs: 4_000,
+      intervalMs: 25,
+      label: 'both subscriptions were booked',
     });
     // One subscriber over two keys — watched once, and the ref stored once.
     expect(internals.subscriberRefs.size).toBe(1);
@@ -302,7 +303,9 @@ describe('Receptionist — subscriber caps (#137)', () => {
     doomed.stop();
 
     await awaitCondition(() => internals.subscriptions.size === 0, {
-      timeoutMs: 4_000, intervalMs: 25, label: 'death watch cleared both subscriptions',
+      timeoutMs: 4_000,
+      intervalMs: 25,
+      label: 'death watch cleared both subscriptions',
     });
     const path = doomed.path.toString();
     expect(internals.subscriptions.hasRight(path)).toBe(false);

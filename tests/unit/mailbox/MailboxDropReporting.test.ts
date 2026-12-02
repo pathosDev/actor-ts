@@ -30,17 +30,17 @@ afterEach(async () => {
 });
 
 function startSystem(name: string): ActorSystem {
-  const system = ActorSystem.create(
-    name,
-    ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
-  );
+  const system = ActorSystem.create(name, ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
   systems.push(system);
   system.extension(MetricsExtensionId).enable();
   return system;
 }
 
 const dropSamples = (system: ActorSystem): ReadonlyArray<MetricSample> =>
-  system.extension(MetricsExtensionId).get().collect()
+  system
+    .extension(MetricsExtensionId)
+    .get()
+    .collect()
     .filter((s) => s.name === 'actor_mailbox_dropped_total');
 
 /**
@@ -58,20 +58,20 @@ const dropSamples = (system: ActorSystem): ReadonlyArray<MetricSample> =>
  * until the name is known; the same-tick case is now asserted directly, at
  * the bottom of this file, rather than avoided here.
  */
-async function floodBehindLatch(
-  system: ActorSystem,
-  options: ActorOptions<number>,
-  count: number,
-): Promise<() => void> {
+async function floodBehindLatch(system: ActorSystem, options: ActorOptions<number>, count: number): Promise<() => void> {
   let release: () => void = () => {};
-  const latch = new Promise<void>((resolve) => { release = resolve; });
+  const latch = new Promise<void>((resolve) => {
+    release = resolve;
+  });
 
   class Sink extends Actor<number> {
-    override async onReceive(n: number): Promise<void> { if (n === 0) await latch; }
+    override async onReceive(n: number): Promise<void> {
+      if (n === 0) await latch;
+    }
   }
   const ref = system.spawnAnonymous(Sink, options);
-  ref.tell(0);                 // wedges the actor on the latch
-  await Bun.sleep(10);         // ... and lets the instance come into existence
+  ref.tell(0); // wedges the actor on the latch
+  await Bun.sleep(10); // ... and lets the instance come into existence
   for (let i = 1; i <= count; i++) ref.tell(i);
   return release;
 }
@@ -79,8 +79,9 @@ async function floodBehindLatch(
 describe('mailbox drop reporting (#1149)', () => {
   test('a withMailbox-supplied BoundedMailbox reaches the counter, with labels', async () => {
     const system = startSystem('drop-supplied');
-    const options = ActorOptions.create<number>()
-      .withMailbox(() => new BoundedMailbox<number>({ capacity: 4, overflow: 'drop-head' }) as never);
+    const options = ActorOptions.create<number>().withMailbox(
+      () => new BoundedMailbox<number>({ capacity: 4, overflow: 'drop-head' }) as never,
+    );
 
     const release = await floodBehindLatch(system, options, 64);
 
@@ -97,9 +98,7 @@ describe('mailbox drop reporting (#1149)', () => {
 
   test('withMailboxCapacity still reports — the built-in path did not regress', async () => {
     const system = startSystem('drop-capacity');
-    const options = ActorOptions.create<number>()
-      .withMailboxCapacity(4)
-      .withMailboxOverflow('drop-new');
+    const options = ActorOptions.create<number>().withMailboxCapacity(4).withMailboxOverflow('drop-new');
 
     const release = await floodBehindLatch(system, options, 64);
 
@@ -119,11 +118,12 @@ describe('mailbox drop reporting (#1149)', () => {
     const options = ActorOptions.create<number>().withMailbox(
       // Negated so every arrival outranks the backlog and the *tail* is what
       // gets shed — the `drop-head` reason rather than `drop-new`.
-      () => new PriorityMailbox<number>({
-        priorityFor: (n) => -n,
-        capacity: 4,
-        overflow: 'drop-lowest-priority',
-      }) as never,
+      () =>
+        new PriorityMailbox<number>({
+          priorityFor: (n) => -n,
+          capacity: 4,
+          overflow: 'drop-lowest-priority',
+        }) as never,
     );
 
     const release = await floodBehindLatch(system, options, 64);
@@ -143,11 +143,14 @@ describe('mailbox drop reporting (#1149)', () => {
     const system = startSystem('drop-additive');
     const mine: MailboxDropReason[] = [];
     const options = ActorOptions.create<number>().withMailbox(
-      () => new BoundedMailbox<number>({
-        capacity: 4,
-        overflow: 'drop-head',
-        onDrop: (reason) => { mine.push(reason); },
-      }) as never,
+      () =>
+        new BoundedMailbox<number>({
+          capacity: 4,
+          overflow: 'drop-head',
+          onDrop: (reason) => {
+            mine.push(reason);
+          },
+        }) as never,
     );
 
     const release = await floodBehindLatch(system, options, 64);
@@ -181,8 +184,7 @@ describe('mailbox drop reporting (#1149)', () => {
     }
 
     const system = startSystem('drop-custom');
-    const options = ActorOptions.create<number>()
-      .withMailbox(() => new EverySecondMailbox<number>() as never);
+    const options = ActorOptions.create<number>().withMailbox(() => new EverySecondMailbox<number>() as never);
 
     const release = await floodBehindLatch(system, options, 20);
 
@@ -212,7 +214,10 @@ describe('mailbox drop reporting (#1149)', () => {
     expect(mailbox.size).toBe(4);
     expect(dropSamples(system)).toEqual([]);
 
-    mailbox.prependUser([{ message: 100, sender: null }, { message: 101, sender: null }]);
+    mailbox.prependUser([
+      { message: 100, sender: null },
+      { message: 101, sender: null },
+    ]);
 
     const samples = dropSamples(system);
     expect(samples.length).toBe(1);
@@ -225,8 +230,7 @@ describe('mailbox drop reporting (#1149)', () => {
     // No `observeDrops`, no wiring, no crash — the probe has to tolerate the
     // ordinary case of a queue that simply never drops.
     const system = startSystem('drop-silent');
-    const options = ActorOptions.create<number>()
-      .withMailbox(() => new Mailbox<number>() as never);
+    const options = ActorOptions.create<number>().withMailbox(() => new Mailbox<number>() as never);
 
     const release = await floodBehindLatch(system, options, 64);
 
@@ -240,13 +244,17 @@ describe('mailbox drop reporting (#1149)', () => {
     // first — the failure stays visible instead of becoming a missing metric.
     const shared = new BoundedMailbox<number>({ capacity: 2, overflow: 'drop-head' });
     const reasons: MailboxDropReason[] = [];
-    shared.observeDrops((reason) => { reasons.push(reason); });
-    shared.observeDrops((reason) => { reasons.push(reason); });
+    shared.observeDrops((reason) => {
+      reasons.push(reason);
+    });
+    shared.observeDrops((reason) => {
+      reasons.push(reason);
+    });
 
     for (let i = 0; i < 5; i++) shared.enqueue({ message: i, sender: null });
 
     expect(shared.droppedCount).toBe(3);
-    expect(reasons.length).toBe(6);       // three drops, two observers each
+    expect(reasons.length).toBe(6); // three drops, two observers each
   });
 });
 
@@ -260,30 +268,31 @@ describe('mailbox drop reporting (#1149)', () => {
  * mints a second one.  That would make the test flaky in precisely the
  * direction that looks like the defect.
  */
-async function floodBoundedSinks(
-  system: ActorSystem,
-  actorCount: number,
-  burst: number,
-): Promise<Array<() => void>> {
-  const options = ActorOptions.create<number>()
-    .withMailboxCapacity(4)
-    .withMailboxOverflow('drop-head');
+async function floodBoundedSinks(system: ActorSystem, actorCount: number, burst: number): Promise<Array<() => void>> {
+  const options = ActorOptions.create<number>().withMailboxCapacity(4).withMailboxOverflow('drop-head');
   const releases: Array<() => void> = [];
 
   for (let i = 0; i < actorCount; i++) {
     let release: () => void = () => {};
     let running: () => void = () => {};
-    const latch = new Promise<void>((resolve) => { release = resolve; });
-    const alive = new Promise<void>((resolve) => { running = resolve; });
+    const latch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const alive = new Promise<void>((resolve) => {
+      running = resolve;
+    });
 
     class Sink extends Actor<number> {
       override async onReceive(n: number): Promise<void> {
-        if (n === 0) { running(); await latch; }
+        if (n === 0) {
+          running();
+          await latch;
+        }
       }
     }
     const ref = system.spawnAnonymous(Sink, options);
     ref.tell(0);
-    await alive;                 // the instance exists, so `class` has settled
+    await alive; // the instance exists, so `class` has settled
     for (let n = 1; n <= burst; n++) ref.tell(n);
     releases.push(release);
   }
@@ -305,10 +314,7 @@ describe('drop-counter cardinality (#658)', () => {
     const few = startSystem('drop-cardinality-few');
     const many = startSystem('drop-cardinality-many');
 
-    const releases = [
-      ...await floodBoundedSinks(few, 4, 32),
-      ...await floodBoundedSinks(many, 16, 32),
-    ];
+    const releases = [...(await floodBoundedSinks(few, 4, 32)), ...(await floodBoundedSinks(many, 16, 32))];
     // Unwedged before the assertions, not after: every drop has already been
     // counted (`tell` enqueues synchronously, so the overflow fires there),
     // and a failed expectation must not leave 20 actors latched for the
@@ -334,12 +340,12 @@ describe('drop attribution before the instance exists (#745)', () => {
     // placeholder minted a permanent `class="unknown"` series for an actor
     // that mints its real one moments later.
     const system = startSystem('drop-same-tick');
-    const options = ActorOptions.create<number>()
-      .withMailboxCapacity(4)
-      .withMailboxOverflow('drop-new');
+    const options = ActorOptions.create<number>().withMailboxCapacity(4).withMailboxOverflow('drop-new');
 
     class Sink extends Actor<number> {
-      override onReceive(_n: number): void { /* drains */ }
+      override onReceive(_n: number): void {
+        /* drains */
+      }
     }
     const ref = system.spawnAnonymous(Sink, options);
     for (let n = 0; n < 64; n++) ref.tell(n);
@@ -364,32 +370,37 @@ describe('drop attribution before the instance exists (#745)', () => {
     // real `class="Sink"` moments later — two permanent series for one actor,
     // one of them meaningless.
     const system = startSystem('drop-both-sides');
-    const options = ActorOptions.create<number>()
-      .withMailboxCapacity(4)
-      .withMailboxOverflow('drop-new');
+    const options = ActorOptions.create<number>().withMailboxCapacity(4).withMailboxOverflow('drop-new');
 
     const park = -1;
     let release: () => void = () => {};
     let parked: () => void = () => {};
-    const latch = new Promise<void>((resolve) => { release = resolve; });
-    const running = new Promise<void>((resolve) => { parked = resolve; });
+    const latch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const running = new Promise<void>((resolve) => {
+      parked = resolve;
+    });
 
     class Sink extends Actor<number> {
       override async onReceive(n: number): Promise<void> {
-        if (n === park) { parked(); await latch; }
+        if (n === park) {
+          parked();
+          await latch;
+        }
       }
     }
     const ref = system.spawnAnonymous(Sink, options);
     ref.tell(park);
-    for (let n = 0; n < 23; n++) ref.tell(n);      // 24 sent, 4 queued, 20 shed
+    for (let n = 0; n < 23; n++) ref.tell(n); // 24 sent, 4 queued, 20 shed
 
     await awaitCondition(() => dropSamples(system)[0]?.value === 20, {
       timeoutMs: 4_000,
       label: 'the deferred drops were flushed under the real class',
     });
-    await running;                                 // the instance exists, and is wedged
+    await running; // the instance exists, and is wedged
 
-    for (let n = 100; n < 200; n++) ref.tell(n);   // so it sheds again
+    for (let n = 100; n < 200; n++) ref.tell(n); // so it sheds again
     await awaitCondition(() => (dropSamples(system)[0]?.value ?? 0) > 20, {
       timeoutMs: 4_000,
       label: 'the post-instance drops were counted too',
@@ -418,16 +429,24 @@ describe('drop attribution before the instance exists (#745)', () => {
     const system = startSystem('drop-never-started');
     const mine: MailboxDropReason[] = [];
     const options = ActorOptions.create<number>().withMailbox(
-      () => new BoundedMailbox<number>({
-        capacity: 4,
-        overflow: 'drop-new',
-        onDrop: (reason) => { mine.push(reason); },
-      }) as never,
+      () =>
+        new BoundedMailbox<number>({
+          capacity: 4,
+          overflow: 'drop-new',
+          onDrop: (reason) => {
+            mine.push(reason);
+          },
+        }) as never,
     );
 
     class Doomed extends Actor<number> {
-      constructor() { super(); throw new Error('this actor cannot be built'); }
-      override onReceive(_n: number): void { /* never reached */ }
+      constructor() {
+        super();
+        throw new Error('this actor cannot be built');
+      }
+      override onReceive(_n: number): void {
+        /* never reached */
+      }
     }
     const ref = system.spawnAnonymous(Doomed, options);
     for (let n = 0; n < 64; n++) ref.tell(n);

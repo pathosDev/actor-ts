@@ -65,7 +65,7 @@ export function classify(paths) {
     englishDocs,
     germanDocs,
     remindDocs: sourceFiles.length > 0 && docs.length === 0,
-    remindGerman: (englishDocs > 0) !== (germanDocs > 0),
+    remindGerman: englishDocs > 0 !== germanDocs > 0,
   };
 }
 
@@ -75,9 +75,9 @@ export function annotations(result) {
   if (result.remindDocs) {
     lines.push(
       `::warning title=Docs reminder::${result.sourceFiles.length} file(s) under src/ changed and no page `
-      + 'under docs/src/content/docs/ did. If this changes behaviour or public API, the concept guide '
-      + '(EN + DE), JSDoc, an example and the CHANGELOG are part of it - see CONTRIBUTING.md. '
-      + 'A hint, not a failure.',
+        + 'under docs/src/content/docs/ did. If this changes behaviour or public API, the concept guide '
+        + '(EN + DE), JSDoc, an example and the CHANGELOG are part of it - see CONTRIBUTING.md. '
+        + 'A hint, not a failure.',
     );
   }
   if (result.remindGerman) {
@@ -85,7 +85,7 @@ export function annotations(result) {
     const missing = result.englishDocs > 0 ? 'German' : 'English';
     lines.push(
       `::warning title=Docs reminder::${changed} docs pages changed and no ${missing} page did. `
-      + 'Every content change updates both languages (AGENTS.md, Documentation).',
+        + 'Every content change updates both languages (AGENTS.md, Documentation).',
     );
   }
   return lines;
@@ -105,8 +105,8 @@ export function renderSummary(result, range) {
   if (result.remindDocs) {
     lines.push(
       `**${result.sourceFiles.length} file(s) under \`src/\` changed without a docs page.**  If the change is`
-      + ' visible to a user — a feature, an option, a behaviour — the docs are part of it; see'
-      + ' `CONTRIBUTING.md`.  A refactor or an invisible fix needs nothing.',
+        + ' visible to a user — a feature, an option, a behaviour — the docs are part of it; see'
+        + ' `CONTRIBUTING.md`.  A refactor or an invisible fix needs nothing.',
       '',
     );
     const shown = result.sourceFiles.slice(0, 50);
@@ -117,7 +117,7 @@ export function renderSummary(result, range) {
   if (result.remindGerman) {
     lines.push(
       `**Docs changed in one language only** — ${result.englishDocs} English page(s), ${result.germanDocs} German.`
-      + '  Every content change updates both.',
+        + '  Every content change updates both.',
       '',
     );
   }

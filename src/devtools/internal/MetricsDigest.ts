@@ -38,10 +38,7 @@ export function counterTotal(samples: ReadonlyArray<MetricSample>, name: string)
  * over zero samples is not 0 ms, it is unknown, and showing 0 would read
  * as "everything is instant".
  */
-export function handlerLatency(
-  samples: ReadonlyArray<MetricSample>,
-  name: string,
-): HandlerLatencySummary | null {
+export function handlerLatency(samples: ReadonlyArray<MetricSample>, name: string): HandlerLatencySummary | null {
   // Cumulative counts per bucket bound, summed across label series so a
   // future labelled histogram still yields one system-wide figure.
   const cumulative = new Map<number, number>();
@@ -65,12 +62,7 @@ export function handlerLatency(
 }
 
 /** Linear interpolation inside the bucket the quantile falls into. */
-function quantile(
-  bounds: ReadonlyArray<number>,
-  cumulative: ReadonlyMap<number, number>,
-  count: number,
-  q: number,
-): number {
+function quantile(bounds: ReadonlyArray<number>, cumulative: ReadonlyMap<number, number>, count: number, q: number): number {
   const target = q * count;
   let lowerBound = 0;
   let lowerCount = 0;

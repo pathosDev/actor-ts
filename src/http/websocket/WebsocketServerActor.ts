@@ -61,9 +61,7 @@ import type {
 } from './WebsocketMessages.js';
 import type { WebsocketCloseInfo } from './Types.js';
 
-export abstract class WebsocketServerActor<TOut, TIn, TSelf = never>
-  extends Actor<WebsocketServerMessage<TOut, TIn, TSelf>> {
-
+export abstract class WebsocketServerActor<TOut, TIn, TSelf = never> extends Actor<WebsocketServerMessage<TOut, TIn, TSelf>> {
   private readonly _clients = new Map<string, WebsocketConnection<TOut>>();
   private _current: WebsocketConnection<TOut> | null = null;
 
@@ -202,8 +200,7 @@ export abstract class WebsocketServerActor<TOut, TIn, TSelf = never>
       .with({ kind: 'websocket-accept', actor: P.when(isActorFactory) }, (m) => this.onWebsocketAccept(m))
       .with({ kind: 'websocket-connected', connection: P.when(isLiveConnection) }, (m) => this.onWebsocketConnected(m))
       .with({ kind: 'websocket-data', connection: P.when(isLiveConnection) }, (m) => this.onWebsocketData(m))
-      .with({ kind: 'websocket-disconnected', connection: P.when(isLiveConnection) }, (m) =>
-        this.onWebsocketDisconnected(m))
+      .with({ kind: 'websocket-disconnected', connection: P.when(isLiveConnection) }, (m) => this.onWebsocketDisconnected(m))
       .with({ kind: 'websocket-invalid', connection: P.when(isLiveConnection) }, (m) => this.onWebsocketInvalid(m))
       .with({ kind: 'websocket-connection-stopped' }, isIssuedStopNotice, (m) => this.onWebsocketConnectionStopped(m))
       .otherwise(() => this.onSelfMessage(message as TSelf));
@@ -281,7 +278,7 @@ export abstract class WebsocketServerActor<TOut, TIn, TSelf = never>
     if (client === undefined) return;
     this.log.warn(
       `WebsocketServerActor: connection ${signal.id} stopped without its disconnected signal reaching the hub — `
-      + 'removed it from clients and ran onClientDisconnected',
+        + 'removed it from clients and ran onClientDisconnected',
     );
     await this._endClient(client, { code: 1006, reason: '', initiatedBy: 'error' });
   }
@@ -329,9 +326,11 @@ export abstract class WebsocketServerActor<TOut, TIn, TSelf = never>
  * behind it is still a connection.
  */
 function isLiveConnection(value: unknown): boolean {
-  return value instanceof ActorRef
+  return (
+    value instanceof ActorRef
     && typeof (value as { close?: unknown }).close === 'function'
-    && typeof (value as { abort?: unknown }).abort === 'function';
+    && typeof (value as { abort?: unknown }).abort === 'function'
+  );
 }
 
 /**

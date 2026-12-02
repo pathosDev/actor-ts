@@ -49,8 +49,8 @@ interface MariaDbModule {
   createPool(config: Record<string, unknown> | string): MariaDbPoolLike;
 }
 
-const mariadbLazy: Lazy<Promise<MariaDbModule>> = Lazy.of(
-  () => lazyImportModule<MariaDbModule>('mariadb', {
+const mariadbLazy: Lazy<Promise<MariaDbModule>> = Lazy.of(() =>
+  lazyImportModule<MariaDbModule>('mariadb', {
     context: 'The MariaDB persistence backends',
     installHint: 'npm install mariadb',
   }),
@@ -153,7 +153,11 @@ export abstract class MariaDbOptionsValidatorBase<T extends MariaDbConnection> e
     this.timerDelay('connectTimeoutMs', s.connectTimeoutMs);
     this.positiveInt('idleTimeoutMs' as never);
     if (s.idleTimeoutMs !== undefined && s.idleTimeoutMs % 1_000 !== 0) {
-      this.fail('idleTimeoutMs', 'must be a whole number of seconds: the connector counts idleTimeout in seconds', s.idleTimeoutMs);
+      this.fail(
+        'idleTimeoutMs',
+        'must be a whole number of seconds: the connector counts idleTimeout in seconds',
+        s.idleTimeoutMs,
+      );
     }
     this.nonEmptyString('caFile' as never);
 
@@ -165,7 +169,10 @@ export abstract class MariaDbOptionsValidatorBase<T extends MariaDbConnection> e
       }
       const inUrl = s.url === undefined ? [] : urlKeysSetting('mariadb', s.url, field);
       if (inUrl.length > 0) {
-        this.fail(field, `(the ${leaf} leaf) and the url's ${inUrl.join(', ')} both set the connector's ${option} — set it in one place`);
+        this.fail(
+          field,
+          `(the ${leaf} leaf) and the url's ${inUrl.join(', ')} both set the connector's ${option} — set it in one place`,
+        );
       }
     }
 
@@ -175,7 +182,7 @@ export abstract class MariaDbOptionsValidatorBase<T extends MariaDbConnection> e
         this.fail(
           'caFile',
           `(the ca-file leaf) is set beside the url's ${plaintext.join(', ')}, which the connector reads as false — `
-          + 'TLS off, so the CA would go unused: drop one of them',
+            + 'TLS off, so the CA would go unused: drop one of them',
         );
       }
       this.checkCaFileAgainstPoolConfigSsl(poolConfig['ssl']);
@@ -204,7 +211,11 @@ export abstract class MariaDbOptionsValidatorBase<T extends MariaDbConnection> e
   private timerDelay(field: 'acquireTimeoutMs' | 'connectTimeoutMs', value: number | undefined): void {
     this.positiveInt(field as never);
     if (value !== undefined && value > MAX_TIMER_DELAY_MS) {
-      this.fail(field, `must be at most ${MAX_TIMER_DELAY_MS} ms: the connector arms it as a timer, and a longer one fires at once`, value);
+      this.fail(
+        field,
+        `must be at most ${MAX_TIMER_DELAY_MS} ms: the connector arms it as a timer, and a longer one fires at once`,
+        value,
+      );
     }
   }
 }
@@ -227,24 +238,66 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * anything else into `false` (mariadb 3.5.4 connection-options.js:241-275).
  */
 const MARIADB_URL_BOOLEAN_OPTIONS: ReadonlyArray<string> = [
-  'bulk', 'allowPublicKeyRetrieval', 'insertIdAsNumber', 'decimalAsNumber', 'bigIntAsNumber', 'permitRedirect',
-  'logParam', 'compress', 'dateStrings', 'debug', 'autoJsonMap', 'arrayParenthesis', 'checkDuplicate',
-  'debugCompress', 'foundRows', 'metaAsArray', 'metaEnumerable', 'multipleStatements', 'namedPlaceholders',
-  'nestTables', 'permitSetMultiParamEntries', 'pipelining', 'forceVersionCheck', 'rowsAsArray', 'trace',
-  'bitOneIsBoolean', 'jsonStrings', 'enableKeepAlive', 'supportBigNumbers', 'bigNumberStrings', 'keepEof',
-  'permitLocalInfile', 'permitConnectionWhenExpired',
+  'bulk',
+  'allowPublicKeyRetrieval',
+  'insertIdAsNumber',
+  'decimalAsNumber',
+  'bigIntAsNumber',
+  'permitRedirect',
+  'logParam',
+  'compress',
+  'dateStrings',
+  'debug',
+  'autoJsonMap',
+  'arrayParenthesis',
+  'checkDuplicate',
+  'debugCompress',
+  'foundRows',
+  'metaAsArray',
+  'metaEnumerable',
+  'multipleStatements',
+  'namedPlaceholders',
+  'nestTables',
+  'permitSetMultiParamEntries',
+  'pipelining',
+  'forceVersionCheck',
+  'rowsAsArray',
+  'trace',
+  'bitOneIsBoolean',
+  'jsonStrings',
+  'enableKeepAlive',
+  'supportBigNumbers',
+  'bigNumberStrings',
+  'keepEof',
+  'permitLocalInfile',
+  'permitConnectionWhenExpired',
 ];
 
 /** Options the connector's url parser reads with `parseInt`, keeping the string when it is not a number (284-305). */
 const MARIADB_URL_NUMERIC_OPTIONS: ReadonlyArray<string> = [
-  'charsetNumber', 'connectTimeout', 'keepAliveDelay', 'socketTimeout', 'debugLen', 'prepareCacheLength',
-  'queryTimeout', 'maxAllowedPacket', 'maxAllowedColumns', 'keepAliveInitialDelay', 'port',
+  'charsetNumber',
+  'connectTimeout',
+  'keepAliveDelay',
+  'socketTimeout',
+  'debugLen',
+  'prepareCacheLength',
+  'queryTimeout',
+  'maxAllowedPacket',
+  'maxAllowedColumns',
+  'keepAliveInitialDelay',
+  'port',
 ];
 
 /** Pool options `PoolOptions` reads with a bare `parseInt` when it was handed a string (pool-options.js:15-21, 24). */
 const MARIADB_POOL_NUMERIC_OPTIONS: ReadonlyArray<string> = [
-  'acquireTimeout', 'connectionLimit', 'idleTimeout', 'leakDetectionTimeout', 'initializationTimeout',
-  'minDelayValidation', 'minimumIdle', 'pingTimeout',
+  'acquireTimeout',
+  'connectionLimit',
+  'idleTimeout',
+  'leakDetectionTimeout',
+  'initializationTimeout',
+  'minDelayValidation',
+  'minimumIdle',
+  'pingTimeout',
 ];
 
 /** Pool options `PoolOptions` reads as `=== 'true'` when it was handed a string (pool-options.js:22-23). */
@@ -267,10 +320,11 @@ const MARIADB_POOL_BOOLEAN_OPTIONS: ReadonlyArray<string> = ['noControlAfterUse'
  * where the connector's assignment of a string to it is a no-op anyway.
  */
 export function parseMariaDbUrl(url: string): Record<string, unknown> {
-  const malformed = (): Error => new Error(
-    'MariaDB persistence: url is not a connection string the mariadb connector reads — '
-    + 'mariadb://[<user>[:<password>]@]<host>[:<port>]/<database>[?<option>=<value>[&…]]',
-  );
+  const malformed = (): Error =>
+    new Error(
+      'MariaDB persistence: url is not a connection string the mariadb connector reads — '
+        + 'mariadb://[<user>[:<password>]@]<host>[:<port>]/<database>[?<option>=<value>[&…]]',
+    );
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -358,15 +412,22 @@ export async function buildMariaDbPool(connection: MariaDbConnection): Promise<M
   if (connection.pool) return connection.pool;
   const ca = connection.caFile === undefined ? undefined : await readCaFile(connection.caFile, 'MariaDbConnection');
   const mod = await mariadbLazy.get();
-  const typed = connection.maxPoolSize !== undefined || connection.acquireTimeoutMs !== undefined
-    || connection.idleTimeoutMs !== undefined || connection.connectTimeoutMs !== undefined || ca !== undefined;
+  const typed =
+    connection.maxPoolSize !== undefined
+    || connection.acquireTimeoutMs !== undefined
+    || connection.idleTimeoutMs !== undefined
+    || connection.connectTimeoutMs !== undefined
+    || ca !== undefined;
   if (!typed) {
     const arg: Record<string, unknown> | string = connection.poolConfig ?? connection.url ?? {};
     return mod.createPool(arg);
   }
-  const options: Record<string, unknown> = connection.poolConfig !== undefined
-    ? { ...connection.poolConfig }
-    : connection.url !== undefined ? parseMariaDbUrl(connection.url) : {};
+  const options: Record<string, unknown> =
+    connection.poolConfig !== undefined
+      ? { ...connection.poolConfig }
+      : connection.url !== undefined
+        ? parseMariaDbUrl(connection.url)
+        : {};
   if (connection.maxPoolSize !== undefined) options['connectionLimit'] = connection.maxPoolSize;
   if (connection.acquireTimeoutMs !== undefined) options['acquireTimeout'] = connection.acquireTimeoutMs;
   if (connection.idleTimeoutMs !== undefined) options['idleTimeout'] = connection.idleTimeoutMs / 1_000;
@@ -415,7 +476,11 @@ export function adaptMariaDbPool(pool: MariaDbPoolLike): SqlPool {
         return result;
       } catch (e) {
         // Best-effort: a rollback failure must not mask the original error.
-        try { await connection.rollback(); } catch { /* already rolled back */ }
+        try {
+          await connection.rollback();
+        } catch {
+          /* already rolled back */
+        }
         throw e;
       } finally {
         connection.release();

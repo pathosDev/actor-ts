@@ -69,10 +69,14 @@ export class FaultScript<Operation extends string> {
   constructor(private readonly settings: FaultScriptSettings<Operation>) {}
 
   /** How many failures this script has injected so far. */
-  get failuresInjected(): number { return this.injected; }
+  get failuresInjected(): number {
+    return this.injected;
+  }
 
   /** How many times `operation` was called, failing calls included. */
-  callsTo(operation: Operation): number { return this.calls.get(operation) ?? 0; }
+  callsTo(operation: Operation): number {
+    return this.calls.get(operation) ?? 0;
+  }
 
   /**
    * Run `call` as `operation`, failing it if the script says so.

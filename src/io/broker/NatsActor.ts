@@ -55,8 +55,7 @@ export type NatsCommand = PublishCommand | SubscribeCommand | UnsubscribeCommand
  * {@link BrokerActor} and re-applied on every reconnect, so a connection
  * drop cannot silently leave the actor deaf.
  */
-export class NatsActor
-  extends BrokerActor<NatsOptionsType, NatsCommand, NatsPublish, ActorRef<NatsMessage>> {
+export class NatsActor extends BrokerActor<NatsOptionsType, NatsCommand, NatsPublish, ActorRef<NatsMessage>> {
   private nc: NatsConnectionLike | null = null;
   /**
    * Handles owned by the *current* connection, subject → handle.  Wiped
@@ -65,15 +64,25 @@ export class NatsActor
    */
   private readonly liveSubscriptions = new Map<string, NatsSubscriptionLike>();
 
-  constructor(options: NatsOptions = {}) { super(options); }
+  constructor(options: NatsOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.nats.root; }
-  protected builtInDefaultOptions(): Partial<NatsOptionsType> { return {}; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.nats.root;
+  }
+  protected builtInDefaultOptions(): Partial<NatsOptionsType> {
+    return {};
+  }
   protected readOptionsFromConfig(config: Config): Partial<NatsOptionsType> {
     return readNatsOptionsFromConfig(config);
   }
-  protected requiredOptions(): ReadonlyArray<keyof NatsOptionsType> { return ['servers']; }
-  protected override optionsValidator(): NatsOptionsValidator { return new NatsOptionsValidator(); }
+  protected requiredOptions(): ReadonlyArray<keyof NatsOptionsType> {
+    return ['servers'];
+  }
+  protected override optionsValidator(): NatsOptionsValidator {
+    return new NatsOptionsValidator();
+  }
   protected endpointLabel(): string {
     const servers = this.options.servers;
     if (Array.isArray(servers)) return servers.join(',');
@@ -81,7 +90,9 @@ export class NatsActor
   }
 
   /** @internal Test seam — override to inject a fake transport module. */
-  protected natsModule(): Promise<NatsModuleLike> { return natsLazy.get(); }
+  protected natsModule(): Promise<NatsModuleLike> {
+    return natsLazy.get();
+  }
 
   /**
    * Build a `NatsConnectionLike`.  Override in a test subclass to inject
@@ -93,9 +104,7 @@ export class NatsActor
    */
   protected async createNatsConnection(): Promise<NatsConnectionLike> {
     const nats = await this.natsModule();
-    const servers = Array.isArray(this.options.servers)
-      ? [...this.options.servers]
-      : [this.options.servers as string];
+    const servers = Array.isArray(this.options.servers) ? [...this.options.servers] : [this.options.servers as string];
     return nats.connect({
       servers,
       token: this.options.token,
@@ -122,21 +131,27 @@ export class NatsActor
   protected async disconnectImplementation(): Promise<void> {
     for (const live of this.liveSubscriptions.values()) {
       // The connection may already be dead — unsubscribing is best-effort.
-      try { live.unsubscribe(); } catch { /* ignore */ }
+      try {
+        live.unsubscribe();
+      } catch {
+        /* ignore */
+      }
     }
     // Only the live handles go; the desired set is the base class's and
     // is what `applyDesiredSubscriptions` restores on the next connect.
     this.liveSubscriptions.clear();
     if (this.nc) {
-      try { await this.nc.drain(); } catch { /* ignore */ }
+      try {
+        await this.nc.drain();
+      } catch {
+        /* ignore */
+      }
       this.nc = null;
     }
   }
 
   protected override initialSubscriptions(): Iterable<readonly [string, ActorRef<NatsMessage>]> {
-    return (this.options.subscriptions ?? []).map(
-      (subscription) => [subscription.subject, subscription.target] as const,
-    );
+    return (this.options.subscriptions ?? []).map((subscription) => [subscription.subject, subscription.target] as const);
   }
 
   protected override applySubscription(subject: string, target: ActorRef<NatsMessage>): void {
@@ -168,9 +183,7 @@ export class NatsActor
   protected async dispatchOutgoing(env: OutboundEnvelope<NatsPublish>): Promise<void> {
     if (!this.nc) throw new Error('NatsActor: not connected');
     const publish = env.payload;
-    const bytes = typeof publish.payload === 'string'
-      ? new TextEncoder().encode(publish.payload)
-      : publish.payload;
+    const bytes = typeof publish.payload === 'string' ? new TextEncoder().encode(publish.payload) : publish.payload;
     this.nc.publish(publish.subject, bytes, publish.replyTo ? { reply: publish.replyTo } : undefined);
   }
 
@@ -178,8 +191,8 @@ export class NatsActor
     // Compile-time exhaustiveness: adding a new NatsCommand variant
     // forces this site to handle it explicitly.
     match(command)
-      .with({ kind: 'publish' },     (m) => this.onPublish(m))
-      .with({ kind: 'subscribe' },   (m) => this.onSubscribe(m))
+      .with({ kind: 'publish' }, (m) => this.onPublish(m))
+      .with({ kind: 'subscribe' }, (m) => this.onSubscribe(m))
       .with({ kind: 'unsubscribe' }, (m) => this.onUnsubscribe(m))
       .exhaustive();
   }
@@ -284,6 +297,6 @@ export interface NatsModuleLike {
   }): Promise<NatsConnectionLike>;
 }
 
-const natsLazy: Lazy<Promise<NatsModuleLike>> = Lazy.of(
-  () => lazyImportModule<NatsModuleLike>('@nats-io/transport-node', { context: 'NatsActor' }),
+const natsLazy: Lazy<Promise<NatsModuleLike>> = Lazy.of(() =>
+  lazyImportModule<NatsModuleLike>('@nats-io/transport-node', { context: 'NatsActor' }),
 );

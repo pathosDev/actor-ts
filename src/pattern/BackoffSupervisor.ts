@@ -4,17 +4,10 @@ import type { ActorOptions } from '../ActorOptions.js';
 import type { ActorRef } from '../ActorRef.js';
 import { LocalActorRef } from '../internal/LocalActorRef.js';
 import { LogContext, type LogContextData } from '../LogContext.js';
-import {
-  Directive,
-  OneForOneStrategy,
-  type SupervisorStrategy,
-} from '../Supervision.js';
+import { Directive, OneForOneStrategy, type SupervisorStrategy } from '../Supervision.js';
 import { DeadLetter, Terminated } from '../SystemMessages.js';
 import { OptionsError } from '../util/OptionsValidator.js';
-import {
-  type BackoffPolicy,
-  exponentialBackoff,
-} from './BackoffPolicy.js';
+import { type BackoffPolicy, exponentialBackoff } from './BackoffPolicy.js';
 import {
   BackoffSupervisorOptionsValidator,
   DEFAULT_BACKOFF_DRAIN_GRACE_CAP_MS,
@@ -359,18 +352,19 @@ export class BackoffSupervisor<T> extends Actor<unknown> {
       // A custom policy computes the whole delay, so `randomFactor` is inert
       // for a caller that supplies one — while `minBackoff` / `maxBackoff`
       // still apply, through the reset threshold and the drain grace below.
-      policy: merged.policy ?? exponentialBackoff({
-        minMs: merged.minBackoff,
-        maxMs: merged.maxBackoff,
-        randomFactor: merged.randomFactor,
-      }),
+      policy:
+        merged.policy
+        ?? exponentialBackoff({
+          minMs: merged.minBackoff,
+          maxMs: merged.maxBackoff,
+          randomFactor: merged.randomFactor,
+        }),
       childName: merged.childName,
       forward: merged.forward,
       stashLimit: merged.maxStashSize,
       resetThresholdMs: resolveResetThreshold(merged.resetCounter, merged.minBackoff),
-      drainGraceMs: merged.drainGraceMs === 'auto'
-        ? Math.min(DEFAULT_BACKOFF_DRAIN_GRACE_CAP_MS, merged.minBackoff)
-        : merged.drainGraceMs,
+      drainGraceMs:
+        merged.drainGraceMs === 'auto' ? Math.min(DEFAULT_BACKOFF_DRAIN_GRACE_CAP_MS, merged.minBackoff) : merged.drainGraceMs,
       clock: merged.clock ?? Date.now,
       triggerOn: merged.triggerOn,
       forwardDuringGrace: merged.forwardDuringGrace,
@@ -422,9 +416,7 @@ export class BackoffSupervisor<T> extends Actor<unknown> {
   private evictOldestStashed(): void {
     const evicted = this.stash.shift();
     if (evicted === undefined) return;
-    this.system.deadLetters.tell(
-      new DeadLetter(evicted.message, evicted.sender, this.self, { context: evicted.context }),
-    );
+    this.system.deadLetters.tell(new DeadLetter(evicted.message, evicted.sender, this.self, { context: evicted.context }));
     this.stashDropCount += 1;
     if (this.stashDropCount < this.stashDropWarnAt) return;
     this.log.warn('BackoffSupervisor: stash full — oldest message dead-lettered', {
@@ -458,11 +450,7 @@ export class BackoffSupervisor<T> extends Actor<unknown> {
     // doesn't take the stash with it to dead-letter, and (with the
     // opt-in `forwardDuringGrace: false`; the default is `true`) new
     // messages arriving in the post-respawn window are stashed too.
-    this.context.timers.startSingleTimer(
-      DRAIN_TIMER_KEY,
-      DRAIN_TICK as unknown as never,
-      this.settings.drainGraceMs,
-    );
+    this.context.timers.startSingleTimer(DRAIN_TIMER_KEY, DRAIN_TICK as unknown as never, this.settings.drainGraceMs);
   }
 
   /** A watched actor stopped — the cell calls this instead of `onReceive` (#662). */
@@ -536,11 +524,7 @@ export class BackoffSupervisor<T> extends Actor<unknown> {
     // Cancel any pending drain — the child it was waiting on is gone.
     // The stash itself is preserved for the next incarnation.
     this.context.timers.cancel(DRAIN_TIMER_KEY);
-    this.context.timers.startSingleTimer(
-      RESPAWN_TIMER_KEY,
-      RESPAWN_TICK as unknown as never,
-      Math.max(0, Math.round(delay)),
-    );
+    this.context.timers.startSingleTimer(RESPAWN_TIMER_KEY, RESPAWN_TICK as unknown as never, Math.max(0, Math.round(delay)));
     this.log.info('BackoffSupervisor: child terminated, respawn scheduled', {
       child: message.actor.toString(),
       cause: wasFailure ? 'failure' : 'stop',
@@ -559,9 +543,9 @@ export class BackoffSupervisor<T> extends Actor<unknown> {
     // Exhaustive match — adding a new TerminationTrigger variant
     // forces this site to be updated (TS error otherwise).
     return match(this.settings.triggerOn)
-      .with('any',     () => true)
+      .with('any', () => true)
       .with('failure', () => wasFailure)
-      .with('stop',    () => !wasFailure)
+      .with('stop', () => !wasFailure)
       .exhaustive();
   }
 
@@ -688,9 +672,7 @@ function hasTerminated(ref: ActorRef): boolean {
  * the same message a value written in code is.  Keeping a second throw here
  * would be one rule with two wordings.
  */
-function resolveResetThreshold(
-  rule: ResetCounter | undefined, minBackoff: number,
-): number | null {
+function resolveResetThreshold(rule: ResetCounter | undefined, minBackoff: number): number | null {
   // Exhaustive over `ResetCounter | undefined`.  `undefined` maps to
   // the same default behaviour as 'after-min-stable'.  Adding a new
   // ResetCounter variant forces this site to be updated.

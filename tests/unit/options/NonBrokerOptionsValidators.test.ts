@@ -16,10 +16,19 @@ import {
   ClusterBootstrapOptionsValidator,
   type ClusterBootstrapOptionsType,
 } from '../../../src/cluster/ClusterBootstrapOptions.js';
-import { WebsocketClientOptionsValidator, type WebsocketClientOptionsType } from '../../../src/http/websocket/WebsocketClientOptions.js';
-import { ExpressBackendOptionsValidator, type ExpressBackendOptionsType } from '../../../src/http/backend/ExpressBackendOptions.js';
+import {
+  WebsocketClientOptionsValidator,
+  type WebsocketClientOptionsType,
+} from '../../../src/http/websocket/WebsocketClientOptions.js';
+import {
+  ExpressBackendOptionsValidator,
+  type ExpressBackendOptionsType,
+} from '../../../src/http/backend/ExpressBackendOptions.js';
 import { HonoBackendOptionsValidator, type HonoBackendOptionsType } from '../../../src/http/backend/HonoBackendOptions.js';
-import { NativeHttpBackendOptionsValidator, type NativeHttpBackendOptionsType } from '../../../src/http/backend/NativeHttpBackendOptions.js';
+import {
+  NativeHttpBackendOptionsValidator,
+  type NativeHttpBackendOptionsType,
+} from '../../../src/http/backend/NativeHttpBackendOptions.js';
 import { HttpServerOptionsValidator, type HttpServerOptionsType } from '../../../src/http/HttpServerOptions.js';
 import { LeaseOptionsValidator, type LeaseOptionsType } from '../../../src/coordination/LeaseOptions.js';
 import {
@@ -43,7 +52,11 @@ import {
   ClusterSingletonManagerOptionsValidator,
   type ClusterSingletonManagerOptionsType,
 } from '../../../src/cluster/singleton/ClusterSingletonManagerOptions.js';
-import { checkWorkerModuleUrl, WorkerClusterOptionsValidator, type WorkerClusterOptionsType } from '../../../src/worker/WorkerClusterOptions.js';
+import {
+  checkWorkerModuleUrl,
+  WorkerClusterOptionsValidator,
+  type WorkerClusterOptionsType,
+} from '../../../src/worker/WorkerClusterOptions.js';
 import { WorkerMeshOptionsValidator } from '../../../src/worker/WorkerMeshOptions.js';
 import { OffloadPoolOptionsValidator } from '../../../src/worker/OffloadPoolOptions.js';
 import { ParallelismOptionsValidator } from '../../../src/parallelism/ParallelismOptions.js';
@@ -60,11 +73,7 @@ import {
   DEFAULT_PRODUCER_IDLE_TTL_MS,
   type ConsumerControllerOptionsType,
 } from '../../../src/delivery/ConsumerControllerOptions.js';
-import {
-  ThrottleOptionsValidator,
-  type ThrottleOptionsType,
-  type ThrottleOnExcess,
-} from '../../../src/ThrottleOptions.js';
+import { ThrottleOptionsValidator, type ThrottleOptionsType, type ThrottleOnExcess } from '../../../src/ThrottleOptions.js';
 import { MAX_DELIVERY_IDENTIFIER_LENGTH } from '../../../src/delivery/Constants.js';
 import { HANDSHAKE_TIMEOUT_MS, INCOMPLETE_FRAME_IDLE_MS } from '../../../src/cluster/Constants.js';
 import { AutoDiscoveryOptionsValidator, type AutoDiscoveryOptionsType } from '../../../src/discovery/AutoDiscoveryOptions.js';
@@ -96,17 +105,25 @@ import {
   type FilesystemObjectStorageOptionsType,
 } from '../../../src/persistence/object-storage/FilesystemObjectStorageOptions.js';
 import { KeepRefereeOptionsValidator, type KeepRefereeOptionsType } from '../../../src/cluster/downing/KeepRefereeOptions.js';
-import { LeaseMajorityOptionsValidator, type LeaseMajorityOptionsType } from '../../../src/cluster/downing/LeaseMajorityOptions.js';
-import { ClusterRouterOptionsValidator, type ClusterRouterOptionsType } from '../../../src/cluster/router/ClusterRouterOptions.js';
+import {
+  LeaseMajorityOptionsValidator,
+  type LeaseMajorityOptionsType,
+} from '../../../src/cluster/downing/LeaseMajorityOptions.js';
+import {
+  ClusterRouterOptionsValidator,
+  type ClusterRouterOptionsType,
+} from '../../../src/cluster/router/ClusterRouterOptions.js';
 import { TestProbeOptionsValidator, type TestProbeOptionsType } from '../../../src/testkit/TestProbeOptions.js';
-import { PersistenceBehaviorOptionsValidator, type PersistenceBehaviorOptionsType } from '../../../src/persistence/PersistenceBehaviorOptions.js';
+import {
+  PersistenceBehaviorOptionsValidator,
+  type PersistenceBehaviorOptionsType,
+} from '../../../src/persistence/PersistenceBehaviorOptions.js';
 
 // Direct validator tests for the non-broker options. Each consumer calls the
 // same validator in its constructor / start method after merging defaults.
 
 describe('FailureDetectorOptionsValidator', () => {
-  const check = (s: Partial<FailureDetectorOptionsType>): void =>
-    new FailureDetectorOptionsValidator().validate(s);
+  const check = (s: Partial<FailureDetectorOptionsType>): void => new FailureDetectorOptionsValidator().validate(s);
 
   test('rejects a non-positive threshold', () => {
     expect(() => check({ heartbeatIntervalMs: 0 })).toThrow(OptionsError);
@@ -115,8 +132,7 @@ describe('FailureDetectorOptionsValidator', () => {
   });
 
   test('accepts positive thresholds (defaults are valid)', () => {
-    expect(() => check({ heartbeatIntervalMs: 500, unreachableAfterMs: 2_000, downAfterMs: 5_000 }))
-      .not.toThrow();
+    expect(() => check({ heartbeatIntervalMs: 500, unreachableAfterMs: 2_000, downAfterMs: 5_000 })).not.toThrow();
   });
 });
 
@@ -135,8 +151,7 @@ describe('ClusterClientReceptionistOptionsValidator', () => {
 });
 
 describe('ClusterClientOptionsValidator', () => {
-  const check = (s: Partial<ClusterClientOptionsType>): void =>
-    new ClusterClientOptionsValidator().validate(s);
+  const check = (s: Partial<ClusterClientOptionsType>): void => new ClusterClientOptionsValidator().validate(s);
   const dialable = ['sys@127.0.0.1:2551'];
 
   test('rejects absent or empty contactPoints', () => {
@@ -155,14 +170,12 @@ describe('ClusterClientOptionsValidator', () => {
   test('names the field it rejected, so a bad HOCON leaf is attributable', () => {
     // The validator now runs on the *merged* settings, so this same message is
     // what a bad `actor-ts.cluster.client.connect-timeout` produces (#858).
-    expect(() => check({ contactPoints: dialable, connectTimeoutMs: 0 }))
-      .toThrow(/connectTimeoutMs/);
+    expect(() => check({ contactPoints: dialable, connectTimeoutMs: 0 })).toThrow(/connectTimeoutMs/);
   });
 
   test('accepts unset timeouts alongside a dialable contact point', () => {
     expect(() => check({ contactPoints: dialable })).not.toThrow();
-    expect(() => check({ contactPoints: dialable, askTimeoutMs: 3_000, connectTimeoutMs: 1_500 }))
-      .not.toThrow();
+    expect(() => check({ contactPoints: dialable, askTimeoutMs: 3_000, connectTimeoutMs: 1_500 })).not.toThrow();
   });
 });
 
@@ -192,7 +205,11 @@ describe('ClusterOptionsValidator', () => {
 
   test('the join give-up is 0 or at least the seed-retry interval it runs against (#1500)', () => {
     const refusalOf = (s: Partial<ClusterOptionsType>): OptionsError | undefined => {
-      try { check(s); } catch (e) { return e as OptionsError; }
+      try {
+        check(s);
+      } catch (e) {
+        return e as OptionsError;
+      }
       return undefined;
     };
     // `0` is the shipped value and arms no deadline, so it stands beside any
@@ -239,12 +256,11 @@ describe('ClusterOptionsValidator', () => {
     // A socket that sends nothing at all never reaches the stall deadline, so
     // the handshake timer is the only thing that reclaims it.  Inverting the
     // two swaps their roles for a peer that sends three bytes and stops.
-    expect(() => check({ handshakeTimeoutMs: 5_000, incompleteFrameIdleMs: 5_000 }))
-      .toThrow(/incompleteFrameIdleMs/);
-    expect(() => check({ handshakeTimeoutMs: 5_000, incompleteFrameIdleMs: 1_000 }))
-      .toThrow(/must be greater than handshakeTimeoutMs/);
-    expect(() => check({ handshakeTimeoutMs: 5_000, incompleteFrameIdleMs: 30_000 }))
-      .not.toThrow();
+    expect(() => check({ handshakeTimeoutMs: 5_000, incompleteFrameIdleMs: 5_000 })).toThrow(/incompleteFrameIdleMs/);
+    expect(() => check({ handshakeTimeoutMs: 5_000, incompleteFrameIdleMs: 1_000 })).toThrow(
+      /must be greater than handshakeTimeoutMs/,
+    );
+    expect(() => check({ handshakeTimeoutMs: 5_000, incompleteFrameIdleMs: 30_000 })).not.toThrow();
   });
 
   test('the ordering rule is checked against the resolved pair, not the supplied one (#846)', () => {
@@ -263,23 +279,24 @@ describe('ClusterOptionsValidator', () => {
     expect(() => check({})).not.toThrow();
     // Stall deadline alone, under the default handshake deadline — the
     // measured hole.
-    expect(() => check({ incompleteFrameIdleMs: 1_000 }))
-      .toThrow(new RegExp(`must be greater than handshakeTimeoutMs \\(${HANDSHAKE_TIMEOUT_MS} ms`));
+    expect(() => check({ incompleteFrameIdleMs: 1_000 })).toThrow(
+      new RegExp(`must be greater than handshakeTimeoutMs \\(${HANDSHAKE_TIMEOUT_MS} ms`),
+    );
     // ... and it may still be lowered below its own default, as long as it
     // stays above the handshake deadline it will actually run against.
     expect(() => check({ incompleteFrameIdleMs: HANDSHAKE_TIMEOUT_MS + 1 })).not.toThrow();
     // Handshake deadline alone, raised past the default stall deadline — the
     // same inversion approached from the other side, and the message names the
     // half the caller actually wrote.
-    expect(() => check({ handshakeTimeoutMs: INCOMPLETE_FRAME_IDLE_MS }))
-      .toThrow(new RegExp(`handshakeTimeoutMs must be less than incompleteFrameIdleMs \\(${INCOMPLETE_FRAME_IDLE_MS} ms`));
+    expect(() => check({ handshakeTimeoutMs: INCOMPLETE_FRAME_IDLE_MS })).toThrow(
+      new RegExp(`handshakeTimeoutMs must be less than incompleteFrameIdleMs \\(${INCOMPLETE_FRAME_IDLE_MS} ms`),
+    );
     expect(() => check({ handshakeTimeoutMs: INCOMPLETE_FRAME_IDLE_MS - 1 })).not.toThrow();
   });
 });
 
 describe('ClusterBootstrapOptionsValidator', () => {
-  const check = (s: Partial<ClusterBootstrapOptionsType>): void =>
-    new ClusterBootstrapOptionsValidator().validate(s);
+  const check = (s: Partial<ClusterBootstrapOptionsType>): void => new ClusterBootstrapOptionsValidator().validate(s);
 
   test('rejects an empty name and a non-positive port', () => {
     expect(() => check({ name: '' })).toThrow(OptionsError);
@@ -302,8 +319,7 @@ describe('ClusterBootstrapOptionsValidator', () => {
 });
 
 describe('WebsocketClientOptionsValidator', () => {
-  const check = (s: Partial<WebsocketClientOptionsType>): void =>
-    new WebsocketClientOptionsValidator().validate(s);
+  const check = (s: Partial<WebsocketClientOptionsType>): void => new WebsocketClientOptionsValidator().validate(s);
 
   test('accepts ws / wss urls, rejects others', () => {
     expect(() => check({ url: 'ws://host:8080/ws' })).not.toThrow();
@@ -332,21 +348,18 @@ describe('WebsocketClientOptionsValidator', () => {
 
 describe('HTTP backend option validators', () => {
   test('Express rejects a non-positive maxBodyBytes', () => {
-    const check = (s: Partial<ExpressBackendOptionsType>): void =>
-      new ExpressBackendOptionsValidator().validate(s);
+    const check = (s: Partial<ExpressBackendOptionsType>): void => new ExpressBackendOptionsValidator().validate(s);
     expect(() => check({ maxBodyBytes: 0 })).toThrow(OptionsError);
     expect(() => check({ maxBodyBytes: 1 << 20 })).not.toThrow();
   });
 
   test('Hono rejects a non-positive maxBodyBytes', () => {
-    const check = (s: Partial<HonoBackendOptionsType>): void =>
-      new HonoBackendOptionsValidator().validate(s);
+    const check = (s: Partial<HonoBackendOptionsType>): void => new HonoBackendOptionsValidator().validate(s);
     expect(() => check({ maxBodyBytes: -5 })).toThrow(OptionsError);
   });
 
   test('native rejects a non-positive maxBodyBytes and a listener it does not have', () => {
-    const check = (s: Partial<NativeHttpBackendOptionsType>): void =>
-      new NativeHttpBackendOptionsValidator().validate(s);
+    const check = (s: Partial<NativeHttpBackendOptionsType>): void => new NativeHttpBackendOptionsValidator().validate(s);
     expect(() => check({ maxBodyBytes: 0 })).toThrow(OptionsError);
     expect(() => check({ listener: 'fastify' as never })).toThrow(/listener/);
     expect(() => check({ maxBodyBytes: 1 << 20, listener: 'node' })).not.toThrow();
@@ -355,8 +368,7 @@ describe('HTTP backend option validators', () => {
 });
 
 describe('HttpServerOptionsValidator', () => {
-  const check = (s: Partial<HttpServerOptionsType>): void =>
-    new HttpServerOptionsValidator().validate(s);
+  const check = (s: Partial<HttpServerOptionsType>): void => new HttpServerOptionsValidator().validate(s);
 
   test('admits 0 on all three timeouts — it is the runtime\'s own "no bound"', () => {
     // The asymmetry with HttpClientOptions.defaultTimeoutMs is deliberate and
@@ -379,20 +391,23 @@ describe('HttpServerOptionsValidator', () => {
     expect(() => check({ maxConnections: 2.5 })).toThrow(OptionsError);
   });
 
-  test.each(['maxContentLength', 'maxHeaderBytes'] as const)('%s is a positive integer — 0, a negative and a fraction are refused by name', (field) => {
-    // `0` is no spelling of "unbounded" here, unlike the timeouts: an unset
-    // field is how the backend's own cap is kept, and a cap of nothing would
-    // refuse every body, or every request line.  Neither runtime wraps a large
-    // header cap (2^53 - 1 read back verbatim on node v26.10.0 and bun 1.4.2),
-    // so no ceiling is needed.
-    for (const value of [0, -1, 1.5, NaN]) {
-      expect(() => check({ [field]: value })).toThrow(OptionsError);
-      expect(() => check({ [field]: value })).toThrow(new RegExp(field));
-    }
-    expect(() => check({ [field]: 1 })).not.toThrow();
-    expect(() => check({ [field]: 16 * 1024 })).not.toThrow();
-    expect(() => check({ [field]: undefined })).not.toThrow();
-  });
+  test.each(['maxContentLength', 'maxHeaderBytes'] as const)(
+    '%s is a positive integer — 0, a negative and a fraction are refused by name',
+    (field) => {
+      // `0` is no spelling of "unbounded" here, unlike the timeouts: an unset
+      // field is how the backend's own cap is kept, and a cap of nothing would
+      // refuse every body, or every request line.  Neither runtime wraps a large
+      // header cap (2^53 - 1 read back verbatim on node v26.10.0 and bun 1.4.2),
+      // so no ceiling is needed.
+      for (const value of [0, -1, 1.5, NaN]) {
+        expect(() => check({ [field]: value })).toThrow(OptionsError);
+        expect(() => check({ [field]: value })).toThrow(new RegExp(field));
+      }
+      expect(() => check({ [field]: 1 })).not.toThrow();
+      expect(() => check({ [field]: 16 * 1024 })).not.toThrow();
+      expect(() => check({ [field]: undefined })).not.toThrow();
+    },
+  );
 
   test('an empty bag passes — every field is optional and unset is a state', () => {
     expect(() => check({})).not.toThrow();
@@ -418,8 +433,7 @@ describe('LeaseOptionsValidator', () => {
 });
 
 describe('KubernetesLeaseOptionsValidator', () => {
-  const check = (s: Partial<KubernetesLeaseOptionsType>): void =>
-    new KubernetesLeaseOptionsValidator().validate(s);
+  const check = (s: Partial<KubernetesLeaseOptionsType>): void => new KubernetesLeaseOptionsValidator().validate(s);
 
   test('inherits the common lease rules', () => {
     expect(() => check({ ttlMs: -1 })).toThrow(/ttlMs/);
@@ -439,21 +453,22 @@ describe('KubernetesLeaseOptionsValidator', () => {
   test('rejects a partial API-server credential', () => {
     const base = { name: 's', owner: 'o', ttlMs: 15_000, namespace: 'actors' };
     expect(() => check({ ...base, apiServerUrl: 'https://k8s.default.svc' })).toThrow(OptionsError);
-    expect(() => check({ ...base, apiServerUrl: 'https://k8s.default.svc', authToken: 't' }))
-      .toThrow(/caCert/);
+    expect(() => check({ ...base, apiServerUrl: 'https://k8s.default.svc', authToken: 't' })).toThrow(/caCert/);
     expect(() => check({ ...base, authToken: 't' })).toThrow(/apiServerUrl \+ caCert/);
   });
 
   test('accepts a valid k8s lease config', () => {
-    expect(() => check({
-      name: 's',
-      owner: 'o',
-      ttlMs: 15_000,
-      namespace: 'actors',
-      apiServerUrl: 'https://k8s.default.svc',
-      authToken: 'token',
-      caCert: '<<ca>>',
-    })).not.toThrow();
+    expect(() =>
+      check({
+        name: 's',
+        owner: 'o',
+        ttlMs: 15_000,
+        namespace: 'actors',
+        apiServerUrl: 'https://k8s.default.svc',
+        authToken: 'token',
+        caCert: '<<ca>>',
+      }),
+    ).not.toThrow();
   });
 
   test('accepts a config with no explicit credentials — the in-cluster mount is used whole', () => {
@@ -474,8 +489,7 @@ describe('ShardingOptionsValidator', () => {
     entityActor: NoopEntity,
     extractEntityId: () => 'e-1',
   } satisfies Partial<ShardingOptionsType<unknown>>;
-  const check = (s: Partial<ShardingOptionsType<unknown>>): void =>
-    new ShardingOptionsValidator<unknown>().validate(s);
+  const check = (s: Partial<ShardingOptionsType<unknown>>): void => new ShardingOptionsValidator<unknown>().validate(s);
 
   test('rejects numShards < 1 and negative maxEntities', () => {
     expect(() => check({ ...required, numShards: 0 })).toThrow(OptionsError);
@@ -485,8 +499,7 @@ describe('ShardingOptionsValidator', () => {
   test('rejects negative or non-finite passivation windows, at both levels', () => {
     expect(() => check({ ...required, passivationIdleMs: -1 })).toThrow(/passivationIdleMs/);
     expect(() => check({ ...required, shardPassivationIdleMs: -1 })).toThrow(/shardPassivationIdleMs/);
-    expect(() => check({ ...required, shardPassivationIdleMs: Number.POSITIVE_INFINITY }))
-      .toThrow(/shardPassivationIdleMs/);
+    expect(() => check({ ...required, shardPassivationIdleMs: Number.POSITIVE_INFINITY })).toThrow(/shardPassivationIdleMs/);
   });
 
   test('accepts sensible sharding values (0 maxEntities = no cap)', () => {
@@ -501,8 +514,7 @@ describe('ShardingOptionsValidator', () => {
   test('rejects a region missing typeName, entityActor or extractEntityId', () => {
     expect(() => check({})).toThrow(/typeName is required/);
     expect(() => check({ typeName: 'entity' })).toThrow(/entityActor is required/);
-    expect(() => check({ typeName: 'entity', entityActor: required.entityActor }))
-      .toThrow(/extractEntityId is required/);
+    expect(() => check({ typeName: 'entity', entityActor: required.entityActor })).toThrow(/extractEntityId is required/);
   });
 
   test('a proxy region needs neither entityActor nor extractEntityId', () => {
@@ -514,66 +526,68 @@ describe('ShardingOptionsValidator', () => {
     // HOCON is untyped, so a misspelt strategy reaches the validator as a plain
     // string.  Silently treating it as `all` would give an operator the burst
     // they configured this key to remove.
-    expect(() => check({ ...required, entityRecoveryStrategy: 'constant_rate' as never }))
-      .toThrow(/entityRecoveryStrategy/);
+    expect(() => check({ ...required, entityRecoveryStrategy: 'constant_rate' as never })).toThrow(/entityRecoveryStrategy/);
   });
 
   test('rejects a zero or negative constant-rate bound (#851)', () => {
     // Under `constant-rate` either one turns "recover slowly" into "never
     // recover", which is worse than the burst the setting exists to avoid.
-    expect(() => check({ ...required, entityRecoveryConstantRateFrequencyMs: 0 }))
-      .toThrow(/entityRecoveryConstantRateFrequencyMs/);
-    expect(() => check({ ...required, entityRecoveryConstantRateNumberOfEntities: 0 }))
-      .toThrow(/entityRecoveryConstantRateNumberOfEntities/);
-    expect(() => check({ ...required, entityRecoveryConstantRateNumberOfEntities: 2.5 }))
-      .toThrow(/entityRecoveryConstantRateNumberOfEntities/);
+    expect(() => check({ ...required, entityRecoveryConstantRateFrequencyMs: 0 })).toThrow(
+      /entityRecoveryConstantRateFrequencyMs/,
+    );
+    expect(() => check({ ...required, entityRecoveryConstantRateNumberOfEntities: 0 })).toThrow(
+      /entityRecoveryConstantRateNumberOfEntities/,
+    );
+    expect(() => check({ ...required, entityRecoveryConstantRateNumberOfEntities: 2.5 })).toThrow(
+      /entityRecoveryConstantRateNumberOfEntities/,
+    );
   });
 
   test('rejects a zero or negative region heartbeat interval (#853)', () => {
     // `0` is not "no beat" here — the timer would fire as fast as the scheduler
     // runs it.  Turning the mechanism off is `staleRegionDetection`.
-    expect(() => check({ ...required, regionHeartbeatIntervalMs: 0 }))
-      .toThrow(/regionHeartbeatIntervalMs/);
+    expect(() => check({ ...required, regionHeartbeatIntervalMs: 0 })).toThrow(/regionHeartbeatIntervalMs/);
     expect(() => check({ ...required, regionHeartbeatIntervalMs: -1 })).toThrow(OptionsError);
   });
 
   test('accepts both strategies and a sane paced configuration', () => {
     expect(() => check({ ...required, entityRecoveryStrategy: 'all' })).not.toThrow();
-    expect(() => check({
-      ...required,
-      entityRecoveryStrategy: 'constant-rate',
-      entityRecoveryConstantRateFrequencyMs: 100,
-      entityRecoveryConstantRateNumberOfEntities: 5,
-    })).not.toThrow();
+    expect(() =>
+      check({
+        ...required,
+        entityRecoveryStrategy: 'constant-rate',
+        entityRecoveryConstantRateFrequencyMs: 100,
+        entityRecoveryConstantRateNumberOfEntities: 5,
+      }),
+    ).not.toThrow();
   });
 
   test('rejects a replacement policy or admission filter outside its union (#848)', () => {
     // Same reasoning as the recovery strategy above: HOCON is untyped, and a
     // misspelt policy that fell back to LRU would give an operator the eviction
     // order they named this key to change.
-    expect(() => check({ ...required, passivationReplacement: 'segmented-lru' as never }))
-      .toThrow(/passivationReplacement/);
+    expect(() => check({ ...required, passivationReplacement: 'segmented-lru' as never })).toThrow(/passivationReplacement/);
     // `most-recently-used` deliberately does not ship — the rejection is what
     // makes that decision observable rather than a comment.
-    expect(() => check({ ...required, passivationReplacement: 'most-recently-used' as never }))
-      .toThrow(/passivationReplacement/);
-    expect(() => check({ ...required, passivationAdmissionFilter: 'sketch' as never }))
-      .toThrow(/passivationAdmissionFilter/);
+    expect(() => check({ ...required, passivationReplacement: 'most-recently-used' as never })).toThrow(/passivationReplacement/);
+    expect(() => check({ ...required, passivationAdmissionFilter: 'sketch' as never })).toThrow(/passivationAdmissionFilter/);
   });
 
   test('rejects the degenerate ends of both proportions (#848)', () => {
     // A protected share of 0 or 1 is a segmented policy with one empty segment,
     // which is plain LRU under a longer name — a configuration that reads as
     // segmented and is not.
-    expect(() => check({ ...required, passivationSegmentedProtectedProportion: 0 }))
-      .toThrow(/passivationSegmentedProtectedProportion/);
-    expect(() => check({ ...required, passivationSegmentedProtectedProportion: 1 }))
-      .toThrow(/passivationSegmentedProtectedProportion/);
+    expect(() => check({ ...required, passivationSegmentedProtectedProportion: 0 })).toThrow(
+      /passivationSegmentedProtectedProportion/,
+    );
+    expect(() => check({ ...required, passivationSegmentedProtectedProportion: 1 })).toThrow(
+      /passivationSegmentedProtectedProportion/,
+    );
     // The window's `0` IS a real value — no window — so only its upper end is open.
-    expect(() => check({ ...required, passivationAdmissionWindowProportion: -0.1 }))
-      .toThrow(/passivationAdmissionWindowProportion/);
-    expect(() => check({ ...required, passivationAdmissionWindowProportion: 1 }))
-      .toThrow(/passivationAdmissionWindowProportion/);
+    expect(() => check({ ...required, passivationAdmissionWindowProportion: -0.1 })).toThrow(
+      /passivationAdmissionWindowProportion/,
+    );
+    expect(() => check({ ...required, passivationAdmissionWindowProportion: 1 })).toThrow(/passivationAdmissionWindowProportion/);
   });
 
   test('rejects a frequency sketch with no admission window (#848)', () => {
@@ -581,35 +595,37 @@ describe('ShardingOptionsValidator', () => {
     // candidate the filter could refuse is the entity a message has just
     // arrived for, which the region is not free to refuse.  Degrading to "no
     // filter" would be a configuration that reads as armed and is not.
-    expect(() => check({ ...required, passivationAdmissionFilter: 'frequency-sketch' }))
-      .toThrow(/passivationAdmissionFilter/);
+    expect(() => check({ ...required, passivationAdmissionFilter: 'frequency-sketch' })).toThrow(/passivationAdmissionFilter/);
     // Checked against the *resolved* pair, so naming the filter and leaving the
     // window at its `0` default is the same rejection.
-    expect(() => check({
-      ...required,
-      passivationAdmissionFilter: 'frequency-sketch',
-      passivationAdmissionWindowProportion: 0,
-    })).toThrow(/passivationAdmissionWindowProportion/);
+    expect(() =>
+      check({
+        ...required,
+        passivationAdmissionFilter: 'frequency-sketch',
+        passivationAdmissionWindowProportion: 0,
+      }),
+    ).toThrow(/passivationAdmissionWindowProportion/);
   });
 
   test('rejects a negative stop timeout but accepts 0 (#848)', () => {
     // `0` waits forever, which is what every release before #848 did, and an
     // entity whose graceful shutdown genuinely has no bound is a real shape.
-    expect(() => check({ ...required, passivationStopTimeoutMs: -1 }))
-      .toThrow(/passivationStopTimeoutMs/);
+    expect(() => check({ ...required, passivationStopTimeoutMs: -1 })).toThrow(/passivationStopTimeoutMs/);
     expect(() => check({ ...required, passivationStopTimeoutMs: 0 })).not.toThrow();
   });
 
   test('accepts a fully-specified composite passivation policy (#848)', () => {
-    expect(() => check({
-      ...required,
-      maxEntities: 50_000,
-      passivationReplacement: 'segmented-least-recently-used',
-      passivationSegmentedProtectedProportion: 0.8,
-      passivationAdmissionWindowProportion: 0.01,
-      passivationAdmissionFilter: 'frequency-sketch',
-      passivationStopTimeoutMs: 5_000,
-    })).not.toThrow();
+    expect(() =>
+      check({
+        ...required,
+        maxEntities: 50_000,
+        passivationReplacement: 'segmented-least-recently-used',
+        passivationSegmentedProtectedProportion: 0.8,
+        passivationAdmissionWindowProportion: 0.01,
+        passivationAdmissionFilter: 'frequency-sketch',
+        passivationStopTimeoutMs: 5_000,
+      }),
+    ).not.toThrow();
   });
 });
 
@@ -627,8 +643,7 @@ describe('ShardedDaemonProcessOptionsValidator', () => {
 });
 
 describe('StartShardingOptionsValidator', () => {
-  const check = (s: Partial<StartShardingOptionsType<unknown>>): void =>
-    new StartShardingOptionsValidator<unknown>().validate(s);
+  const check = (s: Partial<StartShardingOptionsType<unknown>>): void => new StartShardingOptionsValidator<unknown>().validate(s);
 
   const required = {
     typeName: 'entity',
@@ -670,10 +685,10 @@ describe('StartShardingOptionsValidator', () => {
     // A threshold inside one beat evicts a healthy region between two of its
     // own beats, stopping every entity under every shard it held, and does it
     // again after the re-registration.
-    expect(() => check({ ...required, regionHeartbeatIntervalMs: 5_000, regionStaleAfterMs: 5_000 }))
-      .toThrow(/regionStaleAfterMs/);
-    expect(() => check({ ...required, regionHeartbeatIntervalMs: 5_000, regionStaleAfterMs: 1_000 }))
-      .toThrow(OptionsError);
+    expect(() => check({ ...required, regionHeartbeatIntervalMs: 5_000, regionStaleAfterMs: 5_000 })).toThrow(
+      /regionStaleAfterMs/,
+    );
+    expect(() => check({ ...required, regionHeartbeatIntervalMs: 5_000, regionStaleAfterMs: 1_000 })).toThrow(OptionsError);
     expect(() => check({ ...required, regionStaleAfterMs: 0 })).toThrow(/regionStaleAfterMs/);
   });
 
@@ -689,10 +704,20 @@ describe('StartShardingOptionsValidator', () => {
   });
 
   test('accepts a valid coordinator config', () => {
-    expect(() => check({ ...required, numShards: 64, rebalanceIntervalMs: 10_000, handOffTimeoutMs: 5_000, acquireRetryIntervalMs: 5_000, rebalanceAbsoluteLimit: 8, rebalanceRelativeLimit: 0.25 }))
-      .not.toThrow();
-    expect(() => check({ ...required, staleRegionDetection: true, regionHeartbeatIntervalMs: 1_000, regionStaleAfterMs: 4_000 }))
-      .not.toThrow();
+    expect(() =>
+      check({
+        ...required,
+        numShards: 64,
+        rebalanceIntervalMs: 10_000,
+        handOffTimeoutMs: 5_000,
+        acquireRetryIntervalMs: 5_000,
+        rebalanceAbsoluteLimit: 8,
+        rebalanceRelativeLimit: 0.25,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      check({ ...required, staleRegionDetection: true, regionHeartbeatIntervalMs: 1_000, regionStaleAfterMs: 4_000 }),
+    ).not.toThrow();
   });
 });
 
@@ -743,13 +768,15 @@ describe('StartSingletonOptionsValidator', () => {
   });
 
   test('accepts a valid singleton config', () => {
-    expect(() => check({
-      ...required,
-      acquireRetryIntervalMs: 5_000,
-      handOverTimeoutMs: 10_000,
-      maxHandOverStateBytes: 65_536,
-      bufferSize: 10,
-    })).not.toThrow();
+    expect(() =>
+      check({
+        ...required,
+        acquireRetryIntervalMs: 5_000,
+        handOverTimeoutMs: 10_000,
+        maxHandOverStateBytes: 65_536,
+        bufferSize: 10,
+      }),
+    ).not.toThrow();
   });
 });
 
@@ -767,8 +794,7 @@ describe('ClusterSingletonManagerOptionsValidator', () => {
   test('rejects each missing required field by name', () => {
     expect(() => check({})).toThrow(/cluster is required/);
     expect(() => check({ cluster: required.cluster })).toThrow(/typeName is required/);
-    expect(() => check({ cluster: required.cluster, typeName: 'counter' }))
-      .toThrow(/singletonActor is required/);
+    expect(() => check({ cluster: required.cluster, typeName: 'counter' })).toThrow(/singletonActor is required/);
   });
 
   test('rejects empty typeName / role and non-positive acquireRetryIntervalMs', () => {
@@ -794,13 +820,15 @@ describe('ClusterSingletonManagerOptionsValidator', () => {
   });
 
   test('accepts a valid manager config', () => {
-    expect(() => check({
-      ...required,
-      role: 'worker',
-      acquireRetryIntervalMs: 1_000,
-      handOverTimeoutMs: 10_000,
-      maxHandOverStateBytes: 65_536,
-    })).not.toThrow();
+    expect(() =>
+      check({
+        ...required,
+        role: 'worker',
+        acquireRetryIntervalMs: 1_000,
+        handOverTimeoutMs: 10_000,
+        maxHandOverStateBytes: 65_536,
+      }),
+    ).not.toThrow();
   });
 });
 
@@ -816,8 +844,7 @@ describe('WorkerClusterOptionsValidator', () => {
     // empty options object reached `new URL(undefined)` inside `spawn()` and
     // surfaced a raw ERR_INVALID_URL naming no field at all.
     expect(() => new WorkerClusterOptionsValidator().validate({})).toThrow(OptionsError);
-    expect(() => new WorkerClusterOptionsValidator().validate({}))
-      .toThrow(/bootstrap is required/);
+    expect(() => new WorkerClusterOptionsValidator().validate({})).toThrow(/bootstrap is required/);
   });
 
   test('accepts a file: bootstrap as a URL or as a string', () => {
@@ -853,10 +880,8 @@ describe('WorkerClusterOptionsValidator', () => {
     // passes a `URL` through untouched and only the string form is parsed here.
     for (const host of ['attacker.example.com', '127.0.0.1', '[::1]', '.']) {
       const specifier = `file://${host}/share/worker.js`;
-      expect(() => check({ bootstrap: specifier }))
-        .toThrow(/bootstrap must be a host-less file: URL/);
-      expect(() => check({ bootstrap: new URL(specifier) }))
-        .toThrow(/bootstrap must be a host-less file: URL/);
+      expect(() => check({ bootstrap: specifier })).toThrow(/bootstrap must be a host-less file: URL/);
+      expect(() => check({ bootstrap: new URL(specifier) })).toThrow(/bootstrap must be a host-less file: URL/);
     }
   });
 
@@ -882,8 +907,7 @@ describe('WorkerClusterOptionsValidator', () => {
   test('rejects a bare relative specifier with a message that names the fix', () => {
     // `new URL('./worker.js')` throws with no base, so this never reached the
     // Worker constructor — it just failed later, and less legibly.
-    expect(() => check({ bootstrap: './worker.js' }))
-      .toThrow(/bootstrap must be an absolute URL.*import\.meta\.url/s);
+    expect(() => check({ bootstrap: './worker.js' })).toThrow(/bootstrap must be an absolute URL.*import\.meta\.url/s);
   });
 
   test("accepts a positive integer or 'auto' for workers", () => {
@@ -930,8 +954,9 @@ describe('WorkerClusterOptionsValidator', () => {
   });
 
   test('rejects a maximum respawn backoff below the minimum', () => {
-    expect(() => check({ restartMinBackoffMs: 500, restartMaxBackoffMs: 100 }))
-      .toThrow(/restartMaxBackoffMs must be >= restartMinBackoffMs \(500\)/);
+    expect(() => check({ restartMinBackoffMs: 500, restartMaxBackoffMs: 100 })).toThrow(
+      /restartMaxBackoffMs must be >= restartMinBackoffMs \(500\)/,
+    );
   });
 
   /**
@@ -942,8 +967,7 @@ describe('WorkerClusterOptionsValidator', () => {
    */
   test('rejects a pool whose last slot would sit above the port range', () => {
     expect(() => check({ basePort: 65_530, workers: 6 })).not.toThrow();
-    expect(() => check({ basePort: 65_530, workers: 7 }))
-      .toThrow(/workers .*last slot would be port 65536, above 65535/);
+    expect(() => check({ basePort: 65_530, workers: 7 })).toThrow(/workers .*last slot would be port 65536, above 65535/);
     expect(() => check({ basePort: 65_530, workers: 'auto' })).not.toThrow();
   });
 });
@@ -981,8 +1005,7 @@ const WORKER_ENTRY_SLOTS: ReadonlyArray<{
     slot: 'WorkerMeshOptions.bootstrap',
     field: 'bootstrap',
     // `module` is required there, so a valid one rides along on every row.
-    validate: (bootstrap) => new WorkerMeshOptionsValidator()
-      .validate({ module: 'file:///actors.js', bootstrap }),
+    validate: (bootstrap) => new WorkerMeshOptionsValidator().validate({ module: 'file:///actors.js', bootstrap }),
   },
   {
     slot: 'OffloadPoolOptions.bootstrap',
@@ -1100,7 +1123,11 @@ describe('the worker-entry URL rule', () => {
     test(`${slot} refuses every spelling the rule refuses`, () => {
       for (const { specifier, clause } of REFUSED_WORKER_ENTRIES) {
         let caught: unknown;
-        try { validate(specifier); } catch (error) { caught = error; }
+        try {
+          validate(specifier);
+        } catch (error) {
+          caught = error;
+        }
         expect(caught, `${slot} accepted ${JSON.stringify(specifier)}`).toBeInstanceOf(OptionsError);
         expect((caught as OptionsError).field).toBe(field);
         expect((caught as OptionsError).message).toMatch(clause);
@@ -1117,15 +1144,15 @@ describe('the worker-entry URL rule', () => {
 
   test('the directory rule holds for a URL object, the scheme-relative one cannot', () => {
     // `pathname` survives construction, so a directory is refused either way.
-    expect(() => new WorkerClusterOptionsValidator().validate({ bootstrap: new URL('file:///srv/app/') }))
-      .toThrow(/names a directory/);
+    expect(() => new WorkerClusterOptionsValidator().validate({ bootstrap: new URL('file:///srv/app/') })).toThrow(
+      /names a directory/,
+    );
     // The scheme-relative spelling does not: `new URL('file:worker.js')` is
     // already `file:///worker.js`, byte-identical to the form that is meant,
     // and nothing on the object remembers how it was written.  That is why the
     // rule is stated over the *string* input and says so — a caller who has
     // built the `URL` has also had it corrected for them.
-    expect(() => new WorkerClusterOptionsValidator().validate({ bootstrap: new URL('file:worker.js') }))
-      .not.toThrow();
+    expect(() => new WorkerClusterOptionsValidator().validate({ bootstrap: new URL('file:worker.js') })).not.toThrow();
   });
 
   test('a spelling the parser does not rewrite gets the same verdict as a string and as a URL', () => {
@@ -1154,8 +1181,11 @@ describe('the worker-entry URL rule', () => {
     // still contains with the `${url.href}` interpolation deleted and with
     // `value` set to anything at all.
     let caught: unknown;
-    try { new WorkerClusterOptionsValidator().validate({ bootstrap: 'file:./worker.js' }); }
-    catch (error) { caught = error; }
+    try {
+      new WorkerClusterOptionsValidator().validate({ bootstrap: 'file:./worker.js' });
+    } catch (error) {
+      caught = error;
+    }
     expect(caught).toBeInstanceOf(OptionsError);
     // Read the reason on its own, not the whole message: `fail` appends
     // `(got <value>)`, so a `toContain` over the message is satisfied by the
@@ -1240,11 +1270,13 @@ describe('ConsumerControllerOptionsValidator', () => {
   });
 
   test('accepts the built-in defaults and an unset options object', () => {
-    expect(() => check({
-      maxProducers: DEFAULT_MAX_PRODUCERS,
-      producerIdleTtlMs: DEFAULT_PRODUCER_IDLE_TTL_MS,
-      maxOutOfOrder: DEFAULT_MAX_OUT_OF_ORDER,
-    })).not.toThrow();
+    expect(() =>
+      check({
+        maxProducers: DEFAULT_MAX_PRODUCERS,
+        producerIdleTtlMs: DEFAULT_PRODUCER_IDLE_TTL_MS,
+        maxOutOfOrder: DEFAULT_MAX_OUT_OF_ORDER,
+      }),
+    ).not.toThrow();
     // Every helper is a no-op on `undefined`; `handler` is required rather
     // than bounded, and asserting it at construction is #1234.
     expect(() => check({})).not.toThrow();
@@ -1269,8 +1301,7 @@ describe('ConsumerControllerOptionsValidator', () => {
 });
 
 describe('ThrottleOptionsValidator', () => {
-  const check = (s: Partial<ThrottleOptionsType>): void =>
-    new ThrottleOptionsValidator().validate(s);
+  const check = (s: Partial<ThrottleOptionsType>): void => new ThrottleOptionsValidator().validate(s);
 
   test('rejects a qps that is zero, negative, NaN, or -Infinity', () => {
     expect(() => check({ qps: 0 })).toThrow(OptionsError);
@@ -1299,16 +1330,14 @@ describe('ThrottleOptionsValidator', () => {
 
 describe('discovery option validators', () => {
   test('AutoDiscovery: empty systemName / non-positive port', () => {
-    const check = (s: Partial<AutoDiscoveryOptionsType>): void =>
-      new AutoDiscoveryOptionsValidator().validate(s);
+    const check = (s: Partial<AutoDiscoveryOptionsType>): void => new AutoDiscoveryOptionsValidator().validate(s);
     expect(() => check({ systemName: '', port: 2552 })).toThrow(OptionsError);
     expect(() => check({ systemName: 'sys', port: 0 })).toThrow(OptionsError);
     expect(() => check({ systemName: 'sys', port: 2552 })).not.toThrow();
   });
 
   test('ConfigSeedProvider: empty seeds / systemName', () => {
-    const check = (s: Partial<ConfigSeedProviderOptionsType>): void =>
-      new ConfigSeedProviderOptionsValidator().validate(s);
+    const check = (s: Partial<ConfigSeedProviderOptionsType>): void => new ConfigSeedProviderOptionsValidator().validate(s);
     expect(() => check({ seeds: [], systemName: 'sys' })).toThrow(/seeds/);
     expect(() => check({ seeds: ['a@h:1'], systemName: '' })).toThrow(OptionsError);
     expect(() => check({ seeds: ['a@h:1'], systemName: 'sys' })).not.toThrow();
@@ -1331,8 +1360,7 @@ describe('discovery option validators', () => {
     const base = { namespace: 'actors', serviceName: 'actor-ts', systemName: 'sys', port: 2552 };
     expect(() => check(base)).not.toThrow();
 
-    expect(() => check({ ...base, serviceName: 'app/../../../namespaces/other/endpoints/decoy' }))
-      .toThrow(/serviceName/);
+    expect(() => check({ ...base, serviceName: 'app/../../../namespaces/other/endpoints/decoy' })).toThrow(/serviceName/);
     expect(() => check({ ...base, serviceName: 'actor-ts?watch=true' })).toThrow(OptionsError);
     expect(() => check({ ...base, namespace: '../kube-system' })).toThrow(/namespace/);
     // `$` in a JS regex also matches before a trailing newline, so an
@@ -1363,8 +1391,7 @@ describe('discovery option validators', () => {
   });
 
   test('Receptionist: non-positive gossipIntervalMs', () => {
-    const check = (s: Partial<ReceptionistOptionsType>): void =>
-      new ReceptionistOptionsValidator().validate(s);
+    const check = (s: Partial<ReceptionistOptionsType>): void => new ReceptionistOptionsValidator().validate(s);
     expect(() => check({ gossipIntervalMs: 0 })).toThrow(/gossipIntervalMs/);
     expect(() => check({ gossipIntervalMs: 1_000 })).not.toThrow();
   });
@@ -1373,8 +1400,7 @@ describe('discovery option validators', () => {
     // A cap of 0 would refuse every subscription and a fractional one would
     // refuse at an unpredictable point — both are configuration mistakes that
     // present as "discovery silently stopped working".
-    const check = (s: Partial<ReceptionistOptionsType>): void =>
-      new ReceptionistOptionsValidator().validate(s);
+    const check = (s: Partial<ReceptionistOptionsType>): void => new ReceptionistOptionsValidator().validate(s);
     expect(() => check({ maxSubscribersPerKey: 0 })).toThrow(/maxSubscribersPerKey/);
     expect(() => check({ maxSubscribersPerKey: 1.5 })).toThrow(OptionsError);
     expect(() => check({ maxSubscriptionsTotal: -1 })).toThrow(/maxSubscriptionsTotal/);
@@ -1386,14 +1412,12 @@ describe('discovery option validators', () => {
 
 describe('gossip-interval validators', () => {
   test('DistributedPubSub: non-positive gossipIntervalMs', () => {
-    const check = (s: Partial<DistributedPubSubOptionsType>): void =>
-      new DistributedPubSubOptionsValidator().validate(s);
+    const check = (s: Partial<DistributedPubSubOptionsType>): void => new DistributedPubSubOptionsValidator().validate(s);
     expect(() => check({ gossipIntervalMs: 0 })).toThrow(OptionsError);
   });
 
   test('DistributedPubSub: mediator caps must be integers >= 1 (#139)', () => {
-    const check = (s: Partial<DistributedPubSubOptionsType>): void =>
-      new DistributedPubSubOptionsValidator().validate(s);
+    const check = (s: Partial<DistributedPubSubOptionsType>): void => new DistributedPubSubOptionsValidator().validate(s);
     expect(() => check({ maxSubscribersPerTopic: 0 })).toThrow(/maxSubscribersPerTopic/);
     expect(() => check({ maxTopics: 0 })).toThrow(/maxTopics/);
     expect(() => check({ maxRemoteNodesPerTopic: 2.5 })).toThrow(/maxRemoteNodesPerTopic/);
@@ -1402,19 +1426,20 @@ describe('gossip-interval validators', () => {
     expect(() => check({ maxTopicsClaimedPerSender: 0 })).toThrow(/maxTopicsClaimedPerSender/);
     // #1261: a bound of 0 would refuse every topic name.
     expect(() => check({ maxTopicNameLength: 0 })).toThrow(/maxTopicNameLength/);
-    expect(() => check({
-      maxSubscribersPerTopic: 10_000,
-      maxTopics: 10_000,
-      maxRemoteNodesPerTopic: 1_000,
-      maxTopicsClaimedPerSender: 1_024,
-      maxTopicNameLength: 1_024,
-      sendToDeadLettersWhenNoSubscribers: false,
-    })).not.toThrow();
+    expect(() =>
+      check({
+        maxSubscribersPerTopic: 10_000,
+        maxTopics: 10_000,
+        maxRemoteNodesPerTopic: 1_000,
+        maxTopicsClaimedPerSender: 1_024,
+        maxTopicNameLength: 1_024,
+        sendToDeadLettersWhenNoSubscribers: false,
+      }),
+    ).not.toThrow();
   });
 
   test('DistributedData: non-positive gossipInterval / fractional maxGossipBytes', () => {
-    const check = (s: Partial<DistributedDataOptionsType>): void =>
-      new DistributedDataOptionsValidator().validate(s);
+    const check = (s: Partial<DistributedDataOptionsType>): void => new DistributedDataOptionsValidator().validate(s);
     expect(() => check({ gossipInterval: -1 })).toThrow(/gossipInterval/);
     expect(() => check({ gossipInterval: 1_000 })).not.toThrow();
     // A byte budget compared against a frame length has to be a whole number;
@@ -1426,15 +1451,13 @@ describe('gossip-interval validators', () => {
 
 describe('persistence + memcached validators', () => {
   test('MemcachedCache: empty servers', () => {
-    const check = (s: Partial<MemcachedCacheOptionsType>): void =>
-      new MemcachedCacheOptionsValidator().validate(s);
+    const check = (s: Partial<MemcachedCacheOptionsType>): void => new MemcachedCacheOptionsValidator().validate(s);
     expect(() => check({ servers: '' })).toThrow(OptionsError);
     expect(() => check({ servers: 'localhost:11211' })).not.toThrow();
   });
 
   test('CassandraJournal: out-of-range port / non-positive partitionSize', () => {
-    const check = (s: Partial<CassandraJournalOptionsType>): void =>
-      new CassandraJournalOptionsValidator().validate(s);
+    const check = (s: Partial<CassandraJournalOptionsType>): void => new CassandraJournalOptionsValidator().validate(s);
     expect(() => check({ port: 70_000 })).toThrow(OptionsError);
     expect(() => check({ partitionSize: 0 })).toThrow(/partitionSize/);
     expect(() => check({ port: 9042, partitionSize: 500_000 })).not.toThrow();
@@ -1443,11 +1466,10 @@ describe('persistence + memcached validators', () => {
 
 describe('object-storage validators', () => {
   test('S3: bucket/region required + non-empty, endpoint URL', () => {
-    const check = (s: Partial<S3ObjectStorageOptionsType>): void =>
-      new S3ObjectStorageOptionsValidator().validate(s);
-    expect(() => check({ region: 'eu-central-1' })).toThrow(/bucket/);            // missing bucket
-    expect(() => check({ bucket: 'b' })).toThrow(/region/);                        // missing region
-    expect(() => check({ bucket: 'b', region: '' })).toThrow(OptionsError);        // empty region
+    const check = (s: Partial<S3ObjectStorageOptionsType>): void => new S3ObjectStorageOptionsValidator().validate(s);
+    expect(() => check({ region: 'eu-central-1' })).toThrow(/bucket/); // missing bucket
+    expect(() => check({ bucket: 'b' })).toThrow(/region/); // missing region
+    expect(() => check({ bucket: 'b', region: '' })).toThrow(OptionsError); // empty region
     expect(() => check({ bucket: 'b', region: 'r', endpoint: 'ftp://x' })).toThrow(OptionsError);
     expect(() => check({ bucket: 'b', region: 'r', endpoint: 'https://minio:9000' })).not.toThrow();
   });
@@ -1464,8 +1486,7 @@ describe('object-storage validators', () => {
 
 describe('downing-strategy validators', () => {
   test('KeepReferee: refereeAddress required + positive quorum', () => {
-    const check = (s: Partial<KeepRefereeOptionsType>): void =>
-      new KeepRefereeOptionsValidator().validate(s);
+    const check = (s: Partial<KeepRefereeOptionsType>): void => new KeepRefereeOptionsValidator().validate(s);
     expect(() => check({})).toThrow(/refereeAddress/);
     expect(() => check({ refereeAddress: 'sys@h:2551', downAllIfBelowQuorum: 0 })).toThrow(OptionsError);
     expect(() => check({ refereeAddress: 'sys@h:2551' })).not.toThrow();
@@ -1475,8 +1496,7 @@ describe('downing-strategy validators', () => {
     // The strategy finds its referee by comparing this string with each
     // member's address.toString(), so any other form matches nobody and the
     // strategy never decides.
-    const check = (refereeAddress: string): void =>
-      new KeepRefereeOptionsValidator().validate({ refereeAddress });
+    const check = (refereeAddress: string): void => new KeepRefereeOptionsValidator().validate({ refereeAddress });
     // The actor-path form an older docs sample showed.
     expect(() => check('actor-ts://my-app@10.0.0.1:2552')).toThrow(OptionsError);
     expect(() => check('actor-ts://my-app@10.0.0.1:2552')).toThrow(/refereeAddress.*system@host:port/);
@@ -1488,16 +1508,14 @@ describe('downing-strategy validators', () => {
   });
 
   test('LeaseMajority: positive acquireTimeoutMs', () => {
-    const check = (s: Partial<LeaseMajorityOptionsType>): void =>
-      new LeaseMajorityOptionsValidator().validate(s);
+    const check = (s: Partial<LeaseMajorityOptionsType>): void => new LeaseMajorityOptionsValidator().validate(s);
     expect(() => check({ acquireTimeoutMs: 0 })).toThrow(/acquireTimeoutMs/);
     expect(() => check({ acquireTimeoutMs: 5_000 })).not.toThrow();
   });
 });
 
 describe('ClusterRouterOptionsValidator', () => {
-  const check = (s: Partial<ClusterRouterOptionsType<unknown>>): void =>
-    new ClusterRouterOptionsValidator<unknown>().validate(s);
+  const check = (s: Partial<ClusterRouterOptionsType<unknown>>): void => new ClusterRouterOptionsValidator<unknown>().validate(s);
 
   test('rejects an unknown routerType and empty routeePath', () => {
     expect(() => check({ routerType: 'spray' as never, routeePath: '/user/x' })).toThrow(/routerType/);
@@ -1516,16 +1534,14 @@ describe('ClusterRouterOptionsValidator', () => {
 
 describe('TestProbeOptionsValidator', () => {
   test('rejects a non-positive defaultTimeoutMs', () => {
-    const check = (s: Partial<TestProbeOptionsType>): void =>
-      new TestProbeOptionsValidator().validate(s);
+    const check = (s: Partial<TestProbeOptionsType>): void => new TestProbeOptionsValidator().validate(s);
     expect(() => check({ defaultTimeoutMs: 0 })).toThrow(OptionsError);
     expect(() => check({ defaultTimeoutMs: 3_000 })).not.toThrow();
   });
 });
 
 describe('PersistenceBehaviorOptionsValidator', () => {
-  const check = (s: Partial<PersistenceBehaviorOptionsType>): void =>
-    new PersistenceBehaviorOptionsValidator().validate(s);
+  const check = (s: Partial<PersistenceBehaviorOptionsType>): void => new PersistenceBehaviorOptionsValidator().validate(s);
 
   test('rejects a negative or fractional maxConcurrentRecoveries', () => {
     expect(() => check({ maxConcurrentRecoveries: -1 })).toThrow(OptionsError);

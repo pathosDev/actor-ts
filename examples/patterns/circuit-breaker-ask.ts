@@ -5,12 +5,7 @@
  *
  *   bun run examples/patterns/circuit-breaker-ask.ts
  */
-import {
-  Actor,
-  ActorSystem,
-  CircuitBreaker,
-  CircuitBreakerOpenError,
-} from '../../src/index.js';
+import { Actor, ActorSystem, CircuitBreaker, CircuitBreakerOpenError } from '../../src/index.js';
 
 type Command = { kind: 'ping'; id: number } | { kind: 'hang' };
 

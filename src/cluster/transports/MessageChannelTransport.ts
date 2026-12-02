@@ -100,7 +100,9 @@ export interface PortLike {
 export class MessageChannelTransport implements Transport {
   private identity: NodeAddress;
 
-  get self(): NodeAddress { return this.identity; }
+  get self(): NodeAddress {
+    return this.identity;
+  }
 
   /** See `Transport.adoptIdentity`. */
   adoptIdentity(self: NodeAddress): void {
@@ -112,18 +114,27 @@ export class MessageChannelTransport implements Transport {
   private readonly log: Logger;
   private readonly clock: Clock;
   /** Cumulative drops per reason, for this transport's lifetime — what {@link dropped} snapshots. */
-  private readonly dropCounts: Record<MessageChannelDropReason, number> =
-    { 'malformed-envelope': 0, 'malformed-frame': 0, 'handler-threw': 0 };
+  private readonly dropCounts: Record<MessageChannelDropReason, number> = {
+    'malformed-envelope': 0,
+    'malformed-frame': 0,
+    'handler-threw': 0,
+  };
   /** Drops counted per reason since that reason last reached the log. */
-  private readonly suppressed: Record<MessageChannelDropReason, number> =
-    { 'malformed-envelope': 0, 'malformed-frame': 0, 'handler-threw': 0 };
+  private readonly suppressed: Record<MessageChannelDropReason, number> = {
+    'malformed-envelope': 0,
+    'malformed-frame': 0,
+    'handler-threw': 0,
+  };
   /**
    * When each reason last reached the log.  `-Infinity` rather than `0` so the
    * first drop of a reason reports whatever the clock reads — an injected test
    * clock may well start at zero.
    */
-  private readonly lastReportedAt: Record<MessageChannelDropReason, number> =
-    { 'malformed-envelope': -Infinity, 'malformed-frame': -Infinity, 'handler-threw': -Infinity };
+  private readonly lastReportedAt: Record<MessageChannelDropReason, number> = {
+    'malformed-envelope': -Infinity,
+    'malformed-frame': -Infinity,
+    'handler-threw': -Infinity,
+  };
   /**
    * The senders {@link peers} reports, keyed on the string form because that is
    * what identity is here — and holding the {@link NodeAddress} itself because
@@ -165,19 +176,16 @@ export class MessageChannelTransport implements Transport {
    *
    * `clock` exists so the fold can be exercised without a thirty-second wait.
    */
-  constructor(
-    self: NodeAddress,
-    port: PortLike,
-    log: Logger = new ConsoleLogger(LogLevel.Info),
-    clock: Clock = systemClock,
-  ) {
+  constructor(self: NodeAddress, port: PortLike, log: Logger = new ConsoleLogger(LogLevel.Info), clock: Clock = systemClock) {
     this.identity = self;
     this.port = port;
     this.log = log;
     this.clock = clock;
   }
 
-  setHandler(handler: WireHandler): void { this.handler = handler; }
+  setHandler(handler: WireHandler): void {
+    this.handler = handler;
+  }
 
   async start(): Promise<void> {
     this.running = true;
@@ -188,7 +196,11 @@ export class MessageChannelTransport implements Transport {
   async shutdown(): Promise<void> {
     this.running = false;
     this.port.onmessage = null;
-    try { this.port.close?.(); } catch { /* ignore */ }
+    try {
+      this.port.close?.();
+    } catch {
+      /* ignore */
+    }
   }
 
   send(to: NodeAddress, message: WireMessage): void {
@@ -466,14 +478,17 @@ function dropDetail(reason: MessageChannelDropReason, detail: string): string {
   // incoming message, which is the exemption the delegation rule carves out —
   // the same shape as `WorkerBroker.dropDetail` and `EnvelopeTrust.refusalDetail`.
   if (reason === 'malformed-envelope') {
-    return 'the envelope is not a BrokeredMessage — its address fields failed the shape check, '
-      + 'and nothing past them was read';
+    return (
+      'the envelope is not a BrokeredMessage — its address fields failed the shape check, ' + 'and nothing past them was read'
+    );
   }
   if (reason === 'malformed-frame') {
     return `the payload is not a frame this node accepts: ${detail}`;
   }
-  return 'the wire handler threw on a frame that passed both guards — the frame is lost and the '
-    + 'port stays open, because there is no connection to drop';
+  return (
+    'the wire handler threw on a frame that passed both guards — the frame is lost and the '
+    + 'port stays open, because there is no connection to drop'
+  );
 }
 
 /**

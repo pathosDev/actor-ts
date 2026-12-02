@@ -21,11 +21,17 @@ class RecordingRef extends ActorRef<unknown> {
     // Root paths render identically, so build a child path to keep identities distinct.
     this.path = new ActorPath('', null, 'test-sys').child(pathName);
   }
-  tell(message: unknown): void { this.received.push(message); }
+  tell(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
-class EventA { constructor(public readonly payload: string) {} }
-class EventB { constructor(public readonly payload: number) {} }
+class EventA {
+  constructor(public readonly payload: string) {}
+}
+class EventB {
+  constructor(public readonly payload: number) {}
+}
 class ChildOfA extends EventA {}
 
 // The style the project's own message convention prescribes: a named variant
@@ -142,9 +148,9 @@ describe('EventStream — predicates (#85)', () => {
     const ref = new RecordingRef('sub');
     // Only large payloads.
     bus.subscribe(ref, EventA, (e) => e.payload.length > 3);
-    bus.publish(new EventA('hi'));      // 2 chars — rejected
-    bus.publish(new EventA('hello'));   // 5 chars — accepted
-    bus.publish(new EventA('a'));       // 1 char  — rejected
+    bus.publish(new EventA('hi')); // 2 chars — rejected
+    bus.publish(new EventA('hello')); // 5 chars — accepted
+    bus.publish(new EventA('a')); // 1 char  — rejected
     expect(ref.received.map((e) => (e as EventA).payload)).toEqual(['hello']);
   });
 
@@ -156,10 +162,9 @@ describe('EventStream — predicates (#85)', () => {
     bus.subscribe(ref, EventA, (e) => e.payload === 'left');
     bus.subscribe(ref, EventA, (e) => e.payload === 'right');
     bus.publish(new EventA('left'));
-    bus.publish(new EventA('middle'));  // matches neither
+    bus.publish(new EventA('middle')); // matches neither
     bus.publish(new EventA('right'));
-    expect(ref.received.map((e) => (e as EventA).payload).sort())
-      .toEqual(['left', 'right']);
+    expect(ref.received.map((e) => (e as EventA).payload).sort()).toEqual(['left', 'right']);
   });
 
   test('no-predicate sub coexists with a predicate-bearing one (no dedup across them)', () => {
@@ -167,27 +172,33 @@ describe('EventStream — predicates (#85)', () => {
     const ref = new RecordingRef('hybrid');
     expect(bus.subscribe(ref, EventA)).toBe(true);
     expect(bus.subscribe(ref, EventA, (e) => e.payload === 'special')).toBe(true);
-    bus.publish(new EventA('plain'));     // only the no-pred sub matches → 1 delivery
-    bus.publish(new EventA('special'));   // both match → 2 deliveries
+    bus.publish(new EventA('plain')); // only the no-pred sub matches → 1 delivery
+    bus.publish(new EventA('special')); // both match → 2 deliveries
     // Total: 3 deliveries (1 + 2).
     expect(ref.received).toHaveLength(3);
   });
 
-  test('a re-subscribe with no predicate is still dedup\'d (existing contract)', () => {
+  test("a re-subscribe with no predicate is still dedup'd (existing contract)", () => {
     const bus = new EventStream();
     const ref = new RecordingRef('dedup');
     expect(bus.subscribe(ref, EventA)).toBe(true);
-    expect(bus.subscribe(ref, EventA)).toBe(false);   // dedup
+    expect(bus.subscribe(ref, EventA)).toBe(false); // dedup
     bus.publish(new EventA('once'));
     expect(ref.received).toHaveLength(1);
   });
 
   test('throwing predicate is treated as no-match; bus stays alive for other subs', () => {
     const bus = new EventStream();
-    bus.log = { warn: () => { /* swallow during tests */ } };
+    bus.log = {
+      warn: () => {
+        /* swallow during tests */
+      },
+    };
     const broken = new RecordingRef('broken');
     const healthy = new RecordingRef('healthy');
-    bus.subscribe(broken, EventA, () => { throw new Error('predicate boom'); });
+    bus.subscribe(broken, EventA, () => {
+      throw new Error('predicate boom');
+    });
     bus.subscribe(healthy, EventA);
     bus.publish(new EventA('x'));
     // Broken predicate threw → no delivery to that subscriber, but
@@ -326,8 +337,12 @@ describe('EventStream releases stopped subscribers', () => {
     // would be the thing doing the cleanup the assertion is checking for.
     const stopped: ActorStopped[] = [];
     class StopWatcher extends Actor<ActorStopped> {
-      override preStart(): void { this.system.eventStream.subscribe(this.self, ActorStopped); }
-      override onReceive(event: ActorStopped): void { stopped.push(event); }
+      override preStart(): void {
+        this.system.eventStream.subscribe(this.self, ActorStopped);
+      }
+      override onReceive(event: ActorStopped): void {
+        stopped.push(event);
+      }
     }
     system.spawn(StopWatcher, 'stops');
 
@@ -365,8 +380,12 @@ describe('EventStream releases stopped subscribers', () => {
         this.context.system.eventStream.subscribe(this.context.self, EventA);
         subscribed.value = true;
       }
-      override onReceive(event: EventA): void { seen.push(event.payload); }
-      override postStop(): void { stopped.value = true; }
+      override onReceive(event: EventA): void {
+        seen.push(event.payload);
+      }
+      override postStop(): void {
+        stopped.value = true;
+      }
     }
 
     const ref = system.spawn(Listener, 'listener');
@@ -408,12 +427,18 @@ describe('EventStream survives a faulty subscription', () => {
       super();
       this.path = new ActorPath('', null, 'test-sys').child(pathName);
     }
-    tell(): void { throw new Error('tell boom'); }
+    tell(): void {
+      throw new Error('tell boom');
+    }
   }
 
   /** Silences the warnings the guards emit; the bus is fine without a logger. */
   function quiet(bus: EventStream): EventStream {
-    bus.log = { warn: () => { /* swallow during tests */ } };
+    bus.log = {
+      warn: () => {
+        /* swallow during tests */
+      },
+    };
     return bus;
   }
 
@@ -459,7 +484,9 @@ describe('EventStream survives a faulty subscription', () => {
     const broken = new RecordingRef('broken-channel');
     const healthy = new RecordingRef('healthy');
     const hostile = {
-      [Symbol.hasInstance]: () => { throw new Error('hasInstance boom'); },
+      [Symbol.hasInstance]: () => {
+        throw new Error('hasInstance boom');
+      },
     };
     bus.subscribe(broken, hostile as never);
     bus.subscribe(healthy, EventA);
@@ -484,7 +511,11 @@ describe('EventStream survives a faulty subscription', () => {
     // The ordering that decided who was cut off was subscription order, which
     // no caller controls — so the faulty entry goes first on purpose.
     const bus = quiet(new EventStream());
-    const hostile = { [Symbol.hasInstance]: () => { throw new Error('boom'); } };
+    const hostile = {
+      [Symbol.hasInstance]: () => {
+        throw new Error('boom');
+      },
+    };
     bus.subscribe(new RecordingRef('first-and-broken'), hostile as never);
     const second = new RecordingRef('second');
     const third = new RecordingRef('third');
@@ -504,10 +535,16 @@ describe('EventStream survives a faulty subscription', () => {
       'es-faulty',
       ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
     );
-    const hostile = { [Symbol.hasInstance]: () => { throw new Error('boom'); } };
+    const hostile = {
+      [Symbol.hasInstance]: () => {
+        throw new Error('boom');
+      },
+    };
     system.eventStream.subscribe(new RecordingRef('broken'), hostile as never);
 
-    class Sink extends Actor<string> { override onReceive(): void {} }
+    class Sink extends Actor<string> {
+      override onReceive(): void {}
+    }
     const ref = system.spawn(Sink, 'sink');
     ref.stop();
     await awaitCondition(() => system.eventStream.unsubscribe(ref) === false, {
@@ -551,8 +588,7 @@ describe('EventStream refuses a subscriber that is not an ActorRef', () => {
   test.each(notActorRefs)('subscribe refuses %s with a TypeError', (_label, candidate) => {
     const bus = new EventStream();
     expect(() => bus.subscribe(candidate as never, EventA)).toThrow(TypeError);
-    expect(() => bus.subscribe(candidate as never, EventA))
-      .toThrow(/^EventStream\.subscribe: subscriber must be an ActorRef/);
+    expect(() => bus.subscribe(candidate as never, EventA)).toThrow(/^EventStream\.subscribe: subscriber must be an ActorRef/);
   });
 
   test.each(notActorRefs)(
@@ -566,8 +602,9 @@ describe('EventStream refuses a subscriber that is not an ActorRef', () => {
       const bus = new EventStream();
       const healthy = new RecordingRef('healthy');
       bus.subscribe(healthy, EventA);
-      expect(() => bus.subscribe(candidate as never, EventA, () => true))
-        .toThrow(/^EventStream\.subscribe: subscriber must be an ActorRef/);
+      expect(() => bus.subscribe(candidate as never, EventA, () => true)).toThrow(
+        /^EventStream\.subscribe: subscriber must be an ActorRef/,
+      );
 
       bus.publish(new EventA('x'));
       expect(healthy.received).toHaveLength(1);
@@ -576,18 +613,16 @@ describe('EventStream refuses a subscriber that is not an ActorRef', () => {
     },
   );
 
-  test.each(notActorRefs)(
-    'unsubscribe refuses %s with a TypeError, even on an empty stream',
-    (_label, candidate) => {
-      // The empty stream is the case that used to say nothing: with no stored
-      // ref to compare against, `unsubscribe` returned `false`, and a cleanup
-      // holding the wrong value looked like one that found nothing to remove.
-      const bus = new EventStream();
-      expect(() => bus.unsubscribe(candidate as never)).toThrow(TypeError);
-      expect(() => bus.unsubscribe(candidate as never, EventA))
-        .toThrow(/^EventStream\.unsubscribe: subscriber must be an ActorRef/);
-    },
-  );
+  test.each(notActorRefs)('unsubscribe refuses %s with a TypeError, even on an empty stream', (_label, candidate) => {
+    // The empty stream is the case that used to say nothing: with no stored
+    // ref to compare against, `unsubscribe` returned `false`, and a cleanup
+    // holding the wrong value looked like one that found nothing to remove.
+    const bus = new EventStream();
+    expect(() => bus.unsubscribe(candidate as never)).toThrow(TypeError);
+    expect(() => bus.unsubscribe(candidate as never, EventA)).toThrow(
+      /^EventStream\.unsubscribe: subscriber must be an ActorRef/,
+    );
+  });
 
   test('a refused subscriber leaves nothing behind', () => {
     // Refused on an empty bus on purpose.  With a ref already stored, its
@@ -616,7 +651,9 @@ describe('EventStream refuses a subscriber that is not an ActorRef', () => {
     const path = new ActorPath('', null, 'test-sys').child('foreign');
     const foreign = {
       path,
-      tell: (event: unknown) => { received.push(event); },
+      tell: (event: unknown) => {
+        received.push(event);
+      },
       equals: (other: ActorRef) => other.path.toString() === path.toString(),
     };
     expect(bus.subscribe(foreign as never, EventA)).toBe(true);
@@ -626,9 +663,7 @@ describe('EventStream refuses a subscriber that is not an ActorRef', () => {
   });
 
   test('a function handed to subscribe cannot stall a stop or terminate()', async () => {
-    const options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('es-function-subscriber', options);
     // Refused at the call site, as the tests above pin.  This one is about what
     // the attempt must not do to everything after it, so the refusal is caught.
@@ -642,11 +677,7 @@ describe('EventStream refuses a subscriber that is not an ActorRef', () => {
     // Resolves once the stopped actor's watchers were told: the step of the
     // termination that a stored function used to break off before.
     expect(await gracefulStop(sink, 1_000)).toBe(true);
-    await assertCompletesWithin(
-      system.terminate(),
-      1_000,
-      'terminate() after a function was handed to subscribe',
-    );
+    await assertCompletesWithin(system.terminate(), 1_000, 'terminate() after a function was handed to subscribe');
   });
 });
 
@@ -668,14 +699,20 @@ describe('EventStream isolates a subscriber whose equals throws', () => {
     return {
       path: new ActorPath('', null, 'test-sys').child(name),
       tell: () => {},
-      equals: () => { throw new Error('equals boom'); },
+      equals: () => {
+        throw new Error('equals boom');
+      },
     } as unknown as ActorRef;
   }
 
   /** Collects the bus's warnings, so a test can tell "reported" from "swallowed". */
   function recordWarnings(bus: EventStream): string[] {
     const warnings: string[] = [];
-    bus.log = { warn: (message: string) => { warnings.push(message); } };
+    bus.log = {
+      warn: (message: string) => {
+        warnings.push(message);
+      },
+    };
     return warnings;
   }
 
@@ -750,7 +787,11 @@ describe('EventStream isolates a subscriber whose equals throws', () => {
     const healthy = new RecordingRef('healthy');
     bus.subscribe(healthy, EventA);
     const unrenderable = {
-      path: { toString: () => { throw new Error('path boom'); } },
+      path: {
+        toString: () => {
+          throw new Error('path boom');
+        },
+      },
       tell: () => {},
       equals: () => false,
     } as unknown as ActorRef;
@@ -761,26 +802,18 @@ describe('EventStream isolates a subscriber whose equals throws', () => {
   });
 
   test('a stop and terminate() complete with such a subscriber on the bus', async () => {
-    const options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('es-throwing-equals', options);
     // Stored on the empty bus of a fresh system, where nothing compares it.
     expect(system.eventStream.subscribe(hostileRef('hostile'), ActorStopped)).toBe(true);
 
     const sink = system.spawn(Sink, 'sink');
     expect(await gracefulStop(sink, 1_000)).toBe(true);
-    await assertCompletesWithin(
-      system.terminate(),
-      1_000,
-      'terminate() with a subscriber whose equals throws',
-    );
+    await assertCompletesWithin(system.terminate(), 1_000, 'terminate() with a subscriber whose equals throws');
   });
 
   test("an unrelated actor's preStart subscription goes through", async () => {
-    const options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('es-throwing-equals-prestart', options);
     system.eventStream.subscribe(hostileRef('hostile'), EventA);
     const subscribed = { value: false };
@@ -789,7 +822,9 @@ describe('EventStream isolates a subscriber whose equals throws', () => {
       override preStart(): void {
         subscribed.value = this.system.eventStream.subscribe(this.self, EventA);
       }
-      override onReceive(event: EventA): void { seen.push(event.payload); }
+      override onReceive(event: EventA): void {
+        seen.push(event.payload);
+      }
     }
 
     system.spawn(Listener, 'listener');
@@ -804,11 +839,7 @@ describe('EventStream isolates a subscriber whose equals throws', () => {
       timeoutMs: 2_000,
       label: 'the listener received the event',
     });
-    await assertCompletesWithin(
-      system.terminate(),
-      1_000,
-      'terminate() after the preStart subscription',
-    );
+    await assertCompletesWithin(system.terminate(), 1_000, 'terminate() after the preStart subscription');
   });
 });
 
@@ -828,20 +859,19 @@ describe('EventStream counts the DevTools observer as a listener', () => {
   });
 
   test('an observer alone is enough for an actor start to be published', async () => {
-    const options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('es-observer-only', options);
     try {
       const seen: object[] = [];
-      system.eventStream._observe((event) => { seen.push(event); });
+      system.eventStream._observe((event) => {
+        seen.push(event);
+      });
 
       class Quiet extends Actor<string> {
         override onReceive(): void {}
       }
       const ref = system.spawn(Quiet, 'observed');
-      const startsOf = () =>
-        seen.filter((event) => event instanceof ActorStarted && event.actor.equals(ref));
+      const startsOf = () => seen.filter((event) => event instanceof ActorStarted && event.actor.equals(ref));
       await awaitCondition(() => startsOf().length > 0, {
         timeoutMs: 2_000,
         label: 'the observer saw the actor start',
@@ -928,10 +958,16 @@ describe('EventStream — kind channels', () => {
     // `undefined` for a channel that is not a class.
     const bus = new EventStream();
     const warnings: string[] = [];
-    bus.log = { warn: (message) => { warnings.push(message); } };
+    bus.log = {
+      warn: (message) => {
+        warnings.push(message);
+      },
+    };
     const broken = new RecordingRef('broken');
     const healthy = new RecordingRef('healthy');
-    bus.subscribe(broken, UserLoggedInEvent, () => { throw new Error('predicate boom'); });
+    bus.subscribe(broken, UserLoggedInEvent, () => {
+      throw new Error('predicate boom');
+    });
     bus.subscribe(healthy, UserLoggedInEvent);
 
     bus.publish({ kind: 'user-logged-in', userId: 'user-42' });
@@ -1091,8 +1127,7 @@ describe('EventStream — kind-channel validation', () => {
 
 describe('EventKey', () => {
   test('equality is by kind, not by instance', () => {
-    expect(EventKey.of<UserLoggedInEvent>('user-logged-in')
-      .equals(EventKey.of<UserLoggedInEvent>('user-logged-in'))).toBe(true);
+    expect(EventKey.of<UserLoggedInEvent>('user-logged-in').equals(EventKey.of<UserLoggedInEvent>('user-logged-in'))).toBe(true);
     expect(UserLoggedInEvent.equals(UserLoggedOutEvent)).toBe(false);
   });
 

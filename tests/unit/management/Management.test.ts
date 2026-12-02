@@ -4,10 +4,7 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
-import {
-  CLUSTER_MEMBERSHIP_CHECK_NAME,
-  CLUSTER_TRANSPORT_CHECK_NAME,
-} from '../../../src/cluster/ClusterHealthChecks.js';
+import { CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME } from '../../../src/cluster/ClusterHealthChecks.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import { Config } from '../../../src/config/Config.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
@@ -62,9 +59,15 @@ class WriteThroughRegistry implements MetricsRegistry {
   histogram(name: string, labels?: Labels, options?: HistogramOptions): Histogram {
     return this.foreign.histogram(name, labels, options);
   }
-  collect(): ReadonlyArray<MetricSample> { return []; }
-  remove(name: string, labels?: Labels): boolean { return this.foreign.remove(name, labels); }
-  clear(): void { this.foreign.clear(); }
+  collect(): ReadonlyArray<MetricSample> {
+    return [];
+  }
+  remove(name: string, labels?: Labels): boolean {
+    return this.foreign.remove(name, labels);
+  }
+  clear(): void {
+    this.foreign.clear();
+  }
 }
 
 describe('HealthCheckRegistry', () => {
@@ -84,7 +87,9 @@ describe('HealthCheckRegistry', () => {
 
   test('exceptions from a check are reported as unhealthy', async () => {
     const reg = new HealthCheckRegistry();
-    reg.addLiveness(() => { throw new Error('bad'); });
+    reg.addLiveness(() => {
+      throw new Error('bad');
+    });
     const results = await reg.checkLiveness();
     expect(results[0]!.status).toBe(false);
     expect(results[0]!.detail).toContain('bad');
@@ -100,7 +105,12 @@ describe('HealthCheckRegistry', () => {
    */
   test('a check that never settles is answered for, and its siblings still report', async () => {
     const reg = new HealthCheckRegistry({ checkTimeoutMs: 30 });
-    reg.addReadiness(() => new Promise<never>(() => { /* never settles */ }));
+    reg.addReadiness(
+      () =>
+        new Promise<never>(() => {
+          /* never settles */
+        }),
+    );
     reg.addReadiness(() => ({ name: 'cache', status: true }));
 
     const results = await reg.checkReadiness();
@@ -123,7 +133,12 @@ describe('HealthCheckRegistry', () => {
     // everywhere else in this file.
     const registryOptions = HealthCheckRegistryOptions.create().withCheckTimeoutMs(30);
     const reg = new HealthCheckRegistry(registryOptions);
-    reg.addLiveness(() => new Promise<never>(() => { /* never settles */ }));
+    reg.addLiveness(
+      () =>
+        new Promise<never>(() => {
+          /* never settles */
+        }),
+    );
     const results = await reg.checkLiveness();
     expect(results[0]!.status).toBe(false);
     expect(results[0]!.detail).toContain('30ms');
@@ -150,7 +165,12 @@ describe('HealthCheckRegistry', () => {
       .withConfig(Config.parseString('actor-ts.management.health-checks.check-timeout = 40ms'));
     const system = ActorSystem.create('health-timeout', systemOptions);
     const registry = healthChecksOf(system);
-    registry.addReadiness(() => new Promise<never>(() => { /* never settles */ }));
+    registry.addReadiness(
+      () =>
+        new Promise<never>(() => {
+          /* never settles */
+        }),
+    );
 
     return registry.checkReadiness().then(async (results) => {
       expect(results[0]!.detail).toBe('health check did not answer within 40ms');
@@ -162,19 +182,14 @@ describe('HealthCheckRegistry', () => {
 describe('managementRoutes — cluster queries', () => {
   async function startNode(): Promise<{ sys: ActorSystem; cluster: Cluster; port: number }> {
     const port = 55200 + Math.floor(Math.random() * 300);
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('mgmt', sysOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
       .withPort(port)
       .withTransport(new InMemoryTransport(new NodeAddress('mgmt', 'h', port)))
       .withGossipIntervalMs(80);
-    const cluster = await Cluster.join(
-      sys,
-      clusterOptions,
-    );
+    const cluster = await Cluster.join(sys, clusterOptions);
     return { sys, cluster, port };
   }
 
@@ -185,13 +200,14 @@ describe('managementRoutes — cluster queries', () => {
     const binding = await http.newServerAt('127.0.0.1', 0).bind(routes);
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/cluster/members`);
-    const body = await response.json() as { members: Array<{ address: string }>; self: string };
+    const body = (await response.json()) as { members: Array<{ address: string }>; self: string };
     expect(response.status).toBe(200);
     expect(body.members.length).toBe(1);
     expect(body.self).toContain('mgmt@h:');
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/cluster/members carries the app version a member states, and no field for one that states none (#843)', async () => {
@@ -200,9 +216,7 @@ describe('managementRoutes — cluster queries', () => {
     // rule — so a script reading it sees exactly what gossip carried.
     async function membersOf(appVersion: string | undefined): Promise<Array<Record<string, unknown>>> {
       const port = 55_600 + Math.floor(Math.random() * 300);
-      const sysOptions = ActorSystemOptions.create()
-        .withLogger(new NoopLogger())
-        .withLogLevel(LogLevel.Off);
+      const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
       const sys = ActorSystem.create('mgmt', sysOptions);
       const clusterOptions = ClusterOptions.create()
         .withHost('h')
@@ -217,7 +231,8 @@ describe('managementRoutes — cluster queries', () => {
         return ((await response.json()) as { members: Array<Record<string, unknown>> }).members;
       } finally {
         await binding.unbind();
-        await cluster.leave(); await sys.terminate();
+        await cluster.leave();
+        await sys.terminate();
       }
     }
 
@@ -242,12 +257,13 @@ describe('managementRoutes — cluster queries', () => {
     const binding = await http.newServerAt('127.0.0.1', 0).bind(routes);
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/health`);
-    const body = await response.json() as { status: string };
+    const body = (await response.json()) as { status: string };
     expect(response.status).toBe(200);
     expect(body.status).toBe('UP');
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/health is 503 when a liveness check fails', async () => {
@@ -261,7 +277,8 @@ describe('managementRoutes — cluster queries', () => {
     expect(response.status).toBe(503);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   // The endpoint no longer computes membership itself — `Cluster._start`
@@ -279,20 +296,20 @@ describe('managementRoutes — cluster queries', () => {
     await Bun.sleep(150);
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/ready`);
-    const body = await response.json() as {
+    const body = (await response.json()) as {
       status: string;
       clusterReady: boolean;
       checks: Array<{ name: string; status: boolean }>;
     };
-    expect(body.checks.map((c) => c.name).sort())
-      .toEqual([CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME].sort());
+    expect(body.checks.map((c) => c.name).sort()).toEqual([CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME].sort());
     expect(body.checks.every((c) => c.status)).toBe(true);
     expect(body.clusterReady).toBe(true);
     expect(body.status).toBe('UP');
     expect(response.status).toBe(200);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   // Liveness must not grow a cluster dependency: the same node that is
@@ -305,7 +322,7 @@ describe('managementRoutes — cluster queries', () => {
     const binding = await http.newServerAt('127.0.0.1', 0).bind(routes);
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/health`);
-    const body = await response.json() as {
+    const body = (await response.json()) as {
       status: string;
       checks: Array<{ name: string; status: boolean }>;
     };
@@ -314,7 +331,8 @@ describe('managementRoutes — cluster queries', () => {
     expect(response.status).toBe(200);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/cluster/leave triggers cluster.leave when enabled', async () => {
@@ -332,7 +350,7 @@ describe('managementRoutes — cluster queries', () => {
     await Bun.sleep(100);
     // After leave, the cluster's started flag is cleared — getMembers() may still show self in 'leaving'.
     const members = cluster.getMembers();
-    const self = members.find(m => m.address.equals(cluster.selfAddress));
+    const self = members.find((m) => m.address.equals(cluster.selfAddress));
     expect(self == null || self.status === 'leaving' || self.status === 'removed').toBe(true);
 
     await binding.unbind();
@@ -354,7 +372,8 @@ describe('managementRoutes — cluster queries', () => {
     expect(await response.text()).toContain('no member');
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/cluster/down rejects body without address field', async () => {
@@ -371,12 +390,13 @@ describe('managementRoutes — cluster queries', () => {
     expect(response.status).toBe(400);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/cluster/down is 404 when endpoint is disabled', async () => {
     const { sys, cluster } = await startNode();
-    const routes = managementRoutes(sys, cluster);   // defaults — disabled
+    const routes = managementRoutes(sys, cluster); // defaults — disabled
     const http = sys.extension(HttpExtensionId);
     const binding = await http.newServerAt('127.0.0.1', 0).bind(routes);
 
@@ -388,7 +408,8 @@ describe('managementRoutes — cluster queries', () => {
     expect(response.status).toBe(404);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/cluster/shards 400s without `type` query parameter', async () => {
@@ -401,7 +422,8 @@ describe('managementRoutes — cluster queries', () => {
     expect(response.status).toBe(400);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/cluster/shards 404s for a type this node has no region for', async () => {
@@ -425,7 +447,8 @@ describe('managementRoutes — cluster queries', () => {
     expect(body).not.toContain('DistributedData');
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/metrics returns Prometheus text format when enabled', async () => {
@@ -436,11 +459,11 @@ describe('managementRoutes — cluster queries', () => {
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/metrics`);
     expect(response.status).toBe(200);
-    expect(response.headers.get('content-type')?.toLowerCase())
-      .toContain('text/plain');
+    expect(response.headers.get('content-type')?.toLowerCase()).toContain('text/plain');
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/metrics renders the merged view: a contributed sample beside the main thread’s own (#1570)', async () => {
@@ -467,7 +490,8 @@ describe('managementRoutes — cluster queries', () => {
     expect(alone).not.toContain('thread=');
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/metrics refuses a registry it cannot read, and leaves /health alone', async () => {
@@ -478,9 +502,9 @@ describe('managementRoutes — cluster queries', () => {
     // A contributor does not rescue it: the check is on the main registry,
     // and a 503 over a merged body of worker rows alone would be the same
     // half-scrape #744 refused, with different rows (#1570).
-    sys.extension(MetricsExtensionId)._addSampleSource(() => [
-      { name: 'relayed_total', help: '', kind: 'counter', labels: { thread: 'worker-0' }, value: 1 },
-    ]);
+    sys
+      .extension(MetricsExtensionId)
+      ._addSampleSource(() => [{ name: 'relayed_total', help: '', kind: 'counter', labels: { thread: 'worker-0' }, value: 1 }]);
     const routes = managementRoutes(sys, cluster, { enableMetricsEndpoint: true });
     const http = sys.extension(HttpExtensionId);
     const binding = await http.newServerAt('127.0.0.1', 0).bind(routes);
@@ -496,7 +520,8 @@ describe('managementRoutes — cluster queries', () => {
     expect(health.status).toBe(200);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/metrics is 404 when disabled (default)', async () => {
@@ -509,20 +534,17 @@ describe('managementRoutes — cluster queries', () => {
     expect(response.status).toBe(404);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('cluster.down() force-downs a known peer and emits MemberDown/Removed, once each', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     // Drive cluster.down via the public API rather than HTTP so the
     // event-emission contract is observable from the test directly —
     // the HTTP route is a thin wrapper around the same method.
     const sysA = ActorSystem.create('mgmt', sysOptions);
-    const sysOptions2 = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions2 = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sysB = ActorSystem.create('mgmt', sysOptions2);
     const portA = 56_000 + Math.floor(Math.random() * 500);
     const portB = portA + 1;
@@ -531,24 +553,18 @@ describe('managementRoutes — cluster queries', () => {
       .withPort(portA)
       .withTransport(new InMemoryTransport(new NodeAddress('mgmt', 'h', portA)))
       .withGossipIntervalMs(50);
-    const clA = await Cluster.join(
-      sysA,
-      clusterOptions,
-    );
+    const clA = await Cluster.join(sysA, clusterOptions);
     const clusterOptions2 = ClusterOptions.create()
       .withHost('h')
       .withPort(portB)
       .withSeeds([`mgmt@h:${portA}`])
       .withTransport(new InMemoryTransport(new NodeAddress('mgmt', 'h', portB)))
       .withGossipIntervalMs(50);
-    const clB = await Cluster.join(
-      sysB,
-      clusterOptions2,
-    );
+    const clB = await Cluster.join(sysB, clusterOptions2);
     // Wait for B to be up on both sides.
     const deadline = Date.now() + 2_000;
     while (Date.now() < deadline) {
-      const sees = clA.getMembers().some(m => m.address.equals(clB.selfAddress) && m.status === 'up');
+      const sees = clA.getMembers().some((m) => m.address.equals(clB.selfAddress) && m.status === 'up');
       if (sees) break;
       // The poll cadence of the loop above, not a wait.
       await Bun.sleep(20);
@@ -557,10 +573,13 @@ describe('managementRoutes — cluster queries', () => {
     // replay is one `CurrentClusterState` and names no member, so everything
     // collected here is announced by the force-down below.
     const announcedAboutB: string[] = [];
-    clA.subscribe((event) => {
-      if (!('member' in event) || !event.member.address.equals(clB.selfAddress)) return;
-      announcedAboutB.push(`${event.constructor.name}:${event.member.status}`);
-    }, { replayMode: 'snapshot' });
+    clA.subscribe(
+      (event) => {
+        if (!('member' in event) || !event.member.address.equals(clB.selfAddress)) return;
+        announcedAboutB.push(`${event.constructor.name}:${event.member.status}`);
+      },
+      { replayMode: 'snapshot' },
+    );
     // Force-down B from A.
     const ok = clA.down(clB.selfAddress);
     expect(ok).toBe(true);
@@ -568,34 +587,31 @@ describe('managementRoutes — cluster queries', () => {
     // still gossiping in the background.  Once each — the status transition is
     // the only announcement of `MemberDown` (#1428).
     expect(announcedAboutB).toEqual(['MemberDown:down', 'MemberRemoved:removed']);
-    const stillThere = clA.getMembers().find(m => m.address.equals(clB.selfAddress));
+    const stillThere = clA.getMembers().find((m) => m.address.equals(clB.selfAddress));
     // Either tombstoned (`removed` status) or filtered out — public API filters removed.
     expect(stillThere == null || stillThere.status === 'removed').toBe(true);
     // Idempotent — second call returns false (already terminal) and announces nothing.
     expect(clA.down(clB.selfAddress)).toBe(false);
     expect(announcedAboutB).toEqual(['MemberDown:down', 'MemberRemoved:removed']);
 
-    await clA.leave(); await clB.leave();
-    await sysA.terminate(); await sysB.terminate();
+    await clA.leave();
+    await clB.leave();
+    await sysA.terminate();
+    await sysB.terminate();
   });
 });
 
 describe('managementRoutes — auth + IP allowlist (#312)', () => {
   async function startNode(): Promise<{ sys: ActorSystem; cluster: Cluster }> {
     const port = 55500 + Math.floor(Math.random() * 300);
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('mgmt', sysOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
       .withPort(port)
       .withTransport(new InMemoryTransport(new NodeAddress('mgmt', 'h', port)))
       .withGossipIntervalMs(80);
-    const cluster = await Cluster.join(
-      sys,
-      clusterOptions,
-    );
+    const cluster = await Cluster.join(sys, clusterOptions);
     return { sys, cluster };
   }
 
@@ -622,7 +638,8 @@ describe('managementRoutes — auth + IP allowlist (#312)', () => {
     expect(ok.status).toBe(200);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('/health and /ready remain anonymous when auth is set (default)', async () => {
@@ -642,7 +659,8 @@ describe('managementRoutes — auth + IP allowlist (#312)', () => {
     expect(readyResponse.status).toBe(200);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('authProtectHealth: true forces auth on health/ready too', async () => {
@@ -664,7 +682,8 @@ describe('managementRoutes — auth + IP allowlist (#312)', () => {
     expect(withAuth.status).toBe(200);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('ipAllowlist gates every endpoint including /health by network', async () => {
@@ -693,7 +712,8 @@ describe('managementRoutes — auth + IP allowlist (#312)', () => {
     expect(allowed.status).toBe(200);
 
     await binding.unbind();
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 });
 
@@ -702,21 +722,31 @@ class WarningRecorder implements Logger {
   readonly warnings: string[] = [];
   readonly level = LogLevel.Debug;
   constructor(private readonly root: WarningRecorder | null = null) {}
-  debug(): void { /* not asserted */ }
-  info(): void { /* not asserted */ }
-  warn(message: string): void { (this.root ?? this).warnings.push(message); }
-  error(): void { /* not asserted */ }
-  withSource(): Logger { return new WarningRecorder(this.root ?? this); }
-  withFields(): Logger { return new WarningRecorder(this.root ?? this); }
+  debug(): void {
+    /* not asserted */
+  }
+  info(): void {
+    /* not asserted */
+  }
+  warn(message: string): void {
+    (this.root ?? this).warnings.push(message);
+  }
+  error(): void {
+    /* not asserted */
+  }
+  withSource(): Logger {
+    return new WarningRecorder(this.root ?? this);
+  }
+  withFields(): Logger {
+    return new WarningRecorder(this.root ?? this);
+  }
 }
 
 describe('managementRoutes — the topology endpoints are opt-in (#971)', () => {
   async function startNode(): Promise<{ sys: ActorSystem; cluster: Cluster; log: WarningRecorder }> {
     const port = 55_900 + Math.floor(Math.random() * 90);
     const log = new WarningRecorder();
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withLogLevel(LogLevel.Debug);
+    const sysOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
     const sys = ActorSystem.create('mgmt', sysOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
@@ -726,8 +756,7 @@ describe('managementRoutes — the topology endpoints are opt-in (#971)', () => 
     return { sys, cluster, log };
   }
 
-  const managementWarnings = (log: WarningRecorder): string[] =>
-    log.warnings.filter((w) => w.includes('managementRoutes'));
+  const managementWarnings = (log: WarningRecorder): string[] => log.warnings.filter((w) => w.includes('managementRoutes'));
 
   test('by default members, leader and shards answer 404, and health/ready stay anonymous 200s', async () => {
     const { sys, cluster, log } = await startNode();
@@ -748,7 +777,8 @@ describe('managementRoutes — the topology endpoints are opt-in (#971)', () => 
       expect(managementWarnings(log)).toEqual([]);
     } finally {
       await binding.unbind();
-      await cluster.leave(); await sys.terminate();
+      await cluster.leave();
+      await sys.terminate();
     }
   });
 
@@ -769,9 +799,7 @@ describe('managementRoutes — the topology endpoints are opt-in (#971)', () => 
 
   test('each flag switches on its own endpoint and no other', async () => {
     const { sys, cluster } = await startNode();
-    const managementOptions = ManagementRoutesOptions.create()
-      .withMembersEndpoint()
-      .withShardsEndpoint();
+    const managementOptions = ManagementRoutesOptions.create().withMembersEndpoint().withShardsEndpoint();
     const routes = managementRoutes(sys, cluster, managementOptions);
     const binding = await sys.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
     try {
@@ -781,7 +809,8 @@ describe('managementRoutes — the topology endpoints are opt-in (#971)', () => 
       expect((await fetch(`http://127.0.0.1:${binding.port}/cluster/shards`)).status).toBe(400);
     } finally {
       await binding.unbind();
-      await cluster.leave(); await sys.terminate();
+      await cluster.leave();
+      await sys.terminate();
     }
     const leaderOnly = await startNode();
     const leaderRoutes = managementRoutes(leaderOnly.sys, leaderOnly.cluster, { enableLeaderEndpoint: true });
@@ -791,22 +820,22 @@ describe('managementRoutes — the topology endpoints are opt-in (#971)', () => 
       expect((await fetch(`http://127.0.0.1:${leaderBinding.port}/cluster/members`)).status).toBe(404);
     } finally {
       await leaderBinding.unbind();
-      await leaderOnly.cluster.leave(); await leaderOnly.sys.terminate();
+      await leaderOnly.cluster.leave();
+      await leaderOnly.sys.terminate();
     }
   });
 
   test('an exposed cluster endpoint with neither auth nor ipAllowlist warns exactly once, naming it', async () => {
     const { sys, cluster, log } = await startNode();
-    const managementOptions = ManagementRoutesOptions.create()
-      .withMembersEndpoint()
-      .withLeaveEndpoint();
+    const managementOptions = ManagementRoutesOptions.create().withMembersEndpoint().withLeaveEndpoint();
     managementRoutes(sys, cluster, managementOptions);
     const warnings = managementWarnings(log);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('/cluster/members');
     expect(warnings[0]).toContain('/cluster/leave');
     expect(warnings[0]).not.toContain('/cluster/leader');
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('auth or an ipAllowlist silences the warning', async () => {
@@ -817,14 +846,13 @@ describe('managementRoutes — the topology endpoints are opt-in (#971)', () => 
       ipAllowlist: IpAllowlist({ allow: ['10.0.0.0/8'] }),
     });
     expect(managementWarnings(log)).toEqual([]);
-    await cluster.leave(); await sys.terminate();
+    await cluster.leave();
+    await sys.terminate();
   });
 
   test('no cluster, no warning: the endpoints answer 503 and disclose nothing', async () => {
     const log = new WarningRecorder();
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withLogLevel(LogLevel.Debug);
+    const sysOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
     const sys = ActorSystem.create('mgmt-no-cluster', sysOptions);
     managementRoutes(sys, null, { enableMembersEndpoint: true });
     expect(managementWarnings(log)).toEqual([]);
@@ -839,10 +867,7 @@ describe('managementRoutes — the topology endpoints are opt-in (#971)', () => 
         enable-shards-endpoint  = true
       }
     `);
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off)
-      .withConfig(config);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
     const sys = ActorSystem.create('mgmt-hocon', sysOptions);
     const binding = await sys.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(managementRoutes(sys, null));
     try {

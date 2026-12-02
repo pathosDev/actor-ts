@@ -8,16 +8,11 @@ const addr = (port: number): NodeAddress => new NodeAddress('sys', 'h', port);
 
 describe('PhiAccrualFailureDetector', () => {
   test('options validation rejects bad thresholds', () => {
-    const badThresholdOptions = PhiAccrualOptions.create()
-      .withUnreachableThreshold(8)
-      .withDownThreshold(8);
-    expect(() => new PhiAccrualFailureDetector(badThresholdOptions))
-      .toThrow(OptionsError);
-    expect(() => new PhiAccrualFailureDetector(badThresholdOptions))
-      .toThrow(/downThreshold must exceed/);
+    const badThresholdOptions = PhiAccrualOptions.create().withUnreachableThreshold(8).withDownThreshold(8);
+    expect(() => new PhiAccrualFailureDetector(badThresholdOptions)).toThrow(OptionsError);
+    expect(() => new PhiAccrualFailureDetector(badThresholdOptions)).toThrow(/downThreshold must exceed/);
     const badSampleSizeOptions = PhiAccrualOptions.create().withMaxSampleSize(0);
-    expect(() => new PhiAccrualFailureDetector(badSampleSizeOptions))
-      .toThrow(/maxSampleSize/);
+    expect(() => new PhiAccrualFailureDetector(badSampleSizeOptions)).toThrow(/maxSampleSize/);
   });
 
   test('unknown peer is healthy', () => {
@@ -80,9 +75,7 @@ describe('PhiAccrualFailureDetector', () => {
   test('heardFrom moves the silence origin and adds no sample', () => {
     // The same clean 500 ms series on two detectors, one of which also hears a
     // frame that is not a heartbeat 400 ms after the last beat.
-    const detectorOptions = PhiAccrualOptions.create()
-      .withHeartbeatIntervalMs(500)
-      .withAcceptableHeartbeatPauseMs(0);
+    const detectorOptions = PhiAccrualOptions.create().withHeartbeatIntervalMs(500).withAcceptableHeartbeatPauseMs(0);
     const heartbeatsOnly = new PhiAccrualFailureDetector(detectorOptions);
     const withTraffic = new PhiAccrualFailureDetector(detectorOptions);
     const peerAddress = addr(6);
@@ -97,8 +90,7 @@ describe('PhiAccrualFailureDetector', () => {
     // it is exactly 400 ms behind the one that did not.
     expect(withTraffic.lastSeen(peerAddress).getOrElse(-1)).toBe(lastBeat + 400);
     for (const silence of [0, 500, 1_000, 1_500, 3_000]) {
-      expect(withTraffic.phi(peerAddress, lastBeat + 400 + silence))
-        .toBe(heartbeatsOnly.phi(peerAddress, lastBeat + silence));
+      expect(withTraffic.phi(peerAddress, lastBeat + 400 + silence)).toBe(heartbeatsOnly.phi(peerAddress, lastBeat + silence));
     }
 
     // No sample: the next heartbeat is measured from the last heartbeat, not
@@ -106,8 +98,9 @@ describe('PhiAccrualFailureDetector', () => {
     heartbeatsOnly.heartbeat(peerAddress, lastBeat + 500);
     withTraffic.heartbeat(peerAddress, lastBeat + 500);
     for (const silence of [0, 600, 1_100, 2_000]) {
-      expect(withTraffic.phi(peerAddress, lastBeat + 500 + silence))
-        .toBe(heartbeatsOnly.phi(peerAddress, lastBeat + 500 + silence));
+      expect(withTraffic.phi(peerAddress, lastBeat + 500 + silence)).toBe(
+        heartbeatsOnly.phi(peerAddress, lastBeat + 500 + silence),
+      );
     }
   });
 
@@ -136,7 +129,8 @@ function crossingsAfter(fd: PhiAccrualFailureDetector, peer: NodeAddress, origin
     if (!holds(high)) return Number.POSITIVE_INFINITY;
     while (low < high) {
       const middle = Math.floor((low + high) / 2);
-      if (holds(middle)) high = middle; else low = middle + 1;
+      if (holds(middle)) high = middle;
+      else low = middle + 1;
     }
     return low - origin;
   };
@@ -162,9 +156,7 @@ function expectCrossings(actual: Crossings, unreachable: number, down: number): 
  */
 function crossingsAfterCleanIntervals(estimate: number | 'auto', intervals: number): Crossings {
   const cadenceMs = 500;
-  const detectorOptions = PhiAccrualOptions.create()
-    .withHeartbeatIntervalMs(cadenceMs)
-    .withExpectedResponseAfterMs(estimate);
+  const detectorOptions = PhiAccrualOptions.create().withHeartbeatIntervalMs(cadenceMs).withExpectedResponseAfterMs(estimate);
   const detector = new PhiAccrualFailureDetector(detectorOptions);
   const peer = addr(40);
   for (let beat = 0; beat <= intervals; beat++) detector.heartbeat(peer, beat * cadenceMs);
@@ -195,9 +187,7 @@ describe('expected-response-after: what φ assumes before it has a history (#145
     // above the 100 ms floor, which only a cadence under 400 ms would reach.
     // A first heartbeat has nothing to be measured from, so it changes the
     // origin of the silence and nothing else.
-    const detectorOptions = PhiAccrualOptions.create()
-      .withHeartbeatIntervalMs(500)
-      .withAcceptableHeartbeatPauseMs(0);
+    const detectorOptions = PhiAccrualOptions.create().withHeartbeatIntervalMs(500).withAcceptableHeartbeatPauseMs(0);
     const fd = new PhiAccrualFailureDetector(detectorOptions);
     const peer = addr(10);
     fd.heartbeat(peer, 0);
@@ -207,9 +197,7 @@ describe('expected-response-after: what φ assumes before it has a history (#145
   });
 
   test('a peer heard from by other frames only is judged with the same estimate', () => {
-    const detectorOptions = PhiAccrualOptions.create()
-      .withHeartbeatIntervalMs(500)
-      .withAcceptableHeartbeatPauseMs(0);
+    const detectorOptions = PhiAccrualOptions.create().withHeartbeatIntervalMs(500).withAcceptableHeartbeatPauseMs(0);
     const fd = new PhiAccrualFailureDetector(detectorOptions);
     const peer = addr(11);
     fd.heardFrom(peer, 0);
@@ -223,9 +211,7 @@ describe('expected-response-after: what φ assumes before it has a history (#145
     // clean series gives at any length.  Seeding the window with E ± E/4
     // instead read 1 073 / 1 219 here, and kept the estimate in the window
     // until 200 real intervals had pushed it out.
-    const detectorOptions = PhiAccrualOptions.create()
-      .withHeartbeatIntervalMs(500)
-      .withAcceptableHeartbeatPauseMs(0);
+    const detectorOptions = PhiAccrualOptions.create().withHeartbeatIntervalMs(500).withAcceptableHeartbeatPauseMs(0);
     const fd = new PhiAccrualFailureDetector(detectorOptions);
     const peer = addr(12);
     fd.heartbeat(peer, 0);
@@ -245,8 +231,9 @@ describe('expected-response-after: what φ assumes before it has a history (#145
     const reference = (intervals: number): Crossings => crossingsAfterCleanIntervals('auto', intervals);
     for (const intervals of [1, 2, 10, 100, 199]) {
       for (const estimate of [200, 2_000, 5_000]) {
-        expect(crossingsAfterCleanIntervals(estimate, intervals), `E = ${estimate} ms after ${intervals} interval(s)`)
-          .toEqual(reference(intervals));
+        expect(crossingsAfterCleanIntervals(estimate, intervals), `E = ${estimate} ms after ${intervals} interval(s)`).toEqual(
+          reference(intervals),
+        );
       }
     }
     // The history alone, at any length: the clean-series reading.
@@ -271,9 +258,7 @@ describe('expected-response-after: what φ assumes before it has a history (#145
       .withHeartbeatIntervalMs(500)
       .withExpectedResponseAfterMs(2_000)
       .withAcceptableHeartbeatPauseMs(3_000);
-    const followsCadenceOptions = PhiAccrualOptions.create()
-      .withHeartbeatIntervalMs(2_000)
-      .withAcceptableHeartbeatPauseMs(3_000);
+    const followsCadenceOptions = PhiAccrualOptions.create().withHeartbeatIntervalMs(2_000).withAcceptableHeartbeatPauseMs(3_000);
     const explicit = new PhiAccrualFailureDetector(explicitOptions);
     const followsCadence = new PhiAccrualFailureDetector(followsCadenceOptions);
     const peer = addr(13);
@@ -292,9 +277,7 @@ describe('expected-response-after: what φ assumes before it has a history (#145
     // anything has arrived from it.  φ used to answer 0 for such a peer
     // forever — still healthy an hour later — where the simple detector
     // downs it five seconds after registration.
-    const detectorOptions = PhiAccrualOptions.create()
-      .withHeartbeatIntervalMs(500)
-      .withAcceptableHeartbeatPauseMs(0);
+    const detectorOptions = PhiAccrualOptions.create().withHeartbeatIntervalMs(500).withAcceptableHeartbeatPauseMs(0);
     const fd = new PhiAccrualFailureDetector(detectorOptions);
     const peer = addr(14);
     fd.register(peer, 1_000);
@@ -314,9 +297,7 @@ describe('expected-response-after: what φ assumes before it has a history (#145
   });
 
   test('registering a peer already heard from changes nothing', () => {
-    const detectorOptions = PhiAccrualOptions.create()
-      .withHeartbeatIntervalMs(500)
-      .withAcceptableHeartbeatPauseMs(0);
+    const detectorOptions = PhiAccrualOptions.create().withHeartbeatIntervalMs(500).withAcceptableHeartbeatPauseMs(0);
     const fd = new PhiAccrualFailureDetector(detectorOptions);
     const peer = addr(15);
     fd.heartbeat(peer, 0);
@@ -355,7 +336,11 @@ describe('the tolerance the shipped settings give (#1452)', () => {
   });
 
   test('each second of pause moves both crossings by a second', () => {
-    for (const [pauseMs, unreachable, down] of [[0, 1_062, 1_204], [1_000, 2_062, 2_204], [4_000, 5_062, 5_204]] as const) {
+    for (const [pauseMs, unreachable, down] of [
+      [0, 1_062, 1_204],
+      [1_000, 2_062, 2_204],
+      [4_000, 5_062, 5_204],
+    ] as const) {
       const pausedOptions = PhiAccrualOptions.create().withAcceptableHeartbeatPauseMs(pauseMs);
       const fd = new PhiAccrualFailureDetector(pausedOptions);
       const peer = addr(22);
@@ -379,20 +364,23 @@ describe('the tolerance the shipped settings give (#1452)', () => {
     [500, 4_062, 4_204, 4_202, 4_380],
     [1_000, 4_562, 4_704, 5_404, 5_759],
     [2_000, 5_562, 5_704, 7_807, 8_518],
-  ] as const)('the table on failure-detector.mdx, %d ms cadence', (cadenceMs, steadyUnreachable, steadyDown, firstUnreachable, firstDown) => {
-    // Every cell the page publishes, so a changed default turns this red
-    // instead of leaving the page quoting the old one.  "Steady" is a full
-    // window of real intervals — 250 beats over 200 slots.
-    const cadenceOptions = PhiAccrualOptions.create().withHeartbeatIntervalMs(cadenceMs);
-    const steady = new PhiAccrualFailureDetector(cadenceOptions);
-    const first = new PhiAccrualFailureDetector(cadenceOptions);
-    const peer = addr(24);
-    for (let beat = 0; beat <= 250; beat++) steady.heartbeat(peer, beat * cadenceMs);
-    first.heartbeat(peer, 0);
+  ] as const)(
+    'the table on failure-detector.mdx, %d ms cadence',
+    (cadenceMs, steadyUnreachable, steadyDown, firstUnreachable, firstDown) => {
+      // Every cell the page publishes, so a changed default turns this red
+      // instead of leaving the page quoting the old one.  "Steady" is a full
+      // window of real intervals — 250 beats over 200 slots.
+      const cadenceOptions = PhiAccrualOptions.create().withHeartbeatIntervalMs(cadenceMs);
+      const steady = new PhiAccrualFailureDetector(cadenceOptions);
+      const first = new PhiAccrualFailureDetector(cadenceOptions);
+      const peer = addr(24);
+      for (let beat = 0; beat <= 250; beat++) steady.heartbeat(peer, beat * cadenceMs);
+      first.heartbeat(peer, 0);
 
-    expectCrossings(crossingsAfter(steady, peer, 250 * cadenceMs), steadyUnreachable, steadyDown);
-    expectCrossings(crossingsAfter(first, peer, 0), firstUnreachable, firstDown);
-  });
+      expectCrossings(crossingsAfter(steady, peer, 250 * cadenceMs), steadyUnreachable, steadyDown);
+      expectCrossings(crossingsAfter(first, peer, 0), firstUnreachable, firstDown);
+    },
+  );
 
   test('min-std-deviation stays at 100 ms: the pause carries the tolerance, the floor keeps its meaning', () => {
     // Raising the floor instead would scale the tolerance with the thresholds

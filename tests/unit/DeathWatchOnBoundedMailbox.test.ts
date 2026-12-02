@@ -44,18 +44,11 @@ import { ActorSystemOptions } from '../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../src/Logger.js';
 import { DeadLetter, Terminated } from '../../src/SystemMessages.js';
 import type { WatchNotifyCommand } from '../../src/internal/SystemCommand.js';
-import {
-  BoundedMailbox,
-  Mailbox,
-  PriorityMailbox,
-  type Envelope,
-} from '../../src/mailbox/index.js';
+import { BoundedMailbox, Mailbox, PriorityMailbox, type Envelope } from '../../src/mailbox/index.js';
 import { awaitCondition } from '../util/AwaitCondition.js';
 
 const newSystem = (name: string): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
@@ -76,7 +69,9 @@ type Gate = { readonly opened: Promise<void>; readonly open: () => void };
 
 const newGate = (): Gate => {
   let resolveOpened = (): void => {};
-  const opened = new Promise<void>((resolve) => { resolveOpened = resolve; });
+  const opened = new Promise<void>((resolve) => {
+    resolveOpened = resolve;
+  });
   return { opened, open: (): void => resolveOpened() };
 };
 
@@ -290,9 +285,11 @@ class RefusingMailbox<T> extends Mailbox<T> {
 
 /** The actor's queue, through the cell's test seam. */
 const mailboxOf = <TMessage>(ref: ActorRef<TMessage>): Mailbox<unknown> => {
-  const cell = (ref as unknown as {
-    getCell(): { _mailboxForTest(): Mailbox<unknown> };
-  }).getCell();
+  const cell = (
+    ref as unknown as {
+      getCell(): { _mailboxForTest(): Mailbox<unknown> };
+    }
+  ).getCell();
   return cell._mailboxForTest();
 };
 
@@ -307,9 +304,11 @@ const boundedMailboxOf = <TMessage>(ref: ActorRef<TMessage>): BoundedMailbox<unk
  * does.
  */
 const reportRemoteDeath = (watcher: ActorRef<WatcherMessage>, target: ActorRef<TargetMessage>): void => {
-  const cell = (watcher as unknown as {
-    getCell(): { enqueueSystem(command: WatchNotifyCommand): void };
-  }).getCell();
+  const cell = (
+    watcher as unknown as {
+      getCell(): { enqueueSystem(command: WatchNotifyCommand): void };
+    }
+  ).getCell();
   cell.enqueueSystem({ kind: 'watchNotify', target: target as ActorRef });
 };
 
@@ -346,9 +345,7 @@ describe('a bounded watcher still learns about a death — #729', () => {
     probe = newProbe();
     const sys = newSystem('729-drop-head');
     const target = sys.spawn(DyingTarget, 'target');
-    const watcherOptions = ActorOptions.create<WatcherMessage>()
-      .withMailboxCapacity(4)
-      .withMailboxOverflow('drop-head');
+    const watcherOptions = ActorOptions.create<WatcherMessage>().withMailboxCapacity(4).withMailboxOverflow('drop-head');
     const watcher = await parkedWatcher(sys, target, watcherOptions);
     const mailbox = boundedMailboxOf(watcher);
 
@@ -377,9 +374,7 @@ describe('a bounded watcher still learns about a death — #729', () => {
     probe = newProbe();
     const sys = newSystem('729-drop-new');
     const target = sys.spawn(DyingTarget, 'target');
-    const watcherOptions = ActorOptions.create<WatcherMessage>()
-      .withMailboxCapacity(3)
-      .withMailboxOverflow('drop-new');
+    const watcherOptions = ActorOptions.create<WatcherMessage>().withMailboxCapacity(3).withMailboxOverflow('drop-new');
     const watcher = await parkedWatcher(sys, target, watcherOptions);
     const mailbox = boundedMailboxOf(watcher);
 
@@ -411,11 +406,12 @@ describe('a bounded watcher still learns about a death — #729', () => {
     const target = sys.spawn(DyingTarget, 'target');
     // The priority function ranks a death *last*, the adversarial case: the
     // notification is exactly what `drop-lowest-priority` would shed.
-    const priorityMailbox = (): PriorityMailbox<WatcherMessage> => new PriorityMailbox<WatcherMessage>({
-      priorityFor: (message) => (message instanceof Terminated ? 9 : 0),
-      capacity: 2,
-      overflow: 'drop-lowest-priority',
-    });
+    const priorityMailbox = (): PriorityMailbox<WatcherMessage> =>
+      new PriorityMailbox<WatcherMessage>({
+        priorityFor: (message) => (message instanceof Terminated ? 9 : 0),
+        capacity: 2,
+        overflow: 'drop-lowest-priority',
+      });
     const watcherOptions = ActorOptions.create<WatcherMessage>().withMailbox(priorityMailbox);
     const watcher = await parkedWatcher(sys, target, watcherOptions);
     const mailbox = mailboxOf(watcher);
@@ -501,7 +497,9 @@ describe('a bounded watcher still learns about a death — #729', () => {
  * queue means the next arrival throws `MailboxFullError` at whoever sends it,
  * which for the death notification is the dying cell itself.
  */
-const fullRejectingSetup = async (sys: ActorSystem): Promise<{
+const fullRejectingSetup = async (
+  sys: ActorSystem,
+): Promise<{
   readonly parent: ActorRef<NoopMessage>;
   readonly target: ActorRef<TargetMessage>;
   readonly mailbox: Mailbox<unknown>;
@@ -512,8 +510,7 @@ const fullRejectingSetup = async (sys: ActorSystem): Promise<{
     label: 'the parent spawned its child',
   });
   const target = parentProbe.child!;
-  const rejectingMailbox = (): BoundedMailbox<WatcherMessage> =>
-    new BoundedMailbox<WatcherMessage>({ capacity: 2 });
+  const rejectingMailbox = (): BoundedMailbox<WatcherMessage> => new BoundedMailbox<WatcherMessage>({ capacity: 2 });
   const watcherOptions = ActorOptions.create<WatcherMessage>().withMailbox(rejectingMailbox);
   const watcher = await parkedWatcher(sys, target, watcherOptions);
   const mailbox = mailboxOf(watcher);
@@ -608,10 +605,10 @@ describe("a watcher's full mailbox cannot abort the dying actor — #729", () =>
     });
 
     parentProbe.child!.tell({ kind: 'die' });
-    await awaitCondition(
-      () => deadLetters.some((letter) => letter.message instanceof Terminated),
-      { timeoutMs: 4_000, label: 'the refused Terminated became a dead letter' },
-    );
+    await awaitCondition(() => deadLetters.some((letter) => letter.message instanceof Terminated), {
+      timeoutMs: 4_000,
+      label: 'the refused Terminated became a dead letter',
+    });
 
     parent.stop();
     await awaitCondition(() => parentProbe.stopped.value, {
@@ -721,25 +718,22 @@ describe('the notification keeps its place in the user queue — #729', () => {
  */
 describe('a stashed notification survives the replay — #729', () => {
   /** Ranks a death LAST, so nothing about the outcome is owed to the ranking. */
-  const priorityMailbox = (
-    overflow: 'drop-new' | 'reject',
-  ): (() => PriorityMailbox<WatcherMessage>) => () => new PriorityMailbox<WatcherMessage>({
-    priorityFor: (message) => (message instanceof Terminated ? 9 : 0),
-    capacity: 2,
-    overflow,
-  });
+  const priorityMailbox =
+    (overflow: 'drop-new' | 'reject'): (() => PriorityMailbox<WatcherMessage>) =>
+    () =>
+      new PriorityMailbox<WatcherMessage>({
+        priorityFor: (message) => (message instanceof Terminated ? 9 : 0),
+        capacity: 2,
+        overflow,
+      });
 
   /**
    * Watch, stash the death, park, fill the queue to capacity — the state every
    * test here replays into.  Returns the watcher's own queue.
    */
-  const parkedWithStashedDeath = async (
-    sys: ActorSystem,
-    overflow: 'drop-new' | 'reject',
-  ): Promise<PriorityMailbox<unknown>> => {
+  const parkedWithStashedDeath = async (sys: ActorSystem, overflow: 'drop-new' | 'reject'): Promise<PriorityMailbox<unknown>> => {
     const target = sys.spawn(DyingTarget, 'target');
-    const watcherOptions = ActorOptions.create<WatcherMessage>()
-      .withMailbox(priorityMailbox(overflow));
+    const watcherOptions = ActorOptions.create<WatcherMessage>().withMailbox(priorityMailbox(overflow));
     const watcher = sys.spawn(StashingWatcher, 'watcher', watcherOptions);
     watcher.tell({ kind: 'watch', target });
     await awaitCondition(() => probe.watched.value, {

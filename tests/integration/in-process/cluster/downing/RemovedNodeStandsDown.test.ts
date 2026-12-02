@@ -36,7 +36,11 @@ let nodes: Node[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.sys.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.sys.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -69,7 +73,9 @@ async function formTrio(systemName: string, basePort: number): Promise<[Node, No
   const third = await startNode(systemName, basePort + 2, basePort);
   const trio: [Node, Node, Node] = [first, second, third];
   await awaitCondition(() => trio.every((node) => node.cluster.upMembers().length === 3), {
-    timeoutMs: 5_000, intervalMs: 20, label: 'all three nodes saw a three-member cluster',
+    timeoutMs: 5_000,
+    intervalMs: 20,
+    label: 'all three nodes saw a three-member cluster',
   });
   return trio;
 }
@@ -85,19 +91,27 @@ describe('a node the others removed stands down once it hears them (#940)', () =
     expect(survivorB.cluster.down(victimAddress)).toBe(true);
 
     await awaitCondition(() => victim.events.some((event) => event instanceof SelfRemoved), {
-      timeoutMs: 4_000, intervalMs: 20, label: 'the removed node announced SelfRemoved',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the removed node announced SelfRemoved',
     });
     expect(victim.cluster.selfMember()?.status).toBe('removed');
     // The shipped `run-coordinated-shutdown-when-down = on`: nothing of the
     // node keeps running beside the survivors.
     await awaitCondition(() => victim.sys.isTerminated, {
-      timeoutMs: 4_000, intervalMs: 20, label: 'the removed node ended its ActorSystem',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the removed node ended its ActorSystem',
     });
 
     // The survivors carry on as a two-node cluster, and never take it back.
     for (const survivor of [survivorA, survivorB]) {
-      expect(survivor.cluster.upMembers().map((member) => member.address.toString()).sort())
-        .toEqual([survivorA.cluster.selfAddress.toString(), survivorB.cluster.selfAddress.toString()].sort());
+      expect(
+        survivor.cluster
+          .upMembers()
+          .map((member) => member.address.toString())
+          .sort(),
+      ).toEqual([survivorA.cluster.selfAddress.toString(), survivorB.cluster.selfAddress.toString()].sort());
       expect(survivor.cluster.selfMember()?.status).toBe('up');
     }
   }, 15_000);
@@ -113,10 +127,14 @@ describe('a node the others removed stands down once it hears them (#940)', () =
     expect(survivorA.cluster.down(victimAddress)).toBe(true);
 
     await awaitCondition(() => victim.events.some((event) => event instanceof SelfRemoved), {
-      timeoutMs: 4_000, intervalMs: 20, label: 'the downed node announced SelfRemoved',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the downed node announced SelfRemoved',
     });
     await awaitCondition(() => victim.sys.isTerminated, {
-      timeoutMs: 4_000, intervalMs: 20, label: 'the downed node ended its ActorSystem',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the downed node ended its ActorSystem',
     });
     expect(survivorB.cluster.upMembers().some((member) => member.address.equals(victimAddress))).toBe(false);
   }, 15_000);

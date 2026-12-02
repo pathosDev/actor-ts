@@ -86,7 +86,9 @@ class MockKeyValueStore implements KeyValueStoreLike {
       .filter((entry) => entry.operation === 'PUT')
       .filter((entry) => matches(entry.key))
       .map((entry) => entry.key);
-    return (async function* () { for (const key of live) yield key; })();
+    return (async function* () {
+      for (const key of live) yield key;
+    })();
   }
 
   async watch(options?: { key?: string }): Promise<KeyValueWatchLike> {
@@ -146,7 +148,9 @@ class MockWatch implements KeyValueWatchLike {
       next: (): Promise<IteratorResult<KeyValueEntryLike>> => {
         if (this.buffer.length > 0) return Promise.resolve({ value: this.buffer.shift()!, done: false });
         if (this.stopped) return Promise.resolve({ value: undefined as never, done: true });
-        return new Promise((resolveNext) => { this.resolveNext = resolveNext; });
+        return new Promise((resolveNext) => {
+          this.resolveNext = resolveNext;
+        });
       },
     };
   }
@@ -161,13 +165,21 @@ class MockWatch implements KeyValueWatchLike {
 class MockConnection implements KeyValueNatsConnectionLike {
   readonly store = new MockKeyValueStore();
   readonly bucketCalls: Array<{
-    method: 'create' | 'open'; bucket: string; options?: KeyValueBucketOptionsLike;
+    method: 'create' | 'open';
+    bucket: string;
+    options?: KeyValueBucketOptionsLike;
   }> = [];
   private closedResolve!: (e: Error | undefined) => void;
-  private readonly closedPromise = new Promise<Error | undefined>((r) => { this.closedResolve = r; });
+  private readonly closedPromise = new Promise<Error | undefined>((r) => {
+    this.closedResolve = r;
+  });
 
-  async drain(): Promise<void> { this.closedResolve(undefined); }
-  closed(): Promise<Error | undefined> { return this.closedPromise; }
+  async drain(): Promise<void> {
+    this.closedResolve(undefined);
+  }
+  closed(): Promise<Error | undefined> {
+    return this.closedPromise;
+  }
 }
 
 class MockKeyValueActor extends JetStreamKeyValueActor {
@@ -196,14 +208,18 @@ class MockKeyValueActor extends JetStreamKeyValueActor {
     };
   }
   /** Exposes the merged settings so the HOCON-precedence test can read them. */
-  get resolvedOptions(): JetStreamKeyValueOptionsType { return this.options; }
+  get resolvedOptions(): JetStreamKeyValueOptionsType {
+    return this.options;
+  }
 }
 
 /* --------------------------- Helpers ---------------------------- */
 
 class CollectingTarget extends Actor<JetStreamKeyValueMessage> {
   readonly received: JetStreamKeyValueMessage[] = [];
-  override onReceive(message: JetStreamKeyValueMessage): void { this.received.push(message); }
+  override onReceive(message: JetStreamKeyValueMessage): void {
+    this.received.push(message);
+  }
 }
 
 type Harness = {
@@ -214,9 +230,7 @@ type Harness = {
 };
 
 function newSystem(name: string, config?: ConfigObject): ActorSystem {
-  let sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  let sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (config) sysOptions = sysOptions.withConfig(config);
   return ActorSystem.create(name, sysOptions);
 }
@@ -241,9 +255,8 @@ function decode(value: Uint8Array): string {
   return new TextDecoder().decode(value);
 }
 
-const baseOptions = (): JetStreamKeyValueOptionsBuilder => JetStreamKeyValueOptions.create()
-  .withServers(['nats://fake:4222'])
-  .withBucket('sessions');
+const baseOptions = (): JetStreamKeyValueOptionsBuilder =>
+  JetStreamKeyValueOptions.create().withServers(['nats://fake:4222']).withBucket('sessions');
 
 /* ============================================================== */
 
@@ -260,7 +273,11 @@ describe('JetStreamKeyValueActor — bucket binding', () => {
       const { mock } = await boot(sys, options);
       expect(mock.mockConnection.bucketCalls[0]?.bucket).toBe('sessions');
       expect(mock.mockConnection.bucketCalls[0]?.options).toEqual({
-        history: 5, ttl: 60_000, storage: 'memory', replicas: 3, maxValueSize: 4096,
+        history: 5,
+        ttl: 60_000,
+        storage: 'memory',
+        replicas: 3,
+        maxValueSize: 4096,
       });
     } finally {
       await sys.terminate();
@@ -270,9 +287,7 @@ describe('JetStreamKeyValueActor — bucket binding', () => {
   test('create=false opens rather than creates — no create-time limits are sent', async () => {
     const sys = newSystem('kv-bind');
     try {
-      const options = baseOptions()
-        .withHistory(5)
-        .withCreate(false);
+      const options = baseOptions().withHistory(5).withCreate(false);
       const { mock } = await boot(sys, options);
       // v3 draws the distinction with the method rather than a `bindOnly`
       // flag: `open` refuses a bucket that is not there, which is what
@@ -440,7 +455,10 @@ describe('JetStreamKeyValueActor — compare-and-swap', () => {
       actor.tell({ kind: 'get', key: 'anything', target: targetRef });
       await awaitCondition(() => target.received.length === 1, { label: 'read failure reported' });
       expect(target.received[0]).toEqual({
-        kind: 'keyValueOperationFailed', operation: 'get', key: 'anything', reason: 'bucket unavailable',
+        kind: 'keyValueOperationFailed',
+        operation: 'get',
+        key: 'anything',
+        reason: 'bucket unavailable',
       });
     } finally {
       await sys.terminate();
@@ -460,18 +478,27 @@ describe('JetStreamKeyValueActor — watch', () => {
       expect(mock.mockConnection.store.watches[0]!.key).toBe('>');
 
       mock.mockConnection.store.emit({
-        key: 'user.7', value: new TextEncoder().encode('v'), revision: 9,
-        created: new Date(1_700_000_000_000), operation: 'PUT',
+        key: 'user.7',
+        value: new TextEncoder().encode('v'),
+        revision: 9,
+        created: new Date(1_700_000_000_000),
+        operation: 'PUT',
       });
       await awaitCondition(() => target.received.length === 1, { label: 'watched put delivered' });
       expect(target.received[0]).toEqual({
-        kind: 'keyValueEntry', key: 'user.7', value: new TextEncoder().encode('v'),
-        revision: 9, createdAt: 1_700_000_000_000,
+        kind: 'keyValueEntry',
+        key: 'user.7',
+        value: new TextEncoder().encode('v'),
+        revision: 9,
+        createdAt: 1_700_000_000_000,
       });
 
       mock.mockConnection.store.emit({
-        key: 'user.7', value: new Uint8Array(0), revision: 10,
-        created: new Date(0), operation: 'PURGE',
+        key: 'user.7',
+        value: new Uint8Array(0),
+        revision: 10,
+        created: new Date(0),
+        operation: 'PURGE',
       });
       await awaitCondition(() => target.received.length === 2, { label: 'watched purge delivered' });
       expect(target.received[1]).toEqual({ kind: 'keyValueRemoved', key: 'user.7', purged: true });

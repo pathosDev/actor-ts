@@ -38,10 +38,7 @@ export type SystemFixtureOptions = {
  * accessor — `sys()` — that returns the live system inside any
  * `test()` in the block.  Tears down on afterAll.
  */
-export function systemFixture(
-  systemName: string,
-  options: SystemFixtureOptions = {},
-): () => ActorSystem {
+export function systemFixture(systemName: string, options: SystemFixtureOptions = {}): () => ActorSystem {
   let sys: ActorSystem | null = null;
   beforeAll(() => {
     const sysOptions = ActorSystemOptions.create()
@@ -66,10 +63,7 @@ export function systemFixture(
  * `systemFixture` but exposes the TestKit shorthand (with
  * `createTestProbe`, etc.).
  */
-export function testKitFixture(
-  systemName: string,
-  options: SystemFixtureOptions = {},
-): () => TestKit {
+export function testKitFixture(systemName: string, options: SystemFixtureOptions = {}): () => TestKit {
   let kit: TestKit | null = null;
   beforeAll(() => {
     const kitOptions = TestKitOptions.create()

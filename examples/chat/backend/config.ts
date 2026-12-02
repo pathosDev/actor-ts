@@ -105,9 +105,7 @@ export function parseArguments(argv: ReadonlyArray<string>): ChatNodeConfig {
   // and surprise the operator after a `mkcert` step that didn't fully
   // land.  Fail fast with the same exit code as a missing arg value.
   if ((tlsCert !== null) !== (tlsKey !== null)) {
-    process.stderr.write(
-      'error: --tls-cert and --tls-key must be provided together\n',
-    );
+    process.stderr.write('error: --tls-cert and --tls-key must be provided together\n');
     process.exit(2);
   }
 

@@ -145,9 +145,7 @@ export class SseEventBuffer {
    */
   private normaliseLineEndings(chunk: string): string {
     if (chunk.length === 0) return '';
-    const body = this.lastChunkEndedInCarriageReturn && chunk.startsWith('\n')
-      ? chunk.slice(1)
-      : chunk;
+    const body = this.lastChunkEndedInCarriageReturn && chunk.startsWith('\n') ? chunk.slice(1) : chunk;
     this.lastChunkEndedInCarriageReturn = chunk.endsWith('\r');
     if (!body.includes('\r')) return body;
     return body.replace(CARRIAGE_RETURN_TERMINATOR, '\n');

@@ -118,7 +118,13 @@ type CommitCommand = { readonly kind: 'commit'; readonly topic: string; readonly
  * restart the same offset will be re-delivered.  The optional
  * `reason` shows up in the actor's warn log.
  */
-type NegativeAcknowledgmentCommand = { readonly kind: 'negativeAcknowledgment'; readonly topic: string; readonly partition: number; readonly offset: string; readonly reason?: string };
+type NegativeAcknowledgmentCommand = {
+  readonly kind: 'negativeAcknowledgment';
+  readonly topic: string;
+  readonly partition: number;
+  readonly offset: string;
+  readonly reason?: string;
+};
 
 /**
  * Bump the consumer's session-deadline mid-processing (#78).
@@ -135,14 +141,14 @@ type NegativeAcknowledgmentCommand = { readonly kind: 'negativeAcknowledgment'; 
  * `withAutoHeartbeat()` helper schedules it for you.  Heartbeats
  * for an unknown / already-committed record are a silent no-op.
  */
-type HeartbeatCommand = { readonly kind: 'heartbeat'; readonly topic: string; readonly partition: number; readonly offset: string };
+type HeartbeatCommand = {
+  readonly kind: 'heartbeat';
+  readonly topic: string;
+  readonly partition: number;
+  readonly offset: string;
+};
 
-export type KafkaCommand =
-  | PublishCommand
-  | SubscribeCommand
-  | CommitCommand
-  | NegativeAcknowledgmentCommand
-  | HeartbeatCommand;
+export type KafkaCommand = PublishCommand | SubscribeCommand | CommitCommand | NegativeAcknowledgmentCommand | HeartbeatCommand;
 
 /**
  * Kafka producer + consumer in one actor, backed by `kafkajs`.  When
@@ -211,8 +217,7 @@ export type KafkaCommand =
  *     }
  *   }
  */
-export class KafkaActor
-  extends BrokerActor<KafkaOptionsType, KafkaCommand, KafkaPublish, KafkaSubscription> {
+export class KafkaActor extends BrokerActor<KafkaOptionsType, KafkaCommand, KafkaPublish, KafkaSubscription> {
   private kafka: KafkaInstanceLike | null = null;
   private producer: KafkaProducerLike | null = null;
   private consumer: KafkaConsumerLike | null = null;
@@ -242,9 +247,13 @@ export class KafkaActor
    */
   private readonly attempts = new BrokerDeliveryAttemptCounter();
 
-  constructor(options: KafkaOptions = {}) { super(options); }
+  constructor(options: KafkaOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.kafka.root; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.kafka.root;
+  }
   protected builtInDefaultOptions(): Partial<KafkaOptionsType> {
     return {
       ssl: false,
@@ -265,16 +274,24 @@ export class KafkaActor
   protected override leafMergedOptionGroups(): ReadonlyArray<keyof KafkaOptionsType> {
     return ['producer', 'consumer'];
   }
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_KAFKA_LEAVES; }
-  protected requiredOptions(): ReadonlyArray<keyof KafkaOptionsType> { return ['brokers']; }
-  protected override optionsValidator(): KafkaOptionsValidator { return new KafkaOptionsValidator(); }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_KAFKA_LEAVES;
+  }
+  protected requiredOptions(): ReadonlyArray<keyof KafkaOptionsType> {
+    return ['brokers'];
+  }
+  protected override optionsValidator(): KafkaOptionsValidator {
+    return new KafkaOptionsValidator();
+  }
   protected endpointLabel(): string {
     const brokers = this.options.brokers;
     return Array.isArray(brokers) ? `kafka://${brokers.join(',')}` : `kafka://${brokers ?? ''}`;
   }
 
   /** @internal Test seam — override to inject a fake kafkajs module. */
-  protected kafkaModule(): Promise<KafkajsModule> { return kafkaLazy.get(); }
+  protected kafkaModule(): Promise<KafkajsModule> {
+    return kafkaLazy.get();
+  }
 
   /**
    * Build a `KafkaInstanceLike` from the configured options.  Override
@@ -292,7 +309,9 @@ export class KafkaActor
     const brokers: ReadonlyArray<string> = Array.isArray(brokersRaw)
       ? brokersRaw
       : (typeof brokersRaw === 'string' ? brokersRaw : '')
-          .split(',').map((s: string) => s.trim()).filter(Boolean);
+          .split(',')
+          .map((s: string) => s.trim())
+          .filter(Boolean);
     const ssl = this.options.ssl;
     return new Constructor({
       clientId: this.options.clientId,
@@ -327,20 +346,20 @@ export class KafkaActor
       const commitTimeoutMs = this.options.consumer.commitTimeoutMs ?? 30_000;
       const acknowledgment = this.options.acknowledgment ?? DEFAULT_BROKER_ACKNOWLEDGMENT_MODE;
       const acknowledgmentTimeoutMs = this.options.acknowledgmentTimeoutMs ?? DEFAULT_BROKER_ACKNOWLEDGMENT_TIMEOUT_MS;
-      const acknowledgments = new BrokerAcknowledgmentTracker(
-        acknowledgment, acknowledgmentTimeoutMs, this.silentTargets,
-      );
+      const acknowledgments = new BrokerAcknowledgmentTracker(acknowledgment, acknowledgmentTimeoutMs, this.silentTargets);
       this.acknowledgments = acknowledgments;
       const policy = resolveBrokerPoisonMessagePolicy(this.options);
       this.poisonMessagePolicy = policy;
       // Once per consumer start, so what the actor actually guarantees is in
       // the log rather than only in the options that produced it (#975).
-      this.log.info(manualCommit
-        ? `KafkaActor: consumer group '${this.options.consumer.groupId}' started — commit mode manual `
-          + `(commit timeout ${commitTimeoutMs} ms)`
-        : `KafkaActor: consumer group '${this.options.consumer.groupId}' started — commit mode auto, `
-          + `acknowledgment ${acknowledgment}`
-          + (acknowledgment === 'on-reply' ? ` (timeout ${acknowledgmentTimeoutMs} ms)` : ''));
+      this.log.info(
+        manualCommit
+          ? `KafkaActor: consumer group '${this.options.consumer.groupId}' started — commit mode manual `
+              + `(commit timeout ${commitTimeoutMs} ms)`
+          : `KafkaActor: consumer group '${this.options.consumer.groupId}' started — commit mode auto, `
+              + `acknowledgment ${acknowledgment}`
+              + (acknowledgment === 'on-reply' ? ` (timeout ${acknowledgmentTimeoutMs} ms)` : ''),
+      );
 
       // We deliberately don't await `run` — it's a long-running pump.
       void this.consumer.run({
@@ -352,7 +371,8 @@ export class KafkaActor
           if (!target) return;
           const key = pendingKey(topic, partition, message.offset);
           const record: KafkaRecord = {
-            topic, partition,
+            topic,
+            partition,
             offset: message.offset,
             key: message.key,
             value: message.value,
@@ -379,7 +399,7 @@ export class KafkaActor
               }
               this.log.warn(
                 `KafkaActor: ${key} not acknowledged — `
-                + `leaving the offset uncommitted for redelivery: ${(error as Error).message}`,
+                  + `leaving the offset uncommitted for redelivery: ${(error as Error).message}`,
               );
               throw error;
             }
@@ -397,15 +417,21 @@ export class KafkaActor
             await new Promise<void>((resolve, reject) => {
               const timer = setTimeout(() => {
                 this.pendingCommits.delete(key);
-                reject(new KafkaDeliveryFailure(
-                  `KafkaActor: no commit/nack received for ${key} within ${commitTimeoutMs}ms`,
-                ));
+                reject(new KafkaDeliveryFailure(`KafkaActor: no commit/nack received for ${key} within ${commitTimeoutMs}ms`));
               }, commitTimeoutMs);
               this.pendingCommits.set(key, {
-                done: () => { clearTimeout(timer); resolve(); },
-                fail: (err) => { clearTimeout(timer); reject(err); },
+                done: () => {
+                  clearTimeout(timer);
+                  resolve();
+                },
+                fail: (err) => {
+                  clearTimeout(timer);
+                  reject(err);
+                },
                 heartbeat,
-                topic, partition, offset: message.offset,
+                topic,
+                partition,
+                offset: message.offset,
               });
             });
           } catch (error) {
@@ -441,11 +467,19 @@ export class KafkaActor
     }
     const errors: Error[] = [];
     if (this.consumer) {
-      try { await this.consumer.disconnect(); } catch (e) { errors.push(e as Error); }
+      try {
+        await this.consumer.disconnect();
+      } catch (e) {
+        errors.push(e as Error);
+      }
       this.consumer = null;
     }
     if (this.producer) {
-      try { await this.producer.disconnect(); } catch (e) { errors.push(e as Error); }
+      try {
+        await this.producer.disconnect();
+      } catch (e) {
+        errors.push(e as Error);
+      }
       this.producer = null;
     }
     this.kafka = null;
@@ -466,14 +500,9 @@ export class KafkaActor
    * every connect.  There is no counterpart `revokeSubscription`:
    * kafkajs cannot drop a single topic from a running consumer.
    */
-  protected override async applySubscription(
-    topic: string, subscription: KafkaSubscription,
-  ): Promise<void> {
+  protected override async applySubscription(topic: string, subscription: KafkaSubscription): Promise<void> {
     if (!this.consumer) {
-      this.log.warn(
-        `KafkaActor: cannot subscribe to '${topic}' — no consumer configured `
-        + `(set consumer.groupId)`,
-      );
+      this.log.warn(`KafkaActor: cannot subscribe to '${topic}' — no consumer configured ` + `(set consumer.groupId)`);
       return;
     }
     await this.consumer.subscribe({ topic, fromBeginning: subscription.fromBeginning });
@@ -483,8 +512,7 @@ export class KafkaActor
     if (!this.producer) throw new Error('KafkaActor: producer not connected');
     const publish = env.payload;
     const value = typeof publish.value === 'string' ? Buffer.from(publish.value) : publish.value;
-    const key = publish.key === undefined ? null
-      : (typeof publish.key === 'string' ? Buffer.from(publish.key) : publish.key);
+    const key = publish.key === undefined ? null : typeof publish.key === 'string' ? Buffer.from(publish.key) : publish.key;
     // Header coercion: our `KafkaPublish.headers` API accepts
     // `string | Uint8Array`, but kafkajs ≥ 2.0 only handles `string |
     // Buffer` cleanly — a plain Uint8Array trips `Buffer.byteLength`
@@ -494,8 +522,12 @@ export class KafkaActor
     // Surfaced by the b4-headers live-integration scenario against
     // `redpandadata/redpanda:latest`.
     const headers = publish.headers
-      ? Object.fromEntries(Object.entries(publish.headers).map(([headerKey, headerValue]) =>
-          [headerKey, headerValue instanceof Uint8Array && !Buffer.isBuffer(headerValue) ? Buffer.from(headerValue) : headerValue]))
+      ? Object.fromEntries(
+          Object.entries(publish.headers).map(([headerKey, headerValue]) => [
+            headerKey,
+            headerValue instanceof Uint8Array && !Buffer.isBuffer(headerValue) ? Buffer.from(headerValue) : headerValue,
+          ]),
+        )
       : undefined;
     await this.producer.send({
       topic: publish.topic,
@@ -507,9 +539,9 @@ export class KafkaActor
     // Compile-time exhaustiveness: adding a new KafkaCommand variant
     // forces this site to handle it explicitly.
     match(command)
-      .with({ kind: 'publish' },   (m) => this.onPublish(m))
+      .with({ kind: 'publish' }, (m) => this.onPublish(m))
       .with({ kind: 'subscribe' }, (m) => this.onSubscribe(m))
-      .with({ kind: 'commit' },    (c) => void this.onCommit(c))
+      .with({ kind: 'commit' }, (c) => void this.onCommit(c))
       .with({ kind: 'negativeAcknowledgment' }, (c) => this.onNegativeAcknowledgment(c))
       .with({ kind: 'heartbeat' }, (c) => void this.onHeartbeat(c))
       .exhaustive();
@@ -551,9 +583,7 @@ export class KafkaActor
       // decimal strings; we use BigInt so very large values stay
       // exact (Kafka offsets are 64-bit).
       const next = String(BigInt(command.offset) + 1n);
-      await this.consumer.commitOffsets([
-        { topic: command.topic, partition: command.partition, offset: next },
-      ]);
+      await this.consumer.commitOffsets([{ topic: command.topic, partition: command.partition, offset: next }]);
       pending.done();
     } catch (err) {
       pending.fail(err instanceof Error ? err : new Error(String(err)));
@@ -583,9 +613,7 @@ export class KafkaActor
       // A failing heartbeat shouldn't reject the in-flight commit —
       // the handler still has a chance to commit/nack normally.  We
       // just log and let the existing timeout / handler path run.
-      this.log.warn(
-        `KafkaActor: heartbeat call failed for ${key}: ${(err as Error).message}`,
-      );
+      this.log.warn(`KafkaActor: heartbeat call failed for ${key}: ${(err as Error).message}`);
     }
   }
 
@@ -595,7 +623,7 @@ export class KafkaActor
     if (!pending) return;
     this.log.warn(
       `KafkaActor: nack for ${key}${command.reason ? ` (${command.reason})` : ''} — `
-      + `re-delivery will happen on next rebalance`,
+        + `re-delivery will happen on next rebalance`,
     );
     pending.fail(new KafkaDeliveryFailure(command.reason ?? 'KafkaActor: nack from handler'));
     this.pendingCommits.delete(key);
@@ -697,10 +725,7 @@ export function readKafkaOptionsFromConfig(
   };
 }
 
-function readProducerFromConfig(
-  config: Config,
-  producerKeys: typeof ConfigKeys.io.broker.kafka.producer,
-): KafkaProducerOptions {
+function readProducerFromConfig(config: Config, producerKeys: typeof ConfigKeys.io.broker.kafka.producer): KafkaProducerOptions {
   const producer: { -readonly [K in keyof KafkaProducerOptions]: KafkaProducerOptions[K] } = {};
   if (config.hasPath(producerKeys.idempotent)) producer.idempotent = config.getBoolean(producerKeys.idempotent);
   if (config.hasPath(producerKeys.allowAutoTopicCreation)) {
@@ -709,10 +734,7 @@ function readProducerFromConfig(
   return producer;
 }
 
-function readConsumerFromConfig(
-  config: Config,
-  consumerKeys: typeof ConfigKeys.io.broker.kafka.consumer,
-): KafkaConsumerOptions {
+function readConsumerFromConfig(config: Config, consumerKeys: typeof ConfigKeys.io.broker.kafka.consumer): KafkaConsumerOptions {
   const consumer: { -readonly [K in keyof KafkaConsumerOptions]: KafkaConsumerOptions[K] } = {};
   if (config.hasPath(consumerKeys.groupId)) consumer.groupId = config.getString(consumerKeys.groupId);
   if (config.hasPath(consumerKeys.fromBeginning)) consumer.fromBeginning = config.getBoolean(consumerKeys.fromBeginning);
@@ -764,8 +786,10 @@ export interface KafkaProducerLike {
   send(args: {
     topic: string;
     messages: Array<{
-      value: Uint8Array | null; key?: Uint8Array | null;
-      partition?: number; headers?: Record<string, string | Uint8Array>;
+      value: Uint8Array | null;
+      key?: Uint8Array | null;
+      partition?: number;
+      headers?: Record<string, string | Uint8Array>;
     }>;
   }): Promise<unknown>;
 }
@@ -788,19 +812,20 @@ export interface KafkaConsumerLike {
   connect(): Promise<void>;
   disconnect(): Promise<void>;
   subscribe(args: { topic: string; fromBeginning?: boolean }): Promise<void>;
-  run(args: {
-    autoCommit?: boolean;
-    eachMessage: (m: KafkaConsumedMessage) => Promise<void>;
-  }): Promise<void>;
+  run(args: { autoCommit?: boolean; eachMessage: (m: KafkaConsumedMessage) => Promise<void> }): Promise<void>;
   /**
    * Manual offset commit (#2).  Each entry's `offset` is the **next**
    * message to consume — i.e., one past the message we just finished
    * processing.  Required for `commitMode: 'manual'`; older kafkajs
    * releases that lack it surface a clear error at commit time.
    */
-  commitOffsets?(args: ReadonlyArray<{
-    topic: string; partition: number; offset: string;
-  }>): Promise<void>;
+  commitOffsets?(
+    args: ReadonlyArray<{
+      topic: string;
+      partition: number;
+      offset: string;
+    }>,
+  ): Promise<void>;
 }
 
 /** The `kafkajs` module surface we use.  Exported as a test seam. */
@@ -808,8 +833,8 @@ export type KafkajsModule = {
   Kafka?: KafkaConstructor;
 };
 
-const kafkaLazy: Lazy<Promise<KafkajsModule>> = Lazy.of(
-  () => lazyImportModule<KafkajsModule>('kafkajs', { context: 'KafkaActor' }),
+const kafkaLazy: Lazy<Promise<KafkajsModule>> = Lazy.of(() =>
+  lazyImportModule<KafkajsModule>('kafkajs', { context: 'KafkaActor' }),
 );
 
 /* ========================== heartbeat helper =========================== */

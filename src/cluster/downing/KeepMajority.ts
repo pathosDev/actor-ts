@@ -1,9 +1,4 @@
-import {
-  addrKey,
-  type ClusterPartitionView,
-  type DowningDecision,
-  type DowningProvider,
-} from './DowningProvider.js';
+import { addrKey, type ClusterPartitionView, type DowningDecision, type DowningProvider } from './DowningProvider.js';
 import type { KeepMajorityOptions, KeepMajorityOptionsType } from './KeepMajorityOptions.js';
 
 /**
@@ -31,9 +26,10 @@ export class KeepMajority implements DowningProvider {
   }
 
   decide(view: ClusterPartitionView): DowningDecision {
-    const candidates = view.allMembers.filter((m) =>
-      (m.status === 'up' || m.status === 'leaving' || m.status === 'unreachable') &&
-      (!this.options.role || m.hasRole(this.options.role))
+    const candidates = view.allMembers.filter(
+      (m) =>
+        (m.status === 'up' || m.status === 'leaving' || m.status === 'unreachable')
+        && (!this.options.role || m.hasRole(this.options.role)),
     );
     if (candidates.length === 0) return new Set();
 

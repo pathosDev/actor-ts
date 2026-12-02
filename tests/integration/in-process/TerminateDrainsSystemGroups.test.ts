@@ -27,7 +27,12 @@ const relayKey = ServiceKey.of<number>('relay');
  * receptionist under `/system`.
  */
 class ReceptionistRelay extends Actor<number | Listing<number>> {
-  constructor(private readonly receptionist: ActorRef<unknown>, private readonly seen: number[]) { super(); }
+  constructor(
+    private readonly receptionist: ActorRef<unknown>,
+    private readonly seen: number[],
+  ) {
+    super();
+  }
 
   override onReceive(message: number | Listing<number>): void {
     if (typeof message === 'number') this.onRound(message);
@@ -45,8 +50,12 @@ class ReceptionistRelay extends Actor<number | Listing<number>> {
 }
 
 class Collector extends Actor<string> {
-  constructor(private readonly seen: string[]) { super(); }
-  override onReceive(message: string): void { this.seen.push(message); }
+  constructor(private readonly seen: string[]) {
+    super();
+  }
+  override onReceive(message: string): void {
+    this.seen.push(message);
+  }
 }
 
 async function startNode(name: string): Promise<{ system: ActorSystem; cluster: Cluster }> {

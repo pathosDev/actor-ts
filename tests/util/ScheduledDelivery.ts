@@ -128,7 +128,9 @@ type DeliveryModel = { sent: number[] };
 
 class SendCommand implements fc.AsyncCommand<DeliveryModel, DeliveryReal> {
   constructor(private readonly body: number) {}
-  check(): boolean { return true; }
+  check(): boolean {
+    return true;
+  }
   async run(model: DeliveryModel, real: DeliveryReal): Promise<void> {
     model.sent.push(this.body);
     const { confirmations, handled, violations } = real.observations;
@@ -149,15 +151,21 @@ class SendCommand implements fc.AsyncCommand<DeliveryModel, DeliveryReal> {
     });
     await real.kit.system._settle();
   }
-  toString(): string { return `send(${this.body})`; }
+  toString(): string {
+    return `send(${this.body})`;
+  }
 }
 
 class ResendCommand implements fc.AsyncCommand<DeliveryModel, DeliveryReal> {
-  check(): boolean { return true; }
+  check(): boolean {
+    return true;
+  }
   async run(_model: DeliveryModel, real: DeliveryReal): Promise<void> {
     await real.kit.advance(SCHEDULED_RESEND_TIMEOUT_MS);
   }
-  toString(): string { return 'resend'; }
+  toString(): string {
+    return 'resend';
+  }
 }
 
 const commandFor = (step: DeliveryStep): fc.AsyncCommand<DeliveryModel, DeliveryReal> =>
@@ -202,19 +210,21 @@ async function settleEverySystem(): Promise<void> {
  * is part of what gets explored.
  */
 export const deliveryScenario = (maximumSends: number): fc.Arbitrary<DeliveryScenario> =>
-  fc.record({
-    sendCount: fc.integer({ min: 1, max: maximumSends }),
-    resends: fc.array(fc.nat({ max: maximumSends }), { maxLength: 3 }),
-    losses: fc.array(fc.boolean(), { maxLength: 8 }),
-    windowSize: fc.integer({ min: 1, max: 4 }),
-  }).map(({ sendCount, resends, losses, windowSize }) => {
-    const steps: DeliveryStep[] = [];
-    for (let body = 0; body < sendCount; body++) {
-      for (const at of resends) if (at === body) steps.push({ kind: 'resend' });
-      steps.push({ kind: 'send', body });
-    }
-    return { steps, losses, windowSize };
-  });
+  fc
+    .record({
+      sendCount: fc.integer({ min: 1, max: maximumSends }),
+      resends: fc.array(fc.nat({ max: maximumSends }), { maxLength: 3 }),
+      losses: fc.array(fc.boolean(), { maxLength: 8 }),
+      windowSize: fc.integer({ min: 1, max: 4 }),
+    })
+    .map(({ sendCount, resends, losses, windowSize }) => {
+      const steps: DeliveryStep[] = [];
+      for (let body = 0; body < sendCount; body++) {
+        for (const at of resends) if (at === body) steps.push({ kind: 'resend' });
+        steps.push({ kind: 'send', body });
+      }
+      return { steps, losses, windowSize };
+    });
 
 /**
  * One generated case: run the workload under the scheduler, drain the network
@@ -223,10 +233,7 @@ export const deliveryScenario = (maximumSends: number): fc.Arbitrary<DeliverySce
  * Returns the list of violated claims, empty when the protocol held.  The
  * property asserts it is empty; an example test can assert on it directly.
  */
-export async function runScheduledDelivery(
-  scheduler: fc.Scheduler,
-  scenario: DeliveryScenario,
-): Promise<string[]> {
+export async function runScheduledDelivery(scheduler: fc.Scheduler, scenario: DeliveryScenario): Promise<string[]> {
   // The delivery protocol is in-process by construction — a send carries its
   // `confirm` function and every delivery a reply ref — so the kit's default
   // structured-clone check would refuse the protocol's own messages.
@@ -241,12 +248,15 @@ export async function runScheduledDelivery(
   const observations: Observations = { handled: [], confirmations: new Map(), violations: [] };
   try {
     const consumer = kit.system.spawn(
-      () => new ConsumerController<number>({
-        handler: (body) => { observations.handled.push(body); },
-        // The sweep reads the wall clock; nothing here is idle long enough to
-        // matter, and an eviction would be a permitted duplicate, not a defect.
-        producerIdleTtlMs: Number.POSITIVE_INFINITY,
-      }),
+      () =>
+        new ConsumerController<number>({
+          handler: (body) => {
+            observations.handled.push(body);
+          },
+          // The sweep reads the wall clock; nothing here is idle long enough to
+          // matter, and an eviction would be a permitted duplicate, not a defect.
+          producerIdleTtlMs: Number.POSITIVE_INFINITY,
+        }),
       'consumer',
     );
     let producerRef: ActorRef<ProducerSend<number> | Acknowledgment> | null = null;
@@ -258,18 +268,16 @@ export async function runScheduledDelivery(
     const deliveryHop = {
       tell: (delivery: Delivery<number>): void => {
         network.transmittedSequences.push(delivery.seq);
-        network.carry(
-          `delivery seq=${delivery.seq}`,
-          () => consumer.tell({ ...delivery, replyTo: acknowledgmentHop }),
-        );
+        network.carry(`delivery seq=${delivery.seq}`, () => consumer.tell({ ...delivery, replyTo: acknowledgmentHop }));
       },
     } as unknown as ActorRef<Delivery<number>>;
     producerRef = kit.system.spawn(
-      () => new ProducerController<number>({
-        consumer: deliveryHop,
-        resendTimeout: SCHEDULED_RESEND_TIMEOUT_MS,
-        windowSize: scenario.windowSize,
-      }),
+      () =>
+        new ProducerController<number>({
+          consumer: deliveryHop,
+          resendTimeout: SCHEDULED_RESEND_TIMEOUT_MS,
+          windowSize: scenario.windowSize,
+        }),
       'producer',
     );
     const real: DeliveryReal = {
@@ -279,11 +287,7 @@ export async function runScheduledDelivery(
       observations,
     };
 
-    await fc.scheduledModelRun(
-      scheduler,
-      () => ({ model: { sent: [] }, real }),
-      scenario.steps.map(commandFor),
-    );
+    await fc.scheduledModelRun(scheduler, () => ({ model: { sent: [] }, real }), scenario.steps.map(commandFor));
 
     // Drain: no more loss, release everything in flight in an order the
     // scheduler still chooses, and let resend periods pass until every send
@@ -313,7 +317,9 @@ function checkAgainstModel(sent: readonly number[], observations: Observations, 
     if (runs > 1) violations.push(`body ${body} was handled ${runs} times — a duplicate got through`);
     const outcomes = observations.confirmations.get(body) ?? [];
     if (outcomes.length !== 1 || outcomes[0] !== null) {
-      violations.push(`body ${body} was confirmed ${JSON.stringify(outcomes.map((o) => o?.message ?? 'ok'))}, expected exactly one success`);
+      violations.push(
+        `body ${body} was confirmed ${JSON.stringify(outcomes.map((o) => o?.message ?? 'ok'))}, expected exactly one success`,
+      );
     }
   }
   // Sequence numbers are 1..n with no gap: every number up to the highest one

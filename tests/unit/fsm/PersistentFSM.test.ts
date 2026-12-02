@@ -25,11 +25,7 @@ import type { JournalEntry } from '../../../src/persistence/JournalTypes.js';
 import { InMemoryJournal } from '../../../src/persistence/journals/InMemoryJournal.js';
 import { InMemorySnapshotStore } from '../../../src/persistence/snapshot-stores/InMemorySnapshotStore.js';
 import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
-import {
-  PersistentFSM,
-  type FsmStateData,
-  type FsmTransitionMap,
-} from '../../../src/fsm/PersistentFSM.js';
+import { PersistentFSM, type FsmStateData, type FsmTransitionMap } from '../../../src/fsm/PersistentFSM.js';
 
 /* ----------------------- Order-workflow domain ----------------------- */
 
@@ -61,11 +57,7 @@ type OrderData = {
  * behind the tells that precede it, so where the *only* assertion is on state
  * the ask is itself the synchronisation point and no wait is needed at all.
  */
-const awaitJournalLength = (
-  journal: InMemoryJournal,
-  persistenceId: string,
-  count: number,
-): Promise<void> =>
+const awaitJournalLength = (journal: InMemoryJournal, persistenceId: string, count: number): Promise<void> =>
   awaitCondition(async () => (await journal.read(persistenceId, 0)).length === count, {
     timeoutMs: 4_000,
     label: `${persistenceId} reached ${count} persisted event(s)`,
@@ -79,8 +71,12 @@ class OrderFsm extends PersistentFSM<OrderCommand, OrderEvent, OrderState, Order
     this.persistenceId = persistenceId;
   }
 
-  initialFsmState(): OrderState { return 'pending'; }
-  initialData(): OrderData { return { amountPaid: 0, carrier: null, cancelReason: null }; }
+  initialFsmState(): OrderState {
+    return 'pending';
+  }
+  initialData(): OrderData {
+    return { amountPaid: 0, carrier: null, cancelReason: null };
+  }
 
   transitions: FsmTransitionMap<OrderState, OrderCommand, OrderEvent, OrderData> = {
     pending: {
@@ -141,9 +137,7 @@ function buildSystem(name: string): {
   journal: InMemoryJournal;
   snaps: InMemorySnapshotStore;
 } {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(name, sysOptions);
   const journal = new InMemoryJournal();
   const snaps = new InMemorySnapshotStore();
@@ -166,7 +160,7 @@ describe('PersistentFSM — happy path', () => {
       ref.tell({ kind: 'ship', carrier: 'fedex' });
       await awaitJournalLength(journal, 'order-1', 2);
 
-      const finalState = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000,);
+      const finalState = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000);
       expect(finalState.state).toBe('shipped');
       expect(finalState.data).toEqual({ amountPaid: 100, carrier: 'fedex', cancelReason: null });
 
@@ -191,16 +185,14 @@ describe('PersistentFSM — happy path', () => {
       await sys1.terminate();
     }
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     // Fresh system, same journal + snapshot store.
     const sys2 = ActorSystem.create('fsm-recover-2', sysOptions);
     sys2.extension(PersistenceExtensionId).setJournal(journal);
     sys2.extension(PersistenceExtensionId).setSnapshotStore(snaps);
     try {
       const ref2 = sys2.spawn(() => new OrderFsm('order-2'), 'order');
-      const recovered = await ref2.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000,);
+      const recovered = await ref2.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000);
       expect(recovered.state).toBe('shipped');
       expect(recovered.data.amountPaid).toBe(250);
       expect(recovered.data.carrier).toBe('ups');
@@ -219,9 +211,9 @@ describe('PersistentFSM — invalid transitions', () => {
       ref.tell({ kind: 'ship', carrier: 'fedex' });
       // No wait: the ask below is queued behind the tell, so it cannot answer
       // before the command has been through the FSM.
-      const after = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000,);
-      expect(after.state).toBe('pending');     // unchanged
-      expect(after.data.carrier).toBeNull();   // unchanged
+      const after = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000);
+      expect(after.state).toBe('pending'); // unchanged
+      expect(after.data.carrier).toBeNull(); // unchanged
       expect(await journal.read('order-3', 0)).toHaveLength(0);
     } finally {
       await sys.terminate();
@@ -235,12 +227,12 @@ describe('PersistentFSM — invalid transitions', () => {
       ref.tell({ kind: 'pay', amount: 50 });
       ref.tell({ kind: 'ship', carrier: 'dhl' });
       ref.tell({ kind: 'ship', carrier: 'second-attempt' }); // invalid in 'shipped'
-      ref.tell({ kind: 'cancel', reason: 'too late' });      // also invalid
-      const after = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000,);
+      ref.tell({ kind: 'cancel', reason: 'too late' }); // also invalid
+      const after = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000);
       expect(after.state).toBe('shipped');
       expect(after.data.carrier).toBe('dhl');
       expect(after.data.cancelReason).toBeNull();
-      expect(await journal.read('order-4', 0)).toHaveLength(2);   // only paid + shipped
+      expect(await journal.read('order-4', 0)).toHaveLength(2); // only paid + shipped
     } finally {
       await sys.terminate();
     }
@@ -252,7 +244,7 @@ describe('PersistentFSM — invalid transitions', () => {
       const ref = sys.spawn(() => new OrderFsm('order-5'), 'order');
       // Amount = 0 → guard returns false.
       ref.tell({ kind: 'pay', amount: 0 });
-      const after = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000,);
+      const after = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000);
       expect(after.state).toBe('pending');
       expect(await journal.read('order-5', 0)).toHaveLength(0);
     } finally {
@@ -283,7 +275,7 @@ describe('PersistentFSM — alternate paths', () => {
     try {
       const ref = sys.spawn(() => new OrderFsm('order-7'), 'order');
       ref.tell({ kind: 'cancel', reason: 'changed-mind' });
-      const after = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000,);
+      const after = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000);
       expect(after.state).toBe('cancelled');
       expect(after.data.cancelReason).toBe('changed-mind');
     } finally {
@@ -297,9 +289,9 @@ describe('PersistentFSM — alternate paths', () => {
       const ref = sys.spawn(() => new OrderFsm('order-8'), 'order');
       ref.tell({ kind: 'pay', amount: 99 });
       ref.tell({ kind: 'cancel', reason: 'refund' });
-      const after = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000,);
+      const after = await ref.ask<FsmStateData<OrderState, OrderData>>({ kind: 'getState' }, 1_000);
       expect(after.state).toBe('cancelled');
-      expect(after.data.amountPaid).toBe(99);     // preserved across transition
+      expect(after.data.amountPaid).toBe(99); // preserved across transition
       expect(after.data.cancelReason).toBe('refund');
     } finally {
       await sys.terminate();
@@ -318,14 +310,8 @@ describe('PersistentFSM — alternate paths', () => {
  * minutes if the merchant doesn't capture" scenario.
  */
 type PayState = 'pending' | 'authorized' | 'captured' | 'expired';
-type PayCommand =
-  | { kind: 'authorize'; amount: number }
-  | { kind: 'capture' }
-  | { kind: 'getState' };
-type PayEvent =
-  | { kind: 'authorized'; amount: number }
-  | { kind: 'captured' }
-  | { kind: 'expired' };
+type PayCommand = { kind: 'authorize'; amount: number } | { kind: 'capture' } | { kind: 'getState' };
+type PayEvent = { kind: 'authorized'; amount: number } | { kind: 'captured' } | { kind: 'expired' };
 type PayData = { amount: number };
 
 class PaymentFsm extends PersistentFSM<PayCommand, PayEvent, PayState, PayData> {
@@ -342,8 +328,12 @@ class PaymentFsm extends PersistentFSM<PayCommand, PayEvent, PayState, PayData> 
     this.guarded = options.guarded ?? false;
   }
 
-  initialFsmState(): PayState { return 'pending'; }
-  initialData(): PayData { return { amount: 0 }; }
+  initialFsmState(): PayState {
+    return 'pending';
+  }
+  initialData(): PayData {
+    return { amount: 0 };
+  }
 
   // The `transitions` field is captured at construction time (typical
   // FSM idiom in this codebase) — we evaluate `this.afterMs` lazily by
@@ -370,11 +360,13 @@ class PaymentFsm extends PersistentFSM<PayCommand, PayEvent, PayState, PayData> 
       },
     };
   }
-  set transitions(_v: FsmTransitionMap<PayState, PayCommand, PayEvent, PayData>) { /* noop — getter is canonical */ }
+  set transitions(_v: FsmTransitionMap<PayState, PayCommand, PayEvent, PayData>) {
+    /* noop — getter is canonical */
+  }
 
   applyEvent(state: PayState, data: PayData, ev: PayEvent): FsmStateData<PayState, PayData> {
     if (ev.kind === 'authorized') return { state: 'authorized', data: { amount: ev.amount } };
-    if (ev.kind === 'captured')   return { state: 'captured',   data };
+    if (ev.kind === 'captured') return { state: 'captured', data };
     return { state: 'expired', data };
   }
 
@@ -397,13 +389,12 @@ describe('PersistentFSM — stateTimeout (#65)', () => {
       // 'expired' event it produces.
       await awaitJournalLength(journal, 'pay-1', 2);
 
-      const final = await ref.ask<FsmStateData<PayState, PayData>>({ kind: 'getState' }, 1_000,);
+      const final = await ref.ask<FsmStateData<PayState, PayData>>({ kind: 'getState' }, 1_000);
       expect(final.state).toBe('expired');
 
       // Exactly two events in the journal: 'authorized' + 'expired'.
       const events = await journal.read('pay-1', 0);
-      expect(events.map((e) => (e.event as { kind: string }).kind))
-        .toEqual(['authorized', 'expired']);
+      expect(events.map((e) => (e.event as { kind: string }).kind)).toEqual(['authorized', 'expired']);
     } finally {
       await sys.terminate();
     }
@@ -421,11 +412,10 @@ describe('PersistentFSM — stateTimeout (#65)', () => {
       // fired if it weren't cancelled.
       await sleep(150);
 
-      const final = await ref.ask<FsmStateData<PayState, PayData>>({ kind: 'getState' }, 1_000,);
+      const final = await ref.ask<FsmStateData<PayState, PayData>>({ kind: 'getState' }, 1_000);
       expect(final.state).toBe('captured');
       const events = await journal.read('pay-2', 0);
-      expect(events.map((e) => (e.event as { kind: string }).kind))
-        .toEqual(['authorized', 'captured']);
+      expect(events.map((e) => (e.event as { kind: string }).kind)).toEqual(['authorized', 'captured']);
     } finally {
       await sys.terminate();
     }
@@ -447,8 +437,7 @@ describe('PersistentFSM — stateTimeout (#65)', () => {
 
       const events = await journal.read('pay-3', 0);
       expect(events).toHaveLength(2);
-      expect(events.map((e) => (e.event as { kind: string }).kind))
-        .toEqual(['authorized', 'captured']);
+      expect(events.map((e) => (e.event as { kind: string }).kind)).toEqual(['authorized', 'captured']);
     } finally {
       await sys.terminate();
     }
@@ -460,27 +449,23 @@ describe('PersistentFSM — stateTimeout (#65)', () => {
     // FSM stays in `authorized`.
     const { sys, journal } = buildSystem('fsm-timeout-guarded');
     try {
-      const ref = sys.spawn(
-        () => new PaymentFsm('pay-4', 60, { guarded: true }),
-        'pay',
-      );
+      const ref = sys.spawn(() => new PaymentFsm('pay-4', 60, { guarded: true }), 'pay');
       ref.tell({ kind: 'authorize', amount: 0 });
       // An absence, and the elapsed time is what makes it one: 200 ms outlasts
       // the 60 ms state timeout, so the timer has certainly fired — and the
       // claim is that the guard rejected it and the state did NOT move.
       await sleep(200);
 
-      const final = await ref.ask<FsmStateData<PayState, PayData>>({ kind: 'getState' }, 1_000,);
+      const final = await ref.ask<FsmStateData<PayState, PayData>>({ kind: 'getState' }, 1_000);
       expect(final.state).toBe('authorized');
       const events = await journal.read('pay-4', 0);
-      expect(events.map((e) => (e.event as { kind: string }).kind))
-        .toEqual(['authorized']);
+      expect(events.map((e) => (e.event as { kind: string }).kind)).toEqual(['authorized']);
     } finally {
       await sys.terminate();
     }
   });
 
-  test('a command of kind _timeout is no transition — the timeout stays the timer\'s to fire', async () => {
+  test("a command of kind _timeout is no transition — the timeout stays the timer's to fire", async () => {
     // `_timeout` sits in a state's entry beside the transitions, but it holds
     // the state timeout, not a transition.  A command of that kind has no
     // transition, so it must not run the timeout's event ahead of the timer.
@@ -490,12 +475,11 @@ describe('PersistentFSM — stateTimeout (#65)', () => {
       const ref = sys.spawn(() => new PaymentFsm('pay-timeout-key', 60_000), 'pay');
       ref.tell({ kind: 'authorize', amount: 100 });
       ref.tell({ kind: '_timeout' } as unknown as PayCommand);
-      const after = await ref.ask<FsmStateData<PayState, PayData>>({ kind: 'getState' }, 1_000,);
+      const after = await ref.ask<FsmStateData<PayState, PayData>>({ kind: 'getState' }, 1_000);
 
       expect(after.state).toBe('authorized');
       const events = await journal.read('pay-timeout-key', 0);
-      expect(events.map((e) => (e.event as { kind: string }).kind))
-        .toEqual(['authorized']);
+      expect(events.map((e) => (e.event as { kind: string }).kind)).toEqual(['authorized']);
     } finally {
       await sys.terminate();
     }
@@ -516,9 +500,7 @@ describe('PersistentFSM — stateTimeout (#65)', () => {
       await sys1.terminate();
     }
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys2 = ActorSystem.create('fsm-recovery-2', sysOptions);
     sys2.extension(PersistenceExtensionId).setJournal(journal);
     sys2.extension(PersistenceExtensionId).setSnapshotStore(snaps);
@@ -527,14 +509,13 @@ describe('PersistentFSM — stateTimeout (#65)', () => {
       // After recovery the timer arms fresh; the 'expired' event is what says
       // it fired, and the journal length says it fired exactly once.
       await awaitJournalLength(journal, 'pay-5', 2);
-      const final = await ref2.ask<FsmStateData<PayState, PayData>>({ kind: 'getState' }, 1_000,);
+      const final = await ref2.ask<FsmStateData<PayState, PayData>>({ kind: 'getState' }, 1_000);
       expect(final.state).toBe('expired');
 
       // Exactly two events in the journal across both lives:
       // 'authorized' (persisted by sys1) + 'expired' (persisted by sys2).
       const events = await journal.read('pay-5', 0);
-      expect(events.map((e) => (e.event as { kind: string }).kind))
-        .toEqual(['authorized', 'expired']);
+      expect(events.map((e) => (e.event as { kind: string }).kind)).toEqual(['authorized', 'expired']);
     } finally {
       await sys2.terminate();
     }
@@ -553,14 +534,8 @@ describe('PersistentFSM — stateTimeout (#65)', () => {
  * fans out into multiple journal records" use case.
  */
 type AuditState = 'pending' | 'paid' | 'cancelled';
-type AuditCommand =
-  | { kind: 'pay'; amount: number }
-  | { kind: 'cancel'; reason?: string }
-  | { kind: 'getState' };
-type AuditEvent =
-  | { kind: 'paid'; amount: number }
-  | { kind: 'audit-logged' }
-  | { kind: 'cancelled'; reason?: string };
+type AuditCommand = { kind: 'pay'; amount: number } | { kind: 'cancel'; reason?: string } | { kind: 'getState' };
+type AuditEvent = { kind: 'paid'; amount: number } | { kind: 'audit-logged' } | { kind: 'cancelled'; reason?: string };
 type AuditData = { amountPaid: number; audited: boolean; cancelReason: string | null };
 
 class AuditingFsm extends PersistentFSM<AuditCommand, AuditEvent, AuditState, AuditData> {
@@ -574,32 +549,38 @@ class AuditingFsm extends PersistentFSM<AuditCommand, AuditEvent, AuditState, Au
     this.mode = mode;
   }
 
-  initialFsmState(): AuditState { return 'pending'; }
-  initialData(): AuditData { return { amountPaid: 0, audited: false, cancelReason: null }; }
+  initialFsmState(): AuditState {
+    return 'pending';
+  }
+  initialData(): AuditData {
+    return { amountPaid: 0, audited: false, cancelReason: null };
+  }
 
   get transitions(): FsmTransitionMap<AuditState, AuditCommand, AuditEvent, AuditData> {
     return {
       pending: {
-        pay: this.mode === 'array' ? {
-          // Literal-array form — 'paid' first, 'audit-logged' second.
-          // Final state must match `next` (the post-audit-logged state).
-          event: [
-            { kind: 'paid', amount: 0 } as AuditEvent, // amount baked in
-            { kind: 'audit-logged' } as AuditEvent,
-          ],
-          next: 'paid',
-        } : this.mode === 'fnArray' ? {
-          event: (command, _data): AuditEvent[] => [
-            { kind: 'paid', amount: command.amount },
-            { kind: 'audit-logged' },
-          ],
-          next: 'paid',
-        } : {
-          // Empty-array form — verifies the no-op path.  An empty
-          // array MUST drop without persisting or transitioning.
-          event: (): AuditEvent[] => [],
-          next: 'paid',
-        },
+        pay:
+          this.mode === 'array'
+            ? {
+                // Literal-array form — 'paid' first, 'audit-logged' second.
+                // Final state must match `next` (the post-audit-logged state).
+                event: [
+                  { kind: 'paid', amount: 0 } as AuditEvent, // amount baked in
+                  { kind: 'audit-logged' } as AuditEvent,
+                ],
+                next: 'paid',
+              }
+            : this.mode === 'fnArray'
+              ? {
+                  event: (command, _data): AuditEvent[] => [{ kind: 'paid', amount: command.amount }, { kind: 'audit-logged' }],
+                  next: 'paid',
+                }
+              : {
+                  // Empty-array form — verifies the no-op path.  An empty
+                  // array MUST drop without persisting or transitioning.
+                  event: (): AuditEvent[] => [],
+                  next: 'paid',
+                },
         cancel: {
           event: (command): AuditEvent => ({ kind: 'cancelled', reason: command.reason }),
           next: 'cancelled',
@@ -607,11 +588,13 @@ class AuditingFsm extends PersistentFSM<AuditCommand, AuditEvent, AuditState, Au
       },
     };
   }
-  set transitions(_v: FsmTransitionMap<AuditState, AuditCommand, AuditEvent, AuditData>) { /* noop */ }
+  set transitions(_v: FsmTransitionMap<AuditState, AuditCommand, AuditEvent, AuditData>) {
+    /* noop */
+  }
 
   applyEvent(state: AuditState, data: AuditData, ev: AuditEvent): FsmStateData<AuditState, AuditData> {
-    if (ev.kind === 'paid')          return { state: 'paid', data: { ...data, amountPaid: ev.amount } };
-    if (ev.kind === 'audit-logged')  return { state, data: { ...data, audited: true } };
+    if (ev.kind === 'paid') return { state: 'paid', data: { ...data, amountPaid: ev.amount } };
+    if (ev.kind === 'audit-logged') return { state, data: { ...data, audited: true } };
     return { state: 'cancelled', data: { ...data, cancelReason: ev.reason ?? null } };
   }
 
@@ -628,22 +611,18 @@ describe('PersistentFSM — multiple events per command (#66)', () => {
   test('function-array: both events persist atomically and applyEvent runs for each', async () => {
     const { sys, journal } = buildSystem('fsm-multi-fn');
     try {
-      const ref = sys.spawn(
-        () => new AuditingFsm('audit-1', 'fnArray'),
-        'audit',
-      );
+      const ref = sys.spawn(() => new AuditingFsm('audit-1', 'fnArray'), 'audit');
       ref.tell({ kind: 'pay', amount: 250 });
       await awaitJournalLength(journal, 'audit-1', 2);
 
-      const final = await ref.ask<FsmStateData<AuditState, AuditData>>({ kind: 'getState' }, 1_000,);
+      const final = await ref.ask<FsmStateData<AuditState, AuditData>>({ kind: 'getState' }, 1_000);
       expect(final.state).toBe('paid');
       expect(final.data.amountPaid).toBe(250);
       expect(final.data.audited).toBe(true);
 
       // Both events in the journal in the declared order.
       const events = await journal.read('audit-1', 0);
-      expect(events.map((e) => (e.event as { kind: string }).kind))
-        .toEqual(['paid', 'audit-logged']);
+      expect(events.map((e) => (e.event as { kind: string }).kind)).toEqual(['paid', 'audit-logged']);
     } finally {
       await sys.terminate();
     }
@@ -652,14 +631,11 @@ describe('PersistentFSM — multiple events per command (#66)', () => {
   test('literal-array: events apply in order, final-state check matches next', async () => {
     const { sys, journal } = buildSystem('fsm-multi-literal');
     try {
-      const ref = sys.spawn(
-        () => new AuditingFsm('audit-2', 'array'),
-        'audit',
-      );
+      const ref = sys.spawn(() => new AuditingFsm('audit-2', 'array'), 'audit');
       ref.tell({ kind: 'pay', amount: 0 });
       await awaitJournalLength(journal, 'audit-2', 2);
 
-      const final = await ref.ask<FsmStateData<AuditState, AuditData>>({ kind: 'getState' }, 1_000,);
+      const final = await ref.ask<FsmStateData<AuditState, AuditData>>({ kind: 'getState' }, 1_000);
       expect(final.state).toBe('paid');
       expect(final.data.audited).toBe(true);
       const events = await journal.read('audit-2', 0);
@@ -672,13 +648,10 @@ describe('PersistentFSM — multiple events per command (#66)', () => {
   test('empty-array event: drops cleanly with no events persisted, no state change', async () => {
     const { sys, journal } = buildSystem('fsm-multi-empty');
     try {
-      const ref = sys.spawn(
-        () => new AuditingFsm('audit-3', 'emptyArray'),
-        'audit',
-      );
+      const ref = sys.spawn(() => new AuditingFsm('audit-3', 'emptyArray'), 'audit');
       ref.tell({ kind: 'pay', amount: 99 }); // resolves to []
 
-      const final = await ref.ask<FsmStateData<AuditState, AuditData>>({ kind: 'getState' }, 1_000,);
+      const final = await ref.ask<FsmStateData<AuditState, AuditData>>({ kind: 'getState' }, 1_000);
       // Stayed in 'pending' — no events persisted.
       expect(final.state).toBe('pending');
       const events = await journal.read('audit-3', 0);
@@ -719,28 +692,20 @@ describe('PersistentFSM — multiple events per command (#66)', () => {
     // final state + data.
     const { sys: sys1, journal, snaps } = buildSystem('fsm-multi-recover');
     try {
-      const ref1 = sys1.spawn(
-        () => new AuditingFsm('audit-4', 'fnArray'),
-        'audit',
-      );
+      const ref1 = sys1.spawn(() => new AuditingFsm('audit-4', 'fnArray'), 'audit');
       ref1.tell({ kind: 'pay', amount: 500 });
       await awaitJournalLength(journal, 'audit-4', 2);
     } finally {
       await sys1.terminate();
     }
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys2 = ActorSystem.create('fsm-multi-recover-2', sysOptions);
     sys2.extension(PersistenceExtensionId).setJournal(journal);
     sys2.extension(PersistenceExtensionId).setSnapshotStore(snaps);
     try {
-      const ref2 = sys2.spawn(
-        () => new AuditingFsm('audit-4', 'fnArray'),
-        'audit',
-      );
-      const recovered = await ref2.ask<FsmStateData<AuditState, AuditData>>({ kind: 'getState' }, 1_000,);
+      const ref2 = sys2.spawn(() => new AuditingFsm('audit-4', 'fnArray'), 'audit');
+      const recovered = await ref2.ask<FsmStateData<AuditState, AuditData>>({ kind: 'getState' }, 1_000);
       expect(recovered.state).toBe('paid');
       expect(recovered.data.amountPaid).toBe(500);
       expect(recovered.data.audited).toBe(true);
@@ -759,7 +724,8 @@ describe('PersistentFSM — recovery failure', () => {
       // the base class assigns its state.
       await journal.append<OrderEvent>('order-broken', [{ event: { kind: 'paid', amount: 100 } }], 0);
       await snaps.save('order-broken', Number.MAX_SAFE_INTEGER, {
-        state: 'shipped', data: { amountPaid: 0, carrier: null, cancelReason: null },
+        state: 'shipped',
+        data: { amountPaid: 0, carrier: null, cancelReason: null },
       });
 
       const failures: Error[] = [];
@@ -770,13 +736,17 @@ describe('PersistentFSM — recovery failure', () => {
           this.system.eventStream.subscribe(this.self, ActorLifecycleEvent);
           ready.value = true;
         }
-        override onReceive(event: ActorLifecycleEvent): void { stopped.push(event); }
+        override onReceive(event: ActorLifecycleEvent): void {
+          stopped.push(event);
+        }
       }
       sys.spawn(Listener, 'lifecycle');
       await awaitCondition(() => ready.value, { label: 'the lifecycle listener subscribed' });
 
       class SwallowingOrderFsm extends OrderFsm {
-        override onRecoveryFailure(reason: Error): void { failures.push(reason); }
+        override onRecoveryFailure(reason: Error): void {
+          failures.push(reason);
+        }
       }
       const ref = sys.spawn(() => new SwallowingOrderFsm('order-broken'), 'order');
 
@@ -786,10 +756,9 @@ describe('PersistentFSM — recovery failure', () => {
       // Without the stop, the FSM would sit on an undefined state while
       // its own onReceive routes __fsm_state_timeout__ around the
       // recovering guard straight into an unguarded this.state read.
-      await awaitCondition(
-        () => stopped.some((e) => e instanceof ActorStopped && e.actor.equals(ref)),
-        { label: 'the FSM whose recovery failed stopped itself' },
-      );
+      await awaitCondition(() => stopped.some((e) => e instanceof ActorStopped && e.actor.equals(ref)), {
+        label: 'the FSM whose recovery failed stopped itself',
+      });
     } finally {
       await sys.terminate();
     }
@@ -810,11 +779,15 @@ describe('PersistentFSM — a state-timeout fire during recovery', () => {
    */
   class GatedJournal implements Journal {
     private release!: () => void;
-    private readonly gate = new Promise<void>((resolve) => { this.release = resolve; });
+    private readonly gate = new Promise<void>((resolve) => {
+      this.release = resolve;
+    });
     /** True once replay has actually parked — the point of no ambiguity. */
     reading = false;
     constructor(private readonly inner: InMemoryJournal) {}
-    open(): void { this.release(); }
+    open(): void {
+      this.release();
+    }
     append<E>(persistenceId: string, entries: ReadonlyArray<JournalEntry<E>>, expectedSeq: number) {
       return this.inner.append<E>(persistenceId, entries, expectedSeq);
     }
@@ -823,15 +796,19 @@ describe('PersistentFSM — a state-timeout fire during recovery', () => {
       await this.gate;
       return this.inner.read<E>(persistenceId, fromSeq, toSeq);
     }
-    highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
-    delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
-    persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+    highestSeq(persistenceId: string): Promise<number> {
+      return this.inner.highestSeq(persistenceId);
+    }
+    delete(persistenceId: string, toSeq: number): Promise<void> {
+      return this.inner.delete(persistenceId, toSeq);
+    }
+    persistenceIds(): Promise<string[]> {
+      return this.inner.persistenceIds();
+    }
   }
 
   test('is dropped instead of dereferencing an unassigned state', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('fsm-timeout-during-recovery', sysOptions);
     const gated = new GatedJournal(new InMemoryJournal());
     sys.extension(PersistenceExtensionId).setJournal(gated);
@@ -844,16 +821,18 @@ describe('PersistentFSM — a state-timeout fire during recovery', () => {
       // reach `onReceive` while `_recovering` is still true — and it is
       // exactly the trap the next intercept added here would fall into.
       class RacyFsm extends OrderFsm {
-        override async preStart(): Promise<void> { void super.preStart(); }
+        override async preStart(): Promise<void> {
+          void super.preStart();
+        }
         override async onReceive(message: OrderCommand): Promise<void> {
           delivered.push(message);
           await super.onReceive(message);
         }
       }
-      const ref = sys.spawn(
-        () => { incarnations++; return new RacyFsm('order-racy'); },
-        'order',
-      );
+      const ref = sys.spawn(() => {
+        incarnations++;
+        return new RacyFsm('order-racy');
+      }, 'order');
       await awaitCondition(() => gated.reading, { label: 'replay parked inside journal.read' });
 
       // The internal self-tell an armed timer would have produced.
@@ -888,16 +867,8 @@ describe('PersistentFSM — a state-timeout fire during recovery', () => {
  * state name cannot tell a live fire from a superseded one.
  */
 type SessionState = 'active' | 'paused' | 'expired';
-type SessionCommand =
-  | { kind: 'heartbeat' }
-  | { kind: 'pause' }
-  | { kind: 'resume' }
-  | { kind: 'getState' };
-type SessionEvent =
-  | { kind: 'touched' }
-  | { kind: 'paused' }
-  | { kind: 'resumed' }
-  | { kind: 'timedOut' };
+type SessionCommand = { kind: 'heartbeat' } | { kind: 'pause' } | { kind: 'resume' } | { kind: 'getState' };
+type SessionEvent = { kind: 'touched' } | { kind: 'paused' } | { kind: 'resumed' } | { kind: 'timedOut' };
 type SessionData = { touches: number };
 
 class SessionFsm extends PersistentFSM<SessionCommand, SessionEvent, SessionState, SessionData> {
@@ -910,8 +881,12 @@ class SessionFsm extends PersistentFSM<SessionCommand, SessionEvent, SessionStat
     this.afterMs = afterMs;
   }
 
-  initialFsmState(): SessionState { return 'active'; }
-  initialData(): SessionData { return { touches: 0 }; }
+  initialFsmState(): SessionState {
+    return 'active';
+  }
+  initialData(): SessionData {
+    return { touches: 0 };
+  }
 
   get transitions(): FsmTransitionMap<SessionState, SessionCommand, SessionEvent, SessionData> {
     return {
@@ -932,11 +907,13 @@ class SessionFsm extends PersistentFSM<SessionCommand, SessionEvent, SessionStat
       },
     };
   }
-  set transitions(_v: FsmTransitionMap<SessionState, SessionCommand, SessionEvent, SessionData>) { /* noop — getter is canonical */ }
+  set transitions(_v: FsmTransitionMap<SessionState, SessionCommand, SessionEvent, SessionData>) {
+    /* noop — getter is canonical */
+  }
 
   applyEvent(state: SessionState, data: SessionData, event: SessionEvent): FsmStateData<SessionState, SessionData> {
     if (event.kind === 'touched') return { state: 'active', data: { touches: data.touches + 1 } };
-    if (event.kind === 'paused')  return { state: 'paused', data };
+    if (event.kind === 'paused') return { state: 'paused', data };
     if (event.kind === 'resumed') return { state: 'active', data };
     return { state: 'expired', data };
   }
@@ -966,7 +943,9 @@ describe('PersistentFSM — a state-timeout fire superseded by a re-arm (#143)',
 
     /** Arm the gate: the next `append` blocks until `open()` releases it. */
     parkNextAppend(): void {
-      this.gate = new Promise<void>((resolve) => { this.release = resolve; });
+      this.gate = new Promise<void>((resolve) => {
+        this.release = resolve;
+      });
     }
 
     open(): void {
@@ -986,9 +965,15 @@ describe('PersistentFSM — a state-timeout fire superseded by a re-arm (#143)',
     read<E>(persistenceId: string, fromSeq: number, toSeq?: number) {
       return this.inner.read<E>(persistenceId, fromSeq, toSeq);
     }
-    highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
-    delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
-    persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+    highestSeq(persistenceId: string): Promise<number> {
+      return this.inner.highestSeq(persistenceId);
+    }
+    delete(persistenceId: string, toSeq: number): Promise<void> {
+      return this.inner.delete(persistenceId, toSeq);
+    }
+    persistenceIds(): Promise<string[]> {
+      return this.inner.persistenceIds();
+    }
   }
 
   test('a same-state heartbeat invalidates the fire already sitting in the mailbox', async () => {
@@ -1073,8 +1058,7 @@ describe('PersistentFSM — a state-timeout fire superseded by a re-arm (#143)',
       const after = await ref.ask<FsmStateData<SessionState, SessionData>>({ kind: 'getState' }, 2_000);
       expect(after.state).toBe('active');
       const events = await inner.read('session-3', 0);
-      expect(events.map((e) => (e.event as { kind: string }).kind))
-        .toEqual(['paused', 'resumed']);
+      expect(events.map((e) => (e.event as { kind: string }).kind)).toEqual(['paused', 'resumed']);
     } finally {
       await sys.terminate();
     }
@@ -1110,8 +1094,7 @@ describe('PersistentFSM — a state-timeout fire superseded by a re-arm (#143)',
       const after = await ref.ask<FsmStateData<SessionState, SessionData>>({ kind: 'getState' }, 2_000);
       expect(after.state).toBe('expired');
       const events = await journal.read('session-2', 0);
-      expect(events.map((e) => (e.event as { kind: string }).kind))
-        .toEqual(['touched', 'timedOut']);
+      expect(events.map((e) => (e.event as { kind: string }).kind)).toEqual(['touched', 'timedOut']);
     } finally {
       await sys.terminate();
     }
@@ -1154,7 +1137,9 @@ describe('PersistentFSM — a state-timeout fire armed by the instance before a 
     sys.extension(PersistenceExtensionId).setJournal(journal);
     sys.extension(PersistenceExtensionId).setSnapshotStore(new InMemorySnapshotStore());
     let open!: () => void;
-    CrashingSessionFsm.gate = new Promise<void>((resolve) => { open = resolve; });
+    CrashingSessionFsm.gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
     CrashingSessionFsm.parked = false;
 
     try {

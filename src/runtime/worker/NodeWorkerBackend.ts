@@ -78,9 +78,7 @@ type WorkerThreadConstructor = new (url: URL | string, options?: { name?: string
 // reached if a caller forgets to preload — the spawn() guard also
 // catches that case with a clearer message.
 const ctorLazy: Lazy<WorkerThreadConstructor> = Lazy.of<WorkerThreadConstructor>(() => {
-  throw new Error(
-    'NodeWorkerBackend: call `await NodeWorkerBackend.preload()` before spawning a worker.',
-  );
+  throw new Error('NodeWorkerBackend: call `await NodeWorkerBackend.preload()` before spawning a worker.');
 });
 
 /**
@@ -94,10 +92,8 @@ const ctorLazy: Lazy<WorkerThreadConstructor> = Lazy.of<WorkerThreadConstructor>
 export class NodeWorkerAdapter implements WorkerLike {
   // Map user-supplied handler → the function actually subscribed on the
   // underlying EventEmitter, so `removeEventListener` finds the right one.
-  private readonly listeners: Map<
-    (ev: never) => void,
-    { event: NativeEventName; listener: ((...args: unknown[]) => void) }
-  > = new Map();
+  private readonly listeners: Map<(ev: never) => void, { event: NativeEventName; listener: (...args: unknown[]) => void }> =
+    new Map();
 
   constructor(private readonly native: NodeWorkerThread) {}
 
@@ -105,10 +101,7 @@ export class NodeWorkerAdapter implements WorkerLike {
     this.native.postMessage(value, transfer);
   }
 
-  addEventListener<K extends keyof WorkerEventMap>(
-    event: K,
-    handler: (ev: WorkerEventMap[K]) => void,
-  ): void {
+  addEventListener<K extends keyof WorkerEventMap>(event: K, handler: (ev: WorkerEventMap[K]) => void): void {
     if (event === 'close') {
       const listener = (code: number): void => {
         handler({ code } as WorkerCloseEvent as WorkerEventMap[K]);
@@ -131,9 +124,7 @@ export class NodeWorkerAdapter implements WorkerLike {
     // became a `message` subscription that fired on every frame and never on
     // the event asked for (#700).
     if (event !== 'message') {
-      throw new Error(
-        `NodeWorkerAdapter: unsupported worker event '${String(event)}' — expected 'message', 'close' or 'error'.`,
-      );
+      throw new Error(`NodeWorkerAdapter: unsupported worker event '${String(event)}' — expected 'message', 'close' or 'error'.`);
     }
     const listener = (data: unknown): void => {
       handler({ data } as WorkerMessageEvent as WorkerEventMap[K]);
@@ -142,10 +133,7 @@ export class NodeWorkerAdapter implements WorkerLike {
     this.native.on('message', listener);
   }
 
-  removeEventListener<K extends keyof WorkerEventMap>(
-    _event: K,
-    handler: (ev: WorkerEventMap[K]) => void,
-  ): void {
+  removeEventListener<K extends keyof WorkerEventMap>(_event: K, handler: (ev: WorkerEventMap[K]) => void): void {
     const entry = this.listeners.get(handler as (ev: never) => void);
     if (!entry) return;
     this.listeners.delete(handler as (ev: never) => void);

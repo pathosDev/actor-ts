@@ -21,9 +21,7 @@ import { ManualScheduler } from '../../src/testkit/ManualScheduler.js';
  */
 
 const quiet = (scheduler?: ManualScheduler): ActorSystemOptions => {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (scheduler !== undefined) options.withScheduler(scheduler);
   return options;
 };
@@ -35,7 +33,9 @@ describe('a borrowed scheduler outlives the system that borrowed it', () => {
     const second = ActorSystem.create('owner-second', quiet(scheduler));
 
     let secondFired = 0;
-    scheduler.scheduleOnceFunction(1_000, () => { secondFired++; });
+    scheduler.scheduleOnceFunction(1_000, () => {
+      secondFired++;
+    });
 
     await first.terminate();
 
@@ -56,7 +56,9 @@ describe('a borrowed scheduler outlives the system that borrowed it', () => {
     await first.terminate();
 
     let fired = false;
-    scheduler.scheduleOnceFunction(500, () => { fired = true; });
+    scheduler.scheduleOnceFunction(500, () => {
+      fired = true;
+    });
     scheduler.advance(500);
 
     expect(fired).toBe(true);
@@ -71,12 +73,16 @@ describe('a borrowed scheduler outlives the system that borrowed it', () => {
     const scheduler = system.scheduler;
 
     let fired = false;
-    scheduler.scheduleOnceFunction(10, () => { fired = true; });
+    scheduler.scheduleOnceFunction(10, () => {
+      fired = true;
+    });
     await system.terminate();
 
     // `shutdown()` disarms rather than fires, so waiting past the delay proves
     // it was cancelled rather than merely not yet due.
-    await new Promise<void>((resolve) => { setTimeout(resolve, 50); });
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 50);
+    });
     expect(fired).toBe(false);
   });
 });

@@ -81,7 +81,10 @@ function journalOn(pool: ContendedMariaDbPool): MariaDbJournal {
  * down.
  */
 async function rejectionOf(call: Promise<unknown>): Promise<Error> {
-  const failure = await call.then(() => null, (e: unknown) => e as Error);
+  const failure = await call.then(
+    () => null,
+    (e: unknown) => e as Error,
+  );
   if (failure === null) throw new Error('expected the call to reject, but it resolved');
   return failure;
 }
@@ -95,7 +98,9 @@ describe('RelationalJournal — a contention abort that lost a race', () => {
     // Our head read sees 0; the rival then commits seq 1 and the engine
     // aborts us for contention rather than on the primary key.
     pool.abortNextInsertInto = 'events';
-    pool.beforeAbort = async () => { await rival.append('pid', [{ event: 'winner' }], 0); };
+    pool.beforeAbort = async () => {
+      await rival.append('pid', [{ event: 'winner' }], 0);
+    };
 
     const failure = await rejectionOf(journal.append('pid', [{ event: 'loser' }], 0));
     expect(failure.name).toBe('JournalConcurrencyError');
@@ -108,14 +113,19 @@ describe('RelationalJournal — a contention abort that lost a race', () => {
   });
 
   test('the same holds for a deadlock victim and a lock-wait timeout', async () => {
-    for (const [errno, code] of [[1213, 'ER_LOCK_DEADLOCK'], [1205, 'ER_LOCK_WAIT_TIMEOUT']] as const) {
+    for (const [errno, code] of [
+      [1213, 'ER_LOCK_DEADLOCK'],
+      [1205, 'ER_LOCK_WAIT_TIMEOUT'],
+    ] as const) {
       const pool = new ContendedMariaDbPool();
       const journal = journalOn(pool);
       const rival = journalOn(pool);
       pool.errno = errno;
       pool.code = code;
       pool.abortNextInsertInto = 'events';
-      pool.beforeAbort = async () => { await rival.append('pid', [{ event: 'winner' }], 0); };
+      pool.beforeAbort = async () => {
+        await rival.append('pid', [{ event: 'winner' }], 0);
+      };
 
       const failure = await rejectionOf(journal.append('pid', [{ event: 'loser' }], 0));
       expect(failure.name).toBe(`JournalConcurrencyError`);
@@ -143,11 +153,9 @@ describe('RelationalJournal — a contention abort that did NOT lose a race', ()
 describe('RelationalDurableStateStore — the same hole', () => {
   test('a CAS loser aborted for contention reports DurableStateConcurrencyError', async () => {
     const pool = new ContendedMariaDbPool();
-    const store = new MariaDbDurableStateStore(
-      MariaDbDurableStateStoreOptions.create().withPool(pool),
-    );
-    await store.upsert('pid', 0, { count: 1 });   // revision 1
-    await store.upsert('pid', 1, { count: 2 });   // revision 2 — someone else won
+    const store = new MariaDbDurableStateStore(MariaDbDurableStateStoreOptions.create().withPool(pool));
+    await store.upsert('pid', 0, { count: 1 }); // revision 1
+    await store.upsert('pid', 1, { count: 2 }); // revision 2 — someone else won
 
     pool.abortNextInsertInto = 'durable_state';
     const failure = await rejectionOf(store.upsert('pid', 0, { count: 9 }));
@@ -158,9 +166,7 @@ describe('RelationalDurableStateStore — the same hole', () => {
 
   test('an uncontested abort stays a storage failure', async () => {
     const pool = new ContendedMariaDbPool();
-    const store = new MariaDbDurableStateStore(
-      MariaDbDurableStateStoreOptions.create().withPool(pool),
-    );
+    const store = new MariaDbDurableStateStore(MariaDbDurableStateStoreOptions.create().withPool(pool));
     pool.abortNextInsertInto = 'durable_state';
 
     const failure = await rejectionOf(store.upsert('pid', 0, { count: 1 }));

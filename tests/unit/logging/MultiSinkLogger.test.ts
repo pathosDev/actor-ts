@@ -14,12 +14,23 @@ class RecordingSink implements LogSink {
   flushes = 0;
   closes = 0;
 
-  constructor(readonly name = 'recording', readonly minLevel: LogLevel = LogLevel.Debug) {}
+  constructor(
+    readonly name = 'recording',
+    readonly minLevel: LogLevel = LogLevel.Debug,
+  ) {}
 
-  write(record: LogRecord): void { this.records.push(record); }
-  attach(context: LogSinkContext): void { this.contexts.push(context); }
-  async flush(): Promise<void> { this.flushes += 1; }
-  async close(): Promise<void> { this.closes += 1; }
+  write(record: LogRecord): void {
+    this.records.push(record);
+  }
+  attach(context: LogSinkContext): void {
+    this.contexts.push(context);
+  }
+  async flush(): Promise<void> {
+    this.flushes += 1;
+  }
+  async close(): Promise<void> {
+    this.closes += 1;
+  }
 }
 
 let consoleErrors: unknown[][] = [];
@@ -34,10 +45,18 @@ const originals = {
 beforeEach(() => {
   consoleErrors = [];
   consoleLines = [];
-  console.error = ((...args: unknown[]) => { consoleErrors.push(args); }) as typeof console.error;
-  console.warn = ((...args: unknown[]) => { consoleLines.push(args); }) as typeof console.warn;
-  console.log = ((...args: unknown[]) => { consoleLines.push(args); }) as typeof console.log;
-  console.debug = ((...args: unknown[]) => { consoleLines.push(args); }) as typeof console.debug;
+  console.error = ((...args: unknown[]) => {
+    consoleErrors.push(args);
+  }) as typeof console.error;
+  console.warn = ((...args: unknown[]) => {
+    consoleLines.push(args);
+  }) as typeof console.warn;
+  console.log = ((...args: unknown[]) => {
+    consoleLines.push(args);
+  }) as typeof console.log;
+  console.debug = ((...args: unknown[]) => {
+    consoleLines.push(args);
+  }) as typeof console.debug;
 });
 
 afterEach(() => {
@@ -111,7 +130,9 @@ describe('MultiSinkLogger record building', () => {
     const sink = new RecordingSink();
     const logger = new MultiSinkLogger({ sinks: [sink] });
 
-    LogContext.run({ correlationId: 'abc-123' }, () => { logger.info('inside'); });
+    LogContext.run({ correlationId: 'abc-123' }, () => {
+      logger.info('inside');
+    });
     // By now the async context is gone — the record must still carry it.
     await Promise.resolve();
 
@@ -123,7 +144,9 @@ describe('MultiSinkLogger record building', () => {
     const sink = new RecordingSink();
     const logger = new MultiSinkLogger({ sinks: [sink] }).withFields({ tenant: 'static', shardId: 7 });
 
-    LogContext.run({ tenant: 'dynamic' }, () => { logger.info('m'); });
+    LogContext.run({ tenant: 'dynamic' }, () => {
+      logger.info('m');
+    });
 
     expect(sink.records[0]!.fields).toEqual({ tenant: 'dynamic', shardId: 7 });
   });
@@ -202,7 +225,9 @@ describe('MultiSinkLogger failure isolation', () => {
     const broken: LogSink = {
       name: 'broken',
       minLevel: LogLevel.Debug,
-      write() { throw new Error('sink down'); },
+      write() {
+        throw new Error('sink down');
+      },
     };
     const healthy = new RecordingSink('healthy');
     const logger = new MultiSinkLogger({ sinks: [broken, healthy] });
@@ -218,7 +243,9 @@ describe('MultiSinkLogger failure isolation', () => {
     const broken: LogSink = {
       name: 'broken',
       minLevel: LogLevel.Debug,
-      write() { throw new Error('sink down'); },
+      write() {
+        throw new Error('sink down');
+      },
     };
     const logger = new MultiSinkLogger({ sinks: [broken] });
 
@@ -233,7 +260,9 @@ describe('MultiSinkLogger failure isolation', () => {
       name: 'broken',
       minLevel: LogLevel.Debug,
       write() {},
-      attach() { throw new Error('no scheduler for you'); },
+      attach() {
+        throw new Error('no scheduler for you');
+      },
     };
     const logger = new MultiSinkLogger({ sinks: [broken] });
 
@@ -246,7 +275,9 @@ describe('MultiSinkLogger failure isolation', () => {
       name: 'hanging',
       minLevel: LogLevel.Debug,
       write() {},
-      close() { return new Promise<void>(() => {}); },
+      close() {
+        return new Promise<void>(() => {});
+      },
     };
     const healthy = new RecordingSink('healthy');
     const logger = new MultiSinkLogger({ sinks: [hanging, healthy], closeTimeoutMs: 20 });
@@ -262,7 +293,9 @@ describe('MultiSinkLogger failure isolation', () => {
       name: 'failing',
       minLevel: LogLevel.Debug,
       write() {},
-      async close() { throw new Error('flush failed'); },
+      async close() {
+        throw new Error('flush failed');
+      },
     };
     const logger = new MultiSinkLogger({ sinks: [failing] });
 
@@ -337,7 +370,9 @@ describe('MultiSinkLogger transform', () => {
     const sink = new RecordingSink();
     const logger = new MultiSinkLogger({
       sinks: [sink],
-      transform: () => { throw new Error('bad hook'); },
+      transform: () => {
+        throw new Error('bad hook');
+      },
     });
 
     expect(() => logger.info('m')).not.toThrow();
@@ -349,17 +384,13 @@ describe('MultiSinkLogger transform', () => {
 describe('MultiSinkLoggerOptions', () => {
   it('accepts the fluent builder', () => {
     const sink = new RecordingSink();
-    const options = MultiSinkLoggerOptions.create()
-      .withSinks([sink])
-      .withLevel(LogLevel.Warn)
-      .withCloseTimeoutMs(500);
+    const options = MultiSinkLoggerOptions.create().withSinks([sink]).withLevel(LogLevel.Warn).withCloseTimeoutMs(500);
 
     expect(new MultiSinkLogger(options).level).toBe(LogLevel.Warn);
   });
 
   it('rejects an object that is not a sink', () => {
-    expect(() => new MultiSinkLogger({ sinks: [{ name: 'x' } as unknown as LogSink] }))
-      .toThrow(OptionsError);
+    expect(() => new MultiSinkLogger({ sinks: [{ name: 'x' } as unknown as LogSink] })).toThrow(OptionsError);
   });
 
   it('rejects a non-positive close timeout', () => {

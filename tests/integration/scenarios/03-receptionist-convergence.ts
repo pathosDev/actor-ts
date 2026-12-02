@@ -21,7 +21,7 @@ type ListingResponse = {
 async function listing(host: string, controlPort: number): Promise<ListingResponse> {
   const response = await fetch(`http://${host}:${controlPort}/test/receptionist/listing`);
   if (!response.ok) throw new Error(`/test/receptionist/listing on ${host} → ${response.status}`);
-  return await response.json() as ListingResponse;
+  return (await response.json()) as ListingResponse;
 }
 
 export const scenario: Scenario = {
@@ -33,10 +33,12 @@ export const scenario: Scenario = {
     //    node once.  Each hit auto-registers an IdleWorker into the
     //    local Receptionist.  After this round, every node should
     //    own one local registration; gossip propagates them across.
-    const initial = await Promise.all(context.nodes.map(async (h) => ({
-      host: h,
-      listing: await listing(h, context.controlPort),
-    })));
+    const initial = await Promise.all(
+      context.nodes.map(async (h) => ({
+        host: h,
+        listing: await listing(h, context.controlPort),
+      })),
+    );
     for (const snapshot of initial) {
       console.log(`[03] post-init: ${snapshot.host} sees ${snapshot.listing.count} ref(s)`);
     }
@@ -47,7 +49,7 @@ export const scenario: Scenario = {
     console.log(`[03] waiting for every node to see ${expected} worker refs...`);
     let lastSnapshot = '';
     const snapshotInterval = setInterval(() => {
-      Promise.all(context.nodes.map((h) => listing(h, context.controlPort).catch(() => ({ count: -1 } as ListingResponse))))
+      Promise.all(context.nodes.map((h) => listing(h, context.controlPort).catch(() => ({ count: -1 }) as ListingResponse)))
         .then((all) => {
           const line = context.nodes.map((h, i) => `${h}=${all[i]!.count}`).join(' ');
           if (line !== lastSnapshot) {
@@ -55,17 +57,21 @@ export const scenario: Scenario = {
             lastSnapshot = line;
           }
         })
-        .catch(() => {/* ignore */});
+        .catch(() => {
+          /* ignore */
+        });
     }, 2_000);
     try {
-      await Promise.all(context.nodes.map(async (host) => {
-        await waitFor(
-          `${host} sees ${expected} workers`,
-          async () => (await listing(host, context.controlPort)).count === expected,
-          20_000,
-          300,
-        );
-      }));
+      await Promise.all(
+        context.nodes.map(async (host) => {
+          await waitFor(
+            `${host} sees ${expected} workers`,
+            async () => (await listing(host, context.controlPort)).count === expected,
+            20_000,
+            300,
+          );
+        }),
+      );
     } finally {
       clearInterval(snapshotInterval);
     }
@@ -77,10 +83,12 @@ export const scenario: Scenario = {
     // sees 5 refs but they're all from the same peer (a gossip
     // leak / counter mis-attribution) — the count alone wouldn't
     // distinguish that from healthy convergence.
-    const allListings = await Promise.all(context.nodes.map(async (h) => ({
-      host: h,
-      refs: (await listing(h, context.controlPort)).refs,
-    })));
+    const allListings = await Promise.all(
+      context.nodes.map(async (h) => ({
+        host: h,
+        refs: (await listing(h, context.controlPort)).refs,
+      })),
+    );
     for (const { host, refs } of allListings) {
       const local = refs.filter((r) => !r.includes('@'));
       const remote = refs.filter((r) => r.includes('@'));
@@ -99,11 +107,15 @@ export const scenario: Scenario = {
       for (const peer of context.nodes) {
         if (peer === host) continue;
         if (!remoteHosts.has(peer)) {
-          throw new Error(`[03] ${host} is missing a remote ref for peer ${peer}; saw remote hosts: ${[...remoteHosts].join(',')}`);
+          throw new Error(
+            `[03] ${host} is missing a remote ref for peer ${peer}; saw remote hosts: ${[...remoteHosts].join(',')}`,
+          );
         }
       }
     }
-    console.log(`[03] all ${expected} nodes converged on the same ${expected}-worker pool (1 local + ${expected - 1} remotes each)`);
+    console.log(
+      `[03] all ${expected} nodes converged on the same ${expected}-worker pool (1 local + ${expected - 1} remotes each)`,
+    );
 
     // 3. Partition test — only if we have >=5 nodes for a clean 2:3 split.
     if (context.nodes.length < 5) {
@@ -156,14 +168,16 @@ export const scenario: Scenario = {
     // 5. After heal: every node still sees all 5 workers.  Gossip
     //    has by now re-bridged the two halves.
     console.log('[03] verifying post-heal convergence on full pool...');
-    await Promise.all(context.nodes.map(async (host) => {
-      await waitFor(
-        `${host} re-converges on ${expected} workers after heal`,
-        async () => (await listing(host, context.controlPort)).count === expected,
-        30_000,
-        500,
-      );
-    }));
+    await Promise.all(
+      context.nodes.map(async (host) => {
+        await waitFor(
+          `${host} re-converges on ${expected} workers after heal`,
+          async () => (await listing(host, context.controlPort)).count === expected,
+          30_000,
+          500,
+        );
+      }),
+    );
     console.log(`[03] all ${expected} nodes back to the full ${expected}-worker pool`);
   },
 };

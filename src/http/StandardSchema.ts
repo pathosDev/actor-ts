@@ -66,10 +66,12 @@ export function isStandardSchema(candidate: unknown): candidate is StandardSchem
   if (typeof candidate !== 'object' && typeof candidate !== 'function') return false;
   if (candidate === null) return false;
   const properties = (candidate as { '~standard'?: unknown })['~standard'];
-  return typeof properties === 'object'
+  return (
+    typeof properties === 'object'
     && properties !== null
     && (properties as { version?: unknown }).version === 1
-    && typeof (properties as { validate?: unknown }).validate === 'function';
+    && typeof (properties as { validate?: unknown }).validate === 'function'
+  );
 }
 
 /**

@@ -21,9 +21,13 @@ const originalError = console.error;
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'actor-ts-filesink-'));
   consoleErrors = [];
-  console.error = ((...args: unknown[]) => { consoleErrors.push(args); }) as typeof console.error;
+  console.error = ((...args: unknown[]) => {
+    consoleErrors.push(args);
+  }) as typeof console.error;
 });
-afterEach(() => { console.error = originalError; });
+afterEach(() => {
+  console.error = originalError;
+});
 
 /** A record stamped at a chosen wall-clock time, in local time. */
 function at(year: number, month: number, day: number, hour: number, minute: number, second: number, message: string): LogRecord {
@@ -66,10 +70,7 @@ describe('FileSink naming', () => {
     sink.write(at(2026, 8, 12, 9, 41, 2, 'from this run'));
     await sink.close();
 
-    expect(await namesIn(directory)).toEqual([
-      'log-2026-08-12-09-41-02-2.txt',
-      'log-2026-08-12-09-41-02.txt',
-    ]);
+    expect(await namesIn(directory)).toEqual(['log-2026-08-12-09-41-02-2.txt', 'log-2026-08-12-09-41-02.txt']);
     expect(await contentOf(join(directory, 'log-2026-08-12-09-41-02.txt'))).toBe('from an earlier run\n');
   });
 
@@ -245,10 +246,7 @@ describe('FileSink resilience', () => {
 
 describe('FileSinkOptions', () => {
   it('accepts the fluent builder', () => {
-    const options = FileSinkOptions.create()
-      .withDirectory('/var/log/app')
-      .withRotateInterval('hourly')
-      .withMaxFiles(3);
+    const options = FileSinkOptions.create().withDirectory('/var/log/app').withRotateInterval('hourly').withMaxFiles(3);
 
     expect(new FileSink(options).minLevel).toBe(LogLevel.Info);
   });
@@ -270,7 +268,6 @@ describe('FileSinkOptions', () => {
   });
 
   it('validates the nested delivery block', () => {
-    expect(() => new FileSink({ directory, delivery: { maxBatchSize: 0 } }))
-      .toThrow(/delivery\.maxBatchSize/);
+    expect(() => new FileSink({ directory, delivery: { maxBatchSize: 0 } })).toThrow(/delivery\.maxBatchSize/);
   });
 });

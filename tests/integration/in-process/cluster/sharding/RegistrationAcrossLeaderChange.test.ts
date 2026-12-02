@@ -42,7 +42,9 @@ class Entity extends Actor<WorkCommand> {
       .exhaustive();
   }
 
-  private onWork(): void { /* nothing to do */ }
+  private onWork(): void {
+    /* nothing to do */
+  }
 }
 
 const TYPE_NAME = 'entity';
@@ -76,15 +78,17 @@ const running: Joined[] = [];
 
 afterEach(async () => {
   for (const node of running.splice(0)) {
-    await node.cluster.leave().catch(() => { /* best-effort */ });
-    await node.system.terminate().catch(() => { /* best-effort */ });
+    await node.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await node.system.terminate().catch(() => {
+      /* best-effort */
+    });
   }
 });
 
 async function joinNode(systemName: string, port: number, seeds: string[]): Promise<Joined> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const transport = new RegisterDroppingTransport(new NodeAddress(systemName, 'h', port));
   const clusterOptions = ClusterOptions.create()
@@ -123,7 +127,10 @@ function startRegion(node: Joined, numShards: number): ActorRef<WorkCommand> {
 }
 
 function leaderSeenBy(node: Joined): string {
-  return node.cluster.leader().fold(() => '', (member) => member.address.toString());
+  return node.cluster.leader().fold(
+    () => '',
+    (member) => member.address.toString(),
+  );
 }
 
 /** Whether the coordinator running on `node` holds a registry entry for `address`. */
@@ -148,7 +155,9 @@ describe('a leader change and the registration a node reports (#1465)', () => {
       label: 'every region registered with the first leader',
     });
     const announcements: ShardRegionRegistered[] = [];
-    c!.cluster.subscribe((event) => { if (event instanceof ShardRegionRegistered) announcements.push(event); });
+    c!.cluster.subscribe((event) => {
+      if (event instanceof ShardRegionRegistered) announcements.push(event);
+    });
     const announcedBefore = announcements.length;
 
     c!.transport.dropRegisters = true;
@@ -160,10 +169,13 @@ describe('a leader change and the registration a node reports (#1465)', () => {
 
     const samples: boolean[] = [];
     const sampleUntil = Date.now() + HANDOVER_SAMPLE_MS;
-    await awaitCondition(() => {
-      samples.push(c!.cluster.sharding.isRegistered(TYPE_NAME), b!.cluster.sharding.isRegistered(TYPE_NAME));
-      return Date.now() >= sampleUntil;
-    }, { timeoutMs: 4_000, intervalMs: 5, label: 'the handover was sampled' });
+    await awaitCondition(
+      () => {
+        samples.push(c!.cluster.sharding.isRegistered(TYPE_NAME), b!.cluster.sharding.isRegistered(TYPE_NAME));
+        return Date.now() >= sampleUntil;
+      },
+      { timeoutMs: 4_000, intervalMs: 5, label: 'the handover was sampled' },
+    );
     // The precondition that makes the samples mean something: the new
     // coordinator really held no registration for `c` while they were taken.
     expect(coordinatorKnows(b!, c!.cluster.selfAddress)).toBe(false);
@@ -191,7 +203,7 @@ describe('a leader change and the registration a node reports (#1465)', () => {
     startRegion(b!, 8);
     await awaitCondition(() => b!.cluster.sharding.registrationRefusal(TYPE_NAME) !== null, {
       timeoutMs: 4_000,
-      label: 'the first leader refused b\'s region',
+      label: "the first leader refused b's region",
     });
 
     await a!.cluster.leave();
@@ -217,14 +229,14 @@ describe('a region stop and the refusal on record (#853, #1465)', () => {
     const refusedRegion = startRegion(b!, 8);
     await awaitCondition(() => b!.cluster.sharding.registrationRefusal(TYPE_NAME) !== null, {
       timeoutMs: 4_000,
-      label: 'the coordinator refused b\'s region',
+      label: "the coordinator refused b's region",
     });
     const refusal = b!.cluster.sharding.registrationRefusal(TYPE_NAME);
 
     b!.system.stop(refusedRegion);
     await awaitCondition(() => b!.system._resolvePath(regionSegments(b!.system.name, TYPE_NAME)).isNone(), {
       timeoutMs: 4_000,
-      label: 'b\'s region stopped',
+      label: "b's region stopped",
     });
     expect(b!.cluster.sharding.isRegistered(TYPE_NAME)).toBe(false);
     expect(b!.cluster.sharding.registrationRefusal(TYPE_NAME)).toBe(refusal);

@@ -177,9 +177,9 @@ function unpublished(reason: string, leaves: ReadonlyArray<string>): Array<[stri
 /** Every path a fence may publish under {@link NAMESPACE}. */
 const DECLARED_PATHS: ReadonlySet<string> = new Set([
   ...pathsOf(ConfigKeys.io as unknown as KeyTree),
-  ...BROKER_ROOTS
-    .filter((root) => !ROOTS_WITHOUT_SHARED_LEAVES.has(root))
-    .flatMap((root) => pathsOf(brokerCommonKeysUnder(root) as unknown as KeyTree)),
+  ...BROKER_ROOTS.filter((root) => !ROOTS_WITHOUT_SHARED_LEAVES.has(root)).flatMap((root) =>
+    pathsOf(brokerCommonKeysUnder(root) as unknown as KeyTree),
+  ),
 ]);
 
 /* ------------------------------ the fences ------------------------------ */
@@ -276,7 +276,10 @@ class ScanPosition {
 
   /** The same position, for a run of commented-out lines that must not move this one. */
   copy(): ScanPosition {
-    return new ScanPosition(this.blocks.map((segments) => [...segments]), this.listDepth);
+    return new ScanPosition(
+      this.blocks.map((segments) => [...segments]),
+      this.listDepth,
+    );
   }
 
   /** Scan one line, its comment markers already removed, adding the keys it holds to `out`. */
@@ -381,12 +384,14 @@ function codeBeforeComment(text: string): string {
  * changes nothing.
  */
 function hoconCodeOf(fence: HoconFence): string[] {
-  return fence.body.flatMap((text) => {
-    if (!COMMENT_LINE.test(text)) return [codeBeforeComment(text)];
-    const uncommented = text.replace(COMMENT_MARKERS, '');
-    if (!COMMENTED_OUT_FIELD.test(uncommented) && !COMMENTED_OUT_CLOSE.test(uncommented)) return [];
-    return [`# ${codeBeforeComment(uncommented).trim()}`];
-  }).filter((line) => line.trim() !== '');
+  return fence.body
+    .flatMap((text) => {
+      if (!COMMENT_LINE.test(text)) return [codeBeforeComment(text)];
+      const uncommented = text.replace(COMMENT_MARKERS, '');
+      if (!COMMENTED_OUT_FIELD.test(uncommented) && !COMMENTED_OUT_CLOSE.test(uncommented)) return [];
+      return [`# ${codeBeforeComment(uncommented).trim()}`];
+    })
+    .filter((line) => line.trim() !== '');
 }
 
 /** What a page publishes as HOCON, fence by fence — each fence's code, as {@link hoconCodeOf} reads it. */
@@ -433,9 +438,11 @@ function brokerFencesOf(page: string, text: string): BrokerFence[] {
   const fences = hoconFencesIn(page, text).map((fence) => ({ ...fence, keys: keysIn(fence) }));
   const isFragment = (keys: ReadonlyArray<FenceKey>): boolean =>
     keys.length > 0 && keys.every((key) => key.path !== 'actor-ts' && !key.path.startsWith('actor-ts.'));
-  const opened = [...new Set(fences
-    .filter((fence) => !isFragment(fence.keys))
-    .flatMap((fence) => fence.keys.flatMap((key) => rootOf(key.path) ?? [])))];
+  const opened = [
+    ...new Set(
+      fences.filter((fence) => !isFragment(fence.keys)).flatMap((fence) => fence.keys.flatMap((key) => rootOf(key.path) ?? [])),
+    ),
+  ];
   const out: BrokerFence[] = [];
   for (const fence of fences) {
     if (!isFragment(fence.keys)) {
@@ -462,11 +469,13 @@ function holdsDeclaredPaths(path: string): boolean {
 
 /** The keys under {@link NAMESPACE} that no reader reads. */
 function unreadKeys(keys: ReadonlyArray<FenceKey>): FenceKey[] {
-  return keys.filter((key) =>
-    underNamespace(key.path)
-    && !isApplicationData(key.path)
-    && !DECLARED_PATHS.has(key.path)
-    && !(key.opensBlock && holdsDeclaredPaths(key.path)));
+  return keys.filter(
+    (key) =>
+      underNamespace(key.path)
+      && !isApplicationData(key.path)
+      && !DECLARED_PATHS.has(key.path)
+      && !(key.opensBlock && holdsDeclaredPaths(key.path)),
+  );
 }
 
 function described(fence: HoconFence, key: FenceKey): string {
@@ -551,7 +560,11 @@ type PublicationProblems = {
   readonly nothingPublished: boolean;
 };
 
-function publicationProblems(leaves: ReadonlyArray<string>, missing: ReadonlyArray<string>, known: ReadonlyMap<string, string>): PublicationProblems {
+function publicationProblems(
+  leaves: ReadonlyArray<string>,
+  missing: ReadonlyArray<string>,
+  known: ReadonlyMap<string, string>,
+): PublicationProblems {
   return {
     unlisted: missing.filter((leaf) => !known.has(leaf)),
     stale: leaves.filter((leaf) => known.has(leaf) && !missing.includes(leaf)),
@@ -602,14 +615,16 @@ describe('every key the io pages publish under actor-ts.io.broker is one a reade
     ]);
 
     // A commented-out block is read in place and leaves the live nesting alone.
-    const commentedBlock = keysIn(fenceOf([
-      'actor-ts.io.broker.tcp {',
-      '  # framing {',
-      '  #   max-frame-bytes = 16M',
-      '  # }',
-      '  host = "example.com"',
-      '}',
-    ])).map((key) => key.path);
+    const commentedBlock = keysIn(
+      fenceOf([
+        'actor-ts.io.broker.tcp {',
+        '  # framing {',
+        '  #   max-frame-bytes = 16M',
+        '  # }',
+        '  host = "example.com"',
+        '}',
+      ]),
+    ).map((key) => key.path);
     expect(commentedBlock).toEqual([
       'actor-ts.io.broker.tcp',
       'actor-ts.io.broker.tcp.framing',
@@ -618,7 +633,10 @@ describe('every key the io pages publish under actor-ts.io.broker is one a reade
     ]);
 
     // CRLF pages and titled fences are found like any other.
-    const crlf = hoconFencesIn('probe.mdx', ['text', '```hocon title="application.conf"', 'actor-ts.io.broker.udp {', '  bind-port = 1', '}', '```'].join('\r\n'));
+    const crlf = hoconFencesIn(
+      'probe.mdx',
+      ['text', '```hocon title="application.conf"', 'actor-ts.io.broker.udp {', '  bind-port = 1', '}', '```'].join('\r\n'),
+    );
     expect(crlf.flatMap((fence) => keysIn(fence)).map((key) => key.path)).toEqual([
       'actor-ts.io.broker.udp',
       'actor-ts.io.broker.udp.bind-port',
@@ -626,36 +644,48 @@ describe('every key the io pages publish under actor-ts.io.broker is one a reade
   });
 
   test('the check refuses a misspelt key, a key under the wrong root, a retired spelling and an unread shared leaf', () => {
-    expect(unreadIn(['actor-ts.io.broker.tcp-server {', '  max-connection = 10', '}']))
-      .toEqual(['actor-ts.io.broker.tcp-server.max-connection']);
-    expect(unreadIn(['actor-ts.io.broker.tcp-server {', '  # max-connection = 10', '}']))
-      .toEqual(['actor-ts.io.broker.tcp-server.max-connection']);
-    expect(unreadIn(['actor-ts.io.broker.tcp {', '  max-connections = 10', '}']))
-      .toEqual(['actor-ts.io.broker.tcp.max-connections']);
-    expect(unreadIn(['actor-ts.io.broker.tcp-server {', '  maxConnections = 10', '}']))
-      .toEqual(['actor-ts.io.broker.tcp-server.maxConnections']);
-    expect(unreadIn(['actor-ts.io.broker.tcp.framing.maxLineLen = 64K']))
-      .toEqual(['actor-ts.io.broker.tcp.framing.maxLineLen']);
-    expect(unreadIn(['actor-ts.io.broker.grpc.server {', '  reconnect { max-attempts = 1 }', '}']))
-      .toEqual(['actor-ts.io.broker.grpc.server.reconnect', 'actor-ts.io.broker.grpc.server.reconnect.max-attempts']);
-    expect(unreadIn(['actor-ts.io.brokers.tcp {', '  host = "example.com"', '}']))
-      .toEqual(['actor-ts.io.brokers.tcp', 'actor-ts.io.brokers.tcp.host']);
-    expect(unreadIn(['actor-ts {', '  io.broker.redisStreams { url = "redis://localhost" }', '}']))
-      .toEqual(['actor-ts.io.broker.redisStreams', 'actor-ts.io.broker.redisStreams.url']);
+    expect(unreadIn(['actor-ts.io.broker.tcp-server {', '  max-connection = 10', '}'])).toEqual([
+      'actor-ts.io.broker.tcp-server.max-connection',
+    ]);
+    expect(unreadIn(['actor-ts.io.broker.tcp-server {', '  # max-connection = 10', '}'])).toEqual([
+      'actor-ts.io.broker.tcp-server.max-connection',
+    ]);
+    expect(unreadIn(['actor-ts.io.broker.tcp {', '  max-connections = 10', '}'])).toEqual([
+      'actor-ts.io.broker.tcp.max-connections',
+    ]);
+    expect(unreadIn(['actor-ts.io.broker.tcp-server {', '  maxConnections = 10', '}'])).toEqual([
+      'actor-ts.io.broker.tcp-server.maxConnections',
+    ]);
+    expect(unreadIn(['actor-ts.io.broker.tcp.framing.maxLineLen = 64K'])).toEqual(['actor-ts.io.broker.tcp.framing.maxLineLen']);
+    expect(unreadIn(['actor-ts.io.broker.grpc.server {', '  reconnect { max-attempts = 1 }', '}'])).toEqual([
+      'actor-ts.io.broker.grpc.server.reconnect',
+      'actor-ts.io.broker.grpc.server.reconnect.max-attempts',
+    ]);
+    expect(unreadIn(['actor-ts.io.brokers.tcp {', '  host = "example.com"', '}'])).toEqual([
+      'actor-ts.io.brokers.tcp',
+      'actor-ts.io.brokers.tcp.host',
+    ]);
+    expect(unreadIn(['actor-ts {', '  io.broker.redisStreams { url = "redis://localhost" }', '}'])).toEqual([
+      'actor-ts.io.broker.redisStreams',
+      'actor-ts.io.broker.redisStreams.url',
+    ]);
     // The headers exemption covers what is inside the block, not its neighbours.
-    expect(unreadIn(['actor-ts.io.broker.sse {', '  headers { authorization = "x" }', '  idle-timout = 60s', '}']))
-      .toEqual(['actor-ts.io.broker.sse.idle-timout']);
+    expect(unreadIn(['actor-ts.io.broker.sse {', '  headers { authorization = "x" }', '  idle-timout = 60s', '}'])).toEqual([
+      'actor-ts.io.broker.sse.idle-timout',
+    ]);
 
     // What it accepts: declared leaves, the shared ones under a BrokerActor
     // root, the blocks that hold them, and whatever an application-data block holds.
-    expect(unreadIn([
-      'actor-ts.io.broker.grpc {',
-      '  client { deadline = 30s, reconnect.max-attempts = 1 }',
-      '  server { bind = "0.0.0.0:50051" }',
-      '}',
-      'actor-ts.io.broker.sse.headers { x-anything-at-all = "1" }',
-      'actor-ts.http.server.port = 8080',
-    ])).toEqual([]);
+    expect(
+      unreadIn([
+        'actor-ts.io.broker.grpc {',
+        '  client { deadline = 30s, reconnect.max-attempts = 1 }',
+        '  server { bind = "0.0.0.0:50051" }',
+        '}',
+        'actor-ts.io.broker.sse.headers { x-anything-at-all = "1" }',
+        'actor-ts.http.server.port = 8080',
+      ]),
+    ).toEqual([]);
   });
 
   test.each<[string, (body: ReadonlyArray<string>) => string[]]>([
@@ -667,8 +697,13 @@ describe('every key the io pages publish under actor-ts.io.broker is one a reade
   ])('%s is read like any other HOCON fence', (_form, page) => {
     // No io page writes one of these today, so a finder that missed it would
     // leave a misspelt key in it unchecked with every page test green.
-    const fences = hoconFencesIn('probe.mdx', ['Some prose.', '', ...page(['actor-ts.io.broker.udp {', '  bind-prot = 1', '}']), ''].join('\n'));
-    expect(fences.flatMap((fence) => unreadKeys(keysIn(fence))).map((key) => key.path)).toEqual(['actor-ts.io.broker.udp.bind-prot']);
+    const fences = hoconFencesIn(
+      'probe.mdx',
+      ['Some prose.', '', ...page(['actor-ts.io.broker.udp {', '  bind-prot = 1', '}']), ''].join('\n'),
+    );
+    expect(fences.flatMap((fence) => unreadKeys(keysIn(fence))).map((key) => key.path)).toEqual([
+      'actor-ts.io.broker.udp.bind-prot',
+    ]);
   });
 
   test('the languages are compared on their code: comment prose may be translated, a commented-out field may not', () => {
@@ -689,36 +724,77 @@ describe('every key the io pages publish under actor-ts.io.broker is one a reade
 
     // Translated prose in each place a comment can sit, one comment spread
     // over two lines and another dropped — the code is untouched.
-    expect(sameCodeAsEnglish([
-      '# Jede Verbindung, die der Server annimmt,',
-      '# zählt mit.',
-      'actor-ts.io.broker.tcp-server {',
-      '  keep-alive      = 45s        # der Default; 0 = aus',
-      '  # max-connections = 1024',
-      '  password = "s3cr#t"   // das # im String ist kein Kommentar',
-      '}',
-    ])).toBe(true);
+    expect(
+      sameCodeAsEnglish([
+        '# Jede Verbindung, die der Server annimmt,',
+        '# zählt mit.',
+        'actor-ts.io.broker.tcp-server {',
+        '  keep-alive      = 45s        # der Default; 0 = aus',
+        '  # max-connections = 1024',
+        '  password = "s3cr#t"   // das # im String ist kein Kommentar',
+        '}',
+      ]),
+    ).toBe(true);
 
     // Code is code wherever it sits: a value, a key, a commented-out field,
     // and what follows a `#` inside a string.
-    expect(sameCodeAsEnglish(englishWith('  keep-alive      = 45s        # the default; 0 = off', '  keep-alive      = 46s        # the default; 0 = off'))).toBe(false);
-    expect(sameCodeAsEnglish(englishWith('  keep-alive      = 45s        # the default; 0 = off', '  keep-alive-time = 45s        # the default; 0 = off'))).toBe(false);
+    expect(
+      sameCodeAsEnglish(
+        englishWith(
+          '  keep-alive      = 45s        # the default; 0 = off',
+          '  keep-alive      = 46s        # the default; 0 = off',
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      sameCodeAsEnglish(
+        englishWith(
+          '  keep-alive      = 45s        # the default; 0 = off',
+          '  keep-alive-time = 45s        # the default; 0 = off',
+        ),
+      ),
+    ).toBe(false);
     expect(sameCodeAsEnglish(englishWith('  # max-connections = 1024', '  # max-connections = 2048'))).toBe(false);
-    expect(sameCodeAsEnglish(englishWith('  password = "s3cr#t"   // the # in the string is not a comment', '  password = "s3cr#x"   // the # in the string is not a comment'))).toBe(false);
+    expect(
+      sameCodeAsEnglish(
+        englishWith(
+          '  password = "s3cr#t"   // the # in the string is not a comment',
+          '  password = "s3cr#x"   // the # in the string is not a comment',
+        ),
+      ),
+    ).toBe(false);
   });
 
   test('a fragment is read under the one root its page opens, and fails on a page that opens two', () => {
-    const one = brokerFencesOf('one.mdx', [
-      '```hocon', 'actor-ts.io.broker.jetstream { acknowledgment-timeout = 45s }', '```',
-      '```hocon', 'consumer {', '  durable = "billing"', '  ack-wait = 30s', '}', '```',
-    ].join('\n'));
+    const one = brokerFencesOf(
+      'one.mdx',
+      [
+        '```hocon',
+        'actor-ts.io.broker.jetstream { acknowledgment-timeout = 45s }',
+        '```',
+        '```hocon',
+        'consumer {',
+        '  durable = "billing"',
+        '  ack-wait = 30s',
+        '}',
+        '```',
+      ].join('\n'),
+    );
     expect(one.map((fence) => fence.fragmentRoot)).toEqual([undefined, ConfigKeys.io.broker.jetstream.root]);
     expect(one.flatMap((fence) => unreadKeys(fence.keys))).toEqual([]);
 
-    const two = brokerFencesOf('two.mdx', [
-      '```hocon', 'actor-ts.io.broker.tcp { port = 1 }', 'actor-ts.io.broker.udp { bind-port = 1 }', '```',
-      '```hocon', 'host = "example.com"', '```',
-    ].join('\n'));
+    const two = brokerFencesOf(
+      'two.mdx',
+      [
+        '```hocon',
+        'actor-ts.io.broker.tcp { port = 1 }',
+        'actor-ts.io.broker.udp { bind-port = 1 }',
+        '```',
+        '```hocon',
+        'host = "example.com"',
+        '```',
+      ].join('\n'),
+    );
     expect(two[1]?.ambiguousRoots).toEqual([ConfigKeys.io.broker.tcp.root, ConfigKeys.io.broker.udp.root]);
   });
 
@@ -744,9 +820,9 @@ describe('every key the io pages publish under actor-ts.io.broker is one a reade
     expect(GrpcServerActor.prototype instanceof BrokerActor).toBe(false);
     for (const block of APPLICATION_DATA_BLOCKS.keys()) {
       for (const language of LANGUAGES) {
-        const used = BROKER_FENCES
-          .filter((fence) => fence.page.startsWith(`${language.ioDirectory}/`))
-          .some((fence) => fence.keys.some((key) => key.path.startsWith(`${block}.`)));
+        const used = BROKER_FENCES.filter((fence) => fence.page.startsWith(`${language.ioDirectory}/`)).some((fence) =>
+          fence.keys.some((key) => key.path.startsWith(`${block}.`)),
+        );
         expect(used, `no ${language.language} fence puts a key in ${block} — drop its exemption`).toBe(true);
       }
     }
@@ -754,9 +830,14 @@ describe('every key the io pages publish under actor-ts.io.broker is one a reade
 
   test.each([...LANGUAGES])('the scan reaches the $language io pages, fragments included', (language) => {
     const fences = BROKER_FENCES.filter((fence) => fence.page.startsWith(`${language.ioDirectory}/`));
-    const rootsOn = (name: string): string[] => [...new Set(fences
-      .filter((fence) => fence.page === `${language.ioDirectory}/${name}`)
-      .flatMap((fence) => fence.keys.flatMap((key) => rootOf(key.path) ?? [])))].sort();
+    const rootsOn = (name: string): string[] =>
+      [
+        ...new Set(
+          fences
+            .filter((fence) => fence.page === `${language.ioDirectory}/${name}`)
+            .flatMap((fence) => fence.keys.flatMap((key) => rootOf(key.path) ?? [])),
+        ),
+      ].sort();
     expect(rootsOn('tcp.mdx')).toEqual([ConfigKeys.io.broker.tcp.root, ConfigKeys.io.broker.tcpServer.root]);
     expect(rootsOn('grpc.mdx')).toEqual([ConfigKeys.io.broker.grpc.client.root, ConfigKeys.io.broker.grpc.server.root]);
     const fragments = fences.filter((fence) => fence.fragmentRoot !== undefined);
@@ -775,44 +856,58 @@ describe('every key the io pages publish under actor-ts.io.broker is one a reade
       expect(
         unreadKeys(fence.keys).map((key) => described(fence, key)),
         `${fence.name} publishes a key that no reader reads: nothing in ConfigKeys.io.broker declares it under `
-        + 'this root, and it is none of the shared leaves brokerCommonKeysUnder composes under a BrokerActor root.  '
-        + 'An operator who copies it gets a setting that is silently ignored.',
+          + 'this root, and it is none of the shared leaves brokerCommonKeysUnder composes under a BrokerActor root.  '
+          + 'An operator who copies it gets a setting that is silently ignored.',
       ).toEqual([]);
     },
   );
 
-  test.each([...IO_PAGES.values()].flat().flatMap(({ page, text }) => hoconFencesIn(page, text))
-    .map((fence) => ({ ...fence, name: `${fence.page}:${fence.line}` })))(
-    '$name parses, and the scan finds every key the parser does',
-    (fence) => {
-      const scanned = new Set(keysIn(fence).filter((key) => !key.commentedOut).map((key) => key.path));
-      const missed = parsedLeafPaths(parseHocon(fence.body.join('\n'))).filter((path) => !scanned.has(path));
-      expect(missed, `the scan does not see these keys of ${fence.name}, so nothing checks them`).toEqual([]);
-    },
-  );
+  test.each(
+    [...IO_PAGES.values()]
+      .flat()
+      .flatMap(({ page, text }) => hoconFencesIn(page, text))
+      .map((fence) => ({ ...fence, name: `${fence.page}:${fence.line}` })),
+  )('$name parses, and the scan finds every key the parser does', (fence) => {
+    const scanned = new Set(
+      keysIn(fence)
+        .filter((key) => !key.commentedOut)
+        .map((key) => key.path),
+    );
+    const missed = parsedLeafPaths(parseHocon(fence.body.join('\n'))).filter((path) => !scanned.has(path));
+    expect(missed, `the scan does not see these keys of ${fence.name}, so nothing checks them`).toEqual([]);
+  });
 
   test.each([...LANGUAGES])('the $language configuration page lists every broker root, and nothing else', (language) => {
     const listed = [...brokerTableOf(language).keys()].sort();
-    expect(listed, `${language.configurationPage}'s broker table and ConfigKeys.io.broker disagree`)
-      .toEqual([...BROKER_ROOTS].sort());
+    expect(listed, `${language.configurationPage}'s broker table and ConfigKeys.io.broker disagree`).toEqual(
+      [...BROKER_ROOTS].sort(),
+    );
   });
 
-  test.each(LANGUAGES.flatMap((language) => BROKER_BLOCKS.map((block) => ({
-    ...block,
-    language,
-    languageName: language.language,
-  }))))(
+  test.each(
+    LANGUAGES.flatMap((language) =>
+      BROKER_BLOCKS.map((block) => ({
+        ...block,
+        language,
+        languageName: language.language,
+      })),
+    ),
+  )(
     '$root publishes every one of its own leaves on the page the $languageName configuration page names',
     ({ root, group, language }) => {
       const page = brokerTableOf(language).get(root);
       expect(page, `${language.configurationPage} has no row for ${root}`).toBeDefined();
       const leaves = ownLeavesOf(group);
       expect(leaves.length, `${root} declares no leaf of its own`).toBeGreaterThan(0);
-      const problems = publicationProblems(leaves, leavesNotPublishedOn(page ?? '', group, BROKER_FENCES), KNOWN_UNPUBLISHED_LEAVES);
+      const problems = publicationProblems(
+        leaves,
+        leavesNotPublishedOn(page ?? '', group, BROKER_FENCES),
+        KNOWN_UNPUBLISHED_LEAVES,
+      );
       expect(
         problems.unlisted,
         `${page} publishes none of these leaves of ${root} in a HOCON fence, while ${language.configurationPage} `
-        + 'sends the reader there for them.',
+          + 'sends the reader there for them.',
       ).toEqual([]);
       expect(problems.stale, `${page} publishes these leaves now — drop them from KNOWN_UNPUBLISHED_LEAVES.`).toEqual([]);
       expect(
@@ -824,20 +919,40 @@ describe('every key the io pages publish under actor-ts.io.broker is one a reade
 
   test('a leaf a page owes is listed or fails, a listed leaf the page publishes fails, and so does a page that publishes nothing', () => {
     const leaves = ['probe.a', 'probe.b', 'probe.c'];
-    const known = new Map([['probe.b', '#1443'], ['probe.c', '#1443']]);
-    expect(publicationProblems(leaves, ['probe.b'], known)).toEqual({ unlisted: [], stale: ['probe.c'], nothingPublished: false });
-    expect(publicationProblems(leaves, ['probe.a', 'probe.b', 'probe.c'], known)).toEqual({ unlisted: ['probe.a'], stale: [], nothingPublished: true });
-    expect(publicationProblems(leaves, ['probe.b', 'probe.c'], known)).toEqual({ unlisted: [], stale: [], nothingPublished: false });
+    const known = new Map([
+      ['probe.b', '#1443'],
+      ['probe.c', '#1443'],
+    ]);
+    expect(publicationProblems(leaves, ['probe.b'], known)).toEqual({
+      unlisted: [],
+      stale: ['probe.c'],
+      nothingPublished: false,
+    });
+    expect(publicationProblems(leaves, ['probe.a', 'probe.b', 'probe.c'], known)).toEqual({
+      unlisted: ['probe.a'],
+      stale: [],
+      nothingPublished: true,
+    });
+    expect(publicationProblems(leaves, ['probe.b', 'probe.c'], known)).toEqual({
+      unlisted: [],
+      stale: [],
+      nothingPublished: false,
+    });
   });
 
   test('KNOWN_UNPUBLISHED_LEAVES names own leaves of the broker roots, each with the issue that owes it', () => {
     const leaves = new Set(BROKER_BLOCKS.flatMap((block) => ownLeavesOf(block.group)));
     expect(allowListProblems(KNOWN_UNPUBLISHED_LEAVES, leaves)).toEqual([]);
     // And what it would refuse.
-    expect(allowListProblems(new Map([
-      ['actor-ts.io.broker.kafka.topic', '#1443: a misspelt leaf'],
-      ['actor-ts.io.broker.kafka.brokers', 'no reason anybody could follow up'],
-    ]), leaves)).toEqual([
+    expect(
+      allowListProblems(
+        new Map([
+          ['actor-ts.io.broker.kafka.topic', '#1443: a misspelt leaf'],
+          ['actor-ts.io.broker.kafka.brokers', 'no reason anybody could follow up'],
+        ]),
+        leaves,
+      ),
+    ).toEqual([
       'actor-ts.io.broker.kafka.topic is no own leaf of any broker root',
       'actor-ts.io.broker.kafka.brokers: its reason names no issue',
     ]);
@@ -851,12 +966,22 @@ describe('every key the io pages publish under actor-ts.io.broker is one a reade
       tls: { root: 'actor-ts.io.broker.probe.tls', enabled: 'actor-ts.io.broker.probe.tls.enabled' },
     };
     const fences = [
-      ...brokerFencesOf('io/probe.mdx', ['```hocon', 'actor-ts.io.broker.probe {', '  host = "h"', '  # tls { enabled = true }', '}', '```'].join('\n')),
+      ...brokerFencesOf(
+        'io/probe.mdx',
+        ['```hocon', 'actor-ts.io.broker.probe {', '  host = "h"', '  # tls { enabled = true }', '}', '```'].join('\n'),
+      ),
       ...brokerFencesOf('io/elsewhere.mdx', ['```hocon', 'actor-ts.io.broker.probe.port = 1', '```'].join('\n')),
     ];
-    expect(ownLeavesOf(group)).toEqual(['actor-ts.io.broker.probe.host', 'actor-ts.io.broker.probe.port', 'actor-ts.io.broker.probe.tls.enabled']);
+    expect(ownLeavesOf(group)).toEqual([
+      'actor-ts.io.broker.probe.host',
+      'actor-ts.io.broker.probe.port',
+      'actor-ts.io.broker.probe.tls.enabled',
+    ]);
     expect(leavesNotPublishedOn('io/probe.mdx', group, fences)).toEqual(['actor-ts.io.broker.probe.port']);
-    expect(leavesNotPublishedOn('io/elsewhere.mdx', group, fences)).toEqual(['actor-ts.io.broker.probe.host', 'actor-ts.io.broker.probe.tls.enabled']);
+    expect(leavesNotPublishedOn('io/elsewhere.mdx', group, fences)).toEqual([
+      'actor-ts.io.broker.probe.host',
+      'actor-ts.io.broker.probe.tls.enabled',
+    ]);
   });
 
   test.each(IO_PAGES.get(LANGUAGES[0])!.map(({ page, text }) => ({ page, text })))(
@@ -867,7 +992,7 @@ describe('every key the io pages publish under actor-ts.io.broker is one a reade
       expect(
         publishedHoconCode(`de/${page}`, mirror?.text ?? ''),
         'the code of a HOCON sample is identical in both languages; its comment prose may be translated, '
-        + 'a commented-out field may not.',
+          + 'a commented-out field may not.',
       ).toEqual(publishedHoconCode(page, text));
     },
   );

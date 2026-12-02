@@ -75,7 +75,7 @@ describe('ws — Express backend WebSocket upgrade', () => {
     expect(
       typeof websocketModule.WebSocketServer,
       'ExpressBackend resolves `mod.WebSocketServer ?? mod.default.WebSocketServer` '
-      + 'and throws "ws: WebSocketServer not exported" when neither is there.',
+        + 'and throws "ws: WebSocketServer not exported" when neither is there.',
     ).toBe('function');
 
     // Only the named export is asserted, and the omission is deliberate.
@@ -117,8 +117,8 @@ describe('memjs — Memcached cache client', () => {
     expect(
       typeof Client!.create,
       'MemcachedCache calls `Client.create(servers, { username, password })`. '
-      + 'A renamed or instance-side factory would leave every FakeMemcached '
-      + 'test green.',
+        + 'A renamed or instance-side factory would leave every FakeMemcached '
+        + 'test green.',
     ).toBe('function');
     // Not called: `create` resolves servers eagerly and would open a socket to
     // localhost:11211. The factory's existence is the whole contract here.
@@ -166,8 +166,7 @@ describe('fzstd — pure-JS zstd read fallback', () => {
   test('decodes the resolver canary frame that fzstd is trusted to skip', async () => {
     const { decompress } = await import('fzstd');
     const canaryFrame = new Uint8Array([
-      0x28, 0xb5, 0x2f, 0xfd, 0x20, 0x08, 0x41, 0x00, 0x00,
-      0x41, 0x54, 0x53, 0x31, 0x7a, 0x73, 0x74, 0x64,
+      0x28, 0xb5, 0x2f, 0xfd, 0x20, 0x08, 0x41, 0x00, 0x00, 0x41, 0x54, 0x53, 0x31, 0x7a, 0x73, 0x74, 0x64,
     ]);
     expect(new TextDecoder().decode(decompress(canaryFrame))).toBe('ATS1zstd');
   });
@@ -192,8 +191,16 @@ describe('fastify — the opt-in Fastify backend', () => {
     const app = fastifyModule.default({ logger: false, bodyLimit: 4096 });
     try {
       for (const member of [
-        'route', 'register', 'setNotFoundHandler', 'setErrorHandler', 'addHook',
-        'addContentTypeParser', 'removeContentTypeParser', 'removeAllContentTypeParsers', 'listen', 'close',
+        'route',
+        'register',
+        'setNotFoundHandler',
+        'setErrorHandler',
+        'addHook',
+        'addContentTypeParser',
+        'removeContentTypeParser',
+        'removeAllContentTypeParsers',
+        'listen',
+        'close',
       ] as const) {
         expect(typeof app[member], `FastifyInstanceLike.${member}`).toBe('function');
       }

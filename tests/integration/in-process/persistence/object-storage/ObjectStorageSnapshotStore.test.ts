@@ -18,17 +18,21 @@ let backend: FilesystemObjectStorageBackend;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'actor-ts-snap-'));
-  const backendOptions = FilesystemObjectStorageOptions.create()
-    .withDir(dir);
+  const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
   backend = new FilesystemObjectStorageBackend(backendOptions);
 });
 
-afterEach(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } });
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+});
 
 describe('ObjectStorageSnapshotStore — save / loadLatest', () => {
   test('save returns a snapshot with the supplied seq + state', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     const snap = await store.save('p', 5, { balance: 42 });
     expect(snap.sequenceNr).toBe(5);
@@ -37,8 +41,7 @@ describe('ObjectStorageSnapshotStore — save / loadLatest', () => {
   });
 
   test('loadLatest returns the most recent snapshot', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('p', 3, { step: 'a' });
     await store.save('p', 7, { step: 'b' });
@@ -49,15 +52,13 @@ describe('ObjectStorageSnapshotStore — save / loadLatest', () => {
   });
 
   test('loadLatest returns None when nothing has been saved', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     expect((await store.loadLatest('absent')).isNone()).toBe(true);
   });
 
   test('snapshots from different pids do not interfere', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('a', 1, { who: 'a' });
     await store.save('b', 5, { who: 'b' });
@@ -68,8 +69,7 @@ describe('ObjectStorageSnapshotStore — save / loadLatest', () => {
 
 describe('ObjectStorageSnapshotStore — loadBefore / delete', () => {
   test('loadBefore finds the newest snapshot strictly before seq', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('p', 1, {});
     await store.save('p', 4, {});
@@ -80,8 +80,7 @@ describe('ObjectStorageSnapshotStore — loadBefore / delete', () => {
   });
 
   test('delete removes snapshots up to and including toSeq', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('p', 1, {});
     await store.save('p', 5, {});
@@ -93,12 +92,12 @@ describe('ObjectStorageSnapshotStore — loadBefore / delete', () => {
 
 describe('ObjectStorageSnapshotStore — keepN pruning', () => {
   test('keeps only the most recent N snapshots after each save', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withKeepN(2);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withKeepN(2);
     const store = new ObjectStorageSnapshotStore(storeOptions);
-    await store.save('p', 1, {}); await store.save('p', 2, {});
-    await store.save('p', 3, {}); await store.save('p', 4, {});
+    await store.save('p', 1, {});
+    await store.save('p', 2, {});
+    await store.save('p', 3, {});
+    await store.save('p', 4, {});
     // After the last save only seqs 3 and 4 should survive.
     expect((await store.loadLatest('p')).toNullable()?.sequenceNr).toBe(4);
     expect((await store.loadBefore('p', 4)).toNullable()?.sequenceNr).toBe(3);
@@ -106,9 +105,7 @@ describe('ObjectStorageSnapshotStore — keepN pruning', () => {
   });
 
   test('keepN=0 disables pruning', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withKeepN(0);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withKeepN(0);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     for (let i = 1; i <= 6; i++) await store.save('p', i, {});
     // No pruning means all 6 are present.
@@ -127,7 +124,9 @@ describe('ObjectStorageSnapshotStore — compression resolver', () => {
     };
     const storeOptions = ObjectStorageSnapshotStoreOptions.create()
       .withBackend(wrapping)
-      .withCompression(compressionByPrefix({default: { algorithm: 'gzip' },'large-': { algorithm: 'zstd' },'small-': { algorithm: 'none' },}));
+      .withCompression(
+        compressionByPrefix({ default: { algorithm: 'gzip' }, 'large-': { algorithm: 'zstd' }, 'small-': { algorithm: 'none' } }),
+      );
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('large-x', 1, { data: 'x'.repeat(200) });
     await store.save('small-y', 1, { data: 'y' });
@@ -140,7 +139,7 @@ describe('ObjectStorageSnapshotStore — compression resolver', () => {
   test('round-trip survives gzip and zstd', async () => {
     const storeOptions = ObjectStorageSnapshotStoreOptions.create()
       .withBackend(backend)
-      .withCompression((persistenceId) => persistenceId.startsWith('zstd-')? { algorithm: 'zstd' }: { algorithm: 'gzip' });
+      .withCompression((persistenceId) => (persistenceId.startsWith('zstd-') ? { algorithm: 'zstd' } : { algorithm: 'gzip' }));
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('gzip-pid', 1, { hello: 'gzip' });
     await store.save('zstd-pid', 1, { hello: 'zstd' });
@@ -151,14 +150,11 @@ describe('ObjectStorageSnapshotStore — compression resolver', () => {
 
 describe('ObjectStorageSnapshotStore — prefix', () => {
   test('plugin prefix is prepended to every key', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withPrefix('env-prod/');
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withPrefix('env-prod/');
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('account-1', 5, { x: 1 });
     const items = await backend.list({ prefix: 'env-prod/' });
-    expect(items.map(i => i.key))
-      .toContain(`env-prod/${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}account-1/00000000000000000005.json`);
+    expect(items.map((i) => i.key)).toContain(`env-prod/${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}account-1/00000000000000000005.json`);
   });
 });
 
@@ -186,9 +182,9 @@ describe('ObjectStorageSnapshotStore — encryption (client-aes256-gcm)', () => 
     const storeOptions = ObjectStorageSnapshotStoreOptions.create()
       .withBackend(backend)
       .withCompression({ algorithm: 'none' })
-      .withEncryption((persistenceId) => persistenceId.startsWith('tenant-')
-        ? { mode: 'client-aes256-gcm', masterKey, info }
-        : { mode: 'none' });
+      .withEncryption((persistenceId) =>
+        persistenceId.startsWith('tenant-') ? { mode: 'client-aes256-gcm', masterKey, info } : { mode: 'none' },
+      );
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('tenant-acme-x', 1, { who: 'acme' });
     await store.save('tenant-bigcorp-x', 1, { who: 'bigcorp' });
@@ -212,27 +208,19 @@ describe('ObjectStorageSnapshotStore — encryption (client-aes256-gcm)', () => 
 // refused on read (previously the cap was pinned to the 512 MiB default).
 describe('ObjectStorageSnapshotStore — maxDecompressedBytes cap (#3)', () => {
   test('a load whose decompressed body exceeds the store cap throws', async () => {
-    const writer = new ObjectStorageSnapshotStore(
-      ObjectStorageSnapshotStoreOptions.create().withBackend(backend),
-    );
+    const writer = new ObjectStorageSnapshotStore(ObjectStorageSnapshotStoreOptions.create().withBackend(backend));
     await writer.save('p', 1, { blob: 'x'.repeat(50_000) });
 
-    const cappedOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withMaxDecompressedBytes(1024);   // far below the ~50 KB decompressed body
+    const cappedOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withMaxDecompressedBytes(1024); // far below the ~50 KB decompressed body
     const capped = new ObjectStorageSnapshotStore(cappedOptions);
     await expect(capped.loadLatest('p')).rejects.toThrow();
   });
 
   test('a generous cap loads the same body fine', async () => {
-    const writer = new ObjectStorageSnapshotStore(
-      ObjectStorageSnapshotStoreOptions.create().withBackend(backend),
-    );
+    const writer = new ObjectStorageSnapshotStore(ObjectStorageSnapshotStoreOptions.create().withBackend(backend));
     await writer.save('p', 1, { blob: 'x'.repeat(50_000) });
 
-    const okOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withMaxDecompressedBytes(1_000_000);
+    const okOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withMaxDecompressedBytes(1_000_000);
     const store = new ObjectStorageSnapshotStore(okOptions);
     const loaded = await store.loadLatest<{ blob: string }>('p');
     expect(loaded.toNullable()?.state.blob.length).toBe(50_000);
@@ -262,20 +250,17 @@ describe('ObjectStorageSnapshotStore — maxDecompressedBytes cap (#3)', () => {
  */
 describe('ObjectStorageSnapshotStore — save refuses a sequence the reader cannot address (#716)', () => {
   /** Every object in the backend, whatever namespace or entity it sits under. */
-  const storedKeys = async (): Promise<string[]> =>
-    (await backend.list({ prefix: '' })).map((item) => item.key);
+  const storedKeys = async (): Promise<string[]> => (await backend.list({ prefix: '' })).map((item) => item.key);
 
   test('a fractional sequence is refused, and nothing is written', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await expect(store.save('p', 1.5, { balance: 1 })).rejects.toBeInstanceOf(JournalError);
     expect(await storedKeys()).toEqual([]);
   });
 
   test('a sequence past MAX_SAFE_INTEGER is refused, and nothing is written', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     // `2 ** 53` is the first integer a double cannot represent uniquely, and
     // the first one `snapshotSequenceOf`'s `Number.isSafeInteger` check
@@ -285,16 +270,14 @@ describe('ObjectStorageSnapshotStore — save refuses a sequence the reader cann
   });
 
   test('a sequence wider than the padding is refused, and nothing is written', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     // `String(seq)` renders this one as `12345678901234567000` — twenty
     // characters, so it passes the leaf-shape filter on its way out and
     // would read back as a number nobody asked for.  Only the safe-integer
     // rule catches it, which is the point of adopting the reader's rule
     // rather than inventing a width check.
-    await expect(store.save('p', 12345678901234567890, { balance: 1 }))
-      .rejects.toBeInstanceOf(JournalError);
+    await expect(store.save('p', 12345678901234567890, { balance: 1 })).rejects.toBeInstanceOf(JournalError);
     expect(await storedKeys()).toEqual([]);
   });
 
@@ -302,8 +285,7 @@ describe('ObjectStorageSnapshotStore — save refuses a sequence the reader cann
     // The boundary in the other direction.  Without it the rule could be
     // "refuse anything large" and every case above would still pass, while a
     // legitimate sequence at the top of the safe range stopped working.
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('p', Number.MAX_SAFE_INTEGER, { balance: 7 });
     const latest = await store.loadLatest<{ balance: number }>('p');
@@ -312,13 +294,11 @@ describe('ObjectStorageSnapshotStore — save refuses a sequence the reader cann
   });
 
   test('the rejections that were already in force stay in force', async () => {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await expect(store.save('p', -1, { balance: 1 })).rejects.toBeInstanceOf(JournalError);
     await expect(store.save('p', Number.NaN, { balance: 1 })).rejects.toBeInstanceOf(JournalError);
-    await expect(store.save('p', Number.POSITIVE_INFINITY, { balance: 1 }))
-      .rejects.toBeInstanceOf(JournalError);
+    await expect(store.save('p', Number.POSITIVE_INFINITY, { balance: 1 })).rejects.toBeInstanceOf(JournalError);
     expect(await storedKeys()).toEqual([]);
   });
 });

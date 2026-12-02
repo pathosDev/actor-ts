@@ -90,14 +90,20 @@ class BlackholedSocket {
     this.listeners.set(event, existing);
   }
 
-  send(data: string | Uint8Array): void { this.sent.push(data); }
-  close(): void { this.closeCalls++; }
+  send(data: string | Uint8Array): void {
+    this.sent.push(data);
+  }
+  close(): void {
+    this.closeCalls++;
+  }
 
   fire(event: string, payload?: unknown): void {
     for (const listener of [...(this.listeners.get(event) ?? [])]) listener(payload);
   }
 
-  get isOpen(): boolean { return (this.listeners.get('message') ?? []).length > 0; }
+  get isOpen(): boolean {
+    return (this.listeners.get('message') ?? []).length > 0;
+  }
 }
 
 /** A client that reconnects quickly and reports every disconnect it sees. */
@@ -179,9 +185,7 @@ describe('WebsocketClientActor — a superseded socket (#1514)', () => {
     };
     websocketClientConstructor.setOverride(Promise.resolve(constructor));
 
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new RecordingLogger())
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(new RecordingLogger()).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create(name, systemOptions);
     systems.push(system);
     system.spawn(clientClass, 'client');
@@ -251,7 +255,7 @@ describe('WebsocketClientActor — a superseded socket (#1514)', () => {
    * blackholed-peer path does — no idle timeout required, and no timing
    * window to size.
    */
-  test('the second of one drop\'s two events does not drop the reconnect', async () => {
+  test("the second of one drop's two events does not drop the reconnect", async () => {
     const sockets = dialingClient('ws-superseded-pair', NoDeadlineProbeClient);
 
     await awaitCondition(() => sockets.length >= 1 && sockets[0]!.isOpen, {
@@ -294,7 +298,7 @@ describe('WebsocketClientActor — a superseded socket (#1514)', () => {
    * `onDisconnected` fired a second time with `oversize inbound frame`, the
    * healthy socket was closed, and a third socket was dialled.
    */
-  test('a late message from the superseded socket is not the live connection\'s', async () => {
+  test("a late message from the superseded socket is not the live connection's", async () => {
     const sockets = dialingClient('ws-superseded-message', NoDeadlineProbeClient);
 
     await awaitCondition(() => sockets.length >= 1 && sockets[0]!.isOpen, {
@@ -345,7 +349,7 @@ describe('WebsocketClientActor — a superseded socket (#1514)', () => {
    * a quarter of the deadline for twice its length, and the assertion is
    * that the live socket timed out anyway, on its own schedule.
    */
-  test('a superseded socket\'s traffic does not refresh the live read deadline', async () => {
+  test("a superseded socket's traffic does not refresh the live read deadline", async () => {
     const sockets = dialingClient('ws-superseded-deadline', IdleProbeClient);
 
     await awaitCondition(() => sockets.length >= 1 && sockets[0]!.isOpen, {

@@ -183,7 +183,11 @@ describe('a store opens the path its validator checked (#1492)', () => {
   const directory = mkdtempSync(join(tmpdir(), 'actor-ts-sqlite-path-rule-'));
   afterAll(() => {
     // Best-effort: Windows can hold a closed SQLite handle past close().
-    try { rmSync(directory, { recursive: true, force: true }); } catch { /* still locked */ }
+    try {
+      rmSync(directory, { recursive: true, force: true });
+    } catch {
+      /* still locked */
+    }
   });
 
   test('the journal ignores a path set on its builder afterwards', async () => {
@@ -267,8 +271,10 @@ describe('registerSqlitePlugins and a pathless SQLite selection that code replac
 
   test('a journal set in code over a pathless sqlite journal selection: create succeeds and the code-set journal is used', async () => {
     const journal = new InMemoryJournal();
-    const systemOptions = quietOptionsSelecting('journal', SQLITE_JOURNAL_PLUGIN_ID)
-      .withPersistence({ journal, plugins: [(persistence) => registerSqlitePlugins(persistence)] });
+    const systemOptions = quietOptionsSelecting('journal', SQLITE_JOURNAL_PLUGIN_ID).withPersistence({
+      journal,
+      plugins: [(persistence) => registerSqlitePlugins(persistence)],
+    });
     const system = ActorSystem.create('sqlite-shadowed-journal', systemOptions);
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -282,8 +288,10 @@ describe('registerSqlitePlugins and a pathless SQLite selection that code replac
 
   test('a snapshot store set in code over a pathless sqlite snapshot-store selection: create succeeds', async () => {
     const snapshotStore = new InMemorySnapshotStore();
-    const systemOptions = quietOptionsSelecting('snapshot-store', SQLITE_SNAPSHOT_PLUGIN_ID)
-      .withPersistence({ snapshotStore, plugins: [(persistence) => registerSqlitePlugins(persistence)] });
+    const systemOptions = quietOptionsSelecting('snapshot-store', SQLITE_SNAPSHOT_PLUGIN_ID).withPersistence({
+      snapshotStore,
+      plugins: [(persistence) => registerSqlitePlugins(persistence)],
+    });
     const system = ActorSystem.create('sqlite-shadowed-snapshot-store', systemOptions);
     try {
       expect(system.extension(PersistenceExtensionId).snapshotStore).toBe(snapshotStore);
@@ -294,8 +302,10 @@ describe('registerSqlitePlugins and a pathless SQLite selection that code replac
 
   test('a durable-state store set in code over a pathless sqlite durable-state selection: create succeeds', async () => {
     const durableStateStore = new InMemoryDurableStateStore();
-    const systemOptions = quietOptionsSelecting('durable-state', SQLITE_DURABLE_STATE_PLUGIN_ID)
-      .withPersistence({ durableStateStore, plugins: [(persistence) => registerSqlitePlugins(persistence)] });
+    const systemOptions = quietOptionsSelecting('durable-state', SQLITE_DURABLE_STATE_PLUGIN_ID).withPersistence({
+      durableStateStore,
+      plugins: [(persistence) => registerSqlitePlugins(persistence)],
+    });
     const system = ActorSystem.create('sqlite-shadowed-durable-state', systemOptions);
     try {
       expect(system.extension(PersistenceExtensionId).durableStateStore).toBe(durableStateStore);
@@ -324,11 +334,14 @@ describe('registerSqlitePlugins and a pathless SQLite selection that code replac
   test('a plug-in that sets its own journal does not override the one set in code', async () => {
     const journal = new InMemoryJournal();
     const fromThePlugin = new InMemoryJournal();
-    const systemOptions = quietOptionsSelecting('journal', SQLITE_JOURNAL_PLUGIN_ID)
-      .withPersistence({
-        journal,
-        plugins: [(persistence) => { persistence.setJournal(fromThePlugin); }],
-      });
+    const systemOptions = quietOptionsSelecting('journal', SQLITE_JOURNAL_PLUGIN_ID).withPersistence({
+      journal,
+      plugins: [
+        (persistence) => {
+          persistence.setJournal(fromThePlugin);
+        },
+      ],
+    });
     const system = ActorSystem.create('sqlite-shadowed-plugin-sets-journal', systemOptions);
     try {
       expect(system.extension(PersistenceExtensionId).journal).toBe(journal);

@@ -5,7 +5,10 @@ import {
   DEFAULT_KUBERNETES_DISCOVERY_REQUEST_TIMEOUT_MS,
   KubernetesApiSeedProviderOptionsValidator,
 } from './KubernetesApiSeedProviderOptions.js';
-import type { KubernetesApiSeedProviderOptions, KubernetesApiSeedProviderOptionsType } from './KubernetesApiSeedProviderOptions.js';
+import type {
+  KubernetesApiSeedProviderOptions,
+  KubernetesApiSeedProviderOptionsType,
+} from './KubernetesApiSeedProviderOptions.js';
 import type { SeedProvider } from './SeedProvider.js';
 
 /**
@@ -31,14 +34,13 @@ export class KubernetesApiSeedProvider implements SeedProvider {
   constructor(options: KubernetesApiSeedProviderOptions = {}) {
     this.options = options as KubernetesApiSeedProviderOptionsType;
     new KubernetesApiSeedProviderOptionsValidator().validate(this.options);
-    this.pins = (this.options.pinnedAddresses ?? [])
-      .map((entry) => parseAddressPin(entry, 'KubernetesApiSeedProviderOptions'));
+    this.pins = (this.options.pinnedAddresses ?? []).map((entry) => parseAddressPin(entry, 'KubernetesApiSeedProviderOptions'));
   }
 
   async lookup(): Promise<NodeAddress[]> {
     const fetchEndpoints = this.options.fetchEndpoints ?? defaultFetchEndpoints(this.options);
     const ips = await fetchEndpoints();
-    return this.applyPins(ips.map(ip => new NodeAddress(this.options.systemName, ip, this.options.port)));
+    return this.applyPins(ips.map((ip) => new NodeAddress(this.options.systemName, ip, this.options.port)));
   }
 
   /**
@@ -52,7 +54,7 @@ export class KubernetesApiSeedProvider implements SeedProvider {
       if (addressMatchesPins(address.host, this.pins)) return true;
       this.options.log?.(
         `KubernetesApiSeedProvider: discarding ${address.toString()} — `
-        + `Endpoints/${this.options.serviceName} named an address outside pinnedAddresses`,
+          + `Endpoints/${this.options.serviceName} named an address outside pinnedAddresses`,
       );
       return false;
     });
@@ -125,25 +127,34 @@ export async function requestEndpoints(request: EndpointsRequest): Promise<strin
   const https = await import('node:https');
   const agent = new https.Agent(request.ca ? { ca: request.ca } : {});
   const deadline = new AbortController();
-  const timer = setTimeout(() => deadline.abort(new Error(
-    `KubernetesApiSeedProvider: no answer from ${request.host}:${request.port} within ${request.timeoutMs}ms`,
-  )), request.timeoutMs);
+  const timer = setTimeout(
+    () =>
+      deadline.abort(
+        new Error(`KubernetesApiSeedProvider: no answer from ${request.host}:${request.port} within ${request.timeoutMs}ms`),
+      ),
+    request.timeoutMs,
+  );
   const response = await new Promise<{ status: number; body: string }>((resolve, reject) => {
-    const clientRequest = https.request({
-      host: request.host,
-      port: request.port,
-      path: request.path,
-      method: 'GET',
-      headers: { Authorization: `Bearer ${request.token}`, Accept: 'application/json' },
-      agent,
-      signal: deadline.signal,
-    }, (r) => {
-      let body = '';
-      r.setEncoding('utf8');
-      r.on('data', (c: string) => { body += c; });
-      r.on('end', () => resolve({ status: r.statusCode ?? 0, body }));
-      r.on('error', reject);
-    });
+    const clientRequest = https.request(
+      {
+        host: request.host,
+        port: request.port,
+        path: request.path,
+        method: 'GET',
+        headers: { Authorization: `Bearer ${request.token}`, Accept: 'application/json' },
+        agent,
+        signal: deadline.signal,
+      },
+      (r) => {
+        let body = '';
+        r.setEncoding('utf8');
+        r.on('data', (c: string) => {
+          body += c;
+        });
+        r.on('end', () => resolve({ status: r.statusCode ?? 0, body }));
+        r.on('error', reject);
+      },
+    );
     clientRequest.on('error', (error: Error & { cause?: unknown }) => {
       reject(error.name === 'AbortError' && error.cause instanceof Error ? error.cause : error);
     });
@@ -171,7 +182,8 @@ function defaultFetchEndpoints(options: KubernetesApiSeedProviderOptionsType): (
     const fs = await import('node:fs/promises');
     const token = await fs.readFile('/var/run/secrets/kubernetes.io/serviceaccount/token', 'utf8').catch(() => '');
     const ca = await fs.readFile('/var/run/secrets/kubernetes.io/serviceaccount/ca.crt').catch(() => undefined);
-    if (!token) throw new Error('KubernetesApiSeedProvider: no ServiceAccount token found — run inside a pod or provide fetchEndpoints');
+    if (!token)
+      throw new Error('KubernetesApiSeedProvider: no ServiceAccount token found — run inside a pod or provide fetchEndpoints');
     return requestEndpoints({
       host: 'kubernetes.default.svc',
       port: 443,

@@ -38,9 +38,7 @@ type LegacyClusterClientEnvelopeMessage = ClusterClientEnvelopeMessage & {
 };
 
 /** Either wire generation, which is exactly what the receptionist must accept. */
-type InboundEnvelopeMessage =
-  | ClusterClientEnvelopeMessage
-  | LegacyClusterClientEnvelopeMessage;
+type InboundEnvelopeMessage = ClusterClientEnvelopeMessage | LegacyClusterClientEnvelopeMessage;
 
 /* ----------------------------- test doubles ---------------------------- */
 
@@ -55,19 +53,33 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   private record(level: string, message: string, args: unknown[]): void {
     this.sink.records.push({ level, message, args });
   }
 
-  debug(message: string, ...args: unknown[]): void { this.record('debug', message, args); }
-  info(message: string, ...args: unknown[]): void { this.record('info', message, args); }
-  warn(message: string, ...args: unknown[]): void { this.record('warn', message, args); }
-  error(message: string, ...args: unknown[]): void { this.record('error', message, args); }
+  debug(message: string, ...args: unknown[]): void {
+    this.record('debug', message, args);
+  }
+  info(message: string, ...args: unknown[]): void {
+    this.record('info', message, args);
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.record('warn', message, args);
+  }
+  error(message: string, ...args: unknown[]): void {
+    this.record('error', message, args);
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 /**
@@ -93,13 +105,19 @@ class FakeCluster {
     },
   };
 
-  constructor(readonly selfAddress: NodeAddress, system: ActorSystem, log: Logger) {
+  constructor(
+    readonly selfAddress: NodeAddress,
+    system: ActorSystem,
+    log: Logger,
+  ) {
     this._envelopeTrust = new EnvelopeTrust(system, log, false, []);
   }
 
   _onWire(_kind: string, handler: (message: WireMessage, from: NodeAddress) => void): () => void {
     this.handler = handler;
-    return (): void => { this.handler = null; };
+    return (): void => {
+      this.handler = null;
+    };
   }
 
   /** Feed one envelope in as if it had arrived from `from`'s connection. */
@@ -143,9 +161,7 @@ type Fixture = {
 
 function startFixture(name: string): Fixture {
   const log = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create(name, systemOptions);
   // A real registry, or every counter here is the noop whose `value` is a
   // constant 0 — a zero assertion against it passes whatever the code does.
@@ -166,9 +182,7 @@ const awaitReply = (fixture: Fixture): Promise<void> =>
 
 /** The one series `cluster_envelope_from_mismatch_total` has today. */
 const mismatchCount = (fixture: Fixture): number =>
-  metricsOf(fixture.system)
-    .counter('cluster_envelope_from_mismatch_total', { frame: 'cluster-client-envelope' })
-    .value;
+  metricsOf(fixture.system).counter('cluster_envelope_from_mismatch_total', { frame: 'cluster-client-envelope' }).value;
 
 /* --------------------------------- tests ------------------------------- */
 
@@ -195,12 +209,15 @@ describe('ClusterClientReceptionist — what a failed ask tells the client', () 
 
   test('the reply carries a correlation id, and the node logs the reason under it', async () => {
     const fixture = startFixture('receptionist-correlation');
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      to: 'exploding',
-      askId: 'ask-2',
-      body: {},
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        to: 'exploding',
+        askId: 'ask-2',
+        body: {},
+      },
+      CLIENT,
+    );
     await awaitReply(fixture);
 
     const correlationId = /correlationId=([0-9a-f-]{36})/.exec(replyBody(fixture))?.[1];
@@ -209,9 +226,7 @@ describe('ClusterClientReceptionist — what a failed ask tells the client', () 
     // The operator's half of the bargain: the id is greppable in the node's
     // log, and the untruncated error object rode along so a sink that
     // formats stacks still has one.
-    const warning = fixture.log.records.find(
-      (r) => r.level === 'warn' && r.message.includes(correlationId!),
-    );
+    const warning = fixture.log.records.find((r) => r.level === 'warn' && r.message.includes(correlationId!));
     expect(warning).toBeDefined();
     expect((warning!.args[0] as Error).message).toContain(SECRETS[0]!);
     await fixture.system.terminate();
@@ -220,19 +235,20 @@ describe('ClusterClientReceptionist — what a failed ask tells the client', () 
   test('two failures get two different correlation ids', async () => {
     const fixture = startFixture('receptionist-distinct-ids');
     for (const askId of ['ask-3', 'ask-4']) {
-      fixture.cluster.deliver({
-        kind: 'cluster-client-envelope',
-        to: 'exploding',
-        askId,
-        body: {},
-      }, CLIENT);
+      fixture.cluster.deliver(
+        {
+          kind: 'cluster-client-envelope',
+          to: 'exploding',
+          askId,
+          body: {},
+        },
+        CLIENT,
+      );
     }
     await awaitCondition(() => fixture.cluster.sent.length === 2, {
       label: 'both failed asks were answered',
     });
-    const ids = fixture.cluster.sent.map(
-      (s) => /correlationId=([0-9a-f-]{36})/.exec(String(s.reply.body))?.[1],
-    );
+    const ids = fixture.cluster.sent.map((s) => /correlationId=([0-9a-f-]{36})/.exec(String(s.reply.body))?.[1]);
     expect(ids[0]).toBeDefined();
     expect(ids[0]).not.toBe(ids[1]);
     await fixture.system.terminate();
@@ -240,12 +256,15 @@ describe('ClusterClientReceptionist — what a failed ask tells the client', () 
 
   test('a successful ask still replies with the actor’s own value', async () => {
     const fixture = startFixture('receptionist-happy-path');
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      to: 'echo',
-      askId: 'ask-5',
-      body: { hello: true },
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        to: 'echo',
+        askId: 'ask-5',
+        body: { hello: true },
+      },
+      CLIENT,
+    );
     await awaitReply(fixture);
 
     const { reply } = fixture.cluster.sent[0]!;
@@ -257,13 +276,16 @@ describe('ClusterClientReceptionist — what a failed ask tells the client', () 
   test('the reply goes to the connection the envelope arrived on', async () => {
     const fixture = startFixture('receptionist-reply-target');
     const forged = new NodeAddress('victim', '198.51.100.7', 2_552);
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      from: forged.toJSON(),
-      to: 'exploding',
-      askId: 'ask-6',
-      body: {},
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        from: forged.toJSON(),
+        to: 'exploding',
+        askId: 'ask-6',
+        body: {},
+      },
+      CLIENT,
+    );
     await awaitReply(fixture);
 
     expect(fixture.cluster.sent[0]!.to.toString()).toBe(CLIENT.toString());
@@ -274,12 +296,15 @@ describe('ClusterClientReceptionist — what a failed ask tells the client', () 
 describe('ClusterClientReceptionist — what an unknown path tells the client', () => {
   test('names the path the client asked for, not the node it reached', async () => {
     const fixture = startFixture('receptionist-unknown-path');
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      to: 'not/a/real/path',
-      askId: 'ask-7',
-      body: {},
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        to: 'not/a/real/path',
+        askId: 'ask-7',
+        body: {},
+      },
+      CLIENT,
+    );
     await awaitReply(fixture);
 
     const body = replyBody(fixture);
@@ -296,15 +321,17 @@ describe('ClusterClientReceptionist — what an unknown path tells the client', 
 
   test('an unknown path with no askId is dropped, not answered', async () => {
     const fixture = startFixture('receptionist-unknown-tell');
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      to: 'not/a/real/path',
-      body: {},
-    }, CLIENT);
-    await awaitCondition(
-      () => fixture.log.records.some((r) => r.message.includes('dropped')),
-      { label: 'the tell to an unknown path was logged as dropped' },
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        to: 'not/a/real/path',
+        body: {},
+      },
+      CLIENT,
     );
+    await awaitCondition(() => fixture.log.records.some((r) => r.message.includes('dropped')), {
+      label: 'the tell to an unknown path was logged as dropped',
+    });
     expect(fixture.cluster.sent).toHaveLength(0);
     await fixture.system.terminate();
   });
@@ -322,13 +349,16 @@ describe('ClusterClientReceptionist — a sender the payload names', () => {
     const fixture = startFixture('receptionist-mismatch-counted');
     expect(mismatchCount(fixture)).toBe(0);
 
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      from: FORGED.toJSON(),
-      to: 'echo',
-      askId: 'ask-mismatch-1',
-      body: { hello: true },
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        from: FORGED.toJSON(),
+        to: 'echo',
+        askId: 'ask-mismatch-1',
+        body: { hello: true },
+      },
+      CLIENT,
+    );
     await awaitReply(fixture);
 
     expect(fixture.cluster.sent[0]!.to.toString()).toBe(CLIENT.toString());
@@ -342,35 +372,44 @@ describe('ClusterClientReceptionist — a sender the payload names', () => {
     // even if the counter were never wired up.
     const fixture = startFixture('receptionist-mismatch-precision');
 
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      from: CLIENT.toJSON(),
-      to: 'echo',
-      askId: 'ask-mismatch-2',
-      body: { hello: true },
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        from: CLIENT.toJSON(),
+        to: 'echo',
+        askId: 'ask-mismatch-2',
+        body: { hello: true },
+      },
+      CLIENT,
+    );
     await awaitReply(fixture);
     expect(mismatchCount(fixture)).toBe(0);
 
     // No field at all — the shape every current client sends.
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      to: 'echo',
-      askId: 'ask-mismatch-3',
-      body: { hello: true },
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        to: 'echo',
+        askId: 'ask-mismatch-3',
+        body: { hello: true },
+      },
+      CLIENT,
+    );
     await awaitCondition(() => fixture.cluster.sent.length === 2, {
       label: 'the second ask was answered',
     });
     expect(mismatchCount(fixture)).toBe(0);
 
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      from: FORGED.toJSON(),
-      to: 'echo',
-      askId: 'ask-mismatch-4',
-      body: { hello: true },
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        from: FORGED.toJSON(),
+        to: 'echo',
+        askId: 'ask-mismatch-4',
+        body: { hello: true },
+      },
+      CLIENT,
+    );
     await awaitCondition(() => fixture.cluster.sent.length === 3, {
       label: 'the third ask was answered',
     });
@@ -390,13 +429,16 @@ describe('ClusterClientReceptionist — a sender the payload names', () => {
 
     for (let i = 0; i < forgeries; i++) {
       const claimed = new NodeAddress('victim', '198.51.100.7', 2_552 + i);
-      fixture.cluster.deliver({
-        kind: 'cluster-client-envelope',
-        from: claimed.toJSON(),
-        to: 'echo',
-        askId: `ask-flood-${i}`,
-        body: { hello: true },
-      }, CLIENT);
+      fixture.cluster.deliver(
+        {
+          kind: 'cluster-client-envelope',
+          from: claimed.toJSON(),
+          to: 'echo',
+          askId: `ask-flood-${i}`,
+          body: { hello: true },
+        },
+        CLIENT,
+      );
     }
     await awaitCondition(() => fixture.cluster.sent.length === forgeries, {
       label: 'every flooded ask was answered',
@@ -406,7 +448,8 @@ describe('ClusterClientReceptionist — a sender the payload names', () => {
     // A hundred distinct claimed addresses, still one time series: the label
     // is the wire kind, drawn from code, and the address is deliberately not
     // a label.
-    const series = metricsOf(fixture.system).collect()
+    const series = metricsOf(fixture.system)
+      .collect()
       .filter((sample) => sample.name === 'cluster_envelope_from_mismatch_total');
     expect(series).toHaveLength(1);
     expect(series[0]!.labels).toEqual({ frame: 'cluster-client-envelope' });
@@ -426,26 +469,32 @@ describe('ClusterClientReceptionist — a sender the payload names', () => {
     // process to test it against.
     const fixture = startFixture('receptionist-legacy-client');
 
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      from: CLIENT.toJSON(),
-      to: 'echo',
-      askId: 'ask-legacy-1',
-      body: { hello: true },
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        from: CLIENT.toJSON(),
+        to: 'echo',
+        askId: 'ask-legacy-1',
+        body: { hello: true },
+      },
+      CLIENT,
+    );
     await awaitReply(fixture);
     expect(fixture.cluster.sent[0]!.reply.ok).toBe(true);
     expect(fixture.cluster.sent[0]!.reply.body).toEqual({ echoed: true });
 
     // A tell from the same vintage still lands, and an unknown path still
     // answers with the path the client asked for.
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      from: CLIENT.toJSON(),
-      to: 'not/a/real/path',
-      askId: 'ask-legacy-2',
-      body: {},
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        from: CLIENT.toJSON(),
+        to: 'not/a/real/path',
+        askId: 'ask-legacy-2',
+        body: {},
+      },
+      CLIENT,
+    );
     await awaitCondition(() => fixture.cluster.sent.length === 2, {
       label: 'the legacy unknown-path ask was answered',
     });
@@ -463,13 +512,16 @@ describe('ClusterClientReceptionist — a sender the payload names', () => {
     const fixture = startFixture('receptionist-mismatch-malformed');
     const malformed = { systemName: '', host: 42, port: 'not-a-port' };
 
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      from: malformed as unknown as NodeAddressData,
-      to: 'echo',
-      askId: 'ask-malformed-1',
-      body: { hello: true },
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        from: malformed as unknown as NodeAddressData,
+        to: 'echo',
+        askId: 'ask-malformed-1',
+        body: { hello: true },
+      },
+      CLIENT,
+    );
     await awaitReply(fixture);
 
     expect(fixture.cluster.sent[0]!.reply.ok).toBe(true);

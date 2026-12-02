@@ -53,7 +53,11 @@ class ProbeSocketActor extends TcpSocketActor {
 
 /** Collects what the actor pushes at its `target`, without an ActorSystem. */
 function collectingTarget(received: unknown[]): ActorRef<unknown> {
-  return { tell: (message: unknown) => { received.push(message); } } as unknown as ActorRef<unknown>;
+  return {
+    tell: (message: unknown) => {
+      received.push(message);
+    },
+  } as unknown as ActorRef<unknown>;
 }
 
 /**
@@ -74,18 +78,14 @@ function countCopiedBytes(body: () => void): number {
     copied += source.length;
     originalSet.call(this, source, offset);
   };
-  prototype.copyWithin = function (
-    this: Uint8Array, target: number, start: number, end?: number,
-  ): Uint8Array {
+  prototype.copyWithin = function (this: Uint8Array, target: number, start: number, end?: number): Uint8Array {
     copied += Math.max(0, Math.min(end ?? this.length, this.length) - Math.max(start, 0));
     return originalCopyWithin.call(this, target, start, end);
   };
   // Annotated `Uint8Array<ArrayBuffer>`, the narrower buffer type `slice`
   // declares: it always allocates, so the result can never be backed by a
   // `SharedArrayBuffer`, and the wider `Uint8Array` would not be assignable.
-  prototype.slice = function (
-    this: Uint8Array, start?: number, end?: number,
-  ): Uint8Array<ArrayBuffer> {
+  prototype.slice = function (this: Uint8Array, start?: number, end?: number): Uint8Array<ArrayBuffer> {
     const result = originalSlice.call(this, start, end);
     copied += result.length;
     return result;
@@ -102,7 +102,7 @@ function countCopiedBytes(body: () => void): number {
 
 const CHUNK_BYTES = 64;
 const CHUNK_COUNT = 4_096;
-const STREAM_BYTES = CHUNK_BYTES * CHUNK_COUNT;   // 256 KiB, well under the 1 MiB cap
+const STREAM_BYTES = CHUNK_BYTES * CHUNK_COUNT; // 256 KiB, well under the 1 MiB cap
 
 describe('TcpSocketActor — what a delimiter-free stream costs (#610)', () => {
   test('buffering is linear in the bytes received, not quadratic', () => {
@@ -117,7 +117,7 @@ describe('TcpSocketActor — what a delimiter-free stream costs (#610)', () => {
       framing: { kind: 'lines' },
       target: collectingTarget(received),
     });
-    const chunk = new Uint8Array(CHUNK_BYTES).fill(0x78);   // 'x'
+    const chunk = new Uint8Array(CHUNK_BYTES).fill(0x78); // 'x'
 
     const copied = countCopiedBytes(() => {
       for (let sent = 0; sent < CHUNK_COUNT; sent++) actor.feed(chunk);
@@ -154,8 +154,7 @@ describe('TcpSocketActor — what a delimiter-free stream costs (#610)', () => {
 });
 
 /** The slab is private; its size is the only way to pin the two bounds on it. */
-const slabBytesOf = (buffer: TcpInboundBuffer): number =>
-  (buffer as unknown as { slab: Uint8Array }).slab.byteLength;
+const slabBytesOf = (buffer: TcpInboundBuffer): number => (buffer as unknown as { slab: Uint8Array }).slab.byteLength;
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
@@ -189,9 +188,9 @@ describe('TcpInboundBuffer', () => {
     const chunk = encode('anything');
     const extraction = buffer.push(chunk, { kind: 'bytes' });
     expect(extraction.frames).toEqual([chunk]);
-    expect(extraction.frames[0]).toBe(chunk);   // same reference: no copy at all
+    expect(extraction.frames[0]).toBe(chunk); // same reference: no copy at all
     expect(buffer.pendingBytes()).toBe(0);
-    expect(slabBytesOf(buffer)).toBe(0);        // and nothing was ever allocated
+    expect(slabBytesOf(buffer)).toBe(0); // and nothing was ever allocated
   });
 
   test('a delivered frame is a copy, not a window onto the slab', () => {

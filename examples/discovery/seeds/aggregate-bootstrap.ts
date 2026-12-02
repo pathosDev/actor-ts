@@ -19,8 +19,10 @@ async function main(): Promise<void> {
   // Simulate a K8s provider that would return pod IPs in production; here we
   // fake `fetchEndpoints` to show the shape.
   const k8sOptions = KubernetesApiSeedProviderOptions.create()
-    .withNamespace('default').withServiceName('cluster-app')
-    .withSystemName('my-app').withPort(2552)
+    .withNamespace('default')
+    .withServiceName('cluster-app')
+    .withSystemName('my-app')
+    .withPort(2552)
     .withFetchEndpoints(async () => {
       // In real life this hits the API.  For the demo we pretend nothing
       // is running yet — empty list forces fallback.
@@ -48,7 +50,10 @@ async function main(): Promise<void> {
   });
 
   const seeds = await chain.lookup();
-  console.log('chosen seeds:', seeds.map(s => s.toString()));
+  console.log(
+    'chosen seeds:',
+    seeds.map((s) => s.toString()),
+  );
 }
 
 void main();

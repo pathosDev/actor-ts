@@ -54,7 +54,7 @@ export function toStreamedRequest(request: HttpRequest): StreamedHttpRequest {
   if (streamed === undefined) {
     throw new Error(
       'streamedBody(): the request reached the handler without its body stream.  A middleware around this route '
-      + 'passed next() a request it built from scratch — build it as { ...request, … } so the stream rides along.',
+        + 'passed next() a request it built from scratch — build it as { ...request, … } so the stream rides along.',
     );
   }
   const { body: _unread, ...rest } = request;

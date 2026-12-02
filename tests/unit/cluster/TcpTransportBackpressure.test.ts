@@ -37,9 +37,16 @@ function throttledSocket(): ThrottledSocket {
     accepting: true,
     ended: false,
     destroyed: false,
-    write(data: Uint8Array): boolean { this.writes.push(data); return this.accepting; },
-    end(): void { this.ended = true; },
-    destroy(): void { this.destroyed = true; },
+    write(data: Uint8Array): boolean {
+      this.writes.push(data);
+      return this.accepting;
+    },
+    end(): void {
+      this.ended = true;
+    },
+    destroy(): void {
+      this.destroyed = true;
+    },
   };
 }
 
@@ -68,8 +75,16 @@ function connected(outboundQueueSize = 1_000): { transport: TcpTransport; socket
   transports.push(transport);
   const socket = throttledSocket();
   internals(transport).attachInbound(socket);
-  internals(transport).onData(socket, encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: peer.toJSON() }));
-  socket.writes.length = 0;  // the hello-ack
+  internals(transport).onData(
+    socket,
+    encodeFrame({
+      kind: 'hello',
+      wireVersion: CLUSTER_WIRE_VERSION,
+      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+      self: peer.toJSON(),
+    }),
+  );
+  socket.writes.length = 0; // the hello-ack
   return { transport, socket, log };
 }
 

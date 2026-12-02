@@ -75,13 +75,9 @@ function internals(cluster: Cluster): ClusterInternals {
  * that is also its own leader.  The two thresholds keep their defaults — the
  * detector is driven by back-dating its sample, not by waiting for them.
  */
-async function startNode(
-  systemName: string, port: number, failureDetectorAutoDown = false,
-): Promise<NodeHandle> {
+async function startNode(systemName: string, port: number, failureDetectorAutoDown = false): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, SELF_HOST, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -99,26 +95,16 @@ async function startNode(
   return { system, cluster, address };
 }
 
-const peerAddress = (systemName: string, port: number): NodeAddress =>
-  new NodeAddress(systemName, PEER_HOST, port);
+const peerAddress = (systemName: string, port: number): NodeAddress => new NodeAddress(systemName, PEER_HOST, port);
 
 /**
  * Merge a peer's own record, as its gossip would carry it.  `from` is the peer
  * itself, which is the one claim `maySpeakFor` always admits — otherwise no
  * node could ever join.
  */
-function gossipSelfRecord(
-  cluster: Cluster,
-  peer: NodeAddress,
-  status: MemberStatus,
-  version: number = Date.now(),
-): void {
+function gossipSelfRecord(cluster: Cluster, peer: NodeAddress, status: MemberStatus, version: number = Date.now()): void {
   const data: MemberData = { address: peer.toJSON(), status, version, roles: [] };
-  internals(cluster).mergeMember(
-    peer,
-    'up',
-    status === 'removed' ? { ...data, removedAt: Date.now() } : data,
-  );
+  internals(cluster).mergeMember(peer, 'up', status === 'removed' ? { ...data, removedAt: Date.now() } : data);
 }
 
 /** Pretend the last thing heard from `peer` arrived `agoMs` ago. */
@@ -132,14 +118,15 @@ function subscribeRecording(
 ): { readonly seen: ClusterEvent[]; readonly unsubscribe: () => void } {
   const seen: ClusterEvent[] = [];
   const unsubscribe = cluster.subscribe(
-    (event) => { seen.push(event); },
+    (event) => {
+      seen.push(event);
+    },
     replayMode === undefined ? undefined : { replayMode },
   );
   return { seen, unsubscribe };
 }
 
-const names = (events: ReadonlyArray<ClusterEvent>): ReadonlyArray<string> =>
-  events.map((event) => event.constructor.name);
+const names = (events: ReadonlyArray<ClusterEvent>): ReadonlyArray<string> => events.map((event) => event.constructor.name);
 
 const subjectsOf = <T extends ClusterEvent>(
   events: ReadonlyArray<ClusterEvent>,
@@ -153,8 +140,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -173,8 +168,11 @@ describe('the replay a subscriber gets on attach (#161)', () => {
     // Address order, so the sequence is the same on every run: self sorts
     // below both peers (…161.1 < …161.2), and 9391 below 9392.
     expect(names(seen)).toEqual([
-      'MemberJoined', 'MemberUp', 'SelfUp',
-      'MemberJoined', 'MemberUp',
+      'MemberJoined',
+      'MemberUp',
+      'SelfUp',
+      'MemberJoined',
+      'MemberUp',
       'MemberJoined',
       'LeaderChanged',
     ]);
@@ -228,10 +226,11 @@ describe('the replay a subscriber gets on attach (#161)', () => {
     // event replay, and `unreachable` is a subset of `members` rather than a
     // set beside it — an unreachable peer is still a member.
     expect(snapshot.members.map((member) => member.address.toString())).toEqual([
-      node.address.toString(), upPeer.toString(), lostPeer.toString(),
+      node.address.toString(),
+      upPeer.toString(),
+      lostPeer.toString(),
     ]);
-    expect(snapshot.unreachable.map((member) => member.address.toString()))
-      .toEqual([lostPeer.toString()]);
+    expect(snapshot.unreachable.map((member) => member.address.toString())).toEqual([lostPeer.toString()]);
     expect(snapshot.leader.toNullable()?.address.toString()).toBe(node.address.toString());
   });
 
@@ -265,7 +264,7 @@ describe('the replay a subscriber gets on attach (#161)', () => {
   });
 });
 
-describe('ReachabilityChanged — this node\'s own detector (#161)', () => {
+describe("ReachabilityChanged — this node's own detector (#161)", () => {
   const reachabilityIn = (events: ReadonlyArray<ClusterEvent>): ReadonlyArray<string> =>
     events
       .filter((event): event is ReachabilityChanged => event instanceof ReachabilityChanged)
@@ -376,8 +375,12 @@ describe('the order events are dispatched in (#1427)', () => {
 
   /** Records what the stream delivered to an actor — the subscriber the overview names. */
   class StreamCollector extends Actor<ClusterEvent> {
-    constructor(private readonly received: ClusterEvent[]) { super(); }
-    override onReceive(event: ClusterEvent): void { this.received.push(event); }
+    constructor(private readonly received: ClusterEvent[]) {
+      super();
+    }
+    override onReceive(event: ClusterEvent): void {
+      this.received.push(event);
+    }
   }
 
   type DowningScenario = {
@@ -409,11 +412,14 @@ describe('the order events are dispatched in (#1427)', () => {
       streamed.push(event.constructor.name);
     });
     const streamBeforeTheListener: string[] = [];
-    node.cluster.subscribe((event) => {
-      if (!(event instanceof MemberUnreachable)) return;
-      streamBeforeTheListener.push(...streamed);
-      node.cluster.down(event.member.address);
-    }, { replayMode: 'snapshot' });
+    node.cluster.subscribe(
+      (event) => {
+        if (!(event instanceof MemberUnreachable)) return;
+        streamBeforeTheListener.push(...streamed);
+        node.cluster.down(event.member.address);
+      },
+      { replayMode: 'snapshot' },
+    );
     const { seen: behind } = subscribeRecording(node.cluster, 'snapshot');
     behind.length = 0;
 

@@ -169,16 +169,24 @@ const FOREIGN_OWNER_SHAPES: ReadonlyArray<readonly [shape: string, document: str
   ['an owner that only begins with the right one', 'https://github.com/pathosDevelopment/actor-ts\n', 1],
   ['a template literal whose owner nobody can read off the page', 'href={`https://github.com/${owner}/actor-ts`}\n', 1],
   ['CRLF line endings', 'one\r\ntwo\r\n[x](https://github.com/someone-else/actor-ts)\r\n', 3],
-  ['a correct link earlier on the same line', '[a](https://github.com/pathosDev/actor-ts/issues/1), [b](https://github.com/someone-else/actor-ts/issues/2)\n', 1],
+  [
+    'a correct link earlier on the same line',
+    '[a](https://github.com/pathosDev/actor-ts/issues/1), [b](https://github.com/someone-else/actor-ts/issues/2)\n',
+    1,
+  ],
 ];
 
 /** Addresses the scanner must leave alone, with how many of them name the owner. */
 const NOT_FOREIGN: ReadonlyArray<readonly [shape: string, document: string, ownersLinks: number]> = [
   ['the owner itself', '([#960](https://github.com/pathosDev/actor-ts/issues/960))', 1],
-  ['the owner in another case, which GitHub resolves to the same account', 'https://github.com/pathosdev/actor-ts and HTTPS://GITHUB.COM/PATHOSDEV/ACTOR-TS', 2],
+  [
+    'the owner in another case, which GitHub resolves to the same account',
+    'https://github.com/pathosdev/actor-ts and HTTPS://GITHUB.COM/PATHOSDEV/ACTOR-TS',
+    2,
+  ],
   ['the clone URL', 'git clone https://github.com/pathosDev/actor-ts.git', 1],
   ['the raw host', 'https://raw.githubusercontent.com/pathosDev/actor-ts/main/x.png', 1],
-  ['another owner\'s other repository', 'https://github.com/gvergnaud/ts-pattern', 0],
+  ["another owner's other repository", 'https://github.com/gvergnaud/ts-pattern', 0],
   ['a repository whose name only begins with actor-ts', 'https://github.com/someone-else/actor-ts-extras', 0],
   ['a host whose name only ends in github.com', 'https://notgithub.com/someone-else/actor-ts', 0],
 ];
@@ -187,14 +195,20 @@ describe('links into this repository name its owner', () => {
   test('the scanner flags a foreign owner in every place a page can carry a link', () => {
     for (const [shape, document, line] of FOREIGN_OWNER_SHAPES) {
       const foreign = repositoryAddresses(document).filter((address) => !namesTheOwner(address));
-      expect(foreign.map((address) => address.line), shape).toEqual([line]);
+      expect(
+        foreign.map((address) => address.line),
+        shape,
+      ).toEqual([line]);
     }
   });
 
   test('the scanner leaves the owner alone, in any case, and other repositories too', () => {
     for (const [shape, document, ownersLinks] of NOT_FOREIGN) {
       const addresses = repositoryAddresses(document);
-      expect(addresses.filter((address) => !namesTheOwner(address)), shape).toEqual([]);
+      expect(
+        addresses.filter((address) => !namesTheOwner(address)),
+        shape,
+      ).toEqual([]);
       expect(addresses.filter(namesTheOwner).length, shape).toBe(ownersLinks);
     }
   });
@@ -209,7 +223,12 @@ describe('links into this repository name its owner', () => {
         mkdirSync(dirname(join(root, file)), { recursive: true });
         writeFileSync(join(root, file), '# page\n');
       }
-      expect([...contentFiles(root)].sort()).toEqual(['de/api/handwritten.md', 'guide.markdown', 'index.mdx', 'notes/stub.mdown']);
+      expect([...contentFiles(root)].sort()).toEqual([
+        'de/api/handwritten.md',
+        'guide.markdown',
+        'index.mdx',
+        'notes/stub.mdown',
+      ]);
       // The listing the real tree is held to below follows the same rule.
       expect([...listedFiles(root)].sort()).toEqual(['de/api/handwritten.md', 'guide.markdown', 'index.mdx', 'notes/stub.mdown']);
     } finally {
@@ -220,8 +239,14 @@ describe('links into this repository name its owner', () => {
   test('the walk read every file of the real content tree, in every section and both languages', () => {
     const walked = new Set(contentPages);
     const listed = new Set(listedFiles(CONTENT_ROOT));
-    expect([...listed].filter((page) => !walked.has(page)), 'files under the content root the walk never read').toEqual([]);
-    expect([...walked].filter((page) => !listed.has(page)), 'files the walk read that the listing does not hold').toEqual([]);
+    expect(
+      [...listed].filter((page) => !walked.has(page)),
+      'files under the content root the walk never read',
+    ).toEqual([]);
+    expect(
+      [...walked].filter((page) => !listed.has(page)),
+      'files the walk read that the listing does not hold',
+    ).toEqual([]);
   });
 
   test('the owner constant is the repository the package manifest names', () => {
@@ -231,7 +256,7 @@ describe('links into this repository name its owner', () => {
     expect(repositoryAddresses(manifest.repository.url).map((address) => address.owner)).toEqual([REPOSITORY_OWNER]);
   });
 
-  test('the scan read both languages, the root files and the site configuration, and found the owner\'s links in each', () => {
+  test("the scan read both languages, the root files and the site configuration, and found the owner's links in each", () => {
     // Guards the guard: a wrong root, a walk that stops early or a pattern
     // that matches nothing would pass the last test by finding nothing to
     // object to.  The owner's own links — 170 when this was written — are
@@ -251,13 +276,11 @@ describe('links into this repository name its owner', () => {
 
   test('no page, root file or site setting links the repository under another owner', () => {
     const foreign = found.filter((address) => !namesTheOwner(address));
-    const report = foreign
-      .map(({ path, line, address }) => `  ${path}:${line}: ${address}`)
-      .join('\n');
+    const report = foreign.map(({ path, line, address }) => `  ${path}:${line}: ${address}`).join('\n');
     expect(
       foreign,
       `${foreign.length} link(s) address actor-ts under an owner other than ${REPOSITORY_OWNER}, which is a `
-      + `different repository or none at all. Point them at github.com/${REPOSITORY_OWNER}/actor-ts:\n${report}`,
+        + `different repository or none at all. Point them at github.com/${REPOSITORY_OWNER}/actor-ts:\n${report}`,
     ).toEqual([]);
   });
 });

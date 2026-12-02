@@ -1,9 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  ChatRoomActor,
-  HISTORY_LIMIT,
-  SNAPSHOT_EVERY_N_EVENTS,
-} from '../../../examples/chat/backend/actors/ChatRoomActor.js';
+import { ChatRoomActor, HISTORY_LIMIT, SNAPSHOT_EVERY_N_EVENTS } from '../../../examples/chat/backend/actors/ChatRoomActor.js';
 
 /**
  * Regression test for #102 — `ChatRoomActor` registers a snapshot

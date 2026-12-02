@@ -25,35 +25,66 @@ export async function run({ actorTs, loadEntry }) {
   const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
   const http = await loadEntry('http');
   const {
-    HttpExtensionId, NativeHttpBackend, NativeHttpBackendOptions, HttpError,
-    WebsocketServerActor, websocket, completeJson, complete, concat, get, path, post,
+    HttpExtensionId,
+    NativeHttpBackend,
+    NativeHttpBackendOptions,
+    HttpError,
+    WebsocketServerActor,
+    websocket,
+    completeJson,
+    complete,
+    concat,
+    get,
+    path,
+    post,
   } = http;
 
   class Echo extends WebsocketServerActor {
-    onMessage(message) { this.reply({ pong: message.n }); }
+    onMessage(message) {
+      this.reply({ pong: message.n });
+    }
   }
 
   for (const listener of ['runtime', 'node']) {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create(`smoke-native-${listener}`, systemOptions);
     let binding;
     try {
       const echo = system.spawn(Echo, 'echo');
-      const backendOptions = NativeHttpBackendOptions.create()
-        .withMaxBodyBytes(CAP_BYTES)
-        .withListener(listener);
-      const websocketUsable = listener === 'runtime' || await canLoad('ws');
+      const backendOptions = NativeHttpBackendOptions.create().withMaxBodyBytes(CAP_BYTES).withListener(listener);
+      const websocketUsable = listener === 'runtime' || (await canLoad('ws'));
       const routes = concat(
-        path('items', path(':id', get((request) => completeJson(200, { id: request.params.id, x: request.query.x, method: request.method })))),
-        path('upload', post((request) => completeJson(200, { length: request.body ? request.body.byteLength : 0 }))),
-        path('stream', get(() => complete(200, streamOf(['alpha-', 'beta-', 'gamma'])))),
-        path('boom', get(() => { throw new Error('leaky detail'); })),
-        path('teapot', get(() => { throw new HttpError(418, 'short and stout'); })),
+        path(
+          'items',
+          path(
+            ':id',
+            get((request) => completeJson(200, { id: request.params.id, x: request.query.x, method: request.method })),
+          ),
+        ),
+        path(
+          'upload',
+          post((request) => completeJson(200, { length: request.body ? request.body.byteLength : 0 })),
+        ),
+        path(
+          'stream',
+          get(() => complete(200, streamOf(['alpha-', 'beta-', 'gamma']))),
+        ),
+        path(
+          'boom',
+          get(() => {
+            throw new Error('leaky detail');
+          }),
+        ),
+        path(
+          'teapot',
+          get(() => {
+            throw new HttpError(418, 'short and stout');
+          }),
+        ),
         ...(websocketUsable ? [websocket('/ws', echo)] : []),
       );
-      binding = await system.extension(HttpExtensionId)
+      binding = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .useBackend(new NativeHttpBackend(backendOptions))
         .bind(routes);
@@ -65,10 +96,16 @@ export async function run({ actorTs, loadEntry }) {
       assert(item.headers.get('x-content-type-options') === 'nosniff', `${label} the default security header is missing`);
       const itemBody = await item.json();
       assert(itemBody.id === 'a b', `${label} the path parameter was not decoded: ${JSON.stringify(itemBody)}`);
-      assert(Array.isArray(itemBody.x) && itemBody.x.join(',') === '1,2', `${label} a repeated query parameter was not an array: ${JSON.stringify(itemBody)}`);
+      assert(
+        Array.isArray(itemBody.x) && itemBody.x.join(',') === '1,2',
+        `${label} a repeated query parameter was not an array: ${JSON.stringify(itemBody)}`,
+      );
 
       const head = await fetch(`${base}/items/7`, { method: 'HEAD' });
-      assert(head.status === 200 && (await head.text()) === '', `${label} HEAD on a GET route answered ${head.status} with a body`);
+      assert(
+        head.status === 200 && (await head.text()) === '',
+        `${label} HEAD on a GET route answered ${head.status} with a body`,
+      );
 
       const within = await fetch(`${base}/upload`, { method: 'POST', body: 'x'.repeat(100) });
       assert(within.status === 200 && (await within.json()).length === 100, `${label} a body under the cap was not read whole`);
@@ -85,13 +122,22 @@ export async function run({ actorTs, loadEntry }) {
 
       const boom = await fetch(`${base}/boom`);
       const boomBody = await boom.text();
-      assert(boom.status === 500 && !boomBody.includes('leaky'), `${label} an unhandled throw answered ${boom.status} ${boomBody}`);
+      assert(
+        boom.status === 500 && !boomBody.includes('leaky'),
+        `${label} an unhandled throw answered ${boom.status} ${boomBody}`,
+      );
 
       const teapot = await fetch(`${base}/teapot`);
-      assert(teapot.status === 418 && (await teapot.json()).error === 'short and stout', `${label} an HttpError lost its status or message`);
+      assert(
+        teapot.status === 418 && (await teapot.json()).error === 'short and stout',
+        `${label} an HttpError lost its status or message`,
+      );
 
       const missing = await fetch(`${base}/nowhere`);
-      assert(missing.status === 404 && missing.headers.get('x-content-type-options') === 'nosniff', `${label} the framework 404 answered ${missing.status}`);
+      assert(
+        missing.status === 404 && missing.headers.get('x-content-type-options') === 'nosniff',
+        `${label} the framework 404 answered ${missing.status}`,
+      );
       await missing.text();
 
       if (websocketUsable && typeof globalThis.WebSocket === 'function') {
@@ -111,7 +157,10 @@ function streamOf(parts) {
   return new ReadableStream({
     async pull(controller) {
       await new Promise((resolve) => setTimeout(resolve, 1));
-      if (index >= parts.length) { controller.close(); return; }
+      if (index >= parts.length) {
+        controller.close();
+        return;
+      }
       controller.enqueue(encoder.encode(parts[index++]));
     },
   });
@@ -158,7 +207,10 @@ function chunkedOverCap(port) {
 function websocketRoundTrip(url, n) {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
-    const timer = setTimeout(() => { socket.close(); reject(new Error('no WebSocket reply within 5s')); }, 5000);
+    const timer = setTimeout(() => {
+      socket.close();
+      reject(new Error('no WebSocket reply within 5s'));
+    }, 5000);
     socket.onopen = () => socket.send(JSON.stringify({ n }));
     socket.onmessage = (event) => {
       clearTimeout(timer);
@@ -166,7 +218,10 @@ function websocketRoundTrip(url, n) {
       socket.close();
       resolve(reply.pong);
     };
-    socket.onerror = () => { clearTimeout(timer); reject(new Error('the WebSocket errored')); };
+    socket.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error('the WebSocket errored'));
+    };
   });
 }
 

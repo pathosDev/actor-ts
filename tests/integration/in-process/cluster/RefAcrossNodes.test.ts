@@ -6,7 +6,6 @@ import { Nobody } from '../../../../src/ActorRef.js';
 import type { ActorRef } from '../../../../src/ActorRef.js';
 import { Cluster } from '../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../src/cluster/ClusterOptions.js';
-import { ClusterSharding } from '../../../../src/cluster/sharding/ClusterSharding.js';
 import { StartShardingOptions } from '../../../../src/cluster/sharding/StartShardingOptions.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import { InMemoryTransport } from '../../../../src/cluster/Transport.js';
@@ -20,23 +19,15 @@ import { awaitCondition, sleep } from '../../../util/AwaitCondition.js';
  * the shared helper (#418), which names the awaited state in its timeout
  * message instead of only the elapsed budget.
  */
-const waitFor = (
-  predicate: () => boolean,
-  timeoutMs = 5_000,
-  label = 'the awaited cross-node state',
-): Promise<void> => awaitCondition(predicate, { timeoutMs, intervalMs: 25, label });
+const waitFor = (predicate: () => boolean, timeoutMs = 5_000, label = 'the awaited cross-node state'): Promise<void> =>
+  awaitCondition(predicate, { timeoutMs, intervalMs: 25, label });
 
 type Node = {
   readonly sys: ActorSystem;
   readonly cluster: Cluster;
 };
 
-async function startNode(
-  systemName: string,
-  port: number,
-  seeds: string[] = [],
-  roles: string[] = [],
-): Promise<Node> {
+async function startNode(systemName: string, port: number, seeds: string[] = [], roles: string[] = []): Promise<Node> {
   const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(systemName, sysOptions);
   const clusterOptions = ClusterOptions.create()
@@ -78,12 +69,14 @@ describe('ActorRef serialisation across cluster nodes', () => {
 
     const received: string[] = [];
     class Probe extends Actor<string> {
-      override onReceive(m: string): void { received.push(m); }
+      override onReceive(m: string): void {
+        received.push(m);
+      }
     }
 
     const sysName = 'ref-xnode';
     // Node A carries role "hoster" — sharding will place every shard there.
-    const nodeA = await startNode(sysName, 58_001, [],                     ['hoster']);
+    const nodeA = await startNode(sysName, 58_001, [], ['hoster']);
     const nodeB = await startNode(sysName, 58_002, [`${sysName}@h:58001`], []);
 
     await waitFor(() => nodeA.cluster.upMembers().length === 2);
@@ -139,11 +132,13 @@ describe('ActorRef serialisation across cluster nodes', () => {
     // This actor doesn't care about the ref — it just captures what it saw.
     const seen: Array<ActorRef<string>> = [];
     class Capturer extends Actor<Command> {
-      override onReceive(m: Command): void { seen.push(m.stashRef); }
+      override onReceive(m: Command): void {
+        seen.push(m.stashRef);
+      }
     }
 
     const sysName = 'ref-remote';
-    const nodeA = await startNode(sysName, 58_101, [],                     ['hoster']);
+    const nodeA = await startNode(sysName, 58_101, [], ['hoster']);
     const nodeB = await startNode(sysName, 58_102, [`${sysName}@h:58101`], []);
 
     await waitFor(() => nodeA.cluster.upMembers().length === 2);
@@ -172,11 +167,7 @@ describe('ActorRef serialisation across cluster nodes', () => {
     // Forge a RemoteActorRef pointing at some OTHER (fake) third node and
     // send it as part of the payload.  The receiver on A must reconstruct a
     // RemoteActorRef with the SAME target (not back to B the sender).
-    const fake = new RemoteActorRef(
-      new NodeAddress('other', 'elsewhere', 9999),
-      'actor-ts://other/user/stashed',
-      nodeB.cluster,
-    );
+    const fake = new RemoteActorRef(new NodeAddress('other', 'elsewhere', 9999), 'actor-ts://other/user/stashed', nodeB.cluster);
     bRegion.tell({ stashRef: fake });
 
     await waitFor(() => seen.length >= 1, 5_000);
@@ -202,7 +193,7 @@ describe('ActorRef serialisation across cluster nodes', () => {
     }
 
     const sysName = 'ref-nobody';
-    const nodeA = await startNode(sysName, 58_201, [],                     ['hoster']);
+    const nodeA = await startNode(sysName, 58_201, [], ['hoster']);
     const nodeB = await startNode(sysName, 58_202, [`${sysName}@h:58201`], []);
 
     await waitFor(() => nodeA.cluster.upMembers().length === 2);
@@ -247,7 +238,9 @@ describe('ActorRef serialisation across cluster nodes', () => {
     type Command = { kind: 'ping'; id: string; replyTo: ActorRef<string> };
 
     class Echo extends Actor<Command> {
-      override onReceive(m: Command): void { m.replyTo.tell(`pong:${m.id}`); }
+      override onReceive(m: Command): void {
+        m.replyTo.tell(`pong:${m.id}`);
+      }
     }
 
     test('resolves with the remote actor’s reply', async () => {
@@ -258,11 +251,7 @@ describe('ActorRef serialisation across cluster nodes', () => {
         await waitFor(() => nodeB.cluster.upMembers().length === 2);
 
         const echo = nodeA.sys.spawn(Echo, 'echo');
-        const remote = new RemoteActorRef<Command>(
-          nodeA.cluster.selfAddress,
-          echo.path.toString(),
-          nodeB.cluster,
-        );
+        const remote = new RemoteActorRef<Command>(nodeA.cluster.selfAddress, echo.path.toString(), nodeB.cluster);
 
         expect(await remote.ask<string>({ kind: 'ping', id: 'solo' }, 3_000)).toBe('pong:solo');
       } finally {
@@ -285,11 +274,7 @@ describe('ActorRef serialisation across cluster nodes', () => {
         await waitFor(() => nodeB.cluster.upMembers().length === 2);
 
         const echo = nodeA.sys.spawn(Echo, 'echo');
-        const remote = new RemoteActorRef<Command>(
-          nodeA.cluster.selfAddress,
-          echo.path.toString(),
-          nodeB.cluster,
-        );
+        const remote = new RemoteActorRef<Command>(nodeA.cluster.selfAddress, echo.path.toString(), nodeB.cluster);
 
         const replies = await Promise.all([
           remote.ask<string>({ kind: 'ping', id: 'first' }, 3_000),
@@ -340,7 +325,9 @@ describe('ActorRef serialisation across cluster nodes', () => {
     type Command = { kind: 'ping'; id: string; replyTo: ActorRef<string> };
 
     class Echo extends Actor<Command> {
-      override onReceive(m: Command): void { m.replyTo.tell(`pong:${m.id}`); }
+      override onReceive(m: Command): void {
+        m.replyTo.tell(`pong:${m.id}`);
+      }
     }
 
     test('a ref built from the bare /user/… form asks and tells through to the actor', async () => {
@@ -352,7 +339,9 @@ describe('ActorRef serialisation across cluster nodes', () => {
 
         const received: string[] = [];
         class Sink extends Actor<string> {
-          override onReceive(m: string): void { received.push(m); }
+          override onReceive(m: string): void {
+            received.push(m);
+          }
         }
         nodeA.sys.spawn(Echo, 'echo');
         nodeA.sys.spawn(Sink, 'sink');
@@ -372,7 +361,9 @@ describe('ActorRef serialisation across cluster nodes', () => {
 
     test('watching a bare-path ref reports the target’s real death, not "never existed"', async () => {
       class Subject extends Actor<'stop'> {
-        override onReceive(): void { this.context.stopSelf(); }
+        override onReceive(): void {
+          this.context.stopSelf();
+        }
       }
       type WatcherCommand = { kind: 'watch'; subject: ActorRef };
       class Watcher extends Actor<WatcherCommand> {

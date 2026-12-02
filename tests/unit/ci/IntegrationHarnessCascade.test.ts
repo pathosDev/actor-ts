@@ -88,10 +88,7 @@ describe('the multi-node integration run ends when the last container exits', ()
   });
 
   test('the shutdown scenario is the one that closes every control port', () => {
-    const source = readFileSync(
-      join(REPOSITORY_ROOT, 'tests', 'integration', 'scenarios', '17-cluster-shutdown.ts'),
-      'utf8',
-    );
+    const source = readFileSync(join(REPOSITORY_ROOT, 'tests', 'integration', 'scenarios', '17-cluster-shutdown.ts'), 'utf8');
     expect(source).toContain("name: '17-cluster-shutdown'");
     expect(source).toContain("'/test/coordinated-shutdown'");
     // The controller can see ports, not processes; the process exit is

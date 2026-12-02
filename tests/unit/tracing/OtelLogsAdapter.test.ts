@@ -50,7 +50,9 @@ function makeFakeLogsApi(): FakeLogsApi {
   const emitted: OtelLogRecord[] = [];
   const getLoggerCalls: GetLoggerCall[] = [];
   const fakeLogger: OtelLoggerLike = {
-    emit(record) { emitted.push(record); },
+    emit(record) {
+      emitted.push(record);
+    },
   };
   const provider: OtelLoggerProviderLike = {
     getLogger(name, version) {
@@ -179,7 +181,11 @@ describe('otelLogger', () => {
 
   test('user can supply a pre-built logger to bypass getLogger', () => {
     let emittedHere = 0;
-    const externalLogger: OtelLoggerLike = { emit: () => { emittedHere++; } };
+    const externalLogger: OtelLoggerLike = {
+      emit: () => {
+        emittedHere++;
+      },
+    };
     const { api, getLoggerCalls } = makeFakeLogsApi();
     otelLogger({ api, logger: externalLogger }).info('routed');
     expect(emittedHere).toBe(1);
@@ -238,12 +244,15 @@ describe('OtelLogsAdapterOptions — the builder reaches the same logger as the 
       .withLoggerName('billing')
       .withLoggerVersion('2.4.0')
       .withLevel(LogLevel.Warn);
-    expectExactOptions({ ...otelLogsOptions }, {
-      api,
-      loggerName: 'billing',
-      loggerVersion: '2.4.0',
-      level: LogLevel.Warn,
-    });
+    expectExactOptions(
+      { ...otelLogsOptions },
+      {
+        api,
+        loggerName: 'billing',
+        loggerVersion: '2.4.0',
+        level: LogLevel.Warn,
+      },
+    );
   });
 
   test('withApi alone: the default name, no version, info level', () => {
@@ -272,18 +281,14 @@ describe('OtelLogsAdapterOptions — the builder reaches the same logger as the 
 
   test('a version alone keeps the default name', () => {
     const fake = makeFakeLogsApi();
-    const otelLogsOptions = OtelLogsAdapterOptions.create()
-      .withApi(fake.api)
-      .withLoggerVersion('2.4.0');
+    const otelLogsOptions = OtelLogsAdapterOptions.create().withApi(fake.api).withLoggerVersion('2.4.0');
     otelLogger(otelLogsOptions);
     expect(fake.getLoggerCalls).toEqual([[DEFAULT_OTEL_LOGGER_NAME, '2.4.0']]);
   });
 
   test('withLevel filters exactly as the plain level does', () => {
     const fake = makeFakeLogsApi();
-    const otelLogsOptions = OtelLogsAdapterOptions.create()
-      .withApi(fake.api)
-      .withLevel(LogLevel.Warn);
+    const otelLogsOptions = OtelLogsAdapterOptions.create().withApi(fake.api).withLevel(LogLevel.Warn);
     const log = otelLogger(otelLogsOptions);
     log.debug('d');
     log.info('i');
@@ -296,7 +301,11 @@ describe('OtelLogsAdapterOptions — the builder reaches the same logger as the 
   test('withLogger bypasses getLogger, so neither the name nor the version reaches it', () => {
     const fake = makeFakeLogsApi();
     const routed: OtelLogRecord[] = [];
-    const externalLogger: OtelLoggerLike = { emit: (record) => { routed.push(record); } };
+    const externalLogger: OtelLoggerLike = {
+      emit: (record) => {
+        routed.push(record);
+      },
+    };
     const otelLogsOptions = OtelLogsAdapterOptions.create()
       .withApi(fake.api)
       .withLogger(externalLogger)

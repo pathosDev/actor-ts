@@ -29,10 +29,7 @@ const VALID_ID = /^[A-Za-z0-9._-]{1,64}$/;
  * different id for everything downstream of it, so a caller that logs this
  * should name the header it came from rather than present it as the id.
  */
-export function requestIdOf(
-  request: HttpRequest,
-  headerName: string = DEFAULT_REQUEST_ID_HEADER,
-): string | undefined {
+export function requestIdOf(request: HttpRequest, headerName: string = DEFAULT_REQUEST_ID_HEADER): string | undefined {
   const value = request.headers[headerName.toLowerCase()];
   return value !== undefined && VALID_ID.test(value) ? value : undefined;
 }

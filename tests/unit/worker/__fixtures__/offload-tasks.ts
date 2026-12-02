@@ -19,7 +19,9 @@ export function boom(message: string): never {
 
 /** Never settles: what a task that hangs looks like to the pool. */
 export function hang(): Promise<never> {
-  return new Promise<never>(() => { /* forever */ });
+  return new Promise<never>(() => {
+    /* forever */
+  });
 }
 
 export function sumBytes(bytes: Uint8Array): number {

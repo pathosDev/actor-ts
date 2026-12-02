@@ -50,8 +50,11 @@ describe('a promotion that moves the leader (#1880)', () => {
       await spec.restart('a');
       const newRun = spec.clusterFor('a').selfAddress.incarnation;
       const address = spec.addressFor('a');
-      const seesNewRunUp = (observer: string): boolean => spec.clusterFor(observer).getMembers()
-        .some((member) => member.address.equals(address) && member.address.incarnation === newRun && member.status === 'up');
+      const seesNewRunUp = (observer: string): boolean =>
+        spec
+          .clusterFor(observer)
+          .getMembers()
+          .some((member) => member.address.equals(address) && member.address.incarnation === newRun && member.status === 'up');
       const others = ROLES.filter((role) => role !== 'a');
 
       // Settle what the restart's join already set moving, then go one gossip
@@ -62,8 +65,15 @@ describe('a promotion that moves the leader (#1880)', () => {
         await spec.advance(GOSSIP_INTERVAL_MS);
       }
 
-      const view = (observer: string): string => `${observer} sees a ${seesNewRunUp(observer) ? 'up' : 'not up yet'}, `
-        + `leader ${spec.clusterFor(observer).leader().fold(() => 'none', (member) => member.address.systemName)}`;
+      const view = (observer: string): string =>
+        `${observer} sees a ${seesNewRunUp(observer) ? 'up' : 'not up yet'}, `
+        + `leader ${spec
+          .clusterFor(observer)
+          .leader()
+          .fold(
+            () => 'none',
+            (member) => member.address.systemName,
+          )}`;
       for (const observer of others) {
         expect(view(observer)).toBe(`${observer} sees a up, leader a`);
       }

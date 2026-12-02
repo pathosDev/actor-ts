@@ -45,9 +45,7 @@ afterEach(async () => {
 });
 
 function startSystem(name: string): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   return system;
@@ -62,7 +60,9 @@ async function captureDeadLetters(system: ActorSystem): Promise<{ letters: DeadL
       this.system.eventStream.subscribe(this.self, DeadLetter);
       subscribed.value = true;
     }
-    override onReceive(letter: DeadLetter): void { letters.push(letter); }
+    override onReceive(letter: DeadLetter): void {
+      letters.push(letter);
+    }
   }
   system.spawn(Listener, 'dead-letter-listener');
   await awaitCondition(() => subscribed.value, { timeoutMs: 4_000, label: 'the dead-letter listener subscribed' });
@@ -80,7 +80,9 @@ async function captureDeadLetters(system: ActorSystem): Promise<{ letters: DeadL
 }
 
 class Sink extends Actor<unknown> {
-  override onReceive(): void { /* the mailbox is the unit under test */ }
+  override onReceive(): void {
+    /* the mailbox is the unit under test */
+  }
 }
 
 const envelope = <T>(message: T): Envelope<T> => ({ message, sender: null });
@@ -89,27 +91,27 @@ describe('reject refuses without throwing into the sender (#919)', () => {
   test('a plain tell from outside an actor does not throw, and the refusals are dead letters', async () => {
     const system = startSystem('919-outside');
     const capture = await captureDeadLetters(system);
-    const sinkOptions = ActorOptions.create<unknown>()
-      .withMailboxCapacity(2)
-      .withMailboxOverflow('reject');
+    const sinkOptions = ActorOptions.create<unknown>().withMailboxCapacity(2).withMailboxOverflow('reject');
     const sink = system.spawn(Sink, 'sink', sinkOptions);
 
-    expect(() => { for (let n = 1; n <= 6; n++) sink.tell(n); }).not.toThrow();
+    expect(() => {
+      for (let n = 1; n <= 6; n++) sink.tell(n);
+    }).not.toThrow();
     expect(await capture.settle()).toEqual([3, 4, 5, 6]);
   });
 
   test('an actor flooding a full reject mailbox is not failed or restarted for it', async () => {
     const system = startSystem('919-actor-sender');
     const capture = await captureDeadLetters(system);
-    const sinkOptions = ActorOptions.create<unknown>()
-      .withMailboxCapacity(2)
-      .withMailboxOverflow('reject');
+    const sinkOptions = ActorOptions.create<unknown>().withMailboxCapacity(2).withMailboxOverflow('reject');
     const sink = system.spawn(Sink, 'slow', sinkOptions);
     const restarts = { count: 0 };
 
     type FloodCommand = { readonly kind: 'flood'; readonly replyTo: ActorRef<number> };
     class Flooder extends Actor<FloodCommand> {
-      override preRestart(): void { restarts.count++; }
+      override preRestart(): void {
+        restarts.count++;
+      }
       override onReceive(command: FloodCommand): void {
         for (let n = 1; n <= 20; n++) sink.tell(n, this.self);
         command.replyTo.tell(20);
@@ -131,7 +133,9 @@ describe('reject refuses without throwing into the sender (#919)', () => {
     const mailbox = new BoundedMailbox<string>({
       capacity: 2,
       overflow: 'reject',
-      onDrop: (reason) => { reasons.push(reason); },
+      onDrop: (reason) => {
+        reasons.push(reason);
+      },
     });
     for (const s of ['a', 'b', 'c']) mailbox.enqueue(envelope(s));
     expect(mailbox.drainUser().map((e) => e.message)).toEqual(['a', 'b']);

@@ -23,10 +23,14 @@ export async function run({ actorTs, loadEntry }) {
     // Deliberately mixed tags in one batch: tags are per event, and the
     // CSV tag column plus the tags join table both have to keep them apart
     // on every runtime (#631).
-    const written = await journal.append('account-1', [
-      { event: 'created', tags: ['ledger'] },
-      { event: 'deposited:10', tags: ['ledger', 'deposit'] },
-    ], 0);
+    const written = await journal.append(
+      'account-1',
+      [
+        { event: 'created', tags: ['ledger'] },
+        { event: 'deposited:10', tags: ['ledger', 'deposit'] },
+      ],
+      0,
+    );
     const sequenceNumbers = written.map((e) => e.sequenceNr).join(',');
     if (sequenceNumbers !== '1,2') throw new Error(`expected seq 1,2 — got ${sequenceNumbers}`);
 
@@ -58,14 +62,20 @@ export async function run({ actorTs, loadEntry }) {
 
     // Rich payload types round-trip through the tagged payload codec (#888).
     // Also exercises the base64 fallback path per runtime (Buffer vs btoa).
-    await journal.append('account-1', [{
-      event: {
-        kind: 'rolesGranted',
-        roles: new Set(['ledger-admin', 'auditor']),
-        grantedAt: new Date('2024-06-01T12:00:00.000Z'),
-        raw: new Uint8Array([1, 2, 250]),
-      },
-    }], 3);
+    await journal.append(
+      'account-1',
+      [
+        {
+          event: {
+            kind: 'rolesGranted',
+            roles: new Set(['ledger-admin', 'auditor']),
+            grantedAt: new Date('2024-06-01T12:00:00.000Z'),
+            raw: new Uint8Array([1, 2, 250]),
+          },
+        },
+      ],
+      3,
+    );
     const [rich] = await journal.read('account-1', 4);
     if (!(rich.event.roles instanceof Set) || !rich.event.roles.has('auditor')) {
       throw new Error('Set did not survive the store round-trip');

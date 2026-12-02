@@ -38,12 +38,7 @@ export interface SnapshotStore {
    * error handling.  `save` is still permitted to reject for a genuine
    * write failure, and only for that.
    */
-  save<S = unknown>(
-    persistenceId: string,
-    seq: number,
-    state: S,
-    options?: PersistenceOptions,
-  ): Promise<Snapshot<S>>;
+  save<S = unknown>(persistenceId: string, seq: number, state: S, options?: PersistenceOptions): Promise<Snapshot<S>>;
 
   /**
    * Load the newest snapshot for `persistenceId`, or None if none exist.

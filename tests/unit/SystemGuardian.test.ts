@@ -9,9 +9,7 @@ import { SystemGroups } from '../../src/internal/SystemPaths.js';
 import { awaitCondition } from '../util/AwaitCondition.js';
 
 function newSystem(name = 'system-guardian'): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, systemOptions);
 }
 
@@ -20,7 +18,9 @@ class Idle extends Actor<string> {
 }
 
 class Boom extends Actor<string> {
-  override onReceive(_message: string): void { throw new Error('boom'); }
+  override onReceive(_message: string): void {
+    throw new Error('boom');
+  }
 }
 
 const idleActor = (): ActorFactory<string> => () => new Idle();
@@ -31,9 +31,7 @@ describe('ActorSystem._spawnSystemActor', () => {
 
     const ref = sys._spawnSystemActor(idleActor(), SystemGroups.clusterSharding, 'region-cart');
 
-    expect(ref.path.toString()).toBe(
-      'actor-ts://system-guardian/system/cluster/sharding/region-cart',
-    );
+    expect(ref.path.toString()).toBe('actor-ts://system-guardian/system/cluster/sharding/region-cart');
     await sys.terminate();
   });
 
@@ -42,9 +40,7 @@ describe('ActorSystem._spawnSystemActor', () => {
     const ref = sys._spawnSystemActor(idleActor(), SystemGroups.clusterPubSub, 'mediator');
 
     const walked = sys._resolvePath(['system', 'cluster', 'pubsub', 'mediator']);
-    const selected = await sys
-      .actorSelection('/system/cluster/pubsub/mediator')
-      .resolveOne(500);
+    const selected = await sys.actorSelection('/system/cluster/pubsub/mediator').resolveOne(500);
 
     expect(walked.isSome()).toBe(true);
     expect(walked.getOrElse(null as never)?.path.toString()).toBe(ref.path.toString());
@@ -86,8 +82,7 @@ describe('ActorSystem._spawnSystemActor', () => {
     const sys = newSystem();
     await sys.terminate();
 
-    expect(() => sys._spawnSystemActor(idleActor(), SystemGroups.delivery, 'consumer-1'))
-      .toThrow(/terminated ActorSystem/);
+    expect(() => sys._spawnSystemActor(idleActor(), SystemGroups.delivery, 'consumer-1')).toThrow(/terminated ActorSystem/);
   });
 });
 
@@ -98,8 +93,7 @@ describe('system group policy', () => {
     sys._spawnSystemActor(idleActor(), SystemGroups.devtools, 'hub');
     sys._spawnSystemActor(idleActor(), SystemGroups.clusterPubSub, 'mediator');
 
-    const byName = (name: string): boolean | undefined =>
-      sys._inspectTree().find((cell) => cell.name === name)?.internal;
+    const byName = (name: string): boolean | undefined => sys._inspectTree().find((cell) => cell.name === name)?.internal;
 
     // Set on the group, inherited by its children — which is what keeps a
     // debugger from tracing itself.
@@ -114,11 +108,12 @@ describe('system group policy', () => {
     const sys = newSystem();
     const seen: string[] = [];
     const collector = sys.spawn(
-      () => new (class extends Actor<ActorRestarted | ActorStopped> {
-        override onReceive(event: ActorRestarted | ActorStopped): void {
-          seen.push(`${event.constructor.name}:${event.actor.path.name}`);
-        }
-      })(),
+      () =>
+        new (class extends Actor<ActorRestarted | ActorStopped> {
+          override onReceive(event: ActorRestarted | ActorStopped): void {
+            seen.push(`${event.constructor.name}:${event.actor.path.name}`);
+          }
+        })(),
       'collector',
     );
     sys.eventStream.subscribe(collector, ActorRestarted);
@@ -137,11 +132,12 @@ describe('system group policy', () => {
     const sys = newSystem();
     const seen: string[] = [];
     const collector = sys.spawn(
-      () => new (class extends Actor<ActorRestarted | ActorStopped> {
-        override onReceive(event: ActorRestarted | ActorStopped): void {
-          seen.push(`${event.constructor.name}:${event.actor.path.name}`);
-        }
-      })(),
+      () =>
+        new (class extends Actor<ActorRestarted | ActorStopped> {
+          override onReceive(event: ActorRestarted | ActorStopped): void {
+            seen.push(`${event.constructor.name}:${event.actor.path.name}`);
+          }
+        })(),
       'collector',
     );
     sys.eventStream.subscribe(collector, ActorRestarted);

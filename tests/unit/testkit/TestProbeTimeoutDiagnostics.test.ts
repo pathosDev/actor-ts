@@ -12,7 +12,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { TestKit } from '../../../src/testkit/TestKit.js';
 import { TestProbeOptions } from '../../../src/testkit/TestProbeOptions.js';
 
-class Pong { constructor(readonly id: number) {} }
+class Pong {
+  constructor(readonly id: number) {}
+}
 
 let kit: TestKit | null = null;
 

@@ -21,11 +21,7 @@ import type { WireMessage } from '../../../src/cluster/Protocol.js';
 import { TcpTransport } from '../../../src/cluster/Transport.js';
 import { BunTcpBackend } from '../../../src/runtime/tcp/BunTcpBackend.js';
 import { NodeTcpBackend } from '../../../src/runtime/tcp/NodeTcpBackend.js';
-import type {
-  TcpListener,
-  TcpSocketHandlers,
-  TcpSocketLike,
-} from '../../../src/runtime/tcp/TcpBackend.js';
+import type { TcpListener, TcpSocketHandlers, TcpSocketLike } from '../../../src/runtime/tcp/TcpBackend.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
 import { CLUSTER_WIRE_VERSION, MIN_CLUSTER_WIRE_VERSION } from '../../../src/cluster/WireVersion.js';
 
@@ -43,10 +39,16 @@ class CapturingLogger implements Logger {
   readonly warnings: Warning[] = [];
   debug(_message: string, ..._args: unknown[]): void {}
   info(_message: string, ..._args: unknown[]): void {}
-  warn(message: string, ...args: unknown[]): void { this.warnings.push({ message, args }); }
+  warn(message: string, ...args: unknown[]): void {
+    this.warnings.push({ message, args });
+  }
   error(_message: string, ..._args: unknown[]): void {}
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: Record<string, unknown>): Logger { return this; }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: Record<string, unknown>): Logger {
+    return this;
+  }
 }
 
 /** The slice of a `Connection` these tests reach for. */
@@ -83,7 +85,11 @@ const sockets: TcpSocketLike[] = [];
 afterEach(async () => {
   for (const transport of transports.splice(0)) await transport.shutdown();
   for (const socket of sockets.splice(0)) {
-    try { socket.destroy?.(); } catch { /* already gone */ }
+    try {
+      socket.destroy?.();
+    } catch {
+      /* already gone */
+    }
   }
   for (const listener of listeners.splice(0)) await listener.close();
 });
@@ -100,9 +106,16 @@ function recordingSocket(): RecordingSocket {
     writes: [],
     ended: false,
     destroyed: false,
-    write(data: Uint8Array): boolean { this.writes.push(data); return true; },
-    end(): void { this.ended = true; },
-    destroy(): void { this.destroyed = true; },
+    write(data: Uint8Array): boolean {
+      this.writes.push(data);
+      return true;
+    },
+    end(): void {
+      this.ended = true;
+    },
+    destroy(): void {
+      this.destroyed = true;
+    },
   };
 }
 
@@ -120,7 +133,9 @@ describe('the dial writes one hello (#1475)', () => {
       port: 0,
       tls: { cert: CERT, key: KEY },
       handlers: {
-        onOpen: (socket) => { sockets.push(socket); },
+        onOpen: (socket) => {
+          sockets.push(socket);
+        },
         onData: (socket, chunk) => {
           for (const message of decoder.push(chunk)) {
             received.push(message);
@@ -208,11 +223,17 @@ function heldDialer(transport: TcpTransport): HeldDial[] {
         reject = onReject;
       });
       const settled = { done: false };
-      connected.then(() => { settled.done = true; }, () => { settled.done = true; });
+      connected.then(
+        () => {
+          settled.done = true;
+        },
+        () => {
+          settled.done = true;
+        },
+      );
       const { signal } = options;
       signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
-      const handled = (): Promise<void> =>
-        awaitCondition(() => settled.done, { label: 'the dial settled' });
+      const handled = (): Promise<void> => awaitCondition(() => settled.done, { label: 'the dial settled' });
       dials.push({
         socket,
         signal,
@@ -318,11 +339,10 @@ describe('a dial that misses its deadline is given up, and says how far it got (
     expect(log.warnings.map((warning) => warning.message)).toEqual([
       `connected to ${target}, but no hello-ack came within 250 ms; dropping the connection and 1 buffered frame(s)`,
     ]);
-    expect({ destroyed: dials[0]!.socket.destroyed, ended: dials[0]!.socket.ended })
-      .toEqual({ destroyed: true, ended: false });
+    expect({ destroyed: dials[0]!.socket.destroyed, ended: dials[0]!.socket.ended }).toEqual({ destroyed: true, ended: false });
   });
 
-  test('a refused dial is one WARN, worded from the deadline, with the runtime\'s error attached', async () => {
+  test("a refused dial is one WARN, worded from the deadline, with the runtime's error attached", async () => {
     // One line on every runtime, and never the runtime's verdict: Bun on
     // Windows reports an unanswered SYN as ECONNREFUSED, so a line that
     // quoted the code would call a blackholed peer a refusal.  The error rides
@@ -334,10 +354,12 @@ describe('a dial that misses its deadline is given up, and says how far it got (
 
     await dials[0]!.fail(refused);
 
-    expect(log.warnings).toEqual([{
-      message: `could not connect to ${target} within 100 ms; dropping the connection and 1 buffered frame(s)`,
-      args: [refused],
-    }]);
+    expect(log.warnings).toEqual([
+      {
+        message: `could not connect to ${target} within 100 ms; dropping the connection and 1 buffered frame(s)`,
+        args: [refused],
+      },
+    ]);
   });
 
   test('a dial given up at its deadline is reported once, not again when its connect gives up', async () => {
@@ -375,8 +397,7 @@ describe('a dial that misses its deadline is given up, and says how far it got (
 
     await transport.shutdown();
 
-    expect({ destroyed: dials[0]!.socket.destroyed, ended: dials[0]!.socket.ended })
-      .toEqual({ destroyed: true, ended: false });
+    expect({ destroyed: dials[0]!.socket.destroyed, ended: dials[0]!.socket.ended }).toEqual({ destroyed: true, ended: false });
   });
 
   test('shutdown() still closes an acked dial in order, so what was written reaches the peer', async () => {
@@ -385,12 +406,14 @@ describe('a dial that misses its deadline is given up, and says how far it got (
     const { transport, dials } = dialling();
     transport.send(target, heartbeat(1));
     await dials[0]!.open();
-    internals(transport).onData(dials[0]!.socket, encodeFrame({ kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: target.toJSON() }));
+    internals(transport).onData(
+      dials[0]!.socket,
+      encodeFrame({ kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: target.toJSON() }),
+    );
 
     await transport.shutdown();
 
-    expect({ destroyed: dials[0]!.socket.destroyed, ended: dials[0]!.socket.ended })
-      .toEqual({ destroyed: false, ended: true });
+    expect({ destroyed: dials[0]!.socket.destroyed, ended: dials[0]!.socket.ended }).toEqual({ destroyed: false, ended: true });
   });
 });
 
@@ -405,9 +428,14 @@ describe('the deadline gives up a real dial, not just its bookkeeping (#1475)', 
       host: '127.0.0.1',
       port: 0,
       handlers: {
-        onOpen: (socket) => { accepted.push(socket); sockets.push(socket); },
+        onOpen: (socket) => {
+          accepted.push(socket);
+          sockets.push(socket);
+        },
         onData: () => {},
-        onClose: (socket) => { closed.push(socket); },
+        onClose: (socket) => {
+          closed.push(socket);
+        },
         onError: () => {},
       },
     });
@@ -468,7 +496,10 @@ describe('an acked dial is one peer, under however many keys', () => {
     transport.send(dialled, heartbeat(1));
     await dials[0]!.open();
 
-    internals(transport).onData(dials[0]!.socket, encodeFrame({ kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: announced.toJSON() }));
+    internals(transport).onData(
+      dials[0]!.socket,
+      encodeFrame({ kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: announced.toJSON() }),
+    );
     expect([...internals(transport).byPeer.keys()].sort()).toEqual([announced.toString(), dialled.toString()].sort());
 
     expect(transport.peers().map(String)).toEqual([announced.toString()]);
@@ -484,7 +515,10 @@ describe('an acked dial is one peer, under however many keys', () => {
     transport.send(address, heartbeat(1));
     await dials[0]!.open();
 
-    internals(transport).onData(dials[0]!.socket, encodeFrame({ kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: address.toJSON() }));
+    internals(transport).onData(
+      dials[0]!.socket,
+      encodeFrame({ kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: address.toJSON() }),
+    );
 
     expect(transport.peers().map(String)).toEqual([address.toString()]);
   });
@@ -500,7 +534,12 @@ describe('an acked dial is one peer, under however many keys', () => {
 describe('a crossing dial is not reported as a hijack', () => {
   /** Sorts after `self`, so `self`'s dial is the one the tie-break keeps. */
   const nodeB = new NodeAddress('dialler', '127.0.0.2', 2_552, 'test-run');
-  const helloFromB = encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: nodeB.toJSON() });
+  const helloFromB = encodeFrame({
+    kind: 'hello',
+    wireVersion: CLUSTER_WIRE_VERSION,
+    minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+    self: nodeB.toJSON(),
+  });
 
   test('the side whose dial survives turns the other away without crying hijack', async () => {
     const log = new CapturingLogger();
@@ -508,15 +547,15 @@ describe('a crossing dial is not reported as a hijack', () => {
     transports.push(transport);
     const dials = heldDialer(transport);
     transport.send(nodeB, heartbeat(1));
-    await dials[0]!.open();           // our dial: connected, hello written, no hello-ack yet
+    await dials[0]!.open(); // our dial: connected, hello written, no hello-ack yet
     const ours = internals(transport).byPeer.get(nodeB.toString());
 
     const theirs = recordingSocket();
     internals(transport).attachInbound(theirs);
     internals(transport).onData(theirs, helloFromB);
 
-    expect(theirs.destroyed).toBe(true);                                      // still turned away
-    expect(internals(transport).byPeer.get(nodeB.toString())).toBe(ours);     // our dial keeps the slot
+    expect(theirs.destroyed).toBe(true); // still turned away
+    expect(internals(transport).byPeer.get(nodeB.toString())).toBe(ours); // our dial keeps the slot
     expect(log.warnings.filter((warning) => warning.message.includes('hijack'))).toEqual([]);
   });
 
@@ -566,18 +605,29 @@ describe('a crossing dial is not reported as a hijack', () => {
       transport.send(peer, heartbeat(1));
       await dials[0]!.open();
       const dialled = dials[0]!.socket;
-      internals(transport).onData(dialled, encodeFrame({ kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: peer.toJSON() }));
+      internals(transport).onData(
+        dialled,
+        encodeFrame({ kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: peer.toJSON() }),
+      );
       const established = internals(transport).byPeer.get(peer.toString());
       expect(established).toBeDefined();
 
       const intruder = recordingSocket();
       internals(transport).attachInbound(intruder);
-      internals(transport).onData(intruder, encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: peer.toJSON() }));
+      internals(transport).onData(
+        intruder,
+        encodeFrame({
+          kind: 'hello',
+          wireVersion: CLUSTER_WIRE_VERSION,
+          minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+          self: peer.toJSON(),
+        }),
+      );
 
       expect(internals(transport).byPeer.get(peer.toString())).toBe(established);
       expect({ destroyed: dialled.destroyed, ended: dialled.ended }).toEqual({ destroyed: false, ended: false });
       expect(intruder.destroyed).toBe(true);
-      expect(intruder.writes).toEqual([]);                                     // no hello-ack for the newcomer
+      expect(intruder.writes).toEqual([]); // no hello-ack for the newcomer
 
       // The peer's traffic still goes where it went before the claim.
       const written = dialled.writes.length;

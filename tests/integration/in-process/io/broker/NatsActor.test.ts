@@ -38,8 +38,13 @@ type InboundCallback = (err: Error | null, message: NatsRawMessage) => void;
 
 class MockSubscription implements NatsSubscriptionLike {
   unsubscribed = false;
-  constructor(readonly subject: string, readonly callback: InboundCallback) {}
-  unsubscribe(): void { this.unsubscribed = true; }
+  constructor(
+    readonly subject: string,
+    readonly callback: InboundCallback,
+  ) {}
+  unsubscribe(): void {
+    this.unsubscribed = true;
+  }
 }
 
 class MockConnection implements NatsConnectionLike {
@@ -62,16 +67,25 @@ class MockConnection implements NatsConnectionLike {
     return subscription;
   }
 
-  async drain(): Promise<void> { this.drained = true; }
-  closed(): Promise<Error | undefined> { return this.closedPromise; }
+  async drain(): Promise<void> {
+    this.drained = true;
+  }
+  closed(): Promise<Error | undefined> {
+    return this.closedPromise;
+  }
 
   /** Subjects still subscribed on this connection. */
   get liveSubjects(): string[] {
-    return this.subscriptions.filter((s) => !s.unsubscribed).map((s) => s.subject).sort();
+    return this.subscriptions
+      .filter((s) => !s.unsubscribed)
+      .map((s) => s.subject)
+      .sort();
   }
 
   /** Simulate the server dropping the connection. */
-  simulateClose(cause?: Error): void { this.closeConnection(cause); }
+  simulateClose(cause?: Error): void {
+    this.closeConnection(cause);
+  }
 
   /** Deliver an inbound message to every live subscription on `subject`. */
   deliver(subject: string, payload: string, replyTo?: string): void {
@@ -118,20 +132,24 @@ class MockNatsActor extends NatsActor {
     return latest;
   }
 
-  publicConnectionState(): string { return this.connectionState; }
-  publicDesiredCount(): number { return this.desiredSubscriptionCount; }
+  publicConnectionState(): string {
+    return this.connectionState;
+  }
+  publicDesiredCount(): number {
+    return this.desiredSubscriptionCount;
+  }
 }
 
 /* --------------------------- Helpers ---------------------------- */
 
 class CapturingTarget extends Actor<NatsMessage> {
   readonly received: NatsMessage[] = [];
-  override onReceive(message: NatsMessage): void { this.received.push(message); }
+  override onReceive(message: NatsMessage): void {
+    this.received.push(message);
+  }
 }
 
-function spawnTarget(
-  system: ActorSystem, name: string,
-): { ref: ActorRef<NatsMessage>; target: CapturingTarget } {
+function spawnTarget(system: ActorSystem, name: string): { ref: ActorRef<NatsMessage>; target: CapturingTarget } {
   const target = new CapturingTarget();
   const ref = system.spawn(() => target as unknown as Actor<NatsMessage>, name);
   return { ref: ref as ActorRef<NatsMessage>, target };
@@ -147,9 +165,10 @@ function spawnTarget(
  */
 async function awaitReceived(target: CapturingTarget, count: number, what: string): Promise<void> {
   await awaitCondition(() => target.received.length >= count, {
-    timeoutMs: 4_000, label: `${what}: ${count} message(s) reached the target`,
+    timeoutMs: 4_000,
+    label: `${what}: ${count} message(s) reached the target`,
   });
-  await sleep(SETTLE_MS);  // the exact-count half of the claim; see SETTLE_MS
+  await sleep(SETTLE_MS); // the exact-count half of the claim; see SETTLE_MS
 }
 
 type Booted = {
@@ -168,7 +187,9 @@ async function bootActor(
   beforeStart: (actor: MockNatsActor) => void = () => {},
 ): Promise<Booted> {
   let resolveActor!: (actor: MockNatsActor) => void;
-  const ready = new Promise<MockNatsActor>((resolve) => { resolveActor = resolve; });
+  const ready = new Promise<MockNatsActor>((resolve) => {
+    resolveActor = resolve;
+  });
   const ref = system.spawnAnonymous(() => {
     const actor = new MockNatsActor(options);
     beforeStart(actor);
@@ -177,7 +198,8 @@ async function bootActor(
   });
   const actor = await ready;
   await awaitCondition(() => actor.firstConnectSettled, {
-    timeoutMs: 4_000, label: "the actor's first connect attempt settled",
+    timeoutMs: 4_000,
+    label: "the actor's first connect attempt settled",
   });
   return { ref: ref as ActorRef<NatsCommand>, actor };
 }
@@ -190,18 +212,16 @@ async function reconnect(actor: MockNatsActor): Promise<void> {
   // is where `applyDesiredSubscriptions` runs — so this waits for the replayed
   // subscriptions the callers read, not merely for the new connection object
   // to appear one turn earlier (#1145).
-  await awaitCondition(
-    () => actor.connections.length > connectionCount
-      && actor.publicConnectionState() === 'connected',
-    { timeoutMs: 4_000, label: 'the reconnect opened a connection and replayed its subscriptions' },
-  );
+  await awaitCondition(() => actor.connections.length > connectionCount && actor.publicConnectionState() === 'connected', {
+    timeoutMs: 4_000,
+    label: 'the reconnect opened a connection and replayed its subscriptions',
+  });
   // One caller counts the connections exactly; see SETTLE_MS.
   await sleep(SETTLE_MS);
 }
 
-const baseOptions = (): ReturnType<typeof NatsOptions.create> => NatsOptions.create()
-  .withServers(['nats://fake:4222'])
-  .withReconnect({ initialDelayMs: 10, maxDelayMs: 20, factor: 1 });
+const baseOptions = (): ReturnType<typeof NatsOptions.create> =>
+  NatsOptions.create().withServers(['nats://fake:4222']).withReconnect({ initialDelayMs: 10, maxDelayMs: 20, factor: 1 });
 
 /* ============================================================== */
 /* Tests                                                          */
@@ -212,10 +232,7 @@ describe('NatsActor — subscriptions on the live connection', () => {
     const system = createTestActorSystem({ name: 'nats-config' });
     try {
       const { ref, target } = spawnTarget(system, 'orders');
-      const { actor } = await bootActor(
-        system,
-        baseOptions().withSubscriptions([{ subject: 'orders.new', target: ref }]),
-      );
+      const { actor } = await bootActor(system, baseOptions().withSubscriptions([{ subject: 'orders.new', target: ref }]));
       expect(actor.publicConnectionState()).toBe('connected');
       expect(actor.connection.liveSubjects).toEqual(['orders.new']);
 
@@ -244,7 +261,8 @@ describe('NatsActor — subscriptions on the live connection', () => {
       // and both are 1 at t=0 — so this is a real transition to poll for, not
       // a condition that already holds.
       await awaitCondition(() => actor.publicDesiredCount() === 0, {
-        timeoutMs: 4_000, label: 'the unsubscribe removed the desired entry',
+        timeoutMs: 4_000,
+        label: 'the unsubscribe removed the desired entry',
       });
       expect(actor.connection.liveSubjects).toEqual([]);
       expect(actor.publicDesiredCount()).toBe(0);
@@ -270,9 +288,10 @@ describe('NatsActor — subscriptions on the live connection', () => {
       // revokes the old handle *before* issuing it — so once two exist, the
       // revocation has happened.
       await awaitCondition(() => actor.connection.subscriptions.length >= 2, {
-        timeoutMs: 4_000, label: 'the swap issued a second subscribe on the connection',
+        timeoutMs: 4_000,
+        label: 'the swap issued a second subscribe on the connection',
       });
-      await sleep(SETTLE_MS);  // the exact-count half of the claim; see SETTLE_MS
+      await sleep(SETTLE_MS); // the exact-count half of the claim; see SETTLE_MS
       // Exactly one live handle for the subject — the old one was revoked.
       expect(actor.connection.liveSubjects).toEqual(['events']);
 
@@ -294,10 +313,7 @@ describe('NatsActor — subscriptions across a reconnect (#504)', () => {
     const system = createTestActorSystem({ name: 'nats-reconnect-config' });
     try {
       const { ref, target } = spawnTarget(system, 'orders');
-      const { actor } = await bootActor(
-        system,
-        baseOptions().withSubscriptions([{ subject: 'orders.new', target: ref }]),
-      );
+      const { actor } = await bootActor(system, baseOptions().withSubscriptions([{ subject: 'orders.new', target: ref }]));
 
       await reconnect(actor);
       expect(actor.connections).toHaveLength(2);
@@ -328,7 +344,8 @@ describe('NatsActor — subscriptions across a reconnect (#504)', () => {
 
       natsRef.tell({ kind: 'subscribe', subject: 'audit.trail', target: audit.ref });
       await awaitCondition(() => actor.connection.liveSubjects.length >= 2, {
-        timeoutMs: 4_000, label: 'the runtime subscribe reached the connection',
+        timeoutMs: 4_000,
+        label: 'the runtime subscribe reached the connection',
       });
       // The assertion is an exact set; see SETTLE_MS.
       await sleep(SETTLE_MS);
@@ -353,14 +370,17 @@ describe('NatsActor — subscriptions across a reconnect (#504)', () => {
       const { ref: natsRef, actor } = await bootActor(
         system,
         baseOptions().withReconnect({ initialDelayMs: 80, maxDelayMs: 80, factor: 1 }),
-        (instance) => { instance.failNextConnects = 1; },
+        (instance) => {
+          instance.failNextConnects = 1;
+        },
       );
       expect(actor.publicConnectionState()).toBe('disconnected');
       expect(actor.connections).toHaveLength(0);
 
       natsRef.tell({ kind: 'subscribe', subject: 'late.arrival', target: ref });
       await awaitCondition(() => actor.publicDesiredCount() >= 1, {
-        timeoutMs: 4_000, label: 'the offline subscribe was remembered',
+        timeoutMs: 4_000,
+        label: 'the offline subscribe was remembered',
       });
       // The count assertion is exact; see SETTLE_MS.
       await sleep(SETTLE_MS);
@@ -370,7 +390,8 @@ describe('NatsActor — subscriptions across a reconnect (#504)', () => {
       // `connected` is set after `applyDesiredSubscriptions` ran, so it is the
       // condition that covers `liveSubjects` below rather than a proxy for it.
       await awaitCondition(() => actor.publicConnectionState() === 'connected', {
-        timeoutMs: 4_000, label: 'the backoff retry connected and applied the remembered subscribe',
+        timeoutMs: 4_000,
+        label: 'the backoff retry connected and applied the remembered subscribe',
       });
       expect(actor.publicConnectionState()).toBe('connected');
       expect(actor.connection.liveSubjects).toEqual(['late.arrival']);
@@ -397,7 +418,8 @@ describe('NatsActor — subscriptions across a reconnect (#504)', () => {
       // reconnect, or the test proves that a reconnect replays a subscription
       // nobody dropped yet.
       await awaitCondition(() => actor.publicDesiredCount() === 0, {
-        timeoutMs: 4_000, label: 'the unsubscribe landed before the reconnect',
+        timeoutMs: 4_000,
+        label: 'the unsubscribe landed before the reconnect',
       });
       await reconnect(actor);
       // Seeding from the options is once-only — the runtime unsubscribe wins.
@@ -416,7 +438,8 @@ describe('NatsActor — publish', () => {
       const { ref: natsRef, actor } = await bootActor(system, baseOptions());
       natsRef.tell({ kind: 'publish', publish: { subject: 'greet', payload: 'hi', replyTo: 'r' } });
       await awaitCondition(() => actor.connection.published.length >= 1, {
-        timeoutMs: 4_000, label: 'the publish reached the connection',
+        timeoutMs: 4_000,
+        label: 'the publish reached the connection',
       });
       // The count assertion is exact; see SETTLE_MS.
       await sleep(SETTLE_MS);

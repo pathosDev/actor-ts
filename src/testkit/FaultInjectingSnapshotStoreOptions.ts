@@ -68,8 +68,7 @@ export class FaultInjectingSnapshotStoreOptionsBuilder extends OptionsBuilder<Fa
 }
 
 /** Bounds on the script — see `FaultInjectingJournalOptionsValidator` for why names are checked. */
-export class FaultInjectingSnapshotStoreOptionsValidator
-  extends OptionsValidator<FaultInjectingSnapshotStoreOptionsType> {
+export class FaultInjectingSnapshotStoreOptionsValidator extends OptionsValidator<FaultInjectingSnapshotStoreOptionsType> {
   constructor() {
     super('FaultInjectingSnapshotStoreOptions');
   }
@@ -79,11 +78,7 @@ export class FaultInjectingSnapshotStoreOptionsValidator
     this.oneOf('failurePoint', FAULT_POINTS);
     for (const operation of settings.failOn ?? []) {
       if (!SNAPSHOT_STORE_OPERATIONS.includes(operation)) {
-        this.fail(
-          'failOn',
-          `must name snapshot-store operations — one of ${SNAPSHOT_STORE_OPERATIONS.join(', ')}`,
-          operation,
-        );
+        this.fail('failOn', `must name snapshot-store operations — one of ${SNAPSHOT_STORE_OPERATIONS.join(', ')}`, operation);
       }
     }
   }

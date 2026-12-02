@@ -7,20 +7,12 @@
  * `actor-ts.io.broker.jetstream` > built-in defaults).
  */
 import { BrokerOptionsBuilder, BrokerOptionsValidator } from './BrokerOptions.js';
-import type {
-  BrokerCommonOptionsType,
-  BrokerDeadLetterOptionsType,
-  BrokerDeadLetterSettings,
-} from './BrokerOptions.js';
+import type { BrokerCommonOptionsType, BrokerDeadLetterOptionsType, BrokerDeadLetterSettings } from './BrokerOptions.js';
 import { findBrokerTlsProblem } from './BrokerTls.js';
 import { findNatsServerCredentialsProblem } from './NatsOptions.js';
 import type { TlsTransportOptionsType } from '../../runtime/tcp/TcpBackend.js';
 import type { ActorRef } from '../../ActorRef.js';
-import type {
-  JetStreamConsumerConfig,
-  JetStreamMessage,
-  JetStreamStreamConfig,
-} from './JetStreamActor.js';
+import type { JetStreamConsumerConfig, JetStreamMessage, JetStreamStreamConfig } from './JetStreamActor.js';
 
 export interface JetStreamOptionsType extends BrokerCommonOptionsType, BrokerDeadLetterOptionsType {
   /** NATS server URLs. */
@@ -234,9 +226,7 @@ type JetStreamGroupViolation = {
  * stream reaches `jsm.streams.add` and fails as a server-side error about a
  * request nobody wrote.
  */
-function findJetStreamGroupProblem(
-  s: Partial<JetStreamOptionsType>,
-): JetStreamGroupViolation | undefined {
+function findJetStreamGroupProblem(s: Partial<JetStreamOptionsType>): JetStreamGroupViolation | undefined {
   const stream = s.stream;
   if (stream !== undefined) {
     if (typeof stream.name !== 'string' || stream.name.length === 0) {
@@ -245,8 +235,7 @@ function findJetStreamGroupProblem(
     if (!Array.isArray(stream.subjects) || stream.subjects.length === 0) {
       return { field: 'stream.subjects', reason: 'must not be empty', value: stream.subjects };
     }
-    if (stream.retention !== undefined
-        && !['limits', 'interest', 'workqueue'].includes(stream.retention)) {
+    if (stream.retention !== undefined && !['limits', 'interest', 'workqueue'].includes(stream.retention)) {
       return {
         field: 'stream.retention',
         reason: "must be 'limits', 'interest' or 'workqueue'",
@@ -266,8 +255,7 @@ function findJetStreamGroupProblem(
     if (consumer.mode !== undefined && !['push', 'pull'].includes(consumer.mode)) {
       return { field: 'consumer.mode', reason: "must be 'push' or 'pull'", value: consumer.mode };
     }
-    if (consumer.ackPolicy !== undefined
-        && !['explicit', 'none', 'all'].includes(consumer.ackPolicy)) {
+    if (consumer.ackPolicy !== undefined && !['explicit', 'none', 'all'].includes(consumer.ackPolicy)) {
       return {
         field: 'consumer.ackPolicy',
         reason: "must be 'explicit', 'none' or 'all'",
@@ -327,7 +315,9 @@ function findDeliverPolicyProblem(deliverPolicy: unknown): JetStreamGroupViolati
       value: kind,
     };
   }
-  const accepted = Object.keys(DELIVER_POLICY_OBJECT_KINDS).map((name) => `'${name}'`).join(' or ');
+  const accepted = Object.keys(DELIVER_POLICY_OBJECT_KINDS)
+    .map((name) => `'${name}'`)
+    .join(' or ');
   return { field: 'consumer.deliverPolicy.kind', reason: `must be ${accepted}`, value: kind };
 }
 
@@ -357,7 +347,8 @@ function findDeliverPolicyStartProblem(
     if (typeof startSeq === 'number' && Number.isSafeInteger(startSeq) && startSeq >= 1) return undefined;
     return {
       field: 'consumer.deliverPolicy.startSeq',
-      reason: `must be a positive integer up to ${Number.MAX_SAFE_INTEGER} — stream sequences start at 1, and a `
+      reason:
+        `must be a positive integer up to ${Number.MAX_SAFE_INTEGER} — stream sequences start at 1, and a `
         + 'larger one has no exact number to send the server',
       value: startSeq,
     };
@@ -366,7 +357,8 @@ function findDeliverPolicyStartProblem(
   if (typeof startTimeMs === 'number' && startTimeMs >= 0 && startTimeMs <= MAX_START_TIME_EPOCH_MS) return undefined;
   return {
     field: 'consumer.deliverPolicy.startTimeMs',
-    reason: `must be an instant in epoch milliseconds, from 0 to ${MAX_START_TIME_EPOCH_MS} `
+    reason:
+      `must be an instant in epoch milliseconds, from 0 to ${MAX_START_TIME_EPOCH_MS} `
       + '(9999-12-31T23:59:59.999Z, the last the server parses)',
     value: startTimeMs,
   };
@@ -401,7 +393,9 @@ export class JetStreamOptionsValidator extends BrokerOptionsValidator<JetStreamO
     this.nestedPositive('consumer.ackWaitMs', s.consumer?.ackWaitMs);
     this.nestedTimerCeiling('consumer.ackWaitMs', s.consumer?.ackWaitMs);
     this.nestedPositiveOrSentinel(
-      'consumer.maxAcknowledgmentPending', s.consumer?.maxAcknowledgmentPending, NATS_UNLIMITED_COUNT,
+      'consumer.maxAcknowledgmentPending',
+      s.consumer?.maxAcknowledgmentPending,
+      NATS_UNLIMITED_COUNT,
     );
     const groupProblem = findJetStreamGroupProblem(s);
     if (groupProblem !== undefined) {

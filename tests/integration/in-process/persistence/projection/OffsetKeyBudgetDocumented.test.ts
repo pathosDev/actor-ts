@@ -72,9 +72,7 @@ function durableStatePersistenceIdType(source: string): string {
   expect(end).toBeGreaterThan(start);
 
   const keyText = /const KEY_TEXT = '([^']+)'/.exec(source);
-  const block = source
-    .slice(start, end)
-    .replaceAll('${KEY_TEXT}', keyText === null ? '<no KEY_TEXT>' : keyText[1]);
+  const block = source.slice(start, end).replaceAll('${KEY_TEXT}', keyText === null ? '<no KEY_TEXT>' : keyText[1]);
 
   const declaration = /\[?persistence_id\]?\s+([A-Z]+(?:\(\d+\))?)/.exec(block);
   expect(declaration).not.toBeNull();
@@ -93,9 +91,7 @@ function sectionOf(page: string, heading: string): string {
 describe('the offset-key budget — the dialects behind the documented claim', () => {
   test('two of the four relational dialects declare the column narrow, two declare it TEXT', () => {
     const measured = Object.fromEntries(
-      Object.keys(EXPECTED_COLUMN_TYPES).map(
-        (path) => [path, durableStatePersistenceIdType(read(path))] as const,
-      ),
+      Object.keys(EXPECTED_COLUMN_TYPES).map((path) => [path, durableStatePersistenceIdType(read(path))] as const),
     );
 
     expect(measured).toEqual(EXPECTED_COLUMN_TYPES);

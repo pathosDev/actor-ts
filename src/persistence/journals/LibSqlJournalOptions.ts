@@ -82,7 +82,9 @@ export const LibSqlJournalOptions = LibSqlJournalOptionsBuilder;
  * use `SqliteJournal`.
  */
 export class LibSqlJournalOptionsValidator extends OptionsValidator<LibSqlJournalOptionsType> {
-  constructor() { super('LibSqlJournalOptions'); }
+  constructor() {
+    super('LibSqlJournalOptions');
+  }
 
   protected rules(s: Partial<LibSqlJournalOptionsType>): void {
     assertRemoteLibSqlUrl('LibSqlJournalOptions', s.url);
@@ -104,17 +106,12 @@ export function assertRemoteLibSqlUrl(optionsName: string, url: string | undefin
     // A Turso URL is handed out with its auth token, and this message reaches
     // an ERROR log when it fails a store's construction (#590).
     const redacted = redactUrlCredentials(url);
-    throw new OptionsError(
-      `${optionsName}: url ${reason} (got ${JSON.stringify(redacted)})`,
-      optionsName,
-      'url',
-      redacted,
-    );
+    throw new OptionsError(`${optionsName}: url ${reason} (got ${JSON.stringify(redacted)})`, optionsName, 'url', redacted);
   };
   if (url === ':memory:' || url.startsWith('file:')) {
     fail(
       'must be a remote libSQL URL — a local file or :memory: database is not reachable over HTTP; '
-      + 'use SqliteJournal / SqliteSnapshotStore for those',
+        + 'use SqliteJournal / SqliteSnapshotStore for those',
     );
   }
   let parsed: URL;

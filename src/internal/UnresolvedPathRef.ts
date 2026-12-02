@@ -34,5 +34,7 @@ export class UnresolvedPathRef extends ActorRef<unknown> {
     this.path = path;
   }
 
-  tell(): void { /* nothing lives here — the ref is a label, not a target */ }
+  tell(): void {
+    /* nothing lives here — the ref is a label, not a target */
+  }
 }

@@ -13,9 +13,7 @@
  *        -d '{"name":"bob"}' http://127.0.0.1:8080/users
  *   curl http://127.0.0.1:8080/users/bob
  */
-import {
-  ActorSystem,
-} from '../../src/index.js';
+import { ActorSystem } from '../../src/index.js';
 import {
   ExpressBackend,
   ExpressBackendOptions,
@@ -30,7 +28,7 @@ import {
 } from '../../src/http/index.js';
 import { attachDevTools } from '../devtools.js';
 
-type User = { readonly id: string; readonly name: string; };
+type User = { readonly id: string; readonly name: string };
 
 async function main(): Promise<void> {
   const system = ActorSystem.create('express-demo');
@@ -39,20 +37,29 @@ async function main(): Promise<void> {
   const users = new Map<string, User>();
 
   const routes = concat(
-    path('hello', get(() => complete(Status.OK, 'hello from express'))),
-    path('users', concat(
-      get(() => completeJson(Status.OK, [...users.values()])),
-      post(async (request) => {
-        const body = entity<{ name: string }>(request);
-        const id = body.name.toLowerCase();
-        users.set(id, { id, name: body.name });
-        return completeJson(Status.Created, users.get(id));
-      }),
-      path(':id', get((request) => {
-        const user = users.get(request.params.id);
-        return user ? completeJson(Status.OK, user) : complete(Status.NotFound, 'unknown user');
-      })),
-    )),
+    path(
+      'hello',
+      get(() => complete(Status.OK, 'hello from express')),
+    ),
+    path(
+      'users',
+      concat(
+        get(() => completeJson(Status.OK, [...users.values()])),
+        post(async (request) => {
+          const body = entity<{ name: string }>(request);
+          const id = body.name.toLowerCase();
+          users.set(id, { id, name: body.name });
+          return completeJson(Status.Created, users.get(id));
+        }),
+        path(
+          ':id',
+          get((request) => {
+            const user = users.get(request.params.id);
+            return user ? completeJson(Status.OK, user) : complete(Status.NotFound, 'unknown user');
+          }),
+        ),
+      ),
+    ),
   );
 
   const backendOptions = ExpressBackendOptions.create().withMaxBodyBytes(4 * 1024 * 1024);

@@ -112,9 +112,7 @@ export class RegisterSqlitePluginsOptionsBuilder extends OptionsBuilder<Register
  * {@link RegisterSqlitePluginsOptionsBuilder} OR a plain
  * {@link RegisterSqlitePluginsOptionsType} object.
  */
-export type RegisterSqlitePluginsOptions =
-  | RegisterSqlitePluginsOptionsBuilder
-  | Partial<RegisterSqlitePluginsOptionsType>;
+export type RegisterSqlitePluginsOptions = RegisterSqlitePluginsOptionsBuilder | Partial<RegisterSqlitePluginsOptionsType>;
 /** Value alias so `RegisterSqlitePluginsOptions.create()` / `new RegisterSqlitePluginsOptions()` resolve to the builder. */
 export const RegisterSqlitePluginsOptions = RegisterSqlitePluginsOptionsBuilder;
 
@@ -161,7 +159,7 @@ export function readSqliteSnapshotStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.snapshotStore.sqlite;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof SqliteSnapshotStoreOptionsType]?: SqliteSnapshotStoreOptionsType[K]
+    -readonly [K in keyof SqliteSnapshotStoreOptionsType]?: SqliteSnapshotStoreOptionsType[K];
   } = {};
   const path = readStoreString(config, at(keys.path));
   if (path !== undefined) out.path = path;
@@ -183,7 +181,7 @@ export function readSqliteDurableStateStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.durableState.sqlite;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof SqliteDurableStateStoreOptionsType]?: SqliteDurableStateStoreOptionsType[K]
+    -readonly [K in keyof SqliteDurableStateStoreOptionsType]?: SqliteDurableStateStoreOptionsType[K];
   } = {};
   const path = readStoreString(config, at(keys.path));
   if (path !== undefined) out.path = path;

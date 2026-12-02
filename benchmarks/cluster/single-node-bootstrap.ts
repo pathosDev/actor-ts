@@ -4,27 +4,15 @@
  *
  *   bun run benchmarks/cluster/single-node-bootstrap.ts
  */
-import {
-  ActorSystem,
-  ActorSystemOptions,
-  LogLevel,
-  NoopLogger,
-} from '../../src/index.js';
-import {
-  Cluster,
-  ClusterOptions,
-  InMemoryTransport,
-  NodeAddress,
-} from '../../src/cluster/index.js';
+import { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } from '../../src/index.js';
+import { Cluster, ClusterOptions, InMemoryTransport, NodeAddress } from '../../src/cluster/index.js';
 import { runGroup } from '../lib/harness.js';
 
 let port = 40_000;
 
 async function bootstrap(): Promise<void> {
   const p = port++;
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create('bench', sysOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')

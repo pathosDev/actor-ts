@@ -33,10 +33,7 @@ import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 const SECOND_COPY_SPECIFIER = '../../../src/config/Config.js?a-second-copy-of-actor-ts';
 const secondCopy = (await import(SECOND_COPY_SPECIFIER)) as typeof import('../../../src/config/Config.js');
 
-const quietSystemOptions = () =>
-  ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+const quietSystemOptions = () => ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 
 describe('a Config built by another copy of actor-ts (found while #1425)', () => {
   test('the second copy really is a second module record', () => {
@@ -66,13 +63,13 @@ describe('a Config built by another copy of actor-ts (found while #1425)', () =>
 });
 
 describe('what Config.fromObject still takes, and what else it refuses', () => {
-  test('this copy\'s own Config is taken whole, not cloned field by field', () => {
+  test("this copy's own Config is taken whole, not cloned field by field", () => {
     const own = Config.parseString('a.b = 1');
     expect(Config.fromObject(own).getInt('a.b')).toBe(1);
     expect(Config.fromObject(own).hasPath('tree')).toBe(false);
   });
 
-  test('withConfig still honours this copy\'s Config and a nested plain object', async () => {
+  test("withConfig still honours this copy's Config and a nested plain object", async () => {
     const fromConfig = ActorSystem.create(
       undefined,
       quietSystemOptions().withConfig(Config.parseString('actor-ts.system.name = "named-by-a-config"')),

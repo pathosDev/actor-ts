@@ -23,7 +23,11 @@ export type {
   LinearBackoffOptions,
 } from './BackoffPolicy.js';
 export { BackoffSupervisor } from './BackoffSupervisor.js';
-export { BackoffSupervisorOptions, BackoffSupervisorOptionsBuilder, BackoffSupervisorOptionsValidator } from './BackoffSupervisorOptions.js';
+export {
+  BackoffSupervisorOptions,
+  BackoffSupervisorOptionsBuilder,
+  BackoffSupervisorOptionsValidator,
+} from './BackoffSupervisorOptions.js';
 export type {
   BackoffSupervisorOptionsType,
   ResetCounter,

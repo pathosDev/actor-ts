@@ -45,7 +45,9 @@ const events: string[] = [];
 
 /** Records each message with the path of whoever sent it. */
 class Recorder extends Actor<string> {
-  override preStart(): void { events.push('started'); }
+  override preStart(): void {
+    events.push('started');
+  }
 
   override onReceive(message: string): void {
     events.push(`got:${message} from:${this.sender.map((ref) => ref.path.toString()).getOrElse('none')}`);
@@ -56,15 +58,23 @@ class Recorder extends Actor<string> {
 const deadLetters: DeadLetter[] = [];
 
 class DeadLetterWatcher extends Actor<DeadLetter> {
-  override preStart(): void { this.system.eventStream.subscribe(this.self, DeadLetter); }
+  override preStart(): void {
+    this.system.eventStream.subscribe(this.self, DeadLetter);
+  }
 
-  override onReceive(letter: DeadLetter): void { this.onDeadLetter(letter); }
+  override onReceive(letter: DeadLetter): void {
+    this.onDeadLetter(letter);
+  }
 
-  private onDeadLetter(letter: DeadLetter): void { deadLetters.push(letter); }
+  private onDeadLetter(letter: DeadLetter): void {
+    deadLetters.push(letter);
+  }
 }
 
 class Silent extends Actor<unknown> {
-  override onReceive(): void { /* only a sender to name */ }
+  override onReceive(): void {
+    /* only a sender to name */
+  }
 }
 
 type Harness = {
@@ -85,8 +95,12 @@ let running: Harness | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   events.length = 0;
@@ -102,10 +116,7 @@ async function startNode(systemName: string, port: number, settings: NodeSetting
   const scheduler = new CapturingScheduler();
   for (const delayMs of settings.captured ?? []) scheduler.capture(delayMs);
   const logger = new RecordingLogger();
-  const system = ActorSystem.create(
-    systemName,
-    ActorSystemOptions.create().withLogger(logger).withScheduler(scheduler),
-  );
+  const system = ActorSystem.create(systemName, ActorSystemOptions.create().withLogger(logger).withScheduler(scheduler));
   system.spawn(DeadLetterWatcher, 'dead-letter-watcher');
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -126,7 +137,10 @@ async function startNode(systemName: string, port: number, settings: NodeSetting
   };
 
   const managerPath = systemActorPath(systemName, SystemGroups.clusterSingleton, singletonManagerName(TYPE_NAME));
-  const segments = managerPath.replace(/^actor-ts:\/\/[^/]+\//, '').split('/').filter((s) => s.length > 0);
+  const segments = managerPath
+    .replace(/^actor-ts:\/\/[^/]+\//, '')
+    .split('/')
+    .filter((s) => s.length > 0);
   const members = (cluster as unknown as { readonly members: Map<string, Member> }).members;
   const harness: Harness = {
     system,
@@ -159,16 +173,23 @@ function startSingleton(harness: Harness): void {
 }
 
 async function managerStarted(harness: Harness): Promise<void> {
-  await awaitCondition(() => {
-    try { harness.manager(); return true; } catch { return false; }
-  }, { timeoutMs: 4_000, label: 'the manager started' });
+  await awaitCondition(
+    () => {
+      try {
+        harness.manager();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { timeoutMs: 4_000, label: 'the manager started' },
+  );
 }
 
 /** The user messages this node sent to `peer`'s singleton manager. */
 function forwardedTo(harness: Harness, peer: NodeAddress): unknown[] {
   return harness.sent
-    .filter(({ peer: to, envelope }) =>
-      to.equals(peer) && envelope.to === singletonManagerPath(peer.systemName, TYPE_NAME))
+    .filter(({ peer: to, envelope }) => to.equals(peer) && envelope.to === singletonManagerPath(peer.systemName, TYPE_NAME))
     .map(({ envelope }) => envelope.body)
     .filter((body) => typeof body === 'string');
 }
@@ -183,10 +204,13 @@ describe('a host that stood down forwards to its successor (#1265)', () => {
     // Probes sent while it still hosts reach the instance; the first one after
     // the stand-down is forwarded.
     const successor = harness.stageElectedPeer();
-    await awaitCondition(() => {
-      harness.manager().tell({ kind: 'singleton-deliver', body: 'probe' });
-      return forwardedTo(harness, successor).includes('probe');
-    }, { timeoutMs: 4_000, label: 'the stood-down host forwarded to its successor' });
+    await awaitCondition(
+      () => {
+        harness.manager().tell({ kind: 'singleton-deliver', body: 'probe' });
+        return forwardedTo(harness, successor).includes('probe');
+      },
+      { timeoutMs: 4_000, label: 'the stood-down host forwarded to its successor' },
+    );
 
     harness.manager().tell({ kind: 'singleton-deliver', body: 'late' });
     await awaitCondition(() => forwardedTo(harness, successor).includes('late'), {
@@ -202,10 +226,13 @@ describe('a host that stood down forwards to its successor (#1265)', () => {
     startSingleton(harness);
     await awaitCondition(() => events.includes('started'), { timeoutMs: 4_000, label: 'this node hosted' });
     const successor = harness.stageElectedPeer();
-    await awaitCondition(() => {
-      harness.manager().tell({ kind: 'singleton-deliver', body: 'probe' });
-      return forwardedTo(harness, successor).includes('probe');
-    }, { timeoutMs: 4_000, label: 'this node stood down for the successor' });
+    await awaitCondition(
+      () => {
+        harness.manager().tell({ kind: 'singleton-deliver', body: 'probe' });
+        return forwardedTo(harness, successor).includes('probe');
+      },
+      { timeoutMs: 4_000, label: 'this node stood down for the successor' },
+    );
 
     harness.manager().tell({ kind: 'singleton-deliver', body: 'from-successor', from: successor });
     await awaitCondition(() => harness.scheduler.capturedAt(SINGLETON_HOST_DISAGREEMENT_HOLD_MS) === 1, {
@@ -219,8 +246,7 @@ describe('a host that stood down forwards to its successor (#1265)', () => {
       timeoutMs: 4_000,
       label: 'the held message went to dead letters',
     });
-    expect(harness.logger.records.some((record) =>
-      record.level === 'warn' && record.message.includes('stood down'))).toBe(true);
+    expect(harness.logger.records.some((record) => record.level === 'warn' && record.message.includes('stood down'))).toBe(true);
   }, 20_000);
 
   test('a node that never hosted holds rather than forwards — the #637 window is not a stand-down', async () => {
@@ -282,8 +308,8 @@ describe('the host-disagreement hold scales with the gossip (#1285)', () => {
 });
 
 describe('hosting with nobody to ask (#1264)', () => {
-  const unproven = (harness: Harness): boolean => harness.logger.records.some((record) =>
-    record.level === 'warn' && record.message.includes('Uniqueness was not proven'));
+  const unproven = (harness: Harness): boolean =>
+    harness.logger.records.some((record) => record.level === 'warn' && record.message.includes('Uniqueness was not proven'));
 
   test('an eligible member on file but not up makes the spawn a warned one', async () => {
     const harness = await startNode('1264-joining-peer', 44_811);
@@ -329,9 +355,11 @@ describe('the sender of a singleton message, and a message for no manager (#1211
       from: 'actor-ts://elsewhere/user/asker',
       body: 'lost',
     };
-    (harness.cluster as unknown as {
-      dispatchEnvelope(from: NodeAddress, message: EnvelopeMessage): void;
-    }).dispatchEnvelope(peer, envelope);
+    (
+      harness.cluster as unknown as {
+        dispatchEnvelope(from: NodeAddress, message: EnvelopeMessage): void;
+      }
+    ).dispatchEnvelope(peer, envelope);
 
     await awaitCondition(() => deadLetters.some((letter) => letter.message === 'lost'), {
       timeoutMs: 4_000,

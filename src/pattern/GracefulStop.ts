@@ -116,11 +116,12 @@ export function gracefulStop(ref: ActorRef, timeoutMs: number): Promise<boolean>
 class TerminationWatcher extends ActorRef<unknown> {
   readonly path: ActorPath;
 
-  constructor(systemName: string, private readonly onTerminated: () => void) {
+  constructor(
+    systemName: string,
+    private readonly onTerminated: () => void,
+  ) {
     super();
-    this.path = new ActorPath('', null, systemName)
-      .child(TEMP_SEGMENT)
-      .child(`gracefulStop-${randomId(12)}`);
+    this.path = new ActorPath('', null, systemName).child(TEMP_SEGMENT).child(`gracefulStop-${randomId(12)}`);
   }
 
   tell(message: unknown): void {

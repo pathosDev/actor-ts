@@ -21,10 +21,7 @@ export type StaticFilesOptions = {
   readonly prefix?: string;
 };
 
-export async function registerStaticFiles(
-  backend: FastifyBackend,
-  options: StaticFilesOptions,
-): Promise<void> {
+export async function registerStaticFiles(backend: FastifyBackend, options: StaticFilesOptions): Promise<void> {
   if (!fs.existsSync(options.root)) {
     fs.mkdirSync(options.root, { recursive: true });
   }

@@ -28,8 +28,7 @@ type Message = { kind: 'work'; id: string };
  * (TS weak-type check), so the union is what a consumer's signature says.
  */
 function validate(options: ClusterRouterOptions<Message>): void {
-  new ClusterRouterOptionsValidator<Message>()
-    .validate(options as Partial<ClusterRouterOptionsType<Message>>);
+  new ClusterRouterOptionsValidator<Message>().validate(options as Partial<ClusterRouterOptionsType<Message>>);
 }
 
 /** The minimum a validator needs to get past the always-on rules. */
@@ -52,17 +51,13 @@ describe('ClusterRouterOptionsValidator — smallest-mailbox (#69)', () => {
   });
 
   test('rejects a refresh interval that is not a positive integer', () => {
-    expect(() => validate({ ...baseOptions(), mailboxDepthRefreshMs: 0 }))
-      .toThrow(/mailboxDepthRefreshMs/);
-    expect(() => validate({ ...baseOptions(), mailboxDepthRefreshMs: -1 }))
-      .toThrow(OptionsError);
-    expect(() => validate({ ...baseOptions(), mailboxDepthRefreshMs: 12.5 }))
-      .toThrow(OptionsError);
+    expect(() => validate({ ...baseOptions(), mailboxDepthRefreshMs: 0 })).toThrow(/mailboxDepthRefreshMs/);
+    expect(() => validate({ ...baseOptions(), mailboxDepthRefreshMs: -1 })).toThrow(OptionsError);
+    expect(() => validate({ ...baseOptions(), mailboxDepthRefreshMs: 12.5 })).toThrow(OptionsError);
   });
 
   test('rejects a negative staleness bound but accepts 0 as "never stale"', () => {
-    expect(() => validate({ ...baseOptions(), mailboxDepthStaleAfterMs: -1 }))
-      .toThrow(/mailboxDepthStaleAfterMs/);
+    expect(() => validate({ ...baseOptions(), mailboxDepthStaleAfterMs: -1 })).toThrow(/mailboxDepthStaleAfterMs/);
     expect(() => validate({ ...baseOptions(), mailboxDepthStaleAfterMs: 0 })).not.toThrow();
   });
 
@@ -70,21 +65,21 @@ describe('ClusterRouterOptionsValidator — smallest-mailbox (#69)', () => {
     // Every reading would expire before its replacement could arrive, leaving
     // the cache permanently cold — a router that works, degraded to
     // round-robin, for a reason nothing in the config reads as wrong.
-    expect(() => validate({
-      ...baseOptions(),
-      mailboxDepthRefreshMs: 500,
-      mailboxDepthStaleAfterMs: 100,
-    })).toThrow(/mailboxDepthStaleAfterMs/);
+    expect(() =>
+      validate({
+        ...baseOptions(),
+        mailboxDepthRefreshMs: 500,
+        mailboxDepthStaleAfterMs: 100,
+      }),
+    ).toThrow(/mailboxDepthStaleAfterMs/);
   });
 
-  test('the cross-field rule sees the other side\'s default, not just what was set', () => {
+  test("the cross-field rule sees the other side's default, not just what was set", () => {
     // Only the refresh is set here; it crosses the 1000 ms default staleness.
-    expect(() => validate({ ...baseOptions(), mailboxDepthRefreshMs: 5_000 }))
-      .toThrow(/mailboxDepthStaleAfterMs/);
+    expect(() => validate({ ...baseOptions(), mailboxDepthRefreshMs: 5_000 })).toThrow(/mailboxDepthStaleAfterMs/);
     // And the mirror image: only the staleness is set, crossing the 200 ms
     // default refresh.
-    expect(() => validate({ ...baseOptions(), mailboxDepthStaleAfterMs: 20 }))
-      .toThrow(/mailboxDepthStaleAfterMs/);
+    expect(() => validate({ ...baseOptions(), mailboxDepthStaleAfterMs: 20 })).toThrow(/mailboxDepthStaleAfterMs/);
   });
 
   test('the knobs are not required — an unset optional always passes', () => {
@@ -98,12 +93,7 @@ describe('ClusterRouterOptionsValidator — smallest-mailbox (#69)', () => {
  * keeps these cases free of a transport, a scheduler and two node startups.
  */
 function pureProbe(staleAfterMs: number): MailboxDepthProbe {
-  return new MailboxDepthProbe(
-    undefined as unknown as Cluster,
-    'actor-ts://sys/user/router',
-    ROUTEE_PATH,
-    staleAfterMs,
-  );
+  return new MailboxDepthProbe(undefined as unknown as Cluster, 'actor-ts://sys/user/router', ROUTEE_PATH, staleAfterMs);
 }
 
 const node = (port: number): { targetNode: NodeAddress } => ({

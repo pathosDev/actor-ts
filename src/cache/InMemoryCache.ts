@@ -326,7 +326,7 @@ export class InMemoryCache implements Cache {
       const entry = this.lookup(key);
       if (!entry) continue;
       if (entry.expiresAt <= now) {
-        this.remove(key);          // lazy-expire matches `get` semantics
+        this.remove(key); // lazy-expire matches `get` semantics
         continue;
       }
       this.bump(key, entry);
@@ -362,7 +362,9 @@ export class InMemoryCache implements Cache {
   }
 
   /** Test hook — current entry count, including expired-but-not-cleaned entries. */
-  sizeForTest(): number { return this.totalSize(); }
+  sizeForTest(): number {
+    return this.totalSize();
+  }
 
   /**
    * Test hook — entries currently held under the reservation for `prefix`,
@@ -575,7 +577,9 @@ export class InMemoryCache implements Cache {
   private evictIfNeeded(incomingKey: string): void {
     const bucket = this.bucketFor(incomingKey);
     if (bucket.guaranteed.has(incomingKey) || bucket.opportunistic.has(incomingKey)) return;
-    while (bucketSize(bucket) >= bucket.quota && this.evictFrom(bucket)) { /* until under quota */ }
+    while (bucketSize(bucket) >= bucket.quota && this.evictFrom(bucket)) {
+      /* until under quota */
+    }
     if (!Number.isFinite(this.maxEntries)) return;
     while (this.totalSize() >= this.maxEntries) {
       if (this.evictFrom(this.unreserved)) continue;
@@ -627,10 +631,14 @@ export class InMemoryCache implements Cache {
    * sweep's own run time, which is nothing against 24.9 days.
    */
   private armLongSweep(cleanupMs: number): void {
-    this.sweepChain = armChainedTimeout(() => {
-      this.sweepExpired();
-      this.armLongSweep(cleanupMs);
-    }, cleanupMs, unreferencedHostTimers);
+    this.sweepChain = armChainedTimeout(
+      () => {
+        this.sweepExpired();
+        this.armLongSweep(cleanupMs);
+      },
+      cleanupMs,
+      unreferencedHostTimers,
+    );
   }
 
   private sweepExpired(): void {

@@ -18,7 +18,8 @@ import { hostileEnvelopes, hostileWirePayloads } from '../../../util/HostileFram
  */
 function awaitDelivered(collected: ReadonlyArray<unknown>, count: number, what: string): Promise<void> {
   return awaitCondition(() => collected.length === count, {
-    timeoutMs: 4_000, label: `${what}: ${count} message(s) crossed the port`,
+    timeoutMs: 4_000,
+    label: `${what}: ${count} message(s) crossed the port`,
   });
 }
 
@@ -38,7 +39,9 @@ describe('MessageChannelTransport', () => {
     await transport.start();
 
     const received: BrokeredMessage[] = [];
-    brokerPort.onmessage = (e) => { received.push(e.data as BrokeredMessage); };
+    brokerPort.onmessage = (e) => {
+      received.push(e.data as BrokeredMessage);
+    };
     brokerPort.start?.();
 
     const wire: WireMessage = { kind: 'heartbeat', from: nodeA.toJSON(), seq: 1, ts: 0 };
@@ -104,20 +107,27 @@ describe('MessageChannelTransport', () => {
     const [brokerPort, workerPort] = makePair();
     const transport = new MessageChannelTransport(self, workerPort);
     const handled: unknown[] = [];
-    transport.setHandler(() => { handled.push(null); });
+    transport.setHandler(() => {
+      handled.push(null);
+    });
     await transport.start();
 
     brokerPort.postMessage({
-      from: peer1.toJSON(), to: self.toJSON(),
+      from: peer1.toJSON(),
+      to: self.toJSON(),
       payload: { kind: 'heartbeat', from: peer1.toJSON(), seq: 1, ts: 0 },
     });
     brokerPort.postMessage({
-      from: peer2.toJSON(), to: self.toJSON(),
+      from: peer2.toJSON(),
+      to: self.toJSON(),
       payload: { kind: 'heartbeat', from: peer2.toJSON(), seq: 2, ts: 0 },
     });
     await awaitDelivered(handled, 2, 'peer discovery');
 
-    const peers = transport.peers().map(p => p.toString()).sort();
+    const peers = transport
+      .peers()
+      .map((p) => p.toString())
+      .sort();
     expect(peers).toEqual([peer1.toString(), peer2.toString()].sort());
 
     await transport.shutdown();
@@ -137,11 +147,14 @@ describe('MessageChannelTransport', () => {
     const [brokerPort, workerPort] = makePair();
     const transport = new MessageChannelTransport(self, workerPort);
     const handled: unknown[] = [];
-    transport.setHandler(() => { handled.push(null); });
+    transport.setHandler(() => {
+      handled.push(null);
+    });
     await transport.start();
 
     brokerPort.postMessage({
-      from: peer.toJSON(), to: self.toJSON(),
+      from: peer.toJSON(),
+      to: self.toJSON(),
       payload: { kind: 'heartbeat', from: peer.toJSON(), seq: 1, ts: 0 },
     });
     await awaitDelivered(handled, 1, 'peer fidelity');
@@ -195,7 +208,10 @@ describe('MessageChannelTransport', () => {
     const received: WireMessage[] = [];
     let thrown = 0;
     transport.setHandler((from, message) => {
-      if (from.equals(thrower)) { thrown += 1; throw new Error('handler exploded'); }
+      if (from.equals(thrower)) {
+        thrown += 1;
+        throw new Error('handler exploded');
+      }
       received.push(message);
     });
     await transport.start();
@@ -205,13 +221,15 @@ describe('MessageChannelTransport', () => {
       brokerPort.postMessage({ from: attacker.toJSON(), to: self.toJSON(), payload });
     }
     brokerPort.postMessage({
-      from: thrower.toJSON(), to: self.toJSON(),
+      from: thrower.toJSON(),
+      to: self.toJSON(),
       payload: { kind: 'heartbeat', from: thrower.toJSON(), seq: 1, ts: 0 },
     });
     // Last, and frames are ordered on one channel — so its arrival is also the
     // proof that everything above it had already been dealt with.
     brokerPort.postMessage({
-      from: honest.toJSON(), to: self.toJSON(),
+      from: honest.toJSON(),
+      to: self.toJSON(),
       payload: { kind: 'heartbeat', from: honest.toJSON(), seq: 1, ts: 0 },
     });
 
@@ -222,8 +240,12 @@ describe('MessageChannelTransport', () => {
     expect(received[0]!.kind).toBe('heartbeat');
     // The refused senders earned no slot; the two that posted something the
     // wire schema accepts did — including the one whose handler then threw.
-    expect(transport.peers().map((peer) => peer.toString()).sort())
-      .toEqual([thrower.toString(), honest.toString()].sort());
+    expect(
+      transport
+        .peers()
+        .map((peer) => peer.toString())
+        .sort(),
+    ).toEqual([thrower.toString(), honest.toString()].sort());
 
     await transport.shutdown();
   });
@@ -247,7 +269,8 @@ describe('WorkerBroker', () => {
     const seenB: WireMessage[] = [];
     tB.setHandler((_from, m) => seenB.push(m));
     tA.setHandler(() => {});
-    await tA.start(); await tB.start();
+    await tA.start();
+    await tB.start();
 
     tA.send(addrB, { kind: 'heartbeat', from: addrA.toJSON(), seq: 7, ts: 0 });
     await awaitDelivered(seenB, 1, 'broker routing');
@@ -255,7 +278,8 @@ describe('WorkerBroker', () => {
     expect(seenB.length).toBe(1);
     expect(seenB[0]!.kind).toBe('heartbeat');
 
-    await tA.shutdown(); await tB.shutdown();
+    await tA.shutdown();
+    await tB.shutdown();
     broker.close();
   });
 
@@ -266,9 +290,14 @@ describe('WorkerBroker', () => {
     broker.register(addrA, bpA);
     const tA = new MessageChannelTransport(addrA, wpA);
     await tA.start();
-    expect(() => tA.send(new NodeAddress('sys', 'w', 99, 'test-run'), {
-      kind: 'heartbeat', from: addrA.toJSON(), seq: 1, ts: 0,
-    })).not.toThrow();
+    expect(() =>
+      tA.send(new NodeAddress('sys', 'w', 99, 'test-run'), {
+        kind: 'heartbeat',
+        from: addrA.toJSON(),
+        seq: 1,
+        ts: 0,
+      }),
+    ).not.toThrow();
     await tA.shutdown();
     broker.close();
   });
@@ -296,7 +325,8 @@ describe('WorkerBroker', () => {
     const tB = new MessageChannelTransport(addrB, wpB);
     const seen: WireMessage[] = [];
     tB.setHandler((_f, m) => seen.push(m));
-    await tA.start(); await tB.start();
+    await tA.start();
+    await tB.start();
 
     broker.unregister(addrB);
     tA.send(addrB, { kind: 'heartbeat', from: addrA.toJSON(), seq: 1, ts: 0 });
@@ -321,8 +351,11 @@ describe('WorkerBroker', () => {
       const [p] = makePair();
       broker.register(nodeA, p);
     }
-    const reg = broker.registered().map(x => x.toString()).sort();
-    expect(reg).toEqual(addrs.map(x => x.toString()).sort());
+    const reg = broker
+      .registered()
+      .map((x) => x.toString())
+      .sort();
+    expect(reg).toEqual(addrs.map((x) => x.toString()).sort());
     broker.close();
   });
 });

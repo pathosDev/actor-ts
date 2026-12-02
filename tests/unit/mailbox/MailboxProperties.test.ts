@@ -66,24 +66,46 @@ class ArrayMailboxModel implements MailboxUnderTest {
   private systemQueue: Envelope<unknown>[] = [];
   private isSuspended = false;
 
-  get suspended(): boolean { return this.isSuspended; }
-  get size(): number { return this.userQueue.length; }
+  get suspended(): boolean {
+    return this.isSuspended;
+  }
+  get size(): number {
+    return this.userQueue.length;
+  }
 
-  enqueue(envelope: Envelope<number>): void { this.userQueue.push(envelope); }
-  prependUser(envelopes: Array<Envelope<number>>): void { this.userQueue.unshift(...envelopes); }
-  enqueueSystem(envelope: Envelope<unknown>): void { this.systemQueue.push(envelope); }
+  enqueue(envelope: Envelope<number>): void {
+    this.userQueue.push(envelope);
+  }
+  prependUser(envelopes: Array<Envelope<number>>): void {
+    this.userQueue.unshift(...envelopes);
+  }
+  enqueueSystem(envelope: Envelope<unknown>): void {
+    this.systemQueue.push(envelope);
+  }
   dequeueUser(): Envelope<number> | undefined {
     return this.isSuspended ? undefined : this.userQueue.shift();
   }
-  evictOldest(): Envelope<number> | undefined { return this.userQueue.shift(); }
-  dequeueSystem(): Envelope<unknown> | undefined { return this.systemQueue.shift(); }
+  evictOldest(): Envelope<number> | undefined {
+    return this.userQueue.shift();
+  }
+  dequeueSystem(): Envelope<unknown> | undefined {
+    return this.systemQueue.shift();
+  }
   hasMessages(): boolean {
     return this.systemQueue.length > 0 || (!this.isSuspended && this.userQueue.length > 0);
   }
-  hasUserMessages(): boolean { return this.userQueue.length > 0; }
-  hasSystemMessages(): boolean { return this.systemQueue.length > 0; }
-  suspend(): void { this.isSuspended = true; }
-  resume(): void { this.isSuspended = false; }
+  hasUserMessages(): boolean {
+    return this.userQueue.length > 0;
+  }
+  hasSystemMessages(): boolean {
+    return this.systemQueue.length > 0;
+  }
+  suspend(): void {
+    this.isSuspended = true;
+  }
+  resume(): void {
+    this.isSuspended = false;
+  }
   drainUser(): Envelope<number>[] {
     const drained = this.userQueue;
     this.userQueue = [];
@@ -188,7 +210,11 @@ const UNRANKABLE_PRIORITY = Number.MAX_SAFE_INTEGER;
 
 const rankOf = (priorityFor: (message: number) => number, message: number): number => {
   let raw: number;
-  try { raw = priorityFor(message); } catch { return UNRANKABLE_PRIORITY; }
+  try {
+    raw = priorityFor(message);
+  } catch {
+    return UNRANKABLE_PRIORITY;
+  }
   return typeof raw === 'number' && !Number.isNaN(raw) ? raw : UNRANKABLE_PRIORITY;
 };
 
@@ -211,7 +237,9 @@ class ArrayPriorityMailboxModel extends ArrayMailboxModel {
     super();
   }
 
-  override get size(): number { return this.entries.length; }
+  override get size(): number {
+    return this.entries.length;
+  }
 
   override enqueue(envelope: Envelope<number>): void {
     if (this.capacity !== undefined && this.entries.length >= this.capacity) {
@@ -236,9 +264,13 @@ class ArrayPriorityMailboxModel extends ArrayMailboxModel {
     return this.entries.shift()?.envelope;
   }
 
-  override evictOldest(): Envelope<number> | undefined { return this.entries.pop()?.envelope; }
+  override evictOldest(): Envelope<number> | undefined {
+    return this.entries.pop()?.envelope;
+  }
 
-  override hasUserMessages(): boolean { return this.entries.length > 0; }
+  override hasUserMessages(): boolean {
+    return this.entries.length > 0;
+  }
 
   override hasMessages(): boolean {
     return this.hasSystemMessages() || (!this.suspended && this.entries.length > 0);
@@ -293,7 +325,9 @@ class ArrayControlAwareMailboxModel extends ArrayMailboxModel implements Signali
     super();
   }
 
-  override get size(): number { return this.controlQueue.length + this.userQueue.length; }
+  override get size(): number {
+    return this.controlQueue.length + this.userQueue.length;
+  }
 
   override enqueue(envelope: Envelope<number>): void {
     if (this.classesAsControl(envelope.message)) {
@@ -404,16 +438,24 @@ class ArrayControlAwareMailboxModel extends ArrayMailboxModel implements Signali
 /* --------------------- the real mailboxes, reachable --------------------- */
 
 class ProbeMailbox extends Mailbox<number> implements MailboxUnderTest {
-  evictOldest(): Envelope<number> | undefined { return this.removeOldest(); }
+  evictOldest(): Envelope<number> | undefined {
+    return this.removeOldest();
+  }
 }
 class ProbeBoundedMailbox extends BoundedMailbox<number> implements MailboxUnderTest {
-  evictOldest(): Envelope<number> | undefined { return this.removeOldest(); }
+  evictOldest(): Envelope<number> | undefined {
+    return this.removeOldest();
+  }
 }
 class ProbePriorityMailbox extends PriorityMailbox<number> implements MailboxUnderTest {
-  evictOldest(): Envelope<number> | undefined { return this.removeOldest(); }
+  evictOldest(): Envelope<number> | undefined {
+    return this.removeOldest();
+  }
 }
 class ProbeControlAwareMailbox extends ControlAwareMailbox<number> implements SignalingMailboxUnderTest {
-  evictOldest(): Envelope<number> | undefined { return this.removeOldest(); }
+  evictOldest(): Envelope<number> | undefined {
+    return this.removeOldest();
+  }
 }
 
 /* ------------------------------- operations ------------------------------- */
@@ -458,16 +500,23 @@ const envelopeOf = (message: number): Envelope<number> => ({ message, sender: nu
 function bothAgree<R>(left: () => R, right: () => R, compare: (a: R, b: R) => void): void {
   let leftValue: R | undefined;
   let leftThrew = false;
-  try { leftValue = left(); } catch { leftThrew = true; }
+  try {
+    leftValue = left();
+  } catch {
+    leftThrew = true;
+  }
   let rightValue: R | undefined;
   let rightThrew = false;
-  try { rightValue = right(); } catch { rightThrew = true; }
+  try {
+    rightValue = right();
+  } catch {
+    rightThrew = true;
+  }
   expect(leftThrew).toBe(rightThrew);
   if (!leftThrew) compare(leftValue as R, rightValue as R);
 }
 
-const messagesOf = (envelopes: ReadonlyArray<Envelope<unknown>>): unknown[] =>
-  envelopes.map((envelope) => envelope.message);
+const messagesOf = (envelopes: ReadonlyArray<Envelope<unknown>>): unknown[] => envelopes.map((envelope) => envelope.message);
 
 function onEnqueue(pair: MailboxPair, operation: EnqueueOperation): void {
   // The same envelope object on both sides, so identity-sensitive behaviour
@@ -558,8 +607,7 @@ const operationArbitrary = fc.oneof(
   { arbitrary: message.map((value): MailboxOperation => ({ kind: 'enqueue', message: value })), weight: 6 },
   { arbitrary: fc.constant<MailboxOperation>({ kind: 'dequeueUser' }), weight: 4 },
   {
-    arbitrary: fc.array(message, { maxLength: 6 })
-      .map((messages): MailboxOperation => ({ kind: 'prependUser', messages })),
+    arbitrary: fc.array(message, { maxLength: 6 }).map((messages): MailboxOperation => ({ kind: 'prependUser', messages })),
     weight: 2,
   },
   { arbitrary: message.map((value): MailboxOperation => ({ kind: 'enqueueSystem', message: value })), weight: 2 },
@@ -602,48 +650,47 @@ type MailboxVariant = {
   };
 };
 
-const boundedVariant = (overflow: BoundedMailboxOverflow): MailboxVariant['create'] => () => {
-  const realReasons: MailboxDropReason[] = [];
-  const modelReasons: MailboxDropReason[] = [];
-  return {
-    pair: {
-      mailbox: new ProbeBoundedMailbox({
-        capacity: 8,
-        overflow,
-        onDrop: (reason) => realReasons.push(reason),
-      }),
-      reference: new ArrayBoundedMailboxModel(8, overflow, (reason) => modelReasons.push(reason)),
-    },
-    realReasons,
-    modelReasons,
+const boundedVariant =
+  (overflow: BoundedMailboxOverflow): MailboxVariant['create'] =>
+  () => {
+    const realReasons: MailboxDropReason[] = [];
+    const modelReasons: MailboxDropReason[] = [];
+    return {
+      pair: {
+        mailbox: new ProbeBoundedMailbox({
+          capacity: 8,
+          overflow,
+          onDrop: (reason) => realReasons.push(reason),
+        }),
+        reference: new ArrayBoundedMailboxModel(8, overflow, (reason) => modelReasons.push(reason)),
+      },
+      realReasons,
+      modelReasons,
+    };
   };
-};
 
-const priorityVariant = (
-  capacity: number | undefined,
-  overflow: PriorityMailboxOverflow,
-  rank: (value: number) => number = priorityFor,
-): MailboxVariant['create'] => () => {
-  const realReasons: MailboxDropReason[] = [];
-  const modelReasons: MailboxDropReason[] = [];
-  return {
-    pair: {
-      mailbox: new ProbePriorityMailbox({
-        priorityFor: rank,
-        ...(capacity === undefined ? {} : { capacity, overflow }),
-        onDrop: (reason) => realReasons.push(reason),
-      }),
-      reference: new ArrayPriorityMailboxModel(
-        rank,
-        capacity,
-        overflow,
-        (reason) => modelReasons.push(reason),
-      ),
-    },
-    realReasons,
-    modelReasons,
+const priorityVariant =
+  (
+    capacity: number | undefined,
+    overflow: PriorityMailboxOverflow,
+    rank: (value: number) => number = priorityFor,
+  ): MailboxVariant['create'] =>
+  () => {
+    const realReasons: MailboxDropReason[] = [];
+    const modelReasons: MailboxDropReason[] = [];
+    return {
+      pair: {
+        mailbox: new ProbePriorityMailbox({
+          priorityFor: rank,
+          ...(capacity === undefined ? {} : { capacity, overflow }),
+          onDrop: (reason) => realReasons.push(reason),
+        }),
+        reference: new ArrayPriorityMailboxModel(rank, capacity, overflow, (reason) => modelReasons.push(reason)),
+      },
+      realReasons,
+      modelReasons,
+    };
   };
-};
 
 const variants: ReadonlyArray<MailboxVariant> = [
   {
@@ -698,11 +745,7 @@ type EnqueueSignalOperation = { readonly kind: 'enqueueSignal'; readonly message
 type ReplaySignalOperation = { readonly kind: 'replaySignal'; readonly message: number };
 type ReparkHeadOperation = { readonly kind: 'reparkHead' };
 /** The shared walk plus the exempt door, a replayed signal and a re-park — see the file comment. */
-type SignalingOperation =
-  | MailboxOperation
-  | EnqueueSignalOperation
-  | ReplaySignalOperation
-  | ReparkHeadOperation;
+type SignalingOperation = MailboxOperation | EnqueueSignalOperation | ReplaySignalOperation | ReparkHeadOperation;
 
 type SignalingMailboxPair = {
   readonly mailbox: SignalingMailboxUnderTest;
@@ -747,8 +790,12 @@ function onReparkHead(pair: SignalingMailboxPair): void {
   const fromReference = pair.reference.dequeueUser();
   expect(fromMailbox?.message).toBe(fromReference?.message as number);
   bothAgree(
-    () => { if (fromMailbox !== undefined) pair.mailbox.prependUser([fromMailbox]); },
-    () => { if (fromReference !== undefined) pair.reference.prependUser([fromReference]); },
+    () => {
+      if (fromMailbox !== undefined) pair.mailbox.prependUser([fromMailbox]);
+    },
+    () => {
+      if (fromReference !== undefined) pair.reference.prependUser([fromReference]);
+    },
     () => {},
   );
 }
@@ -762,10 +809,7 @@ function applySignalingOperation(pair: SignalingMailboxPair, operation: Signalin
     .with({ kind: 'enqueueSignal' }, (o) => onEnqueueSignal(pair, o))
     .with({ kind: 'replaySignal' }, (o) => onReplaySignal(pair, o))
     .with({ kind: 'reparkHead' }, () => onReparkHead(pair))
-    .with(
-      { kind: P.not(P.union('enqueueSignal', 'replaySignal', 'reparkHead')) },
-      (o) => onMailboxOperation(pair, o),
-    )
+    .with({ kind: P.not(P.union('enqueueSignal', 'replaySignal', 'reparkHead')) }, (o) => onMailboxOperation(pair, o))
     .exhaustive();
 }
 
@@ -794,31 +838,28 @@ type ControlAwareVariant = {
   };
 };
 
-const controlAwareVariant = (
-  capacity: number | undefined,
-  overflow: BoundedMailboxOverflow,
-  isControl: (value: number) => boolean = controlFor,
-): ControlAwareVariant['create'] => () => {
-  const realReasons: MailboxDropReason[] = [];
-  const modelReasons: MailboxDropReason[] = [];
-  return {
-    pair: {
-      mailbox: new ProbeControlAwareMailbox({
-        isControl,
-        ...(capacity === undefined ? {} : { capacity, overflow }),
-        onDrop: (reason) => realReasons.push(reason),
-      }),
-      reference: new ArrayControlAwareMailboxModel(
-        isControl,
-        capacity,
-        overflow,
-        (reason) => modelReasons.push(reason),
-      ),
-    },
-    realReasons,
-    modelReasons,
+const controlAwareVariant =
+  (
+    capacity: number | undefined,
+    overflow: BoundedMailboxOverflow,
+    isControl: (value: number) => boolean = controlFor,
+  ): ControlAwareVariant['create'] =>
+  () => {
+    const realReasons: MailboxDropReason[] = [];
+    const modelReasons: MailboxDropReason[] = [];
+    return {
+      pair: {
+        mailbox: new ProbeControlAwareMailbox({
+          isControl,
+          ...(capacity === undefined ? {} : { capacity, overflow }),
+          onDrop: (reason) => realReasons.push(reason),
+        }),
+        reference: new ArrayControlAwareMailboxModel(isControl, capacity, overflow, (reason) => modelReasons.push(reason)),
+      },
+      realReasons,
+      modelReasons,
+    };
   };
-};
 
 const controlAwareVariants: ReadonlyArray<ControlAwareVariant> = [
   { name: 'ControlAwareMailbox (unbounded)', create: controlAwareVariant(undefined, 'reject') },

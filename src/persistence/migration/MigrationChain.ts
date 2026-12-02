@@ -73,9 +73,7 @@ export class MigrationChain<Current> {
       throw new Error(`MigrationStep must move forward: fromVersion ${step.fromVersion} >= toVersion ${step.toVersion}`);
     }
     if (step.toVersion > this._currentVersion) {
-      throw new Error(
-        `MigrationStep targets v${step.toVersion} but chain currentVersion is ${this._currentVersion}`,
-      );
+      throw new Error(`MigrationStep targets v${step.toVersion} but chain currentVersion is ${this._currentVersion}`);
     }
     const existing = this.steps.get(step.fromVersion);
     if (existing) {
@@ -102,14 +100,10 @@ export class MigrationChain<Current> {
    */
   addDown<F, T>(step: DowncastStep<F, T>): MigrationChain<Current> {
     if (step.fromVersion <= step.toVersion) {
-      throw new Error(
-        `DowncastStep must move backward: fromVersion ${step.fromVersion} <= toVersion ${step.toVersion}`,
-      );
+      throw new Error(`DowncastStep must move backward: fromVersion ${step.fromVersion} <= toVersion ${step.toVersion}`);
     }
     if (step.fromVersion > this._currentVersion) {
-      throw new Error(
-        `DowncastStep starts at v${step.fromVersion} but chain currentVersion is ${this._currentVersion}`,
-      );
+      throw new Error(`DowncastStep starts at v${step.fromVersion} but chain currentVersion is ${this._currentVersion}`);
     }
     if (step.toVersion < 1) {
       throw new Error(`DowncastStep targets v${step.toVersion} which is below the v1 floor`);
@@ -125,23 +119,29 @@ export class MigrationChain<Current> {
   }
 
   /** Manifest this chain is bound to. */
-  get manifest(): string { return this._manifest; }
+  get manifest(): string {
+    return this._manifest;
+  }
 
   /** Latest version this chain knows how to produce. */
-  get currentVersion(): number { return this._currentVersion; }
+  get currentVersion(): number {
+    return this._currentVersion;
+  }
 
   /** Apply the chain to a stored frame, returning a current-version value. */
   upcast(stored: StoredFrame): Current {
     if (stored.manifest !== this._manifest) {
       throw new MigrationError(
         `manifest mismatch: chain is for '${this._manifest}', got '${stored.manifest}'`,
-        stored.manifest, stored.version,
+        stored.manifest,
+        stored.version,
       );
     }
     if (stored.version > this._currentVersion) {
       throw new MigrationError(
         `cannot downgrade '${stored.manifest}' from v${stored.version} to v${this._currentVersion}`,
-        stored.manifest, stored.version,
+        stored.manifest,
+        stored.version,
       );
     }
     let cursor = stored.version;
@@ -151,8 +151,9 @@ export class MigrationChain<Current> {
       if (!step) {
         throw new MigrationError(
           `no upcaster registered for '${stored.manifest}' starting at v${cursor} `
-          + `(target v${this._currentVersion}); add a MigrationStep with fromVersion=${cursor}`,
-          stored.manifest, stored.version,
+            + `(target v${this._currentVersion}); add a MigrationStep with fromVersion=${cursor}`,
+          stored.manifest,
+          stored.version,
         );
       }
       payload = step.upcast(payload);
@@ -178,13 +179,15 @@ export class MigrationChain<Current> {
     if (!Number.isInteger(targetVersion) || targetVersion < 1) {
       throw new MigrationError(
         `targetVersion must be a positive integer, got ${targetVersion}`,
-        this._manifest, this._currentVersion,
+        this._manifest,
+        this._currentVersion,
       );
     }
     if (targetVersion > this._currentVersion) {
       throw new MigrationError(
         `cannot downcast '${this._manifest}' from current v${this._currentVersion} to v${targetVersion}: target is newer`,
-        this._manifest, this._currentVersion,
+        this._manifest,
+        this._currentVersion,
       );
     }
     let cursor = this._currentVersion;
@@ -194,8 +197,9 @@ export class MigrationChain<Current> {
       if (!step) {
         throw new MigrationError(
           `no downcaster registered for '${this._manifest}' starting at v${cursor} `
-          + `(target v${targetVersion}); add a DowncastStep with fromVersion=${cursor}`,
-          this._manifest, this._currentVersion,
+            + `(target v${targetVersion}); add a DowncastStep with fromVersion=${cursor}`,
+          this._manifest,
+          this._currentVersion,
         );
       }
       payload = step.downcast(payload);

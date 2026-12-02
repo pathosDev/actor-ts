@@ -51,8 +51,14 @@ const REPOSITORY_ROOT = join(import.meta.dir, '..', '..', '..');
  * anyone types a byte into.
  */
 const SCANNED_ROOTS: readonly string[] = [
-  'src', 'tests', 'scripts', 'benchmarks', 'examples',
-  join('docs', 'src'), join('devtools-ui', 'src'), join('devtools-ui', 'tests'),
+  'src',
+  'tests',
+  'scripts',
+  'benchmarks',
+  'examples',
+  join('docs', 'src'),
+  join('devtools-ui', 'src'),
+  join('devtools-ui', 'tests'),
 ];
 
 /** Extensions whose diffs a reviewer is expected to read. */
@@ -142,19 +148,20 @@ function controlByteHits(file: string, bytes: Uint8Array): ControlByteHit[] {
   let line = 1;
   for (let offset = 0; offset < bytes.length; offset++) {
     const byte = bytes[offset]!;
-    if (byte === 0x0a) { line++; continue; }
+    if (byte === 0x0a) {
+      line++;
+      continue;
+    }
     if (isForbiddenByte(byte)) hits.push({ file, byte, offset, line });
   }
   return hits;
 }
 
-const scannedFiles = SCANNED_ROOTS
-  .flatMap((root) => sourceFiles(join(REPOSITORY_ROOT, root)))
+const scannedFiles = SCANNED_ROOTS.flatMap((root) => sourceFiles(join(REPOSITORY_ROOT, root)))
   .map((path) => relative(REPOSITORY_ROOT, path).replaceAll('\\', '/'))
   .sort();
 
-const hits = scannedFiles.flatMap((file) =>
-  controlByteHits(file, readFileSync(join(REPOSITORY_ROOT, file))));
+const hits = scannedFiles.flatMap((file) => controlByteHits(file, readFileSync(join(REPOSITORY_ROOT, file))));
 
 const hitsByFile = new Map<string, ControlByteHit[]>();
 for (const hit of hits) {
@@ -164,8 +171,7 @@ for (const hit of hits) {
 }
 
 const describeHit = (hit: ControlByteHit): string =>
-  `${hit.file}:${hit.line} carries 0x${hit.byte.toString(16).padStart(2, '0')} `
-  + `at byte offset ${hit.offset}`;
+  `${hit.file}:${hit.line} carries 0x${hit.byte.toString(16).padStart(2, '0')} ` + `at byte offset ${hit.offset}`;
 
 describe('no source file carries a literal control byte (#1508)', () => {
   test('the scanner reads the tree it claims to', () => {
@@ -190,9 +196,9 @@ describe('no source file carries a literal control byte (#1508)', () => {
     expect(
       unlisted.map(describeHit),
       'A literal C0 control byte in a source file makes its diff unreadable — '
-      + 'git reports the whole file as binary once it finds a NUL. Write it as '
-      + 'a backslash-u escape instead: the runtime string is identical and the '
-      + 'file stays reviewable.',
+        + 'git reports the whole file as binary once it finds a NUL. Write it as '
+        + 'a backslash-u escape instead: the runtime string is identical and the '
+        + 'file stays reviewable.',
     ).toEqual([]);
   });
 
@@ -202,7 +208,7 @@ describe('no source file carries a literal control byte (#1508)', () => {
       expect(
         found.length,
         `${file} is allowed ${allowed} literal control byte(s) and has `
-        + `${found.length}: ${found.map(describeHit).join(', ')}`,
+          + `${found.length}: ${found.map(describeHit).join(', ')}`,
       ).toBeLessThanOrEqual(allowed);
     }
   });
@@ -211,15 +217,13 @@ describe('no source file carries a literal control byte (#1508)', () => {
     // A stale entry is how an allow-list turns into a list of files nobody
     // has checked. Renaming a listed file must move its entry, not orphan it.
     for (const file of Object.keys(KNOWN_CONTROL_BYTES)) {
-      expect(scannedFiles, `${file} is allow-listed but the scanner never saw it`)
-        .toContain(file);
+      expect(scannedFiles, `${file} is allow-listed but the scanner never saw it`).toContain(file);
     }
   });
 
   test('the file the guard was written for is clean', () => {
     // Named rather than left to the sweep above: the sweep passes by finding
     // nothing anywhere, which is also what it does when the roots are wrong.
-    expect(hitsByFile.get('tests/integration/in-process/persistence/TagJoinQuery.ts'))
-      .toBeUndefined();
+    expect(hitsByFile.get('tests/integration/in-process/persistence/TagJoinQuery.ts')).toBeUndefined();
   });
 });

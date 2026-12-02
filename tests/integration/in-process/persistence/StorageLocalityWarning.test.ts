@@ -35,13 +35,22 @@ type State = { readonly pings: number };
 
 /** Replies to every command, so a reply is proof `preStart` (and recovery) ran. */
 class ProbePersistentActor extends PersistentActor<Command, PingedEvent, State> {
-  constructor(readonly persistenceId: string, private readonly replyTo: () => void) {
+  constructor(
+    readonly persistenceId: string,
+    private readonly replyTo: () => void,
+  ) {
     super();
   }
 
-  initialState(): State { return { pings: 0 }; }
-  onEvent(state: State, _event: PingedEvent): State { return { pings: state.pings + 1 }; }
-  async onCommand(_state: State, _command: Command): Promise<void> { this.replyTo(); }
+  initialState(): State {
+    return { pings: 0 };
+  }
+  onEvent(state: State, _event: PingedEvent): State {
+    return { pings: state.pings + 1 };
+  }
+  async onCommand(_state: State, _command: Command): Promise<void> {
+    this.replyTo();
+  }
 }
 
 function loggingSystem(name: string): { system: ActorSystem; log: RecordingLogger } {
@@ -151,10 +160,7 @@ describe('node-local stores meeting a cluster with remote peers', () => {
       await runProbe(systemA, 'probe-late', 'probeLate');
       expect(nodeLocalWarnings(logA)).toEqual([]);
 
-      nodeB = await Cluster.join(
-        systemB,
-        clusterOptions('sl-warn-late', 56_232).withSeeds(['sl-warn-late@h:56231']),
-      );
+      nodeB = await Cluster.join(systemB, clusterOptions('sl-warn-late', 56_232).withSeeds(['sl-warn-late@h:56231']));
 
       await awaitCondition(() => nodeLocalWarnings(logA).length === 2, {
         timeoutMs: 4_000,
@@ -196,16 +202,13 @@ describe('two databases behind shared-capable stores', () => {
     let nodeB: Cluster | null = null;
     try {
       await runProbe(systemA, 'ident-probe-a', 'identProbeA');
-      nodeB = await Cluster.join(
-        systemB,
-        clusterOptions('sl-ident-two', 56_252).withSeeds(['sl-ident-two@h:56251']),
-      );
+      nodeB = await Cluster.join(systemB, clusterOptions('sl-ident-two', 56_252).withSeeds(['sl-ident-two@h:56251']));
       await runProbe(systemB, 'ident-probe-b', 'identProbeB');
 
-      await awaitCondition(
-        () => identityMismatchWarnings(logA).length + identityMismatchWarnings(logB).length >= 1,
-        { timeoutMs: 4_000, label: 'one side reported the journal identity mismatch' },
-      );
+      await awaitCondition(() => identityMismatchWarnings(logA).length + identityMismatchWarnings(logB).length >= 1, {
+        timeoutMs: 4_000,
+        label: 'one side reported the journal identity mismatch',
+      });
       const warnings = [...identityMismatchWarnings(logA), ...identityMismatchWarnings(logB)];
       for (const warning of warnings) {
         expect(warning.level).toBe('warn');
@@ -241,16 +244,13 @@ describe('two databases behind shared-capable stores', () => {
     let nodeB: Cluster | null = null;
     try {
       await runProbe(systemA, 'same-probe-a', 'sameProbeA');
-      nodeB = await Cluster.join(
-        systemB,
-        clusterOptions('sl-ident-one', 56_262).withSeeds(['sl-ident-one@h:56261']),
-      );
+      nodeB = await Cluster.join(systemB, clusterOptions('sl-ident-one', 56_262).withSeeds(['sl-ident-one@h:56261']));
       await runProbe(systemB, 'same-probe-b', 'sameProbeB');
 
-      await awaitCondition(
-        () => nodeA.upMembers().length === 2 && nodeB!.upMembers().length === 2,
-        { timeoutMs: 4_000, label: 'both nodes see a 2-member cluster' },
-      );
+      await awaitCondition(() => nodeA.upMembers().length === 2 && nodeB!.upMembers().length === 2, {
+        timeoutMs: 4_000,
+        label: 'both nodes see a 2-member cluster',
+      });
       // A couple of gossip rounds with identities on both member records.
       await sleep(200);
 

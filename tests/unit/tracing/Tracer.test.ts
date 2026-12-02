@@ -10,10 +10,7 @@
 import { describe, expect, test } from 'bun:test';
 import { NoopTracer } from '../../../src/tracing/NoopTracer.js';
 import { RecordingTracer } from '../../../src/tracing/RecordingTracer.js';
-import {
-  decodeTraceparent,
-  encodeTraceparent,
-} from '../../../src/tracing/Tracer.js';
+import { decodeTraceparent, encodeTraceparent } from '../../../src/tracing/Tracer.js';
 import { ActorSystem } from '../../../src/ActorSystem.js';
 import { TracingExtensionId } from '../../../src/tracing/TracingExtension.js';
 
@@ -65,7 +62,7 @@ describe('RecordingTracer — async propagation', () => {
 describe('RecordingTracer — recording', () => {
   test('attributes / status / exception are captured', () => {
     const tracer = new RecordingTracer();
-    const span = tracer.startSpan('work', { attributes: { 'k1': 'v1' } });
+    const span = tracer.startSpan('work', { attributes: { k1: 'v1' } });
     span.setAttribute('k2', 42);
     span.setStatus('error', 'boom');
     span.recordException(new Error('explosion'));
@@ -138,8 +135,7 @@ describe('NoopTracer', () => {
     span.setAttribute('k', 'v').setStatus('ok').recordException(new Error('e')).end();
     expect(tracer.activeSpan()).toBeNull();
     expect(tracer.injectContext()).toBeNull();
-    expect(tracer.extractContext({ traceparent: '00-' + 'a'.repeat(32) + '-' + 'b'.repeat(16) + '-01' }))
-      .toBeNull();
+    expect(tracer.extractContext({ traceparent: '00-' + 'a'.repeat(32) + '-' + 'b'.repeat(16) + '-01' })).toBeNull();
   });
 });
 

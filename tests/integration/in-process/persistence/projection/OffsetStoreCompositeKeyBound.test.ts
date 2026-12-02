@@ -26,20 +26,11 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { MAX_PERSISTENCE_ID_LENGTH } from '../../../../../src/persistence/Constants.js';
-import type {
-  DurableStateRecord,
-  DurableStateStore,
-} from '../../../../../src/persistence/DurableStateStore.js';
+import type { DurableStateRecord, DurableStateStore } from '../../../../../src/persistence/DurableStateStore.js';
 import { InMemoryDurableStateStore } from '../../../../../src/persistence/durable-state-stores/InMemoryDurableStateStore.js';
 import type { PersistenceOptions } from '../../../../../src/persistence/PersistenceOptions.js';
-import {
-  DurableStateOffsetStore,
-  InMemoryOffsetStore,
-} from '../../../../../src/persistence/projection/OffsetStore.js';
-import {
-  offsetStart,
-  tagFilterCursorKey,
-} from '../../../../../src/persistence/query/PersistenceQuery.js';
+import { DurableStateOffsetStore, InMemoryOffsetStore } from '../../../../../src/persistence/projection/OffsetStore.js';
+import { offsetStart, tagFilterCursorKey } from '../../../../../src/persistence/query/PersistenceQuery.js';
 import { assertValidPersistenceId } from '../../../../../src/persistence/storage/PersistenceIdValidator.js';
 import type { Option } from '../../../../../src/util/Option.js';
 
@@ -67,10 +58,7 @@ class RecordingDurableStateStore implements DurableStateStore {
     return this.inner.upsert<S>(persistenceId, expectedRevision, state, options);
   }
 
-  async load<S>(
-    persistenceId: string,
-    options?: PersistenceOptions,
-  ): Promise<Option<DurableStateRecord<S>>> {
+  async load<S>(persistenceId: string, options?: PersistenceOptions): Promise<Option<DurableStateRecord<S>>> {
     this.keys.push(persistenceId);
     return this.inner.load<S>(persistenceId, options);
   }
@@ -96,9 +84,7 @@ const SEPARATOR_LENGTH = 5;
 const LONG_PERSISTENCE_ID = 'order-'.padEnd(250, 'x');
 
 /** The widest second half that still fits under {@link PROJECTION_NAME}. */
-const FITTING_PERSISTENCE_ID = 'x'.repeat(
-  MAX_PERSISTENCE_ID_LENGTH - PROJECTION_NAME.length - SEPARATOR_LENGTH,
-);
+const FITTING_PERSISTENCE_ID = 'x'.repeat(MAX_PERSISTENCE_ID_LENGTH - PROJECTION_NAME.length - SEPARATOR_LENGTH);
 
 /**
  * Await a rejection and hand back the error.
@@ -226,9 +212,7 @@ describe('DurableStateOffsetStore — the composite key is bounded', () => {
     const backend = new RecordingDurableStateStore();
     const offsetStore = new DurableStateOffsetStore(backend);
 
-    const error = await rejectionOf(
-      offsetStore.saveSequence(PROJECTION_NAME, `${FITTING_PERSISTENCE_ID}x`, 7),
-    );
+    const error = await rejectionOf(offsetStore.saveSequence(PROJECTION_NAME, `${FITTING_PERSISTENCE_ID}x`, 7));
 
     expect(error.message).toContain(String(MAX_PERSISTENCE_ID_LENGTH + 1));
     expect(backend.keys).toEqual([]);
@@ -287,10 +271,7 @@ describe('DurableStateOffsetStore — the by-tag half is bounded too', () => {
     // length of a tag anyone would write, split five/four/one across `all`,
     // `any` and `not`.  The rendered cursor key is 234 characters and the
     // composite under `orders-projection` is 256 — over by exactly one.
-    const tags = Array.from(
-      { length: 10 },
-      (_unused, index) => `order-lifecycle-${String(index + 1).padStart(2, '0')}-eu`,
-    );
+    const tags = Array.from({ length: 10 }, (_unused, index) => `order-lifecycle-${String(index + 1).padStart(2, '0')}-eu`);
     expect(tags.every((tag) => tag.length === 21)).toBe(true);
 
     const cursorKey = tagFilterCursorKey({
@@ -299,9 +280,7 @@ describe('DurableStateOffsetStore — the by-tag half is bounded too', () => {
       not: tags.slice(9),
     });
     expect(cursorKey).toHaveLength(234);
-    expect(PROJECTION_NAME.length + SEPARATOR_LENGTH + cursorKey.length).toBe(
-      MAX_PERSISTENCE_ID_LENGTH + 1,
-    );
+    expect(PROJECTION_NAME.length + SEPARATOR_LENGTH + cursorKey.length).toBe(MAX_PERSISTENCE_ID_LENGTH + 1);
 
     const backend = new RecordingDurableStateStore();
     const offsetStore = new DurableStateOffsetStore(backend);

@@ -18,7 +18,8 @@ import { knownConfigPaths, unknownConfigKeys } from '../../../src/diagnostics/Un
 import { RecordingLogger } from '../../util/RecordingLogger.js';
 
 const known = knownConfigPaths(Config.load({ appConfPath: join(tmpdir(), 'actor-ts-no-such-file.conf') })._sources()!.reference);
-const unknownIn = (hocon: string): ReturnType<typeof unknownConfigKeys> => unknownConfigKeys(Config.parseString(hocon).toJSON(), known);
+const unknownIn = (hocon: string): ReturnType<typeof unknownConfigKeys> =>
+  unknownConfigKeys(Config.parseString(hocon).toJSON(), known);
 
 const directories: string[] = [];
 const systems: ActorSystem[] = [];
@@ -39,11 +40,15 @@ describe('unknown actor-ts config keys (#996)', () => {
   });
 
   test('the names an operator chooses inside an open map are not checked', () => {
-    expect(unknownIn([
-      'actor-ts.circuit-breaker.payment-api.max-failures = 3',
-      'actor-ts.cache.sessions.plugin = redis',
-      'actor-ts.coordinated-shutdown.phases.drain-queue.timeout = 5s',
-    ].join('\n'))).toEqual([]);
+    expect(
+      unknownIn(
+        [
+          'actor-ts.circuit-breaker.payment-api.max-failures = 3',
+          'actor-ts.cache.sessions.plugin = redis',
+          'actor-ts.coordinated-shutdown.phases.drain-queue.timeout = 5s',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
   });
 
   test('a key far from every sibling is named without a guess', () => {

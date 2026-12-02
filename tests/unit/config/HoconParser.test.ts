@@ -13,7 +13,10 @@ import {
 describe('parseHocon — JSON compatibility', () => {
   test('parses a minimal JSON object', () => {
     expect(parseHocon('{"a": 1, "b": "two", "c": true, "d": null}')).toEqual({
-      a: 1, b: 'two', c: true, d: null,
+      a: 1,
+      b: 'two',
+      c: true,
+      d: null,
     });
   });
 
@@ -42,11 +45,13 @@ describe('parseHocon — HOCON extensions', () => {
   });
 
   test('newlines work as field separators', () => {
-    expect(parseHocon(`
+    expect(
+      parseHocon(`
       a = 1
       b = 2
       c = 3
-    `)).toEqual({ a: 1, b: 2, c: 3 });
+    `),
+    ).toEqual({ a: 1, b: 2, c: 3 });
   });
 
   test('commas also work as separators', () => {
@@ -70,46 +75,51 @@ describe('parseHocon — HOCON extensions', () => {
   });
 
   test('same key twice — scalars overwrite, objects merge', () => {
-    expect(parseHocon(`
+    expect(
+      parseHocon(`
       foo = 1
       foo = 2
-    `)).toEqual({ foo: 2 });
-    expect(parseHocon(`
+    `),
+    ).toEqual({ foo: 2 });
+    expect(
+      parseHocon(`
       foo { a = 1 }
       foo { b = 2 }
-    `)).toEqual({ foo: { a: 1, b: 2 } });
+    `),
+    ).toEqual({ foo: { a: 1, b: 2 } });
   });
 
   test('deep path expressions merge instead of overwriting siblings', () => {
-    expect(parseHocon(`
+    expect(
+      parseHocon(`
       a.b.c = 1
       a.b.d = 2
-    `)).toEqual({ a: { b: { c: 1, d: 2 } } });
+    `),
+    ).toEqual({ a: { b: { c: 1, d: 2 } } });
   });
 
   test('comments: # and //', () => {
-    expect(parseHocon(`
+    expect(
+      parseHocon(`
       # first comment
       a = 1 # trailing
       // second comment
       b = 2 // trailing
-    `)).toEqual({ a: 1, b: 2 });
+    `),
+    ).toEqual({ a: 1, b: 2 });
   });
 
   test('arrays', () => {
-    expect(parseHocon('xs = [1, two, true, null]'))
-      .toEqual({ xs: [1, 'two', true, null] });
+    expect(parseHocon('xs = [1, two, true, null]')).toEqual({ xs: [1, 'two', true, null] });
     expect(parseHocon('xs = [\n 1\n 2\n 3\n]')).toEqual({ xs: [1, 2, 3] });
   });
 
   test('literal bool / null / number detection', () => {
-    expect(parseHocon('a = true\nb = false\nc = null\nd = -3.14e2'))
-      .toEqual({ a: true, b: false, c: null, d: -314 });
+    expect(parseHocon('a = true\nb = false\nc = null\nd = -3.14e2')).toEqual({ a: true, b: false, c: null, d: -314 });
   });
 
   test('numbers with decimals and signs', () => {
-    expect(parseHocon('a = 1.5\nb = -.25\nc = +7'))
-      .toEqual({ a: 1.5, b: -0.25, c: 7 });
+    expect(parseHocon('a = 1.5\nb = -.25\nc = +7')).toEqual({ a: 1.5, b: -0.25, c: 7 });
   });
 
   test('captures substitutions as opaque nodes before resolution', () => {
@@ -196,13 +206,13 @@ describe('an optional substitution that resolves to nothing keeps the earlier va
     stripUndefined(resolveSubstitutions(parseHocon(source), env));
 
   test('keeps the same-source default when the variable is unset', () => {
-    expect(resolve('fallback-port = 2552\nfallback-port = ${?ENV_PORT}'))
-      .toEqual({ 'fallback-port': 2552 });
+    expect(resolve('fallback-port = 2552\nfallback-port = ${?ENV_PORT}')).toEqual({ 'fallback-port': 2552 });
   });
 
   test('takes the variable when it is set', () => {
-    expect(resolve('fallback-port = 2552\nfallback-port = ${?ENV_PORT}', { ENV_PORT: '9000' }))
-      .toEqual({ 'fallback-port': 9000 });
+    expect(resolve('fallback-port = 2552\nfallback-port = ${?ENV_PORT}', { ENV_PORT: '9000' })).toEqual({
+      'fallback-port': 9000,
+    });
   });
 
   test('holds for a path expression and for an object literal alike', () => {
@@ -240,8 +250,7 @@ describe('an optional substitution that resolves to nothing keeps the earlier va
     // already carries, or the merged form would skip the overlay's own default.
     const base = 'x = 0\ny = 0';
     const overlay = 'x = 1\nx = ${?Y}\ny = ${?A}\ny = ${?B}';
-    expect(parseHocon(`${base}\n${overlay}`))
-      .toStrictEqual(deepMerge(parseHocon(base), parseHocon(overlay)));
+    expect(parseHocon(`${base}\n${overlay}`)).toStrictEqual(deepMerge(parseHocon(base), parseHocon(overlay)));
     expect(resolve(`${base}\n${overlay}`)).toEqual({ x: 1, y: 0 });
     expect(resolve(`${base}\n${overlay}`, { A: '5' })).toEqual({ x: 1, y: 5 });
   });
@@ -265,8 +274,7 @@ describe('deepMerge', () => {
   });
 
   test('objects merge recursively', () => {
-    expect(deepMerge({ a: { x: 1, y: 2 } }, { a: { y: 20, z: 30 } }))
-      .toEqual({ a: { x: 1, y: 20, z: 30 } });
+    expect(deepMerge({ a: { x: 1, y: 2 } }, { a: { y: 20, z: 30 } })).toEqual({ a: { x: 1, y: 20, z: 30 } });
   });
 
   test('arrays are replaced, not concatenated', () => {
@@ -298,15 +306,14 @@ describe('include directives (#135)', () => {
   // replacement diagnostic, and just as importantly the keys it must not claim.
 
   test('a plain include is refused with its reason and its target', () => {
-    expect(() => parseHocon('include "shared-cluster.conf"\na = 1'))
-      .toThrow(/`include "shared-cluster\.conf"` is not supported/);
-    expect(() => parseHocon('include "shared-cluster.conf"\na = 1'))
-      .toThrow(/Merge the sources in code instead/);
+    expect(() => parseHocon('include "shared-cluster.conf"\na = 1')).toThrow(/`include "shared-cluster\.conf"` is not supported/);
+    expect(() => parseHocon('include "shared-cluster.conf"\na = 1')).toThrow(/Merge the sources in code instead/);
   });
 
   test('the merge advice carries its caveat: substitutions resolve per source (#1071)', () => {
-    expect(() => parseHocon('include "shared-cluster.conf"'))
-      .toThrow(/Substitutions resolve per source, so a value the base file refers to must live in that file or in the environment/);
+    expect(() => parseHocon('include "shared-cluster.conf"')).toThrow(
+      /Substitutions resolve per source, so a value the base file refers to must live in that file or in the environment/,
+    );
   });
 
   test('the message no longer reads as a syntax error', () => {
@@ -325,17 +332,16 @@ describe('include directives (#135)', () => {
   });
 
   test('the suggested snippet names the real target so it can be pasted as-is', () => {
-    expect(() => parseHocon('include file("base.conf")'))
-      .toThrow(/Config\.parseFile\("base\.conf"\)\.merge\(/);
+    expect(() => parseHocon('include file("base.conf")')).toThrow(/Config\.parseFile\("base\.conf"\)\.merge\(/);
   });
 
   test('a url target is echoed but never suggested to parseFile', () => {
     // `parseFile` reads from disk, so proposing it for an http target would be
     // advice that fails when followed — the failure mode this message replaces.
-    expect(() => parseHocon('include url("https://example.com/base.conf")'))
-      .toThrow(/`include "https:\/\/example\.com\/base\.conf"`/);
-    expect(() => parseHocon('include url("https://example.com/base.conf")'))
-      .toThrow(/Config\.parseFile\("base\.conf"\)/);
+    expect(() => parseHocon('include url("https://example.com/base.conf")')).toThrow(
+      /`include "https:\/\/example\.com\/base\.conf"`/,
+    );
+    expect(() => parseHocon('include url("https://example.com/base.conf")')).toThrow(/Config\.parseFile\("base\.conf"\)/);
   });
 
   test('an include carries a source position like every other parse error', () => {
@@ -345,8 +351,7 @@ describe('include directives (#135)', () => {
   test('an include nested in an object is refused too', () => {
     // Real HOCON allows the directive in any object body, so the check sits
     // where the directive is recognised rather than at the top level only.
-    expect(() => parseHocon('app {\n  include "base.conf"\n  a = 1\n}'))
-      .toThrow(/`include "base\.conf"` is not supported/);
+    expect(() => parseHocon('app {\n  include "base.conf"\n  a = 1\n}')).toThrow(/`include "base\.conf"` is not supported/);
   });
 
   test('an include without a quoted target still explains itself', () => {
@@ -471,14 +476,12 @@ describe('substitutions read own properties only (#589)', () => {
     for (const member of inherited) {
       // Before the fix this spliced the native function into the config tree,
       // where the next typed getter met it as a value.
-      expect(() => resolveSubstitutions(parseHocon(`x = \${${member}}`)))
-        .toThrow(`Unresolved substitution: \${${member}}`);
+      expect(() => resolveSubstitutions(parseHocon(`x = \${${member}}`))).toThrow(`Unresolved substitution: \${${member}}`);
     }
   });
 
   test('a prototype member never resolves through a nested path either', () => {
-    expect(() => resolveSubstitutions(parseHocon('a { b = 1 }\nx = ${a.toString}')))
-      .toThrow(/Unresolved substitution/);
+    expect(() => resolveSubstitutions(parseHocon('a { b = 1 }\nx = ${a.toString}'))).toThrow(/Unresolved substitution/);
   });
 
   test('an optional substitution now falls through to the environment', () => {
@@ -508,8 +511,7 @@ describe('substitutions read own properties only (#589)', () => {
   test('ordinary keys that shadow a prototype member still resolve', () => {
     // The guard must not cost a legitimate key: an explicitly declared
     // `toString` is an own property and stays readable.
-    expect(resolveSubstitutions(parseHocon('toString = "mine"\nx = ${toString}')))
-      .toEqual({ toString: 'mine', x: 'mine' });
+    expect(resolveSubstitutions(parseHocon('toString = "mine"\nx = ${toString}'))).toEqual({ toString: 'mine', x: 'mine' });
   });
 });
 
@@ -542,42 +544,34 @@ describe('substitution chains (#1748)', () => {
 
   test('a key the source defines wins over the environment, through a chain as well', () => {
     const environment = { DB_URL: 'from-environment' };
-    const viaChain = resolveSubstitutions(
-      parseHocon('db.host = "db-1"\ndb.url = ${db.host}\napi.url = ${db.url}'),
-      environment,
-    );
+    const viaChain = resolveSubstitutions(parseHocon('db.host = "db-1"\ndb.url = ${db.host}\napi.url = ${db.url}'), environment);
     expect((viaChain['api'] as Record<string, unknown>)['url']).toBe('db-1');
     const direct = resolveSubstitutions(parseHocon('db.url = "db-1"\napi.url = ${db.url}'), environment);
     expect((direct['api'] as Record<string, unknown>)['url']).toBe('db-1');
   });
 
   test('a chain whose source is an unset optional substitution resolves to nothing', () => {
-    expect(resolveSubstitutions(parseHocon('a = ${?V}\nb = ${a}'), { V: 's3cret' }))
-      .toEqual({ a: 's3cret', b: 's3cret' });
+    expect(resolveSubstitutions(parseHocon('a = ${?V}\nb = ${a}'), { V: 's3cret' })).toEqual({ a: 's3cret', b: 's3cret' });
     expect(stripUndefined(resolveSubstitutions(parseHocon('a = ${?V}\nb = ${?a}'), {}))).toEqual({});
-    expect(() => resolveSubstitutions(parseHocon('a = ${?V}\nb = ${a}'), {}))
-      .toThrow('Unresolved substitution: ${a}');
+    expect(() => resolveSubstitutions(parseHocon('a = ${?V}\nb = ${a}'), {})).toThrow('Unresolved substitution: ${a}');
   });
 
   test('a cycle is refused, and the error names it', () => {
-    expect(() => resolveSubstitutions(parseHocon('a = ${b}\nb = ${a}'), {}))
-      .toThrow('Substitution cycle: a -> b -> a');
-    expect(() => resolveSubstitutions(parseHocon('a = ${b}\nb = ${c}\nc = ${a}'), {}))
-      .toThrow('Substitution cycle: a -> b -> c -> a');
+    expect(() => resolveSubstitutions(parseHocon('a = ${b}\nb = ${a}'), {})).toThrow('Substitution cycle: a -> b -> a');
+    expect(() => resolveSubstitutions(parseHocon('a = ${b}\nb = ${c}\nc = ${a}'), {})).toThrow(
+      'Substitution cycle: a -> b -> c -> a',
+    );
     // An object that contains a reference to itself is a cycle too.
-    expect(() => resolveSubstitutions(parseHocon('a { b = ${a} }'), {}))
-      .toThrow('Substitution cycle: a -> a.b -> a');
+    expect(() => resolveSubstitutions(parseHocon('a { b = ${a} }'), {})).toThrow('Substitution cycle: a -> a.b -> a');
   });
 
   test('an optional cycle is refused as well, rather than vanishing', () => {
     // Before #1748 this resolved to `{}` without a word.
-    expect(() => resolveSubstitutions(parseHocon('a = ${?b}\nb = ${?a}'), {}))
-      .toThrow('Substitution cycle: a -> b -> a');
+    expect(() => resolveSubstitutions(parseHocon('a = ${?b}\nb = ${?a}'), {})).toThrow('Substitution cycle: a -> b -> a');
   });
 
   test('a field that names itself is no cycle: the environment answers, then the value it replaced', () => {
-    expect(resolveSubstitutions(parseHocon('pod.ip = ${?pod.ip}'), { POD_IP: '10.0.0.5' }))
-      .toEqual({ pod: { ip: '10.0.0.5' } });
+    expect(resolveSubstitutions(parseHocon('pod.ip = ${?pod.ip}'), { POD_IP: '10.0.0.5' })).toEqual({ pod: { ip: '10.0.0.5' } });
     expect(stripUndefined(resolveSubstitutions(parseHocon('pod.ip = ${?pod.ip}'), {}))).toEqual({ pod: {} });
     expect(resolveSubstitutions(parseHocon('x = 1\nx = ${?x}'), {})).toEqual({ x: 1 });
     expect(resolveSubstitutions(parseHocon('x = 1\nx = ${?x}\nx = ${?x}'), {})).toEqual({ x: 1 });
@@ -585,8 +579,7 @@ describe('substitution chains (#1748)', () => {
   });
 
   test('a path into a value read from the environment reads that value', () => {
-    expect(resolveSubstitutions(parseHocon('a = ${?OBJ}\nb = ${a.k}'), { OBJ: '{"k":5}' }))
-      .toEqual({ a: { k: 5 }, b: 5 });
+    expect(resolveSubstitutions(parseHocon('a = ${?OBJ}\nb = ${a.k}'), { OBJ: '{"k":5}' })).toEqual({ a: { k: 5 }, b: 5 });
   });
 
   test('a value read from the environment is final: nothing inside it is resolved', () => {
@@ -624,34 +617,33 @@ describe('substitution chains (#1748)', () => {
  */
 describe('an empty environment variable counts as unset (#1787)', () => {
   test('an optional substitution keeps the value it would have replaced', () => {
-    expect(resolveSubstitutions(parseHocon('port = 2552\nport = ${?PORT}'), { PORT: '' }))
-      .toEqual({ port: 2552 });
+    expect(resolveSubstitutions(parseHocon('port = 2552\nport = ${?PORT}'), { PORT: '' })).toEqual({ port: 2552 });
     expect(stripUndefined(resolveSubstitutions(parseHocon('port = ${?PORT}'), { PORT: '' }))).toEqual({});
   });
 
   test('a required substitution fails, saying the variable is set but empty', () => {
-    expect(() => resolveSubstitutions(parseHocon('port = ${PORT}'), { PORT: '' }))
-      .toThrow('Unresolved substitution: ${PORT} — the environment variable that would answer it is set but empty');
+    expect(() => resolveSubstitutions(parseHocon('port = ${PORT}'), { PORT: '' })).toThrow(
+      'Unresolved substitution: ${PORT} — the environment variable that would answer it is set but empty',
+    );
     // A variable that is missing altogether keeps the plain message.
-    expect(() => resolveSubstitutions(parseHocon('port = ${PORT}'), {}))
-      .toThrow(/^Unresolved substitution: \$\{PORT\}$/);
+    expect(() => resolveSubstitutions(parseHocon('port = ${PORT}'), {})).toThrow(/^Unresolved substitution: \$\{PORT\}$/);
   });
 
   test('an empty variable in a chain of optional overrides falls through to the next', () => {
-    expect(resolveSubstitutions(parseHocon('x = 1\nx = ${?A}\nx = ${?B}'), { A: '7', B: '' }))
-      .toEqual({ x: 7 });
-    expect(resolveSubstitutions(parseHocon('x = 1\nx = ${?A}\nx = ${?B}'), { A: '', B: '' }))
-      .toEqual({ x: 1 });
+    expect(resolveSubstitutions(parseHocon('x = 1\nx = ${?A}\nx = ${?B}'), { A: '7', B: '' })).toEqual({ x: 7 });
+    expect(resolveSubstitutions(parseHocon('x = 1\nx = ${?A}\nx = ${?B}'), { A: '', B: '' })).toEqual({ x: 1 });
   });
 
   test('an empty value under one spelling does not hide the other', () => {
-    expect(resolveSubstitutions(parseHocon('a = ${?pod.ip}'), { 'pod.ip': '', POD_IP: '10.0.0.5' }))
-      .toEqual({ a: '10.0.0.5' });
+    expect(resolveSubstitutions(parseHocon('a = ${?pod.ip}'), { 'pod.ip': '', POD_IP: '10.0.0.5' })).toEqual({ a: '10.0.0.5' });
   });
 
   test('a value that is not empty keeps its reading — JSON first', () => {
-    expect(resolveSubstitutions(parseHocon('a = ${?A}\nb = ${?B}\nc = ${?C}'), { A: ' ', B: '0', C: '""' }))
-      .toEqual({ a: ' ', b: 0, c: '' });
+    expect(resolveSubstitutions(parseHocon('a = ${?A}\nb = ${?B}\nc = ${?C}'), { A: ' ', B: '0', C: '""' })).toEqual({
+      a: ' ',
+      b: 0,
+      c: '',
+    });
   });
 
   test('Config.parseString reads the process environment the same way', () => {
@@ -729,8 +721,7 @@ describe('an assignment without a value (#1786)', () => {
  */
 describe('string value concatenation (#537)', () => {
   const environment = { H: 'db', P: '5432', X: 'prod', PW: 's3cr3t' };
-  const resolve = (source: string, env: Record<string, string> = environment) =>
-    resolveSubstitutions(parseHocon(source), env);
+  const resolve = (source: string, env: Record<string, string> = environment) => resolveSubstitutions(parseHocon(source), env);
 
   test('joins quoted strings, substitutions and unquoted runs into one string', () => {
     expect(resolve('url = "redis://:"${PW}"@host:6379"')).toStrictEqual({ url: 'redis://:s3cr3t@host:6379' });
@@ -821,8 +812,9 @@ describe('string value concatenation (#537)', () => {
     expect(() => parseHocon('a = "x" {y = 2}')).toThrow(/Concatenating a string with an object is not supported/);
     expect(() => parseHocon('a = "x" [2]')).toThrow(/Concatenating a string with a list is not supported/);
     // The profile-merging form the configuration reference names (#537).
-    expect(() => parseHocon('staging = ${production} { a = 1 }'))
-      .toThrow(/Concatenating a substitution with an object is not supported \(#537\)/);
+    expect(() => parseHocon('staging = ${production} { a = 1 }')).toThrow(
+      /Concatenating a substitution with an object is not supported \(#537\)/,
+    );
   });
 
   test('an unquoted URL is refused instead of being cut at its "//"', () => {

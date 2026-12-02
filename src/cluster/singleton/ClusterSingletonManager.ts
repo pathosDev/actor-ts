@@ -16,20 +16,9 @@ import type { NodeAddress } from '../NodeAddress.js';
 import { ClusterSingletonManagerOptionsValidator } from './ClusterSingletonManagerOptions.js';
 import type { ClusterSingletonManagerOptions, ClusterSingletonManagerOptionsType } from './ClusterSingletonManagerOptions.js';
 import { AuthenticatedSingletonMessage } from './SingletonProtocol.js';
-import type {
-  SingletonHandOverAcknowledgment,
-  SingletonHandOverRequest,
-  SingletonMessage,
-} from './SingletonProtocol.js';
+import type { SingletonHandOverAcknowledgment, SingletonHandOverRequest, SingletonMessage } from './SingletonProtocol.js';
 import type { ClusterEvent } from '../ClusterEvents.js';
-import {
-  LeaderChanged,
-  MemberDown,
-  MemberLeft,
-  MemberRemoved,
-  MemberUp,
-  SelfUp,
-} from '../ClusterEvents.js';
+import { LeaderChanged, MemberDown, MemberLeft, MemberRemoved, MemberUp, SelfUp } from '../ClusterEvents.js';
 import { asWarmHandOverActor, handOverStateFitsFrame } from './WarmHandOver.js';
 import {
   DEFAULT_SINGLETON_ACQUIRE_RETRY_INTERVAL_MS,
@@ -50,11 +39,7 @@ import {
  * manager on whichever node is currently the leader.
  */
 export function singletonManagerPath(systemName: string, typeName: string): string {
-  return systemActorPath(
-    systemName,
-    SystemGroups.clusterSingleton,
-    singletonManagerName(typeName),
-  );
+  return systemActorPath(systemName, SystemGroups.clusterSingleton, singletonManagerName(typeName));
 }
 
 /**
@@ -232,12 +217,19 @@ class ReconcileEvent extends ManagerEventBase {
 
 class LeaseAcquireResultEvent extends ManagerEventBase {
   readonly kind = 'lease-acquire-result' as const;
-  constructor(readonly got: boolean, readonly error?: Error) { super(); }
+  constructor(
+    readonly got: boolean,
+    readonly error?: Error,
+  ) {
+    super();
+  }
 }
 
 class LeaseLostEvent extends ManagerEventBase {
   readonly kind = 'lease-lost' as const;
-  constructor(readonly reason: string) { super(); }
+  constructor(readonly reason: string) {
+    super();
+  }
 }
 
 class AcquireRetryEvent extends ManagerEventBase {
@@ -513,7 +505,10 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     this._onStopped?.();
     this.retryTimer?.cancel();
     this.restartTimer?.cancel();
-    if (this.child) { this.child.stop(); this.child = null; }
+    if (this.child) {
+      this.child.stop();
+      this.child = null;
+    }
     // Drop any in-flight stop — the parent termination cascade will
     // tear it down regardless, and we no longer need to react to its
     // Terminated message.
@@ -536,7 +531,11 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     // Release the lease if held — the holder leaving cleanly lets a
     // follower acquire faster than waiting for the TTL to expire.
     if (this.options.lease && this.leaseState === 'held') {
-      try { await this.options.lease.release(); } catch { /* best-effort */ }
+      try {
+        await this.options.lease.release();
+      } catch {
+        /* best-effort */
+      }
       this.leaseState = 'none';
     }
   }
@@ -578,8 +577,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
   private onAuthenticatedSingletonMessage(envelope: AuthenticatedSingletonMessage): void {
     match(envelope.message)
       .with({ kind: 'singleton.HandOverRequest' }, (m) => this.onHandOverRequest(m, envelope.peer))
-      .with({ kind: 'singleton.HandOverAcknowledgment' }, (m) =>
-        this.onHandOverAcknowledgment(m, envelope.peer))
+      .with({ kind: 'singleton.HandOverAcknowledgment' }, (m) => this.onHandOverAcknowledgment(m, envelope.peer))
       .otherwise((m) => this.onUnhandled(m));
   }
 
@@ -596,8 +594,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    */
   private onUnhandled(message: unknown): Promise<void> | void {
     this.log.warn(
-      `singleton manager: dropping an unrecognised message `
-      + `(${(message as { kind?: string })?.kind ?? typeof message})`,
+      `singleton manager: dropping an unrecognised message ` + `(${(message as { kind?: string })?.kind ?? typeof message})`,
     );
     this.unhandled(message);
   }
@@ -633,9 +630,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
 
   private async handleTerminated(t: Terminated): Promise<void> {
     if (this.pendingStop && t.actor.equals(this.pendingStop)) {
-      this.log.debug(
-        `previous child '${this.options.typeName}' fully terminated — re-running reconcile`,
-      );
+      this.log.debug(`previous child '${this.options.typeName}' fully terminated — re-running reconcile`);
       // Before `pendingStop` is cleared, and before the answer goes out: this
       // is the one instant at which the instance's state is both final and
       // still readable (#194).  `postStop` has completed, so nothing more will
@@ -692,28 +687,23 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     this.child = null;
     if (this.options.restartOnTermination ?? DEFAULT_SINGLETON_RESTART_ON_TERMINATION) {
       this.log.warn(
-        `singleton '${this.options.typeName}' terminated unexpectedly — `
-        + `re-spawning in ${SINGLETON_RESTART_BACKOFF_MS} ms`,
+        `singleton '${this.options.typeName}' terminated unexpectedly — ` + `re-spawning in ${SINGLETON_RESTART_BACKOFF_MS} ms`,
       );
       this.restartTimer?.cancel();
-      this.restartTimer = this.system.scheduler.scheduleOnceFunction(
-        SINGLETON_RESTART_BACKOFF_MS,
-        () => {
-          this.restartTimer = null;
-          // Through the mailbox rather than acting here: the timer fires
-          // outside a message turn, and every other state transition in this
-          // manager arrives as a message for exactly that reason.
-          this.self.tell(new RestartChildEvent());
-        },
-      );
+      this.restartTimer = this.system.scheduler.scheduleOnceFunction(SINGLETON_RESTART_BACKOFF_MS, () => {
+        this.restartTimer = null;
+        // Through the mailbox rather than acting here: the timer fires
+        // outside a message turn, and every other state transition in this
+        // manager arrives as a message for exactly that reason.
+        this.self.tell(new RestartChildEvent());
+      });
       return;
     }
     // Opt-out: the actor treats stopping as a terminal state.  Do not respawn
     // — but do let go of the lease, or this node keeps renewing a claim on a
     // singleton nobody is running and no other node can host it either.
     this.log.warn(
-      `singleton '${this.options.typeName}' terminated unexpectedly and `
-      + `restartOnTermination is off — not re-spawning`,
+      `singleton '${this.options.typeName}' terminated unexpectedly and ` + `restartOnTermination is off — not re-spawning`,
     );
     this.terminallyStopped = true;
     // Nothing held for a spawn that is never coming: from here `wantHosted()`
@@ -733,8 +723,11 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
   private async releaseLease(): Promise<void> {
     if (!this.options.lease || this.leaseState !== 'held') return;
     this.leaseState = 'none';
-    try { await this.options.lease.release(); }
-    catch (e) { this.log.warn(`lease release failed`, e); }
+    try {
+      await this.options.lease.release();
+    } catch (e) {
+      this.log.warn(`lease release failed`, e);
+    }
   }
 
   /**
@@ -743,8 +736,8 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    * during the wait.
    */
   private onRestartChild(): void {
-    if (!this.wantHosted()) return;              // leadership moved meanwhile
-    if (this.child || this.pendingStop) return;  // something already took over
+    if (!this.wantHosted()) return; // leadership moved meanwhile
+    if (this.child || this.pendingStop) return; // something already took over
     if (this.options.lease && this.leaseState !== 'held') {
       // The lease went away while we waited — the acquire path owns the
       // respawn from here, and `spawn()` must not run without the lease.
@@ -858,9 +851,9 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     this.warnedNotHosted = true;
     this.log.warn(
       `singleton '${this.options.typeName}' not currently hosted on this node — `
-      + 'messages addressed to it are going to dead letters.  A proxy routed here, so '
-      + 'this node is the elected host in the view of whoever sent, and not in its own; '
-      + 'check for an unreachable member the two sides disagree about.',
+        + 'messages addressed to it are going to dead letters.  A proxy routed here, so '
+        + 'this node is the elected host in the view of whoever sent, and not in its own; '
+        + 'check for an unreachable member the two sides disagree about.',
     );
   }
 
@@ -881,7 +874,10 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
   private async handleReconcile(): Promise<void> {
     // Lease-gated path only — the no-lease path goes through
     // `reconcileSync` directly from the cluster-event subscriber.
-    if (!this.options.lease) { this.reconcileSync(); return; }
+    if (!this.options.lease) {
+      this.reconcileSync();
+      return;
+    }
     const want = this.wantHosted();
     if (want) {
       if (this.leaseState === 'held') {
@@ -896,7 +892,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
         this.takeOverHosting();
         return;
       }
-      if (this.leaseState === 'acquiring') return;     // already in flight
+      if (this.leaseState === 'acquiring') return; // already in flight
       // Cancel a retry if one is pending — we're starting a fresh attempt now.
       this.retryTimer?.cancel();
       this.retryTimer = null;
@@ -916,7 +912,10 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
         // still draining, finds `child` already null, and would read that as
         // "nothing to wait for" — releasing exactly as early as the code this
         // replaced.
-        if (this.pendingStop) { this.releaseLeaseWhenChildStops = true; return; }
+        if (this.pendingStop) {
+          this.releaseLeaseWhenChildStops = true;
+          return;
+        }
         await this.releaseLease();
       } else if (this.leaseState === 'acquiring') {
         // Let the in-flight acquire finish — `onLeaseAcquireResult` will
@@ -957,8 +956,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     // Got the lease.  Re-check whether we still want to be hosted —
     // membership may have flipped while we were awaiting.
     if (!this.wantHosted()) {
-      void this.options.lease!.release().catch((e) =>
-        this.log.warn(`lease release after stale acquire failed`, e));
+      void this.options.lease!.release().catch((e) => this.log.warn(`lease release after stale acquire failed`, e));
       this.leaseState = 'none';
       return;
     }
@@ -973,7 +971,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
   }
 
   private onLeaseLost(message: LeaseLostEvent): void {
-    if (this.leaseState !== 'held') return;     // stale callback
+    if (this.leaseState !== 'held') return; // stale callback
     this.log.warn(`singleton '${this.options.typeName}': lease lost — ${message.reason}; stopping child`);
     this.stopChild(`lease lost: ${message.reason}`);
     this.leaseState = 'none';
@@ -1020,9 +1018,9 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
       if (doubt !== null) {
         this.log.warn(
           `singleton '${this.options.typeName}': hosting without asking any peer to stand down, `
-          + `because none is reachably up in this node's view — but ${doubt}.  Uniqueness was `
-          + 'not proven: a second live instance is possible until membership converges.  '
-          + 'Configure a lease if "at most one" has to hold through this.',
+            + `because none is reachably up in this node's view — but ${doubt}.  Uniqueness was `
+            + 'not proven: a second live instance is possible until membership converges.  '
+            + 'Configure a lease if "at most one" has to hold through this.',
         );
       }
       this.spawn();
@@ -1040,16 +1038,15 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
       timer: this.system.scheduler.scheduleOnceFunction(timeoutMs, () => {
         this.self.tell(new HandOverTimeoutEvent());
       }),
-      retryTimer: this.system.scheduler.scheduleAtFixedRateFunction(
-        retryIntervalMs, retryIntervalMs,
-        () => this.self.tell(new HandOverRetryEvent()),
+      retryTimer: this.system.scheduler.scheduleAtFixedRateFunction(retryIntervalMs, retryIntervalMs, () =>
+        this.self.tell(new HandOverRetryEvent()),
       ),
       held: [],
       state: null,
     };
     this.log.debug(
       `singleton '${this.options.typeName}': asking ${peers.length} peer(s) to hand over `
-      + `— [${peers.map((peer) => peer.toString()).join(', ')}]`,
+        + `— [${peers.map((peer) => peer.toString()).join(', ')}]`,
     );
     this.sendHandOverRequestTo(peers);
   }
@@ -1074,16 +1071,16 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     for (const awaited of [...pending.awaiting]) {
       if (!stillEligible.has(awaited)) {
         this.log.debug(
-          `singleton '${this.options.typeName}': ${awaited} left the eligible set — `
-          + 'no longer waiting on its hand-over',
+          `singleton '${this.options.typeName}': ${awaited} left the eligible set — ` + 'no longer waiting on its hand-over',
         );
         pending.awaiting.delete(awaited);
       }
     }
-    if (pending.awaiting.size === 0) { this.completeHandOver(); return; }
-    this.sendHandOverRequestTo(
-      eligible.filter((address) => pending.awaiting.has(address.toString())),
-    );
+    if (pending.awaiting.size === 0) {
+      this.completeHandOver();
+      return;
+    }
+    this.sendHandOverRequestTo(eligible.filter((address) => pending.awaiting.has(address.toString())));
   }
 
   private sendHandOverRequestTo(peers: readonly NodeAddress[]): void {
@@ -1138,39 +1135,38 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
   private soleHostDoubt(): string | null {
     const cluster = this.options.cluster;
     if (cluster.selfElected && cluster._hasSeeds) {
-      return 'this node formed a new cluster after no seed promoted it, so an existing cluster '
-        + 'behind those seeds may be hosting its own instance';
+      return (
+        'this node formed a new cluster after no seed promoted it, so an existing cluster '
+        + 'behind those seeds may be hosting its own instance'
+      );
     }
     const role = this.options.role;
-    const unconfirmed = cluster.getMembers().filter((member) =>
-      !member.address.equals(cluster.selfAddress)
-      && member.status !== 'down'
-      && (role === undefined || member.hasRole(role)));
+    const unconfirmed = cluster
+      .getMembers()
+      .filter(
+        (member) =>
+          !member.address.equals(cluster.selfAddress) && member.status !== 'down' && (role === undefined || member.hasRole(role)),
+      );
     if (unconfirmed.length === 0) return null;
-    return `${unconfirmed.length} eligible member(s) are on file without being reachably up `
-      + `(${unconfirmed.map((member) => `${member.address.toString()} ${member.status}`).join(', ')})`;
+    return (
+      `${unconfirmed.length} eligible member(s) are on file without being reachably up `
+      + `(${unconfirmed.map((member) => `${member.address.toString()} ${member.status}`).join(', ')})`
+    );
   }
 
   private handOverPeers(): NodeAddress[] {
     const cluster = this.options.cluster;
-    const eligible = this.options.role === undefined
-      ? cluster.upMembers()
-      : cluster.upMembersWithRole(this.options.role);
-    return eligible
-      .map((member) => member.address)
-      .filter((address) => !address.equals(cluster.selfAddress));
+    const eligible = this.options.role === undefined ? cluster.upMembers() : cluster.upMembersWithRole(this.options.role);
+    return eligible.map((member) => member.address).filter((address) => !address.equals(cluster.selfAddress));
   }
 
   /**
    * A peer confirmed it is not running the singleton.  Hosting begins once the
    * last outstanding one has answered.
    */
-  private onHandOverAcknowledgment(
-    message: SingletonHandOverAcknowledgment,
-    peer: NodeAddress,
-  ): void {
+  private onHandOverAcknowledgment(message: SingletonHandOverAcknowledgment, peer: NodeAddress): void {
     const pending = this.handOver;
-    if (pending === null) return;                                // timed out, or never asked
+    if (pending === null) return; // timed out, or never asked
     if (message.typeName !== this.options.typeName) return;
     // An answer from someone we did not ask is not evidence about anyone we
     // did, so it must not shrink the wait.
@@ -1197,14 +1193,14 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    */
   private onHandOverTimeout(): void {
     const pending = this.handOver;
-    if (pending === null) return;                                // already settled
+    if (pending === null) return; // already settled
     const timeoutMs = this.options.handOverTimeoutMs ?? DEFAULT_SINGLETON_HAND_OVER_TIMEOUT_MS;
     this.log.warn(
       `singleton '${this.options.typeName}': [${[...pending.awaiting].join(', ')}] did not `
-      + `acknowledge the hand-over within ${timeoutMs}ms — hosting anyway.  Availability was `
-      + 'chosen over uniqueness: those peers are unreachable from here, or still believe they '
-      + 'host, so a second live instance is possible until membership converges.  Configure a '
-      + 'lease if "at most one" has to hold through this.',
+        + `acknowledge the hand-over within ${timeoutMs}ms — hosting anyway.  Availability was `
+        + 'chosen over uniqueness: those peers are unreachable from here, or still believe they '
+        + 'host, so a second live instance is possible until membership converges.  Configure a '
+        + 'lease if "at most one" has to hold through this.',
     );
     this.completeHandOver();
   }
@@ -1218,7 +1214,10 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     this.handOver = null;
     // Re-checked rather than trusted: membership can move, and a lease can be
     // lost, while the request is outstanding.
-    if (!this.wantHosted()) { this.dropHeld(pending.held, 'the host moved away again'); return; }
+    if (!this.wantHosted()) {
+      this.dropHeld(pending.held, 'the host moved away again');
+      return;
+    }
     if (this.options.lease && this.leaseState !== 'held') {
       this.dropHeld(pending.held, 'the lease was lost while the hand-over was outstanding');
       return;
@@ -1316,14 +1315,11 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     // let a steady sender extend the hold indefinitely, which is the unbounded
     // buffer the cap exists to prevent wearing a different hat.
     if (this.hostDisagreementHoldTimer === null) {
-      this.hostDisagreementHoldTimer = this.system.scheduler.scheduleOnceFunction(
-        this.hostDisagreementHoldMs(),
-        () => {
-          // Through the mailbox: a scheduler tick fires outside a message turn,
-          // and every other transition in this manager arrives as a message.
-          this.self.tell(new HostDisagreementHoldExpiredEvent());
-        },
-      );
+      this.hostDisagreementHoldTimer = this.system.scheduler.scheduleOnceFunction(this.hostDisagreementHoldMs(), () => {
+        // Through the mailbox: a scheduler tick fires outside a message turn,
+        // and every other transition in this manager arrives as a message.
+        this.self.tell(new HostDisagreementHoldExpiredEvent());
+      });
     }
     return true;
   }
@@ -1390,7 +1386,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     if (held.length === 0) return;
     this.log.warn(
       `singleton '${this.options.typeName}': ${held.length} message(s) held for the hand-over `
-      + `are going to dead letters — ${reason}`,
+        + `are going to dead letters — ${reason}`,
     );
     for (const { body, sender } of held) {
       this.system.deadLetters.tell(new DeadLetter(body, sender, this.self));
@@ -1405,7 +1401,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     if (message.typeName !== this.options.typeName) {
       this.log.warn(
         `singleton '${this.options.typeName}': ignoring a hand-over request for `
-        + `'${message.typeName}' from ${peer} — the envelope path and its body disagree`,
+          + `'${message.typeName}' from ${peer} — the envelope path and its body disagree`,
       );
       return;
     }
@@ -1418,7 +1414,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
         // one — but a cluster where this recurs has a gossip problem.
         this.log.warn(
           `singleton '${this.options.typeName}': ${peer} claims the hand-over while this node's `
-          + 'own view still names it the host — standing down, since that peer sorts first',
+            + 'own view still names it the host — standing down, since that peer sorts first',
         );
       }
       this.handOverRequesters.set(peer.toString(), peer);
@@ -1465,15 +1461,14 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     const known = cluster.getMembers().some((member) => member.address.equals(peer));
     if (!known) {
       this.log.warn(
-        `singleton '${this.options.typeName}': refusing a hand-over request from ${peer} — `
-        + 'not a member of this cluster',
+        `singleton '${this.options.typeName}': refusing a hand-over request from ${peer} — ` + 'not a member of this cluster',
       );
       return false;
     }
     if (this.wantHosted() && peer.compareTo(cluster.selfAddress) > 0) {
       this.log.warn(
         `singleton '${this.options.typeName}': refusing a hand-over request from ${peer} — `
-        + `this node hosts and sorts before it, so ${peer} cannot be the elected host`,
+          + `this node hosts and sorts before it, so ${peer} cannot be the elected host`,
       );
       return false;
     }
@@ -1558,13 +1553,10 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
   private retainHandOverState(state: Uint8Array): void {
     this.retainedHandOverState = state;
     this.retainedHandOverStateTimer?.cancel();
-    this.retainedHandOverStateTimer = this.system.scheduler.scheduleOnceFunction(
-      SINGLETON_HAND_OVER_STATE_RETENTION_MS,
-      () => {
-        // Through the mailbox, like every other timer in this manager.
-        this.self.tell(new HandOverStateExpiredEvent());
-      },
-    );
+    this.retainedHandOverStateTimer = this.system.scheduler.scheduleOnceFunction(SINGLETON_HAND_OVER_STATE_RETENTION_MS, () => {
+      // Through the mailbox, like every other timer in this manager.
+      this.self.tell(new HandOverStateExpiredEvent());
+    });
   }
 
   /** The retained snapshot, if any — consuming it. */
@@ -1590,7 +1582,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     if (this.retainedHandOverState === null) return;
     this.log.debug(
       `singleton '${this.options.typeName}': no peer asked for the hand-over state within `
-      + `${SINGLETON_HAND_OVER_STATE_RETENTION_MS}ms — discarding it`,
+        + `${SINGLETON_HAND_OVER_STATE_RETENTION_MS}ms — discarding it`,
     );
     this.dropRetainedHandOverState();
   }
@@ -1625,8 +1617,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
       // way, and a serializer that throws must not be able to keep the
       // singleton from moving.
       this.log.warn(
-        `singleton '${this.options.typeName}': serializeForHandOver threw — `
-        + 'the successor will start cold',
+        `singleton '${this.options.typeName}': serializeForHandOver threw — ` + 'the successor will start cold',
         error,
       );
       return null;
@@ -1650,15 +1641,14 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    * produce that frame.
    */
   private withinHandOverStateBudget(state: Uint8Array): boolean {
-    const configured = this.options.maxHandOverStateBytes
-      ?? DEFAULT_SINGLETON_MAX_HAND_OVER_STATE_BYTES;
+    const configured = this.options.maxHandOverStateBytes ?? DEFAULT_SINGLETON_MAX_HAND_OVER_STATE_BYTES;
     if (state.byteLength > configured) {
       this.log.warn(
         `singleton '${this.options.typeName}': the hand-over state is `
-        + `${state.byteLength} bytes, over the ${configured}-byte `
-        + 'maxHandOverStateBytes — not shipping it, so the successor starts cold.  '
-        + 'Raise the cap, or hand over a smaller summary and let the successor '
-        + 'rebuild the rest.',
+          + `${state.byteLength} bytes, over the ${configured}-byte `
+          + 'maxHandOverStateBytes — not shipping it, so the successor starts cold.  '
+          + 'Raise the cap, or hand over a smaller summary and let the successor '
+          + 'rebuild the rest.',
       );
       return false;
     }
@@ -1666,11 +1656,11 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     if (!handOverStateFitsFrame(state.byteLength, maxFrameBytes)) {
       this.log.warn(
         `singleton '${this.options.typeName}': the hand-over state is `
-        + `${state.byteLength} bytes, which does not fit this transport's `
-        + `${maxFrameBytes}-byte frame cap once base64-encoded — not shipping it, `
-        + 'so the successor starts cold.  A snapshot costs about a third more on '
-        + 'the wire than in memory; raise `ClusterOptions.maxFrameBytes` on every '
-        + 'node, or hand over less.',
+          + `${state.byteLength} bytes, which does not fit this transport's `
+          + `${maxFrameBytes}-byte frame cap once base64-encoded — not shipping it, `
+          + 'so the successor starts cold.  A snapshot costs about a third more on '
+          + 'the wire than in memory; raise `ClusterOptions.maxFrameBytes` on every '
+          + 'node, or hand over less.',
       );
       return false;
     }
@@ -1685,17 +1675,13 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
    * says so rather than silently preferring one of them.  The **first** is
    * kept, because it is the one whose sender was asked first.
    */
-  private acceptWarmState(
-    pending: PendingHandOver,
-    state: Uint8Array | undefined,
-    peer: NodeAddress,
-  ): void {
+  private acceptWarmState(pending: PendingHandOver, state: Uint8Array | undefined, peer: NodeAddress): void {
     if (state === undefined || state.byteLength === 0) return;
     if (pending.state !== null) {
       this.log.warn(
         `singleton '${this.options.typeName}': ${peer} also offered hand-over state, `
-        + 'and another peer already had — keeping the first.  Two peers holding state '
-        + 'for one singleton means two instances were running.',
+          + 'and another peer already had — keeping the first.  Two peers holding state '
+          + 'for one singleton means two instances were running.',
       );
       return;
     }
@@ -1745,21 +1731,19 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
         // release that added the hooks, most likely.  Cold start, and say so.
         this.log.warn(
           `singleton '${typeName}': a predecessor handed over ${state.byteLength} bytes of `
-          + 'state, but this node\'s actor does not implement restoreFromHandOver — '
-          + 'starting cold.  The two nodes are running different versions of it.',
+            + "state, but this node's actor does not implement restoreFromHandOver — "
+            + 'starting cold.  The two nodes are running different versions of it.',
         );
         return actor;
       }
       try {
         warm.restoreFromHandOver(state);
-        this.log.info(
-          `singleton '${typeName}' restored ${state.byteLength} bytes of hand-over state`,
-        );
+        this.log.info(`singleton '${typeName}' restored ${state.byteLength} bytes of hand-over state`);
       } catch (error) {
         this.log.warn(
           `singleton '${typeName}': restoreFromHandOver threw — continuing as a cold `
-          + 'start.  The instance is not re-constructed, so an implementation that '
-          + 'mutates while parsing may be half-populated.',
+            + 'start.  The instance is not re-constructed, so an implementation that '
+            + 'mutates while parsing may be half-populated.',
           error,
         );
       }
@@ -1803,8 +1787,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     // exactly the "lease held over nothing" state the opt-out avoids.
     if (this.terminallyStopped) return false;
     const cluster = this.options.cluster;
-    return singletonHost(cluster, this.options.role)
-      .exists((host) => host.address.equals(cluster.selfAddress));
+    return singletonHost(cluster, this.options.role).exists((host) => host.address.equals(cluster.selfAddress));
   }
 
   /**
@@ -1823,11 +1806,7 @@ export class ClusterSingletonManager<T> extends Actor<Inbox> {
     // once `pendingStop` clears.
     if (this.pendingStop) return;
     this.child = this.context.spawn(
-      this.trackedFactory(
-        warmState === null
-          ? this.options.singletonActor
-          : this.warmedActorFactory(warmState),
-      ),
+      this.trackedFactory(warmState === null ? this.options.singletonActor : this.warmedActorFactory(warmState)),
       this.options.typeName,
       // `applicationOwned` last, so a caller's own options cannot shadow it.
       // This manager is the framework's actor and the class it is spawning is

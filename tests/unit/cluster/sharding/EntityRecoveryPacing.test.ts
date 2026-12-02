@@ -134,7 +134,9 @@ type Command = WorkCommand | PassivateCommand | StopCommand;
 let started: string[] = [];
 
 class Entity extends Actor<Command> {
-  override preStart(): void { started.push(this.entityId); }
+  override preStart(): void {
+    started.push(this.entityId);
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -144,15 +146,18 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { /* the spawn is the whole observation */ }
+  private onWork(): void {
+    /* the spawn is the whole observation */
+  }
 
   private onPassivate(): void {
     const stopCommand: StopCommand = { kind: 'stop', id: this.entityId };
-    this.context.parent.forEach((parent) =>
-      parent.tell(new Passivate(stopCommand, this.self) as never, this.self));
+    this.context.parent.forEach((parent) => parent.tell(new Passivate(stopCommand, this.self) as never, this.self));
   }
 
-  private onStop(): void { this.context.stopSelf(); }
+  private onStop(): void {
+    this.context.stopSelf();
+  }
 }
 
 /** One recovery batch the region armed, held back until a test fires it. */
@@ -187,7 +192,9 @@ class RecoveryBatchScheduler extends Scheduler {
         batch.cancelled = true;
         return true;
       },
-      get isCancelled(): boolean { return batch.cancelled || batch.fired; },
+      get isCancelled(): boolean {
+        return batch.cancelled || batch.fired;
+      },
     };
   }
 
@@ -200,11 +207,7 @@ class RecoveryBatchScheduler extends Scheduler {
   }
 
   /** Captures the region's passivation sweep timer the same way, for the one case that fires it. */
-  override scheduleAtFixedRateFunction(
-    initialDelayMs: number,
-    intervalMs: number,
-    task: () => void,
-  ): Cancellable {
+  override scheduleAtFixedRateFunction(initialDelayMs: number, intervalMs: number, task: () => void): Cancellable {
     if (intervalMs !== CAPTURED_SWEEP_MS) return super.scheduleAtFixedRateFunction(initialDelayMs, intervalMs, task);
     this.sweeps.push(task);
     let cancelled = false;
@@ -214,7 +217,9 @@ class RecoveryBatchScheduler extends Scheduler {
         cancelled = true;
         return true;
       },
-      get isCancelled(): boolean { return cancelled; },
+      get isCancelled(): boolean {
+        return cancelled;
+      },
     };
   }
 
@@ -279,8 +284,12 @@ let running: { cluster: Cluster; system: ActorSystem } | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await running.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     running = null;
   }
   started = [];
@@ -292,8 +301,8 @@ type RecoverySettings = Pick<
 >;
 
 /** The recovery settings, plus the passivation windows the sweep case needs. */
-type RegionSettings = RecoverySettings
-  & Partial<Pick<ShardingOptionsType<Command>, 'passivationIdleMs' | 'shardPassivationIdleMs'>>;
+type RegionSettings = RecoverySettings &
+  Partial<Pick<ShardingOptionsType<Command>, 'passivationIdleMs' | 'shardPassivationIdleMs'>>;
 
 /** `constant-rate` at `numberOfEntities` a batch, every batch after the first fired by hand. */
 function paced(numberOfEntities: number): RecoverySettings {
@@ -312,9 +321,7 @@ async function entityIdsOf(shard: ActorRef<unknown>): Promise<string[]> {
 
 async function startRegion(systemName: string, port: number, settings: RegionSettings): Promise<Harness> {
   const scheduler = new RecoveryBatchScheduler();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withScheduler(scheduler);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withScheduler(scheduler);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -341,13 +348,10 @@ async function startRegion(systemName: string, port: number, settings: RegionSet
   };
   const config = ShardRegion.settingsToConfig<Command>(options, cluster, () => null);
   let instance: ShardRegion<Command> | null = null;
-  const region = system.spawn<Command>(
-    () => {
-      instance = new ShardRegion<Command>(config);
-      return instance as unknown as Actor<Command>;
-    },
-    'region',
-  );
+  const region = system.spawn<Command>(() => {
+    instance = new ShardRegion<Command>(config);
+    return instance as unknown as Actor<Command>;
+  }, 'region');
 
   const internals = (): RegionInternals => {
     if (instance === null) throw new Error('the region has not been constructed yet');
@@ -378,15 +382,21 @@ async function startRegion(systemName: string, port: number, settings: RegionSet
     });
   };
 
-  const handOff = (shardId: number): void => { directive({ kind: 'sharding.HandOff', shardId, token: nextShardToken() }); };
+  const handOff = (shardId: number): void => {
+    directive({ kind: 'sharding.HandOff', shardId, token: nextShardToken() });
+  };
 
   const remember = (shardId: number, entityIds: string[]): void => {
     directive({ kind: 'sharding.RememberedEntities', shardId, entityIds });
   };
 
-  const send = (entityId: string): void => { region.tell({ kind: 'work', id: entityId }); };
+  const send = (entityId: string): void => {
+    region.tell({ kind: 'work', id: entityId });
+  };
 
-  const passivate = (entityId: string): void => { region.tell({ kind: 'passivate', id: entityId }); };
+  const passivate = (entityId: string): void => {
+    region.tell({ kind: 'passivate', id: entityId });
+  };
 
   const shardRef = async (shardId: number): Promise<ActorRef<unknown>> => {
     const location: GetShardLocation = { kind: 'sharding.GetShardLocation', shardId };
@@ -396,12 +406,12 @@ async function startRegion(systemName: string, port: number, settings: RegionSet
   const entitiesOn = async (shardId: number): Promise<string[]> => entityIdsOf(await shardRef(shardId));
 
   // `_resolvePath` walks from the root, so strip `actor-ts://<system>/`.
-  const regionSegments = region.path.toString()
+  const regionSegments = region.path
+    .toString()
     .replace(/^actor-ts:\/\/[^/]+\//, '')
     .split('/')
     .filter((segment) => segment.length > 0);
-  const shardIsUp = (shardId: number): boolean =>
-    system._resolvePath([...regionSegments, shardName(shardId)]).isSome();
+  const shardIsUp = (shardId: number): boolean => system._resolvePath([...regionSegments, shardName(shardId)]).isSome();
 
   const addType = (typeName: string, typeSettings: RegionSettings): SecondType => {
     const typeOptions: ShardingOptionsType<Command> = { ...options, ...typeSettings, typeName };
@@ -415,9 +425,17 @@ async function startRegion(systemName: string, port: number, settings: RegionSet
     };
     return {
       place: (shardId) => {
-        tell({ kind: 'sharding.ShardHome', token: nextShardToken(), shardId, region: typeRegion.path.toString(), node: cluster.selfAddress.toJSON() });
+        tell({
+          kind: 'sharding.ShardHome',
+          token: nextShardToken(),
+          shardId,
+          region: typeRegion.path.toString(),
+          node: cluster.selfAddress.toJSON(),
+        });
       },
-      remember: (shardId, entityIds) => { tell({ kind: 'sharding.RememberedEntities', shardId, entityIds }); },
+      remember: (shardId, entityIds) => {
+        tell({ kind: 'sharding.RememberedEntities', shardId, entityIds });
+      },
       entitiesOn: async (shardId) => {
         const location: GetShardLocation = { kind: 'sharding.GetShardLocation', shardId };
         return entityIdsOf(await (typeRegion as ActorRef<unknown>).ask<ActorRef<unknown>>(location, ASK_TIMEOUT_MS));
@@ -426,8 +444,21 @@ async function startRegion(systemName: string, port: number, settings: RegionSet
   };
 
   return {
-    system, cluster, region, scheduler, internals,
-    place, moveAway, handOff, remember, send, passivate, shardRef, entitiesOn, shardIsUp, addType,
+    system,
+    cluster,
+    region,
+    scheduler,
+    internals,
+    place,
+    moveAway,
+    handOff,
+    remember,
+    send,
+    passivate,
+    shardRef,
+    entitiesOn,
+    shardIsUp,
+    addType,
   };
 }
 
@@ -640,7 +671,8 @@ describe('constant-rate entity recovery (#851)', () => {
     // Nothing of B runs here at all any more: the shard that moved away is
     // stopped with the entities it had already started (#953).
     await awaitCondition(() => !harness.shardIsUp(SHARD_B), {
-      timeoutMs: 2_000, label: 'the shard that moved away was stopped',
+      timeoutMs: 2_000,
+      label: 'the shard that moved away was stopped',
     });
   });
 
@@ -1012,47 +1044,50 @@ describe('constant-rate entity recovery (#851)', () => {
   test.each([
     { sweepWhileOwed: true, name: '851-final-batch', port: 45_580 },
     { sweepWhileOwed: false, name: '851-final-batch-unswept', port: 45_581 },
-  ])('the entity the batch spending its shard\'s last owed start creates survives a sweep right behind it (a sweep while owed first: $sweepWhileOwed)', async ({ sweepWhileOwed, name, port }) => {
-    const harness = await startRegion(name, port, {
-      ...paced(1),
-      passivationIdleMs: 0,
-      shardPassivationIdleMs: CAPTURED_SWEEP_MS,
-    });
-    const [firstOnA, secondOnA] = idsOnShard(SHARD_A, 2) as [string, string];
-    const [onB, laterOnB] = idsOnShard(SHARD_B, 2) as [string, string];
+  ])(
+    "the entity the batch spending its shard's last owed start creates survives a sweep right behind it (a sweep while owed first: $sweepWhileOwed)",
+    async ({ sweepWhileOwed, name, port }) => {
+      const harness = await startRegion(name, port, {
+        ...paced(1),
+        passivationIdleMs: 0,
+        shardPassivationIdleMs: CAPTURED_SWEEP_MS,
+      });
+      const [firstOnA, secondOnA] = idsOnShard(SHARD_A, 2) as [string, string];
+      const [onB, laterOnB] = idsOnShard(SHARD_B, 2) as [string, string];
 
-    harness.place(SHARD_A);
-    harness.remember(SHARD_A, [firstOnA, secondOnA]);
-    // B's actor is created when its registry is queued, and its empty clock
-    // with it; its one entity waits behind A's second.
-    harness.place(SHARD_B);
-    harness.remember(SHARD_B, [onB]);
-    expect(await harness.entitiesOn(SHARD_A)).toEqual([firstOnA]);
-    await waitOutSweepWindow();
-    if (sweepWhileOwed) {
-      // The long-queue case the owed-skip exists for: a sweep comes round while
-      // B still waits its turn, and leaves it standing.
-      harness.scheduler.fireSweep();
+      harness.place(SHARD_A);
+      harness.remember(SHARD_A, [firstOnA, secondOnA]);
+      // B's actor is created when its registry is queued, and its empty clock
+      // with it; its one entity waits behind A's second.
+      harness.place(SHARD_B);
+      harness.remember(SHARD_B, [onB]);
       expect(await harness.entitiesOn(SHARD_A)).toEqual([firstOnA]);
-      expect(harness.shardIsUp(SHARD_B)).toBe(true);
-    }
-    harness.scheduler.fireNext();
-    expect(await harness.entitiesOn(SHARD_A)).toEqual([firstOnA, secondOnA].sort());
+      await waitOutSweepWindow();
+      if (sweepWhileOwed) {
+        // The long-queue case the owed-skip exists for: a sweep comes round while
+        // B still waits its turn, and leaves it standing.
+        harness.scheduler.fireSweep();
+        expect(await harness.entitiesOn(SHARD_A)).toEqual([firstOnA]);
+        expect(harness.shardIsUp(SHARD_B)).toBe(true);
+      }
+      harness.scheduler.fireNext();
+      expect(await harness.entitiesOn(SHARD_A)).toEqual([firstOnA, secondOnA].sort());
 
-    // One synchronous step: the batch that spends B's last owed entry, the
-    // sweep tick right behind it, and a message for another of B's entities.
-    harness.scheduler.fireNext();
-    harness.scheduler.fireSweep();
-    harness.send(laterOnB);
-    await awaitCondition(() => started.includes(laterOnB), {
-      timeoutMs: 4_000,
-      label: "the message behind the sweep reached B's other entity",
-    });
+      // One synchronous step: the batch that spends B's last owed entry, the
+      // sweep tick right behind it, and a message for another of B's entities.
+      harness.scheduler.fireNext();
+      harness.scheduler.fireSweep();
+      harness.send(laterOnB);
+      await awaitCondition(() => started.includes(laterOnB), {
+        timeoutMs: 4_000,
+        label: "the message behind the sweep reached B's other entity",
+      });
 
-    // The remembered entity is still the one the batch started.
-    expect(await harness.entitiesOn(SHARD_B)).toEqual([onB, laterOnB].sort());
-    expect(started.filter((id) => id === onB)).toHaveLength(1);
-  });
+      // The remembered entity is still the one the batch started.
+      expect(await harness.entitiesOn(SHARD_B)).toEqual([onB, laterOnB].sort());
+      expect(started.filter((id) => id === onB)).toHaveLength(1);
+    },
+  );
 
   test('unpaced, a registry handed to a shard that has stood empty is started and kept with a sweep tick right behind it', async () => {
     // `strategy = all`, the shipped default: the region tells the shard the

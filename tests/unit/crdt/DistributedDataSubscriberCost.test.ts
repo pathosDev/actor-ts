@@ -90,7 +90,9 @@ class Worker extends Actor<number | DistributedDataChanged<GCounter>> {
   constructor(
     private readonly worked: number[],
     private readonly started: () => void,
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override preStart(): void {
     this.started();
@@ -106,9 +108,18 @@ class Worker extends Actor<number | DistributedDataChanged<GCounter>> {
  * flight when the burst lands is turns of its own in between the
  * replicator's, which is not the steady state the documentation measured.
  */
-async function startedWorker(system: ActorSystem, worked: number[]): Promise<ActorRef<number | DistributedDataChanged<GCounter>>> {
+async function startedWorker(
+  system: ActorSystem,
+  worked: number[],
+): Promise<ActorRef<number | DistributedDataChanged<GCounter>>> {
   let started = false;
-  const worker = system.spawn(() => new Worker(worked, () => { started = true; }), 'worker');
+  const worker = system.spawn(
+    () =>
+      new Worker(worked, () => {
+        started = true;
+      }),
+    'worker',
+  );
   await awaitCondition(() => started, { label: 'the worker started' });
   return worker;
 }
@@ -162,7 +173,7 @@ describe('a read queued behind twenty changes', () => {
     expect(worked).toEqual([BURST]);
   });
 
-  test('still waits for the work when the listener tells an actor each change: it is told once per change, between the replicator\'s turns', async () => {
+  test("still waits for the work when the listener tells an actor each change: it is told once per change, between the replicator's turns", async () => {
     const { system, data } = await startNode('ddata-cost-c', 49_121);
     const worked: number[] = [];
     const worker = await startedWorker(system, worked);

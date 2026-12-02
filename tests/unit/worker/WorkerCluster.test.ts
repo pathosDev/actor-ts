@@ -11,11 +11,7 @@
  * resolved a backend (#520).
  */
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
-import {
-  autoHandshake,
-  FakeWorker,
-  FakeWorkerBackend,
-} from './__fixtures__/InMemoryWorkerThread.js';
+import { autoHandshake, FakeWorker, FakeWorkerBackend } from './__fixtures__/InMemoryWorkerThread.js';
 import { awaitCondition, sleep } from '../../util/AwaitCondition.js';
 import { RecordingLogger } from '../../util/RecordingLogger.js';
 import { ThrowingLogger } from '../../util/ThrowingLogger.js';
@@ -57,15 +53,13 @@ describe('WorkerCluster — spawn', () => {
       .withHostname('host')
       .withBasePort(100)
       .withBackend(backend);
-    const cluster = await WorkerCluster.spawn(
-      workerOptions,
-    );
+    const cluster = await WorkerCluster.spawn(workerOptions);
 
     expect(cluster.size).toBe(3);
     expect(backend.spawned.length).toBe(3);
     // Addresses are basePort, basePort+1, basePort+2 (ports stay in
     // spawn order though splice() can change the order of `handles`).
-    const ports = cluster.addresses.map(a => a.port).sort();
+    const ports = cluster.addresses.map((a) => a.port).sort();
     expect(ports).toEqual([100, 101, 102]);
 
     await cluster.terminate();
@@ -78,12 +72,10 @@ describe('WorkerCluster — spawn', () => {
       .withBootstrap(new URL('file:///fake-bootstrap.js'))
       .withWorkers(2)
       .withBackend(backend);
-    const cluster = await WorkerCluster.spawn(
-      workerOptions,
-    );
+    const cluster = await WorkerCluster.spawn(workerOptions);
 
     await cluster.terminate();
-    expect(backend.spawned.every(spawned => spawned.terminated)).toBe(true);
+    expect(backend.spawned.every((spawned) => spawned.terminated)).toBe(true);
     expect(cluster.size).toBe(0);
     // Idempotent — second call is a no-op.
     await cluster.terminate();
@@ -92,16 +84,16 @@ describe('WorkerCluster — spawn', () => {
 
   test('handshake timeout rejects spawn', async () => {
     // No autoHandshake — the worker never replies, so spawn rejects.
-    const backend = new FakeWorkerBackend({ /* no hook */ });
+    const backend = new FakeWorkerBackend({
+      /* no hook */
+    });
 
     const workerOptions = WorkerClusterOptions.create()
       .withBootstrap(new URL('file:///fake.js'))
       .withWorkers(1)
       .withReadyTimeoutMs(50)
       .withBackend(backend);
-    await expect(WorkerCluster.spawn(
-      workerOptions,
-    )).rejects.toThrow(/did not become ready/);
+    await expect(WorkerCluster.spawn(workerOptions)).rejects.toThrow(/did not become ready/);
   });
 
   test('passes init data through to the worker', async () => {
@@ -113,17 +105,17 @@ describe('WorkerCluster — spawn', () => {
       .withSystemName('sysA')
       .withInitData({ hello: 'world', n: 42 })
       .withBackend(backend);
-    const cluster = await WorkerCluster.spawn(
-      workerOptions,
-    );
+    const cluster = await WorkerCluster.spawn(workerOptions);
 
     // The worker-init frame is captured in `posted` by the fake worker
     // before autoHandshake's postMessage patch replays it.  Look for
     // it directly.
     const worker = backend.latest();
-    const init = worker.posted.find((m) =>
-      (m as { kind?: string })?.kind === 'worker-init',
-    ) as { kind: string; systemName: string; data: unknown };
+    const init = worker.posted.find((m) => (m as { kind?: string })?.kind === 'worker-init') as {
+      kind: string;
+      systemName: string;
+      data: unknown;
+    };
     expect(init).toBeDefined();
     expect(init.kind).toBe('worker-init');
     expect(init.systemName).toBe('sysA');
@@ -139,11 +131,9 @@ describe('WorkerCluster — spawn', () => {
       .withWorkers(4)
       .withBasePort(7000)
       .withBackend(backend);
-    const cluster = await WorkerCluster.spawn(
-      workerOptions,
-    );
+    const cluster = await WorkerCluster.spawn(workerOptions);
 
-    const ports = cluster.addresses.map(a => a.port).sort();
+    const ports = cluster.addresses.map((a) => a.port).sort();
     expect(ports).toEqual([7000, 7001, 7002, 7003]);
     await cluster.terminate();
   });
@@ -157,7 +147,9 @@ describe('WorkerCluster — spawn', () => {
     // Two workers, not one, for the mirror-image reason: a latch hoisted to the
     // cluster instead of the handshake also survives "one worker, three hellos,
     // one init", and would starve every sibling of its init frame.
-    const backend = new FakeWorkerBackend({ /* no hook — we drive the frames */ });
+    const backend = new FakeWorkerBackend({
+      /* no hook — we drive the frames */
+    });
     const workerOptions = WorkerClusterOptions.create()
       .withBootstrap(new URL('file:///fake.js'))
       .withWorkers(2)
@@ -233,8 +225,11 @@ describe('WorkerCluster — an init frame postMessage refuses', () => {
             // Caught here so the unguarded shape stays observable instead of
             // becoming fatal: without the guard the DataCloneError leaves
             // `deliverMessage` — in production, the host's message listener.
-            try { spawned.deliverMessage({ kind: 'worker-hello' }); }
-            catch (error) { escaped = error; }
+            try {
+              spawned.deliverMessage({ kind: 'worker-hello' });
+            } catch (error) {
+              escaped = error;
+            }
           });
         };
       },
@@ -252,8 +247,11 @@ describe('WorkerCluster — an init frame postMessage refuses', () => {
 
     const startedAt = Date.now();
     let caught: unknown;
-    try { await WorkerCluster.spawn(workerOptions); }
-    catch (error) { caught = error; }
+    try {
+      await WorkerCluster.spawn(workerOptions);
+    } catch (error) {
+      caught = error;
+    }
 
     expect(caught).toBeInstanceOf(Error);
     expect((caught as Error).message).toMatch(/could not be sent its init frame/);
@@ -278,9 +276,7 @@ describe('WorkerCluster — worker-count resolution', () => {
       .withBootstrap(new URL('file:///fake.js'))
       .withWorkers('auto')
       .withBackend(backend);
-    const cluster = await WorkerCluster.spawn(
-      workerOptions,
-    );
+    const cluster = await WorkerCluster.spawn(workerOptions);
     expect(cluster.size).toBe(5);
     await cluster.terminate();
   });
@@ -305,9 +301,7 @@ describe('WorkerCluster — worker-count resolution', () => {
         .withBootstrap(new URL('file:///fake.js'))
         .withWorkers('auto')
         .withBackend(backend);
-      const cluster = await WorkerCluster.spawn(
-        workerOptions,
-      );
+      const cluster = await WorkerCluster.spawn(workerOptions);
       expect(cluster.size).toBe(await availableParallelism());
       expect(cluster.size).toBeGreaterThanOrEqual(2);
       await cluster.terminate();
@@ -325,9 +319,7 @@ describe('WorkerCluster — worker-count resolution', () => {
       .withBootstrap(new URL('file:///fake.js'))
       .withWorkers(1)
       .withBackend(backend);
-    const cluster = await WorkerCluster.spawn(
-      workerOptions,
-    );
+    const cluster = await WorkerCluster.spawn(workerOptions);
     expect(cluster.size).toBe(1);
     await cluster.terminate();
   });
@@ -347,9 +339,7 @@ describe('WorkerCluster — restart policy', () => {
       // sink would put it on stderr of a green run (#1276).
       .withLogger(new NoopLogger())
       .withBackend(backend);
-    const cluster = await WorkerCluster.spawn(
-      workerOptions,
-    );
+    const cluster = await WorkerCluster.spawn(workerOptions);
     expect(backend.spawned.length).toBe(1);
     const crashed = backend.spawned[0]!;
     crashed.simulateCrash(1);
@@ -372,9 +362,7 @@ describe('WorkerCluster — restart policy', () => {
       // sink would put it on stderr of a green run (#1276).
       .withLogger(new NoopLogger())
       .withBackend(backend);
-    const cluster = await WorkerCluster.spawn(
-      workerOptions,
-    );
+    const cluster = await WorkerCluster.spawn(workerOptions);
     expect(backend.spawned.length).toBe(1);
     backend.spawned[0]!.simulateCrash(1);
     // Absence: a respawn would now be scheduled behind the backoff, so the wait
@@ -398,9 +386,7 @@ describe('WorkerCluster — restart policy', () => {
       // sink would put it on stderr of a green run (#1276).
       .withLogger(new NoopLogger())
       .withBackend(backend);
-    const cluster = await WorkerCluster.spawn(
-      workerOptions,
-    );
+    const cluster = await WorkerCluster.spawn(workerOptions);
     expect(backend.spawned.length).toBe(1);
     // Fire `close` with code 0 by hand rather than via terminate(), which would
     // also close the cluster and suppress the restart we are testing.
@@ -424,9 +410,7 @@ describe('WorkerCluster — restart policy', () => {
       // sink would put it on stderr of a green run (#1276).
       .withLogger(new NoopLogger())
       .withBackend(backend);
-    const cluster = await WorkerCluster.spawn(
-      workerOptions,
-    );
+    const cluster = await WorkerCluster.spawn(workerOptions);
     expect(backend.spawned.length).toBe(1);
     backend.spawned[0]!.simulateCrash(0); // clean exit
     // Absence, same reasoning as the 'never' case above.
@@ -448,9 +432,7 @@ describe('WorkerCluster — restart policy', () => {
       // sink would put it on stderr of a green run (#1276).
       .withLogger(new NoopLogger())
       .withBackend(backend);
-    const cluster = await WorkerCluster.spawn(
-      workerOptions,
-    );
+    const cluster = await WorkerCluster.spawn(workerOptions);
     const spawned = backend.spawned[0]!;
     await cluster.terminate();
     const beforeCount = backend.spawned.length;
@@ -561,7 +543,9 @@ describe('WorkerCluster — worker error containment', () => {
     const backend = new FakeWorkerBackend({
       // Fired after the cluster has installed its handshake listeners, and
       // deliberately without autoHandshake: this is a bootstrap that throws.
-      onSpawn: (spawned) => { queueMicrotask(() => spawned.simulateError('bootstrap blew up')); },
+      onSpawn: (spawned) => {
+        queueMicrotask(() => spawned.simulateError('bootstrap blew up'));
+      },
     });
 
     const workerOptions = WorkerClusterOptions.create()
@@ -571,8 +555,7 @@ describe('WorkerCluster — worker error containment', () => {
       .withReadyTimeoutMs(30_000)
       .withBackend(backend);
     const startedAt = performance.now();
-    await expect(WorkerCluster.spawn(workerOptions))
-      .rejects.toThrow(/failed during startup: bootstrap blew up/);
+    await expect(WorkerCluster.spawn(workerOptions)).rejects.toThrow(/failed during startup: bootstrap blew up/);
     expect(performance.now() - startedAt).toBeLessThan(2_000);
     // And the worker that failed to start is not left running (#735).
     expect(backend.spawned[0]!.terminated).toBe(true);
@@ -590,7 +573,9 @@ describe('WorkerCluster — respawn failure and restart budget', () => {
     // test surfaces as an unhandled rejection and attributes to this test.
     let spawns = 0;
     const backend = new FakeWorkerBackend({
-      onSpawn: (spawned) => { if (spawns++ === 0) autoHandshake(spawned); },
+      onSpawn: (spawned) => {
+        if (spawns++ === 0) autoHandshake(spawned);
+      },
     });
 
     const workerOptions = WorkerClusterOptions.create()
@@ -603,7 +588,9 @@ describe('WorkerCluster — respawn failure and restart budget', () => {
       // sink would put it on stderr of a green run (#1276).
       .withLogger(new NoopLogger())
       .withMaxRestarts(1)
-      .withOnWorkerPermanentlyDown(() => { /* keep the default console sink quiet */ })
+      .withOnWorkerPermanentlyDown(() => {
+        /* keep the default console sink quiet */
+      })
       .withBackend(backend);
     const cluster = await WorkerCluster.spawn(workerOptions);
     expect(cluster.size).toBe(1);
@@ -624,7 +611,9 @@ describe('WorkerCluster — respawn failure and restart budget', () => {
     // the budget is the only thing that can end the loop.
     let spawns = 0;
     const backend = new FakeWorkerBackend({
-      onSpawn: (spawned) => { if (spawns++ === 0) autoHandshake(spawned); },
+      onSpawn: (spawned) => {
+        if (spawns++ === 0) autoHandshake(spawned);
+      },
     });
     const down: WorkerPermanentlyDownInfo[] = [];
 
@@ -639,7 +628,9 @@ describe('WorkerCluster — respawn failure and restart budget', () => {
       // sink would put it on stderr of a green run (#1276).
       .withLogger(new NoopLogger())
       .withMaxRestarts(3)
-      .withOnWorkerPermanentlyDown((info) => { down.push(info); })
+      .withOnWorkerPermanentlyDown((info) => {
+        down.push(info);
+      })
       .withBackend(backend);
     const cluster = await WorkerCluster.spawn(workerOptions);
 
@@ -717,7 +708,9 @@ describe('WorkerCluster — respawn failure and restart budget', () => {
 
 describe('WorkerCluster — no leaked threads on the failure paths', () => {
   test('a handshake timeout terminates its own worker', async () => {
-    const backend = new FakeWorkerBackend({ /* nobody handshakes */ });
+    const backend = new FakeWorkerBackend({
+      /* nobody handshakes */
+    });
 
     const workerOptions = WorkerClusterOptions.create()
       .withBootstrap(new URL('file:///fake.js'))
@@ -734,7 +727,9 @@ describe('WorkerCluster — no leaked threads on the failure paths', () => {
     // unreachable live threads, since `spawn()` never returns the instance.
     let spawns = 0;
     const backend = new FakeWorkerBackend({
-      onSpawn: (spawned) => { if (spawns++ !== 1) autoHandshake(spawned); },
+      onSpawn: (spawned) => {
+        if (spawns++ !== 1) autoHandshake(spawned);
+      },
     });
 
     const workerOptions = WorkerClusterOptions.create()
@@ -744,7 +739,7 @@ describe('WorkerCluster — no leaked threads on the failure paths', () => {
       .withBackend(backend);
     await expect(WorkerCluster.spawn(workerOptions)).rejects.toThrow(/did not become ready/);
     expect(backend.spawned.length).toBe(3);
-    expect(backend.spawned.map(spawned => spawned.terminated)).toEqual([true, true, true]);
+    expect(backend.spawned.map((spawned) => spawned.terminated)).toEqual([true, true, true]);
   });
 
   test('a spawn failure also terminates a sibling still mid-handshake', async () => {
@@ -757,8 +752,13 @@ describe('WorkerCluster — no leaked threads on the failure paths', () => {
     const backend = new FakeWorkerBackend({
       onSpawn: (spawned) => {
         const slot = spawns++;
-        if (slot === 0) { autoHandshake(spawned); return; }
-        if (slot === 1) { queueMicrotask(() => spawned.simulateError('slot 1 blew up')); }
+        if (slot === 0) {
+          autoHandshake(spawned);
+          return;
+        }
+        if (slot === 1) {
+          queueMicrotask(() => spawned.simulateError('slot 1 blew up'));
+        }
       },
     });
 
@@ -773,7 +773,7 @@ describe('WorkerCluster — no leaked threads on the failure paths', () => {
     // Well inside slot 2's handshake window, so a leaked slot 2 would still be
     // running here rather than already timed out.
     expect(performance.now() - startedAt).toBeLessThan(500);
-    await awaitCondition(() => backend.spawned.every(spawned => spawned.terminated), {
+    await awaitCondition(() => backend.spawned.every((spawned) => spawned.terminated), {
       label: 'every worker, including the one still starting, was terminated',
       timeoutMs: 500,
     });
@@ -792,7 +792,7 @@ describe('WorkerCluster — no leaked threads on the failure paths', () => {
     // when `terminate()` is called — so a fire-and-forget teardown reads false
     // here even though the call was made.
     await cluster.terminate();
-    expect(backend.spawned.map(spawned => spawned.terminated)).toEqual([true, true, true]);
+    expect(backend.spawned.map((spawned) => spawned.terminated)).toEqual([true, true, true]);
   });
 
   test('a replacement whose handshake completes after terminate() is cleaned up, not registered', async () => {
@@ -800,7 +800,9 @@ describe('WorkerCluster — no leaked threads on the failure paths', () => {
     // driven by hand below so it can straddle terminate().
     let spawns = 0;
     const backend = new FakeWorkerBackend({
-      onSpawn: (spawned) => { if (spawns++ === 0) autoHandshake(spawned); },
+      onSpawn: (spawned) => {
+        if (spawns++ === 0) autoHandshake(spawned);
+      },
     });
 
     const workerOptions = WorkerClusterOptions.create()
@@ -849,13 +851,14 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
    * the reports follow, because a structured argument is invisible to a
    * console sink and to most log shippers.
    */
-  const reportingOptions = (logger: RecordingLogger, backend: FakeWorkerBackend) => WorkerClusterOptions.create()
-    .withBootstrap(new URL('file:///fake.js'))
-    .withWorkers(1)
-    .withRestartMinBackoffMs(FAST_RESTART_BACKOFF_MS)
-    .withRestartRandomFactor(0)
-    .withLogger(logger)
-    .withBackend(backend);
+  const reportingOptions = (logger: RecordingLogger, backend: FakeWorkerBackend) =>
+    WorkerClusterOptions.create()
+      .withBootstrap(new URL('file:///fake.js'))
+      .withWorkers(1)
+      .withRestartMinBackoffMs(FAST_RESTART_BACKOFF_MS)
+      .withRestartRandomFactor(0)
+      .withLogger(logger)
+      .withBackend(backend);
 
   const messagesAt = (logger: RecordingLogger, level: string): string[] =>
     logger.records.filter((record) => record.level === level).map((record) => record.message);
@@ -872,8 +875,14 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
       // Both lines are synchronous with the event: the exit is a fact the
       // moment it arrives, and the restart is granted before its timer is armed.
       const warnings = messagesAt(logger, 'warn');
-      expect(warnings.filter((m) => /\[worker\] worker 0 \(worker-cluster@worker:1\) exited with code 1$/.test(m))).toHaveLength(1);
-      expect(warnings.filter((m) => /\[worker\] respawning worker 0 \(worker-cluster@worker:1\) in \d+ ms \(restart 1 of 10 inside 60000 ms\)$/.test(m))).toHaveLength(1);
+      expect(warnings.filter((m) => /\[worker\] worker 0 \(worker-cluster@worker:1\) exited with code 1$/.test(m))).toHaveLength(
+        1,
+      );
+      expect(
+        warnings.filter((m) =>
+          /\[worker\] respawning worker 0 \(worker-cluster@worker:1\) in \d+ ms \(restart 1 of 10 inside 60000 ms\)$/.test(m),
+        ),
+      ).toHaveLength(1);
       expect(warnings).toHaveLength(2);
       // The code is a fact, never a verdict: the line does not say "crashed".
       expect(warnings.some((m) => /crash/.test(m))).toBe(false);
@@ -897,7 +906,11 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
 
       const infos = messagesAt(logger, 'info');
       expect(infos.filter((m) => /\[worker\] worker 0 \(worker-cluster@worker:1\) exited with code 0$/.test(m))).toHaveLength(1);
-      expect(infos.filter((m) => /\[worker\] worker 0 \(worker-cluster@worker:1\) is not respawned — restartPolicy 'on-failure'$/.test(m))).toHaveLength(1);
+      expect(
+        infos.filter((m) =>
+          /\[worker\] worker 0 \(worker-cluster@worker:1\) is not respawned — restartPolicy 'on-failure'$/.test(m),
+        ),
+      ).toHaveLength(1);
       expect(messagesAt(logger, 'warn')).toEqual([]);
       expect(logger.records.some((record) => /respawning/.test(record.message))).toBe(false);
       // Absence: a respawn would be scheduled behind the backoff, so the wait
@@ -917,9 +930,7 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
     try {
       backend.spawned[0]!.simulateCrash(1);
 
-      expect(messagesAt(logger, 'warn')).toEqual([
-        '[worker] worker 0 (worker-cluster@worker:1) exited with code 1',
-      ]);
+      expect(messagesAt(logger, 'warn')).toEqual(['[worker] worker 0 (worker-cluster@worker:1) exited with code 1']);
       expect(messagesAt(logger, 'info')).toEqual([
         "[worker] worker 0 (worker-cluster@worker:1) is not respawned — restartPolicy 'never'",
       ]);
@@ -938,14 +949,11 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
     { policy: 'always' as const, code: 0 },
   ])("an exit with code $code under '$policy' frees the slot and its broker registration", async ({ policy, code }) => {
     const backend = new FakeWorkerBackend({ onSpawn: (spawned) => autoHandshake(spawned) });
-    const workerOptions = reportingOptions(new RecordingLogger(), backend)
-      .withWorkers(2)
-      .withRestartPolicy(policy);
+    const workerOptions = reportingOptions(new RecordingLogger(), backend).withWorkers(2).withRestartPolicy(policy);
     const cluster = await WorkerCluster.spawn(workerOptions);
     try {
       const [dead, survivor] = cluster.workers;
-      expect(cluster.broker.registered().map(String).sort())
-        .toEqual([dead!.address, survivor!.address].map(String).sort());
+      expect(cluster.broker.registered().map(String).sort()).toEqual([dead!.address, survivor!.address].map(String).sort());
 
       backend.spawned[0]!.simulateCrash(code);
 
@@ -960,9 +968,7 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
   test('shutdown is silent — the synthetic close events terminate() raises are not reported', async () => {
     const backend = new FakeWorkerBackend({ onSpawn: (spawned) => autoHandshake(spawned) });
     const logger = new RecordingLogger();
-    const workerOptions = reportingOptions(logger, backend)
-      .withWorkers(3)
-      .withRestartPolicy('always');
+    const workerOptions = reportingOptions(logger, backend).withWorkers(3).withRestartPolicy('always');
     const cluster = await WorkerCluster.spawn(workerOptions);
     const before = logger.records.length;
     // The fixture synthesises a `{ code: 0 }` close per worker on a macrotask,
@@ -1021,9 +1027,7 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
   test('under an unlimited budget the respawn delay still doubles (#1255)', async () => {
     const backend = new FakeWorkerBackend({ onSpawn: (spawned) => autoHandshake(spawned) });
     const logger = new RecordingLogger();
-    const workerOptions = reportingOptions(logger, backend)
-      .withMaxRestarts(-1)
-      .withRestartMaxBackoffMs(16);
+    const workerOptions = reportingOptions(logger, backend).withMaxRestarts(-1).withRestartMaxBackoffMs(16);
     const cluster = await WorkerCluster.spawn(workerOptions);
     try {
       for (let crash = 0; crash < 6; crash++) await crashAndAwaitRespawn(backend);
@@ -1043,9 +1047,7 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
     const clock = spyOn(Date, 'now').mockImplementation(() => realNow() + offsetMs);
     const backend = new FakeWorkerBackend({ onSpawn: (spawned) => autoHandshake(spawned) });
     const logger = new RecordingLogger();
-    const workerOptions = reportingOptions(logger, backend)
-      .withMaxRestarts(-1)
-      .withRestartWindowMs(1_000);
+    const workerOptions = reportingOptions(logger, backend).withMaxRestarts(-1).withRestartWindowMs(1_000);
     const cluster = await WorkerCluster.spawn(workerOptions);
     try {
       for (let crash = 0; crash < 3; crash++) await crashAndAwaitRespawn(backend);
@@ -1065,8 +1067,8 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
    * for the process lifetime shows.
    */
   const backoffTallyLength = (cluster: WorkerCluster): number =>
-    (cluster as unknown as { restartStates: Map<number, { backoffTally: { recordedRestarts: number } }> })
-      .restartStates.get(0)!.backoffTally.recordedRestarts;
+    (cluster as unknown as { restartStates: Map<number, { backoffTally: { recordedRestarts: number } }> }).restartStates.get(0)!
+      .backoffTally.recordedRestarts;
 
   test('under an unlimited budget a zero minimum backoff stays at 0 ms past the 31st respawn', async () => {
     const backend = new FakeWorkerBackend({ onSpawn: (spawned) => autoHandshake(spawned) });
@@ -1111,9 +1113,7 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
     try {
       backend.spawned[0]!.simulateError('worker boom');
 
-      expect(messagesAt(logger, 'error')).toEqual([
-        '[worker] worker 0 (worker-cluster@worker:1) failed: worker boom',
-      ]);
+      expect(messagesAt(logger, 'error')).toEqual(['[worker] worker 0 (worker-cluster@worker:1) failed: worker boom']);
       // An error is a crash for the policy, so the granted restart follows.
       expect(messagesAt(logger, 'warn').filter((m) => /respawning worker 0/.test(m))).toHaveLength(1);
       await awaitCondition(() => backend.spawned.length >= 2, {
@@ -1129,22 +1129,34 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
     // out, spends the budget of one, and retires the slot.
     let spawns = 0;
     const backend = new FakeWorkerBackend({
-      onSpawn: (spawned) => { if (spawns++ === 0) autoHandshake(spawned); },
+      onSpawn: (spawned) => {
+        if (spawns++ === 0) autoHandshake(spawned);
+      },
     });
     const logger = new RecordingLogger();
-    const workerOptions = reportingOptions(logger, backend)
-      .withReadyTimeoutMs(20)
-      .withMaxRestarts(1);
+    const workerOptions = reportingOptions(logger, backend).withReadyTimeoutMs(20).withMaxRestarts(1);
     const cluster = await WorkerCluster.spawn(workerOptions);
     try {
       backend.spawned[0]!.simulateCrash(1);
-      await awaitCondition(
-        () => messagesAt(logger, 'error').some((m) => /is permanently down/.test(m)),
-        { label: 'the retired slot was reported', timeoutMs: 4_000 },
-      );
+      await awaitCondition(() => messagesAt(logger, 'error').some((m) => /is permanently down/.test(m)), {
+        label: 'the retired slot was reported',
+        timeoutMs: 4_000,
+      });
       const errors = messagesAt(logger, 'error');
-      expect(errors.filter((m) => /^\[worker\] respawning worker 0 \(worker-cluster@worker:1\) failed: Worker worker-cluster@worker:1 did not become ready within 20ms$/.test(m))).toHaveLength(1);
-      expect(errors.filter((m) => /^\[worker\] worker 0 \(worker-cluster@worker:1\) is permanently down — 1 restarts inside 60000 ms exhausted its budget; last failure: Worker worker-cluster@worker:1 did not become ready within 20ms$/.test(m))).toHaveLength(1);
+      expect(
+        errors.filter((m) =>
+          /^\[worker\] respawning worker 0 \(worker-cluster@worker:1\) failed: Worker worker-cluster@worker:1 did not become ready within 20ms$/.test(
+            m,
+          ),
+        ),
+      ).toHaveLength(1);
+      expect(
+        errors.filter((m) =>
+          /^\[worker\] worker 0 \(worker-cluster@worker:1\) is permanently down — 1 restarts inside 60000 ms exhausted its budget; last failure: Worker worker-cluster@worker:1 did not become ready within 20ms$/.test(
+            m,
+          ),
+        ),
+      ).toHaveLength(1);
       expect(errors).toHaveLength(2);
     } finally {
       await cluster.terminate();
@@ -1165,7 +1177,7 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
       expect(cluster.broker.dropped()).toEqual({ malformed: 1, 'unknown-destination': 0, unroutable: 0 });
       expect(messagesAt(logger, 'warn')).toEqual([
         '[worker] broker dropped 1 frame(s), most recently from worker-cluster@worker:1 — the envelope is not a BrokeredMessage — '
-        + 'its address fields failed the shape check, and nothing past them was read',
+          + 'its address fields failed the shape check, and nothing past them was read',
       ]);
     } finally {
       await cluster.terminate();
@@ -1196,7 +1208,9 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
         await awaitCondition(() => backend.spawned.length >= 2, { label: 'the replacement was spawned' });
         backend.spawned[1]!.simulateError('worker boom');
         const errored = errorSpy.mock.calls.map((call) => String(call[0]));
-        expect(errored.some((line) => line.includes('[worker] worker 0 (worker-cluster@worker:1) failed: worker boom'))).toBe(true);
+        expect(errored.some((line) => line.includes('[worker] worker 0 (worker-cluster@worker:1) failed: worker boom'))).toBe(
+          true,
+        );
       } finally {
         await cluster.terminate();
       }
@@ -1269,8 +1283,20 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
         });
         // The lines are not lost: each lands on the console with the reason.
         const fallback = errorSpy.mock.calls.map((call) => String(call[0]));
-        expect(fallback.filter((line) => /^\[worker\] worker 0 \(worker-cluster@worker:1\) exited with code 1 \(the configured logger threw while reporting this: the log sink is down\)$/.test(line))).toHaveLength(1);
-        expect(fallback.filter((line) => /^\[worker\] respawning worker 0 \(worker-cluster@worker:1\) in \d+ ms \(restart 1 of 10 inside 60000 ms\) \(the configured logger threw/.test(line))).toHaveLength(1);
+        expect(
+          fallback.filter((line) =>
+            /^\[worker\] worker 0 \(worker-cluster@worker:1\) exited with code 1 \(the configured logger threw while reporting this: the log sink is down\)$/.test(
+              line,
+            ),
+          ),
+        ).toHaveLength(1);
+        expect(
+          fallback.filter((line) =>
+            /^\[worker\] respawning worker 0 \(worker-cluster@worker:1\) in \d+ ms \(restart 1 of 10 inside 60000 ms\) \(the configured logger threw/.test(
+              line,
+            ),
+          ),
+        ).toHaveLength(1);
       } finally {
         await cluster.terminate();
       }
@@ -1298,7 +1324,9 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
           label: 'the error-driven respawn survived the throwing logger',
         });
         const fallback = errorSpy.mock.calls.map((call) => String(call[0]));
-        expect(fallback.some((line) => line.startsWith('[worker] worker 0 (worker-cluster@worker:1) failed: worker boom ('))).toBe(true);
+        expect(
+          fallback.some((line) => line.startsWith('[worker] worker 0 (worker-cluster@worker:1) failed: worker boom (')),
+        ).toBe(true);
       } finally {
         await cluster.terminate();
       }
@@ -1315,9 +1343,7 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
   test('under restartWindowMs 0 the granted-restart line quotes the count without a window', async () => {
     const backend = new FakeWorkerBackend({ onSpawn: (spawned) => autoHandshake(spawned) });
     const logger = new RecordingLogger();
-    const workerOptions = reportingOptions(logger, backend)
-      .withMaxRestarts(3)
-      .withRestartWindowMs(0);
+    const workerOptions = reportingOptions(logger, backend).withMaxRestarts(3).withRestartWindowMs(0);
     const cluster = await WorkerCluster.spawn(workerOptions);
     try {
       backend.spawned[0]!.simulateCrash(1);
@@ -1339,20 +1365,19 @@ describe('WorkerCluster — what the pool reports (#1276)', () => {
     // out, spends the budget of one, and retires the slot.
     let spawns = 0;
     const backend = new FakeWorkerBackend({
-      onSpawn: (spawned) => { if (spawns++ === 0) autoHandshake(spawned); },
+      onSpawn: (spawned) => {
+        if (spawns++ === 0) autoHandshake(spawned);
+      },
     });
     const logger = new RecordingLogger();
-    const workerOptions = reportingOptions(logger, backend)
-      .withReadyTimeoutMs(20)
-      .withMaxRestarts(1)
-      .withRestartWindowMs(0);
+    const workerOptions = reportingOptions(logger, backend).withReadyTimeoutMs(20).withMaxRestarts(1).withRestartWindowMs(0);
     const cluster = await WorkerCluster.spawn(workerOptions);
     try {
       backend.spawned[0]!.simulateCrash(1);
-      await awaitCondition(
-        () => messagesAt(logger, 'error').some((m) => /is permanently down/.test(m)),
-        { label: 'the retired slot was reported', timeoutMs: 4_000 },
-      );
+      await awaitCondition(() => messagesAt(logger, 'error').some((m) => /is permanently down/.test(m)), {
+        label: 'the retired slot was reported',
+        timeoutMs: 4_000,
+      });
       const down = messagesAt(logger, 'error').filter((m) => /is permanently down/.test(m));
       expect(down).toHaveLength(1);
       expect(down[0]).toMatch(/is permanently down — 1 restarts exhausted its budget; last failure: /);
@@ -1399,10 +1424,14 @@ describe('WorkerCluster — backend containment declaration (#1288)', () => {
       expect(lines).toHaveLength(1);
       expect(lines[0]).toBe(
         '[worker] worker backend FakeWorkerBackend declares containsWorkerErrors=false — an uncaught throw inside '
-        + "a worker will terminate this process instead of reaching the framework's error handler; wire error "
-        + 'containment into its WorkerLike adapter (see cluster/worker-mesh, Failure containment)',
+          + "a worker will terminate this process instead of reaching the framework's error handler; wire error "
+          + 'containment into its WorkerLike adapter (see cluster/worker-mesh, Failure containment)',
       );
-      expect(logger.records.filter((record) => /containsWorkerErrors/.test(record.message)).every((record) => record.level === 'error')).toBe(true);
+      expect(
+        logger.records
+          .filter((record) => /containsWorkerErrors/.test(record.message))
+          .every((record) => record.level === 'error'),
+      ).toBe(true);
       expect(linesAtFirstSpawn).toBe(1);
     } finally {
       await cluster.terminate();
@@ -1464,9 +1493,9 @@ describe('WorkerCluster — backend containment declaration (#1288)', () => {
  */
 function completeHandshake(worker: FakeWorker): void {
   worker.deliverMessage({ kind: 'worker-hello' });
-  const init = worker.posted.find(
-    (posted) => (posted as { kind?: string } | null)?.kind === 'worker-init',
-  ) as { self: unknown } | undefined;
+  const init = worker.posted.find((posted) => (posted as { kind?: string } | null)?.kind === 'worker-init') as
+    | { self: unknown }
+    | undefined;
   if (init === undefined) throw new Error('completeHandshake: no worker-init was posted');
   worker.deliverMessage({ kind: 'worker-ready', self: init.self });
 }

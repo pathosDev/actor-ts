@@ -6,10 +6,7 @@ import {
   WebWorkerBackend,
   NodeWorkerBackend,
 } from '../../../src/runtime/worker/index.js';
-import {
-  NodeWorkerAdapter,
-  type NodeWorkerThread,
-} from '../../../src/runtime/worker/NodeWorkerBackend.js';
+import { NodeWorkerAdapter, type NodeWorkerThread } from '../../../src/runtime/worker/NodeWorkerBackend.js';
 import type {
   WorkerBackend,
   WorkerCloseEvent,
@@ -82,12 +79,16 @@ const inertWorker: WorkerLike = {
 /** A custom backend under a class name the diagnostic can quote. */
 class UncontainedBackend implements WorkerBackend {
   readonly containsWorkerErrors = false;
-  spawn(_bootstrap: URL, _options?: WorkerSpawnOptions): WorkerLike { return inertWorker; }
+  spawn(_bootstrap: URL, _options?: WorkerSpawnOptions): WorkerLike {
+    return inertWorker;
+  }
 }
 
 class ContainedBackend implements WorkerBackend {
   readonly containsWorkerErrors = true;
-  spawn(_bootstrap: URL, _options?: WorkerSpawnOptions): WorkerLike { return inertWorker; }
+  spawn(_bootstrap: URL, _options?: WorkerSpawnOptions): WorkerLike {
+    return inertWorker;
+  }
 }
 
 describe('runtime/worker — the containment declaration (#1288)', () => {
@@ -117,13 +118,19 @@ describe('runtime/worker — the containment declaration (#1288)', () => {
   test('resolveWorkerBackend returns the explicit backend and says nothing about a true', async () => {
     const reports: string[] = [];
     const backend = new ContainedBackend();
-    expect(await resolveWorkerBackend(backend, (m) => { reports.push(m); })).toBe(backend);
+    expect(
+      await resolveWorkerBackend(backend, (m) => {
+        reports.push(m);
+      }),
+    ).toBe(backend);
     expect(reports).toEqual([]);
   });
 
   test('resolveWorkerBackend falls back to the detected backend when none is given', async () => {
     const reports: string[] = [];
-    const resolved = await resolveWorkerBackend(undefined, (m) => { reports.push(m); });
+    const resolved = await resolveWorkerBackend(undefined, (m) => {
+      reports.push(m);
+    });
     expect(resolved).toBe(await getWorkerBackend());
     expect(reports).toEqual([]);
   });
@@ -131,7 +138,9 @@ describe('runtime/worker — the containment declaration (#1288)', () => {
   test('a false is reported once per backend instance, before anything is spawned, naming the backend', async () => {
     const reports: string[] = [];
     const backend = new UncontainedBackend();
-    const report = (m: string): void => { reports.push(m); };
+    const report = (m: string): void => {
+      reports.push(m);
+    };
 
     expect(await resolveWorkerBackend(backend, report)).toBe(backend);
     expect(reports).toHaveLength(1);
@@ -153,7 +162,9 @@ describe('runtime/worker — the containment declaration (#1288)', () => {
   test('an anonymous backend is named as such rather than as Object', async () => {
     const reports: string[] = [];
     const literal: WorkerBackend = { containsWorkerErrors: false, spawn: (): WorkerLike => inertWorker };
-    await resolveWorkerBackend(literal, (m) => { reports.push(m); });
+    await resolveWorkerBackend(literal, (m) => {
+      reports.push(m);
+    });
     expect(reports).toHaveLength(1);
     expect(reports[0]).toStartWith('an anonymous worker backend declares containsWorkerErrors=false');
     expect(reports[0]).not.toContain('Object');
@@ -168,18 +179,26 @@ describe('runtime/worker — the containment declaration (#1288)', () => {
   // consumer.  So anything that is not `true` is reported, with a wording
   // that says what was found.
   const undeclaredShapes: ReadonlyArray<[string, () => WorkerBackend]> = [
-    ['no member at all (a plain-JavaScript backend, or a cast)',
-      () => ({ spawn: (): WorkerLike => inertWorker }) as unknown as WorkerBackend],
-    ['containsWorkerErrors: undefined',
-      () => ({ containsWorkerErrors: undefined, spawn: (): WorkerLike => inertWorker }) as unknown as WorkerBackend],
-    ["the string 'false' — an environment variable that never became a boolean",
-      () => ({ containsWorkerErrors: 'false', spawn: (): WorkerLike => inertWorker }) as unknown as WorkerBackend],
+    [
+      'no member at all (a plain-JavaScript backend, or a cast)',
+      () => ({ spawn: (): WorkerLike => inertWorker }) as unknown as WorkerBackend,
+    ],
+    [
+      'containsWorkerErrors: undefined',
+      () => ({ containsWorkerErrors: undefined, spawn: (): WorkerLike => inertWorker }) as unknown as WorkerBackend,
+    ],
+    [
+      "the string 'false' — an environment variable that never became a boolean",
+      () => ({ containsWorkerErrors: 'false', spawn: (): WorkerLike => inertWorker }) as unknown as WorkerBackend,
+    ],
   ];
   for (const [shape, make] of undeclaredShapes) {
     test(`a backend with ${shape} is reported once as declaring nothing about containment`, async () => {
       const reports: string[] = [];
       const backend = make();
-      const report = (m: string): void => { reports.push(m); };
+      const report = (m: string): void => {
+        reports.push(m);
+      };
       expect(await resolveWorkerBackend(backend, report)).toBe(backend);
       expect(reports).toHaveLength(1);
       expect(reports[0]).toStartWith('an anonymous worker backend declares nothing about containment');
@@ -192,9 +211,15 @@ describe('runtime/worker — the containment declaration (#1288)', () => {
   }
 
   test('a class that forgot the member is named, and the wording is not the false one', async () => {
-    class ForgetfulBackend { spawn(): WorkerLike { return inertWorker; } }
+    class ForgetfulBackend {
+      spawn(): WorkerLike {
+        return inertWorker;
+      }
+    }
     const reports: string[] = [];
-    await resolveWorkerBackend(new ForgetfulBackend() as unknown as WorkerBackend, (m) => { reports.push(m); });
+    await resolveWorkerBackend(new ForgetfulBackend() as unknown as WorkerBackend, (m) => {
+      reports.push(m);
+    });
     expect(reports).toHaveLength(1);
     expect(reports[0]).toStartWith('worker backend ForgetfulBackend declares nothing about containment');
     expect(reports[0]).not.toContain('containsWorkerErrors=false');
@@ -214,7 +239,9 @@ class StubNodeWorkerThread implements NodeWorkerThread {
   terminateCalls = 0;
   private readonly listeners = new Map<string, Set<(...args: never[]) => void>>();
 
-  postMessage(): void { /* not exercised here */ }
+  postMessage(): void {
+    /* not exercised here */
+  }
 
   on(event: 'message' | 'exit' | 'error', listener: (...args: never[]) => void): this {
     this.subscribed.push(event);
@@ -249,7 +276,9 @@ describe('runtime/worker/NodeWorkerAdapter event mapping', () => {
     const adapter: WorkerLike = new NodeWorkerAdapter(native as unknown as NodeWorkerThread);
 
     const seen: WorkerErrorEvent[] = [];
-    adapter.addEventListener('error', (e) => { seen.push(e); });
+    adapter.addEventListener('error', (e) => {
+      seen.push(e);
+    });
     // The whole defect: this branch used to fall through to `native.on('message')`.
     expect(native.subscribed).toEqual(['error']);
 
@@ -265,8 +294,12 @@ describe('runtime/worker/NodeWorkerAdapter event mapping', () => {
 
     const closes: WorkerCloseEvent[] = [];
     const messages: WorkerMessageEvent[] = [];
-    adapter.addEventListener('close', (e) => { closes.push(e); });
-    adapter.addEventListener('message', (e) => { messages.push(e); });
+    adapter.addEventListener('close', (e) => {
+      closes.push(e);
+    });
+    adapter.addEventListener('message', (e) => {
+      messages.push(e);
+    });
     expect(native.subscribed).toEqual(['exit', 'message']);
 
     native.emit('exit', 3);
@@ -281,9 +314,13 @@ describe('runtime/worker/NodeWorkerAdapter event mapping', () => {
 
     // Only reachable from JS or through a cast — which is exactly how a new
     // `WorkerEventMap` member would arrive without a branch here.
-    expect(() => (adapter as unknown as {
-      addEventListener(event: string, handler: () => void): void;
-    }).addEventListener('messageerror', () => {})).toThrow(/unsupported worker event/);
+    expect(() =>
+      (
+        adapter as unknown as {
+          addEventListener(event: string, handler: () => void): void;
+        }
+      ).addEventListener('messageerror', () => {}),
+    ).toThrow(/unsupported worker event/);
     expect(native.subscribed).toEqual([]);
   });
 
@@ -292,7 +329,9 @@ describe('runtime/worker/NodeWorkerAdapter event mapping', () => {
     const adapter: WorkerLike = new NodeWorkerAdapter(native as unknown as NodeWorkerThread);
 
     const seen: WorkerErrorEvent[] = [];
-    const handler = (e: WorkerErrorEvent): void => { seen.push(e); };
+    const handler = (e: WorkerErrorEvent): void => {
+      seen.push(e);
+    };
     adapter.addEventListener('error', handler);
     adapter.removeEventListener('error', handler);
     expect(native.unsubscribed).toEqual(['error']);
@@ -316,7 +355,10 @@ class StubNativeWorker {
   terminateCalls = 0;
   private readonly listeners = new Map<string, Set<(e: unknown) => void>>();
 
-  constructor(readonly url: URL | string, readonly options?: unknown) {
+  constructor(
+    readonly url: URL | string,
+    readonly options?: unknown,
+  ) {
     StubNativeWorker.latest = this;
   }
 
@@ -331,8 +373,12 @@ class StubNativeWorker {
     this.listeners.get(event)?.delete(listener);
   }
 
-  postMessage(): void { /* not exercised here */ }
-  terminate(): void { this.terminateCalls += 1; }
+  postMessage(): void {
+    /* not exercised here */
+  }
+  terminate(): void {
+    this.terminateCalls += 1;
+  }
 
   dispatch(event: string, payload: unknown): void {
     for (const listener of this.listeners.get(event) ?? []) listener(payload);
@@ -362,14 +408,18 @@ describe('runtime/worker/WebWorkerAdapter event mapping', () => {
   test('an error event is forwarded AND cancelled — Deno kills the host otherwise', async () => {
     await withStubWorker(async (native, worker) => {
       const seen: WorkerErrorEvent[] = [];
-      worker.addEventListener('error', (e) => { seen.push(e); });
+      worker.addEventListener('error', (e) => {
+        seen.push(e);
+      });
       expect(native.subscribed).toContain('error');
 
       let preventDefaultCalls = 0;
       native.dispatch('error', {
         message: 'worker boom',
         error: new Error('worker boom'),
-        preventDefault: () => { preventDefaultCalls += 1; },
+        preventDefault: () => {
+          preventDefaultCalls += 1;
+        },
       });
 
       // A bare listener is not enough on Deno: without the cancel the runtime
@@ -384,8 +434,12 @@ describe('runtime/worker/WebWorkerAdapter event mapping', () => {
     await withStubWorker(async (native, worker) => {
       const closes: WorkerCloseEvent[] = [];
       const messages: WorkerMessageEvent[] = [];
-      worker.addEventListener('close', (e) => { closes.push(e); });
-      worker.addEventListener('message', (e) => { messages.push(e); });
+      worker.addEventListener('close', (e) => {
+        closes.push(e);
+      });
+      worker.addEventListener('message', (e) => {
+        messages.push(e);
+      });
 
       native.dispatch('close', { code: 7 });
       native.dispatch('message', { data: { kind: 'ping' } });

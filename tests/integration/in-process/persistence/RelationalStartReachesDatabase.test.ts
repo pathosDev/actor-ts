@@ -240,7 +240,10 @@ class RecordingD1Client implements D1ClientLike {
 class RecordingSqliteDb implements SqliteDb {
   readonly statements: string[] = [];
 
-  constructor(private readonly refusal: Error | null, private readonly database: SqliteDb) {}
+  constructor(
+    private readonly refusal: Error | null,
+    private readonly database: SqliteDb,
+  ) {}
 
   exec(sql: string): void {
     this.statements.push(sql);
@@ -273,9 +276,7 @@ const storeCases: StoreCase[] = [
     label: 'PostgresJournal',
     open: (refusal, autoCreateTables) => {
       const backend = new RecordingPgPool(refusal);
-      const journalOptions = PostgresJournalOptions.create()
-        .withPool(backend)
-        .withAutoCreateTables(autoCreateTables);
+      const journalOptions = PostgresJournalOptions.create().withPool(backend).withAutoCreateTables(autoCreateTables);
       const store = new PostgresJournal(journalOptions);
       return { backend, store, operate: () => store.highestSeq('p-1') };
     },
@@ -284,9 +285,7 @@ const storeCases: StoreCase[] = [
     label: 'PostgresSnapshotStore',
     open: (refusal, autoCreateTables) => {
       const backend = new RecordingPgPool(refusal);
-      const snapshotStoreOptions = PostgresSnapshotStoreOptions.create()
-        .withPool(backend)
-        .withAutoCreateTables(autoCreateTables);
+      const snapshotStoreOptions = PostgresSnapshotStoreOptions.create().withPool(backend).withAutoCreateTables(autoCreateTables);
       const store = new PostgresSnapshotStore(snapshotStoreOptions);
       return { backend, store, operate: () => store.loadLatest('p-1') };
     },
@@ -306,9 +305,7 @@ const storeCases: StoreCase[] = [
     label: 'MariaDbJournal',
     open: (refusal, autoCreateTables) => {
       const backend = new RecordingMariaDbPool(refusal);
-      const journalOptions = MariaDbJournalOptions.create()
-        .withPool(backend)
-        .withAutoCreateTables(autoCreateTables);
+      const journalOptions = MariaDbJournalOptions.create().withPool(backend).withAutoCreateTables(autoCreateTables);
       const store = new MariaDbJournal(journalOptions);
       return { backend, store, operate: () => store.highestSeq('p-1') };
     },
@@ -317,9 +314,7 @@ const storeCases: StoreCase[] = [
     label: 'MariaDbSnapshotStore',
     open: (refusal, autoCreateTables) => {
       const backend = new RecordingMariaDbPool(refusal);
-      const snapshotStoreOptions = MariaDbSnapshotStoreOptions.create()
-        .withPool(backend)
-        .withAutoCreateTables(autoCreateTables);
+      const snapshotStoreOptions = MariaDbSnapshotStoreOptions.create().withPool(backend).withAutoCreateTables(autoCreateTables);
       const store = new MariaDbSnapshotStore(snapshotStoreOptions);
       return { backend, store, operate: () => store.loadLatest('p-1') };
     },
@@ -339,9 +334,7 @@ const storeCases: StoreCase[] = [
     label: 'MsSqlJournal',
     open: (refusal, autoCreateTables) => {
       const backend = new RecordingMsSqlPool(refusal);
-      const journalOptions = MsSqlJournalOptions.create()
-        .withPool(backend)
-        .withAutoCreateTables(autoCreateTables);
+      const journalOptions = MsSqlJournalOptions.create().withPool(backend).withAutoCreateTables(autoCreateTables);
       const store = new MsSqlJournal(journalOptions);
       return { backend, store, operate: () => store.highestSeq('p-1') };
     },
@@ -350,9 +343,7 @@ const storeCases: StoreCase[] = [
     label: 'MsSqlSnapshotStore',
     open: (refusal, autoCreateTables) => {
       const backend = new RecordingMsSqlPool(refusal);
-      const snapshotStoreOptions = MsSqlSnapshotStoreOptions.create()
-        .withPool(backend)
-        .withAutoCreateTables(autoCreateTables);
+      const snapshotStoreOptions = MsSqlSnapshotStoreOptions.create().withPool(backend).withAutoCreateTables(autoCreateTables);
       const store = new MsSqlSnapshotStore(snapshotStoreOptions);
       return { backend, store, operate: () => store.loadLatest('p-1') };
     },
@@ -372,9 +363,7 @@ const storeCases: StoreCase[] = [
     label: 'LibSqlJournal',
     open: (refusal, autoCreateTables) => {
       const backend = new RecordingLibSqlClient(refusal);
-      const journalOptions = LibSqlJournalOptions.create()
-        .withClient(backend)
-        .withAutoCreateTables(autoCreateTables);
+      const journalOptions = LibSqlJournalOptions.create().withClient(backend).withAutoCreateTables(autoCreateTables);
       const store = new LibSqlJournal(journalOptions);
       return { backend, store, operate: () => store.highestSeq('p-1') };
     },
@@ -383,9 +372,7 @@ const storeCases: StoreCase[] = [
     label: 'LibSqlSnapshotStore',
     open: (refusal, autoCreateTables) => {
       const backend = new RecordingLibSqlClient(refusal);
-      const snapshotStoreOptions = LibSqlSnapshotStoreOptions.create()
-        .withClient(backend)
-        .withAutoCreateTables(autoCreateTables);
+      const snapshotStoreOptions = LibSqlSnapshotStoreOptions.create().withClient(backend).withAutoCreateTables(autoCreateTables);
       const store = new LibSqlSnapshotStore(snapshotStoreOptions);
       return { backend, store, operate: () => store.loadLatest('p-1') };
     },
@@ -405,9 +392,7 @@ const storeCases: StoreCase[] = [
     label: 'D1Journal',
     open: (refusal, autoCreateTables) => {
       const backend = new RecordingD1Client(refusal);
-      const journalOptions = D1JournalOptions.create()
-        .withClient(backend)
-        .withAutoCreateTables(autoCreateTables);
+      const journalOptions = D1JournalOptions.create().withClient(backend).withAutoCreateTables(autoCreateTables);
       const store = new D1Journal(journalOptions);
       return { backend, store, operate: () => store.highestSeq('p-1') };
     },
@@ -416,9 +401,7 @@ const storeCases: StoreCase[] = [
     label: 'D1SnapshotStore',
     open: (refusal, autoCreateTables) => {
       const backend = new RecordingD1Client(refusal);
-      const snapshotStoreOptions = D1SnapshotStoreOptions.create()
-        .withClient(backend)
-        .withAutoCreateTables(autoCreateTables);
+      const snapshotStoreOptions = D1SnapshotStoreOptions.create().withClient(backend).withAutoCreateTables(autoCreateTables);
       const store = new D1SnapshotStore(snapshotStoreOptions);
       return { backend, store, operate: () => store.loadLatest('p-1') };
     },
@@ -516,16 +499,13 @@ describe('a relational store reaches its database on open, whatever autoCreateTa
     },
   );
 
-  test.each(storeCases)(
-    '$label: with autoCreateTables on, the DDL is the round trip and no ping is sent',
-    async ({ open }) => {
-      await withOpened(open(null, true), async ({ backend, store }) => {
-        await store.start();
-        expect(backend.statements.length).toBeGreaterThan(0);
-        expect(backend.statements).not.toContain(DEFAULT_PING);
-      });
-    },
-  );
+  test.each(storeCases)('$label: with autoCreateTables on, the DDL is the round trip and no ping is sent', async ({ open }) => {
+    await withOpened(open(null, true), async ({ backend, store }) => {
+      await store.start();
+      expect(backend.statements.length).toBeGreaterThan(0);
+      expect(backend.statements).not.toContain(DEFAULT_PING);
+    });
+  });
 
   test.each(storeCases)(
     '$label: with autoCreateTables on, start() over a database that refuses every connection rejects too',

@@ -342,8 +342,7 @@ function sourceFiles(directory: string, out: string[] = []): string[] {
   return out;
 }
 
-const relativeToRoot = (absolutePath: string): string =>
-  relative(REPOSITORY_ROOT, absolutePath).replaceAll('\\', '/');
+const relativeToRoot = (absolutePath: string): string => relative(REPOSITORY_ROOT, absolutePath).replaceAll('\\', '/');
 
 const isCommentLine = (line: string): boolean => /^\s*(\*|\/\/|\/\*)/.test(line);
 
@@ -427,10 +426,8 @@ type Occurrence = {
  *
  * Built fresh on every call because it carries `g` and therefore `lastIndex`.
  */
-const bindingPattern = (): RegExp => new RegExp(
-  String.raw`(?<![\w$])(['"\x60]?)${VERIFICATION_KNOB}\1\s*\]?\s*\??\s*[:=](?!=)`,
-  'g',
-);
+const bindingPattern = (): RegExp =>
+  new RegExp(String.raw`(?<![\w$])(['"\x60]?)${VERIFICATION_KNOB}\1\s*\]?\s*\??\s*[:=](?!=)`, 'g');
 
 /**
  * Value shapes that are recognisably safe, as a whitelist rather than a
@@ -450,7 +447,7 @@ const SAFE_VALUE_SHAPES: ReadonlyArray<readonly [string, RegExp]> = [
     "a forward of the caller's own value, optionally defaulting safe",
     new RegExp(
       String.raw`^[A-Za-z_$][\w$]*(?:(?:\?\.|\.)[A-Za-z_$][\w$]*!?|\[[^\]]+\])*`
-      + String.raw`(?:\?\.|\.)${VERIFICATION_KNOB}!?(?:\s*\?\?\s*true)?$`,
+        + String.raw`(?:\?\.|\.)${VERIFICATION_KNOB}!?(?:\s*\?\?\s*true)?$`,
     ),
   ],
   // The two shapes a HOCON leaf for the knob adds (#1522).  Both are as
@@ -461,18 +458,14 @@ const SAFE_VALUE_SHAPES: ReadonlyArray<readonly [string, RegExp]> = [
   // Neither admits a literal; a `false` still has to be written by the
   // deployment, in its own file, which is the same line the forward above
   // draws for a value written in code.
-  [
-    'the name of a HOCON leaf for the knob, which binds no value',
-    /^'actor-ts\.[a-z0-9.-]+\.reject-unauthorized'$/,
-  ],
+  ['the name of a HOCON leaf for the knob, which binds no value', /^'actor-ts\.[a-z0-9.-]+\.reject-unauthorized'$/],
   [
     'a forward of the configured value, read by that leaf or left unset',
     /^config\.hasPath\(keys\.rejectUnauthorized\) \? config\.getBoolean\(keys\.rejectUnauthorized\) : undefined$/,
   ],
 ];
 
-const isRecognisablySafe = (value: string): boolean =>
-  SAFE_VALUE_SHAPES.some(([, shape]) => shape.test(value));
+const isRecognisablySafe = (value: string): boolean => SAFE_VALUE_SHAPES.some(([, shape]) => shape.test(value));
 
 /**
  * The bound value as written, from `start` to the first `,` or `;` — or the
@@ -495,8 +488,7 @@ function valueFrom(text: string, start: number): string {
 }
 
 /** Zero-based line index containing `offset`. */
-const lineIndexAt = (text: string, offset: number): number =>
-  text.slice(0, offset).split('\n').length - 1;
+const lineIndexAt = (text: string, offset: number): number => text.slice(0, offset).split('\n').length - 1;
 
 /**
  * Every place `text` binds the verification knob to something that is not
@@ -543,15 +535,10 @@ function scanForDisabledVerification(file: string, text: string): Occurrence[] {
   return found.sort((first, second) => first.line - second.line);
 }
 
-const scannedFiles: ReadonlyArray<string> = SCAN_ROOTS.flatMap(
-  (root) => sourceFiles(join(REPOSITORY_ROOT, root)),
-);
+const scannedFiles: ReadonlyArray<string> = SCAN_ROOTS.flatMap((root) => sourceFiles(join(REPOSITORY_ROOT, root)));
 
-const occurrences: ReadonlyArray<Occurrence> = scannedFiles.flatMap(
-  (absolutePath) => scanForDisabledVerification(
-    relativeToRoot(absolutePath),
-    readFileSync(absolutePath, 'utf8'),
-  ),
+const occurrences: ReadonlyArray<Occurrence> = scannedFiles.flatMap((absolutePath) =>
+  scanForDisabledVerification(relativeToRoot(absolutePath), readFileSync(absolutePath, 'utf8')),
 );
 
 const describeOccurrence = (occurrence: Occurrence): string => {
@@ -591,9 +578,7 @@ describe('TLS verification guidance in shipped source (#755)', () => {
     // reading nothing.  Per root, because that is the failure this widening
     // introduces: `src/` alone would still look healthy.
     for (const root of SCAN_ROOTS) {
-      const underRoot = scannedFiles.filter(
-        (path) => relativeToRoot(path).startsWith(`${root}/`),
-      );
+      const underRoot = scannedFiles.filter((path) => relativeToRoot(path).startsWith(`${root}/`));
       expect(underRoot.length, `no source files found under ${root}/`).toBeGreaterThan(10);
     }
     // And the extension list is not decoration: the example frontends are the
@@ -609,11 +594,13 @@ describe('TLS verification guidance in shipped source (#755)', () => {
     expect(
       inCode.length === 0
         ? []
-        : [`${VERIFICATION_KNOB} is bound in code to a value that is not recognisably safe `
-          + `(one of: ${SAFE_VALUE_SHAPES.map(([description]) => description).join('; ')}):\n`
-          + `${inCode.map(describeOccurrence).join('\n')}\n`
-          + 'Encryption without verification authenticates nobody. Supply the '
-          + `signing CA instead — ${TLS_PAGE}`],
+        : [
+            `${VERIFICATION_KNOB} is bound in code to a value that is not recognisably safe `
+              + `(one of: ${SAFE_VALUE_SHAPES.map(([description]) => description).join('; ')}):\n`
+              + `${inCode.map(describeOccurrence).join('\n')}\n`
+              + 'Encryption without verification authenticates nobody. Supply the '
+              + `signing CA instead — ${TLS_PAGE}`,
+          ],
     ).toEqual([]);
   });
 
@@ -630,10 +617,12 @@ describe('TLS verification guidance in shipped source (#755)', () => {
     expect(
       bare.length === 0
         ? []
-        : [`${DISABLED_VERIFICATION} is mentioned in a sentence that does not warn. `
-          + 'The sentence carrying the value must name the hazard or point at the safe shape '
-          + `(one of: ${WARNING_MARKERS.join(', ')}); a warning elsewhere in the same comment `
-          + `block does not count:\n${bare.map(describeMention).join('\n')}`],
+        : [
+            `${DISABLED_VERIFICATION} is mentioned in a sentence that does not warn. `
+              + 'The sentence carrying the value must name the hazard or point at the safe shape '
+              + `(one of: ${WARNING_MARKERS.join(', ')}); a warning elsewhere in the same comment `
+              + `block does not count:\n${bare.map(describeMention).join('\n')}`,
+          ],
     ).toEqual([]);
   });
 });

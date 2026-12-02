@@ -57,7 +57,10 @@ export type SealedPayloadReadPolicy = {
  * location; the class is exported so a test or a caller can discriminate.
  */
 export class SealedPayloadError extends Error {
-  constructor(message: string, public readonly cause?: unknown) {
+  constructor(
+    message: string,
+    public readonly cause?: unknown,
+  ) {
     super(message);
     this.name = 'SealedPayloadError';
   }
@@ -66,9 +69,11 @@ export class SealedPayloadError extends Error {
 /** Whether `options` asks for anything a frame has to carry. */
 export function requestsSealing(options: PersistenceOptions | undefined): boolean {
   if (options === undefined) return false;
-  return (options.compression !== undefined && options.compression.algorithm !== 'none')
+  return (
+    (options.compression !== undefined && options.compression.algorithm !== 'none')
     || demandsEncryption(options.encryption)
-    || (options.integrity !== undefined && options.integrity.mode === 'hmac-sha256');
+    || (options.integrity !== undefined && options.integrity.mode === 'hmac-sha256')
+  );
 }
 
 /**
@@ -93,9 +98,7 @@ export async function sealPayload(
   const compression = options!.compression;
   const integrity = options!.integrity;
   const frame = await encodeBody(utf8Encoder.encode(json), {
-    ...(compression !== undefined
-      ? { compression: compression.algorithm, compressionLevel: compression.level }
-      : {}),
+    ...(compression !== undefined ? { compression: compression.algorithm, compressionLevel: compression.level } : {}),
     ...(active !== undefined
       ? {
           encryption: {
@@ -141,9 +144,9 @@ export async function openPayload(
     if ((wantsEncryption || wantsIntegrity) && !allowPlaintext) {
       throw new SealedPayloadError(
         `the row is plaintext JSON but this actor sets ${wantsEncryption ? 'encryption()' : 'integrity()'}. `
-        + 'It was either written before the hook was turned on — set allowPlaintextRows on the store '
-        + 'for the read-then-write migration window — or it was written in the clear by someone with '
-        + 'write access to the table.',
+          + 'It was either written before the hook was turned on — set allowPlaintextRows on the store '
+          + 'for the read-then-write migration window — or it was written in the clear by someone with '
+          + 'write access to the table.',
       );
     }
     return stored;
@@ -165,15 +168,15 @@ export async function openPayload(
     if (wantsEncryption && (flags & FLAG_ENCRYPTED) === 0) {
       throw new SealedPayloadError(
         'the row is a frame without encryption but this actor sets encryption(). It was either written '
-        + 'before the hook was turned on — set allowPlaintextRows on the store for the migration window '
-        + '— or it was replaced by someone with write access to the table (#965).',
+          + 'before the hook was turned on — set allowPlaintextRows on the store for the migration window '
+          + '— or it was replaced by someone with write access to the table (#965).',
       );
     }
     if (wantsIntegrity && (flags & FLAG_INTEGRITY_HMAC) === 0) {
       throw new SealedPayloadError(
         'the row is a frame without an integrity tag but this actor sets integrity(). It was either '
-        + 'written before the hook was turned on — set allowPlaintextRows on the store for the migration '
-        + 'window — or its tag was stripped by someone with write access to the table (#579).',
+          + 'written before the hook was turned on — set allowPlaintextRows on the store for the migration '
+          + 'window — or its tag was stripped by someone with write access to the table (#579).',
       );
     }
   }
@@ -183,9 +186,7 @@ export async function openPayload(
     // the check above already did, naming the hook; the window it opens has
     // to reach the codec too.
     ...(subKeyFor !== undefined ? { encryption: { subKeyFor, allowUnencryptedBodies: allowPlaintext } } : {}),
-    ...(wantsIntegrity
-      ? { integrity: { integrityKey: integrity.integrityKey, allowUntaggedBodies: allowPlaintext } }
-      : {}),
+    ...(wantsIntegrity ? { integrity: { integrityKey: integrity.integrityKey, allowUntaggedBodies: allowPlaintext } } : {}),
     context,
     // Every frame these stores write is bound, so the binding is demanded
     // wherever something authenticates it.  An unbound frame was not written
@@ -238,8 +239,8 @@ function refuseServerSideMode(encryption: EncryptionConfig | undefined): void {
   if (encryption.mode === 'sse-s3' || encryption.mode === 'sse-kms') {
     throw new SealedPayloadError(
       `encryption mode '${encryption.mode}' is an object-storage server-side mode and has no `
-      + "meaning for a SQL store; use { mode: 'client-aes256-gcm', … } or the database's own "
-      + 'transparent data encryption.',
+        + "meaning for a SQL store; use { mode: 'client-aes256-gcm', … } or the database's own "
+        + 'transparent data encryption.',
     );
   }
 }

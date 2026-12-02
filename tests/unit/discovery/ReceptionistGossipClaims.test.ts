@@ -41,20 +41,22 @@ let nodes: Node[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
 
-async function startReceptionist(
-  systemName: string,
-  port: number,
-  quota?: number,
-): Promise<ReceptionistInternals> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+async function startReceptionist(systemName: string, port: number, quota?: number): Promise<ReceptionistInternals> {
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -64,9 +66,7 @@ async function startReceptionist(
   const cluster = await Cluster.join(system, clusterOptions);
   nodes.push({ system, cluster });
 
-  const receptionistOptions = ReceptionistOptions.create()
-    .withCluster(cluster)
-    .withGossipIntervalMs(60_000);
+  const receptionistOptions = ReceptionistOptions.create().withCluster(cluster).withGossipIntervalMs(60_000);
   if (quota !== undefined) receptionistOptions.withMaxRegistrationsClaimedPerSender(quota);
   let captured: Receptionist | null = null;
   const ref: ActorRef<unknown> = system.spawn(() => {
@@ -78,11 +78,7 @@ async function startReceptionist(
   return captured! as unknown as ReceptionistInternals;
 }
 
-function gossip(
-  receptionist: ReceptionistInternals,
-  sender: NodeAddress,
-  entries: Record<string, unknown>,
-): void {
+function gossip(receptionist: ReceptionistInternals, sender: NodeAddress, entries: Record<string, unknown>): void {
   receptionist.handleGossip({ kind: 'receptionist-gossip', from: sender.toJSON(), entries, version: 1 }, sender);
 }
 
@@ -96,7 +92,7 @@ function claimsOf(receptionist: ReceptionistInternals, sender: NodeAddress): str
 const path = (index: number): string => `akka-like://peer@h:1/user/service-${index}`;
 
 describe('#1073 — receptionist gossip is held to a quota per sender', () => {
-  test('a frame naming 50 000 keys leaves the quota\'s worth, not 50 000', async () => {
+  test("a frame naming 50 000 keys leaves the quota's worth, not 50 000", async () => {
     const receptionist = await startReceptionist('recp-claims-flood', 52_101, 100);
     const sender = new NodeAddress('recp-claims-flood', 'h', 52_199);
     const entries: Record<string, string[]> = {};

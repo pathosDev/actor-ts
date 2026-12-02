@@ -8,10 +8,7 @@ import { wireConnection } from '../../../../src/http/websocket/ConnectionWiring.
 import { DEFAULT_WEBSOCKET_POLICY, type ResolvedWebsocketPolicy } from '../../../../src/http/websocket/WebsocketPolicy.js';
 import { jsonCodec, WebsocketDecodeError } from '../../../../src/http/websocket/WebsocketCodec.js';
 import { DEFAULT_WEBSOCKET_MAX_FRAME_BYTES } from '../../../../src/http/Constants.js';
-import type {
-  WebsocketListeners,
-  WebsocketSocketAdapter,
-} from '../../../../src/http/websocket/SocketAdapter.js';
+import type { WebsocketListeners, WebsocketSocketAdapter } from '../../../../src/http/websocket/SocketAdapter.js';
 import type { WebsocketConnection } from '../../../../src/http/websocket/WebsocketConnection.js';
 import type { WebsocketServerRef } from '../../../../src/http/websocket/WebsocketMessages.js';
 import { MetricsExtensionId } from '../../../../src/metrics/MetricsExtension.js';
@@ -109,9 +106,7 @@ const request = (overrides: Partial<HttpRequest> = {}): HttpRequest => ({
 
 const systems: ActorSystem[] = [];
 function newSystem(name: string): ActorSystem {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, sysOptions);
   systems.push(system);
   return system;
@@ -128,7 +123,13 @@ function setup(name: string): { rec: Rec; hub: WebsocketServerRef<Out, In>; syst
   return { rec, hub, system };
 }
 
-function wire(system: ActorSystem, hub: WebsocketServerRef<Out, In>, sock: MockSocket, r: HttpRequest = request(), policy: ResolvedWebsocketPolicy = DEFAULT_WEBSOCKET_POLICY): void {
+function wire(
+  system: ActorSystem,
+  hub: WebsocketServerRef<Out, In>,
+  sock: MockSocket,
+  r: HttpRequest = request(),
+  policy: ResolvedWebsocketPolicy = DEFAULT_WEBSOCKET_POLICY,
+): void {
   wireConnection(system, hub, r, sock, jsonCodec<Out, In>(), policy);
 }
 
@@ -426,12 +427,15 @@ class DefaultHookHub extends WebsocketServerActor<Out, In, string> {
     this.starts.count += 1;
   }
 
-  onMessage(): void { /* no frame is emitted in these tests */ }
+  onMessage(): void {
+    /* no frame is emitted in these tests */
+  }
 }
 
 /** Total across every series of `name` carrying `class = className`. */
 function unhandledCountFor(registry: MetricsRegistry, className: string): number {
-  return registry.collect()
+  return registry
+    .collect()
     .filter((sample) => sample.name === 'actor_unhandled_total' && sample.labels['class'] === className)
     .reduce((total, sample) => total + sample.value, 0);
 }
@@ -448,7 +452,7 @@ describe('WebsocketServerActor default onSelfMessage (#1442)', () => {
 
       hub.tell(SECRET_PAYLOAD);
 
-      const letter = await probe.receiveOne(1_000) as DeadLetter;
+      const letter = (await probe.receiveOne(1_000)) as DeadLetter;
       expect(letter.message).toBe(SECRET_PAYLOAD);
       expect(letter.recipient.path.toString()).toBe(hub.path.toString());
       expect(unhandledCountFor(registry, 'DefaultHookHub')).toBe(1);
@@ -465,9 +469,10 @@ describe('WebsocketServerActor default onSelfMessage (#1442)', () => {
   });
 
   test('a body the old warn could not render does not restart the hub', async () => {
-    const kit = TestKit.create('ws-hub-default-hook-hostile', TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off));
+    const kit = TestKit.create(
+      'ws-hub-default-hook-hostile',
+      TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+    );
     try {
       const probe = kit.createTestProbe();
       kit.system.eventStream.subscribe(probe, DeadLetter);
@@ -483,10 +488,12 @@ describe('WebsocketServerActor default onSelfMessage (#1442)', () => {
       hub.tell('marker');
 
       const letters: DeadLetter[] = [];
-      for (let index = 0; index < 3; index++) letters.push(await probe.receiveOne(1_000) as DeadLetter);
-      expect(letters.map((letter) => letter.recipient.path.toString())).toEqual(
-        [hub.path.toString(), hub.path.toString(), hub.path.toString()],
-      );
+      for (let index = 0; index < 3; index++) letters.push((await probe.receiveOne(1_000)) as DeadLetter);
+      expect(letters.map((letter) => letter.recipient.path.toString())).toEqual([
+        hub.path.toString(),
+        hub.path.toString(),
+        hub.path.toString(),
+      ]);
       expect(letters[2]!.message).toBe('marker');
       expect(starts.count).toBe(1);
     } finally {
@@ -502,7 +509,10 @@ describe('WebsocketServerActor default onSelfMessage (#1442)', () => {
  * connection the hub has spawned, and is otherwise invisible from outside.
  */
 class StartCountingServer extends RecordingServer {
-  constructor(rec: Rec, private readonly starts: { count: number }) {
+  constructor(
+    rec: Rec,
+    private readonly starts: { count: number },
+  ) {
     super(rec);
   }
 
@@ -536,9 +546,10 @@ describe('a forged accept that carries options is declined, and the hub keeps ru
 
   for (const forged of forgedAccepts) {
     test(`options with ${forged.label}: a dead letter naming the hub, no restart, and the real connection still served`, async () => {
-      const kit = TestKit.create('ws-hub-forged-accept', TestKitOptions.create()
-        .withLogger(new NoopLogger())
-        .withLogLevel(LogLevel.Off));
+      const kit = TestKit.create(
+        'ws-hub-forged-accept',
+        TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+      );
       try {
         const probe = kit.createTestProbe();
         kit.system.eventStream.subscribe(probe, DeadLetter);
@@ -559,10 +570,12 @@ describe('a forged accept that carries options is declined, and the hub keeps ru
 
         const letters: DeadLetter[] = [];
         while (!letters.some((letter) => letter.message === 'marker')) {
-          letters.push(await probe.receiveOne(2_000) as DeadLetter);
+          letters.push((await probe.receiveOne(2_000)) as DeadLetter);
         }
-        expect({ starts: starts.count, declined: letters.map((letter) => letter.message) })
-          .toEqual({ starts: 1, declined: [forged.body, 'marker'] });
+        expect({ starts: starts.count, declined: letters.map((letter) => letter.message) }).toEqual({
+          starts: 1,
+          declined: [forged.body, 'marker'],
+        });
         expect(letters.map((letter) => letter.recipient.path.toString())).toEqual([hub.path.toString(), hub.path.toString()]);
 
         sock.emit(JSON.stringify({ kind: 'ping', n: 9 }));

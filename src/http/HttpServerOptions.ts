@@ -418,7 +418,7 @@ export class HttpServerOptionsValidator extends OptionsValidator<HttpServerOptio
       'requestTimeoutMs',
       s.requestTimeoutMs,
       MAX_HTTP_SERVER_REQUEST_TIMEOUT_MS,
-      'Node\'s connection sweep reads it as a 32-bit number and wraps anything larger into a shorter deadline',
+      "Node's connection sweep reads it as a 32-bit number and wraps anything larger into a shorter deadline",
     );
     this.positiveIntOrUnbounded('maxConnections', s.maxConnections);
     // `0` is no spelling of "unbounded" for the two size caps: unset is how a
@@ -509,17 +509,17 @@ export class HttpServerOptionsValidator extends OptionsValidator<HttpServerOptio
         this.fail(
           'tls.ca',
           'holds no certificate (an empty or blank string, an empty byte array or array, or null), and node:tls '
-          + 'reads such a ca as none at all — client certificates would be verified against the runtime\'s default '
-          + 'trust store rather than the CA you meant.  Check the secret or the ca-file it was read from: supply the '
-          + 'CA bundle that signs your clients\' certificates, or leave ca unset for one-way TLS.',
+            + "reads such a ca as none at all — client certificates would be verified against the runtime's default "
+            + 'trust store rather than the CA you meant.  Check the secret or the ca-file it was read from: supply the '
+            + "CA bundle that signs your clients' certificates, or leave ca unset for one-way TLS.",
         );
       }
       if (s.tls.requestClientCert === true && s.tls.ca === undefined) {
         this.fail(
           'tls.requestClientCert',
-          'is true but no `ca` was supplied, so client certificates would be verified against the runtime\'s '
-          + 'default trust store and any certificate a public CA issued would be admitted.  Provide the CA '
-          + 'bundle that signs your clients\' certificates, or set requestClientCert: false for one-way TLS.',
+          "is true but no `ca` was supplied, so client certificates would be verified against the runtime's "
+            + 'default trust store and any certificate a public CA issued would be admitted.  Provide the CA '
+            + "bundle that signs your clients' certificates, or set requestClientCert: false for one-way TLS.",
         );
       }
     }

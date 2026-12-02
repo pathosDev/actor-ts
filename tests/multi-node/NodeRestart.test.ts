@@ -33,7 +33,9 @@ function threeNodes(failureDetector = DETECTOR): MultiNodeSpec {
 /** The incarnation `observer` holds for `subject`. */
 function incarnationSeen(running: MultiNodeSpec, observer: string, subject: string): string | undefined {
   const address = running.addressFor(subject).toString();
-  return running.clusterFor(observer).getMembers()
+  return running
+    .clusterFor(observer)
+    .getMembers()
     .find((member) => member.address.toString() === address)?.address.incarnation;
 }
 
@@ -58,9 +60,10 @@ describe('a node restarted at the same address (#1382)', () => {
 
     // The old run ends on `a` before the new one is announced.
     const cAddress = running.addressFor('c').toString();
-    const aboutC = seenByA.filter((event) =>
-      (event instanceof MemberRemoved || event instanceof MemberJoined)
-      && event.member.address.toString() === cAddress);
+    const aboutC = seenByA.filter(
+      (event) =>
+        (event instanceof MemberRemoved || event instanceof MemberJoined) && event.member.address.toString() === cAddress,
+    );
     const removal = aboutC.findIndex((event) => event instanceof MemberRemoved && event.member.address.incarnation === oldRun);
     const join = aboutC.findIndex((event) => event instanceof MemberJoined && event.member.address.incarnation === newRun);
     expect(removal).toBeGreaterThanOrEqual(0);
@@ -79,7 +82,11 @@ describe('a restarted seed (#1382)', () => {
 
     for (const role of ['a', 'b', 'c']) await running.awaitMembers(role, 3);
     for (const role of ['a', 'b', 'c']) await running.awaitLeader(role, 'a');
-    const membersOfA = running.clusterFor('a').getMembers().map((member) => member.address.toString()).sort();
+    const membersOfA = running
+      .clusterFor('a')
+      .getMembers()
+      .map((member) => member.address.toString())
+      .sort();
     expect(membersOfA).toEqual(['a', 'b', 'c'].map((role) => running.addressFor(role).toString()).sort());
   }, 30_000);
 });
@@ -104,7 +111,6 @@ describe('a node that was unreachable and is heard from again (#1382)', () => {
 
     expect(incarnationSeen(running, 'a', 'c')).toBe(run);
     const cAddress = running.addressFor('c').toString();
-    expect(seenByA.some((event) => event instanceof MemberRemoved && event.member.address.toString() === cAddress))
-      .toBe(false);
+    expect(seenByA.some((event) => event instanceof MemberRemoved && event.member.address.toString() === cAddress)).toBe(false);
   }, 30_000);
 });

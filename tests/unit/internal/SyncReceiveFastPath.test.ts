@@ -28,9 +28,7 @@ import { awaitCondition } from '../../util/AwaitCondition.js';
 
 const systems: ActorSystem[] = [];
 function newSystem(name: string): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, options);
   systems.push(system);
   return system;
@@ -54,14 +52,18 @@ class DeadLetterCollector extends Actor<DeadLetter> {
   constructor(
     private readonly letters: DeadLetter[],
     private readonly ready: { value: boolean },
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override preStart(): void {
     this.system.eventStream.subscribe(this.self, DeadLetter);
     this.ready.value = true;
   }
 
-  override onReceive(letter: DeadLetter): void { this.letters.push(letter); }
+  override onReceive(letter: DeadLetter): void {
+    this.letters.push(letter);
+  }
 }
 
 /** Subscribe before the case runs, so nothing it publishes can be missed. */
@@ -98,7 +100,9 @@ describe('sync fast path — the two sides of the fork agree', () => {
         }
       }
       class Sender extends Actor<'go'> {
-        constructor(private readonly target: ActorRef<string>) { super(); }
+        constructor(private readonly target: ActorRef<string>) {
+          super();
+        }
         override onReceive(): void {
           for (const m of ['a', 'b', 'c']) this.target.tell(m, this.context.self);
         }
@@ -119,7 +123,9 @@ describe('sync fast path — the two sides of the fork agree', () => {
       const failures: string[] = [];
       class Failing extends Actor<string> {
         override onReceive(message: string): void | Promise<void> {
-          const body = (): void => { throw new Error(`boom:${message}`); };
+          const body = (): void => {
+            throw new Error(`boom:${message}`);
+          };
           // A synchronous `throw` and a rejected promise have to reach
           // supervision by the same route, or the fork is only equivalent
           // until something goes wrong.
@@ -129,10 +135,13 @@ describe('sync fast path — the two sides of the fork agree', () => {
       }
       class Parent extends Actor<'start'> {
         override supervisorStrategy(): SupervisorStrategy {
-          return new OneForOneStrategy((error) => {
-            failures.push((error as Error).message);
-            return Directive.Resume;
-          }, { maxRetries: -1 });
+          return new OneForOneStrategy(
+            (error) => {
+              failures.push((error as Error).message);
+              return Directive.Resume;
+            },
+            { maxRetries: -1 },
+          );
         }
         override onReceive(): void {
           const child = this.context.spawn(Failing, 'failing') as ActorRef<string>;
@@ -154,7 +163,9 @@ describe('sync fast path — the two sides of the fork agree', () => {
     const [sync, asyncResult] = await bothPaths(async (kind) => {
       const seen: string[] = [];
       class Timed extends Actor<string> {
-        override preStart(): void { this.context.setReceiveTimeout(60); }
+        override preStart(): void {
+          this.context.setReceiveTimeout(60);
+        }
         override onReceive(message: string): void | Promise<void> {
           const body = (): void => {
             seen.push(message);
@@ -164,7 +175,9 @@ describe('sync fast path — the two sides of the fork agree', () => {
           return Promise.resolve().then(body);
         }
         // The timeout reaches this hook, not `onReceive` (#662).
-        override onReceiveTimeout(): void { seen.push('ReceiveTimeout'); }
+        override onReceiveTimeout(): void {
+          seen.push('ReceiveTimeout');
+        }
       }
       class Parent extends Actor<'start'> {
         override supervisorStrategy(): SupervisorStrategy {
@@ -196,7 +209,9 @@ describe('sync fast path — the two sides of the fork agree', () => {
     const [sync, asyncResult] = await bothPaths(async (kind) => {
       const seen: string[] = [];
       class Worker extends Actor<'die'> {
-        override onReceive(): void { this.self.stop(); }
+        override onReceive(): void {
+          this.self.stop();
+        }
       }
       type WatcherMessage = 'start' | { readonly kind: 'lost'; readonly name: string };
       class Watcher extends Actor<WatcherMessage> {
@@ -215,7 +230,9 @@ describe('sync fast path — the two sides of the fork agree', () => {
         }
         // A raw signal would come here since #662; recorded so the assertion
         // below still sees it if the substitution were skipped.
-        override onTerminated(): void { seen.push('terminated'); }
+        override onTerminated(): void {
+          seen.push('terminated');
+        }
       }
       const system = newSystem(`fastpath-watchwith-${kind}`);
       system.spawn(Watcher, 'watcher').tell('start');
@@ -234,13 +251,17 @@ describe('sync fast path — the two sides of the fork agree', () => {
       const seen: string[] = [];
       class Plain extends Actor<unknown> {
         override onReceive(message: unknown): void | Promise<void> {
-          const body = (): void => { seen.push(String(message)); };
+          const body = (): void => {
+            seen.push(String(message));
+          };
           if (kind === 'sync') return body();
           return Promise.resolve().then(body);
         }
         // A delivered `Terminated` would come here since #662, not to
         // `onReceive`; recorded so the assertion below would see it.
-        override onTerminated(): void { seen.push('terminated'); }
+        override onTerminated(): void {
+          seen.push('terminated');
+        }
       }
       const system = newSystem(`fastpath-unwatched-${kind}`);
       const letters = await collectDeadLetters(system);
@@ -272,7 +293,9 @@ describe('sync fast path — the two sides of the fork agree', () => {
     const [sync, asyncResult] = await bothPaths(async (kind) => {
       let outcomes: string[] = [];
       class Recorded extends Actor<string> {
-        override preStart(): void { this.context.enableExplainPlan({}); }
+        override preStart(): void {
+          this.context.enableExplainPlan({});
+        }
         override onReceive(message: string): void | Promise<void> {
           const body = (): void => {
             if (message === 'boom') throw new Error('recorded failure');

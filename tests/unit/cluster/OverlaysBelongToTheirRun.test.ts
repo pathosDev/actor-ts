@@ -38,10 +38,18 @@ const clusters: Cluster[] = [];
 
 afterEach(async () => {
   for (const cluster of clusters.splice(0)) {
-    try { await cluster.leave(); } catch { /* teardown is best-effort */ }
+    try {
+      await cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   for (const system of systems.splice(0)) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -89,7 +97,10 @@ function gossipClaim(spec: ClaimSpec): void {
     ...(spec.configurationFacts === undefined ? {} : { configurationFacts: spec.configurationFacts }),
   };
   (spec.cluster as unknown as ClusterInternals).handleWire(spec.sender, {
-    kind: 'gossip', from: spec.sender.toJSON(), sequence: spec.sequence, members: [record],
+    kind: 'gossip',
+    from: spec.sender.toJSON(),
+    sequence: spec.sequence,
+    members: [record],
   });
 }
 
@@ -126,13 +137,23 @@ describe("a previous run's record fills neither overlay of the run that replaced
     const { cluster, previousRun, nextRun, relay, version } = await restartedSubject(59_971);
 
     gossipClaim({
-      cluster, sender: relay, subject: previousRun, version: version - 60_000, sequence: version + 1,
-      status: 'removed', removedAt: Date.now(), storageIdentities: { journal: 'previous-database' },
+      cluster,
+      sender: relay,
+      subject: previousRun,
+      version: version - 60_000,
+      sequence: version + 1,
+      status: 'removed',
+      removedAt: Date.now(),
+      storageIdentities: { journal: 'previous-database' },
     });
     expect(heldRecordOf(cluster, nextRun)?.storageIdentities).toBeUndefined();
 
     gossipClaim({
-      cluster, sender: nextRun, subject: nextRun, version, sequence: version + 1,
+      cluster,
+      sender: nextRun,
+      subject: nextRun,
+      version,
+      sequence: version + 1,
       storageIdentities: { journal: 'new-database' },
     });
     expect(heldRecordOf(cluster, nextRun)?.storageIdentities).toEqual({ journal: 'new-database' });
@@ -144,7 +165,11 @@ describe("a previous run's record fills neither overlay of the run that replaced
     const { cluster, previousRun, nextRun, relay, version } = await restartedSubject(59_974);
 
     gossipClaim({
-      cluster, sender: relay, subject: previousRun, version: version - 60_000, sequence: version + 1,
+      cluster,
+      sender: relay,
+      subject: previousRun,
+      version: version - 60_000,
+      sequence: version + 1,
       configurationFacts: { 'actor-ts.remote.max-frame-bytes': '1' },
     });
 
@@ -160,7 +185,11 @@ describe("a previous run's record fills neither overlay of the run that replaced
     gossipClaim({ cluster, sender: subject, subject, version, sequence: version });
 
     gossipClaim({
-      cluster, sender: relay, subject, version, sequence: version + 1,
+      cluster,
+      sender: relay,
+      subject,
+      version,
+      sequence: version + 1,
       storageIdentities: { journal: 'shared-database' },
       configurationFacts: { 'actor-ts.remote.max-frame-bytes': '1048576' },
     });

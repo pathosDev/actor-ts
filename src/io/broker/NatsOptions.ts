@@ -119,7 +119,8 @@ export function findNatsServerCredentialsProblem(servers: unknown): NatsServerCr
     const scheme = schemeEnd >= 0 && schemeEnd < at ? entry.slice(0, schemeEnd + 3) : '';
     return {
       field: Array.isArray(servers) ? `servers[${index}]` : 'servers',
-      reason: 'must not carry credentials — nats.js ignores the userinfo of a server URL, so they would '
+      reason:
+        'must not carry credentials — nats.js ignores the userinfo of a server URL, so they would '
         + 'never reach the server; pass them as user / password, or token',
       value: `${scheme}***@${entry.slice(at + 1)}`,
     };

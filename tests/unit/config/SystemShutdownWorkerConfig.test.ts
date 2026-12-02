@@ -32,10 +32,7 @@ import { awaitCondition } from '../../util/AwaitCondition.js';
 import { expectExactOptions } from '../../util/ExactOptions.js';
 
 function systemWith(config: ConfigObject, name?: string): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig(config);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
   return ActorSystem.create(name, options);
 }
 
@@ -77,8 +74,7 @@ describe('actor-ts.coordinated-shutdown', () => {
   test('the built-in default is unchanged when nothing is configured', async () => {
     const system = systemWith({});
 
-    expect(system.extension(CoordinatedShutdownId).defaultPhaseTimeoutMs)
-      .toBe(DEFAULT_PHASE_TIMEOUT_MS);
+    expect(system.extension(CoordinatedShutdownId).defaultPhaseTimeoutMs).toBe(DEFAULT_PHASE_TIMEOUT_MS);
     await system.terminate();
   });
 
@@ -90,7 +86,9 @@ describe('actor-ts.coordinated-shutdown', () => {
     const shutdown = system.extension(CoordinatedShutdownId);
     // The phase must still run user tasks — only the built-in terminator is
     // opted out of, which is what an embedder owning the system wants.
-    shutdown.addTask(Phases.ActorSystemTerminate, 'user-task', async () => { userTaskRan = true; });
+    shutdown.addTask(Phases.ActorSystemTerminate, 'user-task', async () => {
+      userTaskRan = true;
+    });
 
     await shutdown.run();
 
@@ -126,16 +124,16 @@ describe('actor-ts.coordinated-shutdown.phases', () => {
   /** The phase order a run actually produced, one entry per phase that had a task. */
   async function orderOf(shutdown: CoordinatedShutdown, phases: readonly string[]): Promise<string[]> {
     const seen: string[] = [];
-    for (const phase of phases) shutdown.addTask(phase, 'record', () => { seen.push(phase); });
+    for (const phase of phases)
+      shutdown.addTask(phase, 'record', () => {
+        seen.push(phase);
+      });
     await shutdown.run();
     return seen;
   }
 
   test('a timeout retimes exactly its own phase', async () => {
-    const system = withPhases(
-      { 'service-requests-done': { timeout: '30s' } },
-      { 'default-phase-timeout': '250ms' },
-    );
+    const system = withPhases({ 'service-requests-done': { timeout: '30s' } }, { 'default-phase-timeout': '250ms' });
     const shutdown = system.extension(CoordinatedShutdownId);
 
     expect(shutdown.phaseDefinition(Phases.ServiceRequestsDone)?.timeoutMs).toBe(30_000);
@@ -152,16 +150,18 @@ describe('actor-ts.coordinated-shutdown.phases', () => {
     // The default is 30 s and the task never resolves, so a run that returns
     // at all is one the 20 ms override bounded — the margin below is three
     // orders of magnitude, not a stopwatch.
-    const system = withPhases(
-      { 'service-unbind': { timeout: '20ms' } },
-      { 'default-phase-timeout': '30s' },
-    );
+    const system = withPhases({ 'service-unbind': { timeout: '20ms' } }, { 'default-phase-timeout': '30s' });
     const shutdown = system.extension(CoordinatedShutdownId);
     let started = false;
     // Never settles: the only thing that can end this phase is its timeout.
-    shutdown.addTask(Phases.ServiceUnbind, 'hangs', () => new Promise<void>(() => {
-      started = true;
-    }));
+    shutdown.addTask(
+      Phases.ServiceUnbind,
+      'hangs',
+      () =>
+        new Promise<void>(() => {
+          started = true;
+        }),
+    );
 
     const startedAt = Date.now();
     await shutdown.run();
@@ -180,7 +180,9 @@ describe('actor-ts.coordinated-shutdown.phases', () => {
       ran.push('service-stop');
       throw new Error('boom');
     });
-    shutdown.addTask(Phases.ClusterLeave, 'later', () => { ran.push('cluster-leave'); });
+    shutdown.addTask(Phases.ClusterLeave, 'later', () => {
+      ran.push('cluster-leave');
+    });
 
     await expect(shutdown.run()).rejects.toThrow('boom');
 
@@ -198,17 +200,9 @@ describe('actor-ts.coordinated-shutdown.phases', () => {
     });
     const shutdown = system.extension(CoordinatedShutdownId);
 
-    const order = await orderOf(shutdown, [
-      Phases.BeforeActorSystemTerminate,
-      'flush-metrics',
-      Phases.ActorSystemTerminate,
-    ]);
+    const order = await orderOf(shutdown, [Phases.BeforeActorSystemTerminate, 'flush-metrics', Phases.ActorSystemTerminate]);
 
-    expect(order).toEqual([
-      Phases.BeforeActorSystemTerminate,
-      'flush-metrics',
-      Phases.ActorSystemTerminate,
-    ]);
+    expect(order).toEqual([Phases.BeforeActorSystemTerminate, 'flush-metrics', Phases.ActorSystemTerminate]);
   });
 
   test('two declared phases naming each other register regardless of file order', async () => {
@@ -234,8 +228,10 @@ describe('actor-ts.coordinated-shutdown.phases', () => {
     const system = withPhases({ 'cluster-leave': { 'depends-on': ['before-service-unbind'] } });
     const shutdown = system.extension(CoordinatedShutdownId);
 
-    expect(shutdown.phaseDefinition(Phases.ClusterLeave)?.dependsOn)
-      .toEqual([Phases.ClusterShardingShutdownRegion, Phases.BeforeServiceUnbind]);
+    expect(shutdown.phaseDefinition(Phases.ClusterLeave)?.dependsOn).toEqual([
+      Phases.ClusterShardingShutdownRegion,
+      Phases.BeforeServiceUnbind,
+    ]);
 
     const order = await orderOf(shutdown, [
       Phases.BeforeServiceUnbind,
@@ -254,8 +250,7 @@ describe('actor-ts.coordinated-shutdown.phases', () => {
   test('an unknown depends-on target is a ConfigError', async () => {
     const system = withPhases({ 'flush-metrics': { 'depends-on': ['no-such-phase'] } });
 
-    expect(() => system.extension(CoordinatedShutdownId))
-      .toThrow(/no-such-phase/);
+    expect(() => system.extension(CoordinatedShutdownId)).toThrow(/no-such-phase/);
     expect(() => system.extension(CoordinatedShutdownId)).toThrow(ConfigError);
     await system.terminate();
   });
@@ -271,8 +266,8 @@ describe('actor-ts.coordinated-shutdown.phases', () => {
 
   test('declared phases that depend on each other in a cycle are a ConfigError', async () => {
     const system = withPhases({
-      'left': { 'depends-on': ['right'] },
-      'right': { 'depends-on': ['left'] },
+      left: { 'depends-on': ['right'] },
+      right: { 'depends-on': ['left'] },
     });
 
     expect(() => system.extension(CoordinatedShutdownId)).toThrow(/cycle/);
@@ -319,11 +314,7 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
    * and calling `atExit` at that moment, so a test can record what had reached
    * a sink by the time the process would have ended.
    */
-  async function captureExit(
-    body: () => Promise<void>,
-    trace?: string[],
-    atExit?: () => void,
-  ): Promise<number | undefined> {
+  async function captureExit(body: () => Promise<void>, trace?: string[], atExit?: () => void): Promise<number | undefined> {
     const realExit = process.exit;
     let captured: number | undefined;
     process.exit = ((code?: number): never => {
@@ -341,9 +332,12 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
   }
 
   test('the configured code is what exit-process hands to process.exit', async () => {
-    const system = systemWith({
-      'actor-ts': { 'coordinated-shutdown': { 'exit-process': true, 'exit-code': 17 } },
-    }, 'cs-exit-code');
+    const system = systemWith(
+      {
+        'actor-ts': { 'coordinated-shutdown': { 'exit-process': true, 'exit-code': 17 } },
+      },
+      'cs-exit-code',
+    );
 
     const captured = await captureExit(() => system.extension(CoordinatedShutdownId).run());
 
@@ -351,15 +345,16 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
   });
 
   test('the default is 0, and exit-process off never calls exit at all', async () => {
-    const withDefault = systemWith({
-      'actor-ts': { 'coordinated-shutdown': { 'exit-process': true } },
-    }, 'cs-exit-default');
-    expect(await captureExit(() => withDefault.extension(CoordinatedShutdownId).run()))
-      .toBe(DEFAULT_SHUTDOWN_EXIT_CODE);
+    const withDefault = systemWith(
+      {
+        'actor-ts': { 'coordinated-shutdown': { 'exit-process': true } },
+      },
+      'cs-exit-default',
+    );
+    expect(await captureExit(() => withDefault.extension(CoordinatedShutdownId).run())).toBe(DEFAULT_SHUTDOWN_EXIT_CODE);
 
     const off = systemWith({}, 'cs-exit-off');
-    expect(await captureExit(() => off.extension(CoordinatedShutdownId).run()))
-      .toBeUndefined();
+    expect(await captureExit(() => off.extension(CoordinatedShutdownId).run())).toBeUndefined();
   });
 
   test('a code the operating system would truncate is refused at startup', () => {
@@ -367,19 +362,28 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
     // switch that decides what its `terminate()` does (#1455), so a value the
     // reader refuses no longer waits for the first use of the pipeline.
     for (const code of [256, -1, 1000]) {
-      expect(() => systemWith({
-        'actor-ts': { 'coordinated-shutdown': { 'exit-code': code } },
-      }, `cs-exit-${code}`)).toThrow(ConfigError);
+      expect(() =>
+        systemWith(
+          {
+            'actor-ts': { 'coordinated-shutdown': { 'exit-code': code } },
+          },
+          `cs-exit-${code}`,
+        ),
+      ).toThrow(ConfigError);
     }
   });
 
   /** A system whose one startup task fails, with `actor-ts.coordinated-shutdown` set to `settings`. */
   function failingStartup(settings: ConfigObject, name: string): ActorSystem {
-    const startupOptions = CoordinatedStartupOptions.create().withTasks([{
-      phase: StartupPhases.BeforeSystemReady,
-      name: 'open-the-journal',
-      task: () => { throw new Error('the journal is unreachable'); },
-    }]);
+    const startupOptions = CoordinatedStartupOptions.create().withTasks([
+      {
+        phase: StartupPhases.BeforeSystemReady,
+        name: 'open-the-journal',
+        task: () => {
+          throw new Error('the journal is unreachable');
+        },
+      },
+    ]);
     const options = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
       .withLogLevel(LogLevel.Off)
@@ -412,9 +416,7 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
 
   test('a configured non-zero code is what a failed startup exits with', async () => {
     const captured = await captureExit(async () => {
-      await shutdownAfterFailedStartup(
-        failingStartup({ 'exit-process': true, 'exit-code': 17 }, 'cs-exit-startup-configured'),
-      );
+      await shutdownAfterFailedStartup(failingStartup({ 'exit-process': true, 'exit-code': 17 }, 'cs-exit-startup-configured'));
     });
 
     expect(captured).toBe(17);
@@ -432,15 +434,25 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
 
     constructor(protected readonly trace: string[]) {}
 
-    debug(message: string): void { this.trace.push(`debug ${message}`); }
-    info(message: string): void { this.trace.push(`info ${message}`); }
-    warn(message: string): void { this.trace.push(`warn ${message}`); }
+    debug(message: string): void {
+      this.trace.push(`debug ${message}`);
+    }
+    info(message: string): void {
+      this.trace.push(`info ${message}`);
+    }
+    warn(message: string): void {
+      this.trace.push(`warn ${message}`);
+    }
     error(message: string, ...details: unknown[]): void {
       this.trace.push(`error ${message}`);
       this.errors.push({ message, details });
     }
-    withSource(): Logger { return this; }
-    withFields(): Logger { return this; }
+    withSource(): Logger {
+      return this;
+    }
+    withFields(): Logger {
+      return this;
+    }
   }
 
   /** `service-stop` does not recover, so a task failing there halts the run. */
@@ -462,24 +474,25 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
       .withConfig({ 'actor-ts': { 'coordinated-shutdown': settings } });
     const system = ActorSystem.create(name, options);
     const failure = new Error('the broker would not close');
-    system.extension(CoordinatedShutdownId).addTask(Phases.ServiceStop, 'close-the-broker', () => { throw failure; });
+    system.extension(CoordinatedShutdownId).addTask(Phases.ServiceStop, 'close-the-broker', () => {
+      throw failure;
+    });
     return { system, logger, failure };
   }
 
   /** What `run()` settled with: the error it rejected with, or `'resolved'`. */
   const settledWith = (run: Promise<void>): Promise<unknown> =>
-    run.then(() => 'resolved', (error: unknown) => error);
+    run.then(
+      () => 'resolved',
+      (error: unknown) => error,
+    );
 
   test('a run that halts does not exit 0 either, and logs where it halted before it exits', async () => {
     // A halt ends the run short of its terminator, which is no clean stop.  And
     // nothing runs after the exit — not the teardown the halt would otherwise
     // get — so the ERROR line naming the phase is the last word the process has.
     const trace: string[] = [];
-    const { system, logger, failure } = failingServiceStop(
-      { ...HALTING, 'exit-process': true },
-      'cs-exit-halted-default',
-      trace,
-    );
+    const { system, logger, failure } = failingServiceStop({ ...HALTING, 'exit-process': true }, 'cs-exit-halted-default', trace);
     let outcome: unknown = 'pending';
 
     const captured = await captureExit(async () => {
@@ -487,8 +500,9 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
     }, trace);
 
     expect(captured).toBe(1);
-    const halted = trace.findIndex((line) =>
-      line.startsWith('error ') && line.includes('halted') && line.includes(`"${Phases.ServiceStop}"`));
+    const halted = trace.findIndex(
+      (line) => line.startsWith('error ') && line.includes('halted') && line.includes(`"${Phases.ServiceStop}"`),
+    );
     expect(halted).toBeGreaterThanOrEqual(0);
     expect(halted).toBeLessThan(trace.indexOf('exit 1'));
     expect(logger.errors.find((record) => record.message.includes('halted'))?.details).toEqual([failure]);
@@ -532,11 +546,7 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
     'a halted run exits whichever reason started it: %s',
     async (_name, reason) => {
       const trace: string[] = [];
-      const { system } = failingServiceStop(
-        { ...HALTING, 'exit-process': true },
-        `cs-exit-halted-${reason.name}`,
-        trace,
-      );
+      const { system } = failingServiceStop({ ...HALTING, 'exit-process': true }, `cs-exit-halted-${reason.name}`, trace);
 
       const captured = await captureExit(async () => {
         await settledWith(system.extension(CoordinatedShutdownId).run(reason));
@@ -614,7 +624,7 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
     return ActorSystem.create(name, options);
   }
 
-  test('the halt\'s ERROR line has reached a buffering sink by the time the process exits', async () => {
+  test("the halt's ERROR line has reached a buffering sink by the time the process exits", async () => {
     // The teardown is what would have drained the sink, and the exit takes
     // its place: unflushed, the line saying why the process went dies in the
     // sink's queue with it.
@@ -625,25 +635,28 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
     });
     let deliveredAtExit: string[] = [];
 
-    const captured = await captureExit(async () => {
-      await settledWith(system.extension(CoordinatedShutdownId).run());
-    }, undefined, () => { deliveredAtExit = sink.delivered.map((record) => record.message); });
+    const captured = await captureExit(
+      async () => {
+        await settledWith(system.extension(CoordinatedShutdownId).run());
+      },
+      undefined,
+      () => {
+        deliveredAtExit = sink.delivered.map((record) => record.message);
+      },
+    );
 
     expect(captured).toBe(1);
-    expect(deliveredAtExit.some((message) =>
-      message.includes('halted') && message.includes(`"${Phases.ServiceStop}"`))).toBe(true);
+    expect(deliveredAtExit.some((message) => message.includes('halted') && message.includes(`"${Phases.ServiceStop}"`))).toBe(
+      true,
+    );
     await system.terminate();
   });
 
-  test('so has a completed run\'s last line when the run left the system up', async () => {
+  test("so has a completed run's last line when the run left the system up", async () => {
     // terminate-actor-system = false: no teardown ran, so none drained the
     // sink — the same gap as after a halt, from before the halt had an exit.
     const sink = new DeliveringSink();
-    const system = loggingThrough(
-      sink,
-      { 'exit-process': true, 'terminate-actor-system': false },
-      'cs-exit-completed-flushed',
-    );
+    const system = loggingThrough(sink, { 'exit-process': true, 'terminate-actor-system': false }, 'cs-exit-completed-flushed');
     system.extension(CoordinatedShutdownId).addTask(Phases.ServiceStop, 'close-the-broker', () => {
       system.log.info('the broker is closed');
     });
@@ -652,7 +665,9 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
     const captured = await captureExit(
       () => system.extension(CoordinatedShutdownId).run(),
       undefined,
-      () => { deliveredAtExit = sink.delivered.map((record) => record.message); },
+      () => {
+        deliveredAtExit = sink.delivered.map((record) => record.message);
+      },
     );
 
     expect(captured).toBe(DEFAULT_SHUTDOWN_EXIT_CODE);
@@ -690,9 +705,13 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
     const system = ActorSystem.create(`cs-exit-completed-${terminateActorSystem}`, options);
     let atExit = '';
 
-    await captureExit(() => system.extension(CoordinatedShutdownId).run(), undefined, () => {
-      atExit = `flushes=${logger.flushes} closes=${logger.closes}`;
-    });
+    await captureExit(
+      () => system.extension(CoordinatedShutdownId).run(),
+      undefined,
+      () => {
+        atExit = `flushes=${logger.flushes} closes=${logger.closes}`;
+      },
+    );
 
     expect(atExit).toBe(expected);
     await system.terminate();
@@ -726,10 +745,12 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
       trace.push('dead-letter flush started');
       // Settled a macrotask later, so a flush that is started but not awaited
       // shows up after the exit in the trace instead of hiding before it.
-      return new Promise<void>((resolve) => setTimeout(() => {
-        trace.push('dead-letter flush settled');
-        resolve();
-      }, 0));
+      return new Promise<void>((resolve) =>
+        setTimeout(() => {
+          trace.push('dead-letter flush settled');
+          resolve();
+        }, 0),
+      );
     });
 
     try {
@@ -742,12 +763,7 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
 
     const halted = trace.findIndex((line) => line.startsWith('error ') && line.includes('halted'));
     expect(halted).toBeGreaterThanOrEqual(0);
-    expect(trace.slice(halted + 1)).toEqual([
-      'dead-letter flush started',
-      'dead-letter flush settled',
-      'logger flush',
-      'exit 1',
-    ]);
+    expect(trace.slice(halted + 1)).toEqual(['dead-letter flush started', 'dead-letter flush settled', 'logger flush', 'exit 1']);
     await system.terminate();
   });
 
@@ -799,9 +815,12 @@ describe('actor-ts.coordinated-shutdown.exit-code', () => {
 describe('actor-ts.coordinated-shutdown.run-by-process-signals', () => {
   test('false leaves runUntilTerminated without handlers, and it still waits', async () => {
     const before = process.listenerCount('SIGTERM');
-    const system = systemWith({
-      'actor-ts': { 'coordinated-shutdown': { 'run-by-process-signals': false } },
-    }, 'cs-signals-off');
+    const system = systemWith(
+      {
+        'actor-ts': { 'coordinated-shutdown': { 'run-by-process-signals': false } },
+      },
+      'cs-signals-off',
+    );
     expect(system.extension(CoordinatedShutdownId).runByProcessSignals).toBe(false);
 
     const running = system.runUntilTerminated();
@@ -817,9 +836,12 @@ describe('actor-ts.coordinated-shutdown.run-by-process-signals', () => {
 
   test('an explicit signal list still installs, because explicit beats config', async () => {
     const before = process.listenerCount('SIGTERM');
-    const system = systemWith({
-      'actor-ts': { 'coordinated-shutdown': { 'run-by-process-signals': false } },
-    }, 'cs-signals-explicit');
+    const system = systemWith(
+      {
+        'actor-ts': { 'coordinated-shutdown': { 'run-by-process-signals': false } },
+      },
+      'cs-signals-explicit',
+    );
 
     const running = system.runUntilTerminated(['SIGTERM']);
     expect(process.listenerCount('SIGTERM')).toBe(before + 1);
@@ -873,22 +895,21 @@ describe('actor-ts.coordinated-shutdown.run-by-actor-system-terminate', () => {
   test('on, a terminate() that does not choose runs the pipeline first', async () => {
     const system = systemWith(switchedTo(true), 'cs-terminate-on');
 
-    expect(await phaseTasksRunBy(system, () => system.terminate()))
-      .toEqual(['service-unbind ActorSystemTerminateReason']);
+    expect(await phaseTasksRunBy(system, () => system.terminate())).toEqual(['service-unbind ActorSystemTerminateReason']);
   });
 
   test('an explicit runCoordinatedShutdown: false beats it, because explicit beats config', async () => {
     const system = systemWith(switchedTo(true), 'cs-terminate-explicit-off');
 
-    expect(await phaseTasksRunBy(system, () => system.terminate({ runCoordinatedShutdown: false })))
-      .toEqual([]);
+    expect(await phaseTasksRunBy(system, () => system.terminate({ runCoordinatedShutdown: false }))).toEqual([]);
   });
 
   test('and an explicit true runs the pipeline with the switch off', async () => {
     const system = systemWith(switchedTo(false), 'cs-terminate-explicit-on');
 
-    expect(await phaseTasksRunBy(system, () => system.terminate({ runCoordinatedShutdown: true })))
-      .toEqual(['service-unbind ActorSystemTerminateReason']);
+    expect(await phaseTasksRunBy(system, () => system.terminate({ runCoordinatedShutdown: true }))).toEqual([
+      'service-unbind ActorSystemTerminateReason',
+    ]);
   });
 });
 
@@ -1036,10 +1057,7 @@ describe('actor-ts.worker-cluster', () => {
     // Before this, an unknown policy fell through WorkerCluster's match and
     // silently meant "never restart".
     const config = Config.parseString('actor-ts.worker-cluster.restart-policy = "sometimes"');
-    const merged = withWorkerClusterConfigDefaults(
-      { bootstrap: 'file:///w.js' } as WorkerClusterOptionsType,
-      config,
-    );
+    const merged = withWorkerClusterConfigDefaults({ bootstrap: 'file:///w.js' } as WorkerClusterOptionsType, config);
 
     expect(() => new WorkerClusterOptionsValidator().validate(merged)).toThrow('restartPolicy');
   });
@@ -1048,12 +1066,12 @@ describe('actor-ts.worker-cluster', () => {
     // A config file is the only way these can be empty -- the builder's
     // callers were all passing real names -- and an empty one would reach
     // NodeAddress and give every worker an address with no host.
-    for (const [leaf, field] of [['system-name', 'systemName'], ['hostname', 'hostname']]) {
+    for (const [leaf, field] of [
+      ['system-name', 'systemName'],
+      ['hostname', 'hostname'],
+    ]) {
       const config = Config.parseString(`actor-ts.worker-cluster.${leaf} = ""`);
-      const merged = withWorkerClusterConfigDefaults(
-        { bootstrap: 'file:///w.js' } as WorkerClusterOptionsType,
-        config,
-      );
+      const merged = withWorkerClusterConfigDefaults({ bootstrap: 'file:///w.js' } as WorkerClusterOptionsType, config);
 
       expect(() => new WorkerClusterOptionsValidator().validate(merged)).toThrow(field);
     }
@@ -1064,13 +1082,9 @@ describe('actor-ts.worker-cluster', () => {
     // one, and the reason DefaultKind grew a `number` member: getInt would
     // have thrown on 0.2 outright.
     const config = Config.parseString('actor-ts.worker-cluster.restart-random-factor = 1.5');
-    const merged = withWorkerClusterConfigDefaults(
-      { bootstrap: 'file:///w.js' } as WorkerClusterOptionsType,
-      config,
-    );
+    const merged = withWorkerClusterConfigDefaults({ bootstrap: 'file:///w.js' } as WorkerClusterOptionsType, config);
 
-    expect(() => new WorkerClusterOptionsValidator().validate(merged))
-      .toThrow('restartRandomFactor');
+    expect(() => new WorkerClusterOptionsValidator().validate(merged)).toThrow('restartRandomFactor');
   });
 });
 
@@ -1114,19 +1128,16 @@ describe('actor-ts.worker-mesh', () => {
   });
 
   test('"auto" stays a string, and an absent leaf stays absent', () => {
-    expectExactOptions(
-      readWorkerMeshOptionsFromConfig(Config.parseString('actor-ts.worker-mesh.workers = "auto"')),
-      { workers: 'auto' },
-    );
-    expectExactOptions(
-      readWorkerMeshOptionsFromConfig(Config.parseString('actor-ts.worker-mesh.base-port = 7')),
-      { basePort: 7 },
-    );
+    expectExactOptions(readWorkerMeshOptionsFromConfig(Config.parseString('actor-ts.worker-mesh.workers = "auto"')), {
+      workers: 'auto',
+    });
+    expectExactOptions(readWorkerMeshOptionsFromConfig(Config.parseString('actor-ts.worker-mesh.base-port = 7')), {
+      basePort: 7,
+    });
     // The off switch is a literal zero, read through `getDuration` like `10s` is.
-    expectExactOptions(
-      readWorkerMeshOptionsFromConfig(Config.parseString('actor-ts.worker-mesh.metrics-relay-interval = 0')),
-      { metricsRelayIntervalMs: 0 },
-    );
+    expectExactOptions(readWorkerMeshOptionsFromConfig(Config.parseString('actor-ts.worker-mesh.metrics-relay-interval = 0')), {
+      metricsRelayIntervalMs: 0,
+    });
   });
 
   test('the reference defaults round-trip to the built-in ones', () => {

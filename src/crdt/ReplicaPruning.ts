@@ -1,11 +1,6 @@
 import { MAX_PRUNING_MARKERS, MAX_PRUNING_REPLICA_ID_LENGTH, MAX_PRUNING_SEEN } from './Constants.js';
 import type { Crdt, ReplicaId } from './Crdt.js';
-import {
-  CrdtDecodeError,
-  assertPlainObject,
-  assertPlausibleTimestamp,
-  assertString,
-} from './CrdtWireValidation.js';
+import { CrdtDecodeError, assertPlainObject, assertPlausibleTimestamp, assertString } from './CrdtWireValidation.js';
 
 /**
  * The replicated pruning markers of one `DistributedData` key (#955).

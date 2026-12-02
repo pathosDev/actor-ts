@@ -24,7 +24,8 @@
 import net from 'node:net';
 
 export const name = 'http stream body failure';
-export const description = 'a failing stream body reaches the error handler before its first byte and the stream-failure handler after it';
+export const description =
+  'a failing stream body reaches the error handler before its first byte and the stream-failure handler after it';
 
 const FAILURE = 'upstream row cursor died';
 /** Generous on a cold runtime; a healthy exchange settles in milliseconds. */
@@ -44,9 +45,7 @@ export async function run({ actorTs, runtime, loadEntry }) {
       console.log(`  (skipped ${label}: not loadable on this runtime — ${e.message})`);
       continue;
     }
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create(`smoke-stream-failure-${label}`, systemOptions);
     let binding;
     try {
@@ -64,16 +63,28 @@ async function bindOrSkip(http, system, backend, label) {
   const { path, get, concat } = http;
   const state = { errorsHandled: [], cancelled: false, pulled: undefined };
   const routes = concat(
-    path('early', get(() => ({ status: 200, body: failingAtOnce() }))),
-    path('late', get(() => ({ status: 200, body: failingAfterFirstChunk(new TextEncoder().encode('first chunk;')) }))),
-    path('never', get(() => {
-      const source = neverFirstChunk(() => { state.cancelled = true; });
-      state.pulled = source.pulled;
-      return { status: 200, body: source.body };
-    })),
+    path(
+      'early',
+      get(() => ({ status: 200, body: failingAtOnce() })),
+    ),
+    path(
+      'late',
+      get(() => ({ status: 200, body: failingAfterFirstChunk(new TextEncoder().encode('first chunk;')) })),
+    ),
+    path(
+      'never',
+      get(() => {
+        const source = neverFirstChunk(() => {
+          state.cancelled = true;
+        });
+        state.pulled = source.pulled;
+        return { status: 200, body: source.body };
+      }),
+    ),
   );
   try {
-    const bound = await system.extension(http.HttpExtensionId)
+    const bound = await system
+      .extension(http.HttpExtensionId)
       .newServerAt('127.0.0.1', await freePort())
       .useBackend(backend)
       .withErrorHandler((err) => {
@@ -103,7 +114,9 @@ async function assertContract(runtime, label, backend, url, state) {
   // After the commit: the stream-failure handler is told, once, with the request.
   assert(typeof backend.setStreamFailureHandler === 'function', `${label}: no setStreamFailureHandler`);
   const failures = [];
-  backend.setStreamFailureHandler((err, request) => { failures.push({ err, request }); });
+  backend.setStreamFailureHandler((err, request) => {
+    failures.push({ err, request });
+  });
   const late = await outcomeOf(`${url}/late`, { tolerateHang: runtime === 'deno' && label === 'fastify' });
   assert(!late.completed, `${label}: a source failing mid-body ended in a complete response`);
   if (late.hung) {
@@ -185,14 +198,23 @@ function failingAtOnce() {
 /** A source whose first chunk never comes; `pulled` resolves once something asked for it. */
 function neverFirstChunk(onCancel) {
   let signalPulled;
-  const pulled = new Promise((resolve) => { signalPulled = resolve; });
-  const body = new ReadableStream({
-    pull() {
-      signalPulled();
-      return new Promise(() => { /* the first chunk never arrives */ });
+  const pulled = new Promise((resolve) => {
+    signalPulled = resolve;
+  });
+  const body = new ReadableStream(
+    {
+      pull() {
+        signalPulled();
+        return new Promise(() => {
+          /* the first chunk never arrives */
+        });
+      },
+      cancel() {
+        onCancel();
+      },
     },
-    cancel() { onCancel(); },
-  }, { highWaterMark: 0 });
+    { highWaterMark: 0 },
+  );
   return { body, pulled };
 }
 

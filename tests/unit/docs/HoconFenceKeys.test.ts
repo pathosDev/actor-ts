@@ -200,19 +200,39 @@ describe('HOCON samples in the docs use kebab-case keys', () => {
 
   test.each<[string, readonly string[], readonly string[]]>([
     ['a quoted key', ['```hocon', '"maxConnections" = 10', '```'], ['maxConnections']],
-    ['a quoted segment of a dotted path', ['```hocon', 'actor-ts.io.broker.tcp.framing."maxLineLen" = 64K', '```'], ['maxLineLen']],
-    ['a quoted key that holds the dots', ['```hocon', '"actor-ts.http.client.maxResponseBytes" = 8M', '```'], ['maxResponseBytes']],
+    [
+      'a quoted segment of a dotted path',
+      ['```hocon', 'actor-ts.io.broker.tcp.framing."maxLineLen" = 64K', '```'],
+      ['maxLineLen'],
+    ],
+    [
+      'a quoted key that holds the dots',
+      ['```hocon', '"actor-ts.http.client.maxResponseBytes" = 8M', '```'],
+      ['maxResponseBytes'],
+    ],
     ['an append', ['```hocon', 'actor-ts.cluster.seedNodes += "tcp://10.0.0.1:2552"', '```'], ['seedNodes']],
     ['a numeral before the capital', ['```hocon', 'actor-ts.http.server.http2Enabled = true', '```'], ['http2Enabled']],
     ['a camelCase tail after a hyphen', ['```hocon', 'max-lineLen = 1', '```'], ['lineLen']],
-    ['a camelCase block in the middle of a path', ['```hocon', 'actor-ts.io.brokerOptions.tcp.port = 1', '```'], ['brokerOptions']],
+    [
+      'a camelCase block in the middle of a path',
+      ['```hocon', 'actor-ts.io.brokerOptions.tcp.port = 1', '```'],
+      ['brokerOptions'],
+    ],
     ['a tilde fence', ['~~~hocon', 'maxConnections = 10', '~~~'], ['maxConnections']],
     ['a four-backtick fence', ['````hocon', 'maxConnections = 10', '````'], ['maxConnections']],
-    ['a four-backtick fence around a three-backtick line', ['````hocon', '```', 'maxConnections = 10', '````'], ['maxConnections']],
+    [
+      'a four-backtick fence around a three-backtick line',
+      ['````hocon', '```', 'maxConnections = 10', '````'],
+      ['maxConnections'],
+    ],
     ['a tilde fence around a backtick line', ['~~~hocon', '```', 'maxConnections = 10', '~~~'], ['maxConnections']],
     ['an uppercase language', ['```HOCON', 'maxConnections = 10', '```'], ['maxConnections']],
     ['a fence in a blockquote', ['> ```hocon', '> maxConnections = 10', '> ```'], ['maxConnections']],
-    ['a fence in a nested blockquote', ['> > ~~~hocon title="application.conf"', '> > # cleanupMs = 60000', '> > ~~~'], ['cleanupMs']],
+    [
+      'a fence in a nested blockquote',
+      ['> > ~~~hocon title="application.conf"', '> > # cleanupMs = 60000', '> > ~~~'],
+      ['cleanupMs'],
+    ],
   ])('%s is scanned like any other', (_form, lines, keys) => {
     // No page writes any of these today — which is why each needs a case of
     // its own: a scan that missed one would stay green over the whole tree.
@@ -228,7 +248,9 @@ describe('HOCON samples in the docs use kebab-case keys', () => {
     // Type names in comment prose sit in key position too, and are not keys.
     expect(sample('# Honoured by every ref that can reach its ActorSystem: local refs')).toEqual([]);
     // Text after the fence is prose again.
-    expect(camelCaseKeysIn('probe', ['~~~hocon', 'max-entries = 1', '~~~', 'maxEntries: the option field'].join('\n'))).toEqual([]);
+    expect(camelCaseKeysIn('probe', ['~~~hocon', 'max-entries = 1', '~~~', 'maxEntries: the option field'].join('\n'))).toEqual(
+      [],
+    );
   });
 
   test('a fence carrying a title or other meta after the language is still scanned', () => {
@@ -236,10 +258,10 @@ describe('HOCON samples in the docs use kebab-case keys', () => {
     // pattern anchored right after `hocon` treated every such fence as some
     // other language — a camelCase key inside one stayed green.  BrokerFenceKeys
     // reads them; this guard has to as well, or a title is a way past it.
-    const sample = (opening: string): string[] => camelCaseKeysIn(
-      'probe',
-      [opening, 'actor-ts.io.broker.tcp-server {', '  maxConnections = 10', '}', '```'].join('\n'),
-    ).map((v) => v.key);
+    const sample = (opening: string): string[] =>
+      camelCaseKeysIn('probe', [opening, 'actor-ts.io.broker.tcp-server {', '  maxConnections = 10', '}', '```'].join('\n')).map(
+        (v) => v.key,
+      );
     expect(sample('```hocon title="application.conf"')).toEqual(['maxConnections']);
     expect(sample('```hocon\ttitle="application.conf"')).toEqual(['maxConnections']);
     expect(sample('  ```hocon {2} title="application.conf"')).toEqual(['maxConnections']);
@@ -266,7 +288,9 @@ describe('HOCON samples in the docs use kebab-case keys', () => {
         writeFileSync(join(root, page), '# page\n');
       }
 
-      const walked = docsPages(root).map((file) => relative(root, file).split(sep).join('/')).sort();
+      const walked = docsPages(root)
+        .map((file) => relative(root, file).split(sep).join('/'))
+        .sort();
       expect(walked).toEqual(['de/guide.mdx', 'guide.mdx', 'reference/api/handwritten.mdx']);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -280,9 +304,9 @@ describe('HOCON samples in the docs use kebab-case keys', () => {
     expect(
       found.map((v) => `${v.page}:${v.line} ${v.key} — ${v.text}`),
       `${page} publishes a camelCase HOCON key.  Every leaf is the kebab-case of `
-      + 'its options field with any unit suffix dropped (#1405), and the retired '
-      + 'spellings are rejected at startup — so a sample that keeps one is a '
-      + 'sample that no longer loads.',
+        + 'its options field with any unit suffix dropped (#1405), and the retired '
+        + 'spellings are rejected at startup — so a sample that keeps one is a '
+        + 'sample that no longer loads.',
     ).toEqual([]);
   });
 
@@ -290,7 +314,7 @@ describe('HOCON samples in the docs use kebab-case keys', () => {
     expect(
       violationsByPage.has(page),
       `${page} has no camelCase HOCON key left — drop its KNOWN_CAMEL_CASE_PAGES entry `
-      + 'in the same commit, so the exemption cannot outlive what it exempts.',
+        + 'in the same commit, so the exemption cannot outlive what it exempts.',
     ).toBe(true);
   });
 

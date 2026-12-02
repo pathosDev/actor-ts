@@ -11,13 +11,7 @@
  * Expected output: a few ticks, then a simulated failure, then the actor
  * restarts (you'll see "setup#2" in the log) and keeps ticking.
  */
-import {
-  ActorSystem,
-  Behaviors,
-  Directive,
-  OneForOneStrategy,
-  type Behavior,
-} from '../../src/index.js';
+import { ActorSystem, Behaviors, Directive, OneForOneStrategy, type Behavior } from '../../src/index.js';
 
 type PollerCommand = { kind: 'tick' } | { kind: 'fail-next' };
 

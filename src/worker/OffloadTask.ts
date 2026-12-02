@@ -93,10 +93,13 @@ export class OffloadTaskError extends Error {
  * rather than as a task fault.
  */
 export class OffloadArgumentsError extends Error {
-  constructor(readonly task: string, cause: unknown) {
+  constructor(
+    readonly task: string,
+    cause: unknown,
+  ) {
     super(
       `offloaded task ${task} was not dispatched: its arguments could not be handed to the worker `
-      + `(${cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause)})`,
+        + `(${cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause)})`,
       { cause },
     );
     this.name = 'OffloadArgumentsError';
@@ -105,7 +108,10 @@ export class OffloadArgumentsError extends Error {
 
 /** The queue is full and `overflow` is `reject`. */
 export class OffloadQueueFullError extends Error {
-  constructor(readonly task: string, readonly maxQueue: number) {
+  constructor(
+    readonly task: string,
+    readonly maxQueue: number,
+  ) {
     super(`offloaded task ${task} rejected: the queue holds ${maxQueue} tasks already (overflow = reject)`);
     this.name = 'OffloadQueueFullError';
   }
@@ -113,7 +119,10 @@ export class OffloadQueueFullError extends Error {
 
 /** The task ran past its deadline; the worker that ran it was terminated. */
 export class OffloadTimeoutError extends Error {
-  constructor(readonly task: string, readonly timeoutMs: number) {
+  constructor(
+    readonly task: string,
+    readonly timeoutMs: number,
+  ) {
     super(`offloaded task ${task} did not finish within ${timeoutMs} ms; its worker was terminated`);
     this.name = 'OffloadTimeoutError';
   }
@@ -121,7 +130,10 @@ export class OffloadTimeoutError extends Error {
 
 /** The caller's `signal` aborted the run — before it was dispatched, or while it ran (the worker was terminated). */
 export class OffloadAbortedError extends Error {
-  constructor(readonly task: string, readonly reason: unknown) {
+  constructor(
+    readonly task: string,
+    readonly reason: unknown,
+  ) {
     super(`offloaded task ${task} was aborted${reason instanceof Error ? `: ${reason.message}` : ''}`);
     this.name = 'OffloadAbortedError';
   }
@@ -129,7 +141,10 @@ export class OffloadAbortedError extends Error {
 
 /** The worker running the task went away — a crash, or the pool terminating. */
 export class OffloadWorkerLostError extends Error {
-  constructor(readonly task: string, detail: string) {
+  constructor(
+    readonly task: string,
+    detail: string,
+  ) {
     super(`offloaded task ${task} was lost: ${detail}`);
     this.name = 'OffloadWorkerLostError';
   }

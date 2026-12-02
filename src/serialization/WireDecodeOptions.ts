@@ -56,8 +56,15 @@ export type WireDecodeOptionsType = {
  * nodes lists it again — on every node that receives it.
  */
 export const DEFAULT_WIRE_ADMITTED_TAGS: readonly JsonTreeTagName[] = [
-  'date', 'bytes', 'typed-array', 'map', 'set', 'bigint',
-  'bidirectional-map', 'bidirectional-multi-map', 'number',
+  'date',
+  'bytes',
+  'typed-array',
+  'map',
+  'set',
+  'bigint',
+  'bidirectional-map',
+  'bidirectional-multi-map',
+  'number',
 ];
 
 /** Every wire-decode setting resolved to its built-in default. */

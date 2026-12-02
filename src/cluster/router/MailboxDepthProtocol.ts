@@ -51,10 +51,12 @@ export type MailboxDepthMessage = MailboxDepthQueryMessage | MailboxDepthReportM
 /** @internal Narrow an untrusted envelope body to a query. */
 export function isMailboxDepthQuery(body: unknown): body is MailboxDepthQueryMessage {
   const message = body as Partial<MailboxDepthQueryMessage> | null;
-  return message !== null
+  return (
+    message !== null
     && message?.kind === 'mailbox-depth-query'
     && typeof message.replyTo === 'string'
-    && typeof message.routeePath === 'string';
+    && typeof message.routeePath === 'string'
+  );
 }
 
 /**
@@ -74,13 +76,15 @@ export function isMailboxDepthQuery(body: unknown): body is MailboxDepthQueryMes
  */
 export function isMailboxDepthReport(body: unknown): body is MailboxDepthReportMessage {
   const message = body as Partial<MailboxDepthReportMessage> | null;
-  return message !== null
+  return (
+    message !== null
     && message?.kind === 'mailbox-depth-report'
     && typeof message.node === 'string'
     && typeof message.routeePath === 'string'
     && typeof message.depth === 'number'
     && Number.isInteger(message.depth)
-    && message.depth >= 0;
+    && message.depth >= 0
+  );
 }
 
 /**

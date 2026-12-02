@@ -112,7 +112,7 @@ export class S3ObjectStorageBackend implements ObjectStorageBackend {
   private readonly bucket: string;
 
   constructor(options: S3ObjectStorageOptions) {
-    const resolvedOptions = (options as S3ObjectStorageOptionsType);
+    const resolvedOptions = options as S3ObjectStorageOptionsType;
     new S3ObjectStorageOptionsValidator().validate(resolvedOptions);
     this.bucket = resolvedOptions.bucket;
     this.clientLazy = Lazy.of(async () => {
@@ -139,17 +139,18 @@ export class S3ObjectStorageBackend implements ObjectStorageBackend {
       ContentEncoding: options.contentEncoding,
       IfMatch: options.ifMatch,
       IfNoneMatch: options.ifNoneMatch,
-      ServerSideEncryption: options.sse === 'AES256' ? 'AES256'
-                          : (options.sse && typeof options.sse === 'object') ? 'aws:kms'
-                          : undefined,
-      SSEKMSKeyId: (options.sse && typeof options.sse === 'object') ? options.sse.kmsKeyId : undefined,
+      ServerSideEncryption:
+        options.sse === 'AES256' ? 'AES256' : options.sse && typeof options.sse === 'object' ? 'aws:kms' : undefined,
+      SSEKMSKeyId: options.sse && typeof options.sse === 'object' ? options.sse.kmsKeyId : undefined,
     });
     let result;
-    try { result = await client.send(command); }
-    catch (e) {
+    try {
+      result = await client.send(command);
+    } catch (e) {
       if (isS3PreconditionFailed(e)) {
         throw new ObjectStorageConcurrencyError(
-          key, `S3 PUT rejected for ${key}: ${(e as { name?: string }).name ?? 'PreconditionFailed'}`,
+          key,
+          `S3 PUT rejected for ${key}: ${(e as { name?: string }).name ?? 'PreconditionFailed'}`,
         );
       }
       throw wrapError(e, ObjectStorageBackendError, `S3 PUT failed for ${key}`);
@@ -165,8 +166,9 @@ export class S3ObjectStorageBackend implements ObjectStorageBackend {
     const sdk = await s3SdkLazy.get();
     const command = new sdk.GetObjectCommand({ Bucket: this.bucket, Key: key });
     let result;
-    try { result = await client.send(command); }
-    catch (e) {
+    try {
+      result = await client.send(command);
+    } catch (e) {
       if (isS3NotFound(e)) return none;
       throw wrapError(e, ObjectStorageBackendError, `S3 GET failed for ${key}`);
     }
@@ -190,8 +192,9 @@ export class S3ObjectStorageBackend implements ObjectStorageBackend {
     const client = await this.clientLazy.get();
     const sdk = await s3SdkLazy.get();
     const command = new sdk.DeleteObjectCommand({ Bucket: this.bucket, Key: key });
-    try { await client.send(command); }
-    catch (e) {
+    try {
+      await client.send(command);
+    } catch (e) {
       // S3 DELETE is already idempotent — 200/204 even when the key was absent.
       // We only reach this branch on a real error (auth, network, …).
       throw wrapError(e, ObjectStorageBackendError, `S3 DELETE failed for ${key}`);
@@ -219,8 +222,9 @@ export class S3ObjectStorageBackend implements ObjectStorageBackend {
         ContinuationToken: continuationToken,
       });
       let result;
-      try { result = await client.send(command); }
-      catch (e) {
+      try {
+        result = await client.send(command);
+      } catch (e) {
         throw wrapError(e, ObjectStorageBackendError, `S3 LIST failed for prefix=${options.prefix}`);
       }
       for (const obj of result.Contents ?? []) {
@@ -279,7 +283,7 @@ type ListObjectsV2CommandInput = {
   ContinuationToken?: string;
 };
 
-type S3PutResult = { ETag?: string; };
+type S3PutResult = { ETag?: string };
 type S3GetResult = {
   Body?: unknown;
   ETag?: string;
@@ -305,8 +309,8 @@ const s3SdkLazy: Lazy<Promise<S3SdkModule>> = Lazy.of(async () => {
   } catch (e) {
     throw new Error(
       'S3ObjectStorageBackend requires the "@aws-sdk/client-s3" package.  Install it with: '
-      + 'npm install @aws-sdk/client-s3\nOriginal error: '
-      + (e instanceof Error ? e.message : String(e)),
+        + 'npm install @aws-sdk/client-s3\nOriginal error: '
+        + (e instanceof Error ? e.message : String(e)),
     );
   }
 });
@@ -320,8 +324,7 @@ function isS3PreconditionFailed(e: unknown): boolean {
 function isS3NotFound(e: unknown): boolean {
   if (!e || typeof e !== 'object') return false;
   const err = e as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
-  return err.name === 'NoSuchKey' || err.Code === 'NoSuchKey'
-      || err.name === 'NotFound' || err.$metadata?.httpStatusCode === 404;
+  return err.name === 'NoSuchKey' || err.Code === 'NoSuchKey' || err.name === 'NotFound' || err.$metadata?.httpStatusCode === 404;
 }
 
 /**
@@ -347,14 +350,20 @@ async function readToUint8Array(body: unknown): Promise<Uint8Array> {
   }
   const out = new Uint8Array(total);
   let off = 0;
-  for (const chunk of chunks) { out.set(chunk, off); off += chunk.length; }
+  for (const chunk of chunks) {
+    out.set(chunk, off);
+    off += chunk.length;
+  }
   return out;
 }
 
 function stripQuotes(resolvedOptions: string | undefined): string | undefined {
   if (!resolvedOptions) return resolvedOptions;
-  if (resolvedOptions.length >= 2 && resolvedOptions.startsWith('"') && resolvedOptions.endsWith('"')) return resolvedOptions.slice(1, -1);
+  if (resolvedOptions.length >= 2 && resolvedOptions.startsWith('"') && resolvedOptions.endsWith('"'))
+    return resolvedOptions.slice(1, -1);
   return resolvedOptions;
 }
 
-function quote(resolvedOptions: string): string { return `"${resolvedOptions}"`; }
+function quote(resolvedOptions: string): string {
+  return `"${resolvedOptions}"`;
+}

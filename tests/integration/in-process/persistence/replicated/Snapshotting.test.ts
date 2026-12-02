@@ -48,7 +48,9 @@ class CountingCounter extends ReplicatedEventSourcedActor<Command, Event, State>
   /** User-controlled snapshot policy override per test. */
   static currentPolicy: SnapshotPolicy<State, Event> = () => false;
 
-  initialState(): State { return { value: 0 }; }
+  initialState(): State {
+    return { value: 0 };
+  }
   onEvent(s: State, e: Event): State {
     CountingCounter.onEventCallCount += 1;
     return { value: s.value + e.n };
@@ -60,7 +62,9 @@ class CountingCounter extends ReplicatedEventSourcedActor<Command, Event, State>
     return CountingCounter.currentPolicy;
   }
   /** Test hook — read state without ask(). */
-  getValue(): number { return this.state.value; }
+  getValue(): number {
+    return this.state.value;
+  }
 }
 
 const WAIT = { timeoutMs: 4_000, intervalMs: 10 } as const;
@@ -77,10 +81,13 @@ async function awaitSnapshot(
   holds: (snapshot: ReplicatedSnapshot<Event, State>) => boolean,
   label: string,
 ): Promise<void> {
-  await awaitCondition(async () => {
-    const stored = (await store.loadLatest<ReplicatedSnapshot<Event, State>>(persistenceId)).toNullable();
-    return stored !== null && holds(stored.state);
-  }, { ...WAIT, label });
+  await awaitCondition(
+    async () => {
+      const stored = (await store.loadLatest<ReplicatedSnapshot<Event, State>>(persistenceId)).toNullable();
+      return stored !== null && holds(stored.state);
+    },
+    { ...WAIT, label },
+  );
 }
 
 type Setup = {
@@ -91,12 +98,12 @@ type Setup = {
 };
 
 async function startActor(
-  systemName: string, port: number,
-  journal: InMemoryJournal, snapshotStore: InMemorySnapshotStore,
+  systemName: string,
+  port: number,
+  journal: InMemoryJournal,
+  snapshotStore: InMemorySnapshotStore,
 ): Promise<Setup> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(systemName, sysOptions);
   sys.extension(PersistenceExtensionId).setJournal(journal);
   sys.extension(PersistenceExtensionId).setSnapshotStore(snapshotStore);
@@ -107,14 +114,11 @@ async function startActor(
     .withGossipIntervalMs(30);
   const cluster = await Cluster.join(sys, clusterOptions);
   let instance!: CountingCounter;
-  const ref = sys.spawn(
-    () => {
-      const actorRef = new CountingCounter();
-      instance = actorRef;
-      return actorRef as unknown as Actor<Command>;
-    },
-    'counter',
-  );
+  const ref = sys.spawn(() => {
+    const actorRef = new CountingCounter();
+    instance = actorRef;
+    return actorRef as unknown as Actor<Command>;
+  }, 'counter');
   // Wait for preStart to wire `instance`.
   await awaitCondition(() => !!instance, { ...WAIT, label: `${systemName}: the actor instance was wired` });
   return { sys, cluster, ref, instance };
@@ -137,7 +141,8 @@ describe('ReplicatedEventSourcedActor — snapshotting', () => {
 
     // Wait for state to converge.
     await awaitCondition(() => actorRef.instance.getValue() === 12, {
-      ...WAIT, label: 'all twelve events folded into the state',
+      ...WAIT,
+      label: 'all twelve events folded into the state',
     });
 
     // 12 events, every 5 → snapshots at observedCount=5 and observedCount=10.
@@ -146,13 +151,12 @@ describe('ReplicatedEventSourcedActor — snapshotting', () => {
     // guessing at how long it takes; 10 is terminal here, the intermediate
     // save carries 5, so this cannot return on a half-written history.
     await awaitSnapshot(
-      snapshotStore, actorRef.instance.persistenceId,
+      snapshotStore,
+      actorRef.instance.persistenceId,
       (snapshot) => snapshot.events.length === 10,
       'the snapshot at observedCount=10 reached the store',
     );
-    const stored = await snapshotStore.loadLatest<ReplicatedSnapshot<Event, State>>(
-      actorRef.instance.persistenceId,
-    );
+    const stored = await snapshotStore.loadLatest<ReplicatedSnapshot<Event, State>>(actorRef.instance.persistenceId);
     expect(stored.isSome()).toBe(true);
     const snap = stored.toNullable()!.state;
     // Most recent snapshot is at the second policy hit (observedCount = 10).
@@ -172,12 +176,14 @@ describe('ReplicatedEventSourcedActor — snapshotting', () => {
     // 7 events: snapshot saved at #5; events #6 and #7 only in journal.
     for (let i = 0; i < 7; i++) a1.ref.tell({ kind: 'add', n: 1 });
     await awaitCondition(() => a1.instance.getValue() === 7, {
-      ...WAIT, label: 'all seven events folded into the state',
+      ...WAIT,
+      label: 'all seven events folded into the state',
     });
     // The restart below recovers *from this snapshot*, so it has to be in
     // the store before we shut the first actor down.
     await awaitSnapshot(
-      snapshotStore, a1.instance.persistenceId,
+      snapshotStore,
+      a1.instance.persistenceId,
       (snapshot) => snapshot.events.length === 5,
       'the snapshot at observedCount=5 reached the store',
     );
@@ -229,13 +235,15 @@ describe('ReplicatedEventSourcedActor — snapshotting', () => {
     // Trigger a snapshot.
     for (let i = 0; i < 3; i++) a1.ref.tell({ kind: 'add', n: 1 });
     await awaitCondition(() => a1.instance.getValue() === 103, {
-      ...WAIT, label: 'the three local adds folded on top of the peer event',
+      ...WAIT,
+      label: 'the three local adds folded on top of the peer event',
     });
     // The whole test hinges on the snapshot carrying the peer event in its
     // `seenIds` — that is what makes the re-broadcast below a no-op after
     // recovery.  Waiting for "a snapshot exists" would not say that.
     await awaitSnapshot(
-      snapshotStore, a1.instance.persistenceId,
+      snapshotStore,
+      a1.instance.persistenceId,
       (snapshot) => snapshot.seenIds.some((id) => id.includes('peer-x')),
       "the snapshot carries peer-x's event in seenIds",
     );
@@ -249,7 +257,11 @@ describe('ReplicatedEventSourcedActor — snapshotting', () => {
     // `seenIds` exists to absorb.  (Not a re-broadcast — a live peer
     // re-publishing carries the same `eventId` and is deduplicated on
     // that; this is the on-disk duplicate, on the legacy key.)
-    await journal.append('snap-counter', [{ event: peerEnvelope, tags: ['replicated-es'] }], await journal.highestSeq('snap-counter'));
+    await journal.append(
+      'snap-counter',
+      [{ event: peerEnvelope, tags: ['replicated-es'] }],
+      await journal.highestSeq('snap-counter'),
+    );
 
     CountingCounter.onEventCallCount = 0;
     const a2 = await startActor('snap-3-restart', 70_022, journal, snapshotStore);
@@ -269,16 +281,15 @@ describe('ReplicatedEventSourcedActor — snapshotting', () => {
     const a1 = await startActor('snap-4', 70_031, journal, snapshotStore);
     for (let i = 0; i < 10; i++) a1.ref.tell({ kind: 'add', n: 1 });
     await awaitCondition(() => a1.instance.getValue() === 10, {
-      ...WAIT, label: 'all ten events folded into the state',
+      ...WAIT,
+      label: 'all ten events folded into the state',
     });
     // Fixed wait on purpose (#418): the claim is that *no* snapshot is ever
     // written, and an absence has nothing to poll for.
     await sleep(80);
 
     // No snapshot was ever saved.
-    const stored = await snapshotStore.loadLatest<ReplicatedSnapshot<Event, State>>(
-      a1.instance.persistenceId,
-    );
+    const stored = await snapshotStore.loadLatest<ReplicatedSnapshot<Event, State>>(a1.instance.persistenceId);
     expect(stored.isNone()).toBe(true);
     await shutdown(a1);
 

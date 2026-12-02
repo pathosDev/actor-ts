@@ -67,7 +67,10 @@ function* leafPaths(tree: ConfigObject, prefix: string): Generator<string> {
 
 /** Every string under a `ConfigKeys`-shaped object. */
 function* declaredPaths(node: unknown): Generator<string> {
-  if (typeof node === 'string') { yield node; return; }
+  if (typeof node === 'string') {
+    yield node;
+    return;
+  }
   if (typeof node === 'object' && node !== null) {
     for (const value of Object.values(node as Record<string, unknown>)) yield* declaredPaths(value);
   }
@@ -110,7 +113,10 @@ export function unknownConfigKeys(configured: ConfigObject, known: ReadonlySet<s
     let covered = false;
     for (let index = parts.length - 1; index >= 1; index--) {
       const ancestor = parts.slice(0, index).join('.');
-      if (known.has(ancestor) && !blocks.has(ancestor)) { covered = true; break; }
+      if (known.has(ancestor) && !blocks.has(ancestor)) {
+        covered = true;
+        break;
+      }
       // A known leaf that is also a block (a root with keys below it) still
       // covers nothing: its keys are spelled out.
       if (blocks.has(ancestor)) break;
@@ -132,7 +138,10 @@ function nearestSibling(path: string, known: ReadonlySet<string>): string | unde
   for (const candidate of known) {
     if (!candidate.startsWith(parent) || candidate.indexOf('.', parent.length) !== -1) continue;
     const distance = editDistance(leaf, candidate.slice(parent.length));
-    if (distance < bestDistance) { bestDistance = distance; best = candidate; }
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = candidate;
+    }
   }
   return best;
 }
@@ -184,9 +193,13 @@ export function unknownConfigKeyWarnings(config: Config): string[] {
       unknown.push(entry);
     }
   }
-  const lines = unknown.slice(0, MAX_NAMED_UNKNOWN_KEYS).map((entry) =>
-    `unknown config key ${entry.path} — nothing in actor-ts reads it`
-    + (entry.suggestion === undefined ? '' : `; did you mean ${entry.suggestion}?`));
+  const lines = unknown
+    .slice(0, MAX_NAMED_UNKNOWN_KEYS)
+    .map(
+      (entry) =>
+        `unknown config key ${entry.path} — nothing in actor-ts reads it`
+        + (entry.suggestion === undefined ? '' : `; did you mean ${entry.suggestion}?`),
+    );
   if (unknown.length > MAX_NAMED_UNKNOWN_KEYS) {
     lines.push(`${unknown.length - MAX_NAMED_UNKNOWN_KEYS} more unknown actor-ts.* config keys not named here`);
   }

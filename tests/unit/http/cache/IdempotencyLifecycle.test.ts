@@ -40,10 +40,17 @@ const request = (key: string, body = '{"amount":100}'): HttpRequest => ({
 });
 
 /** A promise and the function that settles it. */
-function deferred<T>(): { readonly promise: Promise<T>; readonly resolve: (value: T) => void; readonly reject: (error: Error) => void } {
+function deferred<T>(): {
+  readonly promise: Promise<T>;
+  readonly resolve: (value: T) => void;
+  readonly reject: (error: Error) => void;
+} {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
-  const promise = new Promise<T>((onResolve, onReject) => { resolve = onResolve; reject = onReject; });
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
   return { promise, resolve, reject };
 }
 
@@ -71,7 +78,10 @@ describe('idempotent — the claim has its own, short TTL', () => {
     const cache = new RecordingCache();
     const never = deferred<HttpResponse>();
     const started = deferred<void>();
-    const crashed = idempotent({ cache })(() => { started.resolve(); return never.promise; });
+    const crashed = idempotent({ cache })(() => {
+      started.resolve();
+      return never.promise;
+    });
     void crashed(request('crash'));
     await started.promise;
     // The only write is the claim, and it expires in a minute: nothing else
@@ -99,7 +109,9 @@ describe('idempotent — a handler that throws is not re-run by default', () => 
 
   test('the failed record still guards its fingerprint: same key, different request → 422', async () => {
     const cache = new InMemoryCache();
-    const handler = idempotent({ cache })(() => { throw new Error('boom'); });
+    const handler = idempotent({ cache })(() => {
+      throw new Error('boom');
+    });
     await expect(handler(request('pay-2'))).rejects.toThrow();
     const other = await handler(request('pay-2', '{"amount":999}'));
     expect(other.status).toBe(Status.UnprocessableEntity);
@@ -137,12 +149,24 @@ describe('idempotent — transient failures are not pinned', () => {
 
   test('by default 5xx, 408 and 429 are released; 2xx and other 4xx are stored', async () => {
     for (const [status, stored] of [
-      [500, false], [502, false], [503, false], [408, false], [429, false],
-      [200, true], [201, true], [400, true], [404, true], [409, true], [422, true],
+      [500, false],
+      [502, false],
+      [503, false],
+      [408, false],
+      [429, false],
+      [200, true],
+      [201, true],
+      [400, true],
+      [404, true],
+      [409, true],
+      [422, true],
     ] as const) {
       const cache = new InMemoryCache();
       let calls = 0;
-      const handler = idempotent({ cache })(() => { calls += 1; return complete(status, {}); });
+      const handler = idempotent({ cache })(() => {
+        calls += 1;
+        return complete(status, {});
+      });
       await handler(request(`s-${status}`));
       await handler(request(`s-${status}`));
       expect({ status, stored: calls === 1 }).toEqual({ status, stored });
@@ -168,7 +192,10 @@ describe('idempotent — release and overwrite are token-checked (#1082)', () =>
    * the lapse; A finishes; C arrives.  Whatever A does on finishing must not
    * touch B's claim, so C is refused with 409 instead of running alongside B.
    */
-  async function overrun(onHandlerError: 'retain' | 'release', finishA: (gate: ReturnType<typeof deferred<HttpResponse>>) => void) {
+  async function overrun(
+    onHandlerError: 'retain' | 'release',
+    finishA: (gate: ReturnType<typeof deferred<HttpResponse>>) => void,
+  ) {
     const cache = new InMemoryCache();
     const gateA = deferred<HttpResponse>();
     const gateB = deferred<HttpResponse>();
@@ -183,14 +210,17 @@ describe('idempotent — release and overwrite are token-checked (#1082)', () =>
       return gates.shift()?.promise ?? complete(Status.OK, { by: 'C' });
     });
 
-    const a = handler(request('k')).then((response) => response, (error: Error) => error);
+    const a = handler(request('k')).then(
+      (response) => response,
+      (error: Error) => error,
+    );
     await started[0]!.promise;
-    await cache.delete('idem:k');                     // A's claim lapses
-    const b = handler(request('k'));                  // B claims and starts
+    await cache.delete('idem:k'); // A's claim lapses
+    const b = handler(request('k')); // B claims and starts
     await started[1]!.promise;
-    finishA(gateA);                                   // A finishes, late
+    finishA(gateA); // A finishes, late
     const outcomeA = await a;
-    const c = await handler(request('k'));            // C arrives
+    const c = await handler(request('k')); // C arrives
     gateB.resolve(complete(Status.OK, { by: 'B' }));
     const outcomeB = await b;
     const replay = await handler(request('k'));
@@ -229,10 +259,7 @@ describe('idempotent — release and overwrite are token-checked (#1082)', () =>
 
 describe('idempotent — lifecycle options', () => {
   test('the builder writes each new field under its plain name', () => {
-    const options = IdempotencyOptions.create()
-      .withLockTtlMs(10_000)
-      .withOnHandlerError('release')
-      .withCacheStatuses([200]);
+    const options = IdempotencyOptions.create().withLockTtlMs(10_000).withOnHandlerError('release').withCacheStatuses([200]);
     expect({ ...options }).toEqual({ lockTtlMs: 10_000, onHandlerError: 'release', cacheStatuses: [200] });
   });
 

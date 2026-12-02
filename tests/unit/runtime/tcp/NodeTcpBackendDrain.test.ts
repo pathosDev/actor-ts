@@ -36,8 +36,12 @@ describe('NodeTcpBackend back-pressure (#931)', () => {
       host: '127.0.0.1',
       port: 0,
       handlers: noHandlers({
-        onOpen: (socket) => { accepted = socket; },
-        onDrain: () => { drains += 1; },
+        onOpen: (socket) => {
+          accepted = socket;
+        },
+        onDrain: () => {
+          drains += 1;
+        },
       }),
     });
     cleanups.push(() => listener.close());
@@ -46,7 +50,11 @@ describe('NodeTcpBackend back-pressure (#931)', () => {
     const dialled = await backend.connect({
       host: '127.0.0.1',
       port: listener.port,
-      handlers: noHandlers({ onData: (_socket, chunk) => { receivedBytes += chunk.byteLength; } }),
+      handlers: noHandlers({
+        onData: (_socket, chunk) => {
+          receivedBytes += chunk.byteLength;
+        },
+      }),
     });
     cleanups.push(() => dialled.destroy?.());
     await awaitCondition(() => accepted !== undefined, { timeoutMs: 5_000, intervalMs: 5, label: 'the dial was accepted' });
@@ -63,7 +71,9 @@ describe('NodeTcpBackend back-pressure (#931)', () => {
     expect(answer).toBe(false);
     await awaitCondition(() => drains === 1, { timeoutMs: 10_000, intervalMs: 5, label: 'onDrain arrived' });
     await awaitCondition(() => receivedBytes === written * CHUNK_BYTES, {
-      timeoutMs: 10_000, intervalMs: 5, label: 'every byte written arrived',
+      timeoutMs: 10_000,
+      intervalMs: 5,
+      label: 'every byte written arrived',
     });
   }, 30_000);
 
@@ -75,8 +85,12 @@ describe('NodeTcpBackend back-pressure (#931)', () => {
       host: '127.0.0.1',
       port: 0,
       handlers: noHandlers({
-        onOpen: (socket) => { accepted = socket; },
-        onData: (_socket, chunk) => { receivedBytes += chunk.byteLength; },
+        onOpen: (socket) => {
+          accepted = socket;
+        },
+        onData: (_socket, chunk) => {
+          receivedBytes += chunk.byteLength;
+        },
       }),
     });
     cleanups.push(() => listener.close());
@@ -85,7 +99,11 @@ describe('NodeTcpBackend back-pressure (#931)', () => {
     const dialled = await backend.connect({
       host: '127.0.0.1',
       port: listener.port,
-      handlers: noHandlers({ onDrain: () => { drains += 1; } }),
+      handlers: noHandlers({
+        onDrain: () => {
+          drains += 1;
+        },
+      }),
     });
     cleanups.push(() => dialled.destroy?.());
     await awaitCondition(() => accepted !== undefined, { timeoutMs: 5_000, intervalMs: 5, label: 'the dial was accepted' });
@@ -102,7 +120,9 @@ describe('NodeTcpBackend back-pressure (#931)', () => {
     expect(answer).toBe(false);
     await awaitCondition(() => drains === 1, { timeoutMs: 10_000, intervalMs: 5, label: 'onDrain arrived' });
     await awaitCondition(() => receivedBytes === written * CHUNK_BYTES, {
-      timeoutMs: 10_000, intervalMs: 5, label: 'every byte written arrived',
+      timeoutMs: 10_000,
+      intervalMs: 5,
+      label: 'every byte written arrived',
     });
   }, 30_000);
 });

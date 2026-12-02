@@ -25,10 +25,7 @@
  * the habit this module exists to replace, and the tool in reach should be
  * the good one.
  */
-import {
-  AWAIT_CONDITION_DEFAULT_INTERVAL_MS,
-  AWAIT_CONDITION_DEFAULT_TIMEOUT_MS,
-} from './Constants.js';
+import { AWAIT_CONDITION_DEFAULT_INTERVAL_MS, AWAIT_CONDITION_DEFAULT_TIMEOUT_MS } from './Constants.js';
 import { describeTimeFactor, scaledMs } from './TimeFactor.js';
 
 /**
@@ -90,8 +87,8 @@ export async function awaitCondition(
     if (performance.now() - start >= wait.timeoutMs) {
       throw new Error(
         `awaitCondition: ${wait.label} did not become true within ${wait.timeoutMs}ms`
-        + `${describeTimeFactor()} `
-        + `(waited ${(performance.now() - start).toFixed(0)}ms, ${polls} polls)`,
+          + `${describeTimeFactor()} `
+          + `(waited ${(performance.now() - start).toFixed(0)}ms, ${polls} polls)`,
       );
     }
     await pause(wait.intervalMs);
@@ -111,10 +108,7 @@ export async function awaitCondition(
  * assertions: the failure that finally surfaces is the assertion's own —
  * expected against received — rather than a bare "did not become true".
  */
-export async function awaitAssert<T>(
-  assertion: () => T | Promise<T>,
-  options: AwaitConditionOptions = {},
-): Promise<T> {
+export async function awaitAssert<T>(assertion: () => T | Promise<T>, options: AwaitConditionOptions = {}): Promise<T> {
   const wait = resolveWait('awaitAssert', options, 'assertion');
   const start = performance.now();
   let attempts = 0;
@@ -127,8 +121,8 @@ export async function awaitAssert<T>(
         const detail = failure instanceof Error ? failure.message : String(failure);
         throw new Error(
           `awaitAssert: ${wait.label} still failed after ${wait.timeoutMs}ms`
-          + `${describeTimeFactor()} `
-          + `(waited ${(performance.now() - start).toFixed(0)}ms, ${attempts} attempts): ${detail}`,
+            + `${describeTimeFactor()} `
+            + `(waited ${(performance.now() - start).toFixed(0)}ms, ${attempts} attempts): ${detail}`,
           { cause: failure },
         );
       }
@@ -155,5 +149,7 @@ function resolveWait(caller: string, options: AwaitConditionOptions, defaultLabe
 
 /** The poll interval — a portable timer, since `Bun.sleep` exists under Bun only. */
 function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => { setTimeout(resolve, ms); });
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }

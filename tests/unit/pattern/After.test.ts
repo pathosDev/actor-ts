@@ -73,7 +73,9 @@ function recordingClears(act: () => void): readonly unknown[] {
 function elapse(timeout: RecordedTimeout | undefined): readonly RecordedTimeout[] {
   if (timeout === undefined) throw new Error('no timer was armed to elapse');
   clearTimeout(timeout.handle);
-  return recordingTimeouts(() => { (timeout.callback as () => void)(); }).timeouts;
+  return recordingTimeouts(() => {
+    (timeout.callback as () => void)();
+  }).timeouts;
 }
 
 const delaysOf = (timeouts: readonly RecordedTimeout[]): unknown[] => timeouts.map((timeout) => timeout.delayMs);
@@ -83,7 +85,10 @@ describe('after with no scheduler, past the host timer ceiling', () => {
     // The symptom as a caller met it: 15.5 ms on bun 1.4.2.  An absence, so it
     // needs a window, and the window only has to outlast that by a wide margin.
     let ran = false;
-    const pending = after(CEILING_PLUS_ONE_MS, async () => { ran = true; return 'late'; });
+    const pending = after(CEILING_PLUS_ONE_MS, async () => {
+      ran = true;
+      return 'late';
+    });
     // The cancel below rejects it; that rejection is the cleanup, not a result.
     pending.catch(() => {});
     try {
@@ -96,7 +101,12 @@ describe('after with no scheduler, past the host timer ceiling', () => {
 
   test('is armed as a chain of host timers whose links add up to the delay', async () => {
     let ran = 0;
-    const first = recordingTimeouts(() => after(CEILING_PLUS_ONE_MS, async () => { ran++; return 'late'; }));
+    const first = recordingTimeouts(() =>
+      after(CEILING_PLUS_ONE_MS, async () => {
+        ran++;
+        return 'late';
+      }),
+    );
     const pending = first.result;
     pending.catch(() => {});
     try {
@@ -119,16 +129,26 @@ describe('after with no scheduler, past the host timer ceiling', () => {
 
   test('cancel clears whichever link is armed, the second one included', async () => {
     let ran = 0;
-    const first = recordingTimeouts(() => after(CEILING_PLUS_ONE_MS, async () => { ran++; return 'late'; }));
+    const first = recordingTimeouts(() =>
+      after(CEILING_PLUS_ONE_MS, async () => {
+        ran++;
+        return 'late';
+      }),
+    );
     const pending = first.result;
-    const outcome = pending.then(() => 'resolved', (error: Error) => error.message);
+    const outcome = pending.then(
+      () => 'resolved',
+      (error: Error) => error.message,
+    );
 
     const second = elapse(first.timeouts[0]);
     const [secondLink] = second;
     // `toEqual` reads `[undefined]` as `[]`, so this is what makes the clear
     // below an assertion about a link rather than about nothing.
     expect(secondLink).toBeDefined();
-    const cleared = recordingClears(() => { pending.cancel(); });
+    const cleared = recordingClears(() => {
+      pending.cancel();
+    });
 
     expect(cleared).toEqual([secondLink!.handle]);
     expect(await outcome).toBe('after: cancelled');
@@ -140,7 +160,12 @@ describe('after with no scheduler, past the host timer ceiling', () => {
     // Taken at its word it is a delay that only a cancel ends, as it is on a
     // scheduler: the chain keeps re-arming a ceiling-long link.
     let ran = 0;
-    const first = recordingTimeouts(() => after(Number.POSITIVE_INFINITY, async () => { ran++; return 'never'; }));
+    const first = recordingTimeouts(() =>
+      after(Number.POSITIVE_INFINITY, async () => {
+        ran++;
+        return 'never';
+      }),
+    );
     const pending = first.result;
     pending.catch(() => {});
     try {
@@ -157,7 +182,12 @@ describe('after with no scheduler, past the host timer ceiling', () => {
 describe('after with no scheduler, at and below the ceiling', () => {
   test('a delay at the ceiling arms one host timer that runs the factory itself, as it always did', async () => {
     let ran = 0;
-    const first = recordingTimeouts(() => after(MAX_TIMER_DELAY_MS, async () => { ran++; return 'on time'; }));
+    const first = recordingTimeouts(() =>
+      after(MAX_TIMER_DELAY_MS, async () => {
+        ran++;
+        return 'on time';
+      }),
+    );
     expect(delaysOf(first.timeouts)).toEqual([MAX_TIMER_DELAY_MS]);
 
     const next = elapse(first.timeouts[0]);

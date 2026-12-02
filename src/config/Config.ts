@@ -131,9 +131,12 @@ export type ConfigLayers = {
 
 /** The layers of {@link ConfigLayers} a file's substitutions can fill from the environment. */
 export type VariableLayerName =
-  | 'projectReference' | 'projectReferenceProfile'
-  | 'application' | 'applicationProfile'
-  | 'secrets' | 'secretsProfile';
+  | 'projectReference'
+  | 'projectReferenceProfile'
+  | 'application'
+  | 'applicationProfile'
+  | 'secrets'
+  | 'secretsProfile';
 
 export class Config {
   private constructor(private readonly tree: ConfigObject) {}
@@ -172,11 +175,15 @@ export class Config {
   private ownVariables: ReadonlyMap<string, ReadonlySet<string>> = NO_VARIABLES;
 
   /** The brand — see {@link CONFIG_BRAND}.  On the prototype, so it is never an own key. */
-  get [CONFIG_BRAND](): true { return true; }
+  get [CONFIG_BRAND](): true {
+    return true;
+  }
 
   /* ------------------------------ Constructors ----------------------------- */
 
-  static empty(): Config { return new Config({}); }
+  static empty(): Config {
+    return new Config({});
+  }
 
   static parseString(source: string): Config {
     const resolved = resolveLayer(parseHocon(source));
@@ -213,10 +220,10 @@ export class Config {
     if (isConfigOfAnotherCopy(obj)) {
       throw new ConfigError(
         'A Config built by another copy of actor-ts was passed in (ActorSystemOptions.withConfig, '
-        + 'LoadOptions.overrides or Config.fromObject) — two copies of the package in one dependency tree, '
-        + 'or one module reached through two specifiers.  Its layers and the secret paths it withholds belong '
-        + 'to the copy that built it, so it cannot be read here.  Resolve a single copy of actor-ts, or build '
-        + 'the Config with the copy that creates the system.',
+          + 'LoadOptions.overrides or Config.fromObject) — two copies of the package in one dependency tree, '
+          + 'or one module reached through two specifiers.  Its layers and the secret paths it withholds belong '
+          + 'to the copy that built it, so it cannot be read here.  Resolve a single copy of actor-ts, or build '
+          + 'the Config with the copy that creates the system.',
       );
     }
     if (!isPlainObject(obj)) {
@@ -225,15 +232,15 @@ export class Config {
     if (!hasPlainPrototype(obj)) {
       throw new ConfigError(
         `Config.fromObject expects a plain object or a Config, got an instance of ${constructorNameOf(obj)}: `
-        + 'the own fields of a class instance are not a configuration tree',
+          + 'the own fields of a class instance are not a configuration tree',
       );
     }
     if (isSpreadConfig(obj)) {
       throw new ConfigError(
         'A spread of a Config ({ ...config }) was passed in (ActorSystemOptions.withConfig, LoadOptions.overrides '
-        + 'or Config.fromObject).  A spread copies the instance\'s private fields, not its configuration, so it '
-        + 'would be read as if no configuration had been given.  Pass the Config itself, or a plain object of '
-        + 'configuration keys.',
+          + "or Config.fromObject).  A spread copies the instance's private fields, not its configuration, so it "
+          + 'would be read as if no configuration had been given.  Pass the Config itself, or a plain object of '
+          + 'configuration keys.',
       );
     }
     return new Config(cloneTree(obj as ConfigObject, []));
@@ -317,9 +324,10 @@ export class Config {
       { name: ENVIRONMENT_FILE_ENVIRONMENT_VARIABLE, value: processVariables[ENVIRONMENT_FILE_ENVIRONMENT_VARIABLE] },
       DEFAULT_ENVIRONMENT_FILENAME,
     );
-    const environmentFileText = selectedEnvironmentFile.path === undefined
-      ? null
-      : readSelectedFile(selectedEnvironmentFile, selectedEnvironmentFile.path, true);
+    const environmentFileText =
+      selectedEnvironmentFile.path === undefined
+        ? null
+        : readSelectedFile(selectedEnvironmentFile, selectedEnvironmentFile.path, true);
     const fileVariables = environmentFileText === null ? {} : parseEnvironmentFile(environmentFileText);
     const environment = [processVariables, fileVariables];
     // The names `load` itself reads go through the same chain, so a `.env`
@@ -366,7 +374,10 @@ export class Config {
     // substitution reads out of them.
     const beneath = new LayersBeneath(reference.tree);
     const projectReference = resolveProfiledFile(
-      projectReferenceFile, projectReferencePath, profileName, beneath.scope(environment),
+      projectReferenceFile,
+      projectReferencePath,
+      profileName,
+      beneath.scope(environment),
     );
     beneath.add(projectReference);
     const application = resolveProfiledFile(applicationFile, applicationPath, profileName, beneath.scope(environment));
@@ -411,12 +422,17 @@ export class Config {
     // Every layer's, so a loaded config passed back in as the overrides of
     // another load — or handed to a worker — still says which variables
     // supplied its leaves, in whichever layer they did.
-    merged.withOwnVariables(unionOfVariables([
-      projectReference.rootVariables, projectReference.profileVariables,
-      application.rootVariables, application.profileVariables,
-      secrets.rootVariables, secrets.profileVariables,
-      overrides.ownVariables,
-    ]));
+    merged.withOwnVariables(
+      unionOfVariables([
+        projectReference.rootVariables,
+        projectReference.profileVariables,
+        application.rootVariables,
+        application.profileVariables,
+        secrets.rootVariables,
+        secrets.profileVariables,
+        overrides.ownVariables,
+      ]),
+    );
     return merged;
   }
 
@@ -435,9 +451,9 @@ export class Config {
     if (Object.hasOwn(layer.tree, PROFILES_ROOT_KEY)) {
       throw new ConfigError(
         `A root "${PROFILES_ROOT_KEY}" key in the config passed in code (ActorSystemOptions.withConfig, `
-        + 'LoadOptions.overrides) is refused: the key is reserved for the profile blocks of the application '
-        + 'and secrets files, which Config.load lays over their own roots and strips.  Move the block into '
-        + 'application.conf, or read the file with Config.load({ appConfPath, profile }) and pass that.',
+          + 'LoadOptions.overrides) is refused: the key is reserved for the profile blocks of the application '
+          + 'and secrets files, which Config.load lays over their own roots and strips.  Move the block into '
+          + 'application.conf, or read the file with Config.load({ appConfPath, profile }) and pass that.',
       );
     }
     return layer;
@@ -523,7 +539,7 @@ export class Config {
     if (ms > MAX_TIMER_DELAY_MS) {
       throw new ConfigError(
         `Config at "${path}" is ${ms} ms, more than MAX_TIMER_DELAY_MS (${MAX_TIMER_DELAY_MS} ms) — `
-        + 'a host timer cannot hold a longer delay and fires it after about 1 ms',
+          + 'a host timer cannot hold a longer delay and fires it after about 1 ms',
       );
     }
     return ms;
@@ -592,14 +608,16 @@ export class Config {
    * keys that only exist in `other` are filled in.
    */
   withFallback(other: Config): Config {
-    return new Config(deepMerge(other.tree, this.tree))
-      .withOwnVariables(unionOfVariables([other.ownVariables, this.ownVariables]));
+    return new Config(deepMerge(other.tree, this.tree)).withOwnVariables(
+      unionOfVariables([other.ownVariables, this.ownVariables]),
+    );
   }
 
   /** Inverse of withFallback — layer `overlay` on top. */
   merge(overlay: Config): Config {
-    return new Config(deepMerge(this.tree, overlay.tree))
-      .withOwnVariables(unionOfVariables([this.ownVariables, overlay.ownVariables]));
+    return new Config(deepMerge(this.tree, overlay.tree)).withOwnVariables(
+      unionOfVariables([this.ownVariables, overlay.ownVariables]),
+    );
   }
 
   /** Wrap the tree under the given path: `{a:{b:1}}`.atPath("x.y") → `{x:{y:{a:{b:1}}}}`. */
@@ -622,7 +640,9 @@ export class Config {
    * read by `WorkerMesh`, which hands its workers the application path, so
    * a worker reads the file its main thread read (#1546).
    */
-  _sources(): ConfigLayers | null { return this.layers; }
+  _sources(): ConfigLayers | null {
+    return this.layers;
+  }
 
   /**
    * The paths {@link _withSecretPaths} attached, empty for every other config.
@@ -630,7 +650,9 @@ export class Config {
    * @internal  Read by `src/diagnostics/ConfigDump.ts`, which decides what
    * the two renderers withhold.
    */
-  _secretPaths(): ReadonlySet<string> { return this.carriedSecretPaths; }
+  _secretPaths(): ReadonlySet<string> {
+    return this.carriedSecretPaths;
+  }
 
   /**
    * The variables behind each leaf — see {@link ownVariables}.
@@ -638,7 +660,9 @@ export class Config {
    * @internal  Read by `src/diagnostics/ConfigDump.ts`, and by `WorkerMesh`,
    * which hands them to its workers beside the tree.
    */
-  _variables(): ReadonlyMap<string, ReadonlySet<string>> { return this.ownVariables; }
+  _variables(): ReadonlyMap<string, ReadonlySet<string>> {
+    return this.ownVariables;
+  }
 
   /** This config, recording `variables` as its own — see {@link ownVariables}. */
   private withOwnVariables(variables: ReadonlyMap<string, ReadonlySet<string>>): this {
@@ -874,8 +898,8 @@ function refuseNestedInstance(value: unknown, path: ReadonlyArray<string>): void
   if (isUnresolved(value) || hasPlainPrototype(value)) return;
   throw new ConfigError(
     `Config.fromObject found an instance of ${constructorNameOf(value)} at ${path.join('.')}: `
-    + 'the own fields of a class instance are not a configuration tree.  Give that key a plain object or a '
-    + 'plain value, or build a Config from the block and merge it.',
+      + 'the own fields of a class instance are not a configuration tree.  Give that key a plain object or a '
+      + 'plain value, or build a Config from the block and merge it.',
   );
 }
 
@@ -898,9 +922,7 @@ function isSpreadConfig(value: object): boolean {
 
 /** A `Config` that `instanceof` does not recognise: one built by another copy of actor-ts. */
 function isConfigOfAnotherCopy(value: unknown): boolean {
-  return typeof value === 'object'
-    && value !== null
-    && (value as { readonly [CONFIG_BRAND]?: unknown })[CONFIG_BRAND] === true;
+  return typeof value === 'object' && value !== null && (value as { readonly [CONFIG_BRAND]?: unknown })[CONFIG_BRAND] === true;
 }
 
 /**
@@ -969,7 +991,9 @@ function readOptionalConfigFile(path: string, directoryIsAbsent: boolean): strin
 function pathInWorkingDirectory(fileName: string): string | undefined {
   try {
     return resolve(process.cwd(), fileName);
-  } catch { return undefined; }
+  } catch {
+    return undefined;
+  }
 }
 
 function processEnvironment(): Readonly<Record<string, string | undefined>> {
@@ -1024,12 +1048,7 @@ type SelectedFile = {
  * another tool, and a parse error that named neither the file nor that rule
  * left the reader to guess which of two files had failed (#1546).
  */
-function selectedFile(
-  description: string,
-  option: FileSelector,
-  variable: FileSelector,
-  fileName: string,
-): SelectedFile {
+function selectedFile(description: string, option: FileSelector, variable: FileSelector, fileName: string): SelectedFile {
   // `false` from code reads no such file at all — the way a mesh worker, or a
   // test, keeps a stray file in the working directory out of its load.
   if (option.value === false) return { description, path: undefined, selectedBy: `${option.name} is false` };
@@ -1046,7 +1065,8 @@ function selectedFile(
   return {
     description,
     path: pathInWorkingDirectory(fileName),
-    selectedBy: `it is ${fileName} in the working directory, which is read whenever neither ${option.name} `
+    selectedBy:
+      `it is ${fileName} in the working directory, which is read whenever neither ${option.name} `
       + `nor ${variable.name} names another file — if that one is not this application's, move it, or name `
       + 'the right one',
   };
@@ -1088,8 +1108,8 @@ function parseSelectedFile(selected: SelectedFile, path: string): ConfigObject |
 function refusalOf(selected: SelectedFile, path: string, error: unknown): ConfigError {
   return new ConfigError(
     `The ${selected.description} ${path} could not be loaded: `
-    + `${error instanceof Error ? error.message : String(error)}.  `
-    + `Config.load read it because ${selected.selectedBy}.`,
+      + `${error instanceof Error ? error.message : String(error)}.  `
+      + `Config.load read it because ${selected.selectedBy}.`,
     { cause: error },
   );
 }
@@ -1129,7 +1149,7 @@ function readProfiledFile(selected: SelectedFile): ProfiledFile | null {
   if (!isPlainObject(block)) {
     throw new ConfigError(
       `"${PROFILES_ROOT_KEY}" in ${path} is reserved for profile blocks — `
-      + `${PROFILES_ROOT_KEY}.<name> { … } — and has to be a block of them, not ${describeValue(block)}`,
+        + `${PROFILES_ROOT_KEY}.<name> { … } — and has to be a block of them, not ${describeValue(block)}`,
     );
   }
   for (const name of Object.keys(block)) profiles.set(name, profileBlock(parsed, block, name, path));
@@ -1146,10 +1166,11 @@ function readProfiledFile(selected: SelectedFile): ProfiledFile | null {
  * copy is laid over, exactly as the original's would.
  */
 function profileBlock(parsed: ConfigObject, block: ConfigObject, name: string, path: string): ConfigObject {
-  const notAProfileCopy = (target: string): ConfigError => new ConfigError(
-    `${PROFILES_ROOT_KEY}.${name} in ${path} copies \${${target}}, which is not a `
-    + 'block of settings in that file — a profile can copy another profile of its own file, and nothing else',
-  );
+  const notAProfileCopy = (target: string): ConfigError =>
+    new ConfigError(
+      `${PROFILES_ROOT_KEY}.${name} in ${path} copies \${${target}}, which is not a `
+        + 'block of settings in that file — a profile can copy another profile of its own file, and nothing else',
+    );
   let value: ConfigValue | undefined = block[name];
   const followed: string[] = [];
   while (isSubstitution(value)) {
@@ -1202,8 +1223,8 @@ function requireDefinedProfile(profile: SelectedProfile, sources: ReadonlyArray<
     .join(' or ');
   throw new ConfigError(
     `Config profile "${profile.name}" (selected by ${profile.selectedBy}) is not defined: there is no `
-    + `${PROFILES_ROOT_KEY}.${profile.name} block in ${searched}.  Defined profiles: `
-    + `${defined.length === 0 ? 'none' : defined.join(', ')}.`,
+      + `${PROFILES_ROOT_KEY}.${profile.name} block in ${searched}.  Defined profiles: `
+      + `${defined.length === 0 ? 'none' : defined.join(', ')}.`,
   );
 }
 
@@ -1378,9 +1399,9 @@ function refuseProfilesReference(tree: ConfigObject, path: string | undefined): 
   if (reference === null) return;
   throw new ConfigError(
     `\${${reference}} in ${path ?? 'a config file'} reads the ${PROFILES_ROOT_KEY} block, which Config.load `
-    + 'strips before it resolves the file.  A substitution may read the root of its own file — with the '
-    + `active profile laid over it — and the environment; a whole profile can be copied with `
-    + `${PROFILES_ROOT_KEY}.<name> = \${${PROFILES_ROOT_KEY}.<other>}.`,
+      + 'strips before it resolves the file.  A substitution may read the root of its own file — with the '
+      + `active profile laid over it — and the environment; a whole profile can be copied with `
+      + `${PROFILES_ROOT_KEY}.<name> = \${${PROFILES_ROOT_KEY}.<other>}.`,
   );
 }
 

@@ -129,8 +129,8 @@ const DOUBLE_UNNAMED_FAILURE_SUITE = [
   "import { afterAll, beforeAll, describe, expect, test } from 'bun:test';",
   '',
   "describe('two hooks', () => {",
-  "  beforeAll(async () => { await new Promise((r) => setTimeout(r, 5_000)); }, 200);",
-  "  afterAll(async () => { await new Promise((r) => setTimeout(r, 5_000)); }, 200);",
+  '  beforeAll(async () => { await new Promise((r) => setTimeout(r, 5_000)); }, 200);',
+  '  afterAll(async () => { await new Promise((r) => setTimeout(r, 5_000)); }, 200);',
   "  test('never reached', () => { expect(1).toBe(1); });",
   '});',
   '',
@@ -236,91 +236,100 @@ describe('the harness sorts a synthetic suite into flaky and broken', () => {
    * checkable — including the counts, which is what makes a misclassification
    * visible instead of plausible.
    */
-  test('one failure in five runs is flaky; five in five is broken', () => {
-    const result = runHarness(MIXED_SUITE, ['--runs=5']);
+  test(
+    'one failure in five runs is flaky; five in five is broken',
+    () => {
+      const result = runHarness(MIXED_SUITE, ['--runs=5']);
 
-    expect(result.summary, `no summary.json was written\n${result.output.slice(-2_000)}`).toBeDefined();
-    const summary = result.summary!;
+      expect(result.summary, `no summary.json was written\n${result.output.slice(-2_000)}`).toBeDefined();
+      const summary = result.summary!;
 
-    expect(summary.runs).toBe(5);
-    // Every run carries the always-failing test, so no run is green.
-    expect(summary.greenRuns).toBe(0);
-    expect(summary.runsTimedOut).toEqual([]);
-    expect(summary.runsWithoutReport).toEqual([]);
-    expect(summary.runsRedWithoutFailures).toEqual([]);
+      expect(summary.runs).toBe(5);
+      // Every run carries the always-failing test, so no run is green.
+      expect(summary.greenRuns).toBe(0);
+      expect(summary.runsTimedOut).toEqual([]);
+      expect(summary.runsWithoutReport).toEqual([]);
+      expect(summary.runsRedWithoutFailures).toEqual([]);
 
-    const flake = offenderNamed(summary, 'fails on the third run only');
-    expect(
-      flake,
-      'the test that fails in exactly one of five runs is not in the offender list at all',
-    ).toBeDefined();
-    expect(flake!.failedRuns).toEqual([3]);
-    expect(flake!.suite).toBe('synthetic');
-    expect(flake!.file).toBe('Synthetic.test.ts');
-    // The identity as it is written into the artifact, spelled out: it is the
-    // key a later night compares against, so a change to its shape is a change
-    // to whether two nights can be compared at all.
-    expect(flake!.identity).toBe('Synthetic.test.ts :: synthetic :: fails on the third run only');
+      const flake = offenderNamed(summary, 'fails on the third run only');
+      expect(flake, 'the test that fails in exactly one of five runs is not in the offender list at all').toBeDefined();
+      expect(flake!.failedRuns).toEqual([3]);
+      expect(flake!.suite).toBe('synthetic');
+      expect(flake!.file).toBe('Synthetic.test.ts');
+      // The identity as it is written into the artifact, spelled out: it is the
+      // key a later night compares against, so a change to its shape is a change
+      // to whether two nights can be compared at all.
+      expect(flake!.identity).toBe('Synthetic.test.ts :: synthetic :: fails on the third run only');
 
-    const broken = offenderNamed(summary, 'fails in every run');
-    expect(broken).toBeDefined();
-    expect(broken!.failedRuns).toEqual([1, 2, 3, 4, 5]);
-    expect(broken!.identity).toBe('Synthetic.test.ts :: synthetic :: fails in every run');
+      const broken = offenderNamed(summary, 'fails in every run');
+      expect(broken).toBeDefined();
+      expect(broken!.failedRuns).toEqual([1, 2, 3, 4, 5]);
+      expect(broken!.identity).toBe('Synthetic.test.ts :: synthetic :: fails in every run');
 
-    // The always-green test must not appear, and neither must the skipped one:
-    // a skip recorded as a failure or as an execution is the same defect from
-    // two directions.
-    expect(offenderNamed(summary, 'passes in every run')).toBeUndefined();
-    expect(offenderNamed(summary, 'is skipped in every run')).toBeUndefined();
-    expect(summary.offenders).toHaveLength(2);
+      // The always-green test must not appear, and neither must the skipped one:
+      // a skip recorded as a failure or as an execution is the same defect from
+      // two directions.
+      expect(offenderNamed(summary, 'passes in every run')).toBeUndefined();
+      expect(offenderNamed(summary, 'is skipped in every run')).toBeUndefined();
+      expect(summary.offenders).toHaveLength(2);
 
-    // 3 executed x 5 runs. If the skip were counted it would be 20.
-    expect(summary.totalExecuted).toBe(15);
-    // 5 always-red plus 1 flake.
-    expect(summary.totalFailures).toBe(6);
+      // 3 executed x 5 runs. If the skip were counted it would be 20.
+      expect(summary.totalExecuted).toBe(15);
+      // 5 always-red plus 1 flake.
+      expect(summary.totalFailures).toBe(6);
 
-    // The split is in the human-readable output too, with its counts, because
-    // that is the half a nightly reader actually sees.
-    expect(result.output).toContain('FLAKY — failed in some runs but not all (1)');
-    expect(result.output).toContain('CONSISTENTLY FAILING — failed in every run (1)');
-    expect(result.output).toContain('1/5');
-    expect(result.output).toContain('5/5');
-    expect(result.status).toBe(1);
-    expect(result.output).toContain('2 test(s) failed at least once');
-  }, TEST_BUDGET_MS);
+      // The split is in the human-readable output too, with its counts, because
+      // that is the half a nightly reader actually sees.
+      expect(result.output).toContain('FLAKY — failed in some runs but not all (1)');
+      expect(result.output).toContain('CONSISTENTLY FAILING — failed in every run (1)');
+      expect(result.output).toContain('1/5');
+      expect(result.output).toContain('5/5');
+      expect(result.status).toBe(1);
+      expect(result.output).toContain('2 test(s) failed at least once');
+    },
+    TEST_BUDGET_MS,
+  );
 
   /**
    * The same flake with nothing else in the suite, so the green runs are real.
    * "4 of 5 green with one named offender" is the shape a catalog entry is
    * written from; "0 of 5 green" above cannot show that the count is right.
    */
-  test('the green runs around a flake are still counted green', () => {
-    const result = runHarness(SINGLE_FLAKE_SUITE, ['--runs=3']);
+  test(
+    'the green runs around a flake are still counted green',
+    () => {
+      const result = runHarness(SINGLE_FLAKE_SUITE, ['--runs=3']);
 
-    const summary = result.summary!;
-    expect(summary.greenRuns).toBe(2);
-    expect(summary.offenders).toHaveLength(1);
-    expect(summary.offenders[0]!.failedRuns).toEqual([2]);
-    expect(summary.totalExecuted).toBe(3);
-    expect(summary.totalFailures).toBe(1);
-    expect(result.output).toContain('runs:            2/3 green');
-    // The default budget is zero, so one flake is still a failed gate.
-    expect(result.status).toBe(1);
-  }, TEST_BUDGET_MS);
+      const summary = result.summary!;
+      expect(summary.greenRuns).toBe(2);
+      expect(summary.offenders).toHaveLength(1);
+      expect(summary.offenders[0]!.failedRuns).toEqual([2]);
+      expect(summary.totalExecuted).toBe(3);
+      expect(summary.totalFailures).toBe(1);
+      expect(result.output).toContain('runs:            2/3 green');
+      // The default budget is zero, so one flake is still a failed gate.
+      expect(result.status).toBe(1);
+    },
+    TEST_BUDGET_MS,
+  );
 
   /**
    * `--max-flaky` is the only escape hatch, and it has to be reachable — a gate
    * with no way to say "this one is known" gets deleted rather than tuned.
    */
-  test('--max-flaky tolerates a known flake without hiding it', () => {
-    const result = runHarness(SINGLE_FLAKE_SUITE, ['--runs=3', '--max-flaky=1']);
+  test(
+    '--max-flaky tolerates a known flake without hiding it',
+    () => {
+      const result = runHarness(SINGLE_FLAKE_SUITE, ['--runs=3', '--max-flaky=1']);
 
-    expect(result.status).toBe(0);
-    expect(result.output).toContain('stress-test: PASS (2/3 runs green)');
-    // Tolerated, not silenced: it is still named in the table and the summary.
-    expect(result.output).toContain('FLAKY — failed in some runs but not all (1)');
-    expect(result.summary!.offenders).toHaveLength(1);
-  }, TEST_BUDGET_MS);
+      expect(result.status).toBe(0);
+      expect(result.output).toContain('stress-test: PASS (2/3 runs green)');
+      // Tolerated, not silenced: it is still named in the table and the summary.
+      expect(result.output).toContain('FLAKY — failed in some runs but not all (1)');
+      expect(result.summary!.offenders).toHaveLength(1);
+    },
+    TEST_BUDGET_MS,
+  );
 });
 
 describe('a hang among green runs is a hang, not a green night', () => {
@@ -332,29 +341,33 @@ describe('a hang among green runs is a hang, not a green night', () => {
    * measured nothing must not be counted towards the fourteen that lift the
    * quarantine.
    */
-  test('a run that never exits is recorded as a hang and fails the gate', () => {
-    const result = runHarness(HANG_ON_ONE_RUN_SUITE, ['--runs=3', '--run-timeout=4000']);
+  test(
+    'a run that never exits is recorded as a hang and fails the gate',
+    () => {
+      const result = runHarness(HANG_ON_ONE_RUN_SUITE, ['--runs=3', '--run-timeout=4000']);
 
-    const summary = result.summary!;
-    expect(summary.runsTimedOut).toEqual([2]);
-    // A hang has one diagnosis, and "bun died before the reporter flushed" is
-    // not it.
-    expect(summary.runsWithoutReport).toEqual([]);
-    // Two runs genuinely passed. The point is what happens to the third.
-    expect(summary.greenRuns).toBe(2);
-    expect(summary.runs).toBe(3);
-    expect(summary.offenders).toEqual([]);
+      const summary = result.summary!;
+      expect(summary.runsTimedOut).toEqual([2]);
+      // A hang has one diagnosis, and "bun died before the reporter flushed" is
+      // not it.
+      expect(summary.runsWithoutReport).toEqual([]);
+      // Two runs genuinely passed. The point is what happens to the third.
+      expect(summary.greenRuns).toBe(2);
+      expect(summary.runs).toBe(3);
+      expect(summary.offenders).toEqual([]);
 
-    expect(result.output).toContain('run 2: HUNG');
-    expect(result.output).toContain('1 run(s) never exited');
-    expect(
-      result.status,
-      'the harness passed a night in which one run stopped making progress — '
-      + 'no test failed, so the only thing standing between that and a green '
-      + 'streak is this exit status.',
-    ).toBe(1);
-    expect(result.output).not.toContain('stress-test: PASS');
-  }, TEST_BUDGET_MS);
+      expect(result.output).toContain('run 2: HUNG');
+      expect(result.output).toContain('1 run(s) never exited');
+      expect(
+        result.status,
+        'the harness passed a night in which one run stopped making progress — '
+          + 'no test failed, so the only thing standing between that and a green '
+          + 'streak is this exit status.',
+      ).toBe(1);
+      expect(result.output).not.toContain('stress-test: PASS');
+    },
+    TEST_BUDGET_MS,
+  );
 });
 
 describe('one test failing twice in a run is still one offender, and still red', () => {
@@ -374,32 +387,36 @@ describe('one test failing twice in a run is still one offender, and still red',
    * status are the *only* signal it produces. A night in which a hook timed out
    * would have annotated "nothing to add to the flake catalog tonight".
    */
-  test('the offender is named once, in one table, and the gate fails', () => {
-    const result = runHarness(DOUBLE_UNNAMED_FAILURE_SUITE, ['--runs=2']);
+  test(
+    'the offender is named once, in one table, and the gate fails',
+    () => {
+      const result = runHarness(DOUBLE_UNNAMED_FAILURE_SUITE, ['--runs=2']);
 
-    const summary = result.summary!;
-    expect(summary.greenRuns).toBe(0);
-    expect(summary.offenders).toHaveLength(1);
+      const summary = result.summary!;
+      expect(summary.greenRuns).toBe(0);
+      expect(summary.offenders).toHaveLength(1);
 
-    const offender = summary.offenders[0]!;
-    expect(offender.name).toBe('(unnamed)');
-    expect(offender.suite).toBe('two hooks');
-    // Two failing testcases per run, two runs: the run count is 2 and the
-    // occurrence count is 4, and conflating them is the whole defect.
-    expect(offender.failedRuns).toEqual([1, 2]);
-    expect(offender.failureCount).toBe(4);
+      const offender = summary.offenders[0]!;
+      expect(offender.name).toBe('(unnamed)');
+      expect(offender.suite).toBe('two hooks');
+      // Two failing testcases per run, two runs: the run count is 2 and the
+      // occurrence count is 4, and conflating them is the whole defect.
+      expect(offender.failedRuns).toEqual([1, 2]);
+      expect(offender.failureCount).toBe(4);
 
-    // Failed in every run, so it is broken rather than flaky — and it appears
-    // in exactly one of the two tables.
-    expect(result.output).toContain('CONSISTENTLY FAILING — failed in every run (1)');
-    expect(result.output).not.toContain('FLAKY — failed in some runs but not all');
-    // The occurrence count is surfaced, because "2/2 runs" alone would hide
-    // that four testcases carried it.
-    expect(result.output).toContain('4 failing testcases in total');
+      // Failed in every run, so it is broken rather than flaky — and it appears
+      // in exactly one of the two tables.
+      expect(result.output).toContain('CONSISTENTLY FAILING — failed in every run (1)');
+      expect(result.output).not.toContain('FLAKY — failed in some runs but not all');
+      // The occurrence count is surfaced, because "2/2 runs" alone would hide
+      // that four testcases carried it.
+      expect(result.output).toContain('4 failing testcases in total');
 
-    // The sentence that must never appear over a red run again.
-    expect(result.output).not.toContain('No test failed in any run that reported');
-    expect(result.output).not.toContain('stress-test: PASS');
-    expect(result.status).toBe(1);
-  }, TEST_BUDGET_MS);
+      // The sentence that must never appear over a red run again.
+      expect(result.output).not.toContain('No test failed in any run that reported');
+      expect(result.output).not.toContain('stress-test: PASS');
+      expect(result.status).toBe(1);
+    },
+    TEST_BUDGET_MS,
+  );
 });

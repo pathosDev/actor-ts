@@ -74,8 +74,9 @@ describe('SubstitutionResolver — long chains (#1836)', () => {
   });
 
   test('a list still reports its first failing element, not a later one resolved ahead of it', () => {
-    expect(() => resolveSubstitutions(parseHocon('a = [${FIRST_MISSING}, ${b}]\nb = ${SECOND_MISSING}'), {}))
-      .toThrow('Unresolved substitution: ${FIRST_MISSING}');
+    expect(() => resolveSubstitutions(parseHocon('a = [${FIRST_MISSING}, ${b}]\nb = ${SECOND_MISSING}'), {})).toThrow(
+      'Unresolved substitution: ${FIRST_MISSING}',
+    );
   });
 
   test('a 20 000-link chain written in reverse order resolves the same way', () => {
@@ -113,8 +114,9 @@ describe('SubstitutionResolver — long chains (#1836)', () => {
   test('a concatenation still reports its first failing piece, not a later one resolved ahead of it', () => {
     // The piece the tree cannot answer comes first, so its error is the one
     // to report even though the field after it fails as well.
-    expect(() => resolveSubstitutions(parseHocon('a = "x"${FIRST_MISSING}${b}\nb = ${SECOND_MISSING}'), {}))
-      .toThrow('Unresolved substitution: ${FIRST_MISSING}');
+    expect(() => resolveSubstitutions(parseHocon('a = "x"${FIRST_MISSING}${b}\nb = ${SECOND_MISSING}'), {})).toThrow(
+      'Unresolved substitution: ${FIRST_MISSING}',
+    );
   });
 
   test('the unresolved end of a long chain is still refused with the key it names', () => {

@@ -31,9 +31,15 @@ function virtualHostTimers() {
       pending.set(nextHandle, { dueAtMs: now + delayMs, callback });
       return nextHandle;
     },
-    clearTimeout: (handle) => { pending.delete(handle as number); },
-    setInterval: () => { throw new Error('the HTTP/1.1 bounds arm no interval'); },
-    clearInterval: () => { /* nothing to clear */ },
+    clearTimeout: (handle) => {
+      pending.delete(handle as number);
+    },
+    setInterval: () => {
+      throw new Error('the HTTP/1.1 bounds arm no interval');
+    },
+    clearInterval: () => {
+      /* nothing to clear */
+    },
   };
   return {
     hostTimers,
@@ -41,7 +47,8 @@ function virtualHostTimers() {
       const until = now + milliseconds;
       for (;;) {
         let next: [number, { dueAtMs: number; callback: () => void }] | undefined;
-        for (const entry of pending) if (entry[1].dueAtMs <= until && (next === undefined || entry[1].dueAtMs < next[1].dueAtMs)) next = entry;
+        for (const entry of pending)
+          if (entry[1].dueAtMs <= until && (next === undefined || entry[1].dueAtMs < next[1].dueAtMs)) next = entry;
         if (next === undefined) break;
         pending.delete(next[0]);
         now = next[1].dueAtMs;
@@ -99,8 +106,13 @@ function listener(idleTimeoutMs: number | undefined, requestTimeoutMs: number | 
           socket.destroyed = true;
           for (const closeListener of closeListeners) closeListener();
         },
-        end: (data) => { if (data !== undefined) socket.written.push(data); },
-        once: (_event, closeListener) => { closeListeners.push(closeListener); return socket; },
+        end: (data) => {
+          if (data !== undefined) socket.written.push(data);
+        },
+        once: (_event, closeListener) => {
+          closeListeners.push(closeListener);
+          return socket;
+        },
       };
       emit('secureConnection', socket);
       return {
@@ -123,8 +135,12 @@ function listener(idleTimeoutMs: number | undefined, requestTimeoutMs: number | 
             for (const responseListener of due) responseListener();
           };
           return {
-            receive: () => { request.complete = true; },
-            startResponse: () => { response.headersSent = true; },
+            receive: () => {
+              request.complete = true;
+            },
+            startResponse: () => {
+              response.headersSent = true;
+            },
             finish: () => {
               response.headersSent = true;
               fire('finish');
@@ -235,7 +251,7 @@ describe('the idle bound counts the requests in flight', () => {
   });
 });
 
-describe('a request\'s receive timer goes with it', () => {
+describe("a request's receive timer goes with it", () => {
   test('a handler that answered before reading its body leaves no late 408 on the reused connection', () => {
     const server = listener(REQUEST_TIMEOUT_MS * 4, REQUEST_TIMEOUT_MS);
     const connection = server.connect();

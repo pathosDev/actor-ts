@@ -60,19 +60,33 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   private record(level: string, message: string): void {
     this.sink.records.push({ level, message });
   }
 
-  debug(message: string): void { this.record('debug', message); }
-  info(message: string): void { this.record('info', message); }
-  warn(message: string): void { this.record('warn', message); }
-  error(message: string): void { this.record('error', message); }
+  debug(message: string): void {
+    this.record('debug', message);
+  }
+  info(message: string): void {
+    this.record('info', message);
+  }
+  warn(message: string): void {
+    this.record('warn', message);
+  }
+  error(message: string): void {
+    this.record('error', message);
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 /** What a case configures; each one names only the inputs it is about. */
@@ -114,25 +128,36 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   for (const system of systems) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
   systems = [];
 });
 
 /** A system on its own {@link ManualScheduler}, with the reason recorder registered. */
-function createSystem(systemName: string, spec: NodeSpec): {
-  system: ActorSystem; scheduler: ManualScheduler; logger: RecordingLogger; reasons: Reason[];
+function createSystem(
+  systemName: string,
+  spec: NodeSpec,
+): {
+  system: ActorSystem;
+  scheduler: ManualScheduler;
+  logger: RecordingLogger;
+  reasons: Reason[];
 } {
   const logger = new RecordingLogger();
   const scheduler = new ManualScheduler();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Debug)
-    .withScheduler(scheduler);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug).withScheduler(scheduler);
   if (spec.hocon !== undefined) systemOptions.withConfig(Config.parseString(spec.hocon));
   const system = ActorSystem.create(systemName, systemOptions);
   systems.push(system);
@@ -158,11 +183,13 @@ async function startNode(systemName: string, port: number, spec: NodeSpec = {}):
     .withTransport(new InMemoryTransport(address))
     .withSeeds([`${SEED_HOST}:${port}`])
     .withSeedRetryIntervalMs(RETRY_INTERVAL_MS)
-    .withFailureDetector(spec.failureDetector ?? {
-      heartbeatIntervalMs: 60_000,
-      unreachableAfterMs: 120_000,
-      downAfterMs: 240_000,
-    })
+    .withFailureDetector(
+      spec.failureDetector ?? {
+        heartbeatIntervalMs: 60_000,
+        unreachableAfterMs: 120_000,
+        downAfterMs: 240_000,
+      },
+    )
     .withGossipIntervalMs(60_000);
   if (spec.autoDown !== undefined) clusterOptions.withFailureDetectorAutoDown(spec.autoDown);
   if (spec.giveUpMs !== undefined) clusterOptions.withShutdownAfterUnsuccessfulJoinMs(spec.giveUpMs);
@@ -214,9 +241,7 @@ function peerLeaves(node: NodeHandle, peer: NodeAddress): void {
 }
 
 function warningsContaining(node: NodeHandle, text: string): string[] {
-  return node.logger.records
-    .filter((r) => r.level === 'warn' && r.message.includes(text))
-    .map((r) => r.message);
+  return node.logger.records.filter((r) => r.level === 'warn' && r.message.includes(text)).map((r) => r.message);
 }
 
 const giveUpWarnings = (node: NodeHandle): string[] => warningsContaining(node, 'giving up the join');
@@ -242,10 +267,12 @@ function expectGaveUp(node: NodeHandle): void {
   expect(internals(node.cluster).seedTimer?.isCancelled).toBe(true);
 }
 
-const awaitTerminated = (node: NodeHandle): Promise<void> => awaitCondition(
-  () => node.system.isTerminated,
-  { timeoutMs: 4_000, intervalMs: 5, label: 'the give-up pipeline to terminate the system' },
-);
+const awaitTerminated = (node: NodeHandle): Promise<void> =>
+  awaitCondition(() => node.system.isTerminated, {
+    timeoutMs: 4_000,
+    intervalMs: 5,
+    label: 'the give-up pipeline to terminate the system',
+  });
 
 describe('a join with a deadline gives up once nothing can promote the node', () => {
   test("'immediate' with a dead seed: nothing before the deadline, then one warning, leave, one run", async () => {
@@ -528,23 +555,32 @@ describe('under auto-down = off, a peer parked past down-after is not a live pee
 
 /** Settle `promise` into a value either way, so a rejection can be asserted on as data. */
 function outcomeOf(promise: Promise<void>): Promise<unknown> {
-  return promise.then(() => 'resolved', (e: unknown) => e);
+  return promise.then(
+    () => 'resolved',
+    (e: unknown) => e,
+  );
 }
 
 describe('a readiness wait answers to the join deadline too', () => {
   test('awaitReady with no deadline of its own rejects the moment the join gives up', async () => {
     const node = await startNode('give-up-readiness', 9_821, { giveUpMs: DEADLINE_MS });
     let outcome: unknown = 'pending';
-    void outcomeOf(node.cluster.awaitReady()).then((value) => { outcome = value; });
+    void outcomeOf(node.cluster.awaitReady()).then((value) => {
+      outcome = value;
+    });
 
     node.scheduler.advance(DEADLINE_MS - 1);
     // One macrotask turn, so a rejection already queued would have landed —
     // a flush, not a wait for anything to happen.
-    await new Promise<void>((resolve) => { setImmediate(resolve); });
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
     expect(outcome).toBe('pending');
 
     node.scheduler.advance(1);
-    await new Promise<void>((resolve) => { setImmediate(resolve); });
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
 
     // The wait would otherwise never end: no deadline of its own, and a node
     // that left is never ready.

@@ -48,7 +48,9 @@ class Entity extends Actor<WorkCommand> {
       .exhaustive();
   }
 
-  private onWork(): void { /* nothing to do */ }
+  private onWork(): void {
+    /* nothing to do */
+  }
 }
 
 /**
@@ -59,9 +61,13 @@ class Entity extends Actor<WorkCommand> {
 const lifecycle: string[] = [];
 
 class RecordingEntity extends Actor<WorkCommand> {
-  override preStart(): void { lifecycle.push(`started ${this.entityId}`); }
+  override preStart(): void {
+    lifecycle.push(`started ${this.entityId}`);
+  }
 
-  override postStop(): void { lifecycle.push(`stopped ${this.entityId}`); }
+  override postStop(): void {
+    lifecycle.push(`stopped ${this.entityId}`);
+  }
 
   override onReceive(message: WorkCommand): void {
     match(message)
@@ -69,7 +75,9 @@ class RecordingEntity extends Actor<WorkCommand> {
       .exhaustive();
   }
 
-  private onWork(message: WorkCommand): void { lifecycle.push(`received ${message.note ?? message.id}`); }
+  private onWork(message: WorkCommand): void {
+    lifecycle.push(`received ${message.note ?? message.id}`);
+  }
 }
 
 const TYPE_NAME = 'orders';
@@ -87,8 +95,14 @@ const systems: ActorSystem[] = [];
 const clusters: Cluster[] = [];
 
 afterEach(async () => {
-  for (const cluster of clusters.splice(0)) await cluster.leave().catch(() => { /* best-effort */ });
-  for (const system of systems.splice(0)) await system.terminate().catch(() => { /* best-effort */ });
+  for (const cluster of clusters.splice(0))
+    await cluster.leave().catch(() => {
+      /* best-effort */
+    });
+  for (const system of systems.splice(0))
+    await system.terminate().catch(() => {
+      /* best-effort */
+    });
   lifecycle.length = 0;
 });
 

@@ -45,9 +45,7 @@ async function main(): Promise<void> {
     env: process.env,
     label: 'mongodb',
     async makeJournal() {
-      const journalOptions = MongoJournalOptions.create()
-        .withUrl(url)
-        .withDatabaseName(databaseName);
+      const journalOptions = MongoJournalOptions.create().withUrl(url).withDatabaseName(databaseName);
       return new MongoJournal(journalOptions);
     },
     // `MongoQuery` reads the multikey `{ tags: 1, timestamp: 1 }` index, which
@@ -67,9 +65,7 @@ async function main(): Promise<void> {
       return new MongoSnapshotStore(snapshotStoreOptions);
     },
     async makeDurableStateStore() {
-      const durableStateOptions = MongoDurableStateStoreOptions.create()
-        .withUrl(url)
-        .withDatabaseName(databaseName);
+      const durableStateOptions = MongoDurableStateStoreOptions.create().withUrl(url).withDatabaseName(databaseName);
       return new MongoDurableStateStore(durableStateOptions);
     },
   };

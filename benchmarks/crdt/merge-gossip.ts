@@ -56,7 +56,9 @@ function rows<T extends Mergeable<T>>(label: string, local: T, remote: T, iterat
       name: `${label} · merge`,
       unit: 'merge',
       iterations,
-      run: () => { local.merge(remote); },
+      run: () => {
+        local.merge(remote);
+      },
     },
     {
       name: `${label} · gossip receipt`,

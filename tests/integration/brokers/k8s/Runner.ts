@@ -45,7 +45,9 @@ function requireEnv(name: string): string {
  * the client key.  k3s writes them base64-inline in the kubeconfig.
  */
 function readK3sAuth(): {
-  ca: Buffer; clientCert: Buffer; clientKey: Buffer;
+  ca: Buffer;
+  clientCert: Buffer;
+  clientKey: Buffer;
 } {
   const path = requireEnv('KUBECONFIG');
   const raw = readFileSync(path, 'utf8');
@@ -93,7 +95,9 @@ async function main(): Promise<void> {
       const clientRequest = request(options, (r) => {
         let buffer = '';
         r.setEncoding('utf8');
-        r.on('data', (c: string) => { buffer += c; });
+        r.on('data', (c: string) => {
+          buffer += c;
+        });
         r.on('end', () => resolve({ status: r.statusCode ?? 0, body: buffer }));
         r.on('error', reject);
       });
@@ -138,13 +142,9 @@ async function main(): Promise<void> {
   };
   // Stuff the builder onto the context so scenarios can re-build with
   // different namespace/serviceName.  Cast to side-extend.
-  (context as unknown as { buildSeedProvider: typeof buildSeedProvider }).buildSeedProvider =
-    buildSeedProvider;
+  (context as unknown as { buildSeedProvider: typeof buildSeedProvider }).buildSeedProvider = buildSeedProvider;
 
-  const scenarios: BrokerScenario<K8sContext>[] = [
-    basicLookupScenario,
-    emptyEndpointsScenario,
-  ];
+  const scenarios: BrokerScenario<K8sContext>[] = [basicLookupScenario, emptyEndpointsScenario];
   await runScenarios(scenarios, context);
 }
 

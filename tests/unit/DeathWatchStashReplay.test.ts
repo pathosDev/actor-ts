@@ -50,19 +50,11 @@ import { ActorOptions } from '../../src/ActorOptions.js';
 import { LogLevel, NoopLogger } from '../../src/Logger.js';
 import { DeathPactError, Directive, OneForOneStrategy } from '../../src/Supervision.js';
 import { DeadLetter, Terminated } from '../../src/SystemMessages.js';
-import {
-  Behaviors,
-  typedActor,
-  type Behavior,
-  type StashBuffer,
-  type TypedActorContext,
-} from '../../src/typed/index.js';
+import { Behaviors, typedActor, type Behavior, type StashBuffer, type TypedActorContext } from '../../src/typed/index.js';
 import { awaitCondition } from '../util/AwaitCondition.js';
 
 const newSystem = (name: string): ActorSystem => {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, systemOptions);
 };
 
@@ -96,7 +88,9 @@ class Subject extends Actor<SubjectMessage> {
       .exhaustive();
   }
 
-  private onDie(): void { this.self.stop(); }
+  private onDie(): void {
+    this.self.stop();
+  }
 }
 
 /**
@@ -113,7 +107,9 @@ class ParkingWatcher extends Actor<WatcherMessage> {
   constructor(
     private readonly probe: WatcherProbe,
     private readonly lostMessage: WorkerLostMessage | null,
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override onReceive(m: WatcherMessage): void {
     match(m)
@@ -202,10 +198,7 @@ const onTypedOpen = (
  * `onSignal` when there is one, and to the death pact otherwise — so only the
  * `watchWith` door can park a death through `StashBuffer`.
  */
-const typedParkingWatcher = (
-  probe: WatcherProbe,
-  lostMessage: WorkerLostMessage | null,
-): Behavior<WatcherMessage> => {
+const typedParkingWatcher = (probe: WatcherProbe, lostMessage: WorkerLostMessage | null): Behavior<WatcherMessage> => {
   const open = { value: false };
   return Behaviors.withStash<WatcherMessage>(4, (stash) =>
     Behaviors.receive<WatcherMessage>((context, message) =>
@@ -225,14 +218,18 @@ class DeadLetterListener extends Actor<DeadLetter> {
   constructor(
     private readonly letters: DeadLetter[],
     private readonly ready: { value: boolean },
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override preStart(): void {
     this.system.eventStream.subscribe(this.self, DeadLetter);
     this.ready.value = true;
   }
 
-  override onReceive(letter: DeadLetter): void { this.letters.push(letter); }
+  override onReceive(letter: DeadLetter): void {
+    this.letters.push(letter);
+  }
 }
 
 const listenForDeadLetters = async (system: ActorSystem): Promise<DeadLetter[]> => {
@@ -338,17 +335,14 @@ describe('a stashed plain-watch Terminated becomes a dead letter — #1098', () 
     const system = newSystem('1098-untyped-watch');
     try {
       const letters = await listenForDeadLetters(system);
-      const watcher = system.spawn(
-        () => new ParkingWatcher(probe, null),
-        'watcher',
-      ) as ActorRef<WatcherMessage>;
+      const watcher = system.spawn(() => new ParkingWatcher(probe, null), 'watcher') as ActorRef<WatcherMessage>;
 
       await parkADeathAndReplayIt(system, watcher, probe);
 
-      await awaitCondition(
-        () => letters.some((letter) => letter.message instanceof Terminated),
-        { timeoutMs: 4_000, label: 'the replayed Terminated reached dead letters' },
-      );
+      await awaitCondition(() => letters.some((letter) => letter.message instanceof Terminated), {
+        timeoutMs: 4_000,
+        label: 'the replayed Terminated reached dead letters',
+      });
       const letter = letters.find((l) => l.message instanceof Terminated) as DeadLetter;
       expect((letter.message as Terminated).actor.path.name).toBe('subject');
       // The watcher that refused it, so the letter says which actor lost the
@@ -374,12 +368,12 @@ describe('a stashed plain-watch Terminated becomes a dead letter — #1098', () 
     const decided: Error[] = [];
     const system = newSystem('1098-typed-watch');
     try {
-      const recordingStrategy = new OneForOneStrategy((error) => { decided.push(error); return Directive.Stop; });
+      const recordingStrategy = new OneForOneStrategy((error) => {
+        decided.push(error);
+        return Directive.Stop;
+      });
       const watcherOptions = ActorOptions.create<WatcherMessage>().withSupervisorStrategy(recordingStrategy);
-      const watcher = system.spawnAnonymous(
-        typedActor<WatcherMessage>(typedParkingWatcher(probe, null)),
-        watcherOptions,
-      );
+      const watcher = system.spawnAnonymous(typedActor<WatcherMessage>(typedParkingWatcher(probe, null)), watcherOptions);
       const subject = system.spawn(Subject, 'subject') as ActorRef<SubjectMessage>;
       watcher.tell({ kind: 'watch', subject });
       await awaitCondition(() => probe.seen.includes('watching'), {

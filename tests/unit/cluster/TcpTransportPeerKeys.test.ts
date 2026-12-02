@@ -42,9 +42,16 @@ function recordingSocket(): RecordingSocket {
     writes: [],
     ended: false,
     destroyed: false,
-    write(data: Uint8Array): boolean { this.writes.push(data); return true; },
-    end(): void { this.ended = true; },
-    destroy(): void { this.destroyed = true; },
+    write(data: Uint8Array): boolean {
+      this.writes.push(data);
+      return true;
+    },
+    end(): void {
+      this.ended = true;
+    },
+    destroy(): void {
+      this.destroyed = true;
+    },
   };
 }
 
@@ -109,7 +116,12 @@ function startTransport(): { transport: TcpTransport; dials: Dial[]; log: Record
 }
 
 function handshake(kind: 'hello' | 'hello-ack', address: NodeAddress): Uint8Array {
-  return encodeFrame({ kind, wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: address.toJSON() });
+  return encodeFrame({
+    kind,
+    wireVersion: CLUSTER_WIRE_VERSION,
+    minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+    self: address.toJSON(),
+  });
 }
 
 /** An accepted socket that has announced `identity`. */
@@ -156,14 +168,15 @@ describe('an inbound connection keeps the one identity it announced (#1814)', ()
     expect(socket.destroyed).toBe(true);
     expect(keysOf(transport)).toEqual([]);
     expect(transport.peers()).toEqual([]);
-    expect(warnings(log).filter((line) => line.startsWith('hello refused: the connection already belongs to')))
-      .toHaveLength(1);
+    expect(warnings(log).filter((line) => line.startsWith('hello refused: the connection already belongs to'))).toHaveLength(1);
   });
 
   test('nothing after the refused hello reaches the handler as either identity', async () => {
     const { transport } = startTransport();
     const delivered: string[] = [];
-    transport.setHandler((from) => { delivered.push(from.toString()); });
+    transport.setHandler((from) => {
+      delivered.push(from.toString());
+    });
     const socket = inboundAnnouncing(transport, first);
 
     internals(transport).onData(socket, handshake('hello', second));
@@ -175,7 +188,9 @@ describe('an inbound connection keeps the one identity it announced (#1814)', ()
   test('a repeated hello naming the same identity changes nothing', async () => {
     const { transport, log } = startTransport();
     const delivered: string[] = [];
-    transport.setHandler((from) => { delivered.push(from.toString()); });
+    transport.setHandler((from) => {
+      delivered.push(from.toString());
+    });
     const socket = inboundAnnouncing(transport, first);
 
     internals(transport).onData(socket, handshake('hello', first));
@@ -202,8 +217,9 @@ describe('a dial keeps the one identity its peer acknowledged with (#1814)', () 
     expect(dial.socket.destroyed).toBe(true);
     expect(keysOf(transport)).toEqual([]);
     expect(transport.peers()).toEqual([]);
-    expect(warnings(log).filter((line) => line.startsWith('hello-ack refused: the connection already belongs to')))
-      .toHaveLength(1);
+    expect(warnings(log).filter((line) => line.startsWith('hello-ack refused: the connection already belongs to'))).toHaveLength(
+      1,
+    );
   });
 
   test('a hello naming a different identity on an acknowledged dial drops it too', async () => {
@@ -259,10 +275,7 @@ describe('a connection gives back every key it holds (#1476)', () => {
 
     // A key left behind maps the address to the closed connection, and the
     // frame went into that instead of a new dial.
-    expect(dials.map((dial) => dial.target)).toEqual([
-      `${dialled.host}:${dialled.port}`,
-      `${dialled.host}:${dialled.port}`,
-    ]);
+    expect(dials.map((dial) => dial.target)).toEqual([`${dialled.host}:${dialled.port}`, `${dialled.host}:${dialled.port}`]);
   });
 
   test('the real peer at the announced identity is taken after its dial closed on its own', async () => {

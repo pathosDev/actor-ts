@@ -41,9 +41,7 @@ const settle = (ms = 60): Promise<void> => new Promise((resolve) => setTimeout(r
 
 /** Collect every span across the flushed batches. */
 function spansOf(payloads: ReadonlyArray<DevToolsStreamPayload>) {
-  return payloads
-    .filter((p): p is SpanBatchPayload => p.kind === 'span-batch')
-    .flatMap((p) => p.spans);
+  return payloads.filter((p): p is SpanBatchPayload => p.kind === 'span-batch').flatMap((p) => p.spans);
 }
 
 describe('SpanTap — tracer installation', () => {
@@ -113,10 +111,12 @@ describe('SpanTap — streaming', () => {
     tap.install((payload) => emitted.push(payload));
     try {
       tap.subscribersChanged(1);
-      tracerOf(system).startSpan('actor.receive', {
-        kind: 'consumer',
-        attributes: { 'actor.path': '/user/a', 'actor.message.type': 'Ping' },
-      }).end();
+      tracerOf(system)
+        .startSpan('actor.receive', {
+          kind: 'consumer',
+          attributes: { 'actor.path': '/user/a', 'actor.message.type': 'Ping' },
+        })
+        .end();
       await settle();
 
       const spans = spansOf(emitted);
@@ -324,10 +324,8 @@ describe('SpanTap — recording every message', () => {
 
       // Both ends clamp, and the answer says what was settled on rather
       // than erroring at a caller who can do nothing about it.
-      expect((await bufferMethod(tap)({ capacity: 10_000 }) as { capacity: number }).capacity)
-        .toBe(20);
-      expect((await bufferMethod(tap)({ capacity: 1 }) as { capacity: number }).capacity)
-        .toBe(TRACING_BUFFER_MINIMUM);
+      expect(((await bufferMethod(tap)({ capacity: 10_000 })) as { capacity: number }).capacity).toBe(20);
+      expect(((await bufferMethod(tap)({ capacity: 1 })) as { capacity: number }).capacity).toBe(TRACING_BUFFER_MINIMUM);
 
       await expect(bufferMethod(tap)({ capacity: 'lots' })).rejects.toThrow('must be a number');
     } finally {
@@ -368,7 +366,7 @@ describe('SpanTap — sender and payload', () => {
     const tap = new SpanTap(system, 100, 20);
     const payloads: DevToolsStreamPayload[] = [];
     tap.install((payload) => payloads.push(payload));
-    tap.subscribersChanged(1);          // also switches payload capture on
+    tap.subscribersChanged(1); // also switches payload capture on
     try {
       const ref = system.spawn(OrderActor, 'orders');
       ref.tell({ kind: 'place', id: 7 });
@@ -539,8 +537,7 @@ describe('SpanTap — restoring the tracing switches', () => {
     const system = newSystem('span-restore-export');
     const exporter = new RecordingTracer();
     system.extension(TracingExtensionId).enable(exporter);
-    const withPayload = () =>
-      exporter.recorded().filter((span) => span.attributes[PAYLOAD_ATTRIBUTE] !== undefined);
+    const withPayload = () => exporter.recorded().filter((span) => span.attributes[PAYLOAD_ATTRIBUTE] !== undefined);
 
     const tap = new SpanTap(system, 100, 20);
     tap.install(() => {});
@@ -791,7 +788,9 @@ class RecordingLogger implements Logger {
 
   constructor(private readonly root: RecordingLogger | null = null) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   /** The warnings mentioning `needle`, so unrelated noise cannot pass. */
   warningsAbout(needle: string): string[] {
@@ -800,9 +799,15 @@ class RecordingLogger implements Logger {
 
   debug(): void {}
   info(): void {}
-  warn(message: string): void { this.sink.warnings.push(message); }
+  warn(message: string): void {
+    this.sink.warnings.push(message);
+  }
   error(): void {}
 
-  withSource(): Logger { return new RecordingLogger(this.sink); }
-  withFields(): Logger { return new RecordingLogger(this.sink); }
+  withSource(): Logger {
+    return new RecordingLogger(this.sink);
+  }
+  withFields(): Logger {
+    return new RecordingLogger(this.sink);
+  }
 }

@@ -1,0 +1,8 @@
+# Commits that only reformatted code, skipped by `git blame` once a clone sets
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# (GitHub's blame view reads this file without any setting). One full hash per
+# line, each with the reason it is here. See CONTRIBUTING.md, "Formatting and
+# linting".
+
+# style: format the repository with Biome (#417)
+f347ef497031a5078ad6592739bd1ddf1e30222e

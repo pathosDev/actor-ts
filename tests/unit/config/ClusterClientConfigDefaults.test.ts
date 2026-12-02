@@ -16,12 +16,7 @@ import {
 } from '../../../src/cluster/ClusterClientReceptionist.js';
 import { EnvelopeTrust } from '../../../src/cluster/EnvelopeTrust.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
-import {
-  encodeFrame,
-  FrameDecoder,
-  type HelloAcknowledgmentMessage,
-  type WireMessage,
-} from '../../../src/cluster/Protocol.js';
+import { encodeFrame, FrameDecoder, type HelloAcknowledgmentMessage, type WireMessage } from '../../../src/cluster/Protocol.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
 import { expectExactOptions } from '../../util/ExactOptions.js';
 import {
@@ -38,11 +33,7 @@ import {
 } from '../../../src/cluster/ClusterClientReceptionistOptions.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import { DEFAULT_ASK_TIMEOUT_MS } from '../../../src/util/Constants.js';
-import {
-  getTcpBackend,
-  type TcpListener,
-  type TcpSocketLike,
-} from '../../../src/runtime/tcp/index.js';
+import { getTcpBackend, type TcpListener, type TcpSocketLike } from '../../../src/runtime/tcp/index.js';
 import { CLUSTER_WIRE_VERSION } from '../../../src/cluster/WireVersion.js';
 
 /**
@@ -175,7 +166,9 @@ function referenceWith(overlay: string): Config {
 
 /** An actor that receives and never answers, so an ask against it can only time out. */
 class SilentActor extends Actor<unknown> {
-  override onReceive(): void { /* deliberately no reply */ }
+  override onReceive(): void {
+    /* deliberately no reply */
+  }
 }
 
 /**
@@ -196,13 +189,18 @@ class FakeCluster {
     },
   };
 
-  constructor(readonly selfAddress: NodeAddress, system: ActorSystem) {
+  constructor(
+    readonly selfAddress: NodeAddress,
+    system: ActorSystem,
+  ) {
     this._envelopeTrust = new EnvelopeTrust(system, system.log, false, []);
   }
 
   _onWire(_kind: string, handler: (message: WireMessage, from: NodeAddress) => void): () => void {
     this.handler = handler;
-    return (): void => { this.handler = null; };
+    return (): void => {
+      this.handler = null;
+    };
   }
 
   deliver(envelope: ClusterClientEnvelopeMessage, from: NodeAddress): void {
@@ -241,9 +239,7 @@ describe('readClusterClientOptionsFromConfig', () => {
   });
 
   test('a partly-set block returns only what was set', () => {
-    const read = readClusterClientOptionsFromConfig(
-      Config.parseString('actor-ts.cluster.client.ask-timeout = 1s'),
-    );
+    const read = readClusterClientOptionsFromConfig(Config.parseString('actor-ts.cluster.client.ask-timeout = 1s'));
     expectExactOptions(read, { askTimeoutMs: 1_000 });
   });
 
@@ -263,12 +259,10 @@ describe('readClusterClientOptionsFromConfig', () => {
   test('the comment-only contact-points key is still read when an operator sets it', () => {
     // The whole point of the comment-only shape: invisible to the leaf-driven
     // guards, and therefore checked by nothing but this.
-    expect(referenceWith('actor-ts.cluster.client.contact-points = ["a@1.2.3.4:2552"]'))
-      .toBeDefined();
+    expect(referenceWith('actor-ts.cluster.client.contact-points = ["a@1.2.3.4:2552"]')).toBeDefined();
     expect(
-      readClusterClientOptionsFromConfig(
-        referenceWith('actor-ts.cluster.client.contact-points = ["a@1.2.3.4:2552"]'),
-      ).contactPoints,
+      readClusterClientOptionsFromConfig(referenceWith('actor-ts.cluster.client.contact-points = ["a@1.2.3.4:2552"]'))
+        .contactPoints,
     ).toEqual(['a@1.2.3.4:2552']);
   });
 
@@ -298,17 +292,14 @@ describe('readClusterClientReceptionistOptionsFromConfig', () => {
   });
 
   test('an absent block yields nothing at all, not a bag of undefined', () => {
-    const read = readClusterClientReceptionistOptionsFromConfig(
-      Config.parseString('actor-ts.system.name = x'),
-    );
+    const read = readClusterClientReceptionistOptionsFromConfig(Config.parseString('actor-ts.system.name = x'));
     expectExactOptions(read, {});
   });
 
   test('the shipped reference.conf resolves to the documented default', () => {
-    expectExactOptions(
-      readClusterClientReceptionistOptionsFromConfig(Config.parseString(REFERENCE_CONF)),
-      { askTimeoutMs: DEFAULT_ASK_TIMEOUT_MS },
-    );
+    expectExactOptions(readClusterClientReceptionistOptionsFromConfig(Config.parseString(REFERENCE_CONF)), {
+      askTimeoutMs: DEFAULT_ASK_TIMEOUT_MS,
+    });
   });
 });
 
@@ -332,8 +323,7 @@ describe('the precedence chain', () => {
   test('the receptionist half layers the same way', () => {
     const config = referenceWith('actor-ts.cluster.client.receptionist.ask-timeout = 800ms');
     expect(withClusterClientReceptionistConfigDefaults({}, config).askTimeoutMs).toBe(800);
-    expect(withClusterClientReceptionistConfigDefaults({ askTimeoutMs: 40 }, config).askTimeoutMs)
-      .toBe(40);
+    expect(withClusterClientReceptionistConfigDefaults({ askTimeoutMs: 40 }, config).askTimeoutMs).toBe(40);
   });
 });
 
@@ -355,9 +345,7 @@ describe('the block reaches the code that reads it', () => {
 
   test('explicit contact points still win over the configured ones', () => {
     const config = referenceWith('actor-ts.cluster.client.contact-points = ["from@file:2552"]');
-    const clusterClientOptions = ClusterClientOptions.create()
-      .withContactPoints(['from@code:2552'])
-      .withSystemName('from-code');
+    const clusterClientOptions = ClusterClientOptions.create().withContactPoints(['from@code:2552']).withSystemName('from-code');
 
     const client = new ClusterClient(clusterClientOptions, config);
     clients.push(client);
@@ -367,8 +355,7 @@ describe('the block reaches the code that reads it', () => {
   test('a client with no contact points in code or config is still refused', () => {
     // The reference layer alone must not make an unconfigured client look
     // valid — which is the other half of shipping contact-points comment-only.
-    expect(() => new ClusterClient({}, Config.parseString(REFERENCE_CONF)))
-      .toThrow(OptionsError);
+    expect(() => new ClusterClient({}, Config.parseString(REFERENCE_CONF))).toThrow(OptionsError);
   });
 
   test('a bad duration in the file is refused exactly like a bad one in code', () => {
@@ -390,13 +377,11 @@ describe('the block reaches the code that reads it', () => {
     // outcomes — with the built-in 5 s still in force the reply arrives long
     // after both `awaitCondition`'s own wait and the bound restated below,
     // which is restated so a change to that default cannot loosen this test.
-    const systemOptions = ActorSystemOptions.create()
-      .withConfig(Config.parseString('actor-ts.cluster.client.receptionist.ask-timeout = 40ms'));
-    const system = ActorSystem.create('receptionist-ask-timeout', systemOptions);
-    const cluster = new FakeCluster(
-      new NodeAddress('receptionist-ask-timeout', '10.0.0.5', 2_552, 'test-run'),
-      system,
+    const systemOptions = ActorSystemOptions.create().withConfig(
+      Config.parseString('actor-ts.cluster.client.receptionist.ask-timeout = 40ms'),
     );
+    const system = ActorSystem.create('receptionist-ask-timeout', systemOptions);
+    const cluster = new FakeCluster(new NodeAddress('receptionist-ask-timeout', '10.0.0.5', 2_552, 'test-run'), system);
     system.spawn(SilentActor, 'silent');
     system.extension(ClusterClientReceptionistId).start(cluster as unknown as Cluster);
 
@@ -428,8 +413,7 @@ describe('the block reaches the code that reads it', () => {
 
     const client = new ClusterClient({}, config);
     clients.push(client);
-    await expect(client.ask('/user/nobody', { kind: 'ping' }))
-      .rejects.toThrow(/timed out after 60ms/);
+    await expect(client.ask('/user/nobody', { kind: 'ping' })).rejects.toThrow(/timed out after 60ms/);
   });
 
   test('the configured ask-timeout is what bounds the wait for a reply', async () => {
@@ -457,8 +441,7 @@ describe('the block reaches the code that reads it', () => {
     // `ask` is called with no explicit timeout, so the number interpolated into
     // the failure is the number the timer was armed with — which is the field,
     // and therefore the config leaf behind it.
-    await expect(client.ask('/user/nobody', { kind: 'ping' }))
-      .rejects.toThrow(/timed out after 120ms/);
+    await expect(client.ask('/user/nobody', { kind: 'ping' })).rejects.toThrow(/timed out after 120ms/);
     // And the clock, so a build that *reports* the configured value while
     // arming the timer with the built-in one is caught as well.  The window is
     // twenty times the configured deadline and half the 5 s default, and it

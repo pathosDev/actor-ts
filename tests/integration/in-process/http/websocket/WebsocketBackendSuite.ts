@@ -61,8 +61,7 @@ type UpgradeHeaders = Readonly<Record<string, string>>;
  * signature instead of `any`, so a Bun release that changes the option shape
  * still fails the compile.
  */
-const WebSocketWithOptions = WebSocket as unknown as
-  new (url: string, options: Bun.WebSocketOptions) => WebSocket;
+const WebSocketWithOptions = WebSocket as unknown as new (url: string, options: Bun.WebSocketOptions) => WebSocket;
 
 /**
  * Dial with optional upgrade headers.  Every other client in this suite uses
@@ -185,9 +184,8 @@ function rawUpgradeStatus(url: string, headers: UpgradeHeaders, timeoutMs = 3000
   put('Sec-WebSocket-Key', key);
   for (const [name, value] of Object.entries(headers)) put(name, value);
 
-  const request = `GET ${resource} HTTP/1.1\r\n`
-    + [...sent.values()].map(([name, value]) => `${name}: ${value}\r\n`).join('')
-    + '\r\n';
+  const request =
+    `GET ${resource} HTTP/1.1\r\n` + [...sent.values()].map(([name, value]) => `${name}: ${value}\r\n`).join('') + '\r\n';
 
   return new Promise((resolve, reject) => {
     const socket = connect(port, target.hostname);
@@ -203,19 +201,16 @@ function rawUpgradeStatus(url: string, headers: UpgradeHeaders, timeoutMs = 3000
       socket.destroy();
       settle();
     };
-    const timer = setTimeout(
-      () => finish(() => reject(new Error(`timeout awaiting upgrade response from ${url}`))),
-      timeoutMs,
-    );
+    const timer = setTimeout(() => finish(() => reject(new Error(`timeout awaiting upgrade response from ${url}`))), timeoutMs);
     socket.on('connect', () => socket.write(request));
     socket.on('data', (chunk: Buffer) => {
       received += chunk.toString('latin1');
       const lineEnd = received.indexOf('\r\n');
       if (lineEnd < 0) return;
       const status = Number(received.slice(0, lineEnd).split(' ')[1]);
-      finish(() => (Number.isInteger(status)
-        ? resolve(status)
-        : reject(new Error(`unparsable status line: ${received.slice(0, lineEnd)}`))));
+      finish(() =>
+        Number.isInteger(status) ? resolve(status) : reject(new Error(`unparsable status line: ${received.slice(0, lineEnd)}`)),
+      );
     });
     socket.on('error', (e: Error) => finish(() => reject(e)));
     socket.on('close', () => finish(() => reject(new Error('socket closed with no status line'))));
@@ -231,11 +226,23 @@ function expectUpgradeRejected(url: string, timeoutMs = 3000, headers?: UpgradeH
     ws.onopen = () => {
       opened = true;
       clearTimeout(timer);
-      try { ws.close(); } catch { /* ignore */ }
+      try {
+        ws.close();
+      } catch {
+        /* ignore */
+      }
       reject(new Error('upgrade should have been rejected but opened'));
     };
-    ws.onerror = () => { clearTimeout(timer); resolve(); };
-    ws.onclose = () => { if (!opened) { clearTimeout(timer); resolve(); } };
+    ws.onerror = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    ws.onclose = () => {
+      if (!opened) {
+        clearTimeout(timer);
+        resolve();
+      }
+    };
   });
 }
 
@@ -246,16 +253,21 @@ export function runWebsocketBackendSuite(label: string, makeBackend: () => HttpS
 
     afterEach(async () => {
       while (bindings.length) {
-        try { await bindings.shift()!.unbind(); } catch { /* ignore */ }
+        try {
+          await bindings.shift()!.unbind();
+        } catch {
+          /* ignore */
+        }
       }
       await Promise.all(systems.splice(0).map((s) => s.terminate().catch(() => {})));
     });
 
     // Bind a route tree using a server actor spawned in a fresh system.
-    async function bindServer(events: string[], makeRoutes: (server: ReturnType<ActorSystem['spawn']>) => Route): Promise<{ base: string; binding: ServerBinding }> {
-      const sysOptions = ActorSystemOptions.create()
-        .withLogger(new NoopLogger())
-        .withLogLevel(LogLevel.Off);
+    async function bindServer(
+      events: string[],
+      makeRoutes: (server: ReturnType<ActorSystem['spawn']>) => Route,
+    ): Promise<{ base: string; binding: ServerBinding }> {
+      const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
       const system = ActorSystem.create(`ws-${label}`, sysOptions);
       systems.push(system);
       const server = system.spawn(() => new TestServer(events), 'ws-server');
@@ -302,8 +314,7 @@ export function runWebsocketBackendSuite(label: string, makeBackend: () => HttpS
 
     test('oversize inbound frame closes the connection', async () => {
       const { base } = await bindServer([], (s) => {
-        const routeOptions = WebsocketRouteOptions.create()
-          .withMaxFrameBytes(64 * 1024);
+        const routeOptions = WebsocketRouteOptions.create().withMaxFrameBytes(64 * 1024);
         return websocket('/ws', s, routeOptions);
       });
       const ws = await wsOpen(`${base}/ws`);
@@ -333,8 +344,7 @@ export function runWebsocketBackendSuite(label: string, makeBackend: () => HttpS
       // ever saw it.  2 MiB is over that default and well under the route's
       // own cap, so only a transport sized from the route can deliver it.
       const { base } = await bindServer([], (s) => {
-        const routeOptions = WebsocketRouteOptions.create()
-          .withMaxFrameBytes(8 * 1024 * 1024);
+        const routeOptions = WebsocketRouteOptions.create().withMaxFrameBytes(8 * 1024 * 1024);
         return websocket('/ws', s, routeOptions);
       });
       const ws = await wsOpen(`${base}/ws`);
@@ -364,8 +374,7 @@ export function runWebsocketBackendSuite(label: string, makeBackend: () => HttpS
       const ws = await wsOpen(`${base}/ws`);
       ws.close();
       await awaitCondition(
-        () => events.some((e) => e.startsWith('connect:'))
-          && events.some((e) => e.startsWith('disconnect:')),
+        () => events.some((e) => e.startsWith('connect:')) && events.some((e) => e.startsWith('disconnect:')),
         { timeoutMs: 4_000, intervalMs: 10, label: 'the server saw both connect and disconnect' },
       );
       expect(events.some((e) => e.startsWith('connect:'))).toBe(true);
@@ -387,20 +396,32 @@ export function runWebsocketBackendSuite(label: string, makeBackend: () => HttpS
       const burst = 20;
 
       await Promise.all(
-        Array.from({ length: burst }, () => new Promise<void>((resolve) => {
-          const ws = new WebSocket(`${base}/ws`);
-          const done = (): void => { ws.onopen = null; ws.onerror = null; resolve(); };
-          ws.onopen = () => { ws.close(); done(); };
-          ws.onerror = () => done();
-        })),
+        Array.from(
+          { length: burst },
+          () =>
+            new Promise<void>((resolve) => {
+              const ws = new WebSocket(`${base}/ws`);
+              const done = (): void => {
+                ws.onopen = null;
+                ws.onerror = null;
+                resolve();
+              };
+              ws.onopen = () => {
+                ws.close();
+                done();
+              };
+              ws.onerror = () => done();
+            }),
+        ),
       );
       // The bug this guards is *missing* disconnects, so wait for them: a
       // fixed second is both slower than the healthy case and, on a loaded
       // runner, not necessarily longer than the unhealthy one.
-      await awaitCondition(
-        () => events.filter((e) => e.startsWith('disconnect:')).length >= burst,
-        { timeoutMs: 4_000, intervalMs: 10, label: `all ${burst} bursted connections disconnected` },
-      );
+      await awaitCondition(() => events.filter((e) => e.startsWith('disconnect:')).length >= burst, {
+        timeoutMs: 4_000,
+        intervalMs: 10,
+        label: `all ${burst} bursted connections disconnected`,
+      });
       // Both counts are exact, and a poll returns on the event that reaches
       // the target — so leave a beat for a surplus to show up.
       await sleep(50);
@@ -420,7 +441,7 @@ export function runWebsocketBackendSuite(label: string, makeBackend: () => HttpS
       // sockets, and this delay is the losing arm of the race that proves it.
       const done = await Promise.race([
         binding.unbind(500).then(() => 'unbound'),
-        sleep(4000).then(() => 'timeout'),  // the elapsed time IS the assertion
+        sleep(4000).then(() => 'timeout'), // the elapsed time IS the assertion
       ]);
       expect(done).toBe('unbound');
     });
@@ -451,7 +472,8 @@ export function runWebsocketBackendSuite(label: string, makeBackend: () => HttpS
       // carrying no `Sec-WebSocket-Accept` instead of handing the socket
       // over, and the handshake never completed.
       const { base } = await bindServer([], (s) =>
-        withMiddleware(securityHeaders(), withMiddleware(requestId(), websocket('/ws', s))));
+        withMiddleware(securityHeaders(), withMiddleware(requestId(), websocket('/ws', s))),
+      );
 
       const ws = await wsOpen(`${base}/ws`);
       ws.send(JSON.stringify({ kind: 'ping', n: 3 }));
@@ -556,7 +578,10 @@ export function runWebsocketBackendSuite(label: string, makeBackend: () => HttpS
       const { base } = await bindServer([], (s) =>
         concat(
           websocket('/ws', s),
-          path('health', get(() => completeText(Status.OK, 'ok'))),
+          path(
+            'health',
+            get(() => completeText(Status.OK, 'ok')),
+          ),
         ),
       );
       const httpBase = base.replace('ws://', 'http://');
@@ -576,9 +601,7 @@ export function runWebsocketBackendSuite(label: string, makeBackend: () => HttpS
       test('a peer that answers no ping is dropped, and the route admits the next client', async () => {
         const events: string[] = [];
         const { base } = await bindServer(events, (s) => {
-          const routeOptions = WebsocketRouteOptions.create()
-            .withHeartbeatIntervalMs(HEARTBEAT_MS)
-            .withMaxConnections(1);
+          const routeOptions = WebsocketRouteOptions.create().withHeartbeatIntervalMs(HEARTBEAT_MS).withMaxConnections(1);
           return websocket('/ws', s, routeOptions);
         });
         const silent = await silentPeer(`${base}/ws`);
@@ -635,15 +658,20 @@ function silentPeer(url: string): Promise<{ readonly closed: Promise<void>; dest
   const target = new URL(url);
   const port = Number(target.port);
   const key = randomBytes(16).toString('base64');
-  const request = `GET ${target.pathname} HTTP/1.1\r\n`
+  const request =
+    `GET ${target.pathname} HTTP/1.1\r\n`
     + `Host: ${target.hostname}:${port}\r\n`
     + 'Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\n'
     + `Sec-WebSocket-Key: ${key}\r\n\r\n`;
   return new Promise((resolve, reject) => {
     const socket = connect(port, target.hostname);
     let upgraded = false;
-    let markClosed = (): void => { /* replaced below */ };
-    const closed = new Promise<void>((done) => { markClosed = done; });
+    let markClosed = (): void => {
+      /* replaced below */
+    };
+    const closed = new Promise<void>((done) => {
+      markClosed = done;
+    });
     const timer = setTimeout(() => {
       socket.destroy();
       reject(new Error(`timeout awaiting the upgrade from ${url}`));
@@ -661,7 +689,9 @@ function silentPeer(url: string): Promise<{ readonly closed: Promise<void>; dest
       clearTimeout(timer);
       resolve({ closed, destroy: () => socket.destroy() });
     });
-    socket.on('error', () => { /* observed as the close that follows */ });
+    socket.on('error', () => {
+      /* observed as the close that follows */
+    });
     socket.on('close', () => {
       clearTimeout(timer);
       markClosed();

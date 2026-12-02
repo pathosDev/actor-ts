@@ -55,7 +55,7 @@ export class DevToolsExtension implements Extension {
     if (this.server !== null) {
       throw new Error(
         'DevTools is already attached on this ActorSystem without a binding of its own — '
-        + 'mounted into another server, or its bind still in flight. Call detach() first.',
+          + 'mounted into another server, or its bind still in flight. Call detach() first.',
       );
     }
     const server = this.createServer(options, 'attach');
@@ -156,11 +156,7 @@ export class DevToolsExtension implements Extension {
     // Tear down with the rest of the service layer, so a SIGTERM
     // releases the port and stops the taps instead of leaving a
     // half-instrumented system behind.
-    this.system.extension(CoordinatedShutdownId).addFrameworkTask(
-      Phases.ServiceUnbind,
-      'devtools-detach',
-      () => this.detach(),
-    );
+    this.system.extension(CoordinatedShutdownId).addFrameworkTask(Phases.ServiceUnbind, 'devtools-detach', () => this.detach());
     // A bare `system.terminate()` — still the default — runs no phase, so
     // the task above never fires for the many programs that just
     // terminate; only a signal, an explicit `run()` or

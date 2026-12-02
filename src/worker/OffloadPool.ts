@@ -133,7 +133,10 @@ export class OffloadPool {
     this.idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_OFFLOAD_IDLE_TIMEOUT_MS;
     this.taskTimeoutMs = options.taskTimeoutMs ?? DEFAULT_OFFLOAD_TASK_TIMEOUT_MS;
     this.budget = new RestartBudget(
-      { maxRetries: options.maxRestarts ?? DEFAULT_MAX_RESTARTS, withinTimeRangeMs: options.restartWindowMs ?? DEFAULT_RESTART_WINDOW_MS },
+      {
+        maxRetries: options.maxRestarts ?? DEFAULT_MAX_RESTARTS,
+        withinTimeRangeMs: options.restartWindowMs ?? DEFAULT_RESTART_WINDOW_MS,
+      },
       system.clock,
     );
   }
@@ -152,11 +155,7 @@ export class OffloadPool {
     const resolved = withOffloadPoolConfigDefaults(options, system.config);
     new OffloadPoolOptionsValidator().validate(resolved);
     const pool = new OffloadPool(system, resolved);
-    system.extension(CoordinatedShutdownId).addFrameworkTask(
-      Phases.ServiceStop,
-      POOL_SHUTDOWN_TASK_NAME,
-      () => pool.terminate(),
-    );
+    system.extension(CoordinatedShutdownId).addFrameworkTask(Phases.ServiceStop, POOL_SHUTDOWN_TASK_NAME, () => pool.terminate());
     system._beforeTerminate(() => pool.terminate());
     if (resolved.warmUp ?? DEFAULT_OFFLOAD_WARM_UP) void pool.warmUp();
     return pool;
@@ -210,10 +209,14 @@ export class OffloadPool {
   }
 
   /** Tasks waiting for a worker. */
-  get queueDepth(): number { return this.queue.length; }
+  get queueDepth(): number {
+    return this.queue.length;
+  }
 
   /** Workers alive right now, spawning ones included. */
-  get workerCount(): number { return this.slots.size + this.spawning.size; }
+  get workerCount(): number {
+    return this.slots.size + this.spawning.size;
+  }
 
   /** Spawn every worker up to `size` now, so the first tasks pay no spawn latency. */
   async warmUp(): Promise<void> {
@@ -231,7 +234,8 @@ export class OffloadPool {
     if (this.closed) return;
     this.closed = true;
     this.system.extension(CoordinatedShutdownId).removeTask(Phases.ServiceStop, POOL_SHUTDOWN_TASK_NAME);
-    for (const pending of this.queue.splice(0)) this.settle(pending, null, new OffloadPoolUnavailableError('the pool is terminating'));
+    for (const pending of this.queue.splice(0))
+      this.settle(pending, null, new OffloadPoolUnavailableError('the pool is terminating'));
     for (const resume of this.waiting.splice(0)) resume();
     const terminations: Array<Promise<void>> = [];
     for (const slot of [...this.slots.values()]) {
@@ -280,7 +284,10 @@ export class OffloadPool {
       return;
     }
     slot.running = pending;
-    if (slot.idleTimer !== null) { slot.idleTimer.cancel(); slot.idleTimer = null; }
+    if (slot.idleTimer !== null) {
+      slot.idleTimer.cancel();
+      slot.idleTimer = null;
+    }
     if (pending.timeoutMs > 0) {
       pending.deadline = this.system.scheduler.scheduleOnceFunction(pending.timeoutMs, () => this.onDeadline(slot, pending));
     }
@@ -323,23 +330,20 @@ export class OffloadPool {
   }
 
   private settle(pending: PendingRun, result: unknown, error: Error | null): void {
-    if (pending.deadline !== null) { pending.deadline.cancel(); pending.deadline = null; }
+    if (pending.deadline !== null) {
+      pending.deadline.cancel();
+      pending.deadline = null;
+    }
     if (pending.onAbort !== null && pending.signal !== undefined) {
       pending.signal.removeEventListener('abort', pending.onAbort);
       pending.onAbort = null;
     }
     const task = describeTask(pending.task);
     const outcome = error === null ? 'ok' : outcomeOf(error);
-    metricsOf(this.system).counter(
-      'offload_tasks_total',
-      { task, outcome },
-      { help: 'Offloaded task runs by outcome.' },
-    ).inc();
-    metricsOf(this.system).histogram(
-      'offload_task_seconds',
-      { task },
-      { help: 'Wall time of an offloaded task, from run() to its settlement.' },
-    ).observe((this.system.clock.now() - pending.startedAtMs) / 1_000);
+    metricsOf(this.system).counter('offload_tasks_total', { task, outcome }, { help: 'Offloaded task runs by outcome.' }).inc();
+    metricsOf(this.system)
+      .histogram('offload_task_seconds', { task }, { help: 'Wall time of an offloaded task, from run() to its settlement.' })
+      .observe((this.system.clock.now() - pending.startedAtMs) / 1_000);
     if (error === null) pending.resolve(result);
     else pending.reject(error);
   }
@@ -398,7 +402,10 @@ export class OffloadPool {
   private onWorkerGone(slot: Slot, detail: string): void {
     if (this.slots.get(slot.index) !== slot) return;
     this.slots.delete(slot.index);
-    if (slot.idleTimer !== null) { slot.idleTimer.cancel(); slot.idleTimer = null; }
+    if (slot.idleTimer !== null) {
+      slot.idleTimer.cancel();
+      slot.idleTimer = null;
+    }
     const running = slot.running;
     slot.running = null;
     if (running !== null) this.settle(running, null, new OffloadWorkerLostError(describeTask(running.task), detail));
@@ -408,7 +415,7 @@ export class OffloadPool {
       this.exhausted = true;
       this.system.log.error(
         `[offload] worker ${slot.index} died (${detail}) and the restart budget is spent after `
-        + `${this.budget.recordedRestarts} restarts — the pool spawns no worker again; every run fails from here on`,
+          + `${this.budget.recordedRestarts} restarts — the pool spawns no worker again; every run fails from here on`,
       );
       for (const pending of this.queue.splice(0)) {
         this.settle(pending, null, new OffloadPoolUnavailableError('the restart budget is spent'));
@@ -418,9 +425,10 @@ export class OffloadPool {
     // `registerRestart` records nothing under an unlimited allowance, so the
     // tally would read 0 for every replacement; the line says what is true
     // instead, as `WorkerCluster`'s respawn line does (#1255).
-    const budgetDetail = (this.options.maxRestarts ?? DEFAULT_MAX_RESTARTS) < 0
-      ? 'restart budget unlimited'
-      : `restart ${this.budget.recordedRestarts}`;
+    const budgetDetail =
+      (this.options.maxRestarts ?? DEFAULT_MAX_RESTARTS) < 0
+        ? 'restart budget unlimited'
+        : `restart ${this.budget.recordedRestarts}`;
     this.system.log.warn(`[offload] worker ${slot.index} died (${detail}); replacing it (${budgetDetail})`);
     this.pump();
   }
@@ -430,11 +438,18 @@ export class OffloadPool {
     if (this.slots.get(slot.index) !== slot) return;
     slot.retiring = true;
     this.slots.delete(slot.index);
-    if (slot.idleTimer !== null) { slot.idleTimer.cancel(); slot.idleTimer = null; }
+    if (slot.idleTimer !== null) {
+      slot.idleTimer.cancel();
+      slot.idleTimer = null;
+    }
     const running = slot.running;
     slot.running = null;
     if (running !== null) this.settle(running, null, new OffloadWorkerLostError(describeTask(running.task), reason));
-    try { await slot.worker.terminate(); } catch { /* best effort, the backend says so */ }
+    try {
+      await slot.worker.terminate();
+    } catch {
+      /* best effort, the backend says so */
+    }
   }
 
   /**
@@ -447,24 +462,34 @@ export class OffloadPool {
     if (this.slots.get(slot.index) !== slot) return;
     this.slots.delete(slot.index);
     slot.retiring = true;
-    if (slot.idleTimer !== null) { slot.idleTimer.cancel(); slot.idleTimer = null; }
+    if (slot.idleTimer !== null) {
+      slot.idleTimer.cancel();
+      slot.idleTimer = null;
+    }
     const replaced = !this.closed && this.budget.registerRestart();
     if (!this.closed && !replaced) {
       this.exhausted = true;
       this.system.log.error(
         `[offload] worker ${slot.index} ${reason} and the restart budget is spent after `
-        + `${this.budget.recordedRestarts} restarts — the pool spawns no worker again; every run fails from here on`,
+          + `${this.budget.recordedRestarts} restarts — the pool spawns no worker again; every run fails from here on`,
       );
       for (const pending of this.queue.splice(0)) {
         this.settle(pending, null, new OffloadPoolUnavailableError('the restart budget is spent'));
       }
     }
-    try { await slot.worker.terminate(); } catch { /* best effort */ }
+    try {
+      await slot.worker.terminate();
+    } catch {
+      /* best effort */
+    }
     if (replaced) this.pump();
   }
 
   private armIdle(slot: Slot): void {
-    if (slot.idleTimer !== null) { slot.idleTimer.cancel(); slot.idleTimer = null; }
+    if (slot.idleTimer !== null) {
+      slot.idleTimer.cancel();
+      slot.idleTimer = null;
+    }
     if (this.idleTimeoutMs <= 0) return;
     slot.idleTimer = this.system.scheduler.scheduleOnceFunction(this.idleTimeoutMs, () => this.onIdle(slot));
   }
@@ -476,7 +501,9 @@ export class OffloadPool {
   }
 
   private awaitQueueSlot(): Promise<void> {
-    return new Promise<void>((resolve) => { this.waiting.push(resolve); });
+    return new Promise<void>((resolve) => {
+      this.waiting.push(resolve);
+    });
   }
 
   private queueDepthGauge() {
@@ -496,10 +523,9 @@ export class OffloadPool {
       // The memo keeps the resolved backend across spawns; the resolver behind
       // it reports a backend that declares no error containment once, before
       // the first worker exists (#1288).
-      const backend = this.backend ?? (this.backend = await resolveWorkerBackend(
-        this.options.backend,
-        (message) => this.reportUncontainedBackend(message),
-      ));
+      const backend =
+        this.backend
+        ?? (this.backend = await resolveWorkerBackend(this.options.backend, (message) => this.reportUncontainedBackend(message)));
       if (this.closed) return;
       const worker = backend.spawn(this.bootstrapUrl(), { name: `offload-${index}` });
       const slot: Slot = { index, worker, ready: false, running: null, idleTimer: null, retiring: false };
@@ -558,7 +584,9 @@ export class OffloadExtension implements Extension {
   }
 
   /** Whether the default pool has been built — a system that never offloads has none. */
-  get started(): boolean { return this._pool !== null; }
+  get started(): boolean {
+    return this._pool !== null;
+  }
 }
 
 export const OffloadExtensionId = extensionId<OffloadExtension>('offload', (system) => new OffloadExtension(system));

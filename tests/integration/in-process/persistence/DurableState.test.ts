@@ -14,7 +14,7 @@ import {
 import { gracefulStop } from '../../../../src/pattern/GracefulStop.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
 
-type KV = { readonly map: Record<string, string>; };
+type KV = { readonly map: Record<string, string> };
 type Command =
   | { kind: 'set'; key: string; value: string; replyTo: import('../../../../src/ActorRef.js').ActorRef }
   | { kind: 'get'; key: string; replyTo: import('../../../../src/ActorRef.js').ActorRef };
@@ -31,7 +31,8 @@ class KVActor extends DurableStateActor<Command, KV> {
   }
 }
 
-const kvActor = (store: DurableStateStore, id: string): ActorFactory<Command> =>
+const kvActor =
+  (store: DurableStateStore, id: string): ActorFactory<Command> =>
   () => {
     const durableStateOptions = DurableStateOptions.create<KV>()
       .withPersistenceId(id)
@@ -56,7 +57,11 @@ describe('InMemoryDurableStateStore', () => {
     const store = new InMemoryDurableStateStore();
     await store.upsert('b', 0, { n: 1 });
     let caught: unknown = null;
-    try { await store.upsert('b', 0, { n: 2 }); } catch (e) { caught = e; }
+    try {
+      await store.upsert('b', 0, { n: 2 });
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(DurableStateConcurrencyError);
   });
 
@@ -80,9 +85,7 @@ describe('InMemoryDurableStateStore', () => {
 
 describe('DurableStateActor', () => {
   const newSys = (): ActorSystem => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     return ActorSystem.create('ds-test', sysOptions);
   };
 
@@ -92,7 +95,9 @@ describe('DurableStateActor', () => {
     const reply: unknown[] = [];
 
     class Sink extends (await import('../../../../src/Actor.js')).Actor<{ kind: string }> {
-      override onReceive(m: { kind: string }): void { reply.push(m); }
+      override onReceive(m: { kind: string }): void {
+        reply.push(m);
+      }
     }
     const sink = sys.spawnAnonymous(Sink);
 
@@ -101,7 +106,8 @@ describe('DurableStateActor', () => {
     // The `ok` reply is sent *after* `persist` resolves, so it is exactly the
     // "the write is durable" marker the restart depends on (#418).
     await awaitCondition(() => reply.length === 1, {
-      timeoutMs: 4_000, label: 'the set was acknowledged after persisting',
+      timeoutMs: 4_000,
+      label: 'the set was acknowledged after persisting',
     });
     // The restart below reuses the same persistence id, so the first instance has
     // to be really gone and not merely asked to stop.  `gracefulStop` resolves on
@@ -111,7 +117,8 @@ describe('DurableStateActor', () => {
     const restarted = sys.spawnAnonymous(kvActor(store, 'user-1'));
     restarted.tell({ kind: 'get', key: 'name', replyTo: sink });
     await awaitCondition(() => reply.length === 2, {
-      timeoutMs: 4_000, label: 'the restarted actor answered the get',
+      timeoutMs: 4_000,
+      label: 'the restarted actor answered the get',
     });
 
     // Last reply should be the 'alice' value.

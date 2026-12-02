@@ -73,13 +73,17 @@ function tableAfter(page: string, heading: string): Row[] {
 
 /** Silence from `origin` until `decide` first satisfies `holds` — φ only rises in silence, so a binary search. */
 function crossing(
-  detector: PhiAccrualFailureDetector, peer: NodeAddress, origin: number, holds: (verdict: string) => boolean,
+  detector: PhiAccrualFailureDetector,
+  peer: NodeAddress,
+  origin: number,
+  holds: (verdict: string) => boolean,
 ): number {
   let low = origin;
   let high = origin + 120_000;
   while (low < high) {
     const middle = Math.floor((low + high) / 2);
-    if (holds(detector.decide(peer, middle))) high = middle; else low = middle + 1;
+    if (holds(detector.decide(peer, middle))) high = middle;
+    else low = middle + 1;
   }
   return low - origin;
 }

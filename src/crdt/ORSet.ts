@@ -1,11 +1,7 @@
 import { TAG_ENTROPY_CHARACTERS } from './Constants.js';
 import type { Crdt, CrdtIdentityFunction, ReplicaId } from './Crdt.js';
 import { randomId } from '../util/RandomString.js';
-import {
-  assertPlainObject,
-  assertStringArray,
-  safeEntries,
-} from './CrdtWireValidation.js';
+import { assertPlainObject, assertStringArray, safeEntries } from './CrdtWireValidation.js';
 
 /**
  * Observed-Remove Set.  Like a regular set with `add` / `remove` —
@@ -74,10 +70,7 @@ export class ORSet<E> implements Crdt<ORSet<E>> {
   ) {}
 
   static empty<E>(options: ORSetOptions<E> = {}): ORSet<E> {
-    return new ORSet<E>(
-      new Map(), new Map(),
-      options.identity ?? (defaultIdentity as (e: E) => string),
-    );
+    return new ORSet<E>(new Map(), new Map(), options.identity ?? (defaultIdentity as (e: E) => string));
   }
 
   add(replica: ReplicaId, element: E): ORSet<E> {
@@ -97,10 +90,12 @@ export class ORSet<E> implements Crdt<ORSet<E>> {
     const tagPrefix = `${replica}#`;
     const liveTags = this.elements.get(key)?.tags;
     const removedTags = this.tombstones.get(key);
-    const tag = tagPrefix + randomId(TAG_ENTROPY_CHARACTERS, (suffix) => {
-      const candidate = tagPrefix + suffix;
-      return liveTags?.has(candidate) === true || removedTags?.has(candidate) === true;
-    });
+    const tag =
+      tagPrefix
+      + randomId(TAG_ENTROPY_CHARACTERS, (suffix) => {
+        const candidate = tagPrefix + suffix;
+        return liveTags?.has(candidate) === true || removedTags?.has(candidate) === true;
+      });
 
     const nextElements = new Map(this.elements);
     const existing = nextElements.get(key);
@@ -189,7 +184,7 @@ export class ORSet<E> implements Crdt<ORSet<E>> {
       if (theirs) for (const tag of theirs.tags) if (!vetoedTags.has(tag)) merged.add(tag);
       if (merged.size > 0) {
         // Prefer the locally-known element; fall back to the peer's.
-        const element = ours?.element ?? theirs?.element as E;
+        const element = ours?.element ?? (theirs?.element as E);
         mergedElements.set(key, { element, tags: merged });
       }
     }
@@ -223,9 +218,7 @@ export class ORSet<E> implements Crdt<ORSet<E>> {
     // the property keeps the encode honest; the decoder is what rejects it.
     return {
       kind: 'ORSet',
-      elements: Object.fromEntries(
-        Array.from(this.elements, ([key, entry]) => [key, Array.from(entry.tags)] as const),
-      ),
+      elements: Object.fromEntries(Array.from(this.elements, ([key, entry]) => [key, Array.from(entry.tags)] as const)),
       elementValues: Object.fromEntries(
         Array.from(this.elements, ([key, entry]) => [key, JSON.stringify(entry.element)] as const),
       ),
@@ -289,9 +282,7 @@ export class ORSet<E> implements Crdt<ORSet<E>> {
       // `elementValues` — fall back to JSON.parse(key) which is
       // exactly the default-identity round-trip.
       const raw = json.elementValues?.[wireKey];
-      const element: E = raw !== undefined
-        ? (JSON.parse(raw) as E)
-        : (JSON.parse(wireKey) as E);
+      const element: E = raw !== undefined ? (JSON.parse(raw) as E) : (JSON.parse(wireKey) as E);
       const key = custom === undefined ? wireKey : custom(element);
       if (key !== wireKey) localKeys.set(wireKey, key);
       const existing = elements.get(key);
@@ -340,7 +331,7 @@ function unionMapOfSets(
   const keys = new Set<string>([...ours.keys(), ...theirs.keys()]);
   for (const key of keys) {
     const merged = new Set<string>(ours.get(key) ?? []);
-    for (const tag of (theirs.get(key) ?? [])) merged.add(tag);
+    for (const tag of theirs.get(key) ?? []) merged.add(tag);
     if (merged.size > 0) out.set(key, merged);
   }
   return out;
@@ -359,13 +350,9 @@ function mapOfSetsEqual(
   return true;
 }
 
-function mapOfSetsToObject(
-  map: ReadonlyMap<string, ReadonlySet<string>>,
-): Record<string, string[]> {
+function mapOfSetsToObject(map: ReadonlyMap<string, ReadonlySet<string>>): Record<string, string[]> {
   // See `toJSON` — assignment would silently drop a `__proto__` element key.
-  return Object.fromEntries(
-    Array.from(map, ([key, tagSet]) => [key, Array.from(tagSet)] as const),
-  );
+  return Object.fromEntries(Array.from(map, ([key, tagSet]) => [key, Array.from(tagSet)] as const));
 }
 
 /**

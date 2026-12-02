@@ -301,11 +301,16 @@ export abstract class BrokerActor<
   protected reportAcknowledgmentFailure(source: string, cause: Error): void {
     this.log.warn(
       `${this.constructor.name}: acknowledging a delivery from '${source}' failed — `
-      + `the broker will redeliver it: ${redactErrorCredentials(cause).message}`,
+        + `the broker will redeliver it: ${redactErrorCredentials(cause).message}`,
     );
-    this.system.eventStream.publish(new BrokerAcknowledgmentFailed(
-      this.self.path.toString(), this.redactedEndpointLabel(), source, redactErrorCredentials(cause),
-    ));
+    this.system.eventStream.publish(
+      new BrokerAcknowledgmentFailed(
+        this.self.path.toString(),
+        this.redactedEndpointLabel(),
+        source,
+        redactErrorCredentials(cause),
+      ),
+    );
   }
 
   /**
@@ -327,14 +332,17 @@ export abstract class BrokerActor<
     const action = policy.action;
     this.log.warn(
       `${this.constructor.name}: ${description} failed delivery attempt ${attempt} of ${policy.maxAttempts} — `
-      + (action === 'dead-letter'
-        ? 'settled so the broker stops redelivering it, and sent to dead letters'
-        : 'settled so the broker stops redelivering it, and dropped'),
+        + (action === 'dead-letter'
+          ? 'settled so the broker stops redelivering it, and sent to dead letters'
+          : 'settled so the broker stops redelivering it, and dropped'),
     );
-    metricsOf(this.system).counter(
-      'broker_messages_dead_lettered_total', { broker, action },
-      { help: 'Deliveries a broker actor\'s poison-message policy gave up on after maxAttempts failures.' },
-    ).inc();
+    metricsOf(this.system)
+      .counter(
+        'broker_messages_dead_lettered_total',
+        { broker, action },
+        { help: "Deliveries a broker actor's poison-message policy gave up on after maxAttempts failures." },
+      )
+      .inc();
     if (action === 'dead-letter') {
       this.system.deadLetters.tell(new DeadLetter(delivery, null, this.self));
     }
@@ -503,7 +511,9 @@ export abstract class BrokerActor<
    * option every broker advertised but only three reset would be a knob that
    * silently severs healthy connections on the other eleven (#753).
    */
-  protected idleTimeoutMs(): number | undefined { return undefined; }
+  protected idleTimeoutMs(): number | undefined {
+    return undefined;
+  }
 
   /**
    * How long one `connectImplementation` may take before the attempt is
@@ -513,7 +523,9 @@ export abstract class BrokerActor<
    * nothing, which is why the default of that hook warns rather than doing
    * nothing quietly.
    */
-  protected connectTimeoutMs(): number | undefined { return undefined; }
+  protected connectTimeoutMs(): number | undefined {
+    return undefined;
+  }
 
   /**
    * Abort an in-flight `connectImplementation` so its own promise rejects.
@@ -537,12 +549,11 @@ export abstract class BrokerActor<
    * with no connect deadline must not be told one passed.
    */
   protected abortConnectAttempt(cause: Error): void {
-    const elapsed = cause instanceof CircuitBreakerTimeoutError
-      ? 'the circuit breaker\'s call-timeout elapsed'
-      : 'connect deadline elapsed';
+    const elapsed =
+      cause instanceof CircuitBreakerTimeoutError ? "the circuit breaker's call-timeout elapsed" : 'connect deadline elapsed';
     this.log.warn(
       `${this.constructor.name}: ${elapsed}, but this actor cannot abort an in-flight connect — `
-      + `the attempt to ${this.redactedEndpointLabel()} keeps running`,
+        + `the attempt to ${this.redactedEndpointLabel()} keeps running`,
     );
   }
 
@@ -653,8 +664,7 @@ export abstract class BrokerActor<
    * (a `Map` iteration sees entries added while it runs).
    */
   private _canApplySubscriptionNow(): boolean {
-    return this._state === 'connected'
-      || (this._state === 'connecting' && this._subscriptionsApplied);
+    return this._state === 'connected' || (this._state === 'connecting' && this._subscriptionsApplied);
   }
 
   /**
@@ -694,9 +704,7 @@ export abstract class BrokerActor<
     try {
       await this.applySubscription(key, subscription);
     } catch (e) {
-      this.log.warn(
-        `${this.constructor.name}: could not establish subscription '${key}': ${(e as Error).message}`,
-      );
+      this.log.warn(`${this.constructor.name}: could not establish subscription '${key}': ${(e as Error).message}`);
     }
   }
 
@@ -704,9 +712,7 @@ export abstract class BrokerActor<
     try {
       await this.revokeSubscription(key);
     } catch (e) {
-      this.log.warn(
-        `${this.constructor.name}: could not revoke subscription '${key}': ${(e as Error).message}`,
-      );
+      this.log.warn(`${this.constructor.name}: could not revoke subscription '${key}': ${(e as Error).message}`);
     }
   }
 
@@ -854,7 +860,7 @@ export abstract class BrokerActor<
       return false;
     }
     if (this._outboundBuffer.length >= limit) {
-      this._outboundBuffer.shift();  // drop oldest (FIFO eviction)
+      this._outboundBuffer.shift(); // drop oldest (FIFO eviction)
       this.system.eventStream.publish(new BrokerBufferOverflow(this.self.path.toString(), limit));
     }
     this._outboundBuffer.push(env);
@@ -862,10 +868,14 @@ export abstract class BrokerActor<
   }
 
   /** Current connection state — exposed for tests / health probes. */
-  protected get connectionState(): ConnectionState { return this._state; }
+  protected get connectionState(): ConnectionState {
+    return this._state;
+  }
 
   /** Buffer size — exposed for tests. */
-  protected get outboundBufferSize(): number { return this._outboundBuffer.length; }
+  protected get outboundBufferSize(): number {
+    return this._outboundBuffer.length;
+  }
 
   /* ------------------------------- Lifecycle ------------------------------ */
 
@@ -891,8 +901,7 @@ export abstract class BrokerActor<
     this._circuitBreakerUnsubscribe?.();
     this._circuitBreakerUnsubscribe = null;
     if (this._shutdownTaskName !== null) {
-      this.system.extension(CoordinatedShutdownId)
-        .removeTask(Phases.ServiceStop, this._shutdownTaskName);
+      this.system.extension(CoordinatedShutdownId).removeTask(Phases.ServiceStop, this._shutdownTaskName);
       this._shutdownTaskName = null;
     }
     this._scheduledReconnectCancel?.();
@@ -946,26 +955,22 @@ export abstract class BrokerActor<
    */
   private _registerShutdownTask(): void {
     const name = `broker-stop-${this.self.path.toString()}`;
-    const registered = this.system.extension(CoordinatedShutdownId).addFrameworkTask(
-      Phases.ServiceStop,
-      name,
-      async () => {
-        // First, for the reason `postStop` sets it first: a reconnect attempt
-        // already past its entry check is parked in the subclass's connect,
-        // and when it resumes it must abandon what it opened.  Without the
-        // flag it adopted the connection after the teardown below had cleared
-        // the transport gate, so `postStop`'s own `_closeTransport()` later
-        // returned at its first line and the handle was never closed (#1223).
-        this._stopped = true;
-        // Stop the reconnect loop: reconnecting mid-shutdown would re-open the
-        // very transport this task exists to close.
-        this._scheduledReconnectCancel?.();
-        this._scheduledReconnectCancel = null;
-        if (this._transportOpened) this._state = 'disconnecting';
-        await this._closeTransport();
-        this._state = 'disconnected';
-      },
-    );
+    const registered = this.system.extension(CoordinatedShutdownId).addFrameworkTask(Phases.ServiceStop, name, async () => {
+      // First, for the reason `postStop` sets it first: a reconnect attempt
+      // already past its entry check is parked in the subclass's connect,
+      // and when it resumes it must abandon what it opened.  Without the
+      // flag it adopted the connection after the teardown below had cleared
+      // the transport gate, so `postStop`'s own `_closeTransport()` later
+      // returned at its first line and the handle was never closed (#1223).
+      this._stopped = true;
+      // Stop the reconnect loop: reconnecting mid-shutdown would re-open the
+      // very transport this task exists to close.
+      this._scheduledReconnectCancel?.();
+      this._scheduledReconnectCancel = null;
+      if (this._transportOpened) this._state = 'disconnecting';
+      await this._closeTransport();
+      this._state = 'disconnected';
+    });
     this._shutdownTaskName = registered ? name : null;
   }
 
@@ -1008,11 +1013,14 @@ export abstract class BrokerActor<
   private _mergeLayers(defaults: Partial<S>, fromConfig: Partial<S>): S {
     const merged = mergeOptions<S>(defaults, fromConfig, this._ctorOptions);
     for (const group of this.leafMergedOptionGroups()) {
-      const layers = [defaults[group], fromConfig[group], this._ctorOptions[group]]
-        .filter((layer): layer is NonNullable<typeof layer> => typeof layer === 'object' && layer !== null);
+      const layers = [defaults[group], fromConfig[group], this._ctorOptions[group]].filter(
+        (layer): layer is NonNullable<typeof layer> => typeof layer === 'object' && layer !== null,
+      );
       if (layers.length < 2) continue;
       (merged as Record<keyof S, unknown>)[group] = mergeOptions<object>(
-        layers[0] as object, layers[1] as object, (layers[2] ?? {}) as object,
+        layers[0] as object,
+        layers[1] as object,
+        (layers[2] ?? {}) as object,
       );
     }
     return merged;
@@ -1029,7 +1037,7 @@ export abstract class BrokerActor<
     if (missing.length > 0) {
       throw new BrokerOptionsError(
         `${this.constructor.name} missing required options: ${missing.join(', ')}.  `
-        + `Pass them in the constructor or under HOCON path '${this.configKey()}'.`,
+          + `Pass them in the constructor or under HOCON path '${this.configKey()}'.`,
         this.configKey(),
       );
     }
@@ -1092,9 +1100,7 @@ export abstract class BrokerActor<
       // a connect that was abandoned above and cannot be forgotten by a
       // subclass that remembered `noteInboundActivity` and nothing else.
       this._armIdleTimeout();
-      this.system.eventStream.publish(
-        new BrokerConnected(this.self.path.toString(), this.redactedEndpointLabel()),
-      );
+      this.system.eventStream.publish(new BrokerConnected(this.self.path.toString(), this.redactedEndpointLabel()));
       // Drain any buffered outbound now that we're connected.
       void this._drainBuffer();
     } catch (e) {
@@ -1148,9 +1154,9 @@ export abstract class BrokerActor<
    * outlives every actor is a closure pinning a dead one per restart.
    */
   private _onCircuitBreakerStateChange(id: string, state: CircuitState): void {
-    this.system.eventStream.publish(new BrokerCircuitBreakerStateChanged(
-      this.self.path.toString(), this.redactedEndpointLabel(), id, state,
-    ));
+    this.system.eventStream.publish(
+      new BrokerCircuitBreakerStateChanged(this.self.path.toString(), this.redactedEndpointLabel(), id, state),
+    );
   }
 
   /**
@@ -1169,10 +1175,7 @@ export abstract class BrokerActor<
    * which is what it does without a breaker too.  The timeout is counted all
    * the same, so the breaker still opens.
    */
-  private async _connectThroughBreaker(
-    connect: () => Promise<void>,
-    attempt: () => Promise<void> | null,
-  ): Promise<void> {
+  private async _connectThroughBreaker(connect: () => Promise<void>, attempt: () => Promise<void> | null): Promise<void> {
     const breaker = this._circuitBreaker;
     if (breaker === null) return connect();
     try {
@@ -1238,12 +1241,13 @@ export abstract class BrokerActor<
       return;
     }
     const handle = this.system.scheduler.scheduleOnceFunction(timeoutMs, () => {
-      this.abortConnectAttempt(new Error(
-        `connect to ${this.redactedEndpointLabel()} did not complete within ${timeoutMs} ms`,
-      ));
+      this.abortConnectAttempt(new Error(`connect to ${this.redactedEndpointLabel()} did not complete within ${timeoutMs} ms`));
     });
-    try { await this.connectImplementation(); }
-    finally { handle.cancel(); }
+    try {
+      await this.connectImplementation();
+    } finally {
+      handle.cancel();
+    }
   }
 
   /* ------------------------- Read-idle deadline (#753) -------------------- */
@@ -1279,7 +1283,9 @@ export abstract class BrokerActor<
   private _scheduleIdleCheck(delayMs: number): void {
     if (this._stopped) return;
     const handle = this.system.scheduler.scheduleOnceFunction(delayMs, () => this._onIdleDeadline());
-    this._idleTimeoutCancel = (): void => { handle.cancel(); };
+    this._idleTimeoutCancel = (): void => {
+      handle.cancel();
+    };
   }
 
   /**
@@ -1302,9 +1308,7 @@ export abstract class BrokerActor<
     }
     const timeoutMs = this._idleTimeoutMs;
     this._clearIdleTimeout();
-    this.handleIdleTimeout(new Error(
-      `no inbound data from ${this.redactedEndpointLabel()} for ${timeoutMs} ms (idle timeout)`,
-    ));
+    this.handleIdleTimeout(new Error(`no inbound data from ${this.redactedEndpointLabel()} for ${timeoutMs} ms (idle timeout)`));
   }
 
   /**
@@ -1327,7 +1331,7 @@ export abstract class BrokerActor<
   private async _abandonConnection(): Promise<void> {
     this.log.warn(
       `${this.constructor.name}: a connect attempt completed after the actor stopped; `
-      + `abandoning the connection to ${this.redactedEndpointLabel()}`,
+        + `abandoning the connection to ${this.redactedEndpointLabel()}`,
     );
     this._transportOpened = true;
     await this._closeTransport();
@@ -1348,8 +1352,11 @@ export abstract class BrokerActor<
     this._clearIdleTimeout();
     // The live handles go with the connection; the desired set stays.
     this._subscriptionsApplied = false;
-    try { await this.disconnectImplementation(); }
-    catch (e) { this.log.warn(`broker disconnectImplementation threw: ${(e as Error).message}`); }
+    try {
+      await this.disconnectImplementation();
+    } catch (e) {
+      this.log.warn(`broker disconnectImplementation threw: ${(e as Error).message}`);
+    }
   }
 
   /** Called when the connection drops (from inside `dispatchOutgoing` or by the subclass). */
@@ -1375,11 +1382,7 @@ export abstract class BrokerActor<
     // is a second route to the credential #741 took out of `endpoint` beside
     // it.  Same audience, same schedule, same event (#1388).
     this.system.eventStream.publish(
-      new BrokerDisconnected(
-        this.self.path.toString(),
-        this.redactedEndpointLabel(),
-        cause && redactErrorCredentials(cause),
-      ),
+      new BrokerDisconnected(this.self.path.toString(), this.redactedEndpointLabel(), cause && redactErrorCredentials(cause)),
     );
     this._handleReconnect(cause ?? new Error('connection lost'));
   }
@@ -1399,18 +1402,22 @@ export abstract class BrokerActor<
     this._reconnectAttempt++;
     if (this._reconnectAttempt > maxAttempts) {
       // Same driver `Error`, same reason as in `handleConnectionLost` (#1388).
-      this.system.eventStream.publish(new BrokerReconnectFailed(
-        this.self.path.toString(), this.redactedEndpointLabel(), this._reconnectAttempt - 1,
-        redactErrorCredentials(cause),
-      ));
+      this.system.eventStream.publish(
+        new BrokerReconnectFailed(
+          this.self.path.toString(),
+          this.redactedEndpointLabel(),
+          this._reconnectAttempt - 1,
+          redactErrorCredentials(cause),
+        ),
+      );
       this._giveUp();
       return;
     }
     const backoff = Math.min(initial * Math.pow(factor, this._reconnectAttempt - 1), maxDelay);
     const delay = this._jitteredBackoff(backoff);
-    this.system.eventStream.publish(new BrokerReconnectAttempt(
-      this.self.path.toString(), this.redactedEndpointLabel(), this._reconnectAttempt, delay,
-    ));
+    this.system.eventStream.publish(
+      new BrokerReconnectAttempt(this.self.path.toString(), this.redactedEndpointLabel(), this._reconnectAttempt, delay),
+    );
     this._scheduleReconnect(delay);
   }
 
@@ -1498,12 +1505,16 @@ export abstract class BrokerActor<
     // could have cleared it has already run, and there is no second one
     // (#708).
     if (this._stopped) return;
-    const reconnect = (): void => { void this._tryConnect(); };
+    const reconnect = (): void => {
+      void this._tryConnect();
+    };
     // Use the system scheduler (not the actor TimerScheduler): reconnect
     // is detached from the message pipeline — it should not queue behind
     // user commands.  Cancel-handle is tracked for postStop teardown.
     const handle = this.system.scheduler.scheduleOnceFunction(delayMs, reconnect);
-    this._scheduledReconnectCancel = (): void => { handle.cancel(); };
+    this._scheduledReconnectCancel = (): void => {
+      handle.cancel();
+    };
   }
 
   private _scheduledReconnectCancel: (() => void) | null = null;
@@ -1529,7 +1540,7 @@ export abstract class BrokerActor<
     try {
       while (this._outboundBuffer.length > 0 && this._state === 'connected') {
         const env = this._outboundBuffer.shift()!;
-        if (!await this._dispatchTracked(env)) return;
+        if (!(await this._dispatchTracked(env))) return;
       }
     } finally {
       this._draining = false;
@@ -1619,8 +1630,8 @@ function systemConfigUnder(config: Config, root: string, owner: string): Config 
         if (typeof path === 'string' && path !== root && !path.startsWith(`${root}.`)) {
           throw new ConfigError(
             `${owner}.readOptionsFromConfig asked for "${path}", which is not under its configKey() "${root}".  `
-            + 'The hook is handed the system config and reads full dotted paths under configKey() — '
-            + `"${root}.<leaf>", or a ConfigKeys constant holding one — not names relative to the block.`,
+              + 'The hook is handed the system config and reads full dotted paths under configKey() — '
+              + `"${root}.<leaf>", or a ConfigKeys constant holding one — not names relative to the block.`,
           );
         }
         return method.call(target, path, ...rest);

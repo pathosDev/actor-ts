@@ -36,8 +36,7 @@ describe('resolveLayer — the environment as ordered sources (#1785)', () => {
   });
 
   test('with no source answering, a required substitution still fails', () => {
-    expect(() => resolveLayer(parseHocon('a = ${A}'), { environment: [{}, {}] }))
-      .toThrow('Unresolved substitution: ${A}');
+    expect(() => resolveLayer(parseHocon('a = ${A}'), { environment: [{}, {}] })).toThrow('Unresolved substitution: ${A}');
   });
 });
 
@@ -50,7 +49,7 @@ describe('resolveLayer — the layers beneath as a fallback (#1785)', () => {
     expect(layer.tree).toStrictEqual({ 'my-app': { db: { url: 'postgres://localhost/app' } } });
   });
 
-  test('the layer\'s own key wins over the layers beneath', () => {
+  test("the layer's own key wins over the layers beneath", () => {
     const layer = resolveLayer(parseHocon('host = "own"\nurl = ${host}'), {
       environment: [{}],
       fallback: { host: 'below' },

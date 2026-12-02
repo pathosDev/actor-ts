@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { Actor } from '../../../src/Actor.js';
 import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
@@ -23,8 +22,7 @@ import type {
 type CounterEvent = { readonly kind: 'added'; readonly amount: number };
 type CounterState = { readonly total: number };
 
-const foldCounter = (state: CounterState, event: CounterEvent): CounterState =>
-  ({ total: state.total + event.amount });
+const foldCounter = (state: CounterState, event: CounterEvent): CounterState => ({ total: state.total + event.amount });
 
 /** Write `count` events straight into a journal — no actor involved. */
 async function seed(journal: InMemoryJournal, persistenceId: string, amounts: number[]): Promise<void> {
@@ -125,13 +123,15 @@ describe('replayState', () => {
     await seed(journal, 'counter', [1]);
     await snapshots.save('counter', Number.NaN, { total: 999 });
 
-    await expect(replayState<CounterEvent, CounterState>({
-      journal,
-      snapshotStore: snapshots,
-      persistenceId: 'counter',
-      initialState: () => ({ total: 0 }),
-      fold: foldCounter,
-    })).rejects.toThrow(SnapshotIntegrityError);
+    await expect(
+      replayState<CounterEvent, CounterState>({
+        journal,
+        snapshotStore: snapshots,
+        persistenceId: 'counter',
+        initialState: () => ({ total: 0 }),
+        fold: foldCounter,
+      }),
+    ).rejects.toThrow(SnapshotIntegrityError);
   });
 
   test('refuses a snapshot claiming to be ahead of the journal', async () => {
@@ -141,13 +141,15 @@ describe('replayState', () => {
     await seed(journal, 'counter', [1, 1]);
     await snapshots.save('counter', 9_999, { total: 0 });
 
-    await expect(replayState<CounterEvent, CounterState>({
-      journal,
-      snapshotStore: snapshots,
-      persistenceId: 'counter',
-      initialState: () => ({ total: 0 }),
-      fold: foldCounter,
-    })).rejects.toThrow(/refusing to recover/);
+    await expect(
+      replayState<CounterEvent, CounterState>({
+        journal,
+        snapshotStore: snapshots,
+        persistenceId: 'counter',
+        initialState: () => ({ total: 0 }),
+        fold: foldCounter,
+      }),
+    ).rejects.toThrow(/refusing to recover/);
   });
 
   test('an empty journal with a snapshot is legitimate', async () => {
@@ -171,8 +173,12 @@ describe('replayState', () => {
 
 class CounterActor extends PersistentActor<string, CounterEvent, CounterState> {
   readonly persistenceId = 'live-counter';
-  initialState(): CounterState { return { total: 0 }; }
-  onEvent(state: CounterState, event: CounterEvent): CounterState { return foldCounter(state, event); }
+  initialState(): CounterState {
+    return { total: 0 };
+  }
+  onEvent(state: CounterState, event: CounterEvent): CounterState {
+    return foldCounter(state, event);
+  }
   async onCommand(_state: CounterState, command: string): Promise<void> {
     if (command.startsWith('add:')) {
       await this.persist({ kind: 'added', amount: Number(command.slice(4)) });
@@ -253,13 +259,12 @@ describe('TimeTravelMethods', () => {
     const system = newSystem('tt-read', journal, snapshots);
 
     const { server, invoke } = fakeServer();
-    new TimeTravelMethods(
-      system.extension(PersistenceExtensionId),
-      new ReplayRegistry(system, [], true),
-    ).install(server);
+    new TimeTravelMethods(system.extension(PersistenceExtensionId), new ReplayRegistry(system, [], true)).install(server);
 
     const page = await invoke<JournalReadResult>('journal.read', {
-      persistenceId: 'alpha', fromSequenceNumber: 2, limit: 2,
+      persistenceId: 'alpha',
+      fromSequenceNumber: 2,
+      limit: 2,
     });
     expect(page.events.map((e) => e.sequenceNumber)).toEqual([2, 3]);
     expect(page.highestSequenceNumber).toBe(5);
@@ -276,19 +281,28 @@ describe('TimeTravelMethods', () => {
     const system = newSystem('tt-registered', journal, snapshots);
 
     const { server, invoke } = fakeServer();
-    const registry = new ReplayRegistry(system, [{
-      match: (id) => id === 'alpha',
-      initialState: () => ({ total: 0 }),
-      fold: (state, event) => foldCounter(state as CounterState, event as CounterEvent),
-    }], false);
+    const registry = new ReplayRegistry(
+      system,
+      [
+        {
+          match: (id) => id === 'alpha',
+          initialState: () => ({ total: 0 }),
+          fold: (state, event) => foldCounter(state as CounterState, event as CounterEvent),
+        },
+      ],
+      false,
+    );
     new TimeTravelMethods(system.extension(PersistenceExtensionId), registry).install(server);
 
-    expect((await invoke<ReplayCapabilitiesResult>('replay.capabilities', {
-      persistenceId: 'alpha',
-    }))).toEqual({ persistenceId: 'alpha', capability: 'state', foldSource: 'registered' });
+    expect(
+      await invoke<ReplayCapabilitiesResult>('replay.capabilities', {
+        persistenceId: 'alpha',
+      }),
+    ).toEqual({ persistenceId: 'alpha', capability: 'state', foldSource: 'registered' });
 
     const atTwo = await invoke<ReplayStateResult>('replay.state', {
-      persistenceId: 'alpha', toSequenceNumber: 2,
+      persistenceId: 'alpha',
+      toSequenceNumber: 2,
     });
     expect(atTwo.state).toEqual({ total: 30 });
     expect(atTwo.sequenceNumber).toBe(2);
@@ -301,15 +315,23 @@ describe('TimeTravelMethods', () => {
     const system = newSystem('tt-diff', journal, snapshots);
 
     const { server, invoke } = fakeServer();
-    const registry = new ReplayRegistry(system, [{
-      match: () => true,
-      initialState: () => ({ total: 0 }),
-      fold: (state, event) => foldCounter(state as CounterState, event as CounterEvent),
-    }], false);
+    const registry = new ReplayRegistry(
+      system,
+      [
+        {
+          match: () => true,
+          initialState: () => ({ total: 0 }),
+          fold: (state, event) => foldCounter(state as CounterState, event as CounterEvent),
+        },
+      ],
+      false,
+    );
     new TimeTravelMethods(system.extension(PersistenceExtensionId), registry).install(server);
 
     const diff = await invoke<ReplayDiffResult>('replay.diff', {
-      persistenceId: 'alpha', fromSequenceNumber: 1, toSequenceNumber: 3,
+      persistenceId: 'alpha',
+      fromSequenceNumber: 1,
+      toSequenceNumber: 3,
     });
     expect(diff.from.state).toEqual({ total: 10 });
     expect(diff.to.state).toEqual({ total: 60 });
@@ -332,11 +354,14 @@ describe('TimeTravelMethods', () => {
       persistenceId: 'live-counter',
     });
     expect(capability).toEqual({
-      persistenceId: 'live-counter', capability: 'state', foldSource: 'auto-captured',
+      persistenceId: 'live-counter',
+      capability: 'state',
+      foldSource: 'auto-captured',
     });
 
     const atOne = await invoke<ReplayStateResult>('replay.state', {
-      persistenceId: 'live-counter', toSequenceNumber: 1,
+      persistenceId: 'live-counter',
+      toSequenceNumber: 1,
     });
     expect(atOne.state).toEqual({ total: 5 });
   });
@@ -350,17 +375,21 @@ describe('TimeTravelMethods', () => {
     await settle(150);
 
     const { server, invoke } = fakeServer();
-    new TimeTravelMethods(
-      system.extension(PersistenceExtensionId),
-      new ReplayRegistry(system, [], false),
-    ).install(server);
+    new TimeTravelMethods(system.extension(PersistenceExtensionId), new ReplayRegistry(system, [], false)).install(server);
 
-    expect((await invoke<ReplayCapabilitiesResult>('replay.capabilities', {
-      persistenceId: 'live-counter',
-    })).capability).toBe('events-only');
-    await expect(invoke('replay.state', {
-      persistenceId: 'live-counter', toSequenceNumber: 1,
-    })).rejects.toThrow(/no fold known/);
+    expect(
+      (
+        await invoke<ReplayCapabilitiesResult>('replay.capabilities', {
+          persistenceId: 'live-counter',
+        })
+      ).capability,
+    ).toBe('events-only');
+    await expect(
+      invoke('replay.state', {
+        persistenceId: 'live-counter',
+        toSequenceNumber: 1,
+      }),
+    ).rejects.toThrow(/no fold known/);
   });
 
   test('still opens on an entity whose history was compacted (#122)', async () => {
@@ -377,15 +406,22 @@ describe('TimeTravelMethods', () => {
     const system = newSystem('tt-compacted', journal, snapshots);
 
     const { server, invoke } = fakeServer();
-    const registry = new ReplayRegistry(system, [{
-      match: (id) => id === 'alpha',
-      initialState: () => ({ total: 0 }),
-      fold: (state, event) => foldCounter(state as CounterState, event as CounterEvent),
-    }], false);
+    const registry = new ReplayRegistry(
+      system,
+      [
+        {
+          match: (id) => id === 'alpha',
+          initialState: () => ({ total: 0 }),
+          fold: (state, event) => foldCounter(state as CounterState, event as CounterEvent),
+        },
+      ],
+      false,
+    );
     new TimeTravelMethods(system.extension(PersistenceExtensionId), registry).install(server);
 
     const atThree = await invoke<ReplayStateResult>('replay.state', {
-      persistenceId: 'alpha', toSequenceNumber: 3,
+      persistenceId: 'alpha',
+      toSequenceNumber: 3,
     });
     // Event 1 is gone, so the fold is partial — and says so through the
     // sequence and the applied count rather than by throwing.
@@ -399,15 +435,10 @@ describe('TimeTravelMethods', () => {
     const journal = new InMemoryJournal();
     const system = newSystem('tt-bad', journal, new InMemorySnapshotStore());
     const { server, invoke } = fakeServer();
-    new TimeTravelMethods(
-      system.extension(PersistenceExtensionId),
-      new ReplayRegistry(system, [], true),
-    ).install(server);
+    new TimeTravelMethods(system.extension(PersistenceExtensionId), new ReplayRegistry(system, [], true)).install(server);
 
     await expect(invoke('journal.read', {})).rejects.toThrow(/persistenceId/);
-    await expect(invoke('journal.read', { persistenceId: 'a', fromSequenceNumber: -1 }))
-      .rejects.toThrow(/fromSequenceNumber/);
-    await expect(invoke('replay.state', { persistenceId: 'a', toSequenceNumber: 1.5 }))
-      .rejects.toThrow(/toSequenceNumber/);
+    await expect(invoke('journal.read', { persistenceId: 'a', fromSequenceNumber: -1 })).rejects.toThrow(/fromSequenceNumber/);
+    await expect(invoke('replay.state', { persistenceId: 'a', toSequenceNumber: 1.5 })).rejects.toThrow(/toSequenceNumber/);
   });
 });

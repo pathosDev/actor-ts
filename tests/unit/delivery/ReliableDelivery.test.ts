@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../../src/Actor.js';
 import type { ActorRef } from '../../../src/ActorRef.js';
-import { ActorSystem } from '../../../src/ActorSystem.js';
 import { Config } from '../../../src/config/Config.js';
 import type { LogContextData } from '../../../src/LogContext.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
@@ -33,9 +32,7 @@ import { awaitCondition, sleep } from '../../util/AwaitCondition.js';
  * did: a schedule that was never armed leaves no other trace.
  */
 const quietKit = (name: string, scheduler?: Scheduler): TestKit => {
-  const kitOptions = TestKitOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (scheduler !== undefined) kitOptions.withScheduler(scheduler);
   return TestKit.create(name, kitOptions);
 };
@@ -61,11 +58,7 @@ type ArmedFixedRate = { readonly initialDelayMs: number; readonly intervalMs: nu
 class RecordingScheduler extends Scheduler {
   readonly armedFixedRates: ArmedFixedRate[] = [];
 
-  override scheduleAtFixedRateFunction(
-    initialDelayMs: number,
-    intervalMs: number,
-    task: () => void,
-  ): Cancellable {
+  override scheduleAtFixedRateFunction(initialDelayMs: number, intervalMs: number, task: () => void): Cancellable {
     this.armedFixedRates.push({ initialDelayMs, intervalMs });
     return super.scheduleAtFixedRateFunction(initialDelayMs, intervalMs, task);
   }
@@ -73,22 +66,20 @@ class RecordingScheduler extends Scheduler {
 
 describe('ReliableDelivery — happy path', () => {
   test('producer → consumer delivers every message exactly once', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('rd-hp', kitOptions);
     const received: string[] = [];
 
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (m) => { received.push(m); },
+      handler: (m) => {
+        received.push(m);
+      },
     });
     const producerOptions = ProducerControllerOptions.create<string>()
       .withConsumer(consumer.ref)
       .withResendTimeout(200)
       .withWindowSize(4);
-    const producer = ReliableDelivery.producer<string>(kit.system,
-      producerOptions,
-    );
+    const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
 
     for (const s of ['a', 'b', 'c']) producer.tell(s);
     await awaitCondition(() => received.length === 3, {
@@ -97,23 +88,18 @@ describe('ReliableDelivery — happy path', () => {
     });
 
     expect(received).toEqual(['a', 'b', 'c']);
-    producer.stop(); consumer.stop();
+    producer.stop();
+    consumer.stop();
     await kit.system.terminate();
   });
 
   test('confirm callback fires once per message after the ack', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('rd-confirm', kitOptions);
     const confirmed: Array<{ body: string; err: Error | null }> = [];
     const consumer = ReliableDelivery.consumer<string>(kit.system, { handler: () => {} });
-    const producerOptions = ProducerControllerOptions.create<string>()
-      .withConsumer(consumer.ref)
-      .withResendTimeout(200);
-    const producer = ReliableDelivery.producer<string>(kit.system,
-      producerOptions,
-    );
+    const producerOptions = ProducerControllerOptions.create<string>().withConsumer(consumer.ref).withResendTimeout(200);
+    const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
 
     for (const s of ['x', 'y', 'z']) {
       producer.tell(s, (err) => confirmed.push({ body: s, err }));
@@ -124,21 +110,22 @@ describe('ReliableDelivery — happy path', () => {
       label: 'all three sends were confirmed',
     });
     expect(confirmed).toHaveLength(3);
-    expect(confirmed.every(c => c.err === null)).toBe(true);
-    producer.stop(); consumer.stop();
+    expect(confirmed.every((c) => c.err === null)).toBe(true);
+    producer.stop();
+    consumer.stop();
     await kit.system.terminate();
   });
 });
 
 describe('ReliableDelivery — resilience', () => {
   test('consumer dedups a redelivered (same-seq) message', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('rd-dedup', kitOptions);
     const received: string[] = [];
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (m) => { received.push(m); },
+      handler: (m) => {
+        received.push(m);
+      },
     });
 
     // Build a synthetic delivery and send it twice under the same seq.
@@ -179,9 +166,7 @@ describe('ReliableDelivery — resilience', () => {
   });
 
   test('producer re-sends when no ack arrives', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('rd-resend', kitOptions);
 
     // Flaky consumer that drops the first 2 deliveries.
@@ -205,12 +190,8 @@ describe('ReliableDelivery — resilience', () => {
     }
     const consumerRef = kit.system.spawn(Flaky, 'flaky');
 
-    const producerOptions = ProducerControllerOptions.create<string>()
-      .withConsumer(consumerRef)
-      .withResendTimeout(40);
-    const producer = ReliableDelivery.producer<string>(kit.system,
-      producerOptions,
-    );
+    const producerOptions = ProducerControllerOptions.create<string>().withConsumer(consumerRef).withResendTimeout(40);
+    const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
     producer.tell('persistent-message');
 
     // Wait for the third attempt to land rather than budgeting 200 ms for a
@@ -232,9 +213,7 @@ describe('ReliableDelivery — resilience', () => {
 
 describe('ReliableDelivery — flow control', () => {
   test('messages beyond windowSize queue and drain as acks arrive', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('rd-window', kitOptions);
     const received: string[] = [];
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
@@ -247,9 +226,7 @@ describe('ReliableDelivery — flow control', () => {
       .withConsumer(consumer.ref)
       .withResendTimeout(500)
       .withWindowSize(2);
-    const producer = ReliableDelivery.producer<string>(kit.system,
-      producerOptions,
-    );
+    const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
 
     const N = 6;
     for (let i = 0; i < N; i++) producer.tell(`m-${i}`);
@@ -262,7 +239,8 @@ describe('ReliableDelivery — flow control', () => {
     });
     expect(received).toEqual(['m-0', 'm-1', 'm-2', 'm-3', 'm-4', 'm-5']);
 
-    producer.stop(); consumer.stop();
+    producer.stop();
+    consumer.stop();
     await kit.system.terminate();
   });
 });
@@ -284,9 +262,11 @@ describe('ReliableDelivery — the handler is serialised (#643)', () => {
     let spawned: ConsumerController<string> | null = null;
     kit.system.spawn<Delivery<string>>(() => {
       spawned = new ConsumerController<string>({
-        // Suspends, so the returned promise is genuinely pending rather than an
-        // already-settled one a synchronous implementation could also produce.
-        handler: async () => { await sleep(5); },
+        handler: async () => {
+          // Suspends, so the returned promise is genuinely pending rather than an
+          // already-settled one a synchronous implementation could also produce.
+          await sleep(5);
+        },
       });
       return spawned;
     }, 'on-receive-returns-promise');
@@ -354,7 +334,8 @@ describe('ReliableDelivery — the handler is serialised (#643)', () => {
     // an overlapping handler only produces by accident of equal sleeps.
     expect(completed).toEqual(['m-0', 'm-1', 'm-2', 'm-3', 'm-4', 'm-5']);
 
-    producer.stop(); consumer.stop();
+    producer.stop();
+    consumer.stop();
     await kit.system.terminate();
   });
 
@@ -411,16 +392,15 @@ describe('ReliableDelivery — the handler is serialised (#643)', () => {
     await sleep(260);
     expect(entered).toEqual(['slow-body']);
 
-    producer.stop(); consumer.stop();
+    producer.stop();
+    consumer.stop();
     await kit.system.terminate();
   });
 });
 
 describe('ReliableDelivery — shutdown (#451)', () => {
   test('stopping the producer settles in-flight sends, not only queued ones', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('rd-stop-inflight', kitOptions);
     const confirmed: Array<{ body: string; err: Error | null }> = [];
 
@@ -460,7 +440,7 @@ describe('ReliableDelivery — shutdown (#451)', () => {
     // Before the fix this was 2 — the queued sends only.  The two in-flight
     // callers were never called back at all and waited forever.
     expect(confirmed).toHaveLength(4);
-    expect(confirmed.map(c => c.body).sort()).toEqual(['a', 'b', 'c', 'd']);
+    expect(confirmed.map((c) => c.body).sort()).toEqual(['a', 'b', 'c', 'd']);
     for (const c of confirmed) {
       expect(c.err).toBeInstanceOf(Error);
       expect(c.err?.message).toBe('producer stopped');
@@ -473,9 +453,8 @@ describe('ReliableDelivery — shutdown (#451)', () => {
 describe('ReliableDelivery — generated controller names', () => {
   const GENERATED = /^(consumer|producer)-\d+-[0-9a-f]{12}$/;
 
-  const newKit = (name: string): TestKit => TestKit.create(name, TestKitOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off));
+  const newKit = (name: string): TestKit =>
+    TestKit.create(name, TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
 
   test('an unnamed controller gets a counter and a random suffix', async () => {
     // These names become actor names under /system/delivery/, so they become
@@ -485,8 +464,7 @@ describe('ReliableDelivery — generated controller names', () => {
     const kit = newKit('rd-generated');
 
     const consumer = ReliableDelivery.consumer<string>(kit.system, { handler: () => {} });
-    const producerOptions = ProducerControllerOptions.create<string>()
-      .withConsumer(consumer.ref);
+    const producerOptions = ProducerControllerOptions.create<string>().withConsumer(consumer.ref);
     const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
 
     expect(consumer.ref.path.name).toMatch(GENERATED);
@@ -494,7 +472,8 @@ describe('ReliableDelivery — generated controller names', () => {
     expect(consumer.ref.path.name.startsWith('consumer-')).toBe(true);
     expect(producer.ref.path.name.startsWith('producer-')).toBe(true);
 
-    producer.stop(); consumer.stop();
+    producer.stop();
+    consumer.stop();
     await kit.system.terminate();
   });
 
@@ -540,7 +519,9 @@ describe('ReliableDelivery — producer restart (#726)', () => {
     const received: string[] = [];
     const confirmedDelivered: string[] = [];
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (m) => { received.push(m); },
+      handler: (m) => {
+        received.push(m);
+      },
     });
     const producerOptions = ProducerControllerOptions.create<string>()
       .withConsumer(consumer.ref)
@@ -550,7 +531,9 @@ describe('ReliableDelivery — producer restart (#726)', () => {
 
     const first = ReliableDelivery.producer<string>(kit.system, producerOptions, 'orders-first');
     for (const s of ['a', 'b', 'c']) {
-      first.tell(s, (err) => { if (err === null) confirmedDelivered.push(s); });
+      first.tell(s, (err) => {
+        if (err === null) confirmedDelivered.push(s);
+      });
     }
     await awaitCondition(() => confirmedDelivered.length === 3, {
       timeoutMs: 4_000,
@@ -560,7 +543,9 @@ describe('ReliableDelivery — producer restart (#726)', () => {
 
     const second = ReliableDelivery.producer<string>(kit.system, producerOptions, 'orders-second');
     for (const s of ['d', 'e', 'f']) {
-      second.tell(s, (err) => { if (err === null) confirmedDelivered.push(s); });
+      second.tell(s, (err) => {
+        if (err === null) confirmedDelivered.push(s);
+      });
     }
     await awaitCondition(() => received.length === 6, {
       timeoutMs: 4_000,
@@ -578,7 +563,8 @@ describe('ReliableDelivery — producer restart (#726)', () => {
     });
     for (const body of confirmedDelivered) expect(received).toContain(body);
 
-    second.stop(); consumer.stop();
+    second.stop();
+    consumer.stop();
     await kit.system.terminate();
   });
 
@@ -600,7 +586,9 @@ describe('ReliableDelivery — producer restart (#726)', () => {
         this.system.eventStream.subscribe(this.self, ActorRestarted);
         subscribed.value = true;
       }
-      override onReceive(event: ActorRestarted): void { restarts.push(event.actor.path.toString()); }
+      override onReceive(event: ActorRestarted): void {
+        restarts.push(event.actor.path.toString());
+      }
     }
     kit.system.spawn(RestartListener, 'restart-listener');
     await awaitCondition(() => subscribed.value, {
@@ -609,7 +597,9 @@ describe('ReliableDelivery — producer restart (#726)', () => {
     });
 
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (m) => { received.push(m); },
+      handler: (m) => {
+        received.push(m);
+      },
     });
     // Forwards every delivery to the real consumer except the one it is armed
     // to refuse.  `tell` is the only thing the producer calls on its consumer.
@@ -635,7 +625,9 @@ describe('ReliableDelivery — producer restart (#726)', () => {
     // holds a dedup entry for this producer that a restarted one, numbering
     // from 1 again, could be absorbed by.
     const confirmed: string[] = [];
-    producer.tell('before', (err) => { if (err === null) confirmed.push('before'); });
+    producer.tell('before', (err) => {
+      if (err === null) confirmed.push('before');
+    });
     await awaitCondition(() => confirmed.length === 1, {
       timeoutMs: 4_000,
       label: 'the first incarnation delivered and confirmed its send',
@@ -643,7 +635,9 @@ describe('ReliableDelivery — producer restart (#726)', () => {
 
     refusal.armed = true;
     const refusedOutcomes: Array<string | null> = [];
-    producer.tell('refused', (err) => { refusedOutcomes.push(err === null ? null : err.message); });
+    producer.tell('refused', (err) => {
+      refusedOutcomes.push(err === null ? null : err.message);
+    });
 
     // Assert the restart really happened.  Without this the test would pass
     // just as happily if the producer had never faulted at all, which is the
@@ -669,7 +663,8 @@ describe('ReliableDelivery — producer restart (#726)', () => {
     });
     expect(received).toEqual(['before', 'after-1', 'after-2']);
 
-    producer.stop(); consumer.stop();
+    producer.stop();
+    consumer.stop();
     await kit.system.terminate();
   });
 
@@ -680,7 +675,9 @@ describe('ReliableDelivery — producer restart (#726)', () => {
     const kit = quietKit('rd-incarnation-key');
     const received: string[] = [];
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (m) => { received.push(m); },
+      handler: (m) => {
+        received.push(m);
+      },
     });
     const probe = kit.createTestProbe();
     const base = {
@@ -731,9 +728,11 @@ describe('ReliableDelivery — acknowledgment authentication (#730)', () => {
       .withResendTimeout(80)
       .withWindowSize(1);
     const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
-    producer.tell('payment-instruction', (err) => { confirmations.push(err); });
+    producer.tell('payment-instruction', (err) => {
+      confirmations.push(err);
+    });
 
-    const first = await probe.receiveOne(4_000) as Delivery<string>;
+    const first = (await probe.receiveOne(4_000)) as Delivery<string>;
     expect(first.seq).toBe(1);
     expect(first.incarnation.length).toBeGreaterThan(0);
 
@@ -751,7 +750,7 @@ describe('ReliableDelivery — acknowledgment authentication (#730)', () => {
     // The retransmit is the observable proof: the resend timer only fires
     // while the send is still in flight, so a second delivery means the
     // forged ack changed nothing.
-    const retransmitted = await probe.receiveOne(4_000) as Delivery<string>;
+    const retransmitted = (await probe.receiveOne(4_000)) as Delivery<string>;
     expect(retransmitted.seq).toBe(1);
     expect(confirmations).toHaveLength(0);
 
@@ -795,11 +794,15 @@ describe('ReliableDelivery — acknowledgment authentication (#730)', () => {
       .withResendTimeout(5_000)
       .withWindowSize(2);
     const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
-    producer.tell('first', (err) => { confirmations.push({ body: 'first', err }); });
-    producer.tell('second', (err) => { confirmations.push({ body: 'second', err }); });
+    producer.tell('first', (err) => {
+      confirmations.push({ body: 'first', err });
+    });
+    producer.tell('second', (err) => {
+      confirmations.push({ body: 'second', err });
+    });
 
-    const first = await probe.receiveOne(4_000) as Delivery<string>;
-    const second = await probe.receiveOne(4_000) as Delivery<string>;
+    const first = (await probe.receiveOne(4_000)) as Delivery<string>;
+    const second = (await probe.receiveOne(4_000)) as Delivery<string>;
     expect(first.seq).toBe(1);
     expect(second.seq).toBe(2);
     expect(second.incarnation).toBe(first.incarnation);
@@ -844,10 +847,12 @@ describe('ReliableDelivery — acknowledgment authentication (#730)', () => {
 
     const producerA = ReliableDelivery.producer<string>(kit.system, optionsFor(probeA), 'crossed-a');
     const producerB = ReliableDelivery.producer<string>(kit.system, optionsFor(probeB), 'crossed-b');
-    producerA.tell('a-body', (err) => { confirmations.push(err); });
+    producerA.tell('a-body', (err) => {
+      confirmations.push(err);
+    });
     producerB.tell('b-body', () => {});
 
-    const deliveryB = await probeB.receiveOne(4_000) as Delivery<string>;
+    const deliveryB = (await probeB.receiveOne(4_000)) as Delivery<string>;
     expect(deliveryB.producerId).toBe('shared-id');
 
     // B's own, entirely honest acknowledgment, delivered to A.
@@ -862,7 +867,8 @@ describe('ReliableDelivery — acknowledgment authentication (#730)', () => {
     await sleep(80);
     expect(confirmations).toHaveLength(0);
 
-    producerA.stop(); producerB.stop();
+    producerA.stop();
+    producerB.stop();
     await kit.system.terminate();
   });
 
@@ -886,7 +892,7 @@ describe('ReliableDelivery — acknowledgment authentication (#730)', () => {
         .withResendTimeout(5_000);
       const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
       producer.tell('body');
-      const delivery = await probe.receiveOne(4_000) as Delivery<string>;
+      const delivery = (await probe.receiveOne(4_000)) as Delivery<string>;
       identifiers.push(delivery.producerId);
       producer.stop();
     }
@@ -954,7 +960,9 @@ type ObservedDelivery = { readonly sender: ActorRef | null; readonly replyTo: st
  * protected, and every path that reads it there feeds a dead letter.
  */
 class SenderRecordingConsumer extends Actor<Delivery<string>> {
-  constructor(private readonly observed: ObservedDelivery[]) { super(); }
+  constructor(private readonly observed: ObservedDelivery[]) {
+    super();
+  }
 
   override onReceive(delivery: Delivery<string>): void {
     this.observed.push({ sender: this.sender.toNullable(), replyTo: delivery.replyTo.toString() });
@@ -974,7 +982,9 @@ describe('ReliableDelivery — malformed delivery (#727)', () => {
         this.system.eventStream.subscribe(this.self, DeadLetter);
         subscribed.value = true;
       }
-      override onReceive(letter: DeadLetter): void { seen.push(letter); }
+      override onReceive(letter: DeadLetter): void {
+        seen.push(letter);
+      }
     }
     kit.system.spawn(DeadLetterListener, 'dead-letter-listener');
     await awaitCondition(() => subscribed.value, {
@@ -994,7 +1004,9 @@ describe('ReliableDelivery — malformed delivery (#727)', () => {
     const deadLetters = await watchDeadLetters(kit);
     const received: string[] = [];
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (m) => { received.push(m); },
+      handler: (m) => {
+        received.push(m);
+      },
     });
 
     consumer.ref.tell({
@@ -1037,7 +1049,9 @@ describe('ReliableDelivery — malformed delivery (#727)', () => {
     const deadLetters = await watchDeadLetters(kit);
     const received: string[] = [];
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (m) => { received.push(m); },
+      handler: (m) => {
+        received.push(m);
+      },
     });
     const probe = kit.createTestProbe();
     const badSequences = [0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1];
@@ -1070,7 +1084,9 @@ describe('ReliableDelivery — malformed delivery (#727)', () => {
     const deadLetters = await watchDeadLetters(kit);
     const received: string[] = [];
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (m) => { received.push(m); },
+      handler: (m) => {
+        received.push(m);
+      },
     });
     const probe = kit.createTestProbe();
     const tooLong = 'x'.repeat(MAX_DELIVERY_IDENTIFIER_LENGTH + 1);
@@ -1135,10 +1151,11 @@ const spawnBoundedConsumer = (
   slot: ControllerSlot,
   options: ConsumerControllerOptionsType<string>,
   name: string,
-): ActorRef<Delivery<string>> => kit.system.spawn<Delivery<string>>(() => {
-  slot.controller = new ConsumerController<string>(options);
-  return slot.controller;
-}, name);
+): ActorRef<Delivery<string>> =>
+  kit.system.spawn<Delivery<string>>(() => {
+    slot.controller = new ConsumerController<string>(options);
+    return slot.controller;
+  }, name);
 
 /**
  * Hand-rolled envelope, because most of the budget cases turn on a
@@ -1155,13 +1172,7 @@ const spawnBoundedConsumer = (
  * measures how far past an open gap it reaches, the other holds the gap open
  * until the consumer is parked at the cap.
  */
-const deliver = (
-  consumer: ActorRef<Delivery<string>>,
-  replyTo: unknown,
-  producerId: string,
-  seq: number,
-  body: string,
-): void => {
+const deliver = (consumer: ActorRef<Delivery<string>>, replyTo: unknown, producerId: string, seq: number, body: string): void => {
   consumer.tell({
     kind: 'reliable-delivery.delivery',
     producerId,
@@ -1179,11 +1190,18 @@ describe('ReliableDelivery — dedup map resource budget (#728)', () => {
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
     // The sweep is off, so age cannot be what reclaims here — only the cap.
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: 2,
-      producerIdleTtlMs: Infinity,
-    }, 'lru-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: 2,
+        producerIdleTtlMs: Infinity,
+      },
+      'lru-consumer',
+    );
 
     deliver(consumer, probe, 'producer-a', 1, 'a-1');
     deliver(consumer, probe, 'producer-b', 1, 'b-1');
@@ -1256,11 +1274,18 @@ describe('ReliableDelivery — dedup map resource budget (#728)', () => {
     const received: string[] = [];
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: 8,
-      producerIdleTtlMs: Infinity,
-    }, 'flood-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: 8,
+        producerIdleTtlMs: Infinity,
+      },
+      'flood-consumer',
+    );
 
     const flood = 200;
     for (let i = 0; i < flood; i++) deliver(consumer, probe, `flood-${i}`, 1, `m-${i}`);
@@ -1285,11 +1310,18 @@ describe('ReliableDelivery — dedup map resource budget (#728)', () => {
     // No cap at all, so nothing but age can reclaim: the LRU half only
     // evicts when a *new* producer needs the slot, which is why a consumer
     // that saw a burst and then went quiet needed a second mechanism.
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: Infinity,
-      producerIdleTtlMs: 50,
-    }, 'idle-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: Infinity,
+        producerIdleTtlMs: 50,
+      },
+      'idle-consumer',
+    );
 
     deliver(consumer, probe, 'quiet-producer', 1, 'first');
     await awaitCondition(() => received.length === 1, {
@@ -1329,11 +1361,18 @@ describe('ReliableDelivery — dedup map resource budget (#728)', () => {
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
     // No cap, so the sweep is the only thing that can reclaim anything.
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: Infinity,
-      producerIdleTtlMs: 120,
-    }, 'sweep-order-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: Infinity,
+        producerIdleTtlMs: 120,
+      },
+      'sweep-order-consumer',
+    );
 
     // busy-producer first, so it is the entry an arrival-ordered map parks in
     // front of the idle one.
@@ -1357,14 +1396,11 @@ describe('ReliableDelivery — dedup map resource budget (#728)', () => {
       // staying at two is what says the survivor is the *busy* one, so a
       // sweep that took both and let the ticker re-add one cannot pass for a
       // sweep that reached past a fresh entry.
-      await awaitCondition(
-        () => slot.controller?.trackedProducers === 1 && received.length === 2,
-        {
-          timeoutMs: 4_000,
-          intervalMs: 10,
-          label: 'the idle producer was swept from behind the busy one',
-        },
-      );
+      await awaitCondition(() => slot.controller?.trackedProducers === 1 && received.length === 2, {
+        timeoutMs: 4_000,
+        intervalMs: 10,
+        label: 'the idle producer was swept from behind the busy one',
+      });
     } finally {
       busyTicker.cancel();
     }
@@ -1404,17 +1440,24 @@ describe('ReliableDelivery — dedup map resource budget (#728)', () => {
     // waits on a wall-clock guess: the sweep firing mid-handler is observed as
     // `trackedProducers === 0`, and the release is explicit.
     let releaseHandler = (): void => {};
-    const handlerGate = new Promise<void>((resolve) => { releaseHandler = resolve; });
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: async (m) => {
-        entered.push(m);
-        if (entered.length === 1) await handlerGate;
+    const handlerGate = new Promise<void>((resolve) => {
+      releaseHandler = resolve;
+    });
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: async (m) => {
+          entered.push(m);
+          if (entered.length === 1) await handlerGate;
+        },
+        // No cap, so only age can reclaim — the sweep is the sole mutator the
+        // in-flight delivery races against.
+        maxProducers: Infinity,
+        producerIdleTtlMs: 50,
       },
-      // No cap, so only age can reclaim — the sweep is the sole mutator the
-      // in-flight delivery races against.
-      maxProducers: Infinity,
-      producerIdleTtlMs: 50,
-    }, 'sweep-under-handler-consumer');
+      'sweep-under-handler-consumer',
+    );
 
     deliver(consumer, probe, 'slow-handler-producer', 1, 'seq-1');
     await awaitCondition(() => entered.length === 1, {
@@ -1466,11 +1509,18 @@ describe('ReliableDelivery — dedup map resource budget (#728)', () => {
     const received: string[] = [];
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: Infinity,
-      producerIdleTtlMs: Infinity,
-    }, 'unbounded-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: Infinity,
+        producerIdleTtlMs: Infinity,
+      },
+      'unbounded-consumer',
+    );
 
     for (let i = 0; i < 5; i++) deliver(consumer, probe, `unbounded-${i}`, 1, `m-${i}`);
     await awaitCondition(() => received.length === 5, {
@@ -1497,11 +1547,18 @@ describe('ReliableDelivery — dedup map resource budget (#728)', () => {
 
     const sweepOffSlot: ControllerSlot = { controller: null };
     const armedBeforeSweepOff = scheduler.armedFixedRates.length;
-    const sweepOff = spawnBoundedConsumer(kit, sweepOffSlot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: Infinity,
-      producerIdleTtlMs: Infinity,
-    }, 'sweep-off-consumer');
+    const sweepOff = spawnBoundedConsumer(
+      kit,
+      sweepOffSlot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: Infinity,
+        producerIdleTtlMs: Infinity,
+      },
+      'sweep-off-consumer',
+    );
     // Wait on a handled delivery, so "nothing was armed" cannot be satisfied
     // by a `preStart` that simply had not run yet.
     deliver(sweepOff, probe, 'sweep-off-producer', 1, 'off');
@@ -1517,19 +1574,24 @@ describe('ReliableDelivery — dedup map resource budget (#728)', () => {
     // nothing at all.  Its TTL is long enough that it never fires here.
     const sweepOnSlot: ControllerSlot = { controller: null };
     const armedBeforeSweepOn = scheduler.armedFixedRates.length;
-    const sweepOn = spawnBoundedConsumer(kit, sweepOnSlot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: Infinity,
-      producerIdleTtlMs: 30_000,
-    }, 'sweep-on-consumer');
+    const sweepOn = spawnBoundedConsumer(
+      kit,
+      sweepOnSlot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: Infinity,
+        producerIdleTtlMs: 30_000,
+      },
+      'sweep-on-consumer',
+    );
     deliver(sweepOn, probe, 'sweep-on-producer', 1, 'on');
     await awaitCondition(() => received.length === 2, {
       timeoutMs: 4_000,
       label: 'the consumer with the sweep on started and handled a delivery',
     });
-    expect(scheduler.armedFixedRates.slice(armedBeforeSweepOn)).toEqual([
-      { initialDelayMs: 30_000, intervalMs: 30_000 },
-    ]);
+    expect(scheduler.armedFixedRates.slice(armedBeforeSweepOn)).toEqual([{ initialDelayMs: 30_000, intervalMs: 30_000 }]);
 
     await kit.system.terminate();
   });
@@ -1539,11 +1601,18 @@ describe('ReliableDelivery — dedup map resource budget (#728)', () => {
     const received: string[] = [];
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: Infinity,
-      producerIdleTtlMs: Infinity,
-    }, 'stopped-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: Infinity,
+        producerIdleTtlMs: Infinity,
+      },
+      'stopped-consumer',
+    );
 
     for (let i = 0; i < 3; i++) deliver(consumer, probe, `stopped-${i}`, 1, `m-${i}`);
     await awaitCondition(() => received.length === 3, {
@@ -1577,13 +1646,20 @@ describe('ReliableDelivery — out-of-order window bound (#728, #643)', () => {
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
     const cap = 4;
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      // Both other bounds off, so nothing but this one can reclaim or refuse.
-      maxProducers: Infinity,
-      producerIdleTtlMs: Infinity,
-      maxOutOfOrder: cap,
-    }, 'out-of-order-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        // Both other bounds off, so nothing but this one can reclaim or refuse.
+        maxProducers: Infinity,
+        producerIdleTtlMs: Infinity,
+        maxOutOfOrder: cap,
+      },
+      'out-of-order-consumer',
+    );
 
     // seq 1 is withheld and everything above it arrives in ONE burst, with no
     // wait inside it.  That is deliberate and is what makes the cap an exact
@@ -1649,12 +1725,19 @@ describe('ReliableDelivery — out-of-order window bound (#728, #643)', () => {
     const received: string[] = [];
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: Infinity,
-      producerIdleTtlMs: Infinity,
-      maxOutOfOrder: Infinity,
-    }, 'unbounded-window-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: Infinity,
+        producerIdleTtlMs: Infinity,
+        maxOutOfOrder: Infinity,
+      },
+      'unbounded-window-consumer',
+    );
 
     const above = 30;
     for (let seq = 2; seq <= above + 1; seq++) deliver(consumer, probe, 'gappy', seq, `seq-${seq}`);
@@ -1678,12 +1761,19 @@ describe('ReliableDelivery — out-of-order window bound (#728, #643)', () => {
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
     const cap = 2;
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: Infinity,
-      producerIdleTtlMs: Infinity,
-      maxOutOfOrder: cap,
-    }, 'per-producer-window-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: Infinity,
+        producerIdleTtlMs: Infinity,
+        maxOutOfOrder: cap,
+      },
+      'per-producer-window-consumer',
+    );
 
     // Two producers, each withholding its own seq 1 and each filling its own
     // window to the cap.
@@ -1732,17 +1822,22 @@ describe('ReliableDelivery — out-of-order window bound (#728, #643)', () => {
     // producer's reach and not the consumer's refusal.
     const total = 64;
 
-    const consumerRef = spawnBoundedConsumer(kit, slot, {
-      // The documented construction: a handler and nothing else, so all three
-      // bounds are the built-in defaults.  The throw is how the gap opens and
-      // stays open — seq 1 is never acknowledged, so `contiguous` never
-      // advances and every later sequence is retained above it.  A dropped
-      // delivery on a lossy link is the same state arrived at differently.
-      handler: (body) => {
-        if (body === 'm-1') throw new Error('the gap this case needs');
-        handled.push(body);
+    const consumerRef = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        // The documented construction: a handler and nothing else, so all three
+        // bounds are the built-in defaults.  The throw is how the gap opens and
+        // stays open — seq 1 is never acknowledged, so `contiguous` never
+        // advances and every later sequence is retained above it.  A dropped
+        // delivery on a lossy link is the same state arrived at differently.
+        handler: (body) => {
+          if (body === 'm-1') throw new Error('the gap this case needs');
+          handled.push(body);
+        },
       },
-    }, 'past-gap-consumer');
+      'past-gap-consumer',
+    );
 
     const producerOptions = ProducerControllerOptions.create<string>()
       .withConsumer(consumerRef as never)
@@ -1764,8 +1859,7 @@ describe('ReliableDelivery — out-of-order window bound (#728, #643)', () => {
 
     // 63 with a window of 16.  The old claim capped this at 15.
     expect(slot.controller?.outOfOrderFor(producerId)).toBe(total - 1);
-    expect(slot.controller?.outOfOrderFor(producerId))
-      .toBeGreaterThan(DEFAULT_WINDOW_SIZE - 1);
+    expect(slot.controller?.outOfOrderFor(producerId)).toBeGreaterThan(DEFAULT_WINDOW_SIZE - 1);
 
     producer.stop();
     await kit.system.terminate();
@@ -1803,20 +1897,25 @@ describe('ReliableDelivery — out-of-order window bound (#728, #643)', () => {
     // cannot arrive before the assertions on the stalled state have run.
     let holdTheGapOpen = true;
 
-    const consumerRef = spawnBoundedConsumer(kit, slot, {
-      handler: (body) => {
-        entered.push(body);
-        // A handler that throws is the same state a lossy hop produces: seq 1
-        // is never acknowledged, so `contiguous` never advances and every
-        // later sequence piles up above it until the cap refuses the rest.
-        if (body === 'm-1' && holdTheGapOpen) throw new Error('the gap this case holds open');
-        handled.push(body);
+    const consumerRef = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (body) => {
+          entered.push(body);
+          // A handler that throws is the same state a lossy hop produces: seq 1
+          // is never acknowledged, so `contiguous` never advances and every
+          // later sequence piles up above it until the cap refuses the rest.
+          if (body === 'm-1' && holdTheGapOpen) throw new Error('the gap this case holds open');
+          handled.push(body);
+        },
+        // Both other bounds off: only the out-of-order cap may refuse anything.
+        maxProducers: Infinity,
+        producerIdleTtlMs: Infinity,
+        maxOutOfOrder: cap,
       },
-      // Both other bounds off: only the out-of-order cap may refuse anything.
-      maxProducers: Infinity,
-      producerIdleTtlMs: Infinity,
-      maxOutOfOrder: cap,
-    }, 'real-producer-cap-consumer');
+      'real-producer-cap-consumer',
+    );
 
     const producerOptions = ProducerControllerOptions.create<string>()
       .withConsumer(consumerRef as never)
@@ -1838,14 +1937,11 @@ describe('ReliableDelivery — out-of-order window bound (#728, #643)', () => {
       return refusalsSoFar();
     };
 
-    await awaitCondition(
-      () => sampleAndCountRefusals() >= refusalsBeforeTheGapCloses,
-      {
-        timeoutMs: 4_000,
-        intervalMs: 5,
-        label: 'the first sequence was refused across several resend periods',
-      },
-    );
+    await awaitCondition(() => sampleAndCountRefusals() >= refusalsBeforeTheGapCloses, {
+      timeoutMs: 4_000,
+      intervalMs: 5,
+      label: 'the first sequence was refused across several resend periods',
+    });
 
     // Stalled, and stalled exactly at the cap.  `handled` holding precisely
     // `cap` bodies is the other half: the sequences above the gap that fit
@@ -1859,20 +1955,15 @@ describe('ReliableDelivery — out-of-order window bound (#728, #643)', () => {
     // The stall lifts on the producer's own retransmit — nothing here re-sends
     // anything — and it lifts completely: the retained run drains in one pass
     // and every refused sequence is accepted on a later attempt.
-    await awaitCondition(
-      () => handled.length === total && slot.controller?.outOfOrderFor(producerId) === 0,
-      {
-        timeoutMs: 4_000,
-        intervalMs: 10,
-        label: 'the closing sequence drained the window and the whole stream landed',
-      },
-    );
+    await awaitCondition(() => handled.length === total && slot.controller?.outOfOrderFor(producerId) === 0, {
+      timeoutMs: 4_000,
+      intervalMs: 10,
+      label: 'the closing sequence drained the window and the whole stream landed',
+    });
     expect(peakOutOfOrder).toBe(cap);
     // Nothing dropped and nothing doubled: every body exactly once, however
     // many times the refused ones were retransmitted in between.
-    expect([...handled].sort()).toEqual(
-      Array.from({ length: total }, (_, i) => `m-${i + 1}`).sort(),
-    );
+    expect([...handled].sort()).toEqual(Array.from({ length: total }, (_, i) => `m-${i + 1}`).sort());
     // The gap really was held across retransmits rather than closing early.
     expect(refusalsSoFar()).toBeGreaterThanOrEqual(refusalsBeforeTheGapCloses);
 
@@ -1896,13 +1987,20 @@ describe('ReliableDelivery — out-of-order window bound (#728, #643)', () => {
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
     const cap = 3;
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      // Nothing but the out-of-order cap may refuse anything here.
-      maxProducers: Infinity,
-      producerIdleTtlMs: Infinity,
-      maxOutOfOrder: cap,
-    }, 'duplicate-at-cap-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        // Nothing but the out-of-order cap may refuse anything here.
+        maxProducers: Infinity,
+        producerIdleTtlMs: Infinity,
+        maxOutOfOrder: cap,
+      },
+      'duplicate-at-cap-consumer',
+    );
 
     // seq 1 lands, so `contiguous` is 1; seq 2 is then withheld and 3, 4, 5
     // fill the window exactly.  That leaves BOTH duplicate shapes reachable
@@ -1985,9 +2083,16 @@ describe('ReliableDelivery — the built-in bounds apply when the caller names n
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
     // A handler and nothing else.
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-    }, 'default-producers-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+      },
+      'default-producers-consumer',
+    );
 
     // One distinct producer more than the map can hold, so exactly one
     // eviction is due and its victim is `default-0` — first in, never touched.
@@ -2049,9 +2154,16 @@ describe('ReliableDelivery — the built-in bounds apply when the caller names n
     const slot: ControllerSlot = { controller: null };
 
     const armedBefore = scheduler.armedFixedRates.length;
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-    }, 'default-ttl-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+      },
+      'default-ttl-consumer',
+    );
     // Wait on a handled delivery, so an assertion about what `preStart` armed
     // cannot be satisfied by a `preStart` that simply had not run yet.
     deliver(consumer, probe, 'default-ttl-producer', 1, 'first');
@@ -2060,9 +2172,7 @@ describe('ReliableDelivery — the built-in bounds apply when the caller names n
       label: 'the consumer started and handled a delivery',
     });
 
-    expect(scheduler.armedFixedRates.slice(armedBefore)).toEqual([
-      { initialDelayMs: 300_000, intervalMs: 300_000 },
-    ]);
+    expect(scheduler.armedFixedRates.slice(armedBefore)).toEqual([{ initialDelayMs: 300_000, intervalMs: 300_000 }]);
 
     await kit.system.terminate();
   });
@@ -2078,9 +2188,16 @@ describe('ReliableDelivery — the built-in bounds apply when the caller names n
     // A handler and nothing else, at the constructor: through the factory,
     // `reference.conf`'s `max-out-of-order = 1024` would answer first and the
     // built-in constant would never be reached.
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-    }, 'default-out-of-order-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+      },
+      'default-out-of-order-consumer',
+    );
 
     // seq 1 withheld, one sequence more than the cap sent above it, in a single
     // burst — phasing it around a wait would drain the pipeline between the
@@ -2123,11 +2240,7 @@ class ArmRecordingScheduler extends Scheduler {
     return super.scheduleOnceFunction(delayMs, task);
   }
 
-  override scheduleAtFixedRateFunction(
-    initialDelayMs: number,
-    intervalMs: number,
-    task: () => void,
-  ): Cancellable {
+  override scheduleAtFixedRateFunction(initialDelayMs: number, intervalMs: number, task: () => void): Cancellable {
     this.armedFixedRateIntervals.push(intervalMs);
     return super.scheduleAtFixedRateFunction(initialDelayMs, intervalMs, task);
   }
@@ -2145,7 +2258,9 @@ const configuredKit = (name: string, hocon: string, scheduler?: Scheduler): Test
 
 /** Swallows every delivery without acknowledging, so the window stays shut. */
 class NeverAcknowledgingConsumer extends Actor<Delivery<string>> {
-  constructor(private readonly delivered: string[]) { super(); }
+  constructor(private readonly delivered: string[]) {
+    super();
+  }
 
   override onReceive(delivery: Delivery<string>): void {
     this.delivered.push(delivery.body);
@@ -2160,21 +2275,21 @@ describe('ReliableDelivery — actor-ts.reliable-delivery layering (#861)', () =
     // read off how many sends actually leave, and the resend interval off the
     // timer the first one arms.
     const scheduler = new ArmRecordingScheduler();
-    const kit = configuredKit('rd-config-producer', `
+    const kit = configuredKit(
+      'rd-config-producer',
+      `
       actor-ts.reliable-delivery.producer {
         resend-timeout = 1234ms
         window-size    = 1
       }
-    `, scheduler);
-    const delivered: string[] = [];
-    const consumerRef = kit.system.spawn(
-      () => new NeverAcknowledgingConsumer(delivered),
-      'never-acknowledging',
+    `,
+      scheduler,
     );
+    const delivered: string[] = [];
+    const consumerRef = kit.system.spawn(() => new NeverAcknowledgingConsumer(delivered), 'never-acknowledging');
     // Only `consumer` is set explicitly — everything else has to come from the
     // block above, or from the constructor's built-ins if the seam is missing.
-    const producerOptions = ProducerControllerOptions.create<string>()
-      .withConsumer(consumerRef);
+    const producerOptions = ProducerControllerOptions.create<string>().withConsumer(consumerRef);
     const armedBefore = scheduler.armedOneShotDelays.length;
     const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
 
@@ -2200,17 +2315,18 @@ describe('ReliableDelivery — actor-ts.reliable-delivery layering (#861)', () =
     // builder that sets both must win over a config that sets both to
     // something else.
     const scheduler = new ArmRecordingScheduler();
-    const kit = configuredKit('rd-explicit-producer', `
+    const kit = configuredKit(
+      'rd-explicit-producer',
+      `
       actor-ts.reliable-delivery.producer {
         resend-timeout = 1234ms
         window-size    = 1
       }
-    `, scheduler);
-    const delivered: string[] = [];
-    const consumerRef = kit.system.spawn(
-      () => new NeverAcknowledgingConsumer(delivered),
-      'never-acknowledging',
+    `,
+      scheduler,
     );
+    const delivered: string[] = [];
+    const consumerRef = kit.system.spawn(() => new NeverAcknowledgingConsumer(delivered), 'never-acknowledging');
     const producerOptions = ProducerControllerOptions.create<string>()
       .withConsumer(consumerRef)
       .withResendTimeout(4_321)
@@ -2242,9 +2358,15 @@ describe('ReliableDelivery — actor-ts.reliable-delivery layering (#861)', () =
     const probe = kit.createTestProbe();
 
     const armedBefore = scheduler.armedFixedRateIntervals.length;
-    const fromConfig = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (body) => { received.push(body); },
-    }, 'ttl-from-config');
+    const fromConfig = ReliableDelivery.consumer<string>(
+      kit.system,
+      {
+        handler: (body) => {
+          received.push(body);
+        },
+      },
+      'ttl-from-config',
+    );
     // Wait on a handled delivery rather than on the arm itself, so the
     // assertion cannot be satisfied by a `preStart` that has not run yet.
     deliver(fromConfig.ref as never, probe, 'ttl-producer', 1, 'from-config');
@@ -2256,10 +2378,16 @@ describe('ReliableDelivery — actor-ts.reliable-delivery layering (#861)', () =
 
     // And the explicit layer still wins over it.
     const armedBeforeExplicit = scheduler.armedFixedRateIntervals.length;
-    const explicit = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (body) => { received.push(body); },
-      producerIdleTtlMs: 3_000,
-    }, 'ttl-explicit');
+    const explicit = ReliableDelivery.consumer<string>(
+      kit.system,
+      {
+        handler: (body) => {
+          received.push(body);
+        },
+        producerIdleTtlMs: 3_000,
+      },
+      'ttl-explicit',
+    );
     deliver(explicit.ref as never, probe, 'ttl-producer', 1, 'explicit');
     await awaitCondition(() => received.length === 2, {
       timeoutMs: 4_000,
@@ -2278,15 +2406,18 @@ describe('ReliableDelivery — actor-ts.reliable-delivery layering (#861)', () =
     // evicted producer has lost its duplicate suppression, and its retransmit
     // reaches the handler a second time.  Under the shipped 1024 the third
     // delivery below is absorbed and `received` stays at two.
-    const kit = configuredKit(
-      'rd-config-max-producers',
-      'actor-ts.reliable-delivery.consumer.max-producers = 1',
-    );
+    const kit = configuredKit('rd-config-max-producers', 'actor-ts.reliable-delivery.consumer.max-producers = 1');
     const received: string[] = [];
     const probe = kit.createTestProbe();
-    const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (body) => { received.push(body); },
-    }, 'capped-consumer');
+    const consumer = ReliableDelivery.consumer<string>(
+      kit.system,
+      {
+        handler: (body) => {
+          received.push(body);
+        },
+      },
+      'capped-consumer',
+    );
     const consumerRef = consumer.ref as never;
 
     deliver(consumerRef, probe, 'producer-a', 1, 'a-1');
@@ -2317,15 +2448,18 @@ describe('ReliableDelivery — actor-ts.reliable-delivery layering (#861)', () =
     // capped at 3 handles three sequences above the gap and refuses the rest,
     // with no handler call and no acknowledgment.  Under the shipped 1024 all
     // nine are handled (#1471).
-    const kit = configuredKit(
-      'rd-config-max-out-of-order',
-      'actor-ts.reliable-delivery.consumer.max-out-of-order = 3',
-    );
+    const kit = configuredKit('rd-config-max-out-of-order', 'actor-ts.reliable-delivery.consumer.max-out-of-order = 3');
     const received: string[] = [];
     const probe = kit.createTestProbe();
-    const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (body) => { received.push(body); },
-    }, 'gappy-consumer');
+    const consumer = ReliableDelivery.consumer<string>(
+      kit.system,
+      {
+        handler: (body) => {
+          received.push(body);
+        },
+      },
+      'gappy-consumer',
+    );
 
     for (let seq = 2; seq <= 10; seq++) deliver(consumer.ref, probe, 'gappy-producer', seq, `seq-${seq}`);
     // The refusals are an absence, and an absence cannot be polled for, so the
@@ -2362,17 +2496,23 @@ describe('ReliableDelivery — actor-ts.reliable-delivery layering (#861)', () =
     const slot: ControllerSlot = { controller: null };
 
     const armedBefore = scheduler.armedFixedRateIntervals.length;
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (body) => { received.push(body); },
-    }, 'directly-constructed');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (body) => {
+          received.push(body);
+        },
+      },
+      'directly-constructed',
+    );
     deliver(consumer, probe, 'direct-producer', 1, 'direct');
     await awaitCondition(() => received.length === 1, {
       timeoutMs: 4_000,
       label: 'the directly constructed consumer started and handled a delivery',
     });
 
-    expect(scheduler.armedFixedRateIntervals.slice(armedBefore))
-      .toEqual([DEFAULT_PRODUCER_IDLE_TTL_MS]);
+    expect(scheduler.armedFixedRateIntervals.slice(armedBefore)).toEqual([DEFAULT_PRODUCER_IDLE_TTL_MS]);
 
     await kit.system.terminate();
   });
@@ -2392,10 +2532,16 @@ class CapturingLogger implements Logger {
   readonly level = LogLevel.Warn;
   debug(): void {}
   info(): void {}
-  warn(message: string): void { this.warnings.push(message); }
+  warn(message: string): void {
+    this.warnings.push(message);
+  }
   error(): void {}
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 
   /** The least-recently-used eviction reports. */
   get evictionWarnings(): string[] {
@@ -2409,10 +2555,8 @@ class CapturingLogger implements Logger {
 }
 
 /** A TestKit whose system logger is the caller's, at `LogLevel.Warn`. */
-const observedKit = (name: string, logger: Logger): TestKit => TestKit.create(
-  name,
-  TestKitOptions.create().withLogger(logger).withLogLevel(LogLevel.Warn),
-);
+const observedKit = (name: string, logger: Logger): TestKit =>
+  TestKit.create(name, TestKitOptions.create().withLogger(logger).withLogLevel(LogLevel.Warn));
 
 /**
  * The two dedup-bound warnings, and the pacing that keeps them from becoming
@@ -2439,12 +2583,19 @@ describe('ReliableDelivery — the dedup-bound warnings, paced (#728)', () => {
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
     const cap = 2;
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: cap,
-      producerIdleTtlMs: Infinity,
-      maxOutOfOrder: Infinity,
-    }, 'eviction-report-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: cap,
+        producerIdleTtlMs: Infinity,
+        maxOutOfOrder: Infinity,
+      },
+      'eviction-report-consumer',
+    );
 
     // Ten distinct producers through a two-slot map: eight evictions, which is
     // what makes "exactly one warning" a statement about pacing rather than
@@ -2462,8 +2613,7 @@ describe('ReliableDelivery — the dedup-bound warnings, paced (#728)', () => {
 
     expect(logger.evictionWarnings).toHaveLength(1);
     // It carries the count it stands for and names the bound that produced it.
-    expect(logger.evictionWarnings[0])
-      .toContain('consumer evicted 1 least-recently-used producer dedup entry');
+    expect(logger.evictionWarnings[0]).toContain('consumer evicted 1 least-recently-used producer dedup entry');
     expect(logger.evictionWarnings[0]).toContain(`maxProducers=${cap}`);
     // The victim's id is peer-supplied text and is deliberately not in it.
     expect(logger.evictionWarnings[0]).not.toContain('flood-');
@@ -2478,12 +2628,19 @@ describe('ReliableDelivery — the dedup-bound warnings, paced (#728)', () => {
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
     const cap = 2;
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: Infinity,
-      producerIdleTtlMs: Infinity,
-      maxOutOfOrder: cap,
-    }, 'refusal-report-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: Infinity,
+        producerIdleTtlMs: Infinity,
+        maxOutOfOrder: cap,
+      },
+      'refusal-report-consumer',
+    );
 
     // seq 1 withheld, the window filled, then eight more refused.
     const refused = 8;
@@ -2524,12 +2681,19 @@ describe('ReliableDelivery — the dedup-bound warnings, paced (#728)', () => {
     const probe = kit.createTestProbe();
     const slot: ControllerSlot = { controller: null };
     const cap = 2;
-    const consumer = spawnBoundedConsumer(kit, slot, {
-      handler: (m) => { received.push(m); },
-      maxProducers: cap,
-      producerIdleTtlMs: Infinity,
-      maxOutOfOrder: cap,
-    }, 'independent-pacers-consumer');
+    const consumer = spawnBoundedConsumer(
+      kit,
+      slot,
+      {
+        handler: (m) => {
+          received.push(m);
+        },
+        maxProducers: cap,
+        producerIdleTtlMs: Infinity,
+        maxOutOfOrder: cap,
+      },
+      'independent-pacers-consumer',
+    );
 
     // Phase one: churn the producer map with in-order traffic only, so
     // everything here is an eviction and nothing is a refusal.
@@ -2610,7 +2774,9 @@ describe('ReliableDelivery — the ConsumerControllerOptions builder (#728)', ()
     // field then lands a value the assertion for that field rejects, where
     // three equal ones would let the swap through.
     const consumerOptions = ConsumerControllerOptions.create<string>()
-      .withHandler((m: string) => { received.push(m); })
+      .withHandler((m: string) => {
+        received.push(m);
+      })
       .withMaxProducers(producerCap)
       .withProducerIdleTtlMs(idleTtlMs)
       .withMaxOutOfOrder(outOfOrderCap);
@@ -2642,9 +2808,7 @@ describe('ReliableDelivery — the ConsumerControllerOptions builder (#728)', ()
 
     // `withProducerIdleTtlMs`: the arm is the observable, for the reason
     // {@link RecordingScheduler} documents.
-    expect(scheduler.armedFixedRates.slice(armedBefore)).toEqual([
-      { initialDelayMs: idleTtlMs, intervalMs: idleTtlMs },
-    ]);
+    expect(scheduler.armedFixedRates.slice(armedBefore)).toEqual([{ initialDelayMs: idleTtlMs, intervalMs: idleTtlMs }]);
 
     // `withMaxProducers`: two more distinct producers, so the map is pushed
     // past the cap and the least recently used of the three is evicted.

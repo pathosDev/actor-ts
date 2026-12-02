@@ -28,9 +28,8 @@
 
 import { clusterLiveNodes, type Scenario } from './Types.js';
 
-const TOKEN = 'integration-test-token';  // Mirrors MGMT_TOKEN in compose env.
+const TOKEN = 'integration-test-token'; // Mirrors MGMT_TOKEN in compose env.
 const MGMT_PORT_DEFAULT = 8080;
-
 
 export const scenario: Scenario = {
   name: '10-management-auth',
@@ -78,7 +77,7 @@ export const scenario: Scenario = {
       if (response.status !== 200) {
         throw new Error(`[10] expected 200 for valid token, got ${response.status}: ${await response.text()}`);
       }
-      const body = await response.json() as { members: ReadonlyArray<{ address: string }> };
+      const body = (await response.json()) as { members: ReadonlyArray<{ address: string }> };
       if (!Array.isArray(body.members) || body.members.length === 0) {
         throw new Error(`[10] /cluster/members returned empty: ${JSON.stringify(body)}`);
       }
@@ -125,7 +124,7 @@ export const scenario: Scenario = {
       if (response.status !== 200) {
         throw new Error(`[10] /health expected anonymous 200, got ${response.status}: ${await response.text()}`);
       }
-      const body = await response.json() as { status: string };
+      const body = (await response.json()) as { status: string };
       if (body.status !== 'UP') {
         throw new Error(`[10] /health returned non-UP status: ${JSON.stringify(body)}`);
       }

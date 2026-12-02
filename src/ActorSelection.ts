@@ -46,7 +46,7 @@ export class ActorSelection {
       if (Date.now() >= deadline) {
         throw new Error(`ActorSelection timed out after ${timeoutMs}ms: ${this.pathString}`);
       }
-      await new Promise(r => setTimeout(r, 10));
+      await new Promise((r) => setTimeout(r, 10));
     }
   }
 
@@ -56,15 +56,16 @@ export class ActorSelection {
    */
   tell(message: unknown, sender: ActorRef | null = null): void {
     const refOpt = this.system._resolvePath(this.pathSegments);
-    if (refOpt.isSome()) { refOpt.value.tell(message as never, sender); return; }
+    if (refOpt.isSome()) {
+      refOpt.value.tell(message as never, sender);
+      return;
+    }
     // Wrap here rather than letting `DeadLetterRef` do it: the ref has no
     // idea what path was looked up, so its wrap names `/deadLetters` as the
     // recipient — which is true of every dead letter and therefore says
     // nothing.  The selection is the only thing that knows the address, and
     // that address is what makes the letter diagnosable at all.
-    this.system.deadLetters.tell(
-      new DeadLetter(message, sender, new UnresolvedPathRef(this.system.name, this.pathSegments)),
-    );
+    this.system.deadLetters.tell(new DeadLetter(message, sender, new UnresolvedPathRef(this.system.name, this.pathSegments)));
   }
 
   toString(): string {
@@ -81,10 +82,7 @@ export class ActorSelection {
  * The system-name (if present) is verified to match the target system;
  * mismatch returns null to indicate the path is meant for a different one.
  */
-export function parseSelectionPath(
-  system: ActorSystem,
-  path: string | ActorPath,
-): string[] | null {
+export function parseSelectionPath(system: ActorSystem, path: string | ActorPath): string[] | null {
   const text = typeof path === 'string' ? path : path.toString();
   let rest = text;
   if (rest.startsWith('actor-ts://')) {
@@ -97,5 +95,5 @@ export function parseSelectionPath(
   }
   if (rest.startsWith('/')) rest = rest.slice(1);
   if (rest.length === 0) return [];
-  return rest.split('/').filter(s => s.length > 0);
+  return rest.split('/').filter((s) => s.length > 0);
 }

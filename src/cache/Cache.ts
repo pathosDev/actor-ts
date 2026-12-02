@@ -134,7 +134,10 @@ export interface Cache {
 
 /** Generic cache failure — backends may extend this. */
 export class CacheError extends Error {
-  constructor(message: string, public readonly cause?: unknown) {
+  constructor(
+    message: string,
+    public readonly cause?: unknown,
+  ) {
     super(message);
     this.name = 'CacheError';
   }

@@ -24,7 +24,9 @@ class FakeSelfScope {
   /** Single onmessage (DOM-property-style). */
   onmessage: ((e: { data: unknown }) => void) | null = null;
 
-  postMessage(value: unknown): void { this.posted.push(value); }
+  postMessage(value: unknown): void {
+    this.posted.push(value);
+  }
 
   addEventListener(event: string, handler: (e: { data: unknown }) => void): void {
     if (event === 'message') this.messageListeners.add(handler);
@@ -61,7 +63,9 @@ class FakeSelfScope {
  * and until now only a comment said so.
  */
 class AnsweringSelfScope extends FakeSelfScope {
-  constructor(private readonly reply: unknown) { super(); }
+  constructor(private readonly reply: unknown) {
+    super();
+  }
 
   override postMessage(value: unknown): void {
     super.postMessage(value);
@@ -146,8 +150,7 @@ describe('WorkerNode.join', () => {
       // installs `onmessage` synchronously before posting hello.
       // Yield one microtask so the handler is wired before we deliver.
       await Promise.resolve();
-      const hello = scope.posted.find((m) =>
-        (m as { kind?: string })?.kind === 'worker-hello');
+      const hello = scope.posted.find((m) => (m as { kind?: string })?.kind === 'worker-hello');
       expect(hello).toBeDefined();
 
       // Deliver worker-init from the parent.
@@ -166,8 +169,7 @@ describe('WorkerNode.join', () => {
 
       // Calling context.ready() posts worker-ready back to the parent.
       context.ready();
-      const ready = scope.posted.find((m) =>
-        (m as { kind?: string })?.kind === 'worker-ready');
+      const ready = scope.posted.find((m) => (m as { kind?: string })?.kind === 'worker-ready');
       expect(ready).toBeDefined();
       expect((ready as { self: unknown }).self).toEqual(initSelf);
     } finally {
@@ -241,8 +243,7 @@ describe('WorkerNode.join', () => {
       const joinPromise = WorkerNode.join();
       await Promise.resolve();
       // Even without globalThis.postMessage, self.postMessage delivered the hello.
-      const hello = scope.posted.find((m) =>
-        (m as { kind?: string })?.kind === 'worker-hello');
+      const hello = scope.posted.find((m) => (m as { kind?: string })?.kind === 'worker-hello');
       expect(hello).toBeDefined();
       // Drive the rest to completion.
       scope.deliverFromParent({
@@ -307,7 +308,9 @@ describe('WorkerNode.join', () => {
         // The elapsed time IS the assertion: a `join()` that greeted first
         // never resolves at all — it holds its own 30 s init timer, six times
         // bun's per-test cap — and a pending promise cannot be polled for.
-        new Promise<'still waiting'>((resolve) => { setTimeout(() => resolve('still waiting'), 250); }),
+        new Promise<'still waiting'>((resolve) => {
+          setTimeout(() => resolve('still waiting'), 250);
+        }),
       ]);
 
       // Not vacuous: the hello did go out, and it is what carried the reply.

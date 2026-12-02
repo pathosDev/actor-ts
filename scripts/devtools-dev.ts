@@ -57,7 +57,9 @@ type LedgerState = {
 /** Gives the time-travel panel a journal with a growing history. */
 class LedgerActor extends PersistentActor<WorkMessage, DepositEvent, LedgerState> {
   readonly persistenceId = 'ledger-1';
-  initialState(): LedgerState { return { balance: 0, deposits: 0 }; }
+  initialState(): LedgerState {
+    return { balance: 0, deposits: 0 };
+  }
   onEvent(state: LedgerState, event: DepositEvent): LedgerState {
     return { balance: state.balance + event.amount, deposits: state.deposits + 1 };
   }
@@ -106,10 +108,7 @@ class SupervisorActor extends Actor<TickMessage> {
     // Churn a short-lived child so the lifecycle counters, the tree and
     // their sparklines actually move; a static tree tells you nothing
     // about whether the panels are live.
-    const ephemeral = this.context.spawn(
-      () => new WorkerActor(),
-      `ephemeral-${this.index}`,
-    );
+    const ephemeral = this.context.spawn(() => new WorkerActor(), `ephemeral-${this.index}`);
     ephemeral.tell({ kind: 'work', payload: 'short-lived' } as never);
     this.context.system.scheduler.scheduleOnceFunction(300, () => {
       this.context.stop(ephemeral);
@@ -138,10 +137,7 @@ const clusterOptions = ClusterOptions.create()
   .withTransport(new InMemoryTransport(new NodeAddress('devtools-playground', 'local', 1)));
 const cluster = await Cluster.join(system, clusterOptions);
 
-const devtoolsOptions = DevToolsOptions.create()
-  .withPort(9333)
-  .withCluster(cluster)
-  .withUiDevelopmentRoot('devtools-ui/.dev');
+const devtoolsOptions = DevToolsOptions.create().withPort(9333).withCluster(cluster).withUiDevelopmentRoot('devtools-ui/.dev');
 const devtools = await DevTools.attach(system, devtoolsOptions);
 
 console.log(`\nDevTools playground → ${devtools.url}\n`);

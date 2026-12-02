@@ -47,9 +47,7 @@ describe('DevTools protocol — decodeClientFrame', () => {
     expect(decodeClientFrame({ kind: 'hello', protocolVersion: 1 })).not.toBeNull();
     expect(decodeClientFrame({ kind: 'subscribe', stream: 'actors' })).not.toBeNull();
     expect(decodeClientFrame({ kind: 'unsubscribe', stream: 'spans' })).not.toBeNull();
-    expect(
-      decodeClientFrame({ kind: 'request', requestId: 7, method: 'journal.ids' }),
-    ).not.toBeNull();
+    expect(decodeClientFrame({ kind: 'request', requestId: 7, method: 'journal.ids' })).not.toBeNull();
   });
 
   test('preserves optional parameters', () => {
@@ -175,27 +173,29 @@ describe('DevTools protocol — server frames', () => {
       topMailboxes,
       // Always at least the serving node, so the overview renders the same
       // way clustered or not.
-      nodes: [{
-        figures: {
-          address: 'local',
-          systemName: 'devtools-protocol',
-          uptimeMs: 500,
-          actorCount: 3,
-          actorsStarted: 10,
-          actorsStopped: 7,
-          actorsRestarted: 1,
-          deadLetters: 2,
-          messagesProcessed: 42,
-          mailboxDrops: 0,
-          mailboxBacklog: 5,
-          stashedTotal: 0,
-          suspendedActors: 0,
-          topMailboxes,
+      nodes: [
+        {
+          figures: {
+            address: 'local',
+            systemName: 'devtools-protocol',
+            uptimeMs: 500,
+            actorCount: 3,
+            actorsStarted: 10,
+            actorsStopped: 7,
+            actorsRestarted: 1,
+            deadLetters: 2,
+            messagesProcessed: 42,
+            mailboxDrops: 0,
+            mailboxBacklog: 5,
+            stashedTotal: 0,
+            suspendedActors: 0,
+            topMailboxes,
+          },
+          receivedAtMs: 1_000,
+          stale: false,
+          isSelf: true,
         },
-        receivedAtMs: 1_000,
-        stale: false,
-        isSelf: true,
-      }],
+      ],
     });
     expect(sample.kind).toBe('stats-sample');
     expect(sample.cluster).toBeUndefined();

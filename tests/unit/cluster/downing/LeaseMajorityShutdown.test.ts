@@ -47,17 +47,23 @@ class GatedLease implements Lease {
     this.held = false;
   }
 
-  checkAlive(): boolean { return this.held; }
+  checkAlive(): boolean {
+    return this.held;
+  }
   /** The `onLost` listeners subscribed and not yet unsubscribed; the fixture never reports a loss. */
   readonly lostListeners = new Set<(reason: string) => void>();
 
   onLost(handler: (reason: string) => void): () => void {
     this.lostListeners.add(handler);
-    return () => { this.lostListeners.delete(handler); };
+    return () => {
+      this.lostListeners.delete(handler);
+    };
   }
 
   /** Whether an `acquire()` is waiting for its answer. */
-  get acquiring(): boolean { return this.pending !== null; }
+  get acquiring(): boolean {
+    return this.pending !== null;
+  }
 
   /** Answer the pending `acquire()`. */
   settle(won: boolean): void {

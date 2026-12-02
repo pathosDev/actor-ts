@@ -28,7 +28,7 @@ const SYSLOG_LEVEL: Record<LogLevel, number> = {
  * replaced rather than rejected: a record must not be lost because a
  * field name has a space in it.
  */
-const ILLEGAL_FIELD_CHARACTERS = /[^\w.\-]/g;
+const ILLEGAL_FIELD_CHARACTERS = /[^\w.-]/g;
 
 /**
  * Field names GELF reserves or forbids.
@@ -40,9 +40,7 @@ const ILLEGAL_FIELD_CHARACTERS = /[^\w.\-]/g;
  * this is a trust boundary, not a tidiness rule.
  */
 const RESERVED_FIELD_NAMES = new Set(['id']);
-const RESERVED_TOP_LEVEL = new Set([
-  'version', 'host', 'short_message', 'full_message', 'timestamp', 'level',
-]);
+const RESERVED_TOP_LEVEL = new Set(['version', 'host', 'short_message', 'full_message', 'timestamp', 'level']);
 
 /**
  * Build the GELF document for a record.

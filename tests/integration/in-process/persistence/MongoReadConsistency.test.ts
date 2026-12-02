@@ -50,7 +50,9 @@ class LaggingReplicaSet implements MongoClientLike {
   /** Every `collection()` call the stores made, with the options they passed. */
   readonly opened: Array<{ readonly name: string; readonly options: MongoCollectionOptions | undefined }> = [];
 
-  async connect(): Promise<unknown> { return this; }
+  async connect(): Promise<unknown> {
+    return this;
+  }
   async close(): Promise<void> {}
 
   db(name?: string): MongoDatabaseLike {
@@ -97,12 +99,14 @@ describe('the MongoDB stores read recovery state from the primary (#1242)', () =
 
     expect(await journal.highestSeq('account-1')).toBe(3);
     expect((await journal.read<{ n: number }>('account-1', 1)).map((persisted) => persisted.event)).toEqual([
-      { n: 1 }, { n: 2 }, { n: 3 },
+      { n: 1 },
+      { n: 2 },
+      { n: 3 },
     ]);
     await journal.close();
   });
 
-  test('the newest snapshot and durable state are read back, not the secondary\'s nothing', async () => {
+  test("the newest snapshot and durable state are read back, not the secondary's nothing", async () => {
     const replicaSet = new LaggingReplicaSet();
     const snapshots = new MongoSnapshotStore(MongoSnapshotStoreOptions.create().withClient(replicaSet));
     const state = new MongoDurableStateStore(MongoDurableStateStoreOptions.create().withClient(replicaSet));

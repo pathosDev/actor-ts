@@ -26,7 +26,11 @@ const started: ActorSystem[] = [];
 
 afterEach(async () => {
   for (const system of started.splice(0)) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -62,9 +66,8 @@ describe('a hello naming the receiving node itself, over a real socket', () => {
 
     const self = cluster.selfAddress;
     const membership = (): string[] => cluster.getMembers().map((member) => `${member.address} ${member.status}`);
-    const warningsNamingSelf = (): number => log.records
-      .filter((record) => record.level === 'warn' && record.message.includes(self.toString()))
-      .length;
+    const warningsNamingSelf = (): number =>
+      log.records.filter((record) => record.level === 'warn' && record.message.includes(self.toString())).length;
     const membershipBefore = membership();
     const warningsBefore = warningsNamingSelf();
 
@@ -73,8 +76,12 @@ describe('a hello naming the receiving node itself, over a real socket', () => {
     let closed = false;
     let closedByTheNode = false;
     const socket = connectSocket(self.port, '127.0.0.1');
-    socket.on('data', (chunk: Uint8Array) => { replies.push(...decoder.push(new Uint8Array(chunk))); });
-    socket.on('close', () => { closed = true; });
+    socket.on('data', (chunk: Uint8Array) => {
+      replies.push(...decoder.push(new Uint8Array(chunk)));
+    });
+    socket.on('close', () => {
+      closed = true;
+    });
     // The node aborts the socket; how that surfaces here varies by runtime.
     socket.on('error', () => {});
     try {
@@ -85,7 +92,14 @@ describe('a hello naming the receiving node itself, over a real socket', () => {
       // The address alone, without the incarnation the node knows itself by:
       // identity is the address, here as in every map a peer is keyed in.
       const claim = new NodeAddress(self.systemName, self.host, self.port);
-      socket.write(encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: claim.toJSON() }));
+      socket.write(
+        encodeFrame({
+          kind: 'hello',
+          wireVersion: CLUSTER_WIRE_VERSION,
+          minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+          self: claim.toJSON(),
+        }),
+      );
       // A frame the node would answer, had the connection been given an identity.
       socket.write(encodeFrame({ kind: 'heartbeat', from: claim.toJSON(), seq: 1, ts: 0 }));
       // Whichever comes first: the node closing the socket, or the node answering on it.

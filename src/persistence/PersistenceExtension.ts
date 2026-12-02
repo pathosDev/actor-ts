@@ -217,25 +217,37 @@ type SeamInstruments = {
 };
 
 const journalInstruments: SeamInstruments = {
-  latency: (metrics, operation) => metrics.histogram(
-    'persistence_journal_latency_seconds', { operation },
-    { help: 'Duration of a journal call through the persistence breaker, seconds; calls the open breaker refused are not observed.' },
-  ),
-  failures: (metrics, operation, reason) => metrics.counter(
-    'persistence_journal_failures_total', { operation, reason },
-    { help: 'Journal calls through the persistence breaker that failed, by operation and reason.' },
-  ),
+  latency: (metrics, operation) =>
+    metrics.histogram(
+      'persistence_journal_latency_seconds',
+      { operation },
+      {
+        help: 'Duration of a journal call through the persistence breaker, seconds; calls the open breaker refused are not observed.',
+      },
+    ),
+  failures: (metrics, operation, reason) =>
+    metrics.counter(
+      'persistence_journal_failures_total',
+      { operation, reason },
+      { help: 'Journal calls through the persistence breaker that failed, by operation and reason.' },
+    ),
 };
 
 const snapshotInstruments: SeamInstruments = {
-  latency: (metrics, operation) => metrics.histogram(
-    'persistence_snapshot_latency_seconds', { operation },
-    { help: 'Duration of a snapshot-store call through the persistence breaker, seconds; calls the open breaker refused are not observed.' },
-  ),
-  failures: (metrics, operation, reason) => metrics.counter(
-    'persistence_snapshot_failures_total', { operation, reason },
-    { help: 'Snapshot-store calls through the persistence breaker that failed, by operation and reason.' },
-  ),
+  latency: (metrics, operation) =>
+    metrics.histogram(
+      'persistence_snapshot_latency_seconds',
+      { operation },
+      {
+        help: 'Duration of a snapshot-store call through the persistence breaker, seconds; calls the open breaker refused are not observed.',
+      },
+    ),
+  failures: (metrics, operation, reason) =>
+    metrics.counter(
+      'persistence_snapshot_failures_total',
+      { operation, reason },
+      { help: 'Snapshot-store calls through the persistence breaker that failed, by operation and reason.' },
+    ),
 };
 
 /**
@@ -399,9 +411,8 @@ export class PersistenceExtension implements Extension {
     this.registerJournal('actor-ts.persistence.journal.in-memory', () => new InMemoryJournal());
     this.registerSnapshotStore(
       'actor-ts.persistence.snapshot-store.in-memory',
-      (resolvingSystem: ActorSystem) => new InMemorySnapshotStore(
-        readInMemorySnapshotStoreOptionsFromConfig(resolvingSystem.config),
-      ),
+      (resolvingSystem: ActorSystem) =>
+        new InMemorySnapshotStore(readInMemorySnapshotStoreOptionsFromConfig(resolvingSystem.config)),
     );
     this.registerDurableStateStore('actor-ts.persistence.durable-state.in-memory', () => new InMemoryDurableStateStore());
     const clusterExtension = system.extension(ClusterExtensionId);
@@ -424,11 +435,7 @@ export class PersistenceExtension implements Extension {
    * getters: resolving the default in-memory stores for a system that never
    * spawns a persistent actor must not warn.
    */
-  noteStoreUse(
-    kind: StorageUseKind,
-    store: ObservedStore,
-    level: 'warn' | 'error' = 'warn',
-  ): void {
+  noteStoreUse(kind: StorageUseKind, store: ObservedStore, level: 'warn' | 'error' = 'warn'): void {
     this.storageAdvisory.noteStoreUse(kind, store, level);
   }
 
@@ -467,9 +474,7 @@ export class PersistenceExtension implements Extension {
     const storeName = store.constructor.name;
     for (const field of unhonoured) {
       if (!PERSISTENCE_SECURITY_CONTROL_FIELDS.has(field)) continue;
-      throw new UnsupportedPersistenceOptionError(
-        storeName, field, unsupportedPersistenceOptionMessage(kind, storeName, field),
-      );
+      throw new UnsupportedPersistenceOptionError(storeName, field, unsupportedPersistenceOptionMessage(kind, storeName, field));
     }
     if (!unhonoured.includes('compression')) return;
     const reportKey = `${kind}:${storeName}`;
@@ -495,7 +500,9 @@ export class PersistenceExtension implements Extension {
    * seam as its block lands.  Read-only — the extension does not own the
    * config and must not appear to.
    */
-  get config(): Config { return this.system.config; }
+  get config(): Config {
+    return this.system.config;
+  }
 
   /**
    * The merged persistence behaviour settings (#874), resolved and validated
@@ -600,9 +607,7 @@ export class PersistenceExtension implements Extension {
    * {@link journalBreakerClassifiers} says why.
    */
   callThroughJournalBreaker<T>(operation: JournalOperation, call: () => Promise<T>): Promise<T> {
-    return this.callThrough(
-      this.journalBreaker, journalInstruments, operation, journalBreakerClassifiers[operation], call,
-    );
+    return this.callThrough(this.journalBreaker, journalInstruments, operation, journalBreakerClassifiers[operation], call);
   }
 
   /**
@@ -611,9 +616,7 @@ export class PersistenceExtension implements Extension {
    * breaker; see {@link snapshotBreakerClassifiers}.
    */
   callThroughSnapshotBreaker<T>(operation: SnapshotOperation, call: () => Promise<T>): Promise<T> {
-    return this.callThrough(
-      this.snapshotBreaker, snapshotInstruments, operation, snapshotBreakerClassifiers[operation], call,
-    );
+    return this.callThrough(this.snapshotBreaker, snapshotInstruments, operation, snapshotBreakerClassifiers[operation], call);
   }
 
   /**
@@ -771,11 +774,7 @@ export class PersistenceExtension implements Extension {
    * simple, single-backend apps that wire persistence directly in code rather
    * than through the config-selected `registerXxxPlugins` helpers.
    */
-  configure(stores: {
-    journal?: Journal;
-    snapshotStore?: SnapshotStore;
-    durableStateStore?: DurableStateStore;
-  }): void {
+  configure(stores: { journal?: Journal; snapshotStore?: SnapshotStore; durableStateStore?: DurableStateStore }): void {
     if (stores.journal !== undefined) this.setJournal(stores.journal);
     if (stores.snapshotStore !== undefined) this.setSnapshotStore(stores.snapshotStore);
     if (stores.durableStateStore !== undefined) this.setDurableStateStore(stores.durableStateStore);
@@ -837,11 +836,9 @@ export class PersistenceExtension implements Extension {
     }
     this.pluginRegistrations = registrations;
     if (registrations.length === 0) return;
-    this.system.extension(CoordinatedStartupId).addTask(
-      StartupPhases.PersistenceStart,
-      'persistence-plugins',
-      async () => { await Promise.all(registrations); },
-    );
+    this.system.extension(CoordinatedStartupId).addTask(StartupPhases.PersistenceStart, 'persistence-plugins', async () => {
+      await Promise.all(registrations);
+    });
   }
 
   /**
@@ -889,16 +886,12 @@ export class PersistenceExtension implements Extension {
     const opening = resolution.stores.filter((entry) => entry.store.start !== undefined);
     if (resolution.failure === undefined && opening.length === 0) return;
     const registrations = this.pluginRegistrations;
-    this.system.extension(CoordinatedStartupId).addTask(
-      StartupPhases.PersistenceStart,
-      'persistence-warm-up',
-      async () => {
-        const settled = await Promise.allSettled(registrations);
-        if (settled.some((outcome) => outcome.status === 'rejected')) return;
-        if (resolution.failure !== undefined) throw resolution.failure;
-        await Promise.all(opening.map((entry) => openAtStartup(entry)));
-      },
-    );
+    this.system.extension(CoordinatedStartupId).addTask(StartupPhases.PersistenceStart, 'persistence-warm-up', async () => {
+      const settled = await Promise.allSettled(registrations);
+      if (settled.some((outcome) => outcome.status === 'rejected')) return;
+      if (resolution.failure !== undefined) throw resolution.failure;
+      await Promise.all(opening.map((entry) => openAtStartup(entry)));
+    });
   }
 
   /**
@@ -1028,12 +1021,7 @@ export class PersistenceExtension implements Extension {
   }
 
   /** Observe a call that reached the store at `startedAt`, in seconds — never throwing; see {@link onRegistryRefusal}. */
-  private observeLatency(
-    metrics: MetricsRegistry,
-    instruments: SeamInstruments,
-    operation: string,
-    startedAt: number,
-  ): void {
+  private observeLatency(metrics: MetricsRegistry, instruments: SeamInstruments, operation: string, startedAt: number): void {
     try {
       instruments.latency(metrics, operation).observe((performance.now() - startedAt) / 1_000);
     } catch (error) {
@@ -1130,10 +1118,13 @@ export class PersistenceExtension implements Extension {
 
   private publishBreakerState(metrics: MetricsRegistry, role: PersistenceBreakerRole, state: CircuitState): void {
     try {
-      metrics.gauge(
-        'persistence_breaker_state', { breaker: role },
-        { help: 'State of the circuit breaker in front of a persistence store: 0 closed, 1 half-open, 2 open.' },
-      ).set(BREAKER_STATE_VALUE[state]);
+      metrics
+        .gauge(
+          'persistence_breaker_state',
+          { breaker: role },
+          { help: 'State of the circuit breaker in front of a persistence store: 0 closed, 1 half-open, 2 open.' },
+        )
+        .set(BREAKER_STATE_VALUE[state]);
     } catch (error) {
       this.onRegistryRefusal(metrics, error);
     }
@@ -1324,9 +1315,11 @@ export function selectsPersistencePlugin(config: Config): boolean {
     return true;
   }
   const keys = ConfigKeys.persistence;
-  return selected.journal !== keys.journal.inMemory
+  return (
+    selected.journal !== keys.journal.inMemory
     || selected.snapshotStore !== keys.snapshotStore.inMemory.root
-    || selected.durableState !== keys.durableState.inMemory;
+    || selected.durableState !== keys.durableState.inMemory
+  );
 }
 
 /**
@@ -1364,10 +1357,9 @@ async function openAtStartup(entry: StoreToOpen): Promise<void> {
     await entry.store.start?.();
   } catch (error) {
     const source = entry.pluginId === null ? 'set in code' : `plugin '${entry.pluginId}'`;
-    throw new Error(
-      `the ${entry.axis} (${entry.store.constructor.name}, ${source}) could not be opened: ${messageOf(error)}`,
-      { cause: error },
-    );
+    throw new Error(`the ${entry.axis} (${entry.store.constructor.name}, ${source}) could not be opened: ${messageOf(error)}`, {
+      cause: error,
+    });
   }
 }
 
@@ -1377,9 +1369,11 @@ function messageOf(cause: unknown): string {
 
 /** A returned promise, or anything else `await` would treat as one. */
 function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (typeof value === 'object' || typeof value === 'function')
+  return (
+    (typeof value === 'object' || typeof value === 'function')
     && value !== null
-    && typeof (value as { then?: unknown }).then === 'function';
+    && typeof (value as { then?: unknown }).then === 'function'
+  );
 }
 
 export const PersistenceExtensionId: ExtensionId<PersistenceExtension> = extensionId(

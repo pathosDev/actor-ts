@@ -45,15 +45,9 @@ type NodeHandle = {
  * turns a squatted `joining` record into an `up` one is part of what is
  * under test.
  */
-async function startNode(
-  systemName: string,
-  port: number,
-  maxVersionSkewMs?: number,
-): Promise<NodeHandle> {
+async function startNode(systemName: string, port: number, maxVersionSkewMs?: number): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, '10.0.114.1', port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -97,7 +91,10 @@ function gossipFrom(cluster: Cluster, from: NodeAddress, members: MemberData[]):
   // below it.  Still well inside `maxVersionSkewMs`.
   gossipSequence = Math.max(gossipSequence + 1, Date.now() + 60_000);
   internals(cluster).handleWire(from, {
-    kind: 'gossip', from: from.toJSON(), sequence: gossipSequence, members,
+    kind: 'gossip',
+    from: from.toJSON(),
+    sequence: gossipSequence,
+    members,
   });
 }
 
@@ -114,8 +111,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -131,12 +136,14 @@ describe('the gossip version-skew cap (#114)', () => {
     // ahead: comfortably inside the 24 h cap that guards every other merge.
     const claimed = new NodeAddress('skew-squat', '10.0.114.9', 9_190);
     const squattedVersion = Date.now() + 60 * MINUTE_MS;
-    gossipFrom(node.cluster, claimed, [{
-      address: claimed.toJSON(),
-      status: 'joining',
-      version: squattedVersion,
-      roles: ['shard-host', 'singleton-host'],
-    }]);
+    gossipFrom(node.cluster, claimed, [
+      {
+        address: claimed.toJSON(),
+        status: 'joining',
+        version: squattedVersion,
+        roles: ['shard-host', 'singleton-host'],
+      },
+    ]);
 
     // The address does not turn up at all.  The record is over the cap, and
     // since #939 there is no second door that files a frame's sender anyway —
@@ -149,22 +156,26 @@ describe('the gossip version-skew cap (#114)', () => {
     nodes.push(node);
     const claimed = new NodeAddress('skew-owner', '10.0.114.9', 9_190);
 
-    gossipFrom(node.cluster, claimed, [{
-      address: claimed.toJSON(),
-      status: 'joining',
-      version: Date.now() + 60 * MINUTE_MS,
-      roles: ['shard-host', 'singleton-host'],
-    }]);
+    gossipFrom(node.cluster, claimed, [
+      {
+        address: claimed.toJSON(),
+        status: 'joining',
+        version: Date.now() + 60 * MINUTE_MS,
+        roles: ['shard-host', 'singleton-host'],
+      },
+    ]);
 
     // The node that really owns the address starts and announces itself the
     // ordinary way — version seeded from its own wall-clock.
     const ownVersion = Date.now();
-    gossipFrom(node.cluster, claimed, [{
-      address: claimed.toJSON(),
-      status: 'joining',
-      version: ownVersion,
-      roles: ['worker'],
-    }]);
+    gossipFrom(node.cluster, claimed, [
+      {
+        address: claimed.toJSON(),
+        status: 'joining',
+        version: ownVersion,
+        roles: ['worker'],
+      },
+    ]);
 
     const stored = memberIn(node.cluster, claimed);
     expect(Array.from(stored!.roles)).toEqual(['worker']);
@@ -180,18 +191,22 @@ describe('the gossip version-skew cap (#114)', () => {
     nodes.push(node);
     const claimed = new NodeAddress('skew-widened', '10.0.114.9', 9_190);
 
-    gossipFrom(node.cluster, claimed, [{
-      address: claimed.toJSON(),
-      status: 'joining',
-      version: Date.now() + 60 * MINUTE_MS,
-      roles: ['shard-host', 'singleton-host'],
-    }]);
-    gossipFrom(node.cluster, claimed, [{
-      address: claimed.toJSON(),
-      status: 'joining',
-      version: Date.now(),
-      roles: ['worker'],
-    }]);
+    gossipFrom(node.cluster, claimed, [
+      {
+        address: claimed.toJSON(),
+        status: 'joining',
+        version: Date.now() + 60 * MINUTE_MS,
+        roles: ['shard-host', 'singleton-host'],
+      },
+    ]);
+    gossipFrom(node.cluster, claimed, [
+      {
+        address: claimed.toJSON(),
+        status: 'joining',
+        version: Date.now(),
+        roles: ['worker'],
+      },
+    ]);
 
     const stored = memberIn(node.cluster, claimed);
     expect(Array.from(stored!.roles)).toEqual(['shard-host', 'singleton-host']);
@@ -208,12 +223,14 @@ describe('the gossip version-skew cap (#114)', () => {
     const peer = new NodeAddress('skew-ordinary', '10.0.114.9', 9_190);
     const version = Date.now() + 1_000;
 
-    gossipFrom(node.cluster, peer, [{
-      address: peer.toJSON(),
-      status: 'joining',
-      version,
-      roles: ['worker'],
-    }]);
+    gossipFrom(node.cluster, peer, [
+      {
+        address: peer.toJSON(),
+        status: 'joining',
+        version,
+        roles: ['worker'],
+      },
+    ]);
 
     const stored = memberIn(node.cluster, peer);
     expect(Array.from(stored!.roles)).toEqual(['worker']);
@@ -282,12 +299,14 @@ describe('the gossip version-skew cap (#114)', () => {
     // Ten minutes ahead: refused at the default, admitted here.
     const version = Date.now() + 10 * MINUTE_MS;
 
-    gossipFrom(node.cluster, peer, [{
-      address: peer.toJSON(),
-      status: 'joining',
-      version,
-      roles: ['worker'],
-    }]);
+    gossipFrom(node.cluster, peer, [
+      {
+        address: peer.toJSON(),
+        status: 'joining',
+        version,
+        roles: ['worker'],
+      },
+    ]);
 
     expect(Array.from(memberIn(node.cluster, peer)!.roles)).toEqual(['worker']);
   });
@@ -312,7 +331,6 @@ describe('ClusterOptionsValidator — maxVersionSkewMs', () => {
   });
 
   test('leaving it unset passes — it falls through to the built-in default', () => {
-    expect(() => new ClusterOptionsValidator().validate({ host: '10.0.114.1', port: 2_552 }))
-      .not.toThrow();
+    expect(() => new ClusterOptionsValidator().validate({ host: '10.0.114.1', port: 2_552 })).not.toThrow();
   });
 });

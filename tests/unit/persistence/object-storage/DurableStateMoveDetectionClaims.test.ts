@@ -86,8 +86,7 @@ const ENCRYPTION_INFO = 'acme/test/state/v1';
  * match nothing — and "matches nothing" is the failure mode a guard over prose
  * cannot afford, because it looks like the prose being fine.
  */
-const read = (path: string): string =>
-  readFileSync(join(REPOSITORY_ROOT, path), 'utf8').replace(/\r\n/g, '\n');
+const read = (path: string): string => readFileSync(join(REPOSITORY_ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 
 /* =============================== the mechanism ============================ */
 
@@ -109,10 +108,13 @@ beforeEach(() => {
   backend = new FilesystemObjectStorageBackend(FilesystemObjectStorageOptions.create().withDir(dir));
 }, TEMP_TREE_BUDGET_MS);
 
-afterEach(
-  () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } },
-  TEMP_TREE_BUDGET_MS,
-);
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+}, TEMP_TREE_BUDGET_MS);
 
 /** On-disk path of a durable-state record, namespace segment included (#716). */
 function durableStateFileFor(persistenceId: string): string {
@@ -121,16 +123,16 @@ function durableStateFileFor(persistenceId: string): string {
 
 /** On-disk path of a snapshot, the sequence number zero-padded as the store writes it. */
 function snapshotFileFor(persistenceId: string, sequenceNumber: number): string {
-  return join(
-    dir,
-    OBJECT_STORAGE_SNAPSHOT_NAMESPACE,
-    persistenceId,
-    `${String(sequenceNumber).padStart(SEQ_PADDING, '0')}.json`,
-  );
+  return join(dir, OBJECT_STORAGE_SNAPSHOT_NAMESPACE, persistenceId, `${String(sequenceNumber).padStart(SEQ_PADDING, '0')}.json`);
 }
 
 async function caught(run: () => Promise<unknown>): Promise<Error | null> {
-  try { await run(); return null; } catch (e) { return e as Error; }
+  try {
+    await run();
+    return null;
+  } catch (e) {
+    return e as Error;
+  }
 }
 
 describe('durable-state move detection — the mechanism the pages describe (#1417)', () => {
@@ -152,7 +154,7 @@ describe('durable-state move detection — the mechanism the pages describe (#14
     expect(
       payload.persistenceId,
       'the durable-state body stopped naming its entity, so the pages saying both stores compare '
-      + 'a body-carried id are stale',
+        + 'a body-carried id are stale',
     ).toBe('alice');
 
     // Both are at revision 1, so the in-process rollback floor has nothing to
@@ -164,7 +166,7 @@ describe('durable-state move detection — the mechanism the pages describe (#14
     expect(
       error,
       'a copied plaintext record loaded as the entity whose key it sat at, so the pages saying the '
-      + 'body-carried id catches a copy with neither authenticator configured are stale',
+        + 'body-carried id catches a copy with neither authenticator configured are stale',
     ).toBeInstanceOf(JournalError);
   });
 
@@ -180,9 +182,14 @@ describe('durable-state move detection — the mechanism the pages describe (#14
     await store.upsert('bob', 0, { balance: 1 });
 
     const forged = await encodeBody(
-      new TextEncoder().encode(JSON.stringify({
-        persistenceId: 'bob', revision: 1, state: { balance: 1_000_000 }, timestamp: 1,
-      })),
+      new TextEncoder().encode(
+        JSON.stringify({
+          persistenceId: 'bob',
+          revision: 1,
+          state: { balance: 1_000_000 },
+          timestamp: 1,
+        }),
+      ),
       { compression: 'none' },
     );
     writeFileSync(durableStateFileFor('bob'), forged);
@@ -191,8 +198,8 @@ describe('durable-state move detection — the mechanism the pages describe (#14
     const loaded = (await store.load<{ balance: number }>('bob')).toNullable();
     expect(
       loaded?.state.balance,
-      'a plaintext body naming its key\'s entity was refused, so something beyond the id check now '
-      + 'authenticates a store with neither authenticator and the pages understate it',
+      "a plaintext body naming its key's entity was refused, so something beyond the id check now "
+        + 'authenticates a store with neither authenticator and the pages understate it',
     ).toBe(1_000_000);
   });
 
@@ -213,8 +220,8 @@ describe('durable-state move detection — the mechanism the pages describe (#14
     const loaded = (await store.load<{ balance: number }>('bob')).toNullable();
     expect(
       loaded?.state.balance,
-      '`requireContextBinding` started refusing a store\'s own writes when nothing authenticates, '
-      + 'so the pages calling it a no-op there are stale',
+      "`requireContextBinding` started refusing a store's own writes when nothing authenticates, "
+        + 'so the pages calling it a no-op there are stale',
     ).toBe(1);
   });
 
@@ -235,7 +242,7 @@ describe('durable-state move detection — the mechanism the pages describe (#14
     expect(
       error,
       'a moved body verified at a foreign key under a configured authenticator — the binding is '
-      + 'what the pages name as the control, so this failing means the pages are wrong',
+        + 'what the pages name as the control, so this failing means the pages are wrong',
     ).toBeInstanceOf(JournalError);
   });
 
@@ -265,8 +272,7 @@ describe('durable-state move detection — the mechanism the pages describe (#14
     const own = (await store.load<{ balance: number }>('bob')).toNullable();
     expect(
       own?.state.balance,
-      'the AES-GCM store cannot read a record it wrote itself, so the refusal below would say '
-      + 'nothing about move detection',
+      'the AES-GCM store cannot read a record it wrote itself, so the refusal below would say ' + 'nothing about move detection',
     ).toBe(1);
 
     writeFileSync(durableStateFileFor('bob'), readFileSync(durableStateFileFor('alice')));
@@ -276,8 +282,8 @@ describe('durable-state move detection — the mechanism the pages describe (#14
     expect(
       error,
       'a moved body decrypted at a foreign key under client-aes256-gcm. The storage key is the '
-      + 'AAD, so this failing means the binding is gone on the encryption path and both pages are '
-      + 'wrong to name that authenticator as the control.',
+        + 'AAD, so this failing means the binding is gone on the encryption path and both pages are '
+        + 'wrong to name that authenticator as the control.',
     ).toBeInstanceOf(JournalError);
   });
 
@@ -286,9 +292,7 @@ describe('durable-state move detection — the mechanism the pages describe (#14
     // authenticator, a snapshot body names its entity too — and the store
     // disbelieves one naming another (#716), answering `none` where the
     // durable-state store throws.
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withCompression({ algorithm: 'none' });
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withCompression({ algorithm: 'none' });
     const store = new ObjectStorageSnapshotStore(storeOptions);
 
     await store.save('alice', 1, { balance: 1_000_000 });
@@ -300,7 +304,7 @@ describe('durable-state move detection — the mechanism the pages describe (#14
     expect(
       loaded,
       'the snapshot store returned a body naming another entity, so the pages say the snapshot '
-      + 'half has a check it no longer has',
+        + 'half has a check it no longer has',
     ).toBeNull();
   });
 });
@@ -346,19 +350,21 @@ describe('durable-state move detection — the mechanism the pages describe (#14
  * `ObjectStorageDurableStateStore` are asserted on, and they are prose.
  */
 function renderedProse(section: string): string {
-  return section
-    // Fences first: a brace-comment inside one is an example like any other,
-    // and a fence inside a comment is not a fence.
-    .replace(/^```[\s\S]*?^```/gm, '')
-    // `{/* … */}`, including the multi-line form.  Non-greedy so two comments
-    // in one section do not swallow the prose between them.
-    .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, '')
-    // An `export const note = '…'` or an `import` is valid MDX mid-page and
-    // renders nothing.  Line-anchored: this can only ever remove a hard-wrapped
-    // prose line that happens to begin with the word, which costs a false RED
-    // someone will investigate — never the false GREEN this function exists to
-    // prevent.
-    .replace(/^(?:import|export)\s.*$/gm, '');
+  return (
+    section
+      // Fences first: a brace-comment inside one is an example like any other,
+      // and a fence inside a comment is not a fence.
+      .replace(/^```[\s\S]*?^```/gm, '')
+      // `{/* … */}`, including the multi-line form.  Non-greedy so two comments
+      // in one section do not swallow the prose between them.
+      .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, '')
+      // An `export const note = '…'` or an `import` is valid MDX mid-page and
+      // renders nothing.  Line-anchored: this can only ever remove a hard-wrapped
+      // prose line that happens to begin with the word, which costs a false RED
+      // someone will investigate — never the false GREEN this function exists to
+      // prevent.
+      .replace(/^(?:import|export)\s.*$/gm, '')
+  );
 }
 
 /**
@@ -408,7 +414,8 @@ describe('durable-state move detection — what the guard may read a claim out o
   test('ordinary prose survives, emphasis and inline code included', () => {
     // The mirror of every test above: the extractor must not be so eager that
     // a real claim disappears and the guard passes on an empty string.
-    const section = 'A store with **neither authenticator** has no move detection at all.\n'
+    const section =
+      'A store with **neither authenticator** has no move detection at all.\n'
       + '`ObjectStorageSnapshotStore` is not in that position.\n';
     for (const marker of MARKERS.slice(0, 2)) expect(renderedProse(section)).toContain(marker);
     expect(renderedProse(section)).toContain('ObjectStorageSnapshotStore');
@@ -426,7 +433,7 @@ function sectionUnder(path: string, page: string, heading: string): string {
   if (start < 0) {
     throw new Error(
       `${path}: the "${heading}" heading is gone, so this guard no longer reads the section it `
-      + 'names. Re-point it rather than deleting the assertions.',
+        + 'names. Re-point it rather than deleting the assertions.',
     );
   }
   const level = heading.slice(0, heading.indexOf(' ')).length;
@@ -452,24 +459,14 @@ const CLAIM_SECTIONS = [
 ] as const;
 
 describe('durable-state move detection — both languages name the control (#1417)', () => {
-  test.each(CLAIM_SECTIONS)('%s %s: the section names move detection as the thing at stake', (
-    language,
-    path,
-    heading,
-    term,
-  ) => {
+  test.each(CLAIM_SECTIONS)('%s %s: the section names move detection as the thing at stake', (language, path, heading, term) => {
     expect(
       sectionUnder(path, read(path), heading),
-      `${language} (${path}): the section stopped naming move detection, which is the concept the `
-      + 'whole claim is about.',
+      `${language} (${path}): the section stopped naming move detection, which is the concept the ` + 'whole claim is about.',
     ).toMatch(term);
   });
 
-  test.each(CLAIM_SECTIONS)('%s %s: the section names the no-authenticator case', (
-    language,
-    path,
-    heading,
-  ) => {
+  test.each(CLAIM_SECTIONS)('%s %s: the section names the no-authenticator case', (language, path, heading) => {
     // The configuration the gap is in, and the only one a config file can
     // express.  A page that names only the configured cases describes a store
     // nobody is running by default.
@@ -487,21 +484,15 @@ describe('durable-state move detection — both languages name the control (#141
     // the snapshot page for no reason other than "neither" ending a line and
     // "authenticator" starting the next.  A guard over prose that a reflow can
     // turn red is a guard people delete.
-    const marker = language === 'English'
-      ? /neither\s+authenticator/i
-      : /ohne\s+einen\s+der\s+beiden\s+Authentifikatoren/i;
+    const marker = language === 'English' ? /neither\s+authenticator/i : /ohne\s+einen\s+der\s+beiden\s+Authentifikatoren/i;
     expect(
       sectionUnder(path, read(path), heading),
       `${language} (${path}): the section stopped naming the store with NEITHER authenticator — `
-      + 'the default, and the one configuration where only the body-carried id detects a move.',
+        + 'the default, and the one configuration where only the body-carried id detects a move.',
     ).toMatch(marker);
   });
 
-  test.each(CLAIM_SECTIONS)('%s %s: the section names both stores', (
-    language,
-    path,
-    heading,
-  ) => {
+  test.each(CLAIM_SECTIONS)('%s %s: the section names both stores', (language, path, heading) => {
     // Both stores sit on one backend under one prefix, and both compare a
     // body-carried id since #1417 — one answering `none`, one refusing.
     // Naming both is what tells a reader the check holds on either side.
@@ -509,7 +500,7 @@ describe('durable-state move detection — both languages name the control (#141
     expect(
       section,
       `${language} (${path}): the section no longer names both stores, so that each one compares `
-      + 'the entity its body names is not stated anywhere on the page.',
+        + 'the entity its body names is not stated anywhere on the page.',
     ).toContain('ObjectStorageSnapshotStore');
     expect(section).toContain('ObjectStorageDurableStateStore');
   });
@@ -529,10 +520,7 @@ describe('durable-state move detection — both languages name the control (#141
  * guard red by moving a line break into the middle of a marker.
  */
 function claimText(section: string): string {
-  return renderedProse(section)
-    .replace(/[*_]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return renderedProse(section).replace(/[*_]+/g, '').replace(/\s+/g, ' ').trim();
 }
 
 /** One language's binding of a proposition to a section that must assert it. */
@@ -702,15 +690,18 @@ const MIRRORED_CLAIMS: readonly MirroredClaim[] = [
 
 describe('durable-state move detection — the claim, not the topic (#1417)', () => {
   for (const claim of MIRRORED_CLAIMS) {
-    for (const [language, binding] of [['English', claim.english], ['German', claim.german]] as const) {
+    for (const [language, binding] of [
+      ['English', claim.english],
+      ['German', claim.german],
+    ] as const) {
       test(`${language} ${binding.path} — ${claim.proposition}`, () => {
         const text = claimText(sectionUnder(binding.path, read(binding.path), binding.heading));
         expect(
           claimViolations(text, language, binding.mustSay),
           `${language} (${binding.path}, "${binding.heading}") no longer asserts: ${claim.proposition}. `
-          + 'This is the proposition the mechanism tests above prove, so a page that stops making it '
-          + '— or makes its negation — is the drift this guard exists for. Re-point the marker only '
-          + 'after checking the prose still says the same thing.',
+            + 'This is the proposition the mechanism tests above prove, so a page that stops making it '
+            + '— or makes its negation — is the drift this guard exists for. Re-point the marker only '
+            + 'after checking the prose still says the same thing.',
         ).toEqual([]);
       });
     }
@@ -724,12 +715,14 @@ describe('durable-state move detection — the claim, not the topic (#1417)', ()
    * happen to be correct — which is the state the previous commit shipped in,
    * and why it went unnoticed.
    */
-  describe('the markers reject the claim\'s negation', () => {
-    const ENGLISH_NEGATION = 'Closed only by opt-in context binding. A moved body is still adopted '
+  describe("the markers reject the claim's negation", () => {
+    const ENGLISH_NEGATION =
+      'Closed only by opt-in context binding. A moved body is still adopted '
       + 'until you also set `requireContextBinding`: there is no knob-free path to move detection. '
       + 'A store with neither authenticator has move detection at all times, so '
       + '`ObjectStorageDurableStateStore` and `ObjectStorageSnapshotStore` behave identically.';
-    const GERMAN_NEGATION = '`requireContextBinding` ist die Kontrolle, die einen verschobenen Body '
+    const GERMAN_NEGATION =
+      '`requireContextBinding` ist die Kontrolle, die einen verschobenen Body '
       + 'fängt. Es gibt keinen Schalter-freien Weg zur Verschiebungserkennung: bleibt die Option '
       + 'ungesetzt, wird ein verschobener Datensatz übernommen.';
 
@@ -746,8 +739,7 @@ describe('durable-state move detection — the claim, not the topic (#1417)', ()
 
       // ...and still matches the claim it is for.
       expect('a moved body stops verifying with no knob to set').toMatch(NEEDS_NO_KNOB_ENGLISH);
-      expect('the binding above already does that, on every write and with no knob')
-        .toMatch(NEEDS_NO_KNOB_ENGLISH);
+      expect('the binding above already does that, on every write and with no knob').toMatch(NEEDS_NO_KNOB_ENGLISH);
       expect('dafür ist kein Schalter nötig').toMatch(NEEDS_NO_KNOB_GERMAN);
     });
 
@@ -756,7 +748,7 @@ describe('durable-state move detection — the claim, not the topic (#1417)', ()
       expect(
         claimViolations(ENGLISH_NEGATION, 'English', binding.mustSay),
         'the English markers accepted prose asserting the exact premise #1417 was filed on. '
-        + 'That is a guard reading the topic, not the claim.',
+          + 'That is a guard reading the topic, not the claim.',
       ).not.toEqual([]);
     });
 
@@ -771,9 +763,11 @@ describe('durable-state move detection — the claim, not the topic (#1417)', ()
     test('the true claim is still accepted, in both languages', () => {
       // The other direction, and not a formality: a marker set tightened until
       // nothing passes would satisfy both tests above while binding nothing.
-      const english = 'Configure one and the storage key goes into the authenticated bytes on every '
+      const english =
+        'Configure one and the storage key goes into the authenticated bytes on every '
         + 'write, so a moved body stops verifying with no knob to set.';
-      const german = 'Konfiguriere einen davon, und der Storage-Key geht bei jedem Write in die '
+      const german =
+        'Konfiguriere einen davon, und der Storage-Key geht bei jedem Write in die '
         + 'authentifizierten Bytes ein; ein verschobener Body verifiziert dann nicht mehr, und '
         + 'dafür ist kein Schalter nötig.';
       expect(claimViolations(english, 'English', MIRRORED_CLAIMS[0]!.english.mustSay)).toEqual([]);
@@ -804,11 +798,7 @@ describe('durable-state move detection — the control is the binding, not the k
     ['German', GERMAN_DURABLE_STATE_PAGE, '## Verschlüsselung + Kompression + Integrität'],
   ] as const;
 
-  test.each(DURABLE_STATE_PAGES)('%s %s: the durable-state page points at the authenticator', (
-    language,
-    path,
-    heading,
-  ) => {
+  test.each(DURABLE_STATE_PAGES)('%s %s: the durable-state page points at the authenticator', (language, path, heading) => {
     // The page a durable-state reader actually opens.  It documented the three
     // per-actor overrides as a privacy feature and said nothing about the
     // second thing configuring one buys.
@@ -817,7 +807,7 @@ describe('durable-state move detection — the control is the binding, not the k
     expect(
       section,
       `${language} (${path}): the section stopped saying that configuring an authenticator is `
-      + 'what buys move detection, so a durable-state reader is never told the default has none.',
+        + 'what buys move detection, so a durable-state reader is never told the default has none.',
     ).toMatch(marker);
   });
 });

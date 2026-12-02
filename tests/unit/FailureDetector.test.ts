@@ -1,8 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  FailureDetector,
-  defaultFailureDetectorOptions,
-} from '../../src/cluster/FailureDetector.js';
+import { FailureDetector, defaultFailureDetectorOptions } from '../../src/cluster/FailureDetector.js';
 import { FailureDetectorOptions, type FailureDetectorOptionsType } from '../../src/cluster/FailureDetectorOptions.js';
 import { NodeAddress } from '../../src/cluster/NodeAddress.js';
 
@@ -14,18 +11,14 @@ function fd(overrides: Partial<FailureDetectorOptionsType> = {}): FailureDetecto
     .withHeartbeatIntervalMs(overrides.heartbeatIntervalMs ?? 100)
     .withUnreachableAfterMs(overrides.unreachableAfterMs ?? 500)
     .withDownAfterMs(overrides.downAfterMs ?? 1_000);
-  return new FailureDetector(
-    fdOptions,
-  );
+  return new FailureDetector(fdOptions);
 }
 
 describe('FailureDetector', () => {
   test('defaults are reasonable', () => {
     expect(defaultFailureDetectorOptions.heartbeatIntervalMs).toBeGreaterThan(0);
-    expect(defaultFailureDetectorOptions.unreachableAfterMs)
-      .toBeGreaterThan(defaultFailureDetectorOptions.heartbeatIntervalMs);
-    expect(defaultFailureDetectorOptions.downAfterMs)
-      .toBeGreaterThan(defaultFailureDetectorOptions.unreachableAfterMs);
+    expect(defaultFailureDetectorOptions.unreachableAfterMs).toBeGreaterThan(defaultFailureDetectorOptions.heartbeatIntervalMs);
+    expect(defaultFailureDetectorOptions.downAfterMs).toBeGreaterThan(defaultFailureDetectorOptions.unreachableAfterMs);
   });
 
   test('unknown peer is considered healthy', () => {

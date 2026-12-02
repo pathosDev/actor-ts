@@ -31,9 +31,21 @@ export async function run({ actorTs, loadEntry }) {
   let endHits = 0;
   try {
     const routes = concat(
-      path('start', get(() => redirect('/end'))),
-      path('loop', get(() => redirect('/loop'))),
-      path('end', get(() => { endHits++; return completeText(200, 'arrived'); })),
+      path(
+        'start',
+        get(() => redirect('/end')),
+      ),
+      path(
+        'loop',
+        get(() => redirect('/loop')),
+      ),
+      path(
+        'end',
+        get(() => {
+          endHits++;
+          return completeText(200, 'arrived');
+        }),
+      ),
     );
     try {
       binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
@@ -54,10 +66,7 @@ export async function run({ actorTs, loadEntry }) {
     // Refusing means refusing before the hop, not after it.
     const refused = await failureOf(() => new HttpClient({ redirect: 'error' }).get(`${base}/start`));
     assert(refused !== undefined, "redirect: 'error' followed the redirect anyway");
-    assert(
-      refused instanceof HttpRedirectError,
-      `a refused redirect failed with the wrong error: ${refused && refused.message}`,
-    );
+    assert(refused instanceof HttpRedirectError, `a refused redirect failed with the wrong error: ${refused && refused.message}`);
     assert(endHits === 1, `redirect: 'error' still contacted the target (${endHits} hits on /end)`);
 
     // The 3xx itself stays readable in manual mode — the primitive this whole

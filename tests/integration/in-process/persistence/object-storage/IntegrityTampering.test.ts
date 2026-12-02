@@ -47,7 +47,7 @@ let backend: FilesystemObjectStorageBackend;
 const info = 'acme/test/snapshot/v1';
 
 const INTEGRITY_KEY = new Uint8Array(32).fill(7);
-const OTHER_KEY     = new Uint8Array(32).fill(8);
+const OTHER_KEY = new Uint8Array(32).fill(8);
 
 /**
  * Budget for the per-test temp tree, stated rather than inherited.
@@ -73,14 +73,16 @@ const TEMP_TREE_BUDGET_MS = 30_000;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'actor-ts-integrity-'));
-  const backendOptions = FilesystemObjectStorageOptions.create()
-    .withDir(dir);
+  const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
   backend = new FilesystemObjectStorageBackend(backendOptions);
 }, TEMP_TREE_BUDGET_MS);
-afterEach(
-  () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } },
-  TEMP_TREE_BUDGET_MS,
-);
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+}, TEMP_TREE_BUDGET_MS);
 
 /**
  * The FS backend stores each key at `dir/<key>` 1:1, so for DurableState
@@ -99,7 +101,7 @@ describe('#116 — DurableState revision-tampering exploit (pre-fix demonstratio
       .withBackend(backend)
       .withCompression({ algorithm: 'none' });
     const store = new ObjectStorageDurableStateStore(storeOptions);
-    await store.upsert('a', 0, { balance: 100 });   // writes revision=1
+    await store.upsert('a', 0, { balance: 100 }); // writes revision=1
     const path = bodyFileFor('a');
     const raw = readFileSync(path);
     // Find the JSON in the body and bump revision to 999.
@@ -139,7 +141,11 @@ describe('#116 — defense via opt-in HMAC integrity', () => {
 
     store.forgetEtagForTest('a');
     let err: Error | null = null;
-    try { await store.load('a'); } catch (e) { err = e as Error; }
+    try {
+      await store.load('a');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
     expect(err!.message).toContain('integrity / decode failure');
   });
@@ -168,7 +174,11 @@ describe('#116 — defense via opt-in HMAC integrity', () => {
       .withIntegrity({ mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY });
     const reader = new ObjectStorageDurableStateStore(readerOptions);
     let err: Error | null = null;
-    try { await reader.load('a'); } catch (e) { err = e as Error; }
+    try {
+      await reader.load('a');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
   });
 
@@ -208,7 +218,7 @@ describe('#579 — the tag cannot be stripped', () => {
       .withCompression({ algorithm: 'none' })
       .withIntegrity({ mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY });
     const store = new ObjectStorageDurableStateStore(storeOptions);
-    await store.upsert('a', 0, { balance: 100 });   // writes revision=1, tagged
+    await store.upsert('a', 0, { balance: 100 }); // writes revision=1, tagged
 
     // The attacker cannot forge the tag without the key, so they don't
     // try: they re-frame the body with FLAG_INTEGRITY_HMAC clear and no
@@ -224,7 +234,11 @@ describe('#579 — the tag cannot be stripped', () => {
 
     store.forgetEtagForTest('a');
     let err: Error | null = null;
-    try { await store.load('a'); } catch (e) { err = e as Error; }
+    try {
+      await store.load('a');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
     expect(err!.message).toContain('integrity / decode failure');
   });
@@ -243,7 +257,11 @@ describe('#579 — the tag cannot be stripped', () => {
       .withIntegrity({ mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY });
     const reader = new ObjectStorageDurableStateStore(readerOptions);
     let err: Error | null = null;
-    try { await reader.load('a'); } catch (e) { err = e as Error; }
+    try {
+      await reader.load('a');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
     expect(err!.message).toContain('integrity / decode failure');
   });
@@ -255,13 +273,15 @@ describe('#579 — the tag cannot be stripped', () => {
       .withBackend(backend)
       .withCompression({ algorithm: 'none' });
     const store = new ObjectStorageDurableStateStore(storeOptions);
-    await store.upsert('a', 0, { balance: 100 });   // untagged
+    await store.upsert('a', 0, { balance: 100 }); // untagged
 
     store.forgetEtagForTest('a');
     let err: Error | null = null;
     try {
       await store.load('a', { integrity: { mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY } });
-    } catch (e) { err = e as Error; }
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
     expect(err!.message).toContain('integrity / decode failure');
   });
@@ -302,7 +322,11 @@ describe('#579 — allowUntaggedBodies is the migration window', () => {
       .withAllowUntaggedBodies(true);
     const reader = new ObjectStorageDurableStateStore(readerOptions);
     let err: Error | null = null;
-    try { await reader.load('a'); } catch (e) { err = e as Error; }
+    try {
+      await reader.load('a');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
   });
 
@@ -339,7 +363,11 @@ describe('#116 — encrypted body is already protected by AES-GCM', () => {
 
     store.forgetEtagForTest('a');
     let err: Error | null = null;
-    try { await store.load('a'); } catch (e) { err = e as Error; }
+    try {
+      await store.load('a');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
   });
 });
@@ -356,12 +384,7 @@ describe('#116 — encrypted body is already protected by AES-GCM', () => {
  * SEQ_PADDING>.json`.
  */
 function snapshotFileFor(persistenceId: string, seq: number): string {
-  return join(
-    dir,
-    OBJECT_STORAGE_SNAPSHOT_NAMESPACE,
-    persistenceId,
-    `${String(seq).padStart(SEQ_PADDING, '0')}.json`,
-  );
+  return join(dir, OBJECT_STORAGE_SNAPSHOT_NAMESPACE, persistenceId, `${String(seq).padStart(SEQ_PADDING, '0')}.json`);
 }
 
 describe('#613 — snapshot bodies carry an integrity tag', () => {
@@ -395,7 +418,11 @@ describe('#613 — snapshot bodies carry an integrity tag', () => {
     writeFileSync(path, raw);
 
     let err: Error | null = null;
-    try { await store.loadLatest('p'); } catch (e) { err = e as Error; }
+    try {
+      await store.loadLatest('p');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
     expect(err!.message).toContain('integrity / decode failure');
   });
@@ -409,15 +436,24 @@ describe('#613 — snapshot bodies carry an integrity tag', () => {
     await store.save('p', 5, { balance: 100 });
 
     const downgraded = await encodeBody(
-      new TextEncoder().encode(JSON.stringify({
-        persistenceId: 'p', sequenceNr: 5, state: { balance: 1_000_000 }, timestamp: Date.now(),
-      })),
+      new TextEncoder().encode(
+        JSON.stringify({
+          persistenceId: 'p',
+          sequenceNr: 5,
+          state: { balance: 1_000_000 },
+          timestamp: Date.now(),
+        }),
+      ),
     );
     expect(downgraded[4]! & FLAG_INTEGRITY_HMAC).toBe(0);
     writeFileSync(snapshotFileFor('p', 5), downgraded);
 
     let err: Error | null = null;
-    try { await store.loadLatest('p'); } catch (e) { err = e as Error; }
+    try {
+      await store.loadLatest('p');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
   });
 
@@ -436,14 +472,16 @@ describe('#613 — snapshot bodies carry an integrity tag', () => {
       .withIntegrity({ mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY });
     const reader = new ObjectStorageSnapshotStore(readerOptions);
     let err: Error | null = null;
-    try { await reader.loadBefore('p', 9); } catch (e) { err = e as Error; }
+    try {
+      await reader.loadBefore('p', 9);
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
   });
 
   test('a legacy untagged snapshot needs allowUntaggedBodies', async () => {
-    const writerOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withCompression({ algorithm: 'none' });
+    const writerOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withCompression({ algorithm: 'none' });
     const writer = new ObjectStorageSnapshotStore(writerOptions);
     await writer.save('p', 5, { balance: 100 });
 
@@ -453,7 +491,11 @@ describe('#613 — snapshot bodies carry an integrity tag', () => {
       .withIntegrity({ mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY });
     const strict = new ObjectStorageSnapshotStore(strictOptions);
     let err: Error | null = null;
-    try { await strict.loadLatest('p'); } catch (e) { err = e as Error; }
+    try {
+      await strict.loadLatest('p');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
 
     const migratingOptions = ObjectStorageSnapshotStoreOptions.create()
@@ -469,9 +511,7 @@ describe('#613 — snapshot bodies carry an integrity tag', () => {
   test('per-call PersistenceOptions.integrity is honoured instead of discarded', async () => {
     // The store has no integrity config: before #613 the field was
     // bound by the signature and thrown away on both paths.
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withCompression({ algorithm: 'none' });
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withCompression({ algorithm: 'none' });
     const store = new ObjectStorageSnapshotStore(storeOptions);
     const perCall = { integrity: { mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY } } as const;
     await store.save('p', 5, { balance: 100 }, perCall);
@@ -486,7 +526,9 @@ describe('#613 — snapshot bodies carry an integrity tag', () => {
     let err: Error | null = null;
     try {
       await store.loadLatest('p', { integrity: { mode: 'hmac-sha256', integrityKey: OTHER_KEY } });
-    } catch (e) { err = e as Error; }
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
   });
 });
@@ -518,18 +560,17 @@ describe('#1354 — rolling the integrity key', () => {
     await new ObjectStorageDurableStateStore(writerOptions).upsert('a', 0, { balance: 100 });
   }
 
-  const base = () => ObjectStorageDurableStateStoreOptions.create()
-    .withBackend(backend)
-    .withCompression({ algorithm: 'none' });
+  const base = () => ObjectStorageDurableStateStoreOptions.create().withBackend(backend).withCompression({ algorithm: 'none' });
 
   test('no reader configuration reads an old-key body except the old key itself', async () => {
     await writeUnderOldKey();
 
     const refusing = [
-      ['new key, allowUntaggedBodies: true',
-        base().withIntegrity({ mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY }).withAllowUntaggedBodies(true)],
-      ['new key, allowUntaggedBodies: false',
-        base().withIntegrity({ mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY })],
+      [
+        'new key, allowUntaggedBodies: true',
+        base().withIntegrity({ mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY }).withAllowUntaggedBodies(true),
+      ],
+      ['new key, allowUntaggedBodies: false', base().withIntegrity({ mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY })],
       // No key at all is refused too — the tag is on the body, so
       // dropping the config is not a way to step around the roll.
       ['no integrity at all', base()],
@@ -537,7 +578,11 @@ describe('#1354 — rolling the integrity key', () => {
 
     for (const [label, options] of refusing) {
       let err: Error | null = null;
-      try { await new ObjectStorageDurableStateStore(options).load('a'); } catch (e) { err = e as Error; }
+      try {
+        await new ObjectStorageDurableStateStore(options).load('a');
+      } catch (e) {
+        err = e as Error;
+      }
       expect(err, label).toBeInstanceOf(JournalError);
     }
 
@@ -575,7 +620,11 @@ describe('#1354 — rolling the integrity key', () => {
 
     const staleOptions = base().withIntegrity({ mode: 'hmac-sha256', integrityKey: OTHER_KEY });
     let err: Error | null = null;
-    try { await new ObjectStorageDurableStateStore(staleOptions).load('a'); } catch (e) { err = e as Error; }
+    try {
+      await new ObjectStorageDurableStateStore(staleOptions).load('a');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
   });
 

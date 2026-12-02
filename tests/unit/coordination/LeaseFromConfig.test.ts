@@ -30,7 +30,7 @@ import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
 import { expectExactOptions } from '../../util/ExactOptions.js';
 
 /** The switch the refusals below are asked to name. */
-const REQUESTED_BY = 'actor-ts.cluster.singleton.use-lease for singleton \'scheduler\'';
+const REQUESTED_BY = "actor-ts.cluster.singleton.use-lease for singleton 'scheduler'";
 
 /** A lease that does nothing: the cases here are about what it was built from. */
 const inertLease = (): Lease => ({
@@ -51,7 +51,7 @@ describe('readLeaseBackendFromConfig', () => {
     expectExactOptions(readLeaseBackendFromConfig(Config.loadReference()), 'none');
   });
 
-  test('an absent key is undefined — the default is the caller\'s to apply', () => {
+  test("an absent key is undefined — the default is the caller's to apply", () => {
     expectExactOptions(readLeaseBackendFromConfig(Config.empty()), undefined);
   });
 
@@ -62,8 +62,9 @@ describe('readLeaseBackendFromConfig', () => {
   test('an unknown backend is refused, naming the key and the legal values', () => {
     const misspelt = configured('backend = kubernets');
     expect(() => readLeaseBackendFromConfig(misspelt)).toThrow(ConfigError);
-    expect(() => readLeaseBackendFromConfig(misspelt))
-      .toThrow(/actor-ts\.coordination\.lease\.backend must be one of none \| kubernetes \(got "kubernets"\)/);
+    expect(() => readLeaseBackendFromConfig(misspelt)).toThrow(
+      /actor-ts\.coordination\.lease\.backend must be one of none \| kubernetes \(got "kubernets"\)/,
+    );
   });
 
   test('in-memory is refused by name, not as an unknown word', () => {
@@ -87,23 +88,29 @@ describe('configuredLeaseFor — what is refused before anything is built', () =
   });
 
   test('no ttl is refused, naming the key — no default can stand for one', () => {
-    expect(() => configuredLeaseFor(configured('backend = kubernetes'), REQUESTED_BY))
-      .toThrow(/needs actor-ts\.coordination\.lease\.ttl/);
+    expect(() => configuredLeaseFor(configured('backend = kubernetes'), REQUESTED_BY)).toThrow(
+      /needs actor-ts\.coordination\.lease\.ttl/,
+    );
   });
 
   test('a value the backend rejects is refused naming the key it came from, not the field', () => {
     const tooShort = configured('backend = kubernetes, ttl = 15s, kubernetes.lease-name-max-length = 5');
     expect(() => configuredLeaseFor(tooShort, REQUESTED_BY)).toThrow(ConfigError);
-    expect(() => configuredLeaseFor(tooShort, REQUESTED_BY))
-      .toThrow(/^actor-ts\.coordination\.lease\.kubernetes\.lease-name-max-length: /);
+    expect(() => configuredLeaseFor(tooShort, REQUESTED_BY)).toThrow(
+      /^actor-ts\.coordination\.lease\.kubernetes\.lease-name-max-length: /,
+    );
   });
 
   test('an owner or a name written into the block is refused, not ignored', () => {
-    for (const [leaf, value] of [['owner', '"pod-1"'], ['name', '"my-lease"']] as const) {
+    for (const [leaf, value] of [
+      ['owner', '"pod-1"'],
+      ['name', '"my-lease"'],
+    ] as const) {
       const config = configured(`backend = kubernetes, ttl = 15s, ${leaf} = ${value}`);
       expect(() => configuredLeaseFor(config, REQUESTED_BY)).toThrow(ConfigError);
-      expect(() => configuredLeaseFor(config, REQUESTED_BY))
-        .toThrow(new RegExp(`^actor-ts\\.coordination\\.lease\\.${leaf} is read by nothing`));
+      expect(() => configuredLeaseFor(config, REQUESTED_BY)).toThrow(
+        new RegExp(`^actor-ts\\.coordination\\.lease\\.${leaf} is read by nothing`),
+      );
     }
   });
 
@@ -111,8 +118,9 @@ describe('configuredLeaseFor — what is refused before anything is built', () =
     // Where a node starts its cluster, so a misspelt backend is not left to the
     // first singleton started on demand.
     expect(() => checkLeaseConfiguration(configured('backend = etcd'))).toThrow(/must be one of none \| kubernetes/);
-    expect(() => checkLeaseConfiguration(configured('plugin = kubernetes')))
-      .toThrow(/actor-ts\.coordination\.lease\.plugin is read by nothing/);
+    expect(() => checkLeaseConfiguration(configured('plugin = kubernetes'))).toThrow(
+      /actor-ts\.coordination\.lease\.plugin is read by nothing/,
+    );
     expect(() => checkLeaseConfiguration(Config.loadReference())).not.toThrow();
   });
 });
@@ -128,7 +136,9 @@ describe('ConfiguredLease.build — the identity the framework gives a lease', (
       return inertLease();
     });
   });
-  afterEach(() => { restore(); });
+  afterEach(() => {
+    restore();
+  });
 
   const kubernetes = configured('backend = kubernetes, ttl = 15s');
 
@@ -164,7 +174,7 @@ describe('ConfiguredLease.build — the identity the framework gives a lease', (
     expect(built[0]!.options.name).toMatch(/^orders-sharding-[0-9a-z-]*[0-9a-z]$/);
   });
 
-  test('the owner is this node\'s address and incarnation, so a restart is a new holder', () => {
+  test("the owner is this node's address and incarnation, so a restart is a new holder", () => {
     const lease = configuredLeaseFor(kubernetes, REQUESTED_BY);
     lease.build({ kind: 'singleton', typeName: 'scheduler' }, node('first-run'));
     lease.build({ kind: 'singleton', typeName: 'scheduler' }, node('second-run'));
@@ -199,8 +209,11 @@ describe('ConfiguredLease.build — the identity the framework gives a lease', (
 
 describe('ConfiguredLease.build — the real backend', () => {
   test('kubernetes builds a KubernetesLease', () => {
-    const lease = configuredLeaseFor(configured('backend = kubernetes, ttl = 15s'), REQUESTED_BY)
-      .build({ kind: 'singleton', typeName: 'scheduler' }, node('a'), new ManualScheduler());
+    const lease = configuredLeaseFor(configured('backend = kubernetes, ttl = 15s'), REQUESTED_BY).build(
+      { kind: 'singleton', typeName: 'scheduler' },
+      node('a'),
+      new ManualScheduler(),
+    );
     expect(lease).toBeInstanceOf(KubernetesLease);
   });
 });

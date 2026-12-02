@@ -113,8 +113,9 @@ export const sqliteDialect: SqlDialect = {
   isDuplicateKeyError: (error) => {
     const candidate = error as { code?: unknown; message?: unknown };
     if (typeof candidate.code === 'string' && candidate.code.startsWith('SQLITE_CONSTRAINT')) return true;
-    return typeof candidate.message === 'string'
-      && /UNIQUE constraint failed|PRIMARY KEY constraint failed/i.test(candidate.message);
+    return (
+      typeof candidate.message === 'string' && /UNIQUE constraint failed|PRIMARY KEY constraint failed/i.test(candidate.message)
+    );
   },
   // SQLite serializes writers with a database-level lock instead of aborting
   // one of them, so a contended writer waits and then proceeds — there is no

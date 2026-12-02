@@ -13,8 +13,7 @@ import { canonicalPairId } from '../../../examples/chat/shared/directMessage.js'
  * carrying raw control bytes reads as binary to git, and an escape
  * sequence has to survive every tool that rewrites the file.
  */
-const withControlCharacter = (code: number): string =>
-  `account${String.fromCharCode(code)}42`;
+const withControlCharacter = (code: number): string => `account${String.fromCharCode(code)}42`;
 
 describe('assertValidPersistenceId — what it accepts', () => {
   test('the shapes the documentation and the examples actually use', () => {
@@ -44,8 +43,7 @@ describe('assertValidPersistenceId — what it accepts', () => {
     // nothing anywhere splits an id back apart.  Reading the id straight
     // out of the example is the point: banning `|` would have broken it.
     expect(canonicalPairId('bob', 'alice')).toBe('alice|bob');
-    expect(() => assertValidPersistenceId(`dm-channel-${canonicalPairId('bob', 'alice')}`))
-      .not.toThrow();
+    expect(() => assertValidPersistenceId(`dm-channel-${canonicalPairId('bob', 'alice')}`)).not.toThrow();
   });
 
   test('a space — legal in every key the id becomes', () => {
@@ -65,8 +63,9 @@ describe('assertValidPersistenceId — what it rejects', () => {
 
   test('one character past the persistence_id column width', () => {
     expect(() => assertValidPersistenceId('x'.repeat(MAX_PERSISTENCE_ID_LENGTH))).not.toThrow();
-    expect(() => assertValidPersistenceId('x'.repeat(MAX_PERSISTENCE_ID_LENGTH + 1)))
-      .toThrow(new RegExp(`at most ${MAX_PERSISTENCE_ID_LENGTH} characters`));
+    expect(() => assertValidPersistenceId('x'.repeat(MAX_PERSISTENCE_ID_LENGTH + 1))).toThrow(
+      new RegExp(`at most ${MAX_PERSISTENCE_ID_LENGTH} characters`),
+    );
   });
 
   test('a path separator, which nests one object-storage stream inside another', () => {
@@ -88,8 +87,7 @@ describe('assertValidPersistenceId — what it rejects', () => {
   });
 
   test('the message quotes the id and names the origin that supplied it', () => {
-    expect(() => assertValidPersistenceId('a/b', 'PersistentActor'))
-      .toThrow(/Invalid persistenceId "a\/b" \(PersistentActor\)/);
+    expect(() => assertValidPersistenceId('a/b', 'PersistentActor')).toThrow(/Invalid persistenceId "a\/b" \(PersistentActor\)/);
   });
 });
 
@@ -179,8 +177,7 @@ describe('assertStringPersistenceId — the read-side counterpart', () => {
     expect(refusalFor(nullPrototype)).toMatch(/must be a string, got object/);
     // No coercion anywhere: an object that stringifies to a valid id is still
     // an object by the time MongoDB reads the filter.
-    expect(refusalFor({ toString: () => 'account-1', valueOf: () => 'account-1' }))
-      .toMatch(/must be a string, got object/);
+    expect(refusalFor({ toString: () => 'account-1', valueOf: () => 'account-1' })).toMatch(/must be a string, got object/);
     expect(refusalFor(Symbol('account-1'))).toMatch(/must be a string, got symbol/);
     expect(refusalFor(() => 'account-1')).toMatch(/must be a string, got function/);
   });
@@ -200,13 +197,15 @@ describe('assertStringPersistenceId — the read-side counterpart', () => {
     // The origin is the qualified call site, the same shape the write-side
     // validator takes — by the time a store sees a bad id the caller is
     // several frames away, and "which of the three stores" is half the answer.
-    expect(() => assertStringPersistenceId(asRequestData({ $gte: '' }), 'MongoSnapshotStore.loadLatest'))
-      .toThrow('Invalid persistenceId (MongoSnapshotStore.loadLatest): must be a string, got object '
-        + '— a non-string value reaches MongoDB as an operator expression and would select other streams');
+    expect(() => assertStringPersistenceId(asRequestData({ $gte: '' }), 'MongoSnapshotStore.loadLatest')).toThrow(
+      'Invalid persistenceId (MongoSnapshotStore.loadLatest): must be a string, got object '
+        + '— a non-string value reaches MongoDB as an operator expression and would select other streams',
+    );
     // Unlike the write side, which quotes the id: there it has already been
     // established to be a string, here it is an arbitrary caller-supplied
     // object whose serialization is not this function's business.
-    expect(() => assertStringPersistenceId(asRequestData({ secret: 'do-not-echo' })))
-      .toThrow(/^Invalid persistenceId: must be a string, got object /);
+    expect(() => assertStringPersistenceId(asRequestData({ secret: 'do-not-echo' }))).toThrow(
+      /^Invalid persistenceId: must be a string, got object /,
+    );
   });
 });

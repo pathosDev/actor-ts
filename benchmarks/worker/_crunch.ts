@@ -17,7 +17,7 @@
 export function crunch(iterations: number): number {
   let acc = 0;
   for (let i = 0; i < iterations; i++) {
-    acc = (acc + (i * 2654435761)) | 0;
+    acc = (acc + i * 2654435761) | 0;
     acc = ((acc << 5) | (acc >>> 27)) ^ i;
   }
   return acc;

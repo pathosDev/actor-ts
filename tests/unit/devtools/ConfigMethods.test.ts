@@ -9,11 +9,7 @@ import { Config } from '../../../src/config/Config.js';
 import type { ConfigObject } from '../../../src/config/HoconParser.js';
 import { ConfigMethods } from '../../../src/devtools/config/ConfigMethods.js';
 import { CONFIG_REDACTED } from '../../../src/devtools/protocol/index.js';
-import type {
-  DevToolsRequestMethod,
-  ResolvedConfigEntry,
-  ResolvedConfigResult,
-} from '../../../src/devtools/protocol/index.js';
+import type { DevToolsRequestMethod, ResolvedConfigEntry, ResolvedConfigResult } from '../../../src/devtools/protocol/index.js';
 import type { DevToolsRequestHandler, DevToolsServer } from '../../../src/devtools/DevToolsServer.js';
 
 /** Minimal stand-in that only collects the registered handlers. */
@@ -43,9 +39,7 @@ afterEach(async () => {
 });
 
 function newSystem(name: string, overrides?: ConfigObject): ActorSystem {
-  let options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  let options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (overrides !== undefined) options = options.withConfig(overrides);
   const system = ActorSystem.create(name, options);
   systems.push(system);
@@ -130,10 +124,8 @@ describe('ConfigMethods', () => {
     const result = await invoke();
     // By key, not by value: a password that happens to look ordinary is
     // still a password, and the key is what names it.
-    expect(resolve(result, 'actor-ts.persistence.journal.postgres.password').value)
-      .toBe(CONFIG_REDACTED);
-    expect(resolve(result, 'actor-ts.persistence.journal.postgres.connection-string').value)
-      .toBe('postgres://x');
+    expect(resolve(result, 'actor-ts.persistence.journal.postgres.password').value).toBe(CONFIG_REDACTED);
+    expect(resolve(result, 'actor-ts.persistence.journal.postgres.connection-string').value).toBe('postgres://x');
   });
 
   test('masks the credentials of a URL whatever its key is called (#1458)', async () => {
@@ -147,10 +139,8 @@ describe('ConfigMethods', () => {
     const result = await invoke();
     // Only the userinfo goes: the host, port and path are what tell an
     // operator which Redis this is.
-    expect(resolve(result, 'actor-ts.cache.redis.url').value)
-      .toBe('redis://***@redis.example:6379/0');
-    expect(resolve(result, 'my-app.nats.servers').value)
-      .toEqual(['nats://***@h1:4222', 'nats://h2:4222']);
+    expect(resolve(result, 'actor-ts.cache.redis.url').value).toBe('redis://***@redis.example:6379/0');
+    expect(resolve(result, 'my-app.nats.servers').value).toEqual(['nats://***@h1:4222', 'nats://h2:4222']);
     // The whole answer, not only the entries asked about: a credential on the
     // wire under any key is the defect.
     expect(JSON.stringify(result)).not.toContain('hunter');
@@ -246,8 +236,7 @@ describe('ConfigMethods', () => {
     const { server, invoke } = fakeServer();
     // A config from `parseString` has one source and no precedence to
     // explain — reporting every key as `reference` would be a guess.
-    (system as unknown as { config: Config }).config =
-      Config.parseString('actor-ts { system { name = "x" } }');
+    (system as unknown as { config: Config }).config = Config.parseString('actor-ts { system { name = "x" } }');
     new ConfigMethods(system).install(server);
 
     const result = await invoke();
@@ -262,9 +251,7 @@ describe('ConfigMethods', () => {
     const path = join(directory, 'application.conf');
     writeFileSync(path, 'my-app.x = 1\n', 'utf8');
     try {
-      const systemOptions = ActorSystemOptions.create()
-        .withLogger(new NoopLogger())
-        .withConfigFile(path);
+      const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withConfigFile(path);
       const system = ActorSystem.create('cfg-path', systemOptions);
       systems.push(system);
       const { server, invoke } = fakeServer();
@@ -280,14 +267,19 @@ describe('ConfigMethods', () => {
     const directory = mkdtempSync(join(tmpdir(), 'actor-ts-config-methods-'));
     const applicationPath = join(directory, 'application.conf');
     const secretsPath = join(directory, 'secrets.conf');
-    writeFileSync(applicationPath, [
-      'my-app { set-by-application = "a", set-by-profile = "a" }',
-      'profiles.production.my-app.set-by-profile = "b"',
-    ].join('\n'), 'utf8');
-    writeFileSync(secretsPath, [
-      'my-app { endpoint-value = "s3cr3t-root", set-by-sealed-profile = "c" }',
-      'profiles.production.my-app.set-by-sealed-profile = "s3cr3t-profile"',
-    ].join('\n'), 'utf8');
+    writeFileSync(
+      applicationPath,
+      ['my-app { set-by-application = "a", set-by-profile = "a" }', 'profiles.production.my-app.set-by-profile = "b"'].join('\n'),
+      'utf8',
+    );
+    writeFileSync(
+      secretsPath,
+      [
+        'my-app { endpoint-value = "s3cr3t-root", set-by-sealed-profile = "c" }',
+        'profiles.production.my-app.set-by-sealed-profile = "s3cr3t-profile"',
+      ].join('\n'),
+      'utf8',
+    );
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
       .withConfigFile(applicationPath)
@@ -296,7 +288,8 @@ describe('ConfigMethods', () => {
     // The variable names the secrets file here — read once, in the
     // constructor; `withSecretsFile` is the next case.
     const system = withVariable('ACTOR_TS_SECRETS_CONF', secretsPath, () =>
-      ActorSystem.create('cfg-five-sources', systemOptions));
+      ActorSystem.create('cfg-five-sources', systemOptions),
+    );
     systems.push(system);
     try {
       const { server, invoke } = fakeServer();
@@ -349,10 +342,13 @@ describe('ConfigMethods', () => {
     const directory = mkdtempSync(join(tmpdir(), 'actor-ts-config-methods-'));
     writeFileSync(join(directory, '.env'), 'METHODS_DB_PASSWORD=hunter2\nMETHODS_DB_HOST=db-1\n', 'utf8');
     writeFileSync(join(directory, 'reference.conf'), 'my-app.pool-size = 4\n', 'utf8');
-    writeFileSync(join(directory, 'application.conf'), [
-      'my-app.dsn = "host="${METHODS_DB_HOST}" password="${METHODS_DB_PASSWORD}',
-      'my-app.db-host = ${METHODS_DB_HOST}',
-    ].join('\n'), 'utf8');
+    writeFileSync(
+      join(directory, 'application.conf'),
+      ['my-app.dsn = "host="${METHODS_DB_HOST}" password="${METHODS_DB_PASSWORD}', 'my-app.db-host = ${METHODS_DB_HOST}'].join(
+        '\n',
+      ),
+      'utf8',
+    );
     try {
       const systemOptions = ActorSystemOptions.create()
         .withLogger(new NoopLogger())
@@ -407,17 +403,22 @@ describe('ConfigMethods', () => {
     const applicationPath = join(directory, 'application.conf');
     const secretsPath = join(directory, 'secrets.conf');
     writeFileSync(applicationPath, 'my-app { "hosts.internal" = "db-1", region { name = "eu" } }\n', 'utf8');
-    writeFileSync(secretsPath, [
-      '"db.dsn" = "dotted-root-1"',
-      'my-app { "stripe.live" = "dotted-nested-2", "region.name" = "dotted-beside-3" }',
-      'profiles.production { my-app { "payments.v2" = "dotted-profile-4" } }',
-    ].join('\n'), 'utf8');
+    writeFileSync(
+      secretsPath,
+      [
+        '"db.dsn" = "dotted-root-1"',
+        'my-app { "stripe.live" = "dotted-nested-2", "region.name" = "dotted-beside-3" }',
+        'profiles.production { my-app { "payments.v2" = "dotted-profile-4" } }',
+      ].join('\n'),
+      'utf8',
+    );
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
       .withConfigFile(applicationPath)
       .withProfile('production');
     const system = withVariable('ACTOR_TS_SECRETS_CONF', secretsPath, () =>
-      ActorSystem.create('cfg-quoted-dotted', systemOptions));
+      ActorSystem.create('cfg-quoted-dotted', systemOptions),
+    );
     systems.push(system);
     try {
       const { server, invoke } = fakeServer();
@@ -434,7 +435,10 @@ describe('ConfigMethods', () => {
       expect(fromSecrets).toHaveLength(4);
       for (const entry of fromSecrets) expect(entry.value).toBe(CONFIG_REDACTED);
       expect(fromSecrets.map((entry) => entry.path).sort()).toEqual([
-        '"db.dsn"', 'my-app."payments.v2"', 'my-app."region.name"', 'my-app."stripe.live"',
+        '"db.dsn"',
+        'my-app."payments.v2"',
+        'my-app."region.name"',
+        'my-app."stripe.live"',
       ]);
       expect(resolve(result, 'my-app."hosts.internal"')).toMatchObject({ value: 'db-1', source: 'application' });
       expect(resolve(result, 'my-app.region.name')).toMatchObject({ value: 'eu', source: 'application' });

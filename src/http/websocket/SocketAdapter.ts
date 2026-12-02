@@ -1,8 +1,5 @@
 import { match } from 'ts-pattern';
-import {
-  DEFAULT_WEBSOCKET_MAX_PRE_ATTACH_BYTES,
-  DEFAULT_WEBSOCKET_MAX_PRE_ATTACH_FRAMES,
-} from '../Constants.js';
+import { DEFAULT_WEBSOCKET_MAX_PRE_ATTACH_BYTES, DEFAULT_WEBSOCKET_MAX_PRE_ATTACH_FRAMES } from '../Constants.js';
 import { utf8ByteLength } from './Types.js';
 
 /**
@@ -275,10 +272,7 @@ export const DEFAULT_PRE_ATTACH_BUFFER_LIMITS: PreAttachBufferLimits = {
  * means raising `maxFrameBytes` past `maxPreAttachBytes` cannot turn a lone
  * oversized greeting into a refused connection.
  */
-export function bufferWebsocketEvents(
-  limits: PreAttachBufferLimits,
-  onOverflow: () => void,
-): BufferedWebsocketEvents {
+export function bufferWebsocketEvents(limits: PreAttachBufferLimits, onOverflow: () => void): BufferedWebsocketEvents {
   let listeners: WebsocketListeners | null = null;
   const pending: BufferedEvent[] = [];
   /** Metered apart from `pending.length`: close/error do not spend budget. */
@@ -302,8 +296,7 @@ export function bufferWebsocketEvents(
   };
 
   const admits = (bytes: number): boolean =>
-    bufferedFrames === 0
-    || (bufferedFrames + 1 <= limits.maxFrames && bufferedBytes + bytes <= limits.maxBytes);
+    bufferedFrames === 0 || (bufferedFrames + 1 <= limits.maxFrames && bufferedBytes + bytes <= limits.maxBytes);
 
   return {
     onMessage: (data) => {
@@ -379,16 +372,13 @@ export function websocketPackageAdapter(
     readonly preAttachBuffer?: PreAttachBufferLimits;
   } = {},
 ): WebsocketSocketAdapter {
-  const events = bufferWebsocketEvents(
-    options.preAttachBuffer ?? DEFAULT_PRE_ATTACH_BUFFER_LIMITS,
-    () => {
-      try {
-        socket.close(1013, 'connection setup buffer overflow');
-      } catch {
-        /* already closing / closed */
-      }
-    },
-  );
+  const events = bufferWebsocketEvents(options.preAttachBuffer ?? DEFAULT_PRE_ATTACH_BUFFER_LIMITS, () => {
+    try {
+      socket.close(1013, 'connection setup buffer overflow');
+    } catch {
+      /* already closing / closed */
+    }
+  });
 
   socket.on('message', (data, isBinary) => {
     events.onMessage(isBinary ? coerceBinary(data) : coerceText(data));

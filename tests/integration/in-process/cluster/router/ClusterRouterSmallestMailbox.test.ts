@@ -18,11 +18,7 @@ import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
-import {
-  ClusterMailboxDepthAgent,
-  ClusterRouter,
-  ClusterRouterOptions,
-} from '../../../../../src/cluster/router/index.js';
+import { ClusterMailboxDepthAgent, ClusterRouter, ClusterRouterOptions } from '../../../../../src/cluster/router/index.js';
 import { MailboxDepthProbe } from '../../../../../src/cluster/router/MailboxDepthProbe.js';
 import type { MailboxDepthReportMessage } from '../../../../../src/cluster/router/MailboxDepthProtocol.js';
 import { LogLevel, NoopLogger } from '../../../../../src/Logger.js';
@@ -58,7 +54,8 @@ async function stopNode(node: Node): Promise<void> {
 /** Both nodes Up on `node`'s view — routees are only built from up-members. */
 function awaitMembers(node: Node, count: number, what: string): Promise<void> {
   return awaitCondition(() => node.cluster.upMembers().length === count, {
-    timeoutMs: 4_000, label: `${what}: ${count} up-members`,
+    timeoutMs: 4_000,
+    label: `${what}: ${count} up-members`,
   });
 }
 
@@ -79,12 +76,14 @@ class ReportSink extends Actor<MailboxDepthReportMessage> {
 }
 
 describe('mailbox-depth agent — over the wire (#69)', () => {
-  test('reports the routee\'s real queue depth to the asking node', async () => {
+  test("reports the routee's real queue depth to the asking node", async () => {
     const a = await startNode('depth-ask', 89_101);
     const b = await startNode('depth-ask', 89_102, ['depth-ask@h:89101']);
     let started = 0;
     let release = (): void => {};
-    const parked = new Promise<void>((resolve) => { release = resolve; });
+    const parked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     // Parks on its first message and never finishes it, so everything told
     // afterwards stays queued and the depth is an exact number rather than a
     // race against the dispatcher.
@@ -103,7 +102,8 @@ describe('mailbox-depth agent — over the wire (#69)', () => {
       // One message in flight (the worker is parked on it), four queued.
       routee.tell({ kind: 'work', id: 'in-flight' });
       await awaitCondition(() => started === 1, {
-        timeoutMs: 4_000, label: 'the routee parked on its first message',
+        timeoutMs: 4_000,
+        label: 'the routee parked on its first message',
       });
       for (let i = 0; i < 4; i++) routee.tell({ kind: 'work', id: `queued-${i}` });
 
@@ -141,14 +141,18 @@ describe('mailbox-depth agent — over the wire (#69)', () => {
       const sink = a.sys.spawn(ReportSink, 'depth-sink');
       let reports = 0;
       probe = new MailboxDepthProbe(a.cluster, sink.path.toString(), ROUTEE_PATH, 0);
-      onReport = (report) => { reports++; probe?.record(report); };
+      onReport = (report) => {
+        reports++;
+        probe?.record(report);
+      };
       probe.start(20, () => [b.cluster.selfAddress]);
 
       // Several refresh rounds' worth of opportunity to answer.
       const addressB = b.cluster.selfAddress.toString();
       for (let round = 0; round < 5; round++) probe.refreshNow();
       await awaitCondition(() => a.cluster.upMembers().length === 2, {
-        timeoutMs: 4_000, label: 'membership settled',
+        timeoutMs: 4_000,
+        label: 'membership settled',
       });
       expect(reports).toBe(0);
       expect(probe._depthOf(addressB)).toBeNull();
@@ -173,12 +177,18 @@ describe('mailbox-depth agent — answers only for the paths it serves (#1042)',
     let workerProbe: MailboxDepthProbe | null = null;
     let paymentsProbe: MailboxDepthProbe | null = null;
     try {
-      b.sys.spawn(class extends Actor<WorkMessage> {
-        override onReceive(): void {}
-      }, 'worker');
-      b.sys.spawn(class extends Actor<WorkMessage> {
-        override onReceive(): void {}
-      }, 'payments');
+      b.sys.spawn(
+        class extends Actor<WorkMessage> {
+          override onReceive(): void {}
+        },
+        'worker',
+      );
+      b.sys.spawn(
+        class extends Actor<WorkMessage> {
+          override onReceive(): void {}
+        },
+        'payments',
+      );
       const stopServing = ClusterMailboxDepthAgent.serve(b.cluster, ROUTEE_PATH);
       await awaitMembers(a, 2, 'path scope');
 
@@ -186,14 +196,18 @@ describe('mailbox-depth agent — answers only for the paths it serves (#1042)',
       const workerSink = a.sys.spawn(ReportSink, 'worker-sink');
       paymentsProbe = new MailboxDepthProbe(a.cluster, paymentsSink.path.toString(), '/user/payments', 0);
       workerProbe = new MailboxDepthProbe(a.cluster, workerSink.path.toString(), ROUTEE_PATH, 0);
-      onReport = (report) => { paymentsProbe?.record(report); workerProbe?.record(report); };
+      onReport = (report) => {
+        paymentsProbe?.record(report);
+        workerProbe?.record(report);
+      };
       const addressB = b.cluster.selfAddress.toString();
       // The payments query goes out first, over the same ordered transport, so
       // by the time the worker's answer is in, any payments answer would be too.
       paymentsProbe.start(60_000, () => [b.cluster.selfAddress]);
       workerProbe.start(60_000, () => [b.cluster.selfAddress]);
       await awaitCondition(() => workerProbe?._depthOf(addressB) !== null, {
-        timeoutMs: 4_000, label: 'node B answered for the routee path it serves',
+        timeoutMs: 4_000,
+        label: 'node B answered for the routee path it serves',
       });
 
       expect(paymentsProbe._depthOf(addressB)).toBeNull();
@@ -218,7 +232,9 @@ describe('ClusterRouter — smallest-mailbox (#69)', () => {
     const b = await startNode('sm-route', 89_106, ['sm-route@h:89105']);
     const received: string[] = [];
     class Worker extends Actor<WorkMessage> {
-      override onReceive(message: WorkMessage): void { received.push(message.id); }
+      override onReceive(message: WorkMessage): void {
+        received.push(message.id);
+      }
     }
     let probe: MailboxDepthProbe | null = null;
     try {
@@ -245,14 +261,16 @@ describe('ClusterRouter — smallest-mailbox (#69)', () => {
       probe.start(25, () => [a.cluster.selfAddress, b.cluster.selfAddress]);
       const addressA = a.cluster.selfAddress.toString();
       await awaitCondition(() => probe?._depthOf(addressA) !== null, {
-        timeoutMs: 4_000, label: 'node A reported a depth',
+        timeoutMs: 4_000,
+        label: 'node A reported a depth',
       });
       expect(probe._depthOf(b.cluster.selfAddress.toString())).toBeNull();
 
       received.length = 0;
       for (let i = 0; i < 20; i++) router.tell({ kind: 'work', id: `w-${i}` });
       await awaitCondition(() => received.length === 20, {
-        timeoutMs: 4_000, label: `all 20 messages reached node A (saw ${received.length})`,
+        timeoutMs: 4_000,
+        label: `all 20 messages reached node A (saw ${received.length})`,
       });
 
       stopServingB();
@@ -264,14 +282,16 @@ describe('ClusterRouter — smallest-mailbox (#69)', () => {
     }
   }, 10_000);
 
-  test('control: round-robin over the same topology loses the silent node\'s share', async () => {
+  test("control: round-robin over the same topology loses the silent node's share", async () => {
     // Proves the assertion above is not vacuous — the strategy is what makes
     // the difference, not the topology.
     const a = await startNode('rr-control', 89_107);
     const b = await startNode('rr-control', 89_108, ['rr-control@h:89107']);
     const received: string[] = [];
     class Worker extends Actor<WorkMessage> {
-      override onReceive(message: WorkMessage): void { received.push(message.id); }
+      override onReceive(message: WorkMessage): void {
+        received.push(message.id);
+      }
     }
     try {
       a.sys.spawn(Worker, 'worker');
@@ -285,7 +305,8 @@ describe('ClusterRouter — smallest-mailbox (#69)', () => {
 
       for (let i = 0; i < 20; i++) router.tell({ kind: 'work', id: `w-${i}` });
       await awaitCondition(() => received.length === 10, {
-        timeoutMs: 4_000, label: `round-robin delivered its half (saw ${received.length})`,
+        timeoutMs: 4_000,
+        label: `round-robin delivered its half (saw ${received.length})`,
       });
       // Fixed wait on purpose: the claim is that the other ten never arrive,
       // and an absence has nothing to poll for.
@@ -303,9 +324,12 @@ describe('ClusterRouter — smallest-mailbox (#69)', () => {
     // a second router on the node keeps it alive.
     const a = await startNode('sm-serve', 89_109);
     try {
-      a.sys.spawn(class extends Actor<WorkMessage> {
-        override onReceive(): void {}
-      }, 'worker');
+      a.sys.spawn(
+        class extends Actor<WorkMessage> {
+          override onReceive(): void {}
+        },
+        'worker',
+      );
       await awaitMembers(a, 1, 'agent lifecycle');
       expect(ClusterMailboxDepthAgent._isServing(a.cluster)).toBe(false);
 
@@ -316,18 +340,21 @@ describe('ClusterRouter — smallest-mailbox (#69)', () => {
       const first = a.sys.spawn(ClusterRouter.factory<WorkMessage>(routerOptions), 'sm-router-1');
       const second = a.sys.spawn(ClusterRouter.factory<WorkMessage>(routerOptions), 'sm-router-2');
       await awaitCondition(() => ClusterMailboxDepthAgent._isServing(a.cluster), {
-        timeoutMs: 4_000, label: 'the router started serving depths',
+        timeoutMs: 4_000,
+        label: 'the router started serving depths',
       });
 
       first.stop();
       await awaitCondition(() => ClusterMailboxDepthAgent._isServing(a.cluster), {
-        timeoutMs: 4_000, label: 'the second router still holds the agent',
+        timeoutMs: 4_000,
+        label: 'the second router still holds the agent',
       });
       expect(ClusterMailboxDepthAgent._isServing(a.cluster)).toBe(true);
 
       second.stop();
       await awaitCondition(() => !ClusterMailboxDepthAgent._isServing(a.cluster), {
-        timeoutMs: 4_000, label: 'the last router released the agent',
+        timeoutMs: 4_000,
+        label: 'the last router released the agent',
       });
     } finally {
       await stopNode(a);

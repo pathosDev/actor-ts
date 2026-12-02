@@ -61,8 +61,7 @@ export type DynamoDbOptionsBaseType = DynamoDbConnection & DynamoDbTableProvisio
  * lockstep, and each concrete builder adds only its own table name (and `keepN`
  * for snapshots).
  */
-export abstract class DynamoDbOptionsBuilderBase<T extends DynamoDbOptionsBaseType>
-  extends StoreSerializerOptionsBuilder<T> {
+export abstract class DynamoDbOptionsBuilderBase<T extends DynamoDbOptionsBaseType> extends StoreSerializerOptionsBuilder<T> {
   /** AWS region, e.g. `eu-central-1`. */
   withRegion(region: string): this {
     return this.set('region' as keyof T, region as T[keyof T]);
@@ -123,10 +122,7 @@ export abstract class DynamoDbOptionsBuilderBase<T extends DynamoDbOptionsBaseTy
    * (`DEFAULT_DYNAMODB_PROVISIONED_CAPACITY_UNITS`).
    */
   withProvisionedThroughput(readCapacityUnits: number, writeCapacityUnits: number): this {
-    return this.set(
-      'provisionedThroughput' as keyof T,
-      { readCapacityUnits, writeCapacityUnits } as T[keyof T],
-    );
+    return this.set('provisionedThroughput' as keyof T, { readCapacityUnits, writeCapacityUnits } as T[keyof T]);
   }
 
   /** How long to wait for a new table to become ACTIVE.  Default: 30 000 ms. */
@@ -151,8 +147,7 @@ export abstract class DynamoDbOptionsBuilderBase<T extends DynamoDbOptionsBaseTy
  * bounded above by {@link MAX_TIMER_DELAY_MS}: the request handler arms both as
  * timers, and a timer asked for longer fires at once.
  */
-export abstract class DynamoDbOptionsValidatorBase<T extends DynamoDbOptionsBaseType>
-  extends OptionsValidator<T> {
+export abstract class DynamoDbOptionsValidatorBase<T extends DynamoDbOptionsBaseType> extends OptionsValidator<T> {
   /** Kept alongside the base class's own copy, which is private. */
   private readonly family: string;
 
@@ -170,15 +165,8 @@ export abstract class DynamoDbOptionsValidatorBase<T extends DynamoDbOptionsBase
     // Provisioned throughput without PROVISIONED billing is silently ignored by
     // AWS, which makes a capacity typo invisible — so say so instead.  An unset
     // mode is judged as the one the store will apply, so both read the constant.
-    if (
-      s.provisionedThroughput !== undefined
-      && (s.billingMode ?? DEFAULT_DYNAMODB_BILLING_MODE) !== 'PROVISIONED'
-    ) {
-      this.fail(
-        'provisionedThroughput',
-        "is only used when billingMode is 'PROVISIONED'",
-        s.provisionedThroughput,
-      );
+    if (s.provisionedThroughput !== undefined && (s.billingMode ?? DEFAULT_DYNAMODB_BILLING_MODE) !== 'PROVISIONED') {
+      this.fail('provisionedThroughput', "is only used when billingMode is 'PROVISIONED'", s.provisionedThroughput);
     }
     if (s.provisionedThroughput !== undefined) {
       const { readCapacityUnits, writeCapacityUnits } = s.provisionedThroughput;
@@ -202,13 +190,19 @@ export abstract class DynamoDbOptionsValidatorBase<T extends DynamoDbOptionsBase
     this.notAlsoInClientConfig('maxAttempts', 'max-attempts', s.maxAttempts, clientConfig, ['maxAttempts', 'retryStrategy']);
     this.notAlsoInClientConfig('retryMode', 'retry-mode', s.retryMode, clientConfig, ['retryMode', 'retryStrategy']);
     this.notAlsoInClientConfig('requestTimeoutMs', 'request-timeout', s.requestTimeoutMs, clientConfig, ['requestHandler']);
-    this.notAlsoInClientConfig('connectionTimeoutMs', 'connection-timeout', s.connectionTimeoutMs, clientConfig, ['requestHandler']);
+    this.notAlsoInClientConfig('connectionTimeoutMs', 'connection-timeout', s.connectionTimeoutMs, clientConfig, [
+      'requestHandler',
+    ]);
   }
 
   private timerDelay(field: 'requestTimeoutMs' | 'connectionTimeoutMs', value: number | undefined): void {
     this.positiveInt(field as never);
     if (value !== undefined && value > MAX_TIMER_DELAY_MS) {
-      this.fail(field, `must be at most ${MAX_TIMER_DELAY_MS} ms: the request handler arms it as a timer, and a longer one fires at once`, value);
+      this.fail(
+        field,
+        `must be at most ${MAX_TIMER_DELAY_MS} ms: the request handler arms it as a timer, and a longer one fires at once`,
+        value,
+      );
     }
   }
 
@@ -226,9 +220,10 @@ export abstract class DynamoDbOptionsValidatorBase<T extends DynamoDbOptionsBase
     if (value === undefined) return;
     const clash = keys.find((key) => clientConfig[key] !== undefined && clientConfig[key] !== null);
     if (clash !== undefined) {
-      const replaces = clash === 'retryStrategy'
-        ? ', which the SDK uses as it is, so the field would be ignored'
-        : ', and only one of them can reach the SDK';
+      const replaces =
+        clash === 'retryStrategy'
+          ? ', which the SDK uses as it is, so the field would be ignored'
+          : ', and only one of them can reach the SDK';
       this.fail(field, `(the ${leaf} leaf) is set beside clientConfig.${clash}${replaces} — set it in one place`);
     }
   }
@@ -265,8 +260,7 @@ function assertEndpointUrl(optionsName: string, endpoint: string): void {
     // operator-supplied, and the rendering path ends in an ERROR log (#590).
     const redacted = redactUrlCredentials(endpoint);
     throw new OptionsError(
-      `${optionsName}: endpoint must be a valid http(s) URL, e.g. http://localhost:8000 `
-      + `(got ${JSON.stringify(redacted)})`,
+      `${optionsName}: endpoint must be a valid http(s) URL, e.g. http://localhost:8000 ` + `(got ${JSON.stringify(redacted)})`,
       optionsName,
       'endpoint',
       redacted,

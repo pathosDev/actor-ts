@@ -21,15 +21,24 @@ function elapsedMs(body: () => unknown): number {
 }
 
 /** The two removals as the module spelled them before #1792 — the oracle. */
-const OLD_URL_NORMALISATION = (value: string): string =>
-  value.replace(/^[\u0000- ]+|[\u0000- ]+$|[\t\n\r]/g, '');
+const OLD_URL_NORMALISATION = (value: string): string => value.replace(/^[\u0000- ]+|[\u0000- ]+$|[\t\n\r]/g, '');
 
 describe('polynomial regular expressions in config parsing (#1792)', () => {
   test('asUrlParserReadsIt removes exactly what the regex removed', () => {
     const cases = [
-      '', ' ', 'a', ' file:worker.js', '\tfile:worker.js', 'fi\tle:worker.js',
-      '\r\n  file:./worker.js', '\u0000\u0001x\u001F ', 'a b', 'a\u0001b',
-      ' file:worker.js', ' \t mongodb://h/?tls=false \n', 'x  ',
+      '',
+      ' ',
+      'a',
+      ' file:worker.js',
+      '\tfile:worker.js',
+      'fi\tle:worker.js',
+      '\r\n  file:./worker.js',
+      '\u0000\u0001x\u001F ',
+      'a b',
+      'a\u0001b',
+      ' file:worker.js',
+      ' \t mongodb://h/?tls=false \n',
+      'x  ',
     ];
     for (const value of cases) expect(asUrlParserReadsIt(value)).toBe(OLD_URL_NORMALISATION(value));
   });
@@ -47,7 +56,11 @@ describe('polynomial regular expressions in config parsing (#1792)', () => {
   test('an unquoted value of many zeros is linear to parse, and stays a string', () => {
     const value = `${'0'.repeat(LENGTH)}x`;
     let parsed: Config | undefined;
-    expect(elapsedMs(() => { parsed = Config.parseString(`k = ${value}`); })).toBeLessThan(BOUND_MS);
+    expect(
+      elapsedMs(() => {
+        parsed = Config.parseString(`k = ${value}`);
+      }),
+    ).toBeLessThan(BOUND_MS);
     expect(parsed!.getString('k')).toBe(value);
   });
 
@@ -55,11 +68,34 @@ describe('polynomial regular expressions in config parsing (#1792)', () => {
     const before = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
     const after = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
     const cases = [
-      '0', '1.', '1.5', '.5', '+.5e3', '-1e-3', '1e', 'e1', '.', '1..2', '007',
-      '1.2.3', '+', '--1', '1.e5', '10x', '-0.0', '+1E+10', '1e5.5', '',
+      '0',
+      '1.',
+      '1.5',
+      '.5',
+      '+.5e3',
+      '-1e-3',
+      '1e',
+      'e1',
+      '.',
+      '1..2',
+      '007',
+      '1.2.3',
+      '+',
+      '--1',
+      '1.e5',
+      '10x',
+      '-0.0',
+      '+1E+10',
+      '1e5.5',
+      '',
     ];
     for (const raw of cases) expect(after.test(raw)).toBe(before.test(raw));
-    for (const [raw, expected] of [['1.5', 1.5], ['-1e-3', -0.001], ['.5', 0.5], ['007', 7]] as const) {
+    for (const [raw, expected] of [
+      ['1.5', 1.5],
+      ['-1e-3', -0.001],
+      ['.5', 0.5],
+      ['007', 7],
+    ] as const) {
       expect(Config.parseString(`k = ${raw}`).getNumber('k')).toBe(expected);
     }
   });

@@ -1,16 +1,8 @@
-import { match } from 'ts-pattern';
 import { describe, expect, test } from 'bun:test';
-import {
-  Actor,
-  ActorSystem,
-  ActorSystemOptions,
-  LogLevel,
-  NoopLogger,
-} from '../src/index.js';
+import { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } from '../src/index.js';
 import {
   Cluster,
   ClusterOptions,
-  ClusterSharding,
   InMemoryTransport,
   Member,
   MemberDown,
@@ -42,9 +34,7 @@ async function startNode(
   seeds: string[] = [],
   failureDetectorAutoDown = false,
 ): Promise<NodeHandle> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, sysOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(host)
@@ -54,10 +44,7 @@ async function startNode(
     .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 400 })
     .withFailureDetectorAutoDown(failureDetectorAutoDown)
     .withGossipIntervalMs(80);
-  const cluster = await Cluster.join(
-    system,
-    clusterOptions,
-  );
+  const cluster = await Cluster.join(system, clusterOptions);
 
   const counts = new Map<string, number>();
 
@@ -71,11 +58,9 @@ async function startNode(
   const startShardingOptions = StartShardingOptions.create<Command>()
     .withTypeName('counter')
     .withEntityActor(CountEntity)
-    .withExtractEntityId(message => message.id)
+    .withExtractEntityId((message) => message.id)
     .withNumShards(8);
-  const region = sharding.start<Command>(
-    startShardingOptions,
-  );
+  const region = sharding.start<Command>(startShardingOptions);
 
   return { system, cluster, counts, region };
 }
@@ -90,21 +75,22 @@ test('three nodes discover each other and transition to Up', async () => {
   const n2 = await startNode('cluster-a', '10.0.0.2', 5002, ['10.0.0.1:5001']);
   const n3 = await startNode('cluster-a', '10.0.0.3', 5003, ['10.0.0.1:5001']);
 
-  await awaitCondition(
-    () => [n1, n2, n3].every(n => n.cluster.upMembers().length === 3),
-    { timeoutMs: 4_000, label: 'all three nodes see a 3-member cluster' },
-  );
+  await awaitCondition(() => [n1, n2, n3].every((n) => n.cluster.upMembers().length === 3), {
+    timeoutMs: 4_000,
+    label: 'all three nodes see a 3-member cluster',
+  });
 
   for (const n of [n1, n2, n3]) {
-    const ups = n.cluster.upMembers().map(m => m.address.toString()).sort();
-    expect(ups).toEqual([
-      'cluster-a@10.0.0.1:5001',
-      'cluster-a@10.0.0.2:5002',
-      'cluster-a@10.0.0.3:5003',
-    ]);
+    const ups = n.cluster
+      .upMembers()
+      .map((m) => m.address.toString())
+      .sort();
+    expect(ups).toEqual(['cluster-a@10.0.0.1:5001', 'cluster-a@10.0.0.2:5002', 'cluster-a@10.0.0.3:5003']);
   }
 
-  await stopNode(n1); await stopNode(n2); await stopNode(n3);
+  await stopNode(n1);
+  await stopNode(n2);
+  await stopNode(n3);
 });
 
 test('sharded entities route to exactly one node', async () => {
@@ -114,8 +100,12 @@ test('sharded entities route to exactly one node', async () => {
   // Wait until every node agrees on the Up set — same cardinality AND set.
   await awaitCondition(
     () => {
-      const sets = [n1, n2, n3].map(n =>
-        n.cluster.upMembers().map(m => m.address.toString()).sort().join('|'),
+      const sets = [n1, n2, n3].map((n) =>
+        n.cluster
+          .upMembers()
+          .map((m) => m.address.toString())
+          .sort()
+          .join('|'),
       );
       return sets[0] === sets[1] && sets[1] === sets[2] && sets[0].split('|').length === 3;
     },
@@ -134,10 +124,8 @@ test('sharded entities route to exactly one node', async () => {
     n2.region.tell({ id, kind: 'increment' });
     n3.region.tell({ id, kind: 'increment' });
   }
-  const handled = (): number => entityIds.reduce(
-    (total, id) => total + (n1.counts.get(id) ?? 0) + (n2.counts.get(id) ?? 0) + (n3.counts.get(id) ?? 0),
-    0,
-  );
+  const handled = (): number =>
+    entityIds.reduce((total, id) => total + (n1.counts.get(id) ?? 0) + (n2.counts.get(id) ?? 0) + (n3.counts.get(id) ?? 0), 0);
   await awaitCondition(() => handled() >= entityIds.length * 3, {
     timeoutMs: 4_000,
     label: 'every entity id was handled once per sending node',
@@ -146,12 +134,14 @@ test('sharded entities route to exactly one node', async () => {
   for (const id of entityIds) {
     const hits = [n1.counts.get(id) ?? 0, n2.counts.get(id) ?? 0, n3.counts.get(id) ?? 0];
     const total = hits.reduce((nodeA, nodeB) => nodeA + nodeB, 0);
-    const nonZero = hits.filter(h => h > 0).length;
+    const nonZero = hits.filter((h) => h > 0).length;
     expect(total).toBe(3);
     expect(nonZero).toBe(1); // exactly one node hosts each entity
   }
 
-  await stopNode(n1); await stopNode(n2); await stopNode(n3);
+  await stopNode(n1);
+  await stopNode(n2);
+  await stopNode(n3);
 });
 
 test('shards rebalance when a node leaves', async () => {
@@ -162,16 +152,14 @@ test('shards rebalance when a node leaves', async () => {
   // decides which entity the whole test follows, so reading it early picks
   // the wrong victim and the failure surfaces four assertions later.
   await awaitCondition(
-    () => n1.cluster.upMembers().length === 3
-      && n2.cluster.upMembers().length === 3
-      && n3.cluster.upMembers().length === 3,
+    () => n1.cluster.upMembers().length === 3 && n2.cluster.upMembers().length === 3 && n3.cluster.upMembers().length === 3,
     { timeoutMs: 5_000, label: 'all three nodes see a 3-member cluster' },
   );
 
   // Find an entity whose owner is node 2.
-  const members = n1.cluster.upMembers().map(m => m.address);
+  const members = n1.cluster.upMembers().map((m) => m.address);
   const entityIds = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
-  const victim = entityIds.find(id => {
+  const victim = entityIds.find((id) => {
     const shardId = hashShardId(id, 8);
     const owner = moduloAllocator(shardId, members);
     return owner.toString() === 'cluster-c@10.0.2.2:7002';
@@ -192,10 +180,10 @@ test('shards rebalance when a node leaves', async () => {
 
   // Kill node 2 and wait for failure detection + rebalance.
   await stopNode(n2);
-  await awaitCondition(
-    () => n1.cluster.upMembers().length === 2 && n3.cluster.upMembers().length === 2,
-    { timeoutMs: 10_000, label: 'the survivors downed the departed member' },
-  );
+  await awaitCondition(() => n1.cluster.upMembers().length === 2 && n3.cluster.upMembers().length === 2, {
+    timeoutMs: 10_000,
+    label: 'the survivors downed the departed member',
+  });
 
   // After: survivors should detect the down member and re-own its shards.
   expect(n1.cluster.upMembers().length).toBe(2);
@@ -204,15 +192,16 @@ test('shards rebalance when a node leaves', async () => {
   // Send to the same entity from node 1; it should now live somewhere still alive.
   n1.region.tell({ id: victim!, kind: 'increment' });
   n1.region.tell({ id: victim!, kind: 'increment' });
-  await awaitCondition(
-    () => (n1.counts.get(victim!) ?? 0) + (n3.counts.get(victim!) ?? 0) === 2,
-    { timeoutMs: 5_000, label: 'both re-sent messages reached the re-owned shard' },
-  );
+  await awaitCondition(() => (n1.counts.get(victim!) ?? 0) + (n3.counts.get(victim!) ?? 0) === 2, {
+    timeoutMs: 5_000,
+    label: 'both re-sent messages reached the re-owned shard',
+  });
 
   const afterHits = (n1.counts.get(victim!) ?? 0) + (n3.counts.get(victim!) ?? 0);
   expect(afterHits).toBe(2);
 
-  await stopNode(n1); await stopNode(n3);
+  await stopNode(n1);
+  await stopNode(n3);
   // 30 s, because the four budgets above add up to 25 s and bun's default cap
   // is 5 s — every one of them was nominal, and whichever wait stalled the run
   // said "this test timed out after 5000ms" instead of naming it.  The cap is a
@@ -249,10 +238,10 @@ test('leader is the address-sorted first up-member', async () => {
   const n2 = await startNode('cluster-d', '10.0.3.2', 8002, ['10.0.3.1:8001']);
   // Leadership is only defined once both nodes are in the Up set — reading it
   // before that is what the 400 ms was hoping to avoid.
-  await awaitCondition(
-    () => n1.cluster.upMembers().length === 2 && n2.cluster.upMembers().length === 2,
-    { timeoutMs: 4_000, label: 'both nodes see a 2-member cluster' },
-  );
+  await awaitCondition(() => n1.cluster.upMembers().length === 2 && n2.cluster.upMembers().length === 2, {
+    timeoutMs: 4_000,
+    label: 'both nodes see a 2-member cluster',
+  });
 
   // Sorted by address string — "10.0.3.1:8001" < "10.0.3.2:8002".
   expect(n1.cluster.isLeader()).toBe(true);
@@ -313,7 +302,7 @@ test('a node that gracefully left can rejoin on the same address', async () => {
   const n2 = await startNode(SYS, '10.0.5.2', 5102, [ADDR1]);
   const n3 = await startNode(SYS, '10.0.5.3', 5103, [ADDR1]);
 
-  await awaitCondition(() => [n1, n2, n3].every(n => n.cluster.upMembers().length === 3), {
+  await awaitCondition(() => [n1, n2, n3].every((n) => n.cluster.upMembers().length === 3), {
     timeoutMs: 4_000,
     label: 'all three nodes see a 3-member cluster',
   });
@@ -321,9 +310,7 @@ test('a node that gracefully left can rejoin on the same address', async () => {
   // Graceful leave for n1 — survivors tombstone its address.
   await stopNode(n1);
   await awaitCondition(
-    () => [n2, n3].every(n =>
-      !n.cluster.upMembers().some(m => m.address.toString() === `${SYS}@${ADDR1}`),
-    ),
+    () => [n2, n3].every((n) => !n.cluster.upMembers().some((m) => m.address.toString() === `${SYS}@${ADDR1}`)),
     { timeoutMs: 4_000, label: 'both survivors tombstoned the leaver' },
   );
   expect(n2.cluster.upMembers().length).toBe(2);
@@ -333,20 +320,21 @@ test('a node that gracefully left can rejoin on the same address', async () => {
   // tombstone; without the mergeMember fix the rejoin gossip would
   // be rejected and n1 would never reach Up in their views.
   const n1b = await startNode(SYS, '10.0.5.1', 5101, [`10.0.5.2:5102`]);
-  await awaitCondition(
-    () => [n1b, n2, n3].every(n => n.cluster.upMembers().length === 3),
-    { timeoutMs: 4_000, label: 'the rejoined node reached Up in every view' },
-  );
+  await awaitCondition(() => [n1b, n2, n3].every((n) => n.cluster.upMembers().length === 3), {
+    timeoutMs: 4_000,
+    label: 'the rejoined node reached Up in every view',
+  });
   for (const n of [n1b, n2, n3]) {
-    const ups = n.cluster.upMembers().map(m => m.address.toString()).sort();
-    expect(ups).toEqual([
-      `${SYS}@10.0.5.1:5101`,
-      `${SYS}@10.0.5.2:5102`,
-      `${SYS}@10.0.5.3:5103`,
-    ]);
+    const ups = n.cluster
+      .upMembers()
+      .map((m) => m.address.toString())
+      .sort();
+    expect(ups).toEqual([`${SYS}@10.0.5.1:5101`, `${SYS}@10.0.5.2:5102`, `${SYS}@10.0.5.3:5103`]);
   }
 
-  await stopNode(n1b); await stopNode(n2); await stopNode(n3);
+  await stopNode(n1b);
+  await stopNode(n2);
+  await stopNode(n3);
 });
 
 test('MemberUp and departure events fire on the cluster subscription', async () => {
@@ -360,7 +348,7 @@ test('MemberUp and departure events fire on the cluster subscription', async () 
   const seenLeft: string[] = [];
   const seenDown: string[] = [];
 
-  n1.cluster.subscribe(evt => {
+  n1.cluster.subscribe((evt) => {
     if (evt instanceof MemberUp) seenUp.push(evt.member.address.toString());
     if (evt instanceof MemberDown) seenDown.push(evt.member.address.toString());
     // MemberLeft/Removed cover the graceful-leave path; MemberDown covers a crash.
@@ -377,10 +365,10 @@ test('MemberUp and departure events fire on the cluster subscription', async () 
   expect(seenUp).toContain('cluster-e@10.0.4.2:9002');
 
   await stopNode(n2);
-  await awaitCondition(
-    () => seenLeft.concat(seenDown).includes('cluster-e@10.0.4.2:9002'),
-    { timeoutMs: 4_000, label: 'the subscription saw the departure' },
-  );
+  await awaitCondition(() => seenLeft.concat(seenDown).includes('cluster-e@10.0.4.2:9002'), {
+    timeoutMs: 4_000,
+    label: 'the subscription saw the departure',
+  });
   // Graceful leave emits MemberLeft; ungraceful crash would emit MemberDown.
   expect(seenLeft.concat(seenDown)).toContain('cluster-e@10.0.4.2:9002');
 
@@ -391,8 +379,7 @@ test('MemberUp and departure events fire on the cluster subscription', async () 
 
 /** Read-only access to the private members map for tombstone-count assertions. */
 type ClusterInternals = { readonly members: ReadonlyMap<string, Member> };
-const peek = (cluster: Cluster): ClusterInternals =>
-  cluster as unknown as ClusterInternals;
+const peek = (cluster: Cluster): ClusterInternals => cluster as unknown as ClusterInternals;
 
 /**
  * Merge a synthesized member record as if it had arrived from `sender` over an
@@ -406,9 +393,11 @@ const peek = (cluster: Cluster): ClusterInternals =>
  * test worked.
  */
 function mergeAsPeer(cluster: Cluster, sender: NodeAddress, data: unknown): void {
-  (cluster as unknown as {
-    mergeMember(from: NodeAddress, senderStatus: string, data: unknown): void;
-  }).mergeMember(sender, 'up', data);
+  (
+    cluster as unknown as {
+      mergeMember(from: NodeAddress, senderStatus: string, data: unknown): void;
+    }
+  ).mergeMember(sender, 'up', data);
 }
 
 /**
@@ -416,12 +405,13 @@ function mergeAsPeer(cluster: Cluster, sender: NodeAddress, data: unknown): void
  * timing parameters mirror the default test setup.
  */
 async function startNodeWithTombstoneConfig(
-  systemName: string, host: string, port: number, seeds: string[],
+  systemName: string,
+  host: string,
+  port: number,
+  seeds: string[],
   config: { tombstoneTtlMs: number; tombstonePruneIntervalMs: number; tombstoneMinRetentionMs: number },
 ): Promise<{ system: ActorSystem; cluster: Cluster }> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, sysOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(host)
@@ -433,10 +423,7 @@ async function startNodeWithTombstoneConfig(
     .withTombstoneTtlMs(config.tombstoneTtlMs)
     .withTombstonePruneIntervalMs(config.tombstonePruneIntervalMs)
     .withTombstoneMinRetentionMs(config.tombstoneMinRetentionMs);
-  const cluster = await Cluster.join(
-    system,
-    clusterOptions,
-  );
+  const cluster = await Cluster.join(system, clusterOptions);
   return { system, cluster };
 }
 
@@ -446,24 +433,27 @@ describe('Cluster tombstone pruning (#75)', () => {
     // fast while staying well above the 80ms gossip cadence so peers
     // converge before pruning kicks in.
     const SYS = 'cluster-tombstone-prune';
-    const nodeA = await startNodeWithTombstoneConfig(
-      SYS, '10.0.6.1', 6001, [],
-      { tombstoneTtlMs: 200, tombstonePruneIntervalMs: 60, tombstoneMinRetentionMs: 80 },
-    );
-    const nodeB = await startNodeWithTombstoneConfig(
-      SYS, '10.0.6.2', 6002, ['10.0.6.1:6001'],
-      { tombstoneTtlMs: 200, tombstonePruneIntervalMs: 60, tombstoneMinRetentionMs: 80 },
-    );
-    await awaitCondition(
-      () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      { timeoutMs: 4_000, label: 'both nodes see a 2-member cluster' },
-    );
+    const nodeA = await startNodeWithTombstoneConfig(SYS, '10.0.6.1', 6001, [], {
+      tombstoneTtlMs: 200,
+      tombstonePruneIntervalMs: 60,
+      tombstoneMinRetentionMs: 80,
+    });
+    const nodeB = await startNodeWithTombstoneConfig(SYS, '10.0.6.2', 6002, ['10.0.6.1:6001'], {
+      tombstoneTtlMs: 200,
+      tombstonePruneIntervalMs: 60,
+      tombstoneMinRetentionMs: 80,
+    });
+    await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+      timeoutMs: 4_000,
+      label: 'both nodes see a 2-member cluster',
+    });
 
     // B leaves gracefully → A holds a tombstone for B.
     await nodeB.cluster.leave();
     await nodeB.system.terminate();
     await awaitCondition(
-      () => peek(nodeA.cluster).members.has(`${SYS}@10.0.6.2:6002`)
+      () =>
+        peek(nodeA.cluster).members.has(`${SYS}@10.0.6.2:6002`)
         && peek(nodeA.cluster).members.get(`${SYS}@10.0.6.2:6002`)!.status === 'removed',
       { timeoutMs: 4_000, label: 'A holds a tombstone for the leaver' },
     );
@@ -489,10 +479,11 @@ describe('Cluster tombstone pruning (#75)', () => {
     // (because addresses we *only* learned about as already-expired
     // shouldn't be added in the first place).
     const SYS = 'cluster-tombstone-stale-merge';
-    const nodeA = await startNodeWithTombstoneConfig(
-      SYS, '10.0.6.10', 6010, [],
-      { tombstoneTtlMs: 200, tombstonePruneIntervalMs: 60, tombstoneMinRetentionMs: 80 },
-    );
+    const nodeA = await startNodeWithTombstoneConfig(SYS, '10.0.6.10', 6010, [], {
+      tombstoneTtlMs: 200,
+      tombstonePruneIntervalMs: 60,
+      tombstoneMinRetentionMs: 80,
+    });
     await awaitCondition(() => nodeA.cluster.upMembers().length === 1, {
       timeoutMs: 4_000,
       label: 'the single node reached Up',
@@ -527,10 +518,11 @@ describe('Cluster tombstone pruning (#75)', () => {
     // them on the strength of "no removedAt = ancient" (which would
     // re-introduce the resurrection bug for mixed-version clusters).
     const SYS = 'cluster-tombstone-mixed-version';
-    const nodeA = await startNodeWithTombstoneConfig(
-      SYS, '10.0.6.20', 6020, [],
-      { tombstoneTtlMs: 100, tombstonePruneIntervalMs: 50, tombstoneMinRetentionMs: 50 },
-    );
+    const nodeA = await startNodeWithTombstoneConfig(SYS, '10.0.6.20', 6020, [], {
+      tombstoneTtlMs: 100,
+      tombstonePruneIntervalMs: 50,
+      tombstoneMinRetentionMs: 50,
+    });
     await awaitCondition(() => nodeA.cluster.upMembers().length === 1, {
       timeoutMs: 4_000,
       label: 'the single node reached Up',

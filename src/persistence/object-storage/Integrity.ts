@@ -111,22 +111,14 @@ export async function probeIntegrityAvailability(): Promise<void> {
  * Omitting `context` reproduces the pre-#612 input byte-for-byte, which
  * is what lets bodies written before the binding keep verifying.
  */
-export async function hmacSha256(
-  key: Uint8Array,
-  data: Uint8Array,
-  context?: Uint8Array,
-): Promise<Uint8Array> {
+export async function hmacSha256(key: Uint8Array, data: Uint8Array, context?: Uint8Array): Promise<Uint8Array> {
   if (key.byteLength !== HMAC_KEY_LENGTH) {
     throw new Error(`integrity key must be ${HMAC_KEY_LENGTH} bytes, got ${key.byteLength}`);
   }
   const subtle = getSubtle();
-  const cryptoKey = await subtle.importKey(
-    'raw',
-    key as unknown as BufferSource,
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
+  const cryptoKey = await subtle.importKey('raw', key as unknown as BufferSource, { name: 'HMAC', hash: 'SHA-256' }, false, [
+    'sign',
+  ]);
   const signedInput = context === undefined ? data : withContextPrefix(context, data);
   const sig = await subtle.sign('HMAC', cryptoKey, signedInput as unknown as BufferSource);
   return new Uint8Array(sig).subarray(0, HMAC_TAG_LENGTH);

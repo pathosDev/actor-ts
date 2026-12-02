@@ -35,11 +35,7 @@ describe('multi-node cluster event stream', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const probeB = new TestProbe(spec.systemFor('b'));
       const probeC = new TestProbe(spec.systemFor('c'));
@@ -80,11 +76,7 @@ describe('multi-node cluster event stream', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const probeB = new TestProbe(spec.systemFor('b'));
       const probeC = new TestProbe(spec.systemFor('c'));
@@ -123,11 +115,7 @@ describe('multi-node cluster event stream', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const probeA = new TestProbe(spec.systemFor('a'));
       const probeB = new TestProbe(spec.systemFor('b'));
@@ -166,11 +154,7 @@ describe('multi-node cluster event stream', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const localA = new TestProbe(spec.systemFor('a'));
       const probeB = new TestProbe(spec.systemFor('b'));

@@ -46,12 +46,7 @@ import {
 import { ServiceKey } from './ServiceKey.js';
 
 /** What the receptionist accepts from the outside — its own protocol. */
-type Message =
-  | Register
-  | Deregister
-  | Find
-  | Subscribe
-  | Unsubscribe;
+type Message = Register | Deregister | Find | Subscribe | Unsubscribe;
 
 /**
  * Everything the receptionist can find in its mailbox, including system
@@ -155,8 +150,8 @@ export class Receptionist extends Actor<ReceptionistInbox> {
     this.gossipIntervalMs = resolvedOptions.gossipIntervalMs ?? DEFAULT_GOSSIP_INTERVAL_MS;
     this.maxSubscribersPerKey = resolvedOptions.maxSubscribersPerKey ?? DEFAULT_MAX_SUBSCRIBERS_PER_KEY;
     this.maxSubscriptionsTotal = resolvedOptions.maxSubscriptionsTotal ?? DEFAULT_MAX_SUBSCRIPTIONS_TOTAL;
-    this.maxRegistrationsClaimedPerSender = resolvedOptions.maxRegistrationsClaimedPerSender
-      ?? DEFAULT_MAX_REGISTRATIONS_CLAIMED_PER_SENDER;
+    this.maxRegistrationsClaimedPerSender =
+      resolvedOptions.maxRegistrationsClaimedPerSender ?? DEFAULT_MAX_REGISTRATIONS_CLAIMED_PER_SENDER;
   }
 
   override preStart(): void {
@@ -170,8 +165,8 @@ export class Receptionist extends Actor<ReceptionistInbox> {
           .with(P.instanceOf(MemberUp), () => this.onMemberUp())
           .otherwise(() => this.onOtherClusterEvent()),
       );
-      this.gossipTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-        this.gossipIntervalMs, this.gossipIntervalMs, () => this.gossipTick(),
+      this.gossipTimer = this.system.scheduler.scheduleAtFixedRateFunction(this.gossipIntervalMs, this.gossipIntervalMs, () =>
+        this.gossipTick(),
       );
     }
   }
@@ -218,8 +213,8 @@ export class Receptionist extends Actor<ReceptionistInbox> {
   private onUnhandled(message: ReceptionistInbox): void {
     this.log.warn(
       `receptionist: dropping an unrecognised message `
-      + `(${(message as { kind?: string })?.kind ?? typeof message}) — `
-      + `remote senders must address the receptionist through its own protocol`,
+        + `(${(message as { kind?: string })?.kind ?? typeof message}) — `
+        + `remote senders must address the receptionist through its own protocol`,
     );
     this.unhandled(message);
   }
@@ -262,8 +257,7 @@ export class Receptionist extends Actor<ReceptionistInbox> {
         // the same leak one level up.
         this.maybeDrop(message.key.id, entry);
         this.log.warn(
-          `receptionist: refusing a subscription to '${message.key.id}' — `
-          + `${refusal.reason} (${refusal.limit}) is full`,
+          `receptionist: refusing a subscription to '${message.key.id}' — ` + `${refusal.reason} (${refusal.limit}) is full`,
         );
         message.replyTo.tell(new SubscribeRejected(message.key, refusal.reason, refusal.limit));
         return;
@@ -331,8 +325,7 @@ export class Receptionist extends Actor<ReceptionistInbox> {
    */
   private gossipTick(): void {
     if (!this.clusterRef) return;
-    const peers = this.clusterRef.upMembers()
-      .filter(m => !m.address.equals(this.clusterRef!.selfAddress));
+    const peers = this.clusterRef.upMembers().filter((m) => !m.address.equals(this.clusterRef!.selfAddress));
     if (peers.length === 0) return;
     const target = peers[Math.floor(Math.random() * peers.length)]!;
     for (const frame of this.buildGossipFrames()) {
@@ -366,8 +359,12 @@ export class Receptionist extends Actor<ReceptionistInbox> {
     const envelopeBytes = gossipWireBytes({ ...frameOf([]), ...WIDEST_GOSSIP_ROUND_FIELDS });
     // `"id":[…],` — the comma is counted for every entry, one more than the
     // encoder writes, so the sum errs high.
-    const split = splitGossipEntries(entries, envelopeBytes, budget, ([id, paths]) =>
-      gossipWireBytes(id) + 1 + gossipWireBytes(paths) + 1);
+    const split = splitGossipEntries(
+      entries,
+      envelopeBytes,
+      budget,
+      ([id, paths]) => gossipWireBytes(id) + 1 + gossipWireBytes(paths) + 1,
+    );
     this.reportGossipShortfall(split.oversize, split.largestOversizeBytes, split.tooManyParts);
     if (split.tooManyParts) return [];
     const round = this.gossipRound++;
@@ -388,13 +385,13 @@ export class Receptionist extends Actor<ReceptionistInbox> {
     if (tooManyParts) {
       this.log.warn(
         `receptionist: the local registry needs more than ${MAX_GOSSIP_ROUND_PARTS} gossip frames `
-        + "at the transport's max-frame-bytes, so it is not gossiped and peers do not see it",
+          + "at the transport's max-frame-bytes, so it is not gossiped and peers do not see it",
       );
     }
     if (oversize > 0) {
       this.log.warn(
         `receptionist: ${oversize} service key(s) are left out of gossip — the largest is `
-        + `${largestBytes} bytes, more than one frame can carry at the transport's max-frame-bytes`,
+          + `${largestBytes} bytes, more than one frame can carry at the transport's max-frame-bytes`,
       );
     }
   }
@@ -419,9 +416,8 @@ export class Receptionist extends Actor<ReceptionistInbox> {
   private handleGossip(message: ReceptionistGossipMessage, from: NodeAddress): void {
     if (!this.clusterRef) return;
     const senderAddr = from.toString();
-    const frameEntries = typeof message.entries === 'object' && message.entries !== null
-      ? Object.entries(message.entries) as GossipEntry[]
-      : [];
+    const frameEntries =
+      typeof message.entries === 'object' && message.entries !== null ? (Object.entries(message.entries) as GossipEntry[]) : [];
     const outcome = this.gossipRounds.offer(senderAddr, message, frameEntries);
     if (outcome.kind === 'pending') return;
     if (outcome.kind === 'invalid') {
@@ -447,7 +443,10 @@ export class Receptionist extends Actor<ReceptionistInbox> {
     for (const [id, paths] of entries) {
       // A list is what the frame promises; anything else would be charged a
       // weight it does not have, and then stored.
-      if (!Array.isArray(paths)) { malformed++; continue; }
+      if (!Array.isArray(paths)) {
+        malformed++;
+        continue;
+      }
       if (!quota.take(Math.max(1, paths.length))) continue;
       const entry = this.getOrCreate(new ServiceKey(id));
       entry.remote.set(senderAddr, paths.slice());
@@ -456,9 +455,9 @@ export class Receptionist extends Actor<ReceptionistInbox> {
     if (quota.refused > 0 || malformed > 0) {
       this.log.warn(
         `receptionist: dropped ${quota.refused + malformed} service-key claim(s) gossiped by ${senderAddr}, `
-        + `which now holds ${quota.claimed} registration(s) — ${quota.refused} past `
-        + `maxRegistrationsClaimedPerSender (${this.maxRegistrationsClaimedPerSender}), `
-        + `${malformed} with no list of paths`,
+          + `which now holds ${quota.claimed} registration(s) — ${quota.refused} past `
+          + `maxRegistrationsClaimedPerSender (${this.maxRegistrationsClaimedPerSender}), `
+          + `${malformed} with no list of paths`,
       );
     }
     this.notifyAndCompact(affected);
@@ -575,10 +574,7 @@ export class ReceptionistExtension {
   private started: ActorRef<Message> | null = null;
   constructor(private readonly system: ActorSystem) {}
 
-  start(
-    cluster?: Cluster | null,
-    options: ReceptionistOptions = {},
-  ): ActorRef<Message> {
+  start(cluster?: Cluster | null, options: ReceptionistOptions = {}): ActorRef<Message> {
     if (this.started) return this.started;
     // `cluster` stays a positional arg (it's identity/wiring, not a tunable);
     // fold it onto the resolved options so the actor sees a single object.
@@ -603,7 +599,9 @@ export class ReceptionistExtension {
     return ref;
   }
 
-  get(): Option<ActorRef<Message>> { return fromNullable(this.started); }
+  get(): Option<ActorRef<Message>> {
+    return fromNullable(this.started);
+  }
 }
 
 export const ReceptionistId: ExtensionId<ReceptionistExtension> = extensionId<ReceptionistExtension>(

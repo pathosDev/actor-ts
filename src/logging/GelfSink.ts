@@ -4,12 +4,7 @@ import { connectWithin } from '../runtime/tcp/TcpBackend.js';
 import type { TcpBackend, TcpSocketLike, TlsTransportOptionsType } from '../runtime/tcp/TcpBackend.js';
 import { Lazy } from '../util/Lazy.js';
 import { BatchingSink, SinkDeliveryError } from './BatchingSink.js';
-import {
-  chunkGelfDatagram,
-  DEFAULT_GELF_MAX_CHUNK_BYTES,
-  GelfMessageTooLargeError,
-  newGelfMessageId,
-} from './GelfChunking.js';
+import { chunkGelfDatagram, DEFAULT_GELF_MAX_CHUNK_BYTES, GelfMessageTooLargeError, newGelfMessageId } from './GelfChunking.js';
 import { encodeGelf, gelfPayloadFor } from './GelfPayload.js';
 import {
   DEFAULT_GELF_COMPRESSION,
@@ -98,7 +93,7 @@ export class GelfSink extends BatchingSink {
   }
 
   protected async emitBatch(records: readonly LogRecord[]): Promise<void> {
-    const transport = this.transport ??= this.createTransport();
+    const transport = (this.transport ??= this.createTransport());
     for (const record of records) {
       const message = encodeGelf(gelfPayloadFor(record, this.hostName));
       await transport.send(message);
@@ -188,9 +183,7 @@ export class UdpGelfTransport implements GelfTransport {
     const socket = await this.ensureSocket();
     const encoded = ENCODER.encode(message);
     // The server detects gzip from the magic bytes — nothing to declare.
-    const payload: Uint8Array = this.compression === 'gzip'
-      ? await compressorFor('gzip').compress(encoded)
-      : encoded;
+    const payload: Uint8Array = this.compression === 'gzip' ? await compressorFor('gzip').compress(encoded) : encoded;
     let datagrams: Uint8Array[];
     try {
       datagrams = chunkGelfDatagram(payload, newGelfMessageId(), this.maxChunkBytes);
@@ -316,19 +309,31 @@ class TcpGelfTransport implements GelfTransport {
   }
 
   private async connect(): Promise<TcpSocketLike> {
-    const socket = await connectWithin(await this.backend(), {
-      host: this.host,
-      port: this.port,
-      ...(this.tls !== undefined ? { tls: this.tls } : {}),
-      handlers: {
-        onOpen: () => {},
-        // Graylog says nothing back on a GELF input.
-        onData: () => {},
-        onClose: () => { this.forget(socket); this.drain.lost(socket, 'closed'); },
-        onError: () => { this.forget(socket); this.drain.lost(socket, 'failed'); },
-        onDrain: () => { this.drain.drained(socket); },
+    const socket = await connectWithin(
+      await this.backend(),
+      {
+        host: this.host,
+        port: this.port,
+        ...(this.tls !== undefined ? { tls: this.tls } : {}),
+        handlers: {
+          onOpen: () => {},
+          // Graylog says nothing back on a GELF input.
+          onData: () => {},
+          onClose: () => {
+            this.forget(socket);
+            this.drain.lost(socket, 'closed');
+          },
+          onError: () => {
+            this.forget(socket);
+            this.drain.lost(socket, 'failed');
+          },
+          onDrain: () => {
+            this.drain.drained(socket);
+          },
+        },
       },
-    }, GELF_TCP_CONNECT_TIMEOUT_MS);
+      GELF_TCP_CONNECT_TIMEOUT_MS,
+    );
     this.socket = socket;
     this.connecting = undefined;
     return socket;

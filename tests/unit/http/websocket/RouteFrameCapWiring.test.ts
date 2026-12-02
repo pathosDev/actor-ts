@@ -31,7 +31,9 @@ import { WebsocketServerActor } from '../../../../src/http/websocket/WebsocketSe
 import type { WebsocketServerRef } from '../../../../src/http/websocket/WebsocketMessages.js';
 
 class SilentServer extends WebsocketServerActor<never, never> {
-  onMessage(): void { /* never reached — nothing connects here */ }
+  onMessage(): void {
+    /* never reached — nothing connects here */
+  }
 }
 
 /** A backend that binds nothing and only records what it was handed. */
@@ -39,7 +41,9 @@ class RecordingBackend implements HttpServerBackend {
   readonly name = 'recording';
   readonly websocketRoutes: WebsocketRouteRegistration[] = [];
 
-  registerRoute(_route: RouteRegistration): void { /* not exercised here */ }
+  registerRoute(_route: RouteRegistration): void {
+    /* not exercised here */
+  }
 
   registerWebSocket(registration: WebsocketRouteRegistration): void {
     this.websocketRoutes.push(registration);
@@ -70,15 +74,13 @@ async function registrationsHandedToBackend(
   config: ConfigObject,
   makeRoutes: (server: WebsocketServerRef<never, never, never>) => Route,
 ): Promise<WebsocketRouteRegistration[]> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig(config);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
   const system = ActorSystem.create('ws-route-frame-cap-wiring', systemOptions);
   try {
     const server = system.spawn(SilentServer, 'silent') as unknown as WebsocketServerRef<never, never, never>;
     const backend = new RecordingBackend();
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
       .bind(makeRoutes(server));
@@ -100,8 +102,7 @@ async function capsHandedToBackend(
 
 describe('transportFrameCapOf', () => {
   test('is the widest cap any registered route admits', () => {
-    expect(transportFrameCapOf([registrationWithCap(64 * 1024), registrationWithCap(8 * 1024 * 1024)]))
-      .toBe(8 * 1024 * 1024);
+    expect(transportFrameCapOf([registrationWithCap(64 * 1024), registrationWithCap(8 * 1024 * 1024)])).toBe(8 * 1024 * 1024);
   });
 
   test('a single route is its own transport cap, in both directions', () => {
@@ -118,8 +119,7 @@ describe('transportFrameCapOf', () => {
 
 describe('HttpExtension.bind — the route policy reaches the backend (#373)', () => {
   test('an unconfigured route hands down the built-in default', async () => {
-    expect(await capsHandedToBackend({}, (server) => websocket('/ws', server)))
-      .toEqual([DEFAULT_WEBSOCKET_MAX_FRAME_BYTES]);
+    expect(await capsHandedToBackend({}, (server) => websocket('/ws', server))).toEqual([DEFAULT_WEBSOCKET_MAX_FRAME_BYTES]);
   });
 
   test('a route that raises maxFrameBytes hands down the raised number', async () => {
@@ -134,9 +134,8 @@ describe('HttpExtension.bind — the route policy reaches the backend (#373)', (
     // The direction the issue never mentioned: an operator lowering the cap
     // server-wide used to keep the built-in 1 MiB buffering window anyway,
     // because no backend read configuration and none held an ActorSystem.
-    const caps = await capsHandedToBackend(
-      { 'actor-ts': { http: { websocket: { 'max-frame-bytes': 64 * 1024 } } } },
-      (server) => websocket('/ws', server),
+    const caps = await capsHandedToBackend({ 'actor-ts': { http: { websocket: { 'max-frame-bytes': 64 * 1024 } } } }, (server) =>
+      websocket('/ws', server),
     );
     expect(caps).toEqual([64 * 1024]);
   });
@@ -153,10 +152,12 @@ describe('HttpExtension.bind — the route policy reaches the backend (#373)', (
   });
 
   test('each route hands down its own cap, and the transport takes the widest', async () => {
-    const caps = await capsHandedToBackend({}, (server) => concat(
-      websocket('/narrow', server, WebsocketRouteOptions.create().withMaxFrameBytes(64 * 1024)),
-      websocket('/wide', server, WebsocketRouteOptions.create().withMaxFrameBytes(4 * 1024 * 1024)),
-    ));
+    const caps = await capsHandedToBackend({}, (server) =>
+      concat(
+        websocket('/narrow', server, WebsocketRouteOptions.create().withMaxFrameBytes(64 * 1024)),
+        websocket('/wide', server, WebsocketRouteOptions.create().withMaxFrameBytes(4 * 1024 * 1024)),
+      ),
+    );
     expect(caps).toEqual([64 * 1024, 4 * 1024 * 1024]);
     expect(transportFrameCapOf(caps.map(registrationWithCap))).toBe(4 * 1024 * 1024);
   });
@@ -173,8 +174,7 @@ describe('HttpExtension.bind — the route policy reaches the backend (#373)', (
 describe('HttpExtension.bind — the pre-attach buffer bound reaches the backend (#717)', () => {
   test('an unconfigured route hands down the built-in bounds', async () => {
     const registrations = await registrationsHandedToBackend({}, (server) => websocket('/ws', server));
-    expect(registrations.map((registration) => registration.preAttachBuffer))
-      .toEqual([DEFAULT_PRE_ATTACH_BUFFER_LIMITS]);
+    expect(registrations.map((registration) => registration.preAttachBuffer)).toEqual([DEFAULT_PRE_ATTACH_BUFFER_LIMITS]);
   });
 
   test('route options outrank HOCON, and HOCON outranks the default', async () => {
@@ -185,19 +185,19 @@ describe('HttpExtension.bind — the pre-attach buffer bound reaches the backend
     expect(fromHocon[0]!.preAttachBuffer).toEqual({ maxFrames: 8, maxBytes: 64 * 1024 });
 
     const overridden = await registrationsHandedToBackend(config, (server) => {
-      const routeOptions = WebsocketRouteOptions.create()
-        .withMaxPreAttachFrames(4)
-        .withMaxPreAttachBytes(1024);
+      const routeOptions = WebsocketRouteOptions.create().withMaxPreAttachFrames(4).withMaxPreAttachBytes(1024);
       return websocket('/ws', server, routeOptions);
     });
     expect(overridden[0]!.preAttachBuffer).toEqual({ maxFrames: 4, maxBytes: 1024 });
   });
 
   test('each route hands down its own bound', async () => {
-    const registrations = await registrationsHandedToBackend({}, (server) => concat(
-      websocket('/narrow', server, WebsocketRouteOptions.create().withMaxPreAttachFrames(2)),
-      websocket('/wide', server, WebsocketRouteOptions.create().withMaxPreAttachFrames(500)),
-    ));
+    const registrations = await registrationsHandedToBackend({}, (server) =>
+      concat(
+        websocket('/narrow', server, WebsocketRouteOptions.create().withMaxPreAttachFrames(2)),
+        websocket('/wide', server, WebsocketRouteOptions.create().withMaxPreAttachFrames(500)),
+      ),
+    );
     expect(registrations.map((registration) => registration.preAttachBuffer.maxFrames)).toEqual([2, 500]);
   });
 });

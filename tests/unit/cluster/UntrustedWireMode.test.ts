@@ -26,7 +26,7 @@ import { Actor } from '../../../src/Actor.js';
 import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../src/cluster/Cluster.js';
-import { ClusterOptions, ClusterOptionsValidator } from '../../../src/cluster/ClusterOptions.js';
+import { ClusterOptionsValidator } from '../../../src/cluster/ClusterOptions.js';
 import type { ClusterOptionsType } from '../../../src/cluster/ClusterOptions.js';
 import { EnvelopeTrust } from '../../../src/cluster/EnvelopeTrust.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
@@ -48,9 +48,13 @@ afterEach(async () => {
 
 /** Records every body it was told, so "never arrived" is assertable. */
 class Recorder extends Actor<string> {
-  constructor(private readonly seen: string[]) { super(); }
+  constructor(private readonly seen: string[]) {
+    super();
+  }
 
-  override onReceive(message: string): void { this.seen.push(message); }
+  override onReceive(message: string): void {
+    this.seen.push(message);
+  }
 }
 
 const address = (name: string, port: number): NodeAddress => new NodeAddress(name, 'h', port);
@@ -66,14 +70,8 @@ type Node = {
   readonly frameworkPath: string;
 };
 
-async function startNode(
-  name: string,
-  port: number,
-  options: Partial<ClusterOptionsType> = {},
-): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+async function startNode(name: string, port: number, options: Partial<ClusterOptionsType> = {}): Promise<Node> {
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   // A real registry: the noop one's `value` is a constant 0, so a counter
@@ -85,11 +83,7 @@ async function startNode(
   // Spawned where the framework's own actors live, through the same internal
   // entry point they use — the point is a real `/system/…` path in this
   // system's tree, not a string that looks like one.
-  const frameworkRef = system._spawnSystemActor(
-    () => new Recorder(framework),
-    'cluster',
-    'pretend-coordinator',
-  );
+  const frameworkRef = system._spawnSystemActor(() => new Recorder(framework), 'cluster', 'pretend-coordinator');
   const clusterOptions = {
     host: 'h',
     port,
@@ -117,21 +111,12 @@ async function peer(name: string, port: number): Promise<InMemoryTransport> {
   return transport;
 }
 
-const sendEnvelope = (
-  from: InMemoryTransport,
-  to: NodeAddress,
-  path: string,
-  body: string,
-): void => {
+const sendEnvelope = (from: InMemoryTransport, to: NodeAddress, path: string, body: string): void => {
   from.send(to, { kind: 'envelope', to: path, from: null, body });
 };
 
-const refusals = (
-  node: Node,
-  reason: 'system-path' | 'not-allow-listed',
-  frame = 'envelope',
-): number => metricsOf(node.system)
-  .counter('cluster_envelope_refusals_total', { reason, frame }).value;
+const refusals = (node: Node, reason: 'system-path' | 'not-allow-listed', frame = 'envelope'): number =>
+  metricsOf(node.system).counter('cluster_envelope_refusals_total', { reason, frame }).value;
 
 describe('the /system subtree is not reachable by name, in either mode (#964)', () => {
   test('a /system path is refused while a /user path in the same stream is not', async () => {
@@ -230,12 +215,7 @@ describe('remote.untrusted-mode narrows the /user half to an allow-list (#877)',
     const seen: string[] = [];
     node.system.spawn(() => new Recorder(seen), 'orders-child-holder');
 
-    sendEnvelope(
-      sender,
-      address('untrusted-exact-child', 49_317),
-      `${node.userPath}/child`,
-      'hello',
-    );
+    sendEnvelope(sender, address('untrusted-exact-child', 49_317), `${node.userPath}/child`, 'hello');
 
     await awaitCondition(() => refusals(node, 'not-allow-listed') === 1, {
       timeoutMs: 4_000,
@@ -253,17 +233,11 @@ describe('remote.untrusted-mode narrows the /user half to an allow-list (#877)',
     const node = await startNode('untrusted-handlers', 49_319, { untrustedMode: true });
     const sender = await peer('untrusted-handlers-peer', 49_320);
     const seen: string[] = [];
-    node.cluster._registerEnvelopeHandler(
-      '/cluster/pretend-extension',
-      (envelope) => { seen.push(String(envelope.body)); },
-    );
+    node.cluster._registerEnvelopeHandler('/cluster/pretend-extension', (envelope) => {
+      seen.push(String(envelope.body));
+    });
 
-    sendEnvelope(
-      sender,
-      address('untrusted-handlers', 49_319),
-      '/cluster/pretend-extension',
-      'framework-traffic',
-    );
+    sendEnvelope(sender, address('untrusted-handlers', 49_319), '/cluster/pretend-extension', 'framework-traffic');
 
     await awaitCondition(() => seen.length === 1, {
       timeoutMs: 4_000,
@@ -306,16 +280,14 @@ describe('trusted-selection-paths matching', () => {
     ['any one entry is enough', ['/user/a', '/user/b'], '/user/b', true],
     ['an empty list admits nothing', [], '/user/orders', false],
   ])('%s', (_case, entries, path, admitted) => {
-    expect(trustFor(entries).refusalFor(segmentsOf(path)))
-      .toBe(admitted ? null : 'not-allow-listed');
+    expect(trustFor(entries).refusalFor(segmentsOf(path))).toBe(admitted ? null : 'not-allow-listed');
   });
 
   test('the allow-list never reaches /system, whatever it lists', () => {
     // An operator cannot opt back into the reachability #964 closed, not even
     // by naming the path — the two rules are ordered, not alternatives.
     expect(trustFor(['/system/*']).refusalFor(['system', 'cluster', 'x'])).toBe('system-path');
-    expect(trustFor(['/system/cluster/x']).refusalFor(['system', 'cluster', 'x']))
-      .toBe('system-path');
+    expect(trustFor(['/system/cluster/x']).refusalFor(['system', 'cluster', 'x'])).toBe('system-path');
   });
 });
 

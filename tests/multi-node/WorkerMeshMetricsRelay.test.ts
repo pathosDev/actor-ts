@@ -99,7 +99,8 @@ describe('WorkerMesh metrics relay on real worker threads', () => {
       }
 
       await awaitCondition(
-        () => (delivered(metrics.collectAll(), 'worker-0') ?? 0) >= ASKS_PER_WORKER
+        () =>
+          (delivered(metrics.collectAll(), 'worker-0') ?? 0) >= ASKS_PER_WORKER
           && (delivered(metrics.collectAll(), 'worker-1') ?? 0) >= ASKS_PER_WORKER,
         { timeoutMs: RELAYED_WITHIN_MS, label: 'both workers’ delivered counters crossed the thread boundary' },
       );
@@ -174,10 +175,10 @@ describe('WorkerMesh metrics relay on real worker threads', () => {
       // Wait for the *sum*, not for one delivery per worker: a tick that lands
       // while the asks are still in flight stores a partial snapshot, and a
       // per-worker `>= 1` is satisfied by it while the total is still short.
-      await awaitCondition(
-        () => deliveredOnWorkers(metrics.collectAll()) >= homes.length,
-        { timeoutMs: RELAYED_WITHIN_MS, label: 'every offloaded delivery was relayed into the main thread' },
-      );
+      await awaitCondition(() => deliveredOnWorkers(metrics.collectAll()) >= homes.length, {
+        timeoutMs: RELAYED_WITHIN_MS,
+        label: 'every offloaded delivery was relayed into the main thread',
+      });
       expect(Date.now() - asksAnsweredAt).toBeLessThan(RELAYED_WITHIN_MS);
       const merged = metrics.collectAll();
       const perThread = new Map<string, number>();

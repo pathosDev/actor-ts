@@ -34,7 +34,7 @@ async function main(): Promise<void> {
   // Not a drain sleep: nothing is ever told to the monitor.  Every heartbeat
   // comes from the timer it arms in preStart, and the drain does not wait for
   // work that is not enqueued yet — this 400 ms *is* the five heartbeats.
-  await new Promise(r => setTimeout(r, 400));
+  await new Promise((r) => setTimeout(r, 400));
   await system.terminate();
 }
 

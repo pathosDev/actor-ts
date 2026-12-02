@@ -31,15 +31,10 @@
 import { TEST_USERS, type TestUser } from '../../shared/users.js';
 import { verifyPassword } from './password.js';
 
-export async function validateCredentials(
-  username: string,
-  password: string,
-): Promise<TestUser | null> {
+export async function validateCredentials(username: string, password: string): Promise<TestUser | null> {
   // verifyPassword runs for every user unconditionally so timing is
   // independent of whether the username matched.
-  const verified = await Promise.all(
-    TEST_USERS.map((u) => verifyPassword(password, u.passwordHash)),
-  );
+  const verified = await Promise.all(TEST_USERS.map((u) => verifyPassword(password, u.passwordHash)));
   let match: TestUser | null = null;
   for (const [index, u] of TEST_USERS.entries()) {
     if (verified[index] && u.username === username) match = u;

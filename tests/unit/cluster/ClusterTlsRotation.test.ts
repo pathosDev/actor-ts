@@ -30,8 +30,7 @@ import type { TlsTransportOptionsType } from '../../../src/runtime/tcp/index.js'
 import { awaitCondition } from '../../util/AwaitCondition.js';
 
 const HOST = '127.0.0.1';
-const fixture = (name: string): string =>
-  fileURLToPath(new URL(`../../fixtures/tls-rotation/${name}`, import.meta.url));
+const fixture = (name: string): string => fileURLToPath(new URL(`../../fixtures/tls-rotation/${name}`, import.meta.url));
 const CA = readFileSync(fixture('rotation-ca.pem'), 'utf8');
 const material = (leaf: 'first' | 'second'): TlsTransportOptionsType => ({
   cert: readFileSync(fixture(`${leaf}-cert.pem`), 'utf8'),
@@ -67,7 +66,9 @@ function freePort(): Promise<number> {
 async function startTransport(tls: TlsTransportOptionsType | null): Promise<{ transport: TcpTransport; port: number }> {
   const port = await freePort();
   const transport = new TcpTransport(new NodeAddress('rotation', HOST, port, 'run-1'), new NoopLogger(), {
-    tls, bindHost: HOST, bindPort: port,
+    tls,
+    bindHost: HOST,
+    bindPort: port,
   });
   transports.push(transport);
   await transport.start();
@@ -91,7 +92,9 @@ describe('TcpTransport.reloadTls (#1172)', () => {
     const before = await presentedName(port);
     expect(before.name).toBe('first');
     let closedEarly = false;
-    before.socket.once('close', () => { closedEarly = true; });
+    before.socket.once('close', () => {
+      closedEarly = true;
+    });
 
     await transport.reloadTls(material('second'));
 
@@ -139,7 +142,10 @@ describe('Cluster.reloadTls (#1172)', () => {
       request-client-cert = off
       server-name = "localhost"
     }`);
-    const system = ActorSystem.create('rotation-files', ActorSystemOptions.create().withLogger(new NoopLogger()).withConfig(config));
+    const system = ActorSystem.create(
+      'rotation-files',
+      ActorSystemOptions.create().withLogger(new NoopLogger()).withConfig(config),
+    );
     systems.push(system);
     const port = await freePort();
     const cluster = await Cluster.join(system, ClusterOptions.create().withHost(HOST).withPort(port));

@@ -35,13 +35,19 @@ import { awaitCondition } from '../../../util/AwaitCondition.js';
 
 class IdleNatsConnection implements NatsConnectionLike {
   publish(): void {}
-  subscribe(): NatsSubscriptionLike { return { unsubscribe(): void {} }; }
+  subscribe(): NatsSubscriptionLike {
+    return { unsubscribe(): void {} };
+  }
   async drain(): Promise<void> {}
-  closed(): Promise<Error | undefined> { return new Promise(() => {}); }
+  closed(): Promise<Error | undefined> {
+    return new Promise(() => {});
+  }
 }
 
 class ConnectingNatsModule implements NatsModuleLike {
-  async connect(): Promise<NatsConnectionLike> { return new IdleNatsConnection(); }
+  async connect(): Promise<NatsConnectionLike> {
+    return new IdleNatsConnection();
+  }
 }
 
 /** Overrides the module seam only, so `endpointLabel` and the connect path are NatsActor's own. */
@@ -65,9 +71,14 @@ class FakeTransportNatsActor extends NatsActor {
 function connectedEndpoints(system: ActorSystem): string[] {
   const seen: string[] = [];
   system.eventStream.subscribe(
-    system.spawnAnonymous(() => new (class extends Actor<unknown> {
-      override onReceive(event: unknown): void { seen.push((event as BrokerConnected).endpoint); }
-    })()),
+    system.spawnAnonymous(
+      () =>
+        new (class extends Actor<unknown> {
+          override onReceive(event: unknown): void {
+            seen.push((event as BrokerConnected).endpoint);
+          }
+        })(),
+    ),
     BrokerConnected,
   );
   return seen;
@@ -88,7 +99,8 @@ describe('NatsActor — the published endpoint carries no credential (found whil
     system.spawn(() => new FakeTransportNatsActor(options), 'nats');
     try {
       await awaitCondition(() => seen.length >= 1, {
-        timeoutMs: 4_000, label: 'BrokerConnected reached its subscriber',
+        timeoutMs: 4_000,
+        label: 'BrokerConnected reached its subscriber',
       });
       for (const secret of secrets) expect(seen[0]).not.toContain(secret);
       // The identity survives: the field is useless if it stops saying which servers.
@@ -106,9 +118,15 @@ class InitializationFailureLogger implements Logger {
   debug(): void {}
   info(): void {}
   warn(): void {}
-  error(message: string, ...args: unknown[]): void { this.errors.push({ message, cause: args[0] }); }
-  withSource(): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  error(message: string, ...args: unknown[]): void {
+    this.errors.push({ message, cause: args[0] });
+  }
+  withSource(): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 }
 
 /**
@@ -147,7 +165,8 @@ describe('NatsActor — a credential in a servers entry is refused before it con
     system.spawn(() => new CountingNatsActor(options), 'nats');
     try {
       await awaitCondition(() => logger.errors.length >= 1, {
-        timeoutMs: 4_000, label: 'the start failure was logged',
+        timeoutMs: 4_000,
+        label: 'the start failure was logged',
       });
       const refusal = logger.errors.map((entry) => entry.cause).find((cause) => cause instanceof OptionsError) as OptionsError;
       expect(refusal).toBeInstanceOf(OptionsError);

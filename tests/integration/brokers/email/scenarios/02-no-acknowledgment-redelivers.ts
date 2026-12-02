@@ -20,7 +20,8 @@ export const scenario: BrokerScenario<EmailContext> = {
     let messageId: string;
     try {
       silent.bridge.tell({ kind: 'send', email: { to: context.address, subject: tag, text: tag } });
-      await waitFor(`message ${tag} reached the silent consumer`,
+      await waitFor(
+        `message ${tag} reached the silent consumer`,
         () => silent.inbox.received.some((m) => m.subject === tag),
         30_000,
       );
@@ -33,7 +34,8 @@ export const scenario: BrokerScenario<EmailContext> = {
     // Second bridge: the message was never settled, so it must come back.
     const acknowledging = spawnBridge(context);
     try {
-      await waitFor(`message ${messageId} was redelivered after the restart`,
+      await waitFor(
+        `message ${messageId} was redelivered after the restart`,
         () => acknowledging.inbox.countOf(messageId) > 0,
         30_000,
       );

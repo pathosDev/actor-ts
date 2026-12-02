@@ -1,4 +1,4 @@
-/**
+/**
  * Condition-based waiting for async tests (#418).
  *
  * The suite's dominant flake shape is a fixed `sleep(N)` followed by an
@@ -35,5 +35,7 @@ export type { AwaitConditionOptions } from '../../src/testkit/AwaitCondition.js'
  * lower bound) or when the test must observe that nothing happened.
  */
 export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => { setTimeout(resolve, ms); });
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }

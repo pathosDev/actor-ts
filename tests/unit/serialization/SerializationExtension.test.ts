@@ -29,7 +29,9 @@ describe('SerializationExtension defaults', () => {
 });
 
 describe('SerializationExtension — class bindings', () => {
-  class Foo { constructor(public v: number) {} }
+  class Foo {
+    constructor(public v: number) {}
+  }
   class SubFoo extends Foo {}
 
   test('bind + findFor returns the bound serializer for the exact class', () => {
@@ -65,8 +67,12 @@ describe('SerializationExtension — class bindings', () => {
   test('register rejects duplicate ids with a different serializer', () => {
     const ext = new SerializationExtension();
     const impostor: Serializer = {
-      id: 1, name: 'impostor', includesManifest: false,
-      manifest: () => '', toBinary: () => new Uint8Array(), fromBinary: () => null,
+      id: 1,
+      name: 'impostor',
+      includesManifest: false,
+      manifest: () => '',
+      toBinary: () => new Uint8Array(),
+      fromBinary: () => null,
     };
     expect(() => ext.register(impostor)).toThrow(/already registered/);
   });
@@ -89,7 +95,9 @@ describe('SerializationExtension encode/decode helpers', () => {
   });
 
   test('encode uses the class-bound serializer when one is registered', () => {
-    class Order { constructor(public total: number) {} }
+    class Order {
+      constructor(public total: number) {}
+    }
     const ext = new SerializationExtension();
     ext.bind(Order, 2); // CBOR
     const encoded = ext.encode(new Order(99));
@@ -101,7 +109,6 @@ describe('SerializationExtension encode/decode helpers', () => {
 
   test('decode throws on unknown serializer id', () => {
     const ext = new SerializationExtension();
-    expect(() => ext.decode({ serializerId: 999, manifest: '', bytes: new Uint8Array() }))
-      .toThrow(SerializationError);
+    expect(() => ext.decode({ serializerId: 999, manifest: '', bytes: new Uint8Array() })).toThrow(SerializationError);
   });
 });

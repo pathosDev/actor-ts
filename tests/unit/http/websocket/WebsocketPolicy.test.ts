@@ -8,10 +8,7 @@ import {
   resolveWebsocketPolicy,
   type ResolvedWebsocketPolicy,
 } from '../../../../src/http/websocket/WebsocketPolicy.js';
-import {
-  WebsocketRouteOptions,
-  type WebsocketRouteOptionsType,
-} from '../../../../src/http/websocket/WebsocketRouteOptions.js';
+import { WebsocketRouteOptions, type WebsocketRouteOptionsType } from '../../../../src/http/websocket/WebsocketRouteOptions.js';
 import { expectExactOptions } from '../../../util/ExactOptions.js';
 
 /** Minimal ActorSystem stand-in — resolveWebsocketPolicy only reads `.config`. */
@@ -174,8 +171,9 @@ describe('resolveWebsocketPolicy', () => {
   ])('a retired %s is refused, naming both spellings', (assignment, retired, current) => {
     const sys = systemWith(`actor-ts.http.websocket { ${assignment} }`);
     expect(() => resolveWebsocketPolicy(sys, {})).toThrow(ConfigError);
-    expect(() => resolveWebsocketPolicy(sys, {}))
-      .toThrow(new RegExp(`actor-ts\\.http\\.websocket\\.${retired}[\\s\\S]*actor-ts\\.http\\.websocket\\.${current}`));
+    expect(() => resolveWebsocketPolicy(sys, {})).toThrow(
+      new RegExp(`actor-ts\\.http\\.websocket\\.${retired}[\\s\\S]*actor-ts\\.http\\.websocket\\.${current}`),
+    );
   });
 
   test('the kebab spellings of those same three are read', () => {
@@ -235,10 +233,12 @@ describe('readWebsocketPolicyOptionsFromConfig', () => {
     // spawn, not through this reader.  The websocket block is present too, so
     // an empty answer is not just the absent-block early return.
     expectExactOptions(
-      readWebsocketPolicyOptionsFromConfig(Config.parseString(`
+      readWebsocketPolicyOptionsFromConfig(
+        Config.parseString(`
         actor-ts.mailbox.default { capacity = 5, overflow = "reject" }
         actor-ts.http.websocket.on-backpressure = "close"
-      `)),
+      `),
+      ),
       { onBackpressure: 'close' },
     );
   });
@@ -269,10 +269,9 @@ describe('readWebsocketPolicyOptionsFromConfig', () => {
       readWebsocketPolicyOptionsFromConfig(Config.parseString('actor-ts.http.websocket.heartbeat-interval = 10s')),
       { heartbeatIntervalMs: 10_000 },
     );
-    expectExactOptions(
-      readWebsocketPolicyOptionsFromConfig(Config.parseString('actor-ts.http.websocket.idle-timeout = 750')),
-      { idleTimeoutMs: 750 },
-    );
+    expectExactOptions(readWebsocketPolicyOptionsFromConfig(Config.parseString('actor-ts.http.websocket.idle-timeout = 750')), {
+      idleTimeoutMs: 750,
+    });
     // `0` is the off-switch both leaves ship or document, and it is read as such.
     expectExactOptions(
       readWebsocketPolicyOptionsFromConfig(Config.parseString('actor-ts.http.websocket.heartbeat-interval = 0')),
@@ -286,9 +285,7 @@ describe('readWebsocketPolicyOptionsFromConfig', () => {
   });
 
   test('the builder methods set the heartbeat and idle fields (#651)', () => {
-    const routeOptions = WebsocketRouteOptions.create()
-      .withHeartbeatIntervalMs(5_000)
-      .withIdleTimeoutMs(60_000);
+    const routeOptions = WebsocketRouteOptions.create().withHeartbeatIntervalMs(5_000).withIdleTimeoutMs(60_000);
     expect({ ...routeOptions }).toEqual({ heartbeatIntervalMs: 5_000, idleTimeoutMs: 60_000 });
     const policy = resolveWebsocketPolicy(systemWith(''), routeOptions as WebsocketRouteOptionsType<unknown, unknown>);
     expect(policy.heartbeatIntervalMs).toBe(5_000);
@@ -317,7 +314,8 @@ describe('readWebsocketPolicyOptionsFromConfig', () => {
   ])('a retired %s is refused by the read itself, naming both spellings', (assignment, retired, current) => {
     const config = Config.parseString(`actor-ts.http.websocket { ${assignment} }`);
     expect(() => readWebsocketPolicyOptionsFromConfig(config)).toThrow(ConfigError);
-    expect(() => readWebsocketPolicyOptionsFromConfig(config))
-      .toThrow(new RegExp(`actor-ts\\.http\\.websocket\\.${retired}[\\s\\S]*actor-ts\\.http\\.websocket\\.${current}`));
+    expect(() => readWebsocketPolicyOptionsFromConfig(config)).toThrow(
+      new RegExp(`actor-ts\\.http\\.websocket\\.${retired}[\\s\\S]*actor-ts\\.http\\.websocket\\.${current}`),
+    );
   });
 });

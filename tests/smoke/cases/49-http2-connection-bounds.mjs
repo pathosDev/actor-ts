@@ -41,7 +41,8 @@ import { connect as http2Connect } from 'node:http2';
 import { connect as tlsConnect } from 'node:tls';
 
 export const name = 'http2 connection bounds';
-export const description = 'request-timeout answers a stalled HTTP/2 stream 408 at the deadline and leaves a request received in full to its handler, and idle-timeout closes a session with no stream open at the same value on every runtime, PINGs or not, on the Fastify HTTP/2 listener — and unset, at the framework default on Fastify and on Hono under Node';
+export const description =
+  'request-timeout answers a stalled HTTP/2 stream 408 at the deadline and leaves a request received in full to its handler, and idle-timeout closes a session with no stream open at the same value on every runtime, PINGs or not, on the Fastify HTTP/2 listener — and unset, at the framework default on Fastify and on Hono under Node';
 
 const FIXTURES = new URL('../../fixtures/tls/', import.meta.url);
 /** The request deadline the listener is bound with. */
@@ -74,9 +75,15 @@ function watchStream(session, headers, feed) {
     const openedAt = performance.now();
     const stream = session.request(headers, { endStream: false });
     let status;
-    stream.on('response', (response) => { status = Number(response[':status']); });
-    stream.on('data', () => { /* drained so the stream can end */ });
-    stream.on('error', () => { /* a reset is an outcome, read from 'close' */ });
+    stream.on('response', (response) => {
+      status = Number(response[':status']);
+    });
+    stream.on('data', () => {
+      /* drained so the stream can end */
+    });
+    stream.on('error', () => {
+      /* a reset is an outcome, read from 'close' */
+    });
     feed(stream);
     const finish = (closedAfterMs) => {
       clearTimeout(watch);
@@ -91,14 +98,17 @@ function watchStream(session, headers, feed) {
 /** Bind Fastify over TLS + HTTP/2 under `configure`, run `leg` with a client session, and release both on every path. */
 async function withListener({ system, HttpExtensionId, HttpServerOptions, routes, cert, key, ca }, configure, leg) {
   const serverOptions = configure(HttpServerOptions.create().withTls({ cert, key }).withHttp2());
-  const binding = await system.extension(HttpExtensionId)
+  const binding = await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .withServerOptions(serverOptions)
     .bind(routes);
   let session;
   try {
     session = http2Connect(`https://127.0.0.1:${binding.port}`, { ca, servername: 'localhost' });
-    session.on('error', () => { /* observed through the stream outcomes */ });
+    session.on('error', () => {
+      /* observed through the stream outcomes */
+    });
     await leg(session, binding);
   } finally {
     session?.destroy();
@@ -111,11 +121,24 @@ function requestOnce(session, requestPath) {
   return new Promise((resolve, reject) => {
     const stream = session.request({ ':path': requestPath });
     let status;
-    const watch = setTimeout(() => { stream.destroy(); reject(new Error(`no answer on ${requestPath} within ${WATCH_MS}ms`)); }, WATCH_MS);
-    stream.on('response', (response) => { status = Number(response[':status']); });
-    stream.on('data', () => { /* drained so the stream can end */ });
-    stream.on('error', (e) => { clearTimeout(watch); reject(e); });
-    stream.on('end', () => { clearTimeout(watch); resolve({ status, endedAt: performance.now() }); });
+    const watch = setTimeout(() => {
+      stream.destroy();
+      reject(new Error(`no answer on ${requestPath} within ${WATCH_MS}ms`));
+    }, WATCH_MS);
+    stream.on('response', (response) => {
+      status = Number(response[':status']);
+    });
+    stream.on('data', () => {
+      /* drained so the stream can end */
+    });
+    stream.on('error', (e) => {
+      clearTimeout(watch);
+      reject(e);
+    });
+    stream.on('end', () => {
+      clearTimeout(watch);
+      resolve({ status, endedAt: performance.now() });
+    });
     stream.end();
   });
 }
@@ -123,9 +146,15 @@ function requestOnce(session, requestPath) {
 /** How long after `since` the server closed `session`, or `null` while it is still open after the watch. */
 function sessionClosedAfter(session, since) {
   return new Promise((resolve) => {
-    if (session.closed || session.destroyed) { resolve(performance.now() - since); return; }
+    if (session.closed || session.destroyed) {
+      resolve(performance.now() - since);
+      return;
+    }
     const watch = setTimeout(() => resolve(null), WATCH_MS);
-    session.once('close', () => { clearTimeout(watch); resolve(performance.now() - since); });
+    session.once('close', () => {
+      clearTimeout(watch);
+      resolve(performance.now() - since);
+    });
   });
 }
 
@@ -137,35 +166,54 @@ function sessionClosedAfter(session, since) {
  * indefinitely, and on both runtimes it fired under a handler still working.
  */
 async function idleTimeoutLeg(context, runtime) {
-  await withListener(context, (options) => options.withIdleTimeoutMs(IDLE_TIMEOUT_MS), async (session) => {
-    const answered = await requestOnce(session, '/');
-    const pinger = setInterval(() => {
-      if (!session.closed && !session.destroyed) session.ping(() => { /* the answer is not the point */ });
-    }, PING_INTERVAL_MS);
-    let closedAfterMs;
-    try {
-      closedAfterMs = await sessionClosedAfter(session, answered.endedAt);
-    } finally {
-      clearInterval(pinger);
-    }
-    if (closedAfterMs === null) {
-      throw new Error(`an idle HTTP/2 session pinged every ${PING_INTERVAL_MS}ms was still open ${WATCH_MS}ms after its response under a ${IDLE_TIMEOUT_MS}ms idle-timeout on ${runtime}`);
-    }
-    if (closedAfterMs > IDLE_CLOSE_WITHIN_MS || closedAfterMs < IDLE_TIMEOUT_MS / 2) {
-      throw new Error(`an idle HTTP/2 session closed ${Math.round(closedAfterMs)}ms after its response, outside ${IDLE_TIMEOUT_MS / 2}–${IDLE_CLOSE_WITHIN_MS}ms for a ${IDLE_TIMEOUT_MS}ms idle-timeout on ${runtime}`);
-    }
-  });
-  await withListener(context, (options) => options.withIdleTimeoutMs(IDLE_TIMEOUT_MS), async (session) => {
-    let goawayAt = null;
-    session.on('goaway', () => { goawayAt ??= performance.now(); });
-    const answered = await requestOnce(session, '/slow-get');
-    if (answered.status !== 200) {
-      throw new Error(`a handler that outlasted idle-timeout was answered ${answered.status} on ${runtime}`);
-    }
-    if (goawayAt !== null && goawayAt < answered.endedAt) {
-      throw new Error(`a GOAWAY arrived ${Math.round(answered.endedAt - goawayAt)}ms before the response of a handler still working on ${runtime} — idle-timeout fired under a request in flight`);
-    }
-  });
+  await withListener(
+    context,
+    (options) => options.withIdleTimeoutMs(IDLE_TIMEOUT_MS),
+    async (session) => {
+      const answered = await requestOnce(session, '/');
+      const pinger = setInterval(() => {
+        if (!session.closed && !session.destroyed)
+          session.ping(() => {
+            /* the answer is not the point */
+          });
+      }, PING_INTERVAL_MS);
+      let closedAfterMs;
+      try {
+        closedAfterMs = await sessionClosedAfter(session, answered.endedAt);
+      } finally {
+        clearInterval(pinger);
+      }
+      if (closedAfterMs === null) {
+        throw new Error(
+          `an idle HTTP/2 session pinged every ${PING_INTERVAL_MS}ms was still open ${WATCH_MS}ms after its response under a ${IDLE_TIMEOUT_MS}ms idle-timeout on ${runtime}`,
+        );
+      }
+      if (closedAfterMs > IDLE_CLOSE_WITHIN_MS || closedAfterMs < IDLE_TIMEOUT_MS / 2) {
+        throw new Error(
+          `an idle HTTP/2 session closed ${Math.round(closedAfterMs)}ms after its response, outside ${IDLE_TIMEOUT_MS / 2}–${IDLE_CLOSE_WITHIN_MS}ms for a ${IDLE_TIMEOUT_MS}ms idle-timeout on ${runtime}`,
+        );
+      }
+    },
+  );
+  await withListener(
+    context,
+    (options) => options.withIdleTimeoutMs(IDLE_TIMEOUT_MS),
+    async (session) => {
+      let goawayAt = null;
+      session.on('goaway', () => {
+        goawayAt ??= performance.now();
+      });
+      const answered = await requestOnce(session, '/slow-get');
+      if (answered.status !== 200) {
+        throw new Error(`a handler that outlasted idle-timeout was answered ${answered.status} on ${runtime}`);
+      }
+      if (goawayAt !== null && goawayAt < answered.endedAt) {
+        throw new Error(
+          `a GOAWAY arrived ${Math.round(answered.endedAt - goawayAt)}ms before the response of a handler still working on ${runtime} — idle-timeout fired under a request in flight`,
+        );
+      }
+    },
+  );
 }
 
 /** The default the seam stands in for 72 s in the unset legs. */
@@ -181,9 +229,11 @@ const DEFAULT_CLOSE_WITHIN_MS = DEFAULT_STAND_IN_MS + 1_200;
  * publishes it.
  */
 async function loadSessionIdleSeam() {
-  const fromBuild = globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1'
-    || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
-  const backendPath = fromBuild ? '../../../dist/http/backend/HttpServerBackend.js' : '../../../src/http/backend/HttpServerBackend.ts';
+  const fromBuild =
+    globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1' || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
+  const backendPath = fromBuild
+    ? '../../../dist/http/backend/HttpServerBackend.js'
+    : '../../../src/http/backend/HttpServerBackend.ts';
   const { setHttp2SessionIdleDefaultOverride } = await import(new URL(backendPath, import.meta.url).href);
   return setHttp2SessionIdleDefaultOverride;
 }
@@ -215,33 +265,45 @@ async function defaultIdleLeg({ actorTs, HttpExtensionId, HttpServerOptions, rou
     let pinger;
     try {
       const serverOptions = HttpServerOptions.create().withTls({ cert, key }).withHttp2();
-      binding = await system.extension(HttpExtensionId)
-        .newServerAt('127.0.0.1', 0)
-        .withServerOptions(serverOptions)
-        .bind(routes);
+      binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).withServerOptions(serverOptions).bind(routes);
       const reported = binding.serverOptionsReport?.http2SessionIdleDefaultMs;
       if (reported !== DEFAULT_STAND_IN_MS) {
-        throw new Error(`${backend} on ${runtime} reports the HTTP/2 session default as ${reported}, not the ${DEFAULT_STAND_IN_MS}ms stand-in — the unset path was not taken`);
+        throw new Error(
+          `${backend} on ${runtime} reports the HTTP/2 session default as ${reported}, not the ${DEFAULT_STAND_IN_MS}ms stand-in — the unset path was not taken`,
+        );
       }
       session = http2Connect(`https://127.0.0.1:${binding.port}`, { ca, servername: 'localhost' });
-      session.on('error', () => { /* observed as the 'close' that follows */ });
+      session.on('error', () => {
+        /* observed as the 'close' that follows */
+      });
       await new Promise((resolve, reject) => {
         session.once('connect', resolve);
-        session.once('close', () => { reject(new Error(`the ${backend} session closed before it connected on ${runtime}`)); });
+        session.once('close', () => {
+          reject(new Error(`the ${backend} session closed before it connected on ${runtime}`));
+        });
       });
       if (session.alpnProtocol !== 'h2') {
-        throw new Error(`${backend} negotiated ${session.alpnProtocol}, not h2, on ${runtime} — the leg proves nothing about sessions`);
+        throw new Error(
+          `${backend} negotiated ${session.alpnProtocol}, not h2, on ${runtime} — the leg proves nothing about sessions`,
+        );
       }
       const since = performance.now();
       pinger = setInterval(() => {
-        if (!session.closed && !session.destroyed) session.ping(() => { /* the answer is not the point */ });
+        if (!session.closed && !session.destroyed)
+          session.ping(() => {
+            /* the answer is not the point */
+          });
       }, DEFAULT_PING_INTERVAL_MS);
       const closedAfterMs = await sessionClosedAfter(session, since);
       if (closedAfterMs === null) {
-        throw new Error(`an idle HTTP/2 session pinged every ${DEFAULT_PING_INTERVAL_MS}ms was still open ${WATCH_MS}ms in with idle-timeout unset, on ${backend} under ${runtime}`);
+        throw new Error(
+          `an idle HTTP/2 session pinged every ${DEFAULT_PING_INTERVAL_MS}ms was still open ${WATCH_MS}ms in with idle-timeout unset, on ${backend} under ${runtime}`,
+        );
       }
       if (closedAfterMs > DEFAULT_CLOSE_WITHIN_MS || closedAfterMs < DEFAULT_STAND_IN_MS / 2) {
-        throw new Error(`an idle HTTP/2 session closed ${Math.round(closedAfterMs)}ms in, outside ${DEFAULT_STAND_IN_MS / 2}–${DEFAULT_CLOSE_WITHIN_MS}ms for a ${DEFAULT_STAND_IN_MS}ms default, on ${backend} under ${runtime}`);
+        throw new Error(
+          `an idle HTTP/2 session closed ${Math.round(closedAfterMs)}ms in, outside ${DEFAULT_STAND_IN_MS / 2}–${DEFAULT_CLOSE_WITHIN_MS}ms for a ${DEFAULT_STAND_IN_MS}ms default, on ${backend} under ${runtime}`,
+        );
       }
     } finally {
       clearInterval(pinger);
@@ -262,15 +324,23 @@ async function defaultIdleLeg({ actorTs, HttpExtensionId, HttpServerOptions, rou
  * connection was still open 6 s after its response under 800 ms.
  */
 async function http1IdleLeg(context, runtime) {
-  await withListener(context, (options) => options.withIdleTimeoutMs(IDLE_TIMEOUT_MS), async (_session, binding) => {
-    const closedAfterMs = await http1ClosedAfterResponse(binding.port, context.ca);
-    if (closedAfterMs === null) {
-      throw new Error(`an idle HTTP/1.1 keep-alive connection on the HTTP/2 listener was still open ${HTTP1_WATCH_MS}ms after its response under a ${IDLE_TIMEOUT_MS}ms idle-timeout on ${runtime}`);
-    }
-    if (closedAfterMs > HTTP1_IDLE_CLOSE_WITHIN_MS) {
-      throw new Error(`an idle HTTP/1.1 keep-alive connection on the HTTP/2 listener closed ${Math.round(closedAfterMs)}ms after its response, past ${HTTP1_IDLE_CLOSE_WITHIN_MS}ms for a ${IDLE_TIMEOUT_MS}ms idle-timeout on ${runtime}`);
-    }
-  });
+  await withListener(
+    context,
+    (options) => options.withIdleTimeoutMs(IDLE_TIMEOUT_MS),
+    async (_session, binding) => {
+      const closedAfterMs = await http1ClosedAfterResponse(binding.port, context.ca);
+      if (closedAfterMs === null) {
+        throw new Error(
+          `an idle HTTP/1.1 keep-alive connection on the HTTP/2 listener was still open ${HTTP1_WATCH_MS}ms after its response under a ${IDLE_TIMEOUT_MS}ms idle-timeout on ${runtime}`,
+        );
+      }
+      if (closedAfterMs > HTTP1_IDLE_CLOSE_WITHIN_MS) {
+        throw new Error(
+          `an idle HTTP/1.1 keep-alive connection on the HTTP/2 listener closed ${Math.round(closedAfterMs)}ms after its response, past ${HTTP1_IDLE_CLOSE_WITHIN_MS}ms for a ${IDLE_TIMEOUT_MS}ms idle-timeout on ${runtime}`,
+        );
+      }
+    },
+  );
 }
 
 /** How long an HTTP/1.1 connection is watched after its response. */
@@ -308,46 +378,63 @@ function http1ClosedAfterResponse(port, ca) {
       if (answeredAt === undefined && received.includes('\r\n\r\nok')) {
         answeredAt = performance.now();
         clearTimeout(watch);
-        watch = setTimeout(() => { finish(null, false); }, HTTP1_WATCH_MS);
+        watch = setTimeout(() => {
+          finish(null, false);
+        }, HTTP1_WATCH_MS);
       }
     });
-    socket.on('error', () => { /* observed as the close that follows */ });
+    socket.on('error', () => {
+      /* observed as the close that follows */
+    });
     socket.on('close', () => {
-      if (answeredAt === undefined) finish(new Error(`the HTTP/1.1 connection closed before its response: ${JSON.stringify(received.slice(0, 120))}`), true);
+      if (answeredAt === undefined)
+        finish(new Error(`the HTTP/1.1 connection closed before its response: ${JSON.stringify(received.slice(0, 120))}`), true);
       else finish(performance.now() - answeredAt, false);
     });
-    watch = setTimeout(() => { finish(new Error(`no HTTP/1.1 response within ${HTTP1_WATCH_MS}ms`), true); }, HTTP1_WATCH_MS);
+    watch = setTimeout(() => {
+      finish(new Error(`no HTTP/1.1 response within ${HTTP1_WATCH_MS}ms`), true);
+    }, HTTP1_WATCH_MS);
   });
 }
 
 async function requestTimeoutLeg(context, runtime) {
-  await withListener(context, (options) => options.withRequestTimeoutMs(REQUEST_TIMEOUT_MS), async (session) => {
-    const stalled = await watchStream(
-      session,
-      { ':method': 'POST', ':path': '/upload', 'content-length': '1000' },
-      (stream) => { stream.write(Buffer.alloc(10, 0x61)); },
-    );
-    if (session.alpnProtocol !== 'h2') {
-      throw new Error(`the listener negotiated ${session.alpnProtocol}, not h2 — the case proves nothing about streams`);
-    }
-    if (stalled.closedAfterMs === null) {
-      throw new Error(`a stalled HTTP/2 stream was still open ${WATCH_MS}ms after it opened under a ${REQUEST_TIMEOUT_MS}ms request-timeout on ${runtime}`);
-    }
-    if (stalled.status !== 408) {
-      throw new Error(`a stalled HTTP/2 stream was cut without a 408 (status ${stalled.status}) on ${runtime}`);
-    }
-    if (stalled.closedAfterMs > CUT_WITHIN_MS || stalled.closedAfterMs < CUT_NOT_BEFORE_MS) {
-      throw new Error(`a stalled HTTP/2 stream was cut ${Math.round(stalled.closedAfterMs)}ms after it opened, outside ${CUT_NOT_BEFORE_MS}–${CUT_WITHIN_MS}ms for a ${REQUEST_TIMEOUT_MS}ms request-timeout on ${runtime}`);
-    }
-    const whole = await watchStream(
-      session,
-      { ':method': 'POST', ':path': '/slow', 'content-length': '5' },
-      (stream) => { stream.end('hello'); },
-    );
-    if (whole.status !== 200) {
-      throw new Error(`a request received in full was answered ${whole.status} while its handler outlasted request-timeout on ${runtime} — the deadline cut a response`);
-    }
-  });
+  await withListener(
+    context,
+    (options) => options.withRequestTimeoutMs(REQUEST_TIMEOUT_MS),
+    async (session) => {
+      const stalled = await watchStream(
+        session,
+        { ':method': 'POST', ':path': '/upload', 'content-length': '1000' },
+        (stream) => {
+          stream.write(Buffer.alloc(10, 0x61));
+        },
+      );
+      if (session.alpnProtocol !== 'h2') {
+        throw new Error(`the listener negotiated ${session.alpnProtocol}, not h2 — the case proves nothing about streams`);
+      }
+      if (stalled.closedAfterMs === null) {
+        throw new Error(
+          `a stalled HTTP/2 stream was still open ${WATCH_MS}ms after it opened under a ${REQUEST_TIMEOUT_MS}ms request-timeout on ${runtime}`,
+        );
+      }
+      if (stalled.status !== 408) {
+        throw new Error(`a stalled HTTP/2 stream was cut without a 408 (status ${stalled.status}) on ${runtime}`);
+      }
+      if (stalled.closedAfterMs > CUT_WITHIN_MS || stalled.closedAfterMs < CUT_NOT_BEFORE_MS) {
+        throw new Error(
+          `a stalled HTTP/2 stream was cut ${Math.round(stalled.closedAfterMs)}ms after it opened, outside ${CUT_NOT_BEFORE_MS}–${CUT_WITHIN_MS}ms for a ${REQUEST_TIMEOUT_MS}ms request-timeout on ${runtime}`,
+        );
+      }
+      const whole = await watchStream(session, { ':method': 'POST', ':path': '/slow', 'content-length': '5' }, (stream) => {
+        stream.end('hello');
+      });
+      if (whole.status !== 200) {
+        throw new Error(
+          `a request received in full was answered ${whole.status} while its handler outlasted request-timeout on ${runtime} — the deadline cut a response`,
+        );
+      }
+    },
+  );
 }
 
 /**
@@ -376,22 +463,40 @@ export async function run({ actorTs, runtime, loadEntry }) {
   ]);
   const http2Server = await canServeHttp2(cert, key);
   if (!http2Server.ok) {
-    console.log(`  (skipped: ${runtime} cannot build node:http2's createSecureServer, which Fastify serves HTTP/2 from — ${http2Server.reason})`);
+    console.log(
+      `  (skipped: ${runtime} cannot build node:http2's createSecureServer, which Fastify serves HTTP/2 from — ${http2Server.reason})`,
+    );
     return;
   }
   const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
   const { HttpExtensionId, HttpServerOptions, completeText, concat, get, path, post } = await loadEntry('http');
   const routes = concat(
-    path('', get(() => completeText(200, 'ok'))),
-    path('upload', post(() => completeText(200, 'uploaded'))),
-    path('slow', post(async () => {
-      await new Promise((resolve) => { setTimeout(resolve, SLOW_HANDLER_MS); }); // the handler's own work, which the deadline must not cut
-      return completeText(200, 'slow');
-    })),
-    path('slow-get', get(async () => {
-      await new Promise((resolve) => { setTimeout(resolve, SLOW_IDLE_HANDLER_MS); }); // a request in flight, which idle-timeout must not interrupt
-      return completeText(200, 'slow');
-    })),
+    path(
+      '',
+      get(() => completeText(200, 'ok')),
+    ),
+    path(
+      'upload',
+      post(() => completeText(200, 'uploaded')),
+    ),
+    path(
+      'slow',
+      post(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, SLOW_HANDLER_MS);
+        }); // the handler's own work, which the deadline must not cut
+        return completeText(200, 'slow');
+      }),
+    ),
+    path(
+      'slow-get',
+      get(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, SLOW_IDLE_HANDLER_MS);
+        }); // a request in flight, which idle-timeout must not interrupt
+        return completeText(200, 'slow');
+      }),
+    ),
   );
   // Fastify, and the native backend's node listener — an
   // `http2.createSecureServer` of its own (#413) — held to the same legs.
@@ -437,10 +542,7 @@ async function denoReportLeg({ actorTs, HttpExtensionId, HttpServerOptions, rout
     let binding;
     try {
       const serverOptions = HttpServerOptions.create().withTls({ cert, key }).withHttp2();
-      binding = await system.extension(HttpExtensionId)
-        .newServerAt('127.0.0.1', 0)
-        .withServerOptions(serverOptions)
-        .bind(routes);
+      binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).withServerOptions(serverOptions).bind(routes);
       return { report: binding.serverOptionsReport, said: warnings() };
     } catch (e) {
       return { refused: e };
@@ -451,16 +553,24 @@ async function denoReportLeg({ actorTs, HttpExtensionId, HttpServerOptions, rout
   };
   const capped = await bindUnder({ 'idle-timeout': '800ms', 'request-timeout': '20s', 'max-header-bytes': 1024 });
   if (!capped.refused || !capped.refused.message.includes('max-header-bytes')) {
-    throw new Error(`the HTTP/2 listener bound under max-header-bytes on deno, whose server holds no header cap — it must refuse, naming the key${capped.refused ? `; it refused with: ${capped.refused.message}` : ''}`);
+    throw new Error(
+      `the HTTP/2 listener bound under max-header-bytes on deno, whose server holds no header cap — it must refuse, naming the key${capped.refused ? `; it refused with: ${capped.refused.message}` : ''}`,
+    );
   }
   const uncapped = await bindUnder({ 'idle-timeout': '800ms', 'request-timeout': '20s' });
-  if (uncapped.refused) throw new Error(`the HTTP/2 listener did not bind on deno without max-header-bytes: ${uncapped.refused.message}`);
-  const actual = { idleTimeoutMs: uncapped.report?.idleTimeoutMs, requestTimeoutMs: uncapped.report?.requestTimeoutMs, held: uncapped.report?.heldForOneProtocol ?? {} };
+  if (uncapped.refused)
+    throw new Error(`the HTTP/2 listener did not bind on deno without max-header-bytes: ${uncapped.refused.message}`);
+  const actual = {
+    idleTimeoutMs: uncapped.report?.idleTimeoutMs,
+    requestTimeoutMs: uncapped.report?.requestTimeoutMs,
+    held: uncapped.report?.heldForOneProtocol ?? {},
+  };
   const expected = { idleTimeoutMs: true, requestTimeoutMs: true, held: {} };
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
     throw new Error(`the HTTP/2 listener's report on deno is ${JSON.stringify(actual)}, not ${JSON.stringify(expected)}`);
   }
-  if (uncapped.said.length !== 0) throw new Error(`bind() warned on deno about bounds that hold: ${JSON.stringify(uncapped.said)}`);
+  if (uncapped.said.length !== 0)
+    throw new Error(`bind() warned on deno about bounds that hold: ${JSON.stringify(uncapped.said)}`);
 }
 
 /** Collects what the system logged, children included — the shape the unit suites use for bind()'s warnings. */
@@ -468,10 +578,18 @@ function recordingLogger(LogLevel) {
   const records = [];
   const make = () => ({
     level: LogLevel.Info,
-    debug: (message) => { records.push({ level: 'debug', message: String(message) }); },
-    info: (message) => { records.push({ level: 'info', message: String(message) }); },
-    warn: (message) => { records.push({ level: 'warn', message: String(message) }); },
-    error: (message) => { records.push({ level: 'error', message: String(message) }); },
+    debug: (message) => {
+      records.push({ level: 'debug', message: String(message) });
+    },
+    info: (message) => {
+      records.push({ level: 'info', message: String(message) });
+    },
+    warn: (message) => {
+      records.push({ level: 'warn', message: String(message) });
+    },
+    error: (message) => {
+      records.push({ level: 'error', message: String(message) });
+    },
     withSource: () => make(),
     withFields: () => make(),
   });
@@ -513,10 +631,7 @@ async function reportLeg(context, runtime) {
   let session;
   try {
     const serverOptions = HttpServerOptions.create().withTls({ cert, key }).withHttp2();
-    binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .withServerOptions(serverOptions)
-      .bind(routes);
+    binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).withServerOptions(serverOptions).bind(routes);
     const report = binding.serverOptionsReport;
     const held = report?.heldForOneProtocol ?? {};
     const said = warnings();
@@ -527,10 +642,16 @@ async function reportLeg(context, runtime) {
     if (said.length !== expectedWarnings) {
       throw new Error(`bind() logged ${said.length} warnings on ${runtime}, not ${expectedWarnings}: ${JSON.stringify(said)}`);
     }
-    const expected = runtime === 'bun'
-      ? { idleTimeoutMs: true, requestTimeoutMs: true, maxHeaderBytes: true, held: {} }
-      : { idleTimeoutMs: true, requestTimeoutMs: true, maxHeaderBytes: false, held: { maxHeaderBytes: 'HTTP/1.1' } };
-    const actual = { idleTimeoutMs: report?.idleTimeoutMs, requestTimeoutMs: report?.requestTimeoutMs, maxHeaderBytes: report?.maxHeaderBytes, held };
+    const expected =
+      runtime === 'bun'
+        ? { idleTimeoutMs: true, requestTimeoutMs: true, maxHeaderBytes: true, held: {} }
+        : { idleTimeoutMs: true, requestTimeoutMs: true, maxHeaderBytes: false, held: { maxHeaderBytes: 'HTTP/1.1' } };
+    const actual = {
+      idleTimeoutMs: report?.idleTimeoutMs,
+      requestTimeoutMs: report?.requestTimeoutMs,
+      maxHeaderBytes: report?.maxHeaderBytes,
+      held,
+    };
     if (JSON.stringify(actual) !== JSON.stringify(expected)) {
       throw new Error(`the HTTP/2 listener's report on ${runtime} is ${JSON.stringify(actual)}, not ${JSON.stringify(expected)}`);
     }
@@ -540,11 +661,17 @@ async function reportLeg(context, runtime) {
     // The runtime fact the header-cap answer rests on: a 4 KiB header list
     // over HTTP/2 under the 1 KiB cap.
     session = http2Connect(`https://127.0.0.1:${binding.port}`, { ca, servername: 'localhost' });
-    session.on('error', () => { /* observed through the stream outcome */ });
-    const oversized = await watchStream(session, { ':method': 'GET', ':path': '/', 'x-padding': 'a'.repeat(4096) }, (stream) => { stream.end(); });
+    session.on('error', () => {
+      /* observed through the stream outcome */
+    });
+    const oversized = await watchStream(session, { ':method': 'GET', ':path': '/', 'x-padding': 'a'.repeat(4096) }, (stream) => {
+      stream.end();
+    });
     const capped = oversized.status === undefined;
     if (capped !== (runtime === 'bun')) {
-      throw new Error(`a 4 KiB HTTP/2 header list under max-header-bytes = 1024 was ${capped ? 'refused' : `answered ${oversized.status}`} on ${runtime} — the runtime no longer does what the report says it does`);
+      throw new Error(
+        `a 4 KiB HTTP/2 header list under max-header-bytes = 1024 was ${capped ? 'refused' : `answered ${oversized.status}`} on ${runtime} — the runtime no longer does what the report says it does`,
+      );
     }
   } finally {
     session?.destroy();

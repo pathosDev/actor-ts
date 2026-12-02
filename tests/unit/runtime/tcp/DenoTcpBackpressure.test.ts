@@ -27,18 +27,25 @@ class HeldWriteConnection {
   readonly writes: HeldWrite[] = [];
   private finish: () => void = () => {};
   readonly readable = new ReadableStream<Uint8Array>({
-    start: (controller) => { this.finish = () => controller.close(); },
+    start: (controller) => {
+      this.finish = () => controller.close();
+    },
   });
   readonly writable = {
     getWriter: () => ({
       write: (data: Uint8Array): Promise<void> => {
         let resolve: () => void = () => {};
-        const written = new Promise<void>((settle) => { resolve = settle; });
+        const written = new Promise<void>((settle) => {
+          resolve = settle;
+        });
         this.writes.push({
           bytes: data.byteLength,
           // Awaiting the promise itself runs the adapter's completion handler
           // first: it registered on the same promise, earlier.
-          release: async () => { resolve(); await written; },
+          release: async () => {
+            resolve();
+            await written;
+          },
         });
         return written;
       },
@@ -47,7 +54,9 @@ class HeldWriteConnection {
   };
   readonly remoteAddr = { hostname: '127.0.0.1', port: 2_552 };
 
-  close(): void { this.finish(); }
+  close(): void {
+    this.finish();
+  }
 }
 
 describe('DenoTcpBackend back-pressure accounting (#931)', () => {
@@ -55,7 +64,9 @@ describe('DenoTcpBackend back-pressure accounting (#931)', () => {
   const setDeno = (value: unknown): void => {
     Object.defineProperty(globalThis, 'Deno', { value, configurable: true, writable: true });
   };
-  afterEach(() => { setDeno(realDeno); });
+  afterEach(() => {
+    setDeno(realDeno);
+  });
 
   async function dial(): Promise<{ socket: TcpSocketLike; connection: HeldWriteConnection; drains: () => number }> {
     const connection = new HeldWriteConnection();
@@ -69,7 +80,9 @@ describe('DenoTcpBackend back-pressure accounting (#931)', () => {
         onData: () => {},
         onClose: () => {},
         onError: () => {},
-        onDrain: () => { drains += 1; },
+        onDrain: () => {
+          drains += 1;
+        },
       },
     });
     return { socket, connection, drains: () => drains };

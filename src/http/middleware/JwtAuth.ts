@@ -140,7 +140,7 @@ function decodeJsonObject(bytes: Uint8Array): Record<string, unknown> | undefine
   } catch {
     return undefined;
   }
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 }
 
 function isNumericDate(value: unknown): value is number {
@@ -181,9 +181,13 @@ function listOf(value: string | readonly string[] | undefined): readonly string[
  * request as a server error — loud in the log, and never a pass.
  */
 function importConfiguredKeys(settings: JwtAuthSettings): Promise<readonly VerificationKey[]> {
-  const failed = (field: string) => (cause: unknown): never => {
-    throw new Error(`JwtAuth: ${field} could not be imported: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
-  };
+  const failed =
+    (field: string) =>
+    (cause: unknown): never => {
+      throw new Error(`JwtAuth: ${field} could not be imported: ${cause instanceof Error ? cause.message : String(cause)}`, {
+        cause,
+      });
+    };
   const imports = [
     ...(settings.publicKeys ?? []).map((entry, index) => importPublicKey(entry).catch(failed(`publicKeys[${index}]`))),
     ...(settings.secrets ?? []).map((entry, index) => importSecret(entry).catch(failed(`secrets[${index}]`))),
@@ -222,7 +226,7 @@ function resolveJwtAuth(options: Partial<JwtAuthOptionsType>, config: Config | u
   if (merged.algorithms === undefined) {
     throw new Error(
       "JwtAuth: algorithms is required — name the algorithms your issuer signs with, e.g. ['RS256'], "
-      + `in code (withAlgorithms(...)) or as ${ConfigKeys.http.jwt.algorithms}`,
+        + `in code (withAlgorithms(...)) or as ${ConfigKeys.http.jwt.algorithms}`,
     );
   }
   const settings = {
@@ -239,8 +243,15 @@ function resolveJwtAuth(options: Partial<JwtAuthOptionsType>, config: Config | u
 /** The `[from, to]` pairs of one key entry of the block — HOCON leaf to option field. */
 type EntryFields = readonly (readonly [string, string])[];
 
-const SECRET_ENTRY_FIELDS: EntryFields = [['key-id', 'keyId'], ['secret', 'secret']];
-const PUBLIC_KEY_ENTRY_FIELDS: EntryFields = [['key-id', 'keyId'], ['algorithm', 'algorithm'], ['key', 'key']];
+const SECRET_ENTRY_FIELDS: EntryFields = [
+  ['key-id', 'keyId'],
+  ['secret', 'secret'],
+];
+const PUBLIC_KEY_ENTRY_FIELDS: EntryFields = [
+  ['key-id', 'keyId'],
+  ['algorithm', 'algorithm'],
+  ['key', 'key'],
+];
 
 /**
  * The `actor-ts.http.jwt` layer, as a partial — an unset leaf is left out of
@@ -337,7 +348,7 @@ export function JwtAuth(options: JwtAuthOptions | Partial<JwtAuthOptionsType> = 
   const byConfig = new WeakMap<Config, Middleware>();
   let unconfigured: Middleware | undefined;
   return configAwareMiddleware(ConfigKeys.http.jwt.root, (config) => {
-    if (config === undefined) return unconfigured ??= verifyingMiddleware(resolveJwtAuth(routeOptions, undefined));
+    if (config === undefined) return (unconfigured ??= verifyingMiddleware(resolveJwtAuth(routeOptions, undefined)));
     let resolved = byConfig.get(config);
     if (resolved === undefined) {
       resolved = verifyingMiddleware(resolveJwtAuth(routeOptions, config));
@@ -359,17 +370,21 @@ function verifyingMiddleware(settings: JwtAuthSettings): Middleware {
   const challenge = { 'www-authenticate': `Bearer realm="${settings.realm}"` };
   const invalidTokenChallenge = { 'www-authenticate': `Bearer realm="${settings.realm}", error="invalid_token"` };
   const configuredKeys = importConfiguredKeys(settings);
-  const keySet = settings.jwksUrl === undefined
-    ? undefined
-    : new JwksKeySet({
-      url: settings.jwksUrl,
-      algorithms: allowed,
-      timeoutMs: settings.jwksTimeoutMs,
-      maxResponseBytes: settings.jwksMaxResponseBytes,
-      cacheTtlMs: settings.jwksCacheTtlMs,
-      minRefreshIntervalMs: settings.jwksMinRefreshIntervalMs,
-      logger: settings.logger,
-    }, clock);
+  const keySet =
+    settings.jwksUrl === undefined
+      ? undefined
+      : new JwksKeySet(
+          {
+            url: settings.jwksUrl,
+            algorithms: allowed,
+            timeoutMs: settings.jwksTimeoutMs,
+            maxResponseBytes: settings.jwksMaxResponseBytes,
+            cacheTtlMs: settings.jwksCacheTtlMs,
+            minRefreshIntervalMs: settings.jwksMinRefreshIntervalMs,
+            logger: settings.logger,
+          },
+          clock,
+        );
 
   /** A request that carries no usable credentials at all: the challenge, without an error code (RFC 6750 §3.1). */
   const unauthenticated = (message: string): never => {
@@ -435,7 +450,9 @@ function verifyingMiddleware(settings: JwtAuthSettings): Middleware {
       return keySetForAlgorithm === undefined ? [] : keySetForAlgorithm.keysFor(token.keyId, token.algorithm);
     }
     const unnamed = configured.filter((key) => key.algorithm === token.algorithm);
-    return keySetForAlgorithm === undefined ? unnamed : [...unnamed, ...await keySetForAlgorithm.keysFor(undefined, token.algorithm)];
+    return keySetForAlgorithm === undefined
+      ? unnamed
+      : [...unnamed, ...(await keySetForAlgorithm.keysFor(undefined, token.algorithm))];
   };
 
   const verificationKey = async (token: ParsedToken): Promise<VerificationKey> => {
@@ -462,7 +479,11 @@ function verifyingMiddleware(settings: JwtAuthSettings): Middleware {
     for (const value of [iss, sub, jti]) {
       if (value !== undefined && typeof value !== 'string') return refuse('token claims malformed');
     }
-    if (aud !== undefined && typeof aud !== 'string' && !(Array.isArray(aud) && aud.every((entry) => typeof entry === 'string'))) {
+    if (
+      aud !== undefined
+      && typeof aud !== 'string'
+      && !(Array.isArray(aud) && aud.every((entry) => typeof entry === 'string'))
+    ) {
       return refuse('token claims malformed');
     }
     const nowSeconds = clock.now() / 1000;
@@ -470,7 +491,7 @@ function verifyingMiddleware(settings: JwtAuthSettings): Middleware {
     if (nowSeconds - skewSeconds >= exp) return refuse('token expired');
     if (nbf !== undefined && nowSeconds + skewSeconds < nbf) return refuse('token not yet valid');
     if (issuers !== undefined && !issuers.includes(iss as string)) return refuse('token issuer not accepted');
-    const named: readonly string[] = aud === undefined ? [] : typeof aud === 'string' ? [aud] : aud as string[];
+    const named: readonly string[] = aud === undefined ? [] : typeof aud === 'string' ? [aud] : (aud as string[]);
     // With no audience configured, a token that names one is still refused:
     // this service cannot identify itself with it (RFC 7519 §4.1.3).
     if (audiences === undefined ? named.length > 0 || aud !== undefined : !named.some((entry) => audiences.includes(entry))) {

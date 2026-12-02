@@ -91,7 +91,9 @@ export const SqliteSnapshotStoreOptions = SqliteSnapshotStoreOptionsBuilder;
  * supported input here rather than a mistake.
  */
 export class SqliteSnapshotStoreOptionsValidator extends OptionsValidator<SqliteSnapshotStoreOptionsType> {
-  constructor() { super('SqliteSnapshotStoreOptions'); }
+  constructor() {
+    super('SqliteSnapshotStoreOptions');
+  }
 
   protected rules(s: Partial<SqliteSnapshotStoreOptionsType>): void {
     // No pre-opened handle stands in for the path: the store opens its own (#491).

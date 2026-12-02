@@ -1,8 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  DEFAULT_CASSANDRA_REPLICATION_CLASS,
-  DEFAULT_CASSANDRA_REPLICATION_FACTOR,
-} from '../../../src/persistence/Constants.js';
+import { DEFAULT_CASSANDRA_REPLICATION_CLASS, DEFAULT_CASSANDRA_REPLICATION_FACTOR } from '../../../src/persistence/Constants.js';
 import { keyspaceDdl } from '../../../src/persistence/journals/CassandraClient.js';
 
 /**
@@ -45,8 +42,6 @@ describe('keyspaceDdl — the replication it applies when the connection names n
       keyspace: 'app',
       replication: { class: 'NetworkTopologyStrategy', dataCenters: { dc1: 3 } },
     });
-    expect(ddl).toBe(
-      `CREATE KEYSPACE IF NOT EXISTS app WITH replication = { 'class': 'NetworkTopologyStrategy', 'dc1': 3 }`,
-    );
+    expect(ddl).toBe(`CREATE KEYSPACE IF NOT EXISTS app WITH replication = { 'class': 'NetworkTopologyStrategy', 'dc1': 3 }`);
   });
 });

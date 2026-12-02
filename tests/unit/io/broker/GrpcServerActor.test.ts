@@ -44,10 +44,7 @@ import type {
   GrpcServerModule,
   GrpcUnaryCall,
 } from '../../../../src/io/broker/index.js';
-import {
-  GrpcServerOptions,
-  type GrpcServerOptionsBuilder,
-} from '../../../../src/io/broker/GrpcServerOptions.js';
+import { GrpcServerOptions, type GrpcServerOptionsBuilder } from '../../../../src/io/broker/GrpcServerOptions.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
 
 /* ------------------------------- Fakes -------------------------------- */
@@ -77,9 +74,15 @@ class FakeGrpcServer implements GrpcServerLike {
     callback(null, 50_051);
   }
 
-  start(): void { this.started = true; }
-  tryShutdown(callback: (error?: Error) => void): void { callback(); }
-  forceShutdown(): void { /* nothing to tear down */ }
+  start(): void {
+    this.started = true;
+  }
+  tryShutdown(callback: (error?: Error) => void): void {
+    callback();
+  }
+  forceShutdown(): void {
+    /* nothing to tear down */
+  }
 }
 
 /**
@@ -109,7 +112,7 @@ function createFakeGrpcModule(): { module: GrpcServerModule; servers: FakeGrpcSe
       // Shaped for `packageName: 'echo.v1'` / `serviceName: 'EchoService'`:
       // `bindServer` walks the dotted package and reads `.service` off the
       // constructor it lands on.
-      loadPackageDefinition: () => ({ 'echo': { 'v1': { 'EchoService': { service: {} } } } }),
+      loadPackageDefinition: () => ({ echo: { v1: { EchoService: { service: {} } } } }),
     },
   };
 }
@@ -139,15 +142,15 @@ class FakeGrpcServerActor extends GrpcServerActor {
 
 /** A registered method needs a target actor; nothing here ever calls it. */
 class SilentHandler extends Actor<GrpcUnaryCall> {
-  override onReceive(_call: GrpcUnaryCall): void { /* no inbound calls in these tests */ }
+  override onReceive(_call: GrpcUnaryCall): void {
+    /* no inbound calls in these tests */
+  }
 }
 
 /* ------------------------------ Harness ------------------------------- */
 
 function newSystem(name: string): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, systemOptions);
 }
 
@@ -226,7 +229,9 @@ describe('GrpcServerActor — channel options', () => {
 
 /** A bidi handler that never subscribes — the case the cap exists for. */
 class NeverSubscribingHandler extends Actor<GrpcBidiCall> {
-  override onReceive(_call: GrpcBidiCall): void { /* never calls onData */ }
+  override onReceive(_call: GrpcBidiCall): void {
+    /* never calls onData */
+  }
 }
 
 describe('GrpcServerActor — the pre-subscribe cap reaches the method implementations (#1039)', () => {
@@ -244,10 +249,18 @@ describe('GrpcServerActor — the pre-subscribe cap reaches the method implement
       const dataListeners: Array<(chunk: unknown) => void> = [];
       const errors: Array<{ code: number; message: string }> = [];
       chat({
-        on: (event: string, listener: (chunk: unknown) => void) => { if (event === 'data') dataListeners.push(listener); },
-        write: () => { /* unused */ },
-        end: () => { /* unused */ },
-        emit: (_event: string, error: { code: number; message: string }) => { errors.push(error); },
+        on: (event: string, listener: (chunk: unknown) => void) => {
+          if (event === 'data') dataListeners.push(listener);
+        },
+        write: () => {
+          /* unused */
+        },
+        end: () => {
+          /* unused */
+        },
+        emit: (_event: string, error: { code: number; message: string }) => {
+          errors.push(error);
+        },
       });
       for (let i = 0; i < 3; i++) for (const listener of dataListeners) listener({ i });
 

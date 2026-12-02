@@ -29,10 +29,7 @@
  * keep-majority has the minority side remove itself instead.
  */
 import * as path from 'node:path';
-import {
-  ActorSystem,
-  ActorSystemOptions,
-} from '../../../src/index.js';
+import { ActorSystem, ActorSystemOptions } from '../../../src/index.js';
 import {
   Cluster,
   ClusterOptions,
@@ -46,15 +43,8 @@ import { DistributedDataId, DistributedDataOptions } from '../../../src/crdt/ind
 import { DistributedPubSubId, DistributedPubSubOptions } from '../../../src/cluster/pubsub/index.js';
 import { ReceptionistId } from '../../../src/discovery/Receptionist.js';
 import { ReceptionistOptions } from '../../../src/discovery/ReceptionistOptions.js';
-import {
-  parseArguments,
-  BASE_CLUSTER_PORT,
-  MAX_NODE_SLOTS,
-} from './config.js';
-import {
-  SameHostScanSeedProvider,
-  pickFirstFreePort,
-} from './discovery/sameHostScan.js';
+import { parseArguments, BASE_CLUSTER_PORT, MAX_NODE_SLOTS } from './config.js';
+import { SameHostScanSeedProvider, pickFirstFreePort } from './discovery/sameHostScan.js';
 import { SessionStore } from './auth/sessionStore.js';
 import { VoicePresenceActor } from './actors/VoicePresenceActor.js';
 import { httpIngressFactory } from './actors/HttpIngressActor.js';
@@ -71,26 +61,23 @@ async function main(): Promise<void> {
     basePort: BASE_CLUSTER_PORT,
     maxSlots: MAX_NODE_SLOTS,
   });
-  const port = config.port ?? await pickFirstFreePort({
-    host: config.host,
-    basePort: BASE_CLUSTER_PORT,
-    maxSlots: MAX_NODE_SLOTS,
-  });
-  const seeds = config.seeds !== null
-    ? [...config.seeds]
-    : (await seedProvider.lookup())
-        .filter((a) => a.port !== port)
-        .map((a) => a.toString());
+  const port =
+    config.port
+    ?? (await pickFirstFreePort({
+      host: config.host,
+      basePort: BASE_CLUSTER_PORT,
+      maxSlots: MAX_NODE_SLOTS,
+    }));
+  const seeds =
+    config.seeds !== null
+      ? [...config.seeds]
+      : (await seedProvider.lookup()).filter((a) => a.port !== port).map((a) => a.toString());
 
   // -------- 2. ActorSystem --------
-  const configFile = path.resolve(
-    import.meta.dirname ?? __dirname, '..', 'application.conf',
-  );
+  const configFile = path.resolve(import.meta.dirname ?? __dirname, '..', 'application.conf');
   const systemOptions = ActorSystemOptions.create().withConfigFile(configFile);
   const system = ActorSystem.create(SYSTEM_NAME, systemOptions);
-  const seedSummary = seeds.length > 0
-    ? ` · seeds=[${seeds.join(',')}]`
-    : ' · bootstrap (no seeds)';
+  const seedSummary = seeds.length > 0 ? ` · seeds=[${seeds.join(',')}]` : ' · bootstrap (no seeds)';
   system.log.info(
     `voice node starting · cluster=${config.host}:${port} · http=${config.host}:${config.httpPort} (singleton)${seedSummary}`,
   );
@@ -100,23 +87,16 @@ async function main(): Promise<void> {
   // detector's thresholds and the keep-majority strategy that removes a
   // dead node come from `application.conf` — an explicit option would win
   // over the file and leave it describing a cluster that is not running.
-  const clusterOptions = ClusterOptions.create()
-    .withHost(config.host)
-    .withPort(port)
-    .withSeeds(seeds);
+  const clusterOptions = ClusterOptions.create().withHost(config.host).withPort(port).withSeeds(seeds);
   const cluster = await Cluster.join(system, clusterOptions);
   // After the join, so the cluster panel has something to show — a
   // system cannot hand out its own `Cluster`.
   await attachDevTools(system, { cluster });
   cluster.subscribe((evt) => {
-    if (evt instanceof MemberUp)
-      system.log.info(`[+] ${evt.member.address} is UP`);
-    else if (evt instanceof MemberUnreachable)
-      system.log.warn(`[?] ${evt.member.address} unreachable`);
-    else if (evt instanceof MemberDown)
-      system.log.warn(`[x] ${evt.member.address} marked DOWN`);
-    else if (evt instanceof MemberRemoved)
-      system.log.warn(`[-] ${evt.member.address} removed`);
+    if (evt instanceof MemberUp) system.log.info(`[+] ${evt.member.address} is UP`);
+    else if (evt instanceof MemberUnreachable) system.log.warn(`[?] ${evt.member.address} unreachable`);
+    else if (evt instanceof MemberDown) system.log.warn(`[x] ${evt.member.address} marked DOWN`);
+    else if (evt instanceof MemberRemoved) system.log.warn(`[-] ${evt.member.address} removed`);
   });
 
   // -------- 4. DistributedData + PubSub + Receptionist + SessionStore --------
@@ -137,16 +117,18 @@ async function main(): Promise<void> {
   const staticDir = path.join(import.meta.dirname ?? __dirname, '..', 'static');
   const singletonOptions = StartSingletonOptions.create()
     .withTypeName('http-ingress')
-    .withActor(httpIngressFactory({
-      host: config.host,
-      httpPort: config.httpPort,
-      staticDir,
-      system,
-      receptionist,
-      mediator,
-      voicePresence,
-      sessions,
-    }));
+    .withActor(
+      httpIngressFactory({
+        host: config.host,
+        httpPort: config.httpPort,
+        staticDir,
+        system,
+        receptionist,
+        mediator,
+        voicePresence,
+        sessions,
+      }),
+    );
   cluster.singleton.start(singletonOptions);
 
   // -------- 7. Graceful shutdown --------

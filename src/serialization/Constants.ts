@@ -82,9 +82,20 @@ export const RESERVED_SERIALIZER_IDS_BELOW = 100;
  * key, and that map's `Record` type is what keeps the two in step.
  */
 export const JSON_TREE_TAG_NAMES = [
-  'date', 'bytes', 'map', 'set', 'bidirectional-map', 'bidirectional-multi-map',
-  'bigint', 'number', 'undefined', 'regexp', 'url', 'error', 'typed-array',
+  'date',
+  'bytes',
+  'map',
+  'set',
+  'bidirectional-map',
+  'bidirectional-multi-map',
+  'bigint',
+  'number',
+  'undefined',
+  'regexp',
+  'url',
+  'error',
+  'typed-array',
 ] as const;
 
 /** One entry of {@link JSON_TREE_TAG_NAMES}. */
-export type JsonTreeTagName = typeof JSON_TREE_TAG_NAMES[number];
+export type JsonTreeTagName = (typeof JSON_TREE_TAG_NAMES)[number];

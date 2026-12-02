@@ -10,7 +10,10 @@ import { DEFAULT_KUBERNETES_NAMESPACE, KubernetesApiSeedProviderOptions } from '
 import type { SeedProvider } from './SeedProvider.js';
 
 function parseSeedList(raw: string): string[] {
-  return raw.split(',').map(s => s.trim()).filter(Boolean);
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -170,25 +173,32 @@ export function autoDiscovery(options: AutoDiscoveryOptions): AggregateSeedProvi
 
   // 1. A static seed list — `seeds` or CLUSTER_SEEDS.
   if (seeds.length > 0) {
-    addRung(providers, log, 'static seed list', () => new ConfigSeedProvider(
-      ConfigSeedProviderOptions.create()
-        .withSystemName(resolvedOptions.systemName)
-        .withSeeds([...seeds]),
-    ));
+    addRung(
+      providers,
+      log,
+      'static seed list',
+      () =>
+        new ConfigSeedProvider(
+          ConfigSeedProviderOptions.create()
+            .withSystemName(resolvedOptions.systemName)
+            .withSeeds([...seeds]),
+        ),
+    );
   }
 
   // 2. Kubernetes API — only inside a pod with a matching service name.
   if (env.KUBERNETES_SERVICE_HOST && serviceName.length > 0) {
-    addRung(providers, log, 'Kubernetes API', () => new KubernetesApiSeedProvider(
-      kubernetesOptionsFor(resolvedOptions, namespace, serviceName, log),
-    ));
+    addRung(
+      providers,
+      log,
+      'Kubernetes API',
+      () => new KubernetesApiSeedProvider(kubernetesOptionsFor(resolvedOptions, namespace, serviceName, log)),
+    );
   }
 
   // 3. DNS — resolve the service hostname directly.
   if (serviceName.length > 0) {
-    addRung(providers, log, 'DNS', () => new DnsSeedProvider(
-      dnsOptionsFor(resolvedOptions, serviceName, log),
-    ));
+    addRung(providers, log, 'DNS', () => new DnsSeedProvider(dnsOptionsFor(resolvedOptions, serviceName, log)));
   }
 
   return new AggregateSeedProvider(providers, log);
@@ -207,10 +217,7 @@ export function autoDiscovery(options: AutoDiscoveryOptions): AggregateSeedProvi
  * softened: a pinned provider whose options are refused throws, which is
  * exactly what pinning one is for (#597).
  */
-export function singleProviderDiscovery(
-  kind: 'config' | 'dns' | 'kubernetes',
-  options: AutoDiscoveryOptions,
-): SeedProvider {
+export function singleProviderDiscovery(kind: 'config' | 'dns' | 'kubernetes', options: AutoDiscoveryOptions): SeedProvider {
   const resolvedOptions = options as AutoDiscoveryOptionsType;
   new AutoDiscoveryOptionsValidator().validate(resolvedOptions);
   const env = resolvedOptions.env ?? process.env;
@@ -227,7 +234,7 @@ export function singleProviderDiscovery(
       if (!serviceName) {
         throw new Error(
           "Cluster.bootstrap({ discovery: 'dns' }): a service name must be set — "
-          + 'actor-ts.cluster.bootstrap.discovery.service-name or CLUSTER_SERVICE_NAME',
+            + 'actor-ts.cluster.bootstrap.discovery.service-name or CLUSTER_SERVICE_NAME',
         );
       }
       const dnsOptions = dnsOptionsFor(resolvedOptions, serviceName, log);
@@ -237,7 +244,7 @@ export function singleProviderDiscovery(
       if (!serviceName) {
         throw new Error(
           "Cluster.bootstrap({ discovery: 'kubernetes' }): a service name must be set — "
-          + 'actor-ts.cluster.bootstrap.discovery.service-name or CLUSTER_SERVICE_NAME',
+            + 'actor-ts.cluster.bootstrap.discovery.service-name or CLUSTER_SERVICE_NAME',
         );
       }
       const kubernetesOptions = kubernetesOptionsFor(resolvedOptions, namespace, serviceName, log);

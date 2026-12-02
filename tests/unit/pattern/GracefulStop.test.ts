@@ -36,7 +36,9 @@ const CEILING_PLUS_ONE_MS = MAX_TIMER_DELAY_MS + 1;
 class RemoteLikeRef extends ActorRef<unknown> {
   readonly path = new ActorPath('remote-like');
   readonly received: unknown[] = [];
-  tell(message: unknown): void { this.received.push(message); }
+  tell(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
 /** One call the runtime's `setTimeout` received while it was recorded. */
@@ -74,7 +76,9 @@ function recordingTimeouts<T>(arm: () => T): { readonly result: T; readonly time
 function elapse(timeout: RecordedTimeout | undefined): readonly RecordedTimeout[] {
   if (timeout === undefined) throw new Error('no timer was armed to elapse');
   clearTimeout(timeout.handle);
-  return recordingTimeouts(() => { (timeout.callback as () => void)(); }).timeouts;
+  return recordingTimeouts(() => {
+    (timeout.callback as () => void)();
+  }).timeouts;
 }
 
 const delaysOf = (timeouts: readonly RecordedTimeout[]): unknown[] => timeouts.map((timeout) => timeout.delayMs);
@@ -142,15 +146,20 @@ describe('gracefulStop on a ref it cannot watch, past the host timer ceiling', (
  * handle that cannot say (`hasRef` absent) counts as referenced, because that
  * is what a host timer is unless someone unreferenced it.
  */
-const referencedDelaysOf = (timeouts: readonly RecordedTimeout[]): unknown[] => timeouts
-  .filter((timeout) => (timeout.handle as { hasRef?: () => boolean }).hasRef?.() !== false)
-  .map((timeout) => timeout.delayMs);
+const referencedDelaysOf = (timeouts: readonly RecordedTimeout[]): unknown[] =>
+  timeouts
+    .filter((timeout) => (timeout.handle as { hasRef?: () => boolean }).hasRef?.() !== false)
+    .map((timeout) => timeout.delayMs);
 
 /** An actor with nothing to drain, which says when it has stopped. */
 class StopRecorder extends Actor<unknown> {
-  constructor(private readonly onStopped: () => void) { super(); }
+  constructor(private readonly onStopped: () => void) {
+    super();
+  }
   override onReceive(): void {}
-  override postStop(): void { this.onStopped(); }
+  override postStop(): void {
+    this.onStopped();
+  }
 }
 
 /**
@@ -176,21 +185,27 @@ describe('gracefulStop with a budget that never runs out', () => {
   });
 
   test('arms no referenced timer for a local actor, which still resolves true once it stops', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('graceful-stop-infinite-budget', systemOptions);
     try {
       let actorStopped = false;
-      const ref = system.spawn(() => new StopRecorder(() => { actorStopped = true; }), 'stop-recorder');
+      const ref = system.spawn(
+        () =>
+          new StopRecorder(() => {
+            actorStopped = true;
+          }),
+        'stop-recorder',
+      );
       const { result: stopped, timeouts } = recordingTimeouts(() => gracefulStop(ref, Number.POSITIVE_INFINITY));
       // What was true at the moment it resolved: `true` is a confirmation, so
       // it must not arrive before the actor has actually stopped.
       const observed = stopped.then((value) => ({ value, actorStopped }));
       try {
         expect(referencedDelaysOf(timeouts)).toEqual([]);
-        expect(await assertCompletesWithin(observed, 4_000, 'gracefulStop(local ref, Infinity)'))
-          .toEqual({ value: true, actorStopped: true });
+        expect(await assertCompletesWithin(observed, 4_000, 'gracefulStop(local ref, Infinity)')).toEqual({
+          value: true,
+          actorStopped: true,
+        });
       } finally {
         for (const timeout of timeouts) clearTimeout(timeout.handle);
       }

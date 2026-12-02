@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
 import { KubernetesLease } from '../../../src/coordination/leases/KubernetesLease.js';
-import { KubernetesLeaseOptions, type KubernetesLeaseOptionsType } from '../../../src/coordination/leases/KubernetesLeaseOptions.js';
+import {
+  KubernetesLeaseOptions,
+  type KubernetesLeaseOptionsType,
+} from '../../../src/coordination/leases/KubernetesLeaseOptions.js';
 import type {
   K8sCredentials,
   K8sFetchClient,
@@ -131,10 +134,8 @@ class FakeK8sServer implements K8sFetchClient {
       if (!stored) return { status: 404, body: { code: 404 } };
       // `DeleteOptions.preconditions`: the API server deletes only the record
       // the caller last saw, and refuses one that moved since.
-      const preconditions = (options.body as { preconditions?: { resourceVersion?: string } } | undefined)
-        ?.preconditions;
-      if (preconditions?.resourceVersion !== undefined
-        && preconditions.resourceVersion !== stored.metadata.resourceVersion) {
+      const preconditions = (options.body as { preconditions?: { resourceVersion?: string } } | undefined)?.preconditions;
+      if (preconditions?.resourceVersion !== undefined && preconditions.resourceVersion !== stored.metadata.resourceVersion) {
         return { status: this.preconditionFailureStatus, body: { code: this.preconditionFailureStatus, reason: 'Conflict' } };
       }
       this.leases.delete(key);
@@ -150,16 +151,14 @@ class FakeK8sServer implements K8sFetchClient {
    * is the point: a request held open is still in flight, and counting it
    * as such is what makes the overlap observable (#761).
    */
-  private async servePut(
-    namespace: string,
-    name: string,
-    incoming: K8sLeaseObject,
-  ): Promise<K8sResponse> {
+  private async servePut(namespace: string, name: string, incoming: K8sLeaseObject): Promise<K8sResponse> {
     this.putsInProgress++;
     this.maxConcurrentPuts = Math.max(this.maxConcurrentPuts, this.putsInProgress);
     try {
       if (this.putsBlocked) {
-        await new Promise<void>((resolve) => { this.parkedPutResolvers.push(resolve); });
+        await new Promise<void>((resolve) => {
+          this.parkedPutResolvers.push(resolve);
+        });
       }
       if (this.forceConflictNext) {
         this.forceConflictNext = false;
@@ -190,7 +189,9 @@ class FakeK8sServer implements K8sFetchClient {
    * arrives is unambiguously a second one on the wire, with no sleep to
    * tune and nothing for a loaded machine to reorder.
    */
-  blockPuts(): void { this.putsBlocked = true; }
+  blockPuts(): void {
+    this.putsBlocked = true;
+  }
 
   /** Test helper — answer every parked PUT and stop parking new ones. */
   unblockPuts(): void {
@@ -199,7 +200,9 @@ class FakeK8sServer implements K8sFetchClient {
   }
 
   /** Test helper — how many PUTs are parked right now. */
-  parkedPuts(): number { return this.parkedPutResolvers.length; }
+  parkedPuts(): number {
+    return this.parkedPutResolvers.length;
+  }
 
   /**
    * Test helper — move the stored `resourceVersion` on without touching the
@@ -295,8 +298,12 @@ class FakeServiceAccountMount implements MountedCredentialLoader {
 }
 
 let server: FakeK8sServer;
-beforeEach(() => { server = new FakeK8sServer(); });
-afterEach(() => { /* nothing global */ });
+beforeEach(() => {
+  server = new FakeK8sServer();
+});
+afterEach(() => {
+  /* nothing global */
+});
 
 const baseOptions = (overrides: Partial<KubernetesLeaseOptionsType> = {}): KubernetesLeaseOptions => {
   const s: KubernetesLeaseOptionsType = {
@@ -311,10 +318,7 @@ const baseOptions = (overrides: Partial<KubernetesLeaseOptionsType> = {}): Kuber
     client: server,
     ...overrides,
   };
-  const options = KubernetesLeaseOptions.create()
-    .withName(s.name)
-    .withOwner(s.owner)
-    .withTtlMs(s.ttlMs);
+  const options = KubernetesLeaseOptions.create().withName(s.name).withOwner(s.owner).withTtlMs(s.ttlMs);
   // `namespace` is optional since #859 — unset means "read it from the Pod's
   // ServiceAccount mount" — so it is applied conditionally like the rest.
   if (s.namespace !== undefined) options.withNamespace(s.namespace);
@@ -335,8 +339,7 @@ const baseOptions = (overrides: Partial<KubernetesLeaseOptionsType> = {}): Kuber
  */
 const inClusterOptions = (
   mount: FakeServiceAccountMount,
-  overrides: Partial<Pick<KubernetesLeaseOptionsType,
-    'owner' | 'ttlMs' | 'renewalIntervalMs' | 'tokenReloadIntervalMs'>> = {},
+  overrides: Partial<Pick<KubernetesLeaseOptionsType, 'owner' | 'ttlMs' | 'renewalIntervalMs' | 'tokenReloadIntervalMs'>> = {},
 ): KubernetesLeaseOptions => {
   const options = KubernetesLeaseOptions.create()
     .withName('test-lease')
@@ -363,27 +366,18 @@ describe('KubernetesLease — required options (#596)', () => {
    * which is never greater than `Date.now()`.
    */
   test('rejects a missing owner instead of writing a lease without a holderIdentity', () => {
-    const withoutOwner = KubernetesLeaseOptions.create()
-      .withName('test-lease')
-      .withNamespace('default')
-      .withTtlMs(5_000);
+    const withoutOwner = KubernetesLeaseOptions.create().withName('test-lease').withNamespace('default').withTtlMs(5_000);
     expect(() => new KubernetesLease(withoutOwner)).toThrow(OptionsError);
     expect(() => new KubernetesLease(withoutOwner)).toThrow(/owner is required/);
   });
 
   test('rejects a missing ttlMs', () => {
-    const withoutTtl = KubernetesLeaseOptions.create()
-      .withName('test-lease')
-      .withNamespace('default')
-      .withOwner('test-pod');
+    const withoutTtl = KubernetesLeaseOptions.create().withName('test-lease').withNamespace('default').withOwner('test-pod');
     expect(() => new KubernetesLease(withoutTtl)).toThrow(/ttlMs is required/);
   });
 
   test('rejects a missing name', () => {
-    const withoutName = KubernetesLeaseOptions.create()
-      .withNamespace('default')
-      .withOwner('test-pod')
-      .withTtlMs(5_000);
+    const withoutName = KubernetesLeaseOptions.create().withNamespace('default').withOwner('test-pod').withTtlMs(5_000);
     expect(() => new KubernetesLease(withoutName)).toThrow(/name is required/);
   });
 
@@ -426,8 +420,7 @@ describe('KubernetesLease — required options (#596)', () => {
   });
 
   test('a plain options object is held to the same requirement as the builder', () => {
-    expect(() => new KubernetesLease({ name: 'test-lease', namespace: 'default', ttlMs: 5_000 }))
-      .toThrow(/owner is required/);
+    expect(() => new KubernetesLease({ name: 'test-lease', namespace: 'default', ttlMs: 5_000 })).toThrow(/owner is required/);
   });
 });
 
@@ -521,8 +514,7 @@ describe('KubernetesLease — acquire (no existing lease)', () => {
  * precondition, so the API server refuses to delete a record that moved since.
  */
 describe('KubernetesLease — release deletes only what it holds (#1659)', () => {
-  const deletes = (): Array<{ method: string; body?: unknown }> =>
-    server.log.filter((entry) => entry.method === 'DELETE');
+  const deletes = (): Array<{ method: string; body?: unknown }> => server.log.filter((entry) => entry.method === 'DELETE');
 
   test('the DELETE carries the resourceVersion of the record this holder last wrote', async () => {
     const lease = new KubernetesLease(baseOptions({ scheduler: new ManualScheduler() }));
@@ -541,7 +533,7 @@ describe('KubernetesLease — release deletes only what it holds (#1659)', () =>
   });
 
   test.each([409, 412] as const)(
-    'a record taken over inside the TTL survives the old holder\'s release (precondition refused with %d)',
+    "a record taken over inside the TTL survives the old holder's release (precondition refused with %d)",
     async (status) => {
       server.preconditionFailureStatus = status;
       const lease = new KubernetesLease(baseOptions({ scheduler: new ManualScheduler() }));
@@ -565,9 +557,12 @@ describe('KubernetesLease — release deletes only what it holds (#1659)', () =>
     },
   );
 
-  test('a holder whose TTL ran out sends no DELETE, and a successor\'s record survives', async () => {
+  test("a holder whose TTL ran out sends no DELETE, and a successor's record survives", async () => {
     const stalledOptions = baseOptions({
-      owner: 'pod-a', ttlMs: 100, renewalIntervalMs: 20, scheduler: new ManualScheduler(),
+      owner: 'pod-a',
+      ttlMs: 100,
+      renewalIntervalMs: 20,
+      scheduler: new ManualScheduler(),
     });
     const stalled = new KubernetesLease(stalledOptions);
     expect(await stalled.acquire()).toBe(true);
@@ -673,7 +668,7 @@ describe('KubernetesLease — contention with another holder', () => {
     expect(await lease.acquire()).toBe(true);
     const stored = server.peek('default', 'test-lease');
     expect(stored?.spec.holderIdentity).toBe('test-pod');
-    expect(stored?.spec.leaseTransitions).toBe(2);  // bumped on takeover
+    expect(stored?.spec.leaseTransitions).toBe(2); // bumped on takeover
     await lease.release();
   });
 });
@@ -739,13 +734,13 @@ describe('KubernetesLease — hostile lease records (#598)', () => {
       renewTime: new Date(Date.now() - 1_000).toISOString(),
     });
     const lease = new KubernetesLease(baseOptions());
-    expect(await lease.acquire()).toBe(false);   // 1 s ago + our 5 s TTL → still live
+    expect(await lease.acquire()).toBe(false); // 1 s ago + our 5 s TTL → still live
   });
 });
 
 describe('KubernetesLease — race / retry', () => {
   test('CREATE 409 retries up to acquireRetries', async () => {
-    server.forceConflictNext = true;  // first POST will 409
+    server.forceConflictNext = true; // first POST will 409
     const lease = new KubernetesLease(baseOptions({ acquireRetries: 3 }));
     expect(await lease.acquire()).toBe(true);
     // Second POST attempt found "no existing lease" again, succeeded.
@@ -780,8 +775,7 @@ describe('KubernetesLease — renewal loop', () => {
     // configured with: the renewal is a PUT to the fake API server, so the
     // stored `renewTime` is the only thing that proves a tick landed.
     await awaitCondition(
-      () => new Date(server.peek('default', 'test-lease')!.spec.renewTime!).getTime()
-        > new Date(t1).getTime(),
+      () => new Date(server.peek('default', 'test-lease')!.spec.renewTime!).getTime() > new Date(t1).getTime(),
       { label: 'the renewal loop wrote a newer renewTime' },
     );
     const t2 = server.peek('default', 'test-lease')!.spec.renewTime!;
@@ -792,7 +786,9 @@ describe('KubernetesLease — renewal loop', () => {
   test('renewal 409 whose re-read shows a foreign holder fires onLost(reason) and stops the loop', async () => {
     const lease = new KubernetesLease(baseOptions({ renewalIntervalMs: 30 }));
     let lostReason: string | null = null;
-    lease.onLost((reason) => { lostReason = reason; });
+    lease.onLost((reason) => {
+      lostReason = reason;
+    });
     await lease.acquire();
     // A real takeover, not a forced status: another pod rewrites the record,
     // which both moves the `resourceVersion` (so our next PUT is rejected)
@@ -828,7 +824,9 @@ describe('KubernetesLease — renewal loop', () => {
   test('a renewal tick that finds one already on the wire is skipped, not sent (#761)', async () => {
     const lease = new KubernetesLease(baseOptions({ renewalIntervalMs: 20 }));
     let lostReason: string | null = null;
-    lease.onLost((reason) => { lostReason = reason; });
+    lease.onLost((reason) => {
+      lostReason = reason;
+    });
     await lease.acquire();
 
     // Model the API-server latency spike the issue is about: the first
@@ -849,10 +847,9 @@ describe('KubernetesLease — renewal loop', () => {
     // cleanly, nothing 409s, and no ownership was ever in question.
     server.unblockPuts();
     const afterUnblock = server.peek('default', 'test-lease')!.metadata.resourceVersion;
-    await awaitCondition(
-      () => server.peek('default', 'test-lease')!.metadata.resourceVersion !== afterUnblock,
-      { label: 'the renewal loop resumed once the stalled PUT settled' },
-    );
+    await awaitCondition(() => server.peek('default', 'test-lease')!.metadata.resourceVersion !== afterUnblock, {
+      label: 'the renewal loop resumed once the stalled PUT settled',
+    });
     expect<string | null>(lostReason).toBeNull();
     expect(lease.checkAlive()).toBe(true);
     await lease.release();
@@ -861,7 +858,9 @@ describe('KubernetesLease — renewal loop', () => {
   test('a 409 whose re-read still names this owner keeps the lease held (#761)', async () => {
     const lease = new KubernetesLease(baseOptions({ renewalIntervalMs: 20 }));
     let lostReason: string | null = null;
-    lease.onLost((reason) => { lostReason = reason; });
+    lease.onLost((reason) => {
+      lostReason = reason;
+    });
     await lease.acquire();
 
     // The tail of a self-conflict, whatever produced it: the server's
@@ -871,10 +870,9 @@ describe('KubernetesLease — renewal loop', () => {
     // record — and, since the record names this pod with a fresh
     // `renewTime`, no other pod may take it over either.
     const bumped = server.bumpResourceVersion('default', 'test-lease');
-    await awaitCondition(
-      () => server.peek('default', 'test-lease')!.metadata.resourceVersion !== bumped,
-      { label: 'the renewal loop adopted the new resourceVersion and wrote again' },
-    );
+    await awaitCondition(() => server.peek('default', 'test-lease')!.metadata.resourceVersion !== bumped, {
+      label: 'the renewal loop adopted the new resourceVersion and wrote again',
+    });
     expect<string | null>(lostReason).toBeNull();
     expect(lease.checkAlive()).toBe(true);
     expect(server.peek('default', 'test-lease')!.spec.holderIdentity).toBe('test-pod');
@@ -884,7 +882,9 @@ describe('KubernetesLease — renewal loop', () => {
   test('renewal 404 (lease deleted out from under us) fires onLost', async () => {
     const lease = new KubernetesLease(baseOptions({ renewalIntervalMs: 30 }));
     let lostReason: string | null = null;
-    lease.onLost((reason) => { lostReason = reason; });
+    lease.onLost((reason) => {
+      lostReason = reason;
+    });
     await lease.acquire();
     // Simulate "another operator deleted the lease object" — the
     // backing server forgets it.  The next renewal-loop tick sends a
@@ -901,7 +901,9 @@ describe('KubernetesLease — renewal loop', () => {
   test('onLost handler can be unregistered', async () => {
     const lease = new KubernetesLease(baseOptions({ renewalIntervalMs: 30 }));
     let calls = 0;
-    const unregister = lease.onLost(() => { calls++; });
+    const unregister = lease.onLost(() => {
+      calls++;
+    });
     await lease.acquire();
     unregister();
     // Deleting the object rather than forcing a 409: since #761 a bare 409
@@ -953,7 +955,9 @@ describe('KubernetesLease — a holder whose renewal did not come round in time 
     const { scheduler, leaseOptions } = stalledOptions();
     const lease = new KubernetesLease(leaseOptions);
     const reasons: string[] = [];
-    lease.onLost((reason) => { reasons.push(reason); });
+    lease.onLost((reason) => {
+      reasons.push(reason);
+    });
     expect(await lease.acquire()).toBe(true);
     await awaitCondition(() => !lease.checkAlive(), { label: 'the 100 ms TTL ran out' });
     const requestsBefore = server.log.length;
@@ -974,7 +978,9 @@ describe('KubernetesLease — a holder whose renewal did not come round in time 
     const { scheduler, leaseOptions } = stalledOptions({ ttlMs: 500 });
     const lease = new KubernetesLease(leaseOptions);
     const reasons: string[] = [];
-    lease.onLost((reason) => { reasons.push(reason); });
+    lease.onLost((reason) => {
+      reasons.push(reason);
+    });
     expect(await lease.acquire()).toBe(true);
 
     // The first renewal reaches the API server and hangs there for longer than
@@ -1077,7 +1083,9 @@ describe('KubernetesLease — what moves the deadline (#937)', () => {
   // Every case restores its clocks in a `finally`; this is the net under that.
   // With `performance.now()` frozen, an `awaitCondition` in here would never
   // reach its timeout, and leaked spies would freeze every later file too.
-  afterEach(() => { mock.restore(); });
+  afterEach(() => {
+    mock.restore();
+  });
 
   /** `performance.now()` and `Date.now()`, frozen and moved together by hand. */
   const handDrivenClocks = (): { advance: (ms: number) => void; restore: () => void } => {
@@ -1087,7 +1095,9 @@ describe('KubernetesLease — what moves the deadline (#937)', () => {
     const monotonic = spyOn(performance, 'now').mockImplementation(() => monotonicStart + elapsedMs);
     const wall = spyOn(Date, 'now').mockImplementation(() => wallStart + elapsedMs);
     return {
-      advance: (ms) => { elapsedMs += ms; },
+      advance: (ms) => {
+        elapsedMs += ms;
+      },
       restore: () => {
         monotonic.mockRestore();
         wall.mockRestore();
@@ -1100,7 +1110,10 @@ describe('KubernetesLease — what moves the deadline (#937)', () => {
    * enough for a renewal the scheduler just fired to make its whole round trip.
    * It waits on no time at all — the clocks are hand-driven here.
    */
-  const nextTurn = (): Promise<void> => new Promise<void>((resolve) => { setImmediate(resolve); });
+  const nextTurn = (): Promise<void> =>
+    new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
 
   /**
    * The fake API server, with one answer held back until the test lets it go.
@@ -1125,7 +1138,9 @@ describe('KubernetesLease — what moves the deadline (#937)', () => {
         const outcome = armed.outcome;
         delete armed.method;
         const response = outcome === 'landed' ? await server.request(credentials, options) : null;
-        await new Promise<void>((resolve) => { held.letGo = resolve; });
+        await new Promise<void>((resolve) => {
+          held.letGo = resolve;
+        });
         if (response === null) throw new Error('socket hang up');
         return response;
       },
@@ -1136,7 +1151,9 @@ describe('KubernetesLease — what moves the deadline (#937)', () => {
         armed.method = method;
         armed.outcome = outcome;
       },
-      letGo: () => { held.letGo?.(); },
+      letGo: () => {
+        held.letGo?.();
+      },
     };
   };
 
@@ -1145,7 +1162,9 @@ describe('KubernetesLease — what moves the deadline (#937)', () => {
     const leaseOptions = baseOptions({ ttlMs: 300, renewalIntervalMs: 20, scheduler });
     const lease = new KubernetesLease(leaseOptions);
     const reasons: string[] = [];
-    lease.onLost((reason) => { reasons.push(reason); });
+    lease.onLost((reason) => {
+      reasons.push(reason);
+    });
     const clocks = handDrivenClocks();
     try {
       expect(await lease.acquire()).toBe(true);
@@ -1207,7 +1226,9 @@ describe('KubernetesLease — what moves the deadline (#937)', () => {
     const leaseOptions = baseOptions({ ttlMs: 300, renewalIntervalMs: 20, scheduler });
     const lease = new KubernetesLease(leaseOptions);
     const reasons: string[] = [];
-    lease.onLost((reason) => { reasons.push(reason); });
+    lease.onLost((reason) => {
+      reasons.push(reason);
+    });
     const clocks = handDrivenClocks();
     try {
       expect(await lease.acquire()).toBe(true);
@@ -1236,7 +1257,9 @@ describe('KubernetesLease — what moves the deadline (#937)', () => {
     const leaseOptions = baseOptions({ ttlMs: 400, renewalIntervalMs: undefined, scheduler });
     const lease = new KubernetesLease(leaseOptions);
     const reasons: string[] = [];
-    lease.onLost((reason) => { reasons.push(reason); });
+    lease.onLost((reason) => {
+      reasons.push(reason);
+    });
     const clocks = handDrivenClocks();
     try {
       expect(await lease.acquire()).toBe(true);
@@ -1348,7 +1371,9 @@ describe('KubernetesLease — what moves the deadline (#937)', () => {
       const leaseOptions = baseOptions({ ttlMs: 300, renewalIntervalMs: 20, scheduler, client: answers.client });
       const lease = new KubernetesLease(leaseOptions);
       const reasons: string[] = [];
-      lease.onLost((reason) => { reasons.push(reason); });
+      lease.onLost((reason) => {
+        reasons.push(reason);
+      });
       const clocks = handDrivenClocks();
       try {
         expect(await lease.acquire()).toBe(true);
@@ -1389,7 +1414,9 @@ describe('KubernetesLease — what moves the deadline (#937)', () => {
     const leaseOptions = baseOptions({ ttlMs: 300, renewalIntervalMs: 20, scheduler, client: answers.client });
     const lease = new KubernetesLease(leaseOptions);
     const reasons: string[] = [];
-    lease.onLost((reason) => { reasons.push(reason); });
+    lease.onLost((reason) => {
+      reasons.push(reason);
+    });
     const clocks = handDrivenClocks();
     try {
       expect(await lease.acquire()).toBe(true);
@@ -1448,7 +1475,9 @@ describe('KubernetesLease — credential freshness (#760)', () => {
     const leaseOptions = inClusterOptions(mount, { renewalIntervalMs: 30 });
     const lease = new KubernetesLease(leaseOptions);
     let lostReason: string | null = null;
-    lease.onLost((reason) => { lostReason = reason; });
+    lease.onLost((reason) => {
+      lostReason = reason;
+    });
     expect(await lease.acquire()).toBe(true);
 
     // The token this process cached at acquire time expires; the kubelet has
@@ -1456,10 +1485,9 @@ describe('KubernetesLease — credential freshness (#760)', () => {
     server.rejectedTokens.add('mounted-token-1');
     mount.rotate('mounted-token-2');
 
-    await awaitCondition(
-      () => server.log.some((entry) => entry.authToken === 'mounted-token-2'),
-      { label: 'the renewal retried against the rotated token' },
-    );
+    await awaitCondition(() => server.log.some((entry) => entry.authToken === 'mounted-token-2'), {
+      label: 'the renewal retried against the rotated token',
+    });
     // The retry succeeded, so nothing was lost — the singleton above never
     // even learns that the credential turned over.
     expect<string | null>(lostReason).toBeNull();
@@ -1472,7 +1500,9 @@ describe('KubernetesLease — credential freshness (#760)', () => {
     const leaseOptions = inClusterOptions(mount, { renewalIntervalMs: 30 });
     const lease = new KubernetesLease(leaseOptions);
     let lostReason: string | null = null;
-    lease.onLost((reason) => { lostReason = reason; });
+    lease.onLost((reason) => {
+      lostReason = reason;
+    });
     await lease.acquire();
 
     // Both copies are refused — a revocation, not an expiry.  A re-read
@@ -1497,7 +1527,9 @@ describe('KubernetesLease — credential freshness (#760)', () => {
     // wired to a re-acquire loop, spin.
     const lease = new KubernetesLease(baseOptions({ renewalIntervalMs: 30 }));
     let lostReason: string | null = null;
-    lease.onLost((reason) => { lostReason = reason; });
+    lease.onLost((reason) => {
+      lostReason = reason;
+    });
     await lease.acquire();
     server.rejectedTokens.add('test-token');
 
@@ -1522,10 +1554,9 @@ describe('KubernetesLease — credential freshness (#760)', () => {
     // re-read has to happen because the interval elapsed and the file moved,
     // not because a request failed.
     mount.rotate('mounted-token-2');
-    await awaitCondition(
-      () => server.log.some((entry) => entry.authToken === 'mounted-token-2'),
-      { label: 'the reload interval picked up the rotated mounted token' },
-    );
+    await awaitCondition(() => server.log.some((entry) => entry.authToken === 'mounted-token-2'), {
+      label: 'the reload interval picked up the rotated mounted token',
+    });
     await lease.release();
   });
 
@@ -1556,7 +1587,9 @@ describe('KubernetesLease — credential freshness (#760)', () => {
     const leaseOptions = inClusterOptions(mount, { renewalIntervalMs: 30 });
     const lease = new KubernetesLease(leaseOptions);
     let lostReason: string | null = null;
-    lease.onLost((reason) => { lostReason = reason; });
+    lease.onLost((reason) => {
+      lostReason = reason;
+    });
     await lease.acquire();
 
     server.rejectedTokens.add('mounted-token-1');
@@ -1613,10 +1646,7 @@ describe('KubernetesLease — namespace from the ServiceAccount mount (#859)', (
     tokenModifiedAt: async () => 1_000,
   });
 
-  const leaseAgainstMount = (
-    mount: MountedCredentialLoader,
-    namespace?: string,
-  ): KubernetesLease => {
+  const leaseAgainstMount = (mount: MountedCredentialLoader, namespace?: string): KubernetesLease => {
     const leaseOptions = KubernetesLeaseOptions.create()
       .withName('test-lease')
       .withOwner('test-pod')
@@ -1651,7 +1681,7 @@ describe('KubernetesLease — multi-process arbitration', () => {
     const leaseA = new KubernetesLease(baseOptions({ owner: 'pod-A' }));
     const leaseB = new KubernetesLease(baseOptions({ owner: 'pod-B' }));
     const [aOk, bOk] = await Promise.all([leaseA.acquire(), leaseB.acquire()]);
-    expect(aOk !== bOk).toBe(true);  // exactly one is true
+    expect(aOk !== bOk).toBe(true); // exactly one is true
     await leaseA.release();
     await leaseB.release();
   });
@@ -1689,9 +1719,7 @@ describeMaybe('KubernetesLease — live integration (set K8S_LEASE_LIVE=1)', () 
       .withApiServerUrl(apiServerUrl)
       .withAuthToken(authToken)
       .withCaCert(caCert);
-    const lease = new KubernetesLease(
-      k8sLeaseOptions,
-    );
+    const lease = new KubernetesLease(k8sLeaseOptions);
     expect(await lease.acquire()).toBe(true);
     // The elapsed time IS the assertion: `checkAlive()` is already true here,
     // so what is under test is that it is still true after half the 5 s TTL —

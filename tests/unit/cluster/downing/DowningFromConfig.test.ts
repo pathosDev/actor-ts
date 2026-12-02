@@ -31,16 +31,13 @@ import { expectExactOptions } from '../../../util/ExactOptions.js';
 const address = (port: number): NodeAddress => new NodeAddress('sys', 'h', port);
 
 /** An `up` member at `sys@h:<port>`, optionally role-tagged. */
-const member = (port: number, roles: string[] = []): Member =>
-  new Member(address(port), 'up', Date.now(), roles);
+const member = (port: number, roles: string[] = []): Member => new Member(address(port), 'up', Date.now(), roles);
 
 /** A view of `members` in which everything in `unreachablePorts` is silent. */
 function view(members: Member[], unreachablePorts: number[], selfPort: number): ClusterPartitionView {
   return {
     allMembers: members,
-    unreachable: new Set(
-      members.filter((m) => unreachablePorts.includes(m.address.port)).map(addrKey),
-    ),
+    unreachable: new Set(members.filter((m) => unreachablePorts.includes(m.address.port)).map(addrKey)),
     self: address(selfPort),
   };
 }
@@ -62,17 +59,13 @@ describe('readDowningFromConfig', () => {
     // A file that spells the default out must behave like one that omits it,
     // or every deployment that copied reference.conf wholesale would differ
     // from one that did not (#841).
-    const configured = Config.parseString(
-      'actor-ts.cluster.split-brain-resolver.active-strategy = off',
-    );
+    const configured = Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = off');
 
     expect(readDowningFromConfig(configured)).toBeUndefined();
   });
 
   test('keep-majority is built, and it is the strategy it says', () => {
-    const configured = Config.parseString(
-      'actor-ts.cluster.split-brain-resolver.active-strategy = keep-majority',
-    );
+    const configured = Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = keep-majority');
 
     const provider = readDowningFromConfig(configured);
 
@@ -80,8 +73,7 @@ describe('readDowningFromConfig', () => {
     // `instanceof` alone would pass for a KeepMajority built with the wrong
     // options, so the decision is exercised too: 2 reachable of 3 is a
     // majority, and the silent one is downed.
-    expect(provider!.decide(view([member(1), member(2), member(3)], [3], 1)))
-      .toEqual(new Set(['sys@h:3']));
+    expect(provider!.decide(view([member(1), member(2), member(3)], [3], 1))).toEqual(new Set(['sys@h:3']));
   });
 
   test('the role narrows the candidate set the strategy arbitrates over', () => {
@@ -98,8 +90,9 @@ describe('readDowningFromConfig', () => {
     // — no majority either way, and `KeepMajority` downs its own side.  The
     // untagged member at :9 is invisible to the arithmetic, which is exactly
     // what the role does and what a reader dropping it would break.
-    expect(provider.decide(view([member(1, ['backend']), member(2, ['backend']), member(9)], [2], 1)))
-      .toEqual(new Set(['sys@h:1']));
+    expect(provider.decide(view([member(1, ['backend']), member(2, ['backend']), member(9)], [2], 1))).toEqual(
+      new Set(['sys@h:1']),
+    );
   });
 
   test('an empty role is dropped rather than passed through', () => {
@@ -116,8 +109,7 @@ describe('readDowningFromConfig', () => {
 
     const provider = readDowningFromConfig(configured)!;
 
-    expect(provider.decide(view([member(1), member(2), member(3)], [3], 1)))
-      .toEqual(new Set(['sys@h:3']));
+    expect(provider.decide(view([member(1), member(2), member(3)], [3], 1))).toEqual(new Set(['sys@h:3']));
     // The pin that tells the two apart: the strategy is built with no role at
     // all, where `role: ''` or an own `role: undefined` would differ.
     expectExactOptions(provider, new KeepMajority());
@@ -132,42 +124,40 @@ describe('readDowningFromConfig', () => {
     const resolver = 'actor-ts.cluster.split-brain-resolver';
 
     expectExactOptions(readDowningFromConfig(Config.loadReference()), undefined);
-    expectExactOptions(
-      readDowningFromConfig(over(`${resolver}.active-strategy = keep-majority`)),
-      new KeepMajority(),
-    );
+    expectExactOptions(readDowningFromConfig(over(`${resolver}.active-strategy = keep-majority`)), new KeepMajority());
     expectExactOptions(
       readDowningFromConfig(over(`${resolver}.active-strategy = keep-oldest`)),
       new KeepOldest({ downIfAlone: true }),
     );
     expectExactOptions(
-      readDowningFromConfig(over(`
+      readDowningFromConfig(
+        over(`
         ${resolver}.active-strategy = static-quorum
         ${resolver}.static-quorum.quorum-size = 3
-      `)),
+      `),
+      ),
       new StaticQuorum({ quorumSize: 3 }),
     );
     expectExactOptions(
-      readDowningFromConfig(over(`
+      readDowningFromConfig(
+        over(`
         ${resolver}.active-strategy = keep-referee
         ${resolver}.keep-referee.referee-address = "sys@h:2"
         ${resolver}.keep-referee.down-all-if-below-quorum = 3
-      `)),
+      `),
+      ),
       new KeepReferee({ refereeAddress: 'sys@h:2', downAllIfBelowQuorum: 3 }),
     );
   });
 
   test('keep-oldest is built, and the lowest address wins', () => {
-    const configured = Config.parseString(
-      'actor-ts.cluster.split-brain-resolver.active-strategy = keep-oldest',
-    );
+    const configured = Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = keep-oldest');
 
     const provider = readDowningFromConfig(configured);
 
     expect(provider).toBeInstanceOf(KeepOldest);
     // :1 sorts first and is on this side, so the silent :2 loses.
-    expect(provider!.decide(view([member(1), member(2)], [2], 1)))
-      .toEqual(new Set(['sys@h:2']));
+    expect(provider!.decide(view([member(1), member(2)], [2], 1))).toEqual(new Set(['sys@h:2']));
   });
 
   test('keep-oldest reads down-if-alone, and a crash of the oldest then leaves the rest running (#932)', () => {
@@ -180,10 +170,12 @@ describe('readDowningFromConfig', () => {
     expect(shipped!.decide(crashedOldest)).toEqual(new Set(['sys@h:1']));
 
     // Off: the side holding the oldest survives, and nothing else does.
-    const strict = readDowningFromConfig(over(`
+    const strict = readDowningFromConfig(
+      over(`
       ${resolver}.active-strategy = keep-oldest
       ${resolver}.keep-oldest.down-if-alone = off
-    `));
+    `),
+    );
     expectExactOptions(strict, new KeepOldest({ downIfAlone: false }));
     expect(strict!.decide(crashedOldest)).toEqual(new Set(['sys@h:2', 'sys@h:3']));
   });
@@ -200,22 +192,19 @@ describe('readDowningFromConfig', () => {
 
     expect(provider).toBeInstanceOf(StaticQuorum);
     // 2 reachable meets the quorum, so the silent side goes.
-    expect(provider!.decide(view([member(1), member(2), member(3)], [3], 1)))
-      .toEqual(new Set(['sys@h:3']));
+    expect(provider!.decide(view([member(1), member(2), member(3)], [3], 1))).toEqual(new Set(['sys@h:3']));
     // …and 1 reachable does not, so this side downs itself.  Two directions,
     // because a quorum read as `undefined` or `NaN` would pass the first.
-    expect(provider!.decide(view([member(1), member(2), member(3)], [2, 3], 1)))
-      .toEqual(new Set(['sys@h:1']));
+    expect(provider!.decide(view([member(1), member(2), member(3)], [2, 3], 1))).toEqual(new Set(['sys@h:1']));
   });
 
   test('static-quorum without a quorum size is refused, naming the key', () => {
-    const configured = Config.parseString(
-      'actor-ts.cluster.split-brain-resolver.active-strategy = static-quorum',
-    );
+    const configured = Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = static-quorum');
 
     expect(() => readDowningFromConfig(configured)).toThrow(ConfigError);
-    expect(() => readDowningFromConfig(configured))
-      .toThrow(/actor-ts\.cluster\.split-brain-resolver\.static-quorum\.quorum-size/);
+    expect(() => readDowningFromConfig(configured)).toThrow(
+      /actor-ts\.cluster\.split-brain-resolver\.static-quorum\.quorum-size/,
+    );
   });
 
   test('an out-of-range quorum size is refused with the config path in it', () => {
@@ -229,8 +218,9 @@ describe('readDowningFromConfig', () => {
     `);
 
     expect(() => readDowningFromConfig(configured)).toThrow(ConfigError);
-    expect(() => readDowningFromConfig(configured))
-      .toThrow(/actor-ts\.cluster\.split-brain-resolver\.static-quorum\.quorum-size/);
+    expect(() => readDowningFromConfig(configured)).toThrow(
+      /actor-ts\.cluster\.split-brain-resolver\.static-quorum\.quorum-size/,
+    );
   });
 
   test('keep-referee is built from the referee address', () => {
@@ -245,11 +235,9 @@ describe('readDowningFromConfig', () => {
 
     expect(provider).toBeInstanceOf(KeepReferee);
     // The referee is reachable, so the other side loses.
-    expect(provider!.decide(view([member(1), member(2), member(3)], [3], 1)))
-      .toEqual(new Set(['sys@h:3']));
+    expect(provider!.decide(view([member(1), member(2), member(3)], [3], 1))).toEqual(new Set(['sys@h:3']));
     // The referee is on the far side, so this one downs itself.
-    expect(provider!.decide(view([member(1), member(2), member(3)], [2], 1)))
-      .toEqual(new Set(['sys@h:1', 'sys@h:3']));
+    expect(provider!.decide(view([member(1), member(2), member(3)], [2], 1))).toEqual(new Set(['sys@h:1', 'sys@h:3']));
   });
 
   test('keep-referee refuses a referee address no member can have, naming the key (#1758)', () => {
@@ -261,8 +249,7 @@ describe('readDowningFromConfig', () => {
         }
       `);
 
-      expect(() => readDowningFromConfig(configured))
-        .toThrow(/keep-referee.referee-address.*system@host:port/);
+      expect(() => readDowningFromConfig(configured)).toThrow(/keep-referee.referee-address.*system@host:port/);
     }
   });
 
@@ -280,27 +267,25 @@ describe('readDowningFromConfig', () => {
     // Referee reachable but only 2 on its side, below the 3 asked for: down
     // everyone rather than run on a shaky majority.  Without the key being
     // read this would be `{sys@h:3}` instead.
-    expect(provider.decide(view([member(1), member(2), member(3)], [3], 1)))
-      .toEqual(new Set(['sys@h:1', 'sys@h:2', 'sys@h:3']));
+    expect(provider.decide(view([member(1), member(2), member(3)], [3], 1))).toEqual(new Set(['sys@h:1', 'sys@h:2', 'sys@h:3']));
   });
 
   test('keep-referee without an address is refused, naming the key', () => {
-    const configured = Config.parseString(
-      'actor-ts.cluster.split-brain-resolver.active-strategy = keep-referee',
-    );
+    const configured = Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = keep-referee');
 
     expect(() => readDowningFromConfig(configured)).toThrow(ConfigError);
-    expect(() => readDowningFromConfig(configured))
-      .toThrow(/actor-ts\.cluster\.split-brain-resolver\.keep-referee\.referee-address/);
+    expect(() => readDowningFromConfig(configured)).toThrow(
+      /actor-ts\.cluster\.split-brain-resolver\.keep-referee\.referee-address/,
+    );
   });
 
   test('lease-majority with no lease backend is refused, naming the strategy and the backend key', () => {
     // The shipped `coordination.lease.backend = none` builds nothing, and a
     // strategy with no lease to arbitrate through would advertise split-brain
     // protection that is not there — so the join refuses rather than starting.
-    const configured = Config.loadReference().merge(Config.parseString(
-      'actor-ts.cluster.split-brain-resolver.active-strategy = lease-majority',
-    ));
+    const configured = Config.loadReference().merge(
+      Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = lease-majority'),
+    );
 
     expect(() => readDowningFromConfig(configured)).toThrow(ConfigError);
     expect(() => readDowningFromConfig(configured)).toThrow(
@@ -358,15 +343,13 @@ describe('readDowningFromConfig', () => {
   });
 
   test('an unknown strategy is refused, listing the legal values', () => {
-    const configured = Config.parseString(
-      'actor-ts.cluster.split-brain-resolver.active-strategy = keep-majorty',
-    );
+    const configured = Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = keep-majorty');
 
     expect(() => readDowningFromConfig(configured)).toThrow(ConfigError);
-    expect(() => readDowningFromConfig(configured))
-      .toThrow(/off \| keep-majority \| keep-oldest \| keep-referee \| static-quorum \| lease-majority/);
-    expect(() => readDowningFromConfig(configured))
-      .toThrow(/actor-ts\.cluster\.split-brain-resolver\.active-strategy/);
+    expect(() => readDowningFromConfig(configured)).toThrow(
+      /off \| keep-majority \| keep-oldest \| keep-referee \| static-quorum \| lease-majority/,
+    );
+    expect(() => readDowningFromConfig(configured)).toThrow(/actor-ts\.cluster\.split-brain-resolver\.active-strategy/);
   });
 
   test('off is read as a string, not coerced to a boolean', () => {
@@ -376,10 +359,8 @@ describe('readDowningFromConfig', () => {
     // selection, so the accessor is pinned here.
     const reference = Config.loadReference();
 
-    expect(reference.getString('actor-ts.cluster.split-brain-resolver.active-strategy'))
-      .toBe('off');
-    expect(reference.getBoolean('actor-ts.cluster.split-brain-resolver.active-strategy'))
-      .toBe(false);
+    expect(reference.getString('actor-ts.cluster.split-brain-resolver.active-strategy')).toBe('off');
+    expect(reference.getBoolean('actor-ts.cluster.split-brain-resolver.active-strategy')).toBe(false);
   });
 });
 
@@ -401,7 +382,9 @@ describe('a lease-majority provider built from configuration gives its lease bac
       return new InMemoryLease(options, config);
     });
   });
-  afterEach(() => { restore(); });
+  afterEach(() => {
+    restore();
+  });
 
   function configuredProvider(): DowningProvider {
     const configured = Config.parseString(`
@@ -471,14 +454,18 @@ describe('a lease-majority provider built from configuration gives its lease bac
         checkAlive: () => lease.checkAlive(),
         onLost: (handler) => {
           lostHandlers.push(handler);
-          return () => { /* the fixture reports a loss by hand */ };
+          return () => {
+            /* the fixture reports a loss by hand */
+          };
         },
       };
     });
     const provider = configuredProvider();
     await wonArbitration(provider);
     const downs: string[] = [];
-    provider.bindSelfDown?.((reason) => { downs.push(reason); });
+    provider.bindSelfDown?.((reason) => {
+      downs.push(reason);
+    });
 
     for (const handler of lostHandlers) handler('the record was taken over');
 
@@ -505,7 +492,9 @@ describe('a lease-majority provider built from configuration gives its lease bac
     const schedulerShutdown = spyOn(captured.scheduler!, 'shutdown');
     try {
       let failure: unknown = null;
-      await provider.shutdown?.().catch((error: unknown) => { failure = error; });
+      await provider.shutdown?.().catch((error: unknown) => {
+        failure = error;
+      });
       expect((failure as Error).message).toBe('the lease API is unreachable');
       expect(schedulerShutdown).toHaveBeenCalledTimes(1);
     } finally {

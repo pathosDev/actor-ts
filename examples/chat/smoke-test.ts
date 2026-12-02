@@ -71,9 +71,7 @@ const BACKEND_BOOT_TIMEOUT_MS = 30_000;
 
 const spawnBackend = process.argv.includes('--spawn-backend');
 const urlArgument = process.argv.slice(2).find((argument) => !argument.startsWith('--'));
-const URL_ARG = spawnBackend
-  ? `ws://127.0.0.1:${SPAWNED_HTTP_PORT}/ws`
-  : urlArgument ?? 'ws://127.0.0.1:8080/ws';
+const URL_ARG = spawnBackend ? `ws://127.0.0.1:${SPAWNED_HTTP_PORT}/ws` : (urlArgument ?? 'ws://127.0.0.1:8080/ws');
 
 /** Set once a backend is spawned, so every exit path can take it down. */
 let backend: ChildProcess | null = null;
@@ -118,13 +116,20 @@ class ChatClient {
       const timer = setTimeout(() => reject(new Error('timeout waiting for predicate')), timeoutMs);
       this.waitingFor.push({
         pred,
-        resolve: (m) => { clearTimeout(timer); resolve(m); },
+        resolve: (m) => {
+          clearTimeout(timer);
+          resolve(m);
+        },
       });
     });
   }
 
   close(): void {
-    try { this.ws.close(1000); } catch { /* ignore */ }
+    try {
+      this.ws.close(1000);
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -139,7 +144,11 @@ function stopBackend(): void {
   if (backend === null) return;
   const child = backend;
   backend = null;
-  try { child.kill('SIGKILL'); } catch { /* already gone */ }
+  try {
+    child.kill('SIGKILL');
+  } catch {
+    /* already gone */
+  }
 }
 
 /**
@@ -151,17 +160,25 @@ function stopBackend(): void {
  */
 async function startBackend(): Promise<void> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'actor-ts-chat-smoke-'));
-  const child = spawn('bun', [
-    'examples/chat/backend/main.ts',
-    '--port', String(SPAWNED_CLUSTER_PORT),
-    '--http-port', String(SPAWNED_HTTP_PORT),
-    // Explicitly empty: without it the node port-scans for peers and
-    // would join whatever cluster the developer already has running.
-    '--seeds', '',
-    // A scratch journal, so a re-run never replays the previous one's
-    // rooms and the assertions stay deterministic.
-    '--data-dir', dataDir,
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(
+    'bun',
+    [
+      'examples/chat/backend/main.ts',
+      '--port',
+      String(SPAWNED_CLUSTER_PORT),
+      '--http-port',
+      String(SPAWNED_HTTP_PORT),
+      // Explicitly empty: without it the node port-scans for peers and
+      // would join whatever cluster the developer already has running.
+      '--seeds',
+      '',
+      // A scratch journal, so a re-run never replays the previous one's
+      // rooms and the assertions stay deterministic.
+      '--data-dir',
+      dataDir,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
   backend = child;
 
   let serving = false;
@@ -178,7 +195,9 @@ async function startBackend(): Promise<void> {
   }
   ok(`spawned backend serving on :${SPAWNED_HTTP_PORT}`);
 }
-function ok(message: string): void { console.log('✔', message); }
+function ok(message: string): void {
+  console.log('✔', message);
+}
 
 /** Wait until `pred` has matched `n` distinct received messages. */
 function waitForCount(c: ChatClient, pred: (m: ServerMessage) => boolean, n: number, timeoutMs: number): Promise<void> {
@@ -237,10 +256,11 @@ async function main(): Promise<void> {
   // Wait for the 3 broadcast echoes.  Single-node cluster needs a
   // moment for self-up + shard-allocation before the first message
   // fully propagates.
-  await waitForCount(clientA, (m) =>
-    m.kind === 'message' &&
-    (m as ServerMessage).room === 'general' &&
-    ((m as ServerMessage).from as string) === 'alice', 3, 10_000,
+  await waitForCount(
+    clientA,
+    (m) => m.kind === 'message' && (m as ServerMessage).room === 'general' && ((m as ServerMessage).from as string) === 'alice',
+    3,
+    10_000,
   );
   ok('received 3 broadcast echoes');
 
@@ -256,9 +276,9 @@ async function main(): Promise<void> {
   if (bli.kind !== 'logged-in') fail(`bob login-failed`);
   ok('logged in as bob');
 
-  const hist = (await clientB.await(
-    (m) => m.kind === 'history' && (m as ServerMessage).room === 'general',
-  )) as ServerMessage & { messages: Array<{ from: string; text: string }> };
+  const hist = (await clientB.await((m) => m.kind === 'history' && (m as ServerMessage).room === 'general')) as ServerMessage & {
+    messages: Array<{ from: string; text: string }>;
+  };
   if (!Array.isArray(hist.messages) || hist.messages.length < 3) {
     fail(`history too short: ${JSON.stringify(hist.messages)}`);
   }
@@ -279,7 +299,7 @@ async function main(): Promise<void> {
   const b2 = new ChatClient(URL_ARG);
   await Promise.all([a2.open(), b2.open()]);
   a2.send({ kind: 'login', username: 'alice', password: 'wonderland' });
-  b2.send({ kind: 'login', username: 'bob',   password: 'builder' });
+  b2.send({ kind: 'login', username: 'bob', password: 'builder' });
   await a2.await((m) => m.kind === 'logged-in');
   await b2.await((m) => m.kind === 'logged-in');
 
@@ -304,14 +324,13 @@ async function main(): Promise<void> {
   await new Promise((r) => setTimeout(r, 750));
   a2.send({ kind: 'send', room: roomName, text: 'hi from alice in new room' });
   await b2.await(
-    (m) => m.kind === 'message'
-        && (m as ServerMessage).room === roomName
-        && (m as ServerMessage).from === 'alice',
+    (m) => m.kind === 'message' && (m as ServerMessage).room === roomName && (m as ServerMessage).from === 'alice',
     5000,
   );
   ok(`bob received alice's message in #${roomName}`);
 
-  a2.close(); b2.close();
+  a2.close();
+  b2.close();
   await new Promise((r) => setTimeout(r, 200));
 
   // ---------- pass 4: direct messages (#100) ----------
@@ -320,7 +339,7 @@ async function main(): Promise<void> {
   const b3 = new ChatClient(URL_ARG);
   await Promise.all([a3.open(), b3.open()]);
   a3.send({ kind: 'login', username: 'alice', password: 'wonderland' });
-  b3.send({ kind: 'login', username: 'bob',   password: 'builder' });
+  b3.send({ kind: 'login', username: 'bob', password: 'builder' });
   await a3.await((m) => m.kind === 'logged-in');
   await b3.await((m) => m.kind === 'logged-in');
   // Anti-jitter: give both sides a moment to subscribe to their DM
@@ -334,18 +353,20 @@ async function main(): Promise<void> {
   // alice should see her own outgoing DM via her inbox subscription —
   // the channel actor publishes to both participants.
   await a3.await(
-    (m) => m.kind === 'message'
-        && (m as ServerMessage).room === '@bob'
-        && (m as ServerMessage).from === 'alice'
-        && (m as ServerMessage).text === 'private hi from alice',
+    (m) =>
+      m.kind === 'message'
+      && (m as ServerMessage).room === '@bob'
+      && (m as ServerMessage).from === 'alice'
+      && (m as ServerMessage).text === 'private hi from alice',
     5000,
   );
   // bob receives it as `@alice` (his side renders the other party).
   await b3.await(
-    (m) => m.kind === 'message'
-        && (m as ServerMessage).room === '@alice'
-        && (m as ServerMessage).from === 'alice'
-        && (m as ServerMessage).text === 'private hi from alice',
+    (m) =>
+      m.kind === 'message'
+      && (m as ServerMessage).room === '@alice'
+      && (m as ServerMessage).from === 'alice'
+      && (m as ServerMessage).text === 'private hi from alice',
     5000,
   );
   ok('alice→bob DM delivered to both sides');
@@ -353,10 +374,11 @@ async function main(): Promise<void> {
   // bob replies; same round-trip in the other direction.
   b3.send({ kind: 'send', room: '@alice', text: 'private hi from bob' });
   await a3.await(
-    (m) => m.kind === 'message'
-        && (m as ServerMessage).room === '@bob'
-        && (m as ServerMessage).from === 'bob'
-        && (m as ServerMessage).text === 'private hi from bob',
+    (m) =>
+      m.kind === 'message'
+      && (m as ServerMessage).room === '@bob'
+      && (m as ServerMessage).from === 'bob'
+      && (m as ServerMessage).text === 'private hi from bob',
     5000,
   );
   ok('bob→alice DM delivered');
@@ -373,7 +395,8 @@ async function main(): Promise<void> {
   }
   ok(`DM history has ${directMessageHistory.messages.length} messages`);
 
-  a3.close(); b3.close();
+  a3.close();
+  b3.close();
   await new Promise((r) => setTimeout(r, 200));
 
   // ---------- pass 5: typing indicators (#103) ----------
@@ -382,7 +405,7 @@ async function main(): Promise<void> {
   const b4 = new ChatClient(URL_ARG);
   await Promise.all([a4.open(), b4.open()]);
   a4.send({ kind: 'login', username: 'alice', password: 'wonderland' });
-  b4.send({ kind: 'login', username: 'bob',   password: 'builder' });
+  b4.send({ kind: 'login', username: 'bob', password: 'builder' });
   await a4.await((m) => m.kind === 'logged-in');
   await b4.await((m) => m.kind === 'logged-in');
   // Both are auto-joined to #general; wait until both have the
@@ -394,9 +417,7 @@ async function main(): Promise<void> {
   a4.send({ kind: 'typing', room: 'general' });
   // bob receives the indicator.
   await b4.await(
-    (m) => m.kind === 'user-typing'
-        && (m as ServerMessage).room === 'general'
-        && (m as ServerMessage).username === 'alice',
+    (m) => m.kind === 'user-typing' && (m as ServerMessage).room === 'general' && (m as ServerMessage).username === 'alice',
     3000,
   );
   ok('bob observed user-typing(alice, general)');
@@ -405,15 +426,14 @@ async function main(): Promise<void> {
   // broadcast.  Brief wait — if it were going to arrive it would
   // arrive within the same gossip-tick window as bob's reception.
   await new Promise((r) => setTimeout(r, 300));
-  const selfEcho = a4.received.find((m) =>
-    m.kind === 'user-typing'
-    && (m as ServerMessage).room === 'general'
-    && (m as ServerMessage).username === 'alice',
+  const selfEcho = a4.received.find(
+    (m) => m.kind === 'user-typing' && (m as ServerMessage).room === 'general' && (m as ServerMessage).username === 'alice',
   );
   if (selfEcho) fail(`alice saw her own typing echo (server should filter)`);
   ok('alice did not receive a self-echo');
 
-  a4.close(); b4.close();
+  a4.close();
+  b4.close();
   await new Promise((r) => setTimeout(r, 200));
 
   // ---------- pass 6: read receipts (#103 slice 2) ----------
@@ -422,7 +442,7 @@ async function main(): Promise<void> {
   const b5 = new ChatClient(URL_ARG);
   await Promise.all([a5.open(), b5.open()]);
   a5.send({ kind: 'login', username: 'alice', password: 'wonderland' });
-  b5.send({ kind: 'login', username: 'bob',   password: 'builder' });
+  b5.send({ kind: 'login', username: 'bob', password: 'builder' });
   await a5.await((m) => m.kind === 'logged-in');
   await b5.await((m) => m.kind === 'logged-in');
   await a5.await((m) => m.kind === 'users' && (m as ServerMessage).room === 'general', 5000);
@@ -432,19 +452,18 @@ async function main(): Promise<void> {
   // alice sends a message; alice should see her own echo via the
   // room broadcast.
   a5.send({ kind: 'send', room: 'general', text: 'mark-me-read-please' });
-  const echo = await a5.await(
-    (m) => m.kind === 'message'
-        && (m as ServerMessage).room === 'general'
-        && (m as ServerMessage).from === 'alice'
-        && (m as ServerMessage).text === 'mark-me-read-please',
+  const echo = (await a5.await(
+    (m) =>
+      m.kind === 'message'
+      && (m as ServerMessage).room === 'general'
+      && (m as ServerMessage).from === 'alice'
+      && (m as ServerMessage).text === 'mark-me-read-please',
     5000,
-  ) as ServerMessage & { ts: number };
+  )) as ServerMessage & { ts: number };
   const sentTs = echo.ts;
   // bob receives the same broadcast.
   await b5.await(
-    (m) => m.kind === 'message'
-        && (m as ServerMessage).room === 'general'
-        && (m as ServerMessage).text === 'mark-me-read-please',
+    (m) => m.kind === 'message' && (m as ServerMessage).room === 'general' && (m as ServerMessage).text === 'mark-me-read-please',
     5000,
   );
 
@@ -457,11 +476,12 @@ async function main(): Promise<void> {
   // snapshot on every change, so the second-or-later frame should
   // carry the new pointer.
   await a5.await(
-    (m) => m.kind === 'read-receipts'
-        && (m as ServerMessage).room === 'general'
-        && typeof (m as ServerMessage).receipts === 'object'
-        && ((m as ServerMessage).receipts as Record<string, number>)['bob'] !== undefined
-        && ((m as ServerMessage).receipts as Record<string, number>)['bob']! >= sentTs,
+    (m) =>
+      m.kind === 'read-receipts'
+      && (m as ServerMessage).room === 'general'
+      && typeof (m as ServerMessage).receipts === 'object'
+      && ((m as ServerMessage).receipts as Record<string, number>)['bob'] !== undefined
+      && ((m as ServerMessage).receipts as Record<string, number>)['bob']! >= sentTs,
     5000,
   );
   ok(`alice observed read-receipts(bob >= ${sentTs}) for #general`);
@@ -474,16 +494,17 @@ async function main(): Promise<void> {
   await new Promise((r) => setTimeout(r, 500));
   // Inspect the most recent read-receipts frame alice saw — it
   // should still report bob at >= sentTs.
-  const allReceipts = a5.received.filter((m) =>
-    m.kind === 'read-receipts' && (m as ServerMessage).room === 'general',
-  ) as Array<ServerMessage & { receipts: Record<string, number> }>;
+  const allReceipts = a5.received.filter((m) => m.kind === 'read-receipts' && (m as ServerMessage).room === 'general') as Array<
+    ServerMessage & { receipts: Record<string, number> }
+  >;
   const latest = allReceipts[allReceipts.length - 1];
   if (!latest || (latest.receipts.bob ?? 0) < sentTs) {
     fail(`monotonic guard broke: bob's read-up-to went backwards`);
   }
   ok('monotonic guard prevents stale read-up-to from rolling back');
 
-  a5.close(); b5.close();
+  a5.close();
+  b5.close();
   await new Promise((r) => setTimeout(r, 200));
 
   // ---------- pass 7: auth hardening (#99) ----------
@@ -505,8 +526,7 @@ async function main(): Promise<void> {
   const a7 = new ChatClient(URL_ARG);
   await a7.open();
   a7.send({ kind: 'login', username: 'alice', password: 'wonderland' });
-  const li7 = await a7.await((m) => m.kind === 'logged-in' || m.kind === 'login-failed') as
-    ServerMessage & { token?: string };
+  const li7 = (await a7.await((m) => m.kind === 'logged-in' || m.kind === 'login-failed')) as ServerMessage & { token?: string };
   if (li7.kind !== 'logged-in' || typeof li7.token !== 'string') {
     fail(`alice login failed`);
   }

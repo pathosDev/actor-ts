@@ -1,16 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  MINIMUM_LEASE_NAME_MAX_LENGTH,
-  truncateLeaseName,
-} from '../../../src/coordination/leases/LeaseName.js';
+import { MINIMUM_LEASE_NAME_MAX_LENGTH, truncateLeaseName } from '../../../src/coordination/leases/LeaseName.js';
 import { KubernetesLease } from '../../../src/coordination/leases/KubernetesLease.js';
 import { KubernetesLeaseOptions } from '../../../src/coordination/leases/KubernetesLeaseOptions.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
-import type {
-  K8sCredentials,
-  K8sRequestOptions,
-  K8sResponse,
-} from '../../../src/coordination/leases/K8sApi.js';
+import type { K8sCredentials, K8sRequestOptions, K8sResponse } from '../../../src/coordination/leases/K8sApi.js';
 
 /**
  * A DNS-1123 subdomain, the shape the API server validates a
@@ -30,9 +23,7 @@ class RecordingClient {
     this.calls.push({ method: options.method, path: options.path, timeoutMs: options.timeoutMs });
     // Every GET answers 404 so the lease stops after one CREATE attempt, which
     // it also answers as a conflict — enough to observe two paths, no state.
-    return options.method === 'GET'
-      ? { status: 404, body: { code: 404 } }
-      : { status: 409, body: { code: 409 } };
+    return options.method === 'GET' ? { status: 404, body: { code: 404 } } : { status: 409, body: { code: 409 } };
   }
 }
 

@@ -183,7 +183,7 @@ export class ReadConstraintsOptionsValidator extends OptionsValidator<ReadConstr
       this.fail(
         'maxNestingDepth',
         `must not exceed the encoder's own ceiling of ${MAX_NESTING_DEPTH}: a node that reads `
-        + 'deeper than it writes would accept a payload it cannot produce (#1036)',
+          + 'deeper than it writes would accept a payload it cannot produce (#1036)',
         s.maxNestingDepth,
       );
     }
@@ -196,12 +196,10 @@ export class ReadConstraintsOptionsValidator extends OptionsValidator<ReadConstr
  * so an absent one falls through to the built-in default instead of landing as
  * an explicit `undefined` — the rule `mergeOptions` encodes.
  */
-export function readReadConstraintsOptionsFromConfig(
-  config: Config,
-): Partial<ReadConstraintsOptionsType> {
+export function readReadConstraintsOptionsFromConfig(config: Config): Partial<ReadConstraintsOptionsType> {
   const keys = ConfigKeys.serialization.readConstraints;
   const out: {
-    -readonly [K in keyof ReadConstraintsOptionsType]?: ReadConstraintsOptionsType[K]
+    -readonly [K in keyof ReadConstraintsOptionsType]?: ReadConstraintsOptionsType[K];
   } = {};
   if (config.hasPath(keys.maxNestingDepth)) {
     out.maxNestingDepth = config.getInt(keys.maxNestingDepth);

@@ -24,11 +24,7 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { Cluster } from '../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
-import {
-  CurrentClusterState,
-  MemberUnreachable,
-  type ClusterEvent,
-} from '../../../src/cluster/ClusterEvents.js';
+import { CurrentClusterState, MemberUnreachable, type ClusterEvent } from '../../../src/cluster/ClusterEvents.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import type { MemberData, MemberStatus } from '../../../src/cluster/Protocol.js';
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
@@ -57,9 +53,7 @@ function internals(cluster: Cluster): ClusterInternals {
  */
 async function startNode(systemName: string, port: number): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, SELF_HOST, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -84,13 +78,15 @@ async function startNode(systemName: string, port: number): Promise<NodeHandle> 
  */
 function gossipPeer(cluster: Cluster, peer: NodeAddress, status: MemberStatus, version: number): void {
   internals(cluster).mergeMember(peer, 'up', {
-    address: peer.toJSON(), status, version, roles: [],
+    address: peer.toJSON(),
+    status,
+    version,
+    roles: [],
   });
 }
 
 /** The event names in arrival order — the readable half of a failure message. */
-const namesOf = (events: ReadonlyArray<ClusterEvent>): ReadonlyArray<string> =>
-  events.map((event) => event.constructor.name);
+const namesOf = (events: ReadonlyArray<ClusterEvent>): ReadonlyArray<string> => events.map((event) => event.constructor.name);
 
 /**
  * A listener that keeps what it was told and writes its name into a shared call
@@ -99,13 +95,18 @@ const namesOf = (events: ReadonlyArray<ClusterEvent>): ReadonlyArray<string> =>
  * order the listeners were reached.
  */
 function recordInto(
-  cluster: Cluster, name: string, calls: string[],
+  cluster: Cluster,
+  name: string,
+  calls: string[],
 ): { readonly events: ClusterEvent[]; readonly unsubscribe: () => void } {
   const events: ClusterEvent[] = [];
-  const unsubscribe = cluster.subscribe((event) => {
-    calls.push(name);
-    events.push(event);
-  }, { replayMode: 'snapshot' });
+  const unsubscribe = cluster.subscribe(
+    (event) => {
+      calls.push(name);
+      events.push(event);
+    },
+    { replayMode: 'snapshot' },
+  );
   events.length = 0;
   calls.length = 0;
   return { events, unsubscribe };
@@ -115,8 +116,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -134,11 +143,14 @@ describe('a listener set that changes while an event is being delivered (#1294)'
     // leaves from inside its own callback.
     const second: ClusterEvent[] = [];
     let leave: (() => void) | null = null;
-    leave = node.cluster.subscribe((event) => {
-      calls.push('second');
-      second.push(event);
-      if (event instanceof MemberUnreachable) leave?.();
-    }, { replayMode: 'snapshot' });
+    leave = node.cluster.subscribe(
+      (event) => {
+        calls.push('second');
+        second.push(event);
+        if (event instanceof MemberUnreachable) leave?.();
+      },
+      { replayMode: 'snapshot' },
+    );
     second.length = 0;
     const third = recordInto(node.cluster, 'third', calls);
 
@@ -167,11 +179,14 @@ describe('a listener set that changes while an event is being delivered (#1294)'
     const calls: string[] = [];
     const first = recordInto(node.cluster, 'first', calls);
     const second: ClusterEvent[] = [];
-    node.cluster.subscribe((event) => {
-      calls.push('second');
-      second.push(event);
-      if (event instanceof MemberUnreachable) first.unsubscribe();
-    }, { replayMode: 'snapshot' });
+    node.cluster.subscribe(
+      (event) => {
+        calls.push('second');
+        second.push(event);
+        if (event instanceof MemberUnreachable) first.unsubscribe();
+      },
+      { replayMode: 'snapshot' },
+    );
     second.length = 0;
     const third = recordInto(node.cluster, 'third', calls);
 
@@ -196,10 +211,13 @@ describe('a listener set that changes while an event is being delivered (#1294)'
 
     const calls: string[] = [];
     let third: { readonly events: ClusterEvent[]; readonly unsubscribe: () => void } | null = null;
-    node.cluster.subscribe((event) => {
-      calls.push('first');
-      if (event instanceof MemberUnreachable) third?.unsubscribe();
-    }, { replayMode: 'snapshot' });
+    node.cluster.subscribe(
+      (event) => {
+        calls.push('first');
+        if (event instanceof MemberUnreachable) third?.unsubscribe();
+      },
+      { replayMode: 'snapshot' },
+    );
     const second = recordInto(node.cluster, 'second', calls);
     third = recordInto(node.cluster, 'third', calls);
     const fourth = recordInto(node.cluster, 'fourth', calls);
@@ -221,15 +239,22 @@ describe('a listener set that changes while an event is being delivered (#1294)'
     const lateWithEvents: ClusterEvent[] = [];
     const lateWithSnapshot: ClusterEvent[] = [];
     const inFlight: ClusterEvent[] = [];
-    node.cluster.subscribe((event) => {
-      if (!(event instanceof MemberUnreachable) || inFlight.length > 0) return;
-      inFlight.push(event);
-      node.cluster.subscribe((lateEvent) => { lateWithEvents.push(lateEvent); });
-      node.cluster.subscribe(
-        (lateEvent) => { lateWithSnapshot.push(lateEvent); },
-        { replayMode: 'snapshot' },
-      );
-    }, { replayMode: 'snapshot' });
+    node.cluster.subscribe(
+      (event) => {
+        if (!(event instanceof MemberUnreachable) || inFlight.length > 0) return;
+        inFlight.push(event);
+        node.cluster.subscribe((lateEvent) => {
+          lateWithEvents.push(lateEvent);
+        });
+        node.cluster.subscribe(
+          (lateEvent) => {
+            lateWithSnapshot.push(lateEvent);
+          },
+          { replayMode: 'snapshot' },
+        );
+      },
+      { replayMode: 'snapshot' },
+    );
 
     gossipPeer(node.cluster, peer, 'unreachable', 2);
 
@@ -258,10 +283,12 @@ describe('each subscription is its own registration (#1294)', () => {
     gossipPeer(node.cluster, peer, 'up', 1);
 
     const calls: string[] = [];
-    const recording = (name: string) => (event: ClusterEvent): void => {
-      if (event instanceof CurrentClusterState) return;
-      calls.push(name);
-    };
+    const recording =
+      (name: string) =>
+      (event: ClusterEvent): void => {
+        if (event instanceof CurrentClusterState) return;
+        calls.push(name);
+      };
     const shared = recording('shared');
     node.cluster.subscribe(shared, { replayMode: 'snapshot' });
     node.cluster.subscribe(recording('other'), { replayMode: 'snapshot' });

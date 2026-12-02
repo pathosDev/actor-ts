@@ -134,9 +134,13 @@ export function rateLimit(options: RateLimitOptions) {
     failureMode,
     windowMs: resolvedOptions.windowMs,
     logger: resolvedOptions.logger ?? new ConsoleLogger(LogLevel.Warn),
-    counter: resolvedOptions.metrics?.counter('http_rate_limit_backend_errors_total', { prefix }, {
-      help: 'Requests a rate limiter could not count because its cache failed.',
-    }),
+    counter: resolvedOptions.metrics?.counter(
+      'http_rate_limit_backend_errors_total',
+      { prefix },
+      {
+        help: 'Requests a rate limiter could not count because its cache failed.',
+      },
+    ),
     onBackendError: resolvedOptions.onBackendError,
   });
 
@@ -234,8 +238,8 @@ class BackendFailureReporter {
       this.permanentReported = true;
       this.settings.logger.error(
         `rateLimit(${this.settings.prefix}): the cache fails with the same error on every call — a permanent `
-        + `condition such as a peer dependency that never loaded, not a hiccup: ${describeError(error)}.  `
-        + `${this.consequence()} until this is fixed.`,
+          + `condition such as a peer dependency that never loaded, not a hiccup: ${describeError(error)}.  `
+          + `${this.consequence()} until this is fixed.`,
       );
       return;
     }
@@ -249,7 +253,7 @@ class BackendFailureReporter {
     this.suppressed = 0;
     this.settings.logger.warn(
       `rateLimit(${this.settings.prefix}): the cache could not count a request: ${describeError(error)}.  `
-      + `${this.consequence()} until it recovers.${suppressed}`,
+        + `${this.consequence()} until it recovers.${suppressed}`,
     );
   }
 

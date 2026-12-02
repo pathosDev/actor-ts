@@ -103,7 +103,11 @@ export abstract class LazyStore<TResource> {
     // that nothing is left open behind the store.
     const pending = this.initPromise;
     if (pending !== null) {
-      try { await pending; } catch { /* that failure belongs to the caller that started the open */ }
+      try {
+        await pending;
+      } catch {
+        /* that failure belongs to the caller that started the open */
+      }
     }
     const resource = this.resource;
     this.resource = null;
@@ -156,7 +160,11 @@ export abstract class LazyStore<TResource> {
     // Teardown is best-effort: a failure here must not mask whatever the
     // caller was actually doing — shutting down, or reporting why the open
     // failed.
-    try { await this.release(resource); } catch { /* ignore */ }
+    try {
+      await this.release(resource);
+    } catch {
+      /* ignore */
+    }
   }
 
   private closedError(): JournalError {

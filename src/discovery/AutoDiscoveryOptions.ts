@@ -268,7 +268,7 @@ export class AutoDiscoveryOptionsValidator extends OptionsValidator<AutoDiscover
 export function readAutoDiscoveryOptionsFromConfig(config: Config): Partial<AutoDiscoveryOptionsType> {
   const keys = ConfigKeys.discovery;
   const out: {
-    -readonly [K in keyof AutoDiscoveryOptionsType]?: AutoDiscoveryOptionsType[K]
+    -readonly [K in keyof AutoDiscoveryOptionsType]?: AutoDiscoveryOptionsType[K];
   } = {};
   if (config.hasPath(keys.dns.cacheTtl)) out.dnsCacheTtlMs = config.getDuration(keys.dns.cacheTtl);
   if (config.hasPath(keys.dns.useSrv)) out.dnsUseSrv = config.getBoolean(keys.dns.useSrv);

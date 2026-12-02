@@ -22,8 +22,8 @@ export const description = 'TcpSocketLike.peerCertificate() is safe on a plainte
 export async function run() {
   // The TCP backend is runtime plumbing, not public API, so it is not on the
   // harness's root barrel — reach it the way the DevTools case does.
-  const fromBuild = globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1'
-    || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
+  const fromBuild =
+    globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1' || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
   const tcpPath = fromBuild ? '../../../dist/runtime/tcp/index.js' : '../../../src/runtime/tcp/index.ts';
   const { getTcpBackend } = await import(new URL(tcpPath, import.meta.url).href);
 
@@ -55,7 +55,10 @@ export async function run() {
   for (let i = 0; i < 40 && serverSockets.length === 0; i++) await sleep(25);
   if (serverSockets.length === 0) throw new Error('server never saw the connection');
 
-  for (const [label, socket] of [['server', serverSockets[0]], ['client', client]]) {
+  for (const [label, socket] of [
+    ['server', serverSockets[0]],
+    ['client', client],
+  ]) {
     // The method is optional by design: Deno has nothing to implement it
     // with, and its absence is what makes the transport skip the identity
     // check rather than treat a blank answer as "no certificate presented".
@@ -68,9 +71,7 @@ export async function run() {
       throw new Error(`${label} socket: peerCertificate() threw on a plaintext socket: ${err}`);
     }
     if (certificate !== undefined) {
-      throw new Error(
-        `${label} socket: expected no certificate on a plaintext socket, got ${JSON.stringify(certificate)}`,
-      );
+      throw new Error(`${label} socket: expected no certificate on a plaintext socket, got ${JSON.stringify(certificate)}`);
     }
   }
 

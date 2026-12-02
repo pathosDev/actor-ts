@@ -27,15 +27,7 @@ import type { TracingStreamPayload } from './TracingStreamFrames.js';
 /* ------------------------------ vocabulary ------------------------------ */
 
 /** Push channels a client can subscribe to. */
-export type DevToolsStreamId =
-  | 'stats'
-  | 'actors'
-  | 'cluster'
-  | 'mailboxes'
-  | 'spans'
-  | 'explain'
-  | 'profiler'
-  | 'events';
+export type DevToolsStreamId = 'stats' | 'actors' | 'cluster' | 'mailboxes' | 'spans' | 'explain' | 'profiler' | 'events';
 
 /** Every stream id, for validation and iteration. */
 export const DEVTOOLS_STREAM_IDS: ReadonlyArray<DevToolsStreamId> = [
@@ -247,11 +239,7 @@ export function welcomeFrame(welcome: Omit<WelcomeFrame, 'kind' | 'protocolVersi
 }
 
 /** @internal */
-export function eventFrame(
-  stream: DevToolsStreamId,
-  sequenceNumber: number,
-  payload: DevToolsStreamPayload,
-): EventFrame {
+export function eventFrame(stream: DevToolsStreamId, sequenceNumber: number, payload: DevToolsStreamPayload): EventFrame {
   return { kind: 'event', stream, sequenceNumber, payload };
 }
 
@@ -261,14 +249,8 @@ export function responseFrame(requestId: number, result: unknown): ResponseFrame
 }
 
 /** @internal */
-export function errorFrame(
-  code: DevToolsErrorCode,
-  message: string,
-  requestId?: number,
-): ErrorFrame {
-  return requestId === undefined
-    ? { kind: 'error', code, message }
-    : { kind: 'error', code, message, requestId };
+export function errorFrame(code: DevToolsErrorCode, message: string, requestId?: number): ErrorFrame {
+  return requestId === undefined ? { kind: 'error', code, message } : { kind: 'error', code, message, requestId };
 }
 
 /* ------------------------------- decoding ------------------------------- */
@@ -297,9 +279,7 @@ export function decodeClientFrame(raw: unknown): DevToolsClientFrame | null {
     case 'unsubscribe':
       return isStreamId(frame['stream']) ? (frame as unknown as UnsubscribeFrame) : null;
     case 'request':
-      return Number.isInteger(frame['requestId']) && isRequestMethod(frame['method'])
-        ? (frame as unknown as RequestFrame)
-        : null;
+      return Number.isInteger(frame['requestId']) && isRequestMethod(frame['method']) ? (frame as unknown as RequestFrame) : null;
     default:
       return null;
   }
@@ -307,12 +287,10 @@ export function decodeClientFrame(raw: unknown): DevToolsClientFrame | null {
 
 /** True when `value` is a known stream id. */
 export function isStreamId(value: unknown): value is DevToolsStreamId {
-  return typeof value === 'string'
-    && DEVTOOLS_STREAM_IDS.includes(value as DevToolsStreamId);
+  return typeof value === 'string' && DEVTOOLS_STREAM_IDS.includes(value as DevToolsStreamId);
 }
 
 /** True when `value` is a known request method. */
 export function isRequestMethod(value: unknown): value is DevToolsRequestMethod {
-  return typeof value === 'string'
-    && DEVTOOLS_REQUEST_METHODS.includes(value as DevToolsRequestMethod);
+  return typeof value === 'string' && DEVTOOLS_REQUEST_METHODS.includes(value as DevToolsRequestMethod);
 }

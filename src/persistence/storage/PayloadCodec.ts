@@ -1,11 +1,5 @@
 import { isSerializerRegistry, SerializationError, type SerializerSource } from '../../serialization/Serializer.js';
-import {
-  decodeJsonTree,
-  encodeJsonTree,
-  fromBase64,
-  SERIALIZED_TAG,
-  toBase64,
-} from '../../serialization/JsonTree.js';
+import { decodeJsonTree, encodeJsonTree, fromBase64, SERIALIZED_TAG, toBase64 } from '../../serialization/JsonTree.js';
 
 /**
  * THE stored payload format for every journal, snapshot store and
@@ -62,10 +56,7 @@ export function decodePayload(text: string, source?: SerializerSource): unknown 
   try {
     parsed = JSON.parse(text);
   } catch (cause) {
-    throw new SerializationError(
-      `stored payload is not valid JSON: ${(cause as Error).message}`,
-      { cause },
-    );
+    throw new SerializationError(`stored payload is not valid JSON: ${(cause as Error).message}`, { cause });
   }
   const frame = serializedFrame(parsed);
   if (frame !== undefined) {
@@ -76,8 +67,8 @@ export function decodePayload(text: string, source?: SerializerSource): unknown 
       if (registered === undefined) {
         throw new SerializationError(
           `stored payload was written with serializer id ${frame.id}`
-          + `${frame.manifest ? ` (manifest '${frame.manifest}')` : ''},`
-          + ' which is not registered in the serialization registry this store reads through',
+            + `${frame.manifest ? ` (manifest '${frame.manifest}')` : ''},`
+            + ' which is not registered in the serialization registry this store reads through',
         );
       }
       return registered.fromBinary(fromBase64(frame.data), frame.manifest);
@@ -86,14 +77,14 @@ export function decodePayload(text: string, source?: SerializerSource): unknown 
     if (!serializer) {
       throw new SerializationError(
         `stored payload was written with serializer id ${frame.id}`
-        + `${frame.manifest ? ` (manifest '${frame.manifest}')` : ''},`
-        + ' but no serializer is configured for this store',
+          + `${frame.manifest ? ` (manifest '${frame.manifest}')` : ''},`
+          + ' but no serializer is configured for this store',
       );
     }
     if (serializer.id !== frame.id) {
       throw new SerializationError(
         `stored payload was written with serializer id ${frame.id}, but the`
-        + ` configured serializer is '${serializer.name}' (id ${serializer.id})`,
+          + ` configured serializer is '${serializer.name}' (id ${serializer.id})`,
       );
     }
     return serializer.fromBinary(fromBase64(frame.data), frame.manifest);

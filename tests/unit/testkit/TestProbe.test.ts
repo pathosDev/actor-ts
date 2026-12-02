@@ -7,7 +7,9 @@ describe('TestProbe basics', () => {
   test('captures messages in FIFO order', async () => {
     const tk = TestKit.create('probe-fifo');
     const probe = tk.createTestProbe();
-    probe.tell('a'); probe.tell('b'); probe.tell('c');
+    probe.tell('a');
+    probe.tell('b');
+    probe.tell('c');
     expect(probe.messageCount).toBe(3);
     expect(probe.hasMessage()).toBe(true);
     expect(await probe.receiveOne(50)).toBe('a');
@@ -23,13 +25,14 @@ describe('TestProbe basics', () => {
     probe.tell({ cmd: 'ping' });
     await probe.expectMessage({ cmd: 'ping' }, 100);
     probe.tell({ cmd: 'ping' });
-    await expect(probe.expectMessage({ cmd: 'pong' }, 100))
-      .rejects.toThrow(/expectMessage/);
+    await expect(probe.expectMessage({ cmd: 'pong' }, 100)).rejects.toThrow(/expectMessage/);
     await tk.shutdown();
   });
 
   test('expectMessageType checks instance', async () => {
-    class OrderPlaced { constructor(public readonly id: string) {} }
+    class OrderPlaced {
+      constructor(public readonly id: string) {}
+    }
     const tk = TestKit.create();
     const probe = tk.createTestProbe();
     probe.tell(new OrderPlaced('o-1'));
@@ -37,8 +40,7 @@ describe('TestProbe basics', () => {
     expect(message.id).toBe('o-1');
 
     probe.tell('not-an-OrderPlaced');
-    await expect(probe.expectMessageType(OrderPlaced, 100))
-      .rejects.toThrow(/expectMessageType/);
+    await expect(probe.expectMessageType(OrderPlaced, 100)).rejects.toThrow(/expectMessageType/);
 
     await tk.shutdown();
   });
@@ -61,7 +63,9 @@ describe('TestProbe basics', () => {
   test('receiveN fetches N messages in order', async () => {
     const tk = TestKit.create();
     const probe = tk.createTestProbe();
-    probe.tell(1); probe.tell(2); probe.tell(3);
+    probe.tell(1);
+    probe.tell(2);
+    probe.tell(3);
     expect(await probe.receiveN(3, 100)).toEqual([1, 2, 3]);
     await tk.shutdown();
   });
@@ -69,7 +73,9 @@ describe('TestProbe basics', () => {
   test('fishForMessage skips non-matching messages', async () => {
     const tk = TestKit.create();
     const probe = tk.createTestProbe();
-    probe.tell('noise-1'); probe.tell('target'); probe.tell('noise-2');
+    probe.tell('noise-1');
+    probe.tell('target');
+    probe.tell('noise-2');
     const got = await probe.fishForMessage((m): m is string => m === 'target', 200);
     expect(got).toBe('target');
     await tk.shutdown();
@@ -84,11 +90,9 @@ describe('TestProbe basics', () => {
 
   test('sender records the originator of the last message', async () => {
     const tk = TestKit.create();
-    const probeOptions = TestProbeOptions.create()
-      .withName('from');
+    const probeOptions = TestProbeOptions.create().withName('from');
     const probe = tk.createTestProbe(probeOptions);
-    const probeOptions2 = TestProbeOptions.create()
-      .withName('to');
+    const probeOptions2 = TestProbeOptions.create().withName('to');
     const to = tk.createTestProbe(probeOptions2);
     to.tell('msg', probe);
     await to.receiveOne(100);
@@ -98,11 +102,9 @@ describe('TestProbe basics', () => {
 
   test('reply sends to the last sender', async () => {
     const tk = TestKit.create();
-    const probeOptions = TestProbeOptions.create()
-      .withName('sender');
+    const probeOptions = TestProbeOptions.create().withName('sender');
     const sender = tk.createTestProbe(probeOptions);
-    const probeOptions2 = TestProbeOptions.create()
-      .withName('replier');
+    const probeOptions2 = TestProbeOptions.create().withName('replier');
     const replier = tk.createTestProbe(probeOptions2);
     replier.tell('ping', sender);
     await replier.receiveOne(100);
@@ -121,7 +123,8 @@ describe('TestProbe basics', () => {
   test('clearInbox drops buffered messages', async () => {
     const tk = TestKit.create();
     const probe = tk.createTestProbe();
-    probe.tell('a'); probe.tell('b');
+    probe.tell('a');
+    probe.tell('b');
     probe.clearInbox();
     await probe.expectNoMessage(30);
     await tk.shutdown();
@@ -131,7 +134,9 @@ describe('TestProbe basics', () => {
 describe('TestProbe integrates with real actors', () => {
   test('an actor can reply to a probe as if it were a regular ref', async () => {
     class Echo extends Actor<string> {
-      override onReceive(m: string): void { this.sender.forEach((__s) => __s.tell(`echo:${m}`)); }
+      override onReceive(m: string): void {
+        this.sender.forEach((__s) => __s.tell(`echo:${m}`));
+      }
     }
     const tk = TestKit.create();
     const probe = tk.createTestProbe();
@@ -145,18 +150,23 @@ describe('TestProbe integrates with real actors', () => {
 describe('TestKit.within', () => {
   test('passes when the body finishes inside the window', async () => {
     const tk = TestKit.create();
-    // The elapsed time IS the assertion: the body has to finish inside the 100 ms
-    // window, so it needs to take a real but smaller amount of time.
-    await tk.within(100, async () => { await Bun.sleep(10); });
+    await tk.within(100, async () => {
+      // The elapsed time IS the assertion: the body has to finish inside the 100 ms
+      // window, so it needs to take a real but smaller amount of time.
+      await Bun.sleep(10);
+    });
     await tk.shutdown();
   });
 
   test('throws when the body exceeds the window', async () => {
     const tk = TestKit.create();
-    // The elapsed time IS the assertion, in the other direction: the body has to
-    // overrun the 20 ms window for `within` to reject.
-    await expect(tk.within(20, async () => { await Bun.sleep(50); }))
-      .rejects.toThrow(/exceeded/);
+    await expect(
+      tk.within(20, async () => {
+        // The elapsed time IS the assertion, in the other direction: the body has to
+        // overrun the 20 ms window for `within` to reject.
+        await Bun.sleep(50);
+      }),
+    ).rejects.toThrow(/exceeded/);
     await tk.shutdown();
   });
 });

@@ -46,8 +46,7 @@ describe('expectExactOptions', () => {
     // Everything short of descending is satisfied: the value, and the top level.
     expect(holed).toEqual({ failureDetector: { downAfterMs: 900 } });
     expect(Object.keys(holed)).toEqual(['failureDetector']);
-    expect(() => expectExactOptions(holed, { failureDetector: { downAfterMs: 900 } }))
-      .toThrow(/own keys differ/);
+    expect(() => expectExactOptions(holed, { failureDetector: { downAfterMs: 900 } })).toThrow(/own keys differ/);
   });
 
   test('fails on a hole inside an object held in a list', () => {
@@ -57,7 +56,7 @@ describe('expectExactOptions', () => {
     expect(() => expectExactOptions(holed, { routes: [{ path: '/a' }] })).toThrow(/own keys differ/);
   });
 
-  test('fails on an undefined list item, which bun\'s toEqual lets through as well', () => {
+  test("fails on an undefined list item, which bun's toEqual lets through as well", () => {
     const holed: ReaderResult = { seeds: ['app@10.0.0.5:2552', undefined] };
 
     expect(holed).toEqual({ seeds: ['app@10.0.0.5:2552'] });
@@ -89,8 +88,9 @@ describe('expectExactOptions', () => {
     }
 
     expectExactOptions<object>(new FieldBag().withMaxTopics(8), { maxTopics: 8 });
-    expect(() => expectExactOptions<object>(new FieldBag().withMaxTopics(8), { maxTopics: 8, gossipIntervalMs: undefined }))
-      .toThrow(/own keys differ/);
+    expect(() =>
+      expectExactOptions<object>(new FieldBag().withMaxTopics(8), { maxTopics: 8, gossipIntervalMs: undefined }),
+    ).toThrow(/own keys differ/);
   });
 
   test('an asymmetric matcher in the expected object is a leaf, not a block to descend into', () => {
@@ -126,7 +126,9 @@ describe('ownKeyPaths', () => {
     }
     class FieldBag {
       downing = new Provider();
-      withNothing(): this { return this; }
+      withNothing(): this {
+        return this;
+      }
     }
 
     // The builder's own field is listed; the provider it holds is a leaf, so

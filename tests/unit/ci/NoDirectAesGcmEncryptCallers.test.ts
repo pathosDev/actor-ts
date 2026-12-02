@@ -91,16 +91,16 @@ describe('no direct caller of aesGcmEncrypt / randomIv in src/ (#1049)', () => {
       'const iv = randomIv();',
       'await aesGcmEncrypt(subkey, iv, first);',
     ].join('\n');
-    expect(forbiddenReferencesIn('planted.ts', planted).map((finding) => `${finding.line} ${finding.name}`))
-      .toEqual(['1 aesGcmEncrypt', '1 randomIv', '2 randomIv', '3 aesGcmEncrypt']);
+    expect(forbiddenReferencesIn('planted.ts', planted).map((finding) => `${finding.line} ${finding.name}`)).toEqual([
+      '1 aesGcmEncrypt',
+      '1 randomIv',
+      '2 randomIv',
+      '3 aesGcmEncrypt',
+    ]);
   });
 
   test('the safe wrapper and look-alike names are not findings', () => {
-    const benign = [
-      'await aesGcmEncryptSafe(subkey, plaintext);',
-      'const randomIvLength = 12;',
-      'myRandomIv();',
-    ].join('\n');
+    const benign = ['await aesGcmEncryptSafe(subkey, plaintext);', 'const randomIvLength = 12;', 'myRandomIv();'].join('\n');
     expect(forbiddenReferencesIn('benign.ts', benign)).toEqual([]);
   });
 });

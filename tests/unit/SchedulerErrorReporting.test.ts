@@ -35,7 +35,9 @@ class RecordingRef extends ActorRef<unknown> {
     super();
     this.path = new ActorPath('', null, 'test-sys').child(pathName);
   }
-  tell(message: unknown): void { this.received.push(message); }
+  tell(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
 /** The system logger, kept so the test can read what was written to it. */
@@ -47,15 +49,23 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   debug(_message: string): void {}
   info(_message: string): void {}
   warn(_message: string): void {}
-  error(message: string, ...args: unknown[]): void { this.sink.errors.push({ message, args }); }
+  error(message: string, ...args: unknown[]): void {
+    this.sink.errors.push({ message, args });
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 /**
@@ -70,7 +80,9 @@ class RecordingLogger implements Logger {
  * observe it, and it is the same method the guard calls.
  */
 class ReportableScheduler extends Scheduler {
-  reportDirectly(error: unknown): void { this.reportTaskError(error); }
+  reportDirectly(error: unknown): void {
+    this.reportTaskError(error);
+  }
 }
 
 let consoleErrors: unknown[][];
@@ -78,29 +90,30 @@ const originalConsoleError = console.error;
 
 beforeEach(() => {
   consoleErrors = [];
-  console.error = ((...args: unknown[]) => { consoleErrors.push(args); }) as typeof console.error;
+  console.error = ((...args: unknown[]) => {
+    consoleErrors.push(args);
+  }) as typeof console.error;
 });
 
 afterEach(() => {
   console.error = originalConsoleError;
 });
 
-const quietSystemOptions = (): ActorSystemOptions => ActorSystemOptions.create()
-  .withLogger(new NoopLogger())
-  .withLogLevel(LogLevel.Off);
+const quietSystemOptions = (): ActorSystemOptions =>
+  ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 
 describe('scheduler failures reach the logger and the EventStream (#678)', () => {
   test('a throwing scheduleOnceFunction task is logged and published, not printed', async () => {
     const logger = new RecordingLogger();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(logger)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create('scheduler-error-once', systemOptions);
     try {
       const probe = new RecordingRef('probe');
       system.eventStream.subscribe(probe, SchedulerError);
 
-      system.scheduler.scheduleOnceFunction(1, () => { throw new Error('boom'); });
+      system.scheduler.scheduleOnceFunction(1, () => {
+        throw new Error('boom');
+      });
       await awaitCondition(() => probe.received.length === 1, {
         timeoutMs: 4_000,
         label: 'the failed scheduled task was published on the event stream',
@@ -128,9 +141,7 @@ describe('scheduler failures reach the logger and the EventStream (#678)', () =>
 
   test('a throwing tick is reported and the repeating schedule survives it', async () => {
     const logger = new RecordingLogger();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(logger)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create('scheduler-error-fixed-rate', systemOptions);
     try {
       const probe = new RecordingRef('probe');
@@ -164,7 +175,9 @@ describe('scheduler failures reach the logger and the EventStream (#678)', () =>
       const probe = new RecordingRef('probe');
       system.eventStream.subscribe(probe, SchedulerError);
 
-      system.scheduler.scheduleOnceFunction(1, () => { throw 'a bare string'; });
+      system.scheduler.scheduleOnceFunction(1, () => {
+        throw 'a bare string';
+      });
       await awaitCondition(() => probe.received.length === 1, {
         timeoutMs: 4_000,
         label: 'the non-Error throw was published',
@@ -184,7 +197,9 @@ describe('the console is the last resort, not a second channel (#678)', () => {
     const scheduler = new Scheduler();
     try {
       expect(scheduler.onError).toBeUndefined();
-      scheduler.scheduleOnceFunction(1, () => { throw new Error('nobody wired a sink'); });
+      scheduler.scheduleOnceFunction(1, () => {
+        throw new Error('nobody wired a sink');
+      });
       await awaitCondition(() => consoleErrors.length === 1, {
         timeoutMs: 4_000,
         label: 'the sink-less scheduler fell back to the console',
@@ -199,8 +214,12 @@ describe('the console is the last resort, not a second channel (#678)', () => {
   test('a sink that throws does not destroy the original error', async () => {
     const scheduler = new Scheduler();
     try {
-      scheduler.onError = () => { throw new Error('the sink is broken too'); };
-      scheduler.scheduleOnceFunction(1, () => { throw new Error('the original'); });
+      scheduler.onError = () => {
+        throw new Error('the sink is broken too');
+      };
+      scheduler.scheduleOnceFunction(1, () => {
+        throw new Error('the original');
+      });
       await awaitCondition(() => consoleErrors.length === 2, {
         timeoutMs: 4_000,
         label: 'both the original failure and the sink failure were printed',
@@ -220,7 +239,9 @@ describe('the sink ActorSystem installs on its scheduler (#678)', () => {
   test('a sink the caller already wired is not taken over', async () => {
     const scheduler = new Scheduler();
     const mine: unknown[] = [];
-    scheduler.onError = (error) => { mine.push(error); };
+    scheduler.onError = (error) => {
+      mine.push(error);
+    };
 
     const systemOptions = ActorSystemOptions.create()
       .withScheduler(scheduler)
@@ -231,7 +252,9 @@ describe('the sink ActorSystem installs on its scheduler (#678)', () => {
       const probe = new RecordingRef('probe');
       system.eventStream.subscribe(probe, SchedulerError);
 
-      scheduler.scheduleOnceFunction(1, () => { throw new Error('mine to report'); });
+      scheduler.scheduleOnceFunction(1, () => {
+        throw new Error('mine to report');
+      });
       await awaitCondition(() => mine.length === 1, {
         timeoutMs: 4_000,
         label: "the caller's own sink saw the failure",
@@ -271,10 +294,7 @@ describe('ManualScheduler reports through the slot it inherits (#678)', () => {
   test('a throwing task reaches the system that borrowed the scheduler', async () => {
     const logger = new RecordingLogger();
     const scheduler = new ManualScheduler();
-    const systemOptions = ActorSystemOptions.create()
-      .withScheduler(scheduler)
-      .withLogger(logger)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withScheduler(scheduler).withLogger(logger).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create('manual-scheduler-errors', systemOptions);
     try {
       const probe = new RecordingRef('probe');
@@ -285,8 +305,12 @@ describe('ManualScheduler reports through the slot it inherits (#678)', () => {
       // leave this assertion failing while every other test in this file
       // passed.  Virtual time, so nothing here waits on a clock.
       let subsequent = 0;
-      scheduler.scheduleOnceFunction(5, () => { throw new Error('oops'); });
-      scheduler.scheduleOnceFunction(10, () => { subsequent++; });
+      scheduler.scheduleOnceFunction(5, () => {
+        throw new Error('oops');
+      });
+      scheduler.scheduleOnceFunction(10, () => {
+        subsequent++;
+      });
       scheduler.advance(50);
 
       expect(subsequent).toBe(1);
@@ -301,7 +325,9 @@ describe('ManualScheduler reports through the slot it inherits (#678)', () => {
 
   test('with no system it falls back to the console, like its base class', () => {
     const scheduler = new ManualScheduler();
-    scheduler.scheduleOnceFunction(5, () => { throw new Error('unsupervised'); });
+    scheduler.scheduleOnceFunction(5, () => {
+      throw new Error('unsupervised');
+    });
     scheduler.advance(10);
 
     expect(consoleErrors.length).toBe(1);

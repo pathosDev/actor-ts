@@ -17,7 +17,7 @@ import {
  */
 export class PostgresDurableStateStore extends RelationalDurableStateStore {
   constructor(options: PostgresDurableStateStoreOptions = {}) {
-    const resolvedOptions = (options as PostgresDurableStateStoreOptionsType);
+    const resolvedOptions = options as PostgresDurableStateStoreOptionsType;
     new PostgresDurableStateStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'PostgresDurableStateStore',

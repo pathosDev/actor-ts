@@ -27,17 +27,25 @@ class TickingLogger implements Logger {
   }
 
   /** Deliberately leaves its ticker alone, so the test sees what the system itself released. */
-  async close(): Promise<void> { this.closed += 1; }
+  async close(): Promise<void> {
+    this.closed += 1;
+  }
 
   debug(): void {}
   info(): void {}
   warn(): void {}
   error(): void {}
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 }
 
-function createWith(configure: (options: ReturnType<typeof ActorSystemOptions.create>) => ReturnType<typeof ActorSystemOptions.create>): { error: unknown; logger: TickingLogger } {
+function createWith(
+  configure: (options: ReturnType<typeof ActorSystemOptions.create>) => ReturnType<typeof ActorSystemOptions.create>,
+): { error: unknown; logger: TickingLogger } {
   const logger = new TickingLogger();
   let error: unknown;
   try {
@@ -58,9 +66,11 @@ describe('a construction that fails after the logger is attached releases it (#1
   });
 
   test('the same value through HOCON is released the same way', () => {
-    const { error, logger } = createWith((options) => options.withConfig({
-      'actor-ts': { 'dead-letters': { 'max-entries': -1 } },
-    }));
+    const { error, logger } = createWith((options) =>
+      options.withConfig({
+        'actor-ts': { 'dead-letters': { 'max-entries': -1 } },
+      }),
+    );
     expect(error).toBeDefined();
     expect(logger.ticker!.isCancelled).toBe(true);
     expect(logger.closed).toBe(1);

@@ -142,7 +142,11 @@ export const ROUNDS_DIRECTORY = join(RESULTS_DIRECTORY, '.rounds');
  * second overwrite the first.
  */
 export function resultFileName(framework: FrameworkIdentity, runtime: RuntimeIdentity): string {
-  const slug = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const slug = (value: string): string =>
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
   return `${slug(framework.name)}-${slug(runtime.name)}.json`;
 }
 

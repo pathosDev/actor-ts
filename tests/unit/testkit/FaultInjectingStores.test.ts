@@ -30,7 +30,11 @@ async function rejection(promise: Promise<unknown>): Promise<unknown> {
 
 async function seeded(events: number): Promise<InMemoryJournal> {
   const journal = new InMemoryJournal();
-  await journal.append('p', Array.from({ length: events }, (_, i) => ({ event: i + 1 })), 0);
+  await journal.append(
+    'p',
+    Array.from({ length: events }, (_, i) => ({ event: i + 1 })),
+    0,
+  );
   return journal;
 }
 
@@ -56,9 +60,7 @@ describe('FaultInjectingJournal — the script', () => {
   });
 
   test('lets failAfterCalls scripted calls through, then fails every later one', async () => {
-    const journalFaults = FaultInjectingJournalOptions.create()
-      .withFailOn('read')
-      .withFailAfterCalls(2);
+    const journalFaults = FaultInjectingJournalOptions.create().withFailOn('read').withFailAfterCalls(2);
     const journal = new FaultInjectingJournal(await seeded(1), journalFaults);
     await journal.read('p', 1);
     await journal.read('p', 1);
@@ -69,9 +71,7 @@ describe('FaultInjectingJournal — the script', () => {
   });
 
   test('counts failAfterCalls across every scripted operation together', async () => {
-    const journalFaults = FaultInjectingJournalOptions.create()
-      .withFailOn('read', 'highestSeq')
-      .withFailAfterCalls(1);
+    const journalFaults = FaultInjectingJournalOptions.create().withFailOn('read', 'highestSeq').withFailAfterCalls(1);
     const journal = new FaultInjectingJournal(await seeded(1), journalFaults);
     await journal.read('p', 1);
     const error = await rejection(journal.highestSeq('p'));
@@ -79,9 +79,7 @@ describe('FaultInjectingJournal — the script', () => {
   });
 
   test('failOnce fails one call and passes every later one', async () => {
-    const journalFaults = FaultInjectingJournalOptions.create()
-      .withFailOn('highestSeq')
-      .withFailOnce();
+    const journalFaults = FaultInjectingJournalOptions.create().withFailOn('highestSeq').withFailOnce();
     const journal = new FaultInjectingJournal(await seeded(1), journalFaults);
     await rejection(journal.highestSeq('p'));
     expect(await journal.highestSeq('p')).toBe(1);
@@ -102,9 +100,7 @@ describe('FaultInjectingJournal — the script', () => {
 
   test("'after-operation' performs the append and still rejects — the lost acknowledgement", async () => {
     const inner = await seeded(1);
-    const journalFaults = FaultInjectingJournalOptions.create()
-      .withFailOn('append')
-      .withFailurePoint('after-operation');
+    const journalFaults = FaultInjectingJournalOptions.create().withFailOn('append').withFailurePoint('after-operation');
     const journal = new FaultInjectingJournal(inner, journalFaults);
     await rejection(journal.append('p', [{ event: 2 }], 1));
     expect(await inner.highestSeq('p')).toBe(2);
@@ -162,9 +158,16 @@ describe('FaultInjectingJournal — what it forwards', () => {
         calls.push(`persistenceIdsPaginated ${after} ${limit}`);
         return ['q'];
       },
-      storageIdentity: async () => { calls.push('storageIdentity'); return 'journal-identity'; },
-      start: async () => { calls.push('start'); },
-      close: async () => { calls.push('close'); },
+      storageIdentity: async () => {
+        calls.push('storageIdentity');
+        return 'journal-identity';
+      },
+      start: async () => {
+        calls.push('start');
+      },
+      close: async () => {
+        calls.push('close');
+      },
     };
     const wrapped = new FaultInjectingJournal(full);
 
@@ -205,9 +208,7 @@ describe('FaultInjectingSnapshotStore', () => {
 
   test("'after-operation' writes the snapshot and still rejects", async () => {
     const inner = new InMemorySnapshotStore();
-    const snapshotFaults = FaultInjectingSnapshotStoreOptions.create()
-      .withFailOn('save')
-      .withFailurePoint('after-operation');
+    const snapshotFaults = FaultInjectingSnapshotStoreOptions.create().withFailOn('save').withFailurePoint('after-operation');
     const store = new FaultInjectingSnapshotStore(inner, snapshotFaults);
     await rejection(store.save('p', 3, { n: 1 }));
     const latest = await inner.loadLatest('p');
@@ -250,9 +251,7 @@ describe('FaultInjectingSnapshotStore', () => {
 
   test('withError returns the builder, and a failing call rejects with the error it builds', async () => {
     const builder = FaultInjectingSnapshotStoreOptions.create();
-    const snapshotFaults = builder
-      .withFailOn('save')
-      .withError((operation) => new RangeError(`no ${operation} today`));
+    const snapshotFaults = builder.withFailOn('save').withError((operation) => new RangeError(`no ${operation} today`));
     expect(snapshotFaults).toBe(builder);
     const store = new FaultInjectingSnapshotStore(new InMemorySnapshotStore(), snapshotFaults);
 
@@ -271,10 +270,20 @@ describe('FaultInjectingSnapshotStore — what it forwards', () => {
       loadLatest: (persistenceId, options) => inner.loadLatest(persistenceId, options),
       loadBefore: (persistenceId, seq, options) => inner.loadBefore(persistenceId, seq, options),
       delete: (persistenceId, toSeq) => inner.delete(persistenceId, toSeq),
-      encryptsAtRest: (persistenceId) => { calls.push(`encryptsAtRest ${persistenceId}`); return true; },
-      storageIdentity: async () => { calls.push('storageIdentity'); return 'snapshot-identity'; },
-      start: async () => { calls.push('start'); },
-      close: async () => { calls.push('close'); },
+      encryptsAtRest: (persistenceId) => {
+        calls.push(`encryptsAtRest ${persistenceId}`);
+        return true;
+      },
+      storageIdentity: async () => {
+        calls.push('storageIdentity');
+        return 'snapshot-identity';
+      },
+      start: async () => {
+        calls.push('start');
+      },
+      close: async () => {
+        calls.push('close');
+      },
     };
     const wrapped = new FaultInjectingSnapshotStore(full);
 

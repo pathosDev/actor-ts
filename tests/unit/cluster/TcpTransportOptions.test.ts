@@ -165,27 +165,23 @@ describe('TcpTransportOptionsBuilder (#1434)', () => {
 });
 
 describe('TcpTransportOptionsValidator — the fields the bag was introduced for (#1434)', () => {
-  const check = (settings: Partial<TcpTransportOptionsType>): void =>
-    new TcpTransportOptionsValidator().validate(settings);
+  const check = (settings: Partial<TcpTransportOptionsType>): void => new TcpTransportOptionsValidator().validate(settings);
 
   test('maxFrameBytes is a positive integer', () => {
     for (const refused of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => check({ maxFrameBytes: refused }))
-        .toThrow(/^TcpTransportOptions: maxFrameBytes must be an integer >= 1/);
+      expect(() => check({ maxFrameBytes: refused })).toThrow(/^TcpTransportOptions: maxFrameBytes must be an integer >= 1/);
     }
     expect(() => check({ maxFrameBytes: 1 })).not.toThrow();
   });
 
   test('bindHost is a non-empty string', () => {
-    expect(() => check({ bindHost: '' }))
-      .toThrow(/^TcpTransportOptions: bindHost must be a non-empty string/);
+    expect(() => check({ bindHost: '' })).toThrow(/^TcpTransportOptions: bindHost must be a non-empty string/);
     expect(() => check({ bindHost: '0.0.0.0' })).not.toThrow();
   });
 
   test('bindPort is a non-negative integer, so 0 still asks for an ephemeral port', () => {
     for (const refused of [-1, 1.5, Number.NaN]) {
-      expect(() => check({ bindPort: refused }))
-        .toThrow(/^TcpTransportOptions: bindPort must be an integer >= 0/);
+      expect(() => check({ bindPort: refused })).toThrow(/^TcpTransportOptions: bindPort must be an integer >= 0/);
     }
     // `0` is how the suites here bind without colliding; the advertised port,
     // the one that has to be a real TCP port, is `self.port`.
@@ -217,8 +213,18 @@ describe('the connect deadline may not exceed the handshake deadline (#1475)', (
   type DeadlinePair = { readonly connectTimeoutMs?: number; readonly handshakeTimeoutMs?: number };
 
   const validators: ReadonlyArray<readonly [string, (s: DeadlinePair) => void]> = [
-    ['TcpTransportOptions', (s) => { new TcpTransportOptionsValidator().validate(s); }],
-    ['ClusterOptions', (s) => { new ClusterOptionsValidator().validate(s); }],
+    [
+      'TcpTransportOptions',
+      (s) => {
+        new TcpTransportOptionsValidator().validate(s);
+      },
+    ],
+    [
+      'ClusterOptions',
+      (s) => {
+        new ClusterOptionsValidator().validate(s);
+      },
+    ],
   ];
 
   /** The refusal `check` throws for `settings`, or `null` when it accepts them. */
@@ -262,8 +268,9 @@ describe('the connect deadline may not exceed the handshake deadline (#1475)', (
 
   test.each(validators)('%s: the connect deadline has no "off" spelling either', (_name, check) => {
     for (const refused of [0, -1, Number.NaN]) {
-      expect(refusalOf(check, { connectTimeoutMs: refused })!.message)
-        .toContain('connectTimeoutMs must be a positive finite number');
+      expect(refusalOf(check, { connectTimeoutMs: refused })!.message).toContain(
+        'connectTimeoutMs must be a positive finite number',
+      );
     }
   });
 
@@ -271,13 +278,11 @@ describe('the connect deadline may not exceed the handshake deadline (#1475)', (
     expect(findConnectDeadlineOrderingViolation({})).toBeUndefined();
     expect(findConnectDeadlineOrderingViolation({ handshakeTimeoutMs: 10 })).toBeUndefined();
     expect(findConnectDeadlineOrderingViolation({ connectTimeoutMs: HANDSHAKE_TIMEOUT_MS })).toBeUndefined();
-    expect(findConnectDeadlineOrderingViolation({ connectTimeoutMs: HANDSHAKE_TIMEOUT_MS + 1 })?.field)
-      .toBe('connectTimeoutMs');
+    expect(findConnectDeadlineOrderingViolation({ connectTimeoutMs: HANDSHAKE_TIMEOUT_MS + 1 })?.field).toBe('connectTimeoutMs');
   });
 
   test('a transport with no connect deadline of its own runs the handshake one', () => {
-    expect(resolved(new TcpTransport(self, new NoopLogger(), { handshakeTimeoutMs: 1_500 })).connectTimeoutMs)
-      .toBe(1_500);
+    expect(resolved(new TcpTransport(self, new NoopLogger(), { handshakeTimeoutMs: 1_500 })).connectTimeoutMs).toBe(1_500);
     expect(resolved(new TcpTransport(self, new NoopLogger())).connectTimeoutMs).toBe(HANDSHAKE_TIMEOUT_MS);
   });
 });

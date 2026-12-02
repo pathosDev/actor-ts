@@ -19,7 +19,15 @@ export async function run({ actorTs, loadEntry }) {
   const system = ActorSystem.create('smoke-unbind-on-terminate', systemOptions);
   let binding;
   try {
-    binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(path('alive', get(() => complete(200, 'yes'))));
+    binding = await system
+      .extension(HttpExtensionId)
+      .newServerAt('127.0.0.1', 0)
+      .bind(
+        path(
+          'alive',
+          get(() => complete(200, 'yes')),
+        ),
+      );
   } catch (e) {
     await system.terminate();
     console.log(`  (skipped: could not bind an HTTP server on this runtime — ${e.message})`);
@@ -37,7 +45,9 @@ export async function run({ actorTs, loadEntry }) {
     const after = await fetch(url, { signal: AbortSignal.timeout(1_000) });
     await after.text();
     answered = true;
-  } catch { /* refused: what terminate() must leave */ }
+  } catch {
+    /* refused: what terminate() must leave */
+  }
   assert(!answered, 'the server still answered after terminate() resolved');
 }
 

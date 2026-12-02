@@ -35,9 +35,7 @@ class Swapper extends Actor<Message> {
 }
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-become', systemOptions);
   const ref = system.spawnAnonymous(Swapper);
 

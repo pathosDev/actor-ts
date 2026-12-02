@@ -22,12 +22,8 @@
  *   convergence reached: every replica sees value=1110
  */
 import { match } from 'ts-pattern';
-import {
-  Actor,
-} from '../../src/index.js';
-import {
-  ReplicatedEventSourcedActor,
-} from '../../src/persistence/index.js';
+import { Actor } from '../../src/index.js';
+import { ReplicatedEventSourcedActor } from '../../src/persistence/index.js';
 import { MultiNodeSpec } from '../../src/testkit/MultiNodeSpec.js';
 
 type Command = { kind: 'add'; amount: number };
@@ -39,9 +35,13 @@ class ReplicatedCounter extends ReplicatedEventSourcedActor<Command, Event, Stat
 
   // No cluster in the constructor: the base class reads it off the
   // ActorSystem, and `replicaId` defaults to this node's address.
-  constructor(private readonly label: string) { super(); }
+  constructor(private readonly label: string) {
+    super();
+  }
 
-  initialState(): State { return { value: 0 }; }
+  initialState(): State {
+    return { value: 0 };
+  }
 
   onEvent(s: State, e: Event): State {
     return match(e)
@@ -67,10 +67,14 @@ class ReplicatedCounter extends ReplicatedEventSourcedActor<Command, Event, Stat
   }
 
   /** Test/example hook to read the local view of the value. */
-  getValue(): number { return this.state.value; }
+  getValue(): number {
+    return this.state.value;
+  }
 
   /** Faster gossip than production default so the example wraps quickly. */
-  protected override pubsubGossipIntervalMs(): number { return 80; }
+  protected override pubsubGossipIntervalMs(): number {
+    return 80;
+  }
 }
 
 async function main(): Promise<void> {
@@ -81,38 +85,29 @@ async function main(): Promise<void> {
   });
 
   await spec.start();
-  await Promise.all([
-    spec.awaitMembers('a', 3),
-    spec.awaitMembers('b', 3),
-    spec.awaitMembers('c', 3),
-  ]);
+  await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
   // Spawn one ReplicatedCounter per role.  They share a persistenceId,
   // so every event any replica writes lands in every other replica's
   // canonical history via PubSub.
   const instances = new Map<string, ReplicatedCounter>();
   for (const role of ['a', 'b', 'c'] as const) {
-    const ref = spec.systemFor(role).spawn(
-      () => {
-        const inst = new ReplicatedCounter(role);
-        instances.set(role, inst);
-        return inst as unknown as Actor<Command>;
-      },
-      `counter-${role}`,
-    );
+    const ref = spec.systemFor(role).spawn(() => {
+      const inst = new ReplicatedCounter(role);
+      instances.set(role, inst);
+      return inst as unknown as Actor<Command>;
+    }, `counter-${role}`);
     // Wait for subscriptions to propagate (push-to-random-peer
     // gossip in a 3-node mesh — 2 s is plenty for the example).
     if (role === 'c') await Bun.sleep(2_000);
-    void ref;  // keep reference alive
+    void ref; // keep reference alive
   }
 
   // Each replica issues one persist; they fan out via PubSub and
   // every replica's state should converge to 10 + 100 + 1000 = 1110.
   for (const role of ['a', 'b', 'c'] as const) {
     const ref = spec.systemFor(role).actorSelection(`/user/counter-${role}`);
-    await ref.resolveOne(2_000).then((r) =>
-      r.tell({ kind: 'add', amount: role === 'a' ? 10 : role === 'b' ? 100 : 1_000 }),
-    );
+    await ref.resolveOne(2_000).then((r) => r.tell({ kind: 'add', amount: role === 'a' ? 10 : role === 'b' ? 100 : 1_000 }));
   }
 
   // Wait for convergence.
@@ -130,9 +125,11 @@ async function main(): Promise<void> {
 
   const allConverged = ['a', 'b', 'c'].every((r) => instances.get(r)!.getValue() === 1_110);
   // eslint-disable-next-line no-console
-  console.log(allConverged
-    ? 'convergence reached: every replica sees value=1110'
-    : 'WARNING: replicas did not converge — re-run or increase the wait');
+  console.log(
+    allConverged
+      ? 'convergence reached: every replica sees value=1110'
+      : 'WARNING: replicas did not converge — re-run or increase the wait',
+  );
 
   await spec.stop();
 }

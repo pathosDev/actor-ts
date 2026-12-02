@@ -62,16 +62,18 @@ class CountingJournal implements Journal {
 
   constructor(private readonly inner: InMemoryJournal) {}
 
-  append<E>(
-    persistenceId: string, entries: ReadonlyArray<JournalEntry<E>>, expectedSeq: number,
-  ): Promise<PersistentEvent<E>[]> {
+  append<E>(persistenceId: string, entries: ReadonlyArray<JournalEntry<E>>, expectedSeq: number): Promise<PersistentEvent<E>[]> {
     return this.inner.append(persistenceId, entries, expectedSeq);
   }
   read<E>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]> {
     return this.inner.read<E>(persistenceId, fromSeq, toSeq);
   }
-  highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.inner.highestSeq(persistenceId);
+  }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
 
   persistenceIds(): Promise<string[]> {
     this.fullListCalls++;
@@ -89,17 +91,21 @@ class CountingJournal implements Journal {
 class UnpaginatedJournal implements Journal {
   constructor(private readonly inner: InMemoryJournal) {}
 
-  append<E>(
-    persistenceId: string, entries: ReadonlyArray<JournalEntry<E>>, expectedSeq: number,
-  ): Promise<PersistentEvent<E>[]> {
+  append<E>(persistenceId: string, entries: ReadonlyArray<JournalEntry<E>>, expectedSeq: number): Promise<PersistentEvent<E>[]> {
     return this.inner.append(persistenceId, entries, expectedSeq);
   }
   read<E>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]> {
     return this.inner.read<E>(persistenceId, fromSeq, toSeq);
   }
-  highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.inner.highestSeq(persistenceId);
+  }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 }
 
 describe('currentPersistenceIdsPaginated — InMemoryQuery', () => {
@@ -142,9 +148,7 @@ describe('currentPersistenceIdsPaginated — InMemoryQuery', () => {
     const journal = new InMemoryJournal();
     await seed(journal);
     const query = new InMemoryQuery(journal);
-    const resumed = await collect(
-      query.currentPersistenceIdsPaginated({ afterPersistenceId: SORTED[1], pageSize: 2 }),
-    );
+    const resumed = await collect(query.currentPersistenceIdsPaginated({ afterPersistenceId: SORTED[1], pageSize: 2 }));
     expect(resumed).toEqual(SORTED.slice(2));
   });
 
@@ -270,7 +274,8 @@ describe('allPersistenceIds — poll path (journal without an event bus)', () =>
     await awaitCondition(() => seen.length === 1, { label: 'the first sweep delivered account-1' });
     await journal.append('account-2', [{ event: {} }], 0);
     await awaitCondition(() => seen.length === 2, {
-      timeoutMs: 4_000, label: 'a later sweep picked up account-2',
+      timeoutMs: 4_000,
+      label: 'a later sweep picked up account-2',
     });
 
     await iterator.return!();
@@ -307,8 +312,7 @@ describe('allPersistenceIds — poll path (journal without an event bus)', () =>
 
   test('return() clears the pending poll timer instead of waiting it out', async () => {
     const journal = new UnpaginatedJournal(new InMemoryJournal());
-    const iterator = new InMemoryQuery(journal)
-      .allPersistenceIds({ pollIntervalMs: 60_000 })[Symbol.asyncIterator]();
+    const iterator = new InMemoryQuery(journal).allPersistenceIds({ pollIntervalMs: 60_000 })[Symbol.asyncIterator]();
     // Empty journal: the first `next()` parks on the poll timer forever.
     const pending = iterator.next();
     const started = performance.now();
@@ -392,7 +396,8 @@ describe('Backend parity — the push-downs agree with persistenceIdPage', () =>
     await awaitCondition(() => seen.length === 2, { label: 'the sweep delivered both ids' });
     await journal.append('c', [{ event: {} }], 0);
     await awaitCondition(() => seen.length === 3, {
-      timeoutMs: 4_000, label: 'a later sweep picked up the third id',
+      timeoutMs: 4_000,
+      label: 'a later sweep picked up the third id',
     });
 
     await iterator.return!();

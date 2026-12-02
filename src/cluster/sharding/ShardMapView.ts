@@ -79,11 +79,7 @@ export type ShardMapViewAssignment = {
  *   `Cluster`.
  * @param takenAt Wall-clock millis to stamp the view with.
  */
-export function shardMapViewOf(
-  event: ShardMapChanged,
-  leader: string,
-  takenAt: number,
-): ShardMapView {
+export function shardMapViewOf(event: ShardMapChanged, leader: string, takenAt: number): ShardMapView {
   const shardsByRegion = new Map<string, number[]>();
   for (const region of event.regions) shardsByRegion.set(region.key, []);
   const shardHome: ShardMapViewAssignment[] = [];

@@ -48,7 +48,10 @@ afterEach(async () => {
   }
 });
 
-const routes = path('', get(() => completeText(200, 'ok')));
+const routes = path(
+  '',
+  get(() => completeText(200, 'ok')),
+);
 
 const INERT_BLOCK = `
   max-connections = 5
@@ -101,7 +104,7 @@ describe('a configured server bound the backend did not install is reported at b
     expect(warnedAt).toBeGreaterThan(boundAt);
   });
 
-  test('the binding bind() returns carries the backend\'s report', async () => {
+  test("the binding bind() returns carries the backend's report", async () => {
     const { binding } = await bindUnder(onBackend('hono', INERT_BLOCK));
 
     // The two caps fixed when the server is built are absent rather than
@@ -128,12 +131,15 @@ describe('a configured server bound the backend did not install is reported at b
     expect(warnings[0]).toContain('"hono"');
   });
 
-  test.each(['fastify', 'express'])('max-header-bytes is in effect on %s, which builds its server with it, and nothing is said', async (backend) => {
-    const { binding, warnings } = await bindUnder(onBackend(backend, 'max-header-bytes = 1KiB'));
+  test.each(['fastify', 'express'])(
+    'max-header-bytes is in effect on %s, which builds its server with it, and nothing is said',
+    async (backend) => {
+      const { binding, warnings } = await bindUnder(onBackend(backend, 'max-header-bytes = 1KiB'));
 
-    expect(binding.serverOptionsReport?.maxHeaderBytes).toBe(true);
-    expect(warnings).toEqual([]);
-  });
+      expect(binding.serverOptionsReport?.maxHeaderBytes).toBe(true);
+      expect(warnings).toEqual([]);
+    },
+  );
 
   test('an unset max-header-bytes is absent from the report on every backend — there was nothing to build in', async () => {
     for (const backend of ['fastify', 'express', 'hono']) {
@@ -142,15 +148,18 @@ describe('a configured server bound the backend did not install is reported at b
     }
   });
 
-  test.each(['fastify', 'express', 'hono'])('max-content-length is in effect on %s — each backend caps bodies itself — and never warned', async (backend) => {
-    // The one bound every shipped backend holds wherever it runs: the body cap
-    // is the backend's own code, not a property of a node:http server, so
-    // Hono under Bun holds it as Fastify and Express do (#1488).
-    const { binding, warnings } = await bindUnder(onBackend(backend, 'max-content-length = 4KiB'));
+  test.each(['fastify', 'express', 'hono'])(
+    'max-content-length is in effect on %s — each backend caps bodies itself — and never warned',
+    async (backend) => {
+      // The one bound every shipped backend holds wherever it runs: the body cap
+      // is the backend's own code, not a property of a node:http server, so
+      // Hono under Bun holds it as Fastify and Express do (#1488).
+      const { binding, warnings } = await bindUnder(onBackend(backend, 'max-content-length = 4KiB'));
 
-    expect(binding.serverOptionsReport?.maxContentLength).toBe(true);
-    expect(warnings).toEqual([]);
-  });
+      expect(binding.serverOptionsReport?.maxContentLength).toBe(true);
+      expect(warnings).toEqual([]);
+    },
+  );
 
   test.each(['fastify', 'express'])('the same block on %s is in effect, and nothing is said', async (backend) => {
     const { binding, warnings } = await bindUnder(onBackend(backend, INERT_BLOCK));
@@ -161,9 +170,7 @@ describe('a configured server bound the backend did not install is reported at b
   });
 
   test('withServerOptions values are reported like HOCON ones', async () => {
-    const serverOptions = HttpServerOptions.create()
-      .withHeaderTimeoutMs(10_000)
-      .withMaxConnections(5);
+    const serverOptions = HttpServerOptions.create().withHeaderTimeoutMs(10_000).withMaxConnections(5);
     const { warnings } = await bindUnder(onBackend('hono'), (builder) => builder.withServerOptions(serverOptions));
 
     expect(warnings).toHaveLength(1);
@@ -172,7 +179,7 @@ describe('a configured server bound the backend did not install is reported at b
     expect(warnings[0]).not.toContain('request-timeout');
   });
 
-  test('an unset block is never warned — the shipped header-timeout and request-timeout are nobody\'s choice', async () => {
+  test("an unset block is never warned — the shipped header-timeout and request-timeout are nobody's choice", async () => {
     const { warnings } = await bindUnder(onBackend('hono'));
 
     expect(warnings).toEqual([]);
@@ -197,9 +204,8 @@ describe('a configured server bound the backend did not install is reported at b
     // The configured 5 governs nothing once code says Infinity, so a warning
     // naming it would send the operator after a key that is not in play.
     const serverOptions = HttpServerOptions.create().withMaxConnections(Infinity);
-    const { warnings } = await bindUnder(
-      onBackend('hono', 'max-connections = 5'),
-      (builder) => builder.withServerOptions(serverOptions),
+    const { warnings } = await bindUnder(onBackend('hono', 'max-connections = 5'), (builder) =>
+      builder.withServerOptions(serverOptions),
     );
 
     expect(warnings).toEqual([]);
@@ -253,7 +259,7 @@ describe('a configured server bound the backend did not install is reported at b
     expect(alone.warnings).toEqual([]);
   });
 
-  describe('a derived idle timeout held at Bun\'s 255 s ceiling is said once at bind() (#1487)', () => {
+  describe("a derived idle timeout held at Bun's 255 s ceiling is said once at bind() (#1487)", () => {
     // Bun closes a connection whose handler has written nothing for the idle
     // timeout, so unset it is derived from the request deadline — and 255 s,
     // all Bun.serve holds, covers a deadline up to 250 s and no further.
@@ -261,7 +267,13 @@ describe('a configured server bound the backend did not install is reported at b
       warnings.filter((warning) => warning.includes('the most this runtime can hold'));
     // A tree whose requestTimeout() reads the configured deadline, so the
     // block is not also reported as configured-but-unread.
-    const timedRoutes = path('', withMiddleware(requestTimeout(), get(() => completeText(200, 'ok'))));
+    const timedRoutes = path(
+      '',
+      withMiddleware(
+        requestTimeout(),
+        get(() => completeText(200, 'ok')),
+      ),
+    );
     const bindTimed = (hocon: string): Promise<Bound> => bindUnder(hocon, undefined, timedRoutes);
 
     test('a configured deadline past 250 s, naming the key and the deadline it cannot cover', async () => {
@@ -278,7 +290,13 @@ describe('a configured server bound the backend did not install is reported at b
     });
 
     test('a compiled requestTimeout() past 250 s under the built-in deadline', async () => {
-      const longRoute = path('', withMiddleware(requestTimeout(400_000), get(() => completeText(200, 'ok'))));
+      const longRoute = path(
+        '',
+        withMiddleware(
+          requestTimeout(400_000),
+          get(() => completeText(200, 'ok')),
+        ),
+      );
       const { warnings } = await bindUnder(onBackend('hono'), undefined, longRoute);
 
       expect(heldAtCeiling(warnings)).toHaveLength(1);
@@ -304,16 +322,20 @@ describe('a configured server bound the backend did not install is reported at b
       // the backends that have other bounds.
       expect((await bindTimed('actor-ts.http { backend = hono, request-timeout { deadline = 250s } }')).warnings).toEqual([]);
       for (const backend of ['fastify', 'express']) {
-        const { binding, warnings } = await bindTimed(`actor-ts.http { backend = ${backend}, request-timeout { deadline = 300s } }`);
+        const { binding, warnings } = await bindTimed(
+          `actor-ts.http { backend = ${backend}, request-timeout { deadline = 300s } }`,
+        );
         expect(warnings, backend).toEqual([]);
         expect(binding.serverOptionsReport, backend).not.toHaveProperty('idleTimeoutHeldAtCeilingMs');
-        const zero = await bindTimed(`actor-ts.http { backend = ${backend}, request-timeout { deadline = 300s }, server { idle-timeout = 0 } }`);
+        const zero = await bindTimed(
+          `actor-ts.http { backend = ${backend}, request-timeout { deadline = 300s }, server { idle-timeout = 0 } }`,
+        );
         expect(zero.warnings, backend).toEqual([]);
       }
     });
   });
 
-  describe('a set idle-timeout that can cut a silent handler before the deadline\'s 503 is said once at bind() (#1487)', () => {
+  describe("a set idle-timeout that can cut a silent handler before the deadline's 503 is said once at bind() (#1487)", () => {
     // Under Bun the idle timeout is whole-connection inactivity, checked on a
     // 4 s sweep: X seconds are held as ceil(X / 4) sweeps, so a handler that
     // has written nothing can be cut from one sweep before X on.  Where that
@@ -323,18 +345,26 @@ describe('a configured server bound the backend did not install is reported at b
     // does not.
     const cutsBeforeDeadline = (warnings: readonly string[]): string[] =>
       warnings.filter((warning) => warning.includes('can be cut from'));
-    const timedRoutes = path('', withMiddleware(requestTimeout(), get(() => completeText(200, 'ok'))));
+    const timedRoutes = path(
+      '',
+      withMiddleware(
+        requestTimeout(),
+        get(() => completeText(200, 'ok')),
+      ),
+    );
     const bindTimed = (hocon: string): Promise<Bound> => bindUnder(hocon, undefined, timedRoutes);
 
     test('idle-timeout = 255s under a 300 s deadline: one warning naming the key, the value, the earliest cut and the deadline', async () => {
-      const { binding, warnings } = await bindTimed('actor-ts.http { backend = hono, request-timeout { deadline = 300s }, server { idle-timeout = 255s } }');
+      const { binding, warnings } = await bindTimed(
+        'actor-ts.http { backend = hono, request-timeout { deadline = 300s }, server { idle-timeout = 255s } }',
+      );
 
       expect(binding.serverOptionsReport?.idleTimeoutEarliestCutMs).toBe(252_000);
       expect(binding.serverOptionsReport).not.toHaveProperty('idleTimeoutHeldAtCeilingMs');
       expect(warnings).toEqual([
         `[http] ${binding.host}:${binding.port}: actor-ts.http.server.idle-timeout is 255000 ms, and the "hono" backend `
           + 'holds it as whole-connection inactivity on this runtime: a handler that writes nothing can be cut from '
-          + '252000 ms on, before this server\'s request deadline, 300000 ms, has its 503 written — the client gets no '
+          + "252000 ms on, before this server's request deadline, 300000 ms, has its 503 written — the client gets no "
           + 'response at all. Raise actor-ts.http.server.idle-timeout (withIdleTimeoutMs in code), leave it unset to '
           + 'have it derived from the deadline, or shorten the deadline.',
       ]);
@@ -362,7 +392,9 @@ describe('a configured server bound the backend did not install is reported at b
 
     test('nothing is said once the earliest cut is 2 s past the deadline, or where the idle timeout is a keep-alive window', async () => {
       for (const idleTimeout of ['33s', '36s']) {
-        const { binding, warnings } = await bindTimed(`actor-ts.http { backend = hono, server { idle-timeout = ${idleTimeout} } }`);
+        const { binding, warnings } = await bindTimed(
+          `actor-ts.http { backend = hono, server { idle-timeout = ${idleTimeout} } }`,
+        );
         expect(warnings, idleTimeout).toEqual([]);
         expect(binding.serverOptionsReport, idleTimeout).not.toHaveProperty('idleTimeoutEarliestCutMs');
       }
@@ -379,9 +411,17 @@ describe('a configured server bound the backend did not install is reported at b
     // "did not say" is not "did not install": nothing is warned.
     const silent: HttpServerBackend = {
       name: 'silent',
-      registerRoute(_route: RouteRegistration): void { /* answers nothing */ },
+      registerRoute(_route: RouteRegistration): void {
+        /* answers nothing */
+      },
       async listen(host: string, port: number): Promise<ServerBinding> {
-        return { host, port, unbind: async () => { /* nothing to close */ } };
+        return {
+          host,
+          port,
+          unbind: async () => {
+            /* nothing to close */
+          },
+        };
       },
     };
     const { binding, warnings } = await bindUnder(onBackend('fastify', INERT_BLOCK), (builder) => builder.useBackend(silent));
@@ -422,7 +462,7 @@ describe('on an HTTP/2 listener a bound held for one protocol is reported as not
     return builder.withServerOptions(serverOptions);
   };
 
-  test('idle-timeout and request-timeout on Fastify\'s HTTP/2 listener under Bun hold for both protocols, and nothing is said (#1756)', async () => {
+  test("idle-timeout and request-timeout on Fastify's HTTP/2 listener under Bun hold for both protocols, and nothing is said (#1756)", async () => {
     const { binding, warnings } = await bindUnder(onBackend('fastify', 'idle-timeout = 800ms\nrequest-timeout = 20s'), overHttp2);
 
     expect(binding.serverOptionsReport?.idleTimeoutMs).toBe(true);
@@ -431,8 +471,11 @@ describe('on an HTTP/2 listener a bound held for one protocol is reported as not
     expect(warnings).toEqual([]);
   });
 
-  test('the same block on Fastify\'s TLS listener without HTTP/2 is in effect, and nothing is said', async () => {
-    const { binding, warnings } = await bindUnder(onBackend('fastify', 'idle-timeout = 800ms\nrequest-timeout = 20s'), overTlsAlone);
+  test("the same block on Fastify's TLS listener without HTTP/2 is in effect, and nothing is said", async () => {
+    const { binding, warnings } = await bindUnder(
+      onBackend('fastify', 'idle-timeout = 800ms\nrequest-timeout = 20s'),
+      overTlsAlone,
+    );
 
     expect(binding.serverOptionsReport?.idleTimeoutMs).toBe(true);
     expect(binding.serverOptionsReport?.requestTimeoutMs).toBe(true);
@@ -449,7 +492,7 @@ describe('on an HTTP/2 listener a bound held for one protocol is reported as not
     expect(warnings).toEqual([]);
   });
 
-  test('max-header-bytes on Fastify\'s HTTP/2 listener under Bun reaches HTTP/2 streams too, so it is in effect and nothing is said', async () => {
+  test("max-header-bytes on Fastify's HTTP/2 listener under Bun reaches HTTP/2 streams too, so it is in effect and nothing is said", async () => {
     // Measured on bun 1.4.2: under a 1 KiB cap a 4 KiB header list is reset
     // over HTTP/2 and answered 431 over HTTP/1.1 — HeaderSizeParity holds it.
     const { binding, warnings } = await bindUnder(onBackend('fastify', 'max-header-bytes = 1KiB'), overHttp2);
@@ -464,12 +507,16 @@ describe('on an HTTP/2 listener a bound held for one protocol is reported as not
     // which this runner cannot build: a backend that reports it directly.
     const reporting: HttpServerBackend = {
       name: 'reporting',
-      registerRoute(_route: RouteRegistration): void { /* answers nothing */ },
+      registerRoute(_route: RouteRegistration): void {
+        /* answers nothing */
+      },
       async listen(host: string, port: number): Promise<ServerBinding> {
         return {
           host,
           port,
-          unbind: async () => { /* nothing to close */ },
+          unbind: async () => {
+            /* nothing to close */
+          },
           serverOptionsReport: {
             idleTimeoutMs: false,
             headerTimeoutMs: true,
@@ -481,14 +528,17 @@ describe('on an HTTP/2 listener a bound held for one protocol is reported as not
         };
       },
     };
-    const { warnings } = await bindUnder(
-      onBackend('fastify', 'max-header-bytes = 1KiB\nmax-connections = 5'),
-      (builder) => builder.useBackend(reporting),
+    const { warnings } = await bindUnder(onBackend('fastify', 'max-header-bytes = 1KiB\nmax-connections = 5'), (builder) =>
+      builder.useBackend(reporting),
     );
 
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain('actor-ts.http.server.max-connections is set, but the "reporting" backend reports it not in effect on this server, so it bounds nothing here.');
-    expect(warnings[0]).toContain('actor-ts.http.server.max-header-bytes is set, but the "reporting" backend holds it for HTTP/1.1 only on this server');
+    expect(warnings[0]).toContain(
+      'actor-ts.http.server.max-connections is set, but the "reporting" backend reports it not in effect on this server, so it bounds nothing here.',
+    );
+    expect(warnings[0]).toContain(
+      'actor-ts.http.server.max-header-bytes is set, but the "reporting" backend holds it for HTTP/1.1 only on this server',
+    );
     expect(warnings[0]).toContain('a request that arrives over HTTP/2 on the same port is not bounded by it');
   });
 });

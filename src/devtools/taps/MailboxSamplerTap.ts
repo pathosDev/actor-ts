@@ -52,10 +52,8 @@ export class MailboxSamplerTap implements DevToolsTap {
 
   private startTicking(): void {
     if (this.ticker !== null) return;
-    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.intervalMs,
-      this.intervalMs,
-      () => this.emit?.(this.sample()),
+    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(this.intervalMs, this.intervalMs, () =>
+      this.emit?.(this.sample()),
     );
   }
 

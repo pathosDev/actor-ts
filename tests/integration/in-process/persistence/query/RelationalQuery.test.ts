@@ -121,8 +121,7 @@ describe.each(BACKENDS.map((backend) => [backend.name, backend] as const))(
     test('all: intersection — indexed pre-filter on the first tag, JS refine for the rest', async () => {
       const { query, close } = await backend.open();
       const filter = { all: ['type:Order', 'tenant:t1'] };
-      expect(ids(await query.currentEventsByTag<{ id: number }>(filter, offsetStart)))
-        .toEqual(await reference(filter));
+      expect(ids(await query.currentEventsByTag<{ id: number }>(filter, offsetStart))).toEqual(await reference(filter));
       await close();
     });
 
@@ -151,31 +150,27 @@ describe.each(BACKENDS.map((backend) => [backend.name, backend] as const))(
     test('not-only: falls back to the journal scan and still applies the exclusion', async () => {
       const { query, close } = await backend.open();
       const filter = { not: ['archived'] };
-      expect(ids(await query.currentEventsByTag<{ id: number }>(filter, offsetStart)))
-        .toEqual(await reference(filter));
+      expect(ids(await query.currentEventsByTag<{ id: number }>(filter, offsetStart))).toEqual(await reference(filter));
       await close();
     });
 
     test('combined all+not', async () => {
       const { query, close } = await backend.open();
       const filter = { all: ['type:Order'], not: ['archived'] };
-      expect(ids(await query.currentEventsByTag<{ id: number }>(filter, offsetStart)))
-        .toEqual(await reference(filter));
+      expect(ids(await query.currentEventsByTag<{ id: number }>(filter, offsetStart))).toEqual(await reference(filter));
       await close();
     });
 
     test('combined all+any', async () => {
       const { query, close } = await backend.open();
       const filter = { any: ['type:Order', 'type:Invoice'], all: ['tenant:t1'] };
-      expect(ids(await query.currentEventsByTag<{ id: number }>(filter, offsetStart)))
-        .toEqual(await reference(filter));
+      expect(ids(await query.currentEventsByTag<{ id: number }>(filter, offsetStart))).toEqual(await reference(filter));
       await close();
     });
 
     test('bare-string filter is equivalent to { all: [tag] }', async () => {
       const { query, close } = await backend.open();
-      expect(ids(await query.currentEventsByTag<{ id: number }>('archived', offsetStart)))
-        .toEqual(await reference('archived'));
+      expect(ids(await query.currentEventsByTag<{ id: number }>('archived', offsetStart))).toEqual(await reference('archived'));
       await close();
     });
 
@@ -258,15 +253,12 @@ describe.each(BACKENDS.map((backend) => [backend.name, backend] as const))(
 describe('RelationalQuery — statement construction', () => {
   test('a configured events table name reaches both sides of the JOIN', async () => {
     const pool = new FakePgPool();
-    const journalOptions = PostgresJournalOptions.create()
-      .withPool(pool)
-      .withEventsTable('ledger');
+    const journalOptions = PostgresJournalOptions.create().withPool(pool).withEventsTable('ledger');
     const journal = new PostgresJournal(journalOptions);
     await seedFilterCorpus(journal);
     pool.log.length = 0;
 
-    const found = await new PostgresQuery(journal)
-      .currentEventsByTag<{ id: number }>('type:Order', offsetStart);
+    const found = await new PostgresQuery(journal).currentEventsByTag<{ id: number }>('type:Order', offsetStart);
     expect(ids(found)).toEqual([1, 2, 3]);
     expect(pool.log[0]).toContain('FROM ledger_tags t JOIN ledger e');
 
@@ -278,8 +270,7 @@ describe('RelationalQuery — statement construction', () => {
     const pgJournal = new PostgresJournal(PostgresJournalOptions.create().withPool(pgPool));
     await seedFilterCorpus(pgJournal);
     pgPool.log.length = 0;
-    await new PostgresQuery(pgJournal)
-      .currentEventsByTag({ any: ['tenant:t1', 'tenant:t2'] }, offsetStart);
+    await new PostgresQuery(pgJournal).currentEventsByTag({ any: ['tenant:t1', 'tenant:t2'] }, offsetStart);
     expect(pgPool.log[0]).toContain('t.tag IN ($1, $2) AND t.timestamp >= $3');
     await pgJournal.close();
 
@@ -287,8 +278,7 @@ describe('RelationalQuery — statement construction', () => {
     const mariaJournal = new MariaDbJournal(MariaDbJournalOptions.create().withPool(mariaPool));
     await seedFilterCorpus(mariaJournal);
     mariaPool.log.length = 0;
-    await new MariaDbQuery(mariaJournal)
-      .currentEventsByTag({ any: ['tenant:t1', 'tenant:t2'] }, offsetStart);
+    await new MariaDbQuery(mariaJournal).currentEventsByTag({ any: ['tenant:t1', 'tenant:t2'] }, offsetStart);
     expect(mariaPool.log[0]).toContain('t.tag IN (?, ?) AND t.timestamp >= ?');
     await mariaJournal.close();
   });
@@ -361,14 +351,12 @@ describe('RelationalQuery — compaction', () => {
     await seedFilterCorpus(journal);
     const query = new PostgresQuery(journal);
 
-    expect(ids(await query.currentEventsByTag<{ id: number }>('type:Order', offsetStart)))
-      .toEqual([1, 2, 3]);
+    expect(ids(await query.currentEventsByTag<{ id: number }>('type:Order', offsetStart))).toEqual([1, 2, 3]);
 
     // `delete` drops the tag rows before the events, so the inner join can
     // never surface an event whose row is already gone.
     await journal.delete('order-2', 1);
-    expect(ids(await query.currentEventsByTag<{ id: number }>('type:Order', offsetStart)))
-      .toEqual([1, 3]);
+    expect(ids(await query.currentEventsByTag<{ id: number }>('type:Order', offsetStart))).toEqual([1, 3]);
 
     await journal.close();
   });

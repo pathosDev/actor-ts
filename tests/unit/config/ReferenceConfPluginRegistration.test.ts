@@ -35,7 +35,8 @@ const RETIRED_LINES: readonly string[] = [
 describe('reference.conf registers a persistence backend through the plugins slot (#1473)', () => {
   test('no comment uses the wording of a registration after create', () => {
     const found = RETIRED_REGISTRATIONS.flatMap((wording) =>
-      [...REFERENCE_CONF.matchAll(new RegExp(wording.source, 'g'))].map((match) => match[0]));
+      [...REFERENCE_CONF.matchAll(new RegExp(wording.source, 'g'))].map((match) => match[0]),
+    );
     expect(found, 'reference.conf still invites a register…Plugins call after create').toEqual([]);
   });
 
@@ -50,8 +51,9 @@ describe('reference.conf registers a persistence backend through the plugins slo
 
   test('each retired wording refuses the line it was written in, and no other wording does', () => {
     RETIRED_LINES.forEach((line, index) => {
-      expect(RETIRED_REGISTRATIONS.filter((wording) => wording.test(line)).map(String), line)
-        .toEqual([String(RETIRED_REGISTRATIONS[index])]);
+      expect(RETIRED_REGISTRATIONS.filter((wording) => wording.test(line)).map(String), line).toEqual([
+        String(RETIRED_REGISTRATIONS[index]),
+      ]);
     });
   });
 });

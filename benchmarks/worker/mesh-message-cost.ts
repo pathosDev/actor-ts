@@ -59,13 +59,7 @@
  *
  *   bun run benchmarks/worker/mesh-message-cost.ts
  */
-import {
-  ActorSystem,
-  ActorSystemOptions,
-  LogLevel,
-  NoopLogger,
-  type ActorRef,
-} from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger, type ActorRef } from '../../src/index.js';
 import {
   Cluster,
   ClusterOptions,
@@ -108,9 +102,7 @@ type Tier = {
 };
 
 function systemOptions(): ActorSystemOptions {
-  return ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  return ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 }
 
 function clusterOptionsFor(address: NodeAddress, transport: MessageChannelTransport, seeds: string[]): ClusterOptions {
@@ -190,10 +182,7 @@ async function workerTier(): Promise<Tier> {
   workers.broker.register(MAIN_ADDRESS, channel.port1 as unknown as PortLike);
   const transport = new MessageChannelTransport(MAIN_ADDRESS, channel.port2 as unknown as PortLike);
   const system = ActorSystem.create(SYSTEM_NAME, systemOptions());
-  const cluster = await Cluster.join(
-    system,
-    clusterOptionsFor(MAIN_ADDRESS, transport, [workerAddress.toString()]),
-  );
+  const cluster = await Cluster.join(system, clusterOptionsFor(MAIN_ADDRESS, transport, [workerAddress.toString()]));
   await cluster.awaitReady({ minimumMembers: 2, timeoutMs: MEMBERSHIP_TIMEOUT_MS });
 
   const counter = new RemoteActorRef<CounterMessage>(workerAddress, COUNTER_PATH, cluster);
@@ -235,7 +224,9 @@ function askSpec(tier: Tier): BenchmarkSpec {
     name: `ask · ${tier.label}`,
     unit: 'ask',
     iterations: ASK_ITERATIONS,
-    run: async () => { await confirmedCount(tier.counter); },
+    run: async () => {
+      await confirmedCount(tier.counter);
+    },
   };
 }
 
@@ -246,8 +237,8 @@ function ratio(row: BenchmarkResult, baseline: BenchmarkResult): string {
 async function main(): Promise<void> {
   console.log(
     `\n  Mesh message cost — the same Counter actor local, on a second node in this\n`
-    + `  thread, and on a real worker thread.  ${TELL_BATCH.toLocaleString('en-US')} tells per batch,\n`
-    + `  every batch confirmed by an ask for the count.\n`,
+      + `  thread, and on a real worker thread.  ${TELL_BATCH.toLocaleString('en-US')} tells per batch,\n`
+      + `  every batch confirmed by an ask for the count.\n`,
   );
 
   const tiers = [await localTier(), await inProcessTier(), await workerTier()];
@@ -260,13 +251,13 @@ async function main(): Promise<void> {
     for (let i = 0; i < tiers.length; i++) {
       console.log(
         `    ${tiers[i]!.label.padEnd(12)}`
-        + `${ratio(tell[i]!, tell[0]!).padStart(8)}`
-        + `${ratio(ask[i]!, ask[0]!).padStart(11)}`,
+          + `${ratio(tell[i]!, tell[0]!).padStart(8)}`
+          + `${ratio(ask[i]!, ask[0]!).padStart(11)}`,
       );
     }
     console.log(
       '\n  in-process is the protocol (envelope + ref codec + broker relay + two clones);\n'
-      + '  worker − in-process is what the thread itself adds.\n',
+        + '  worker − in-process is what the thread itself adds.\n',
     );
   } finally {
     for (const tier of tiers.reverse()) await tier.stop();

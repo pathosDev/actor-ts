@@ -7,17 +7,10 @@
  *   bun run examples/persistence/durable-state-kv.ts
  */
 import { match } from 'ts-pattern';
-import {
-  Actor,
-  ActorSystem,
-} from '../../src/index.js';
-import {
-  DurableStateActor,
-  DurableStateOptions,
-  InMemoryDurableStateStore,
-} from '../../src/persistence/index.js';
+import { Actor, ActorSystem } from '../../src/index.js';
+import { DurableStateActor, DurableStateOptions, InMemoryDurableStateStore } from '../../src/persistence/index.js';
 
-type KV = { readonly map: Record<string, string>; };
+type KV = { readonly map: Record<string, string> };
 type SetCommand = { kind: 'set'; key: string; value: string };
 type GetCommand = { kind: 'get'; key: string };
 type DumpCommand = { kind: 'dump' };
@@ -51,12 +44,15 @@ async function main(): Promise<void> {
   const system = ActorSystem.create('durable-kv');
   const store = new InMemoryDurableStateStore();
 
-  let ref = system.spawnAnonymous(() => new KVStore(
-    DurableStateOptions.create<KV>()
-      .withPersistenceId('app-config')
-      .withStore(store)
-      .withEmptyState(() => ({ map: {} })),
-  ) as unknown as Actor<Command>);
+  let ref = system.spawnAnonymous(
+    () =>
+      new KVStore(
+        DurableStateOptions.create<KV>()
+          .withPersistenceId('app-config')
+          .withStore(store)
+          .withEmptyState(() => ({ map: {} })),
+      ) as unknown as Actor<Command>,
+  );
 
   ref.tell({ kind: 'set', key: 'env', value: 'production' });
   ref.tell({ kind: 'set', key: 'version', value: '1.2.3' });
@@ -71,12 +67,15 @@ async function main(): Promise<void> {
   ref.stop();
   await Bun.sleep(20);
   console.log('--- actor restarted ---');
-  ref = system.spawnAnonymous(() => new KVStore(
-    DurableStateOptions.create<KV>()
-      .withPersistenceId('app-config')
-      .withStore(store)
-      .withEmptyState(() => ({ map: {} })),
-  ) as unknown as Actor<Command>);
+  ref = system.spawnAnonymous(
+    () =>
+      new KVStore(
+        DurableStateOptions.create<KV>()
+          .withPersistenceId('app-config')
+          .withStore(store)
+          .withEmptyState(() => ({ map: {} })),
+      ) as unknown as Actor<Command>,
+  );
 
   ref.tell({ kind: 'dump' });
   // No sleep: `dump` is queued behind the recovery the respawn triggers, and

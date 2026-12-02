@@ -10,12 +10,7 @@ import type { ActorSystem } from '../../ActorSystem.js';
 import type { Cluster } from '../../cluster/Cluster.js';
 import { NodeSampler } from '../internal/NodeSampler.js';
 import { toActorNode } from '../taps/ActorTreeTap.js';
-import {
-  DEVTOOLS_AGENT_PATH,
-  DEVTOOLS_COLLECTOR_PATH,
-  isNodeQuery,
-  type NodeReportMessage,
-} from './NodeProtocol.js';
+import { DEVTOOLS_AGENT_PATH, DEVTOOLS_COLLECTOR_PATH, isNodeQuery, type NodeReportMessage } from './NodeProtocol.js';
 import type { NodeAddress } from '../../cluster/NodeAddress.js';
 
 export class DevToolsNodeAgent {
@@ -32,9 +27,8 @@ export class DevToolsNodeAgent {
 
   start(): void {
     if (this.unregister !== null) return;
-    this.unregister = this.cluster._registerEnvelopeHandler(
-      DEVTOOLS_AGENT_PATH,
-      (envelope, from) => this.onEnvelope(envelope.body, from),
+    this.unregister = this.cluster._registerEnvelopeHandler(DEVTOOLS_AGENT_PATH, (envelope, from) =>
+      this.onEnvelope(envelope.body, from),
     );
   }
 
@@ -59,9 +53,8 @@ export class DevToolsNodeAgent {
       figures: this.figures(),
       ...(body.wantActors
         ? {
-          actors: this.system._inspectTree()
-            .map((cell) => toActorNode(cell, this.cluster.selfAddress.toString())),
-        }
+            actors: this.system._inspectTree().map((cell) => toActorNode(cell, this.cluster.selfAddress.toString())),
+          }
         : {}),
     };
     // Answer the connection the query came in on, never an address the

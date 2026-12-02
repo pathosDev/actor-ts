@@ -29,8 +29,8 @@ import { requireSubtle } from './Integrity.js';
 function getSubtle(): SubtleCrypto {
   return requireSubtle(
     'Client-side encryption requires WebCrypto support — Node, Bun, or '
-    + 'Deno.  In bundled/edge environments, ensure the bundler includes a '
-    + 'WebCrypto polyfill.',
+      + 'Deno.  In bundled/edge environments, ensure the bundler includes a '
+      + 'WebCrypto polyfill.',
   );
 }
 
@@ -72,19 +72,15 @@ const utf8 = new TextEncoder();
  * `"undefined"` — the exact deployment-wide constant this change
  * exists to remove, only harder to spot.
  */
-export async function deriveSubkey(
-  masterKey: Uint8Array,
-  persistenceId: string,
-  info: string,
-): Promise<Uint8Array> {
+export async function deriveSubkey(masterKey: Uint8Array, persistenceId: string, info: string): Promise<Uint8Array> {
   if (masterKey.byteLength !== KEY_LENGTH) {
     throw new Error(`encryption masterKey must be ${KEY_LENGTH} bytes, got ${masterKey.byteLength}`);
   }
   if (typeof info !== 'string' || info.length === 0) {
     throw new Error(
       'encryption info must be a non-empty string — it is the HKDF context '
-      + 'that separates one deployment from another.  Set it explicitly on the '
-      + "encryption config, e.g. info: 'acme/prod/snapshot/v1'.",
+        + 'that separates one deployment from another.  Set it explicitly on the '
+        + "encryption config, e.g. info: 'acme/prod/snapshot/v1'.",
     );
   }
   const subtle = getSubtle();
@@ -174,11 +170,7 @@ export async function aesGcmEncrypt(
   // `Uint8Array<ArrayBufferLike>` doesn't subtype `BufferSource` cleanly.
   const subtle = getSubtle();
   const key = await subtle.importKey('raw', subkey as unknown as BufferSource, { name: 'AES-GCM' }, false, ['encrypt']);
-  const ciphertext = await subtle.encrypt(
-    aesGcmAlgorithm(iv, additionalData),
-    key,
-    plaintext as unknown as BufferSource,
-  );
+  const ciphertext = await subtle.encrypt(aesGcmAlgorithm(iv, additionalData), key, plaintext as unknown as BufferSource);
   return new Uint8Array(ciphertext);
 }
 
@@ -203,11 +195,7 @@ export async function aesGcmDecrypt(
   }
   const subtle = getSubtle();
   const key = await subtle.importKey('raw', subkey as unknown as BufferSource, { name: 'AES-GCM' }, false, ['decrypt']);
-  const plaintext = await subtle.decrypt(
-    aesGcmAlgorithm(iv, additionalData),
-    key,
-    ciphertext as unknown as BufferSource,
-  );
+  const plaintext = await subtle.decrypt(aesGcmAlgorithm(iv, additionalData), key, ciphertext as unknown as BufferSource);
   return new Uint8Array(plaintext);
 }
 
@@ -319,25 +307,24 @@ export function validateMasterKeyRing(ring: MasterKeyRing, errorPrefix = 'Master
     if (!Number.isInteger(version) || version < 0 || version > MAX_KEY_VERSION) {
       throw new Error(
         `${errorPrefix}: keyring ${label} version must be an integer in [0, ${MAX_KEY_VERSION}], `
-        + `got ${String(version)} — the body manifest carries it in a single byte.`,
+          + `got ${String(version)} — the body manifest carries it in a single byte.`,
       );
     }
     const keyLength = (entry.key as Uint8Array | undefined)?.byteLength;
     if (keyLength !== KEY_LENGTH) {
       throw new Error(
-        `${errorPrefix}: keyring ${label} key must be ${KEY_LENGTH} bytes (AES-256), `
-        + `got ${String(keyLength)}.`,
+        `${errorPrefix}: keyring ${label} key must be ${KEY_LENGTH} bytes (AES-256), ` + `got ${String(keyLength)}.`,
       );
     }
     const firstLabel = seenAt.get(version);
     if (firstLabel !== undefined) {
       throw new Error(
         `${errorPrefix}: keyring version ${version} appears twice (${firstLabel} and ${label}).  `
-        + 'A body manifest records only the version, so decryption would silently pick one of '
-        + 'the two keys and bodies written under the other would fail to authenticate.  '
-        + 'Give the promoted key the next free version number.  Do not remove the retired entry '
-        + 'instead: the ring would then pass this check, and every body written under the old key '
-        + 'would become unreadable.',
+          + 'A body manifest records only the version, so decryption would silently pick one of '
+          + 'the two keys and bodies written under the other would fail to authenticate.  '
+          + 'Give the promoted key the next free version number.  Do not remove the retired entry '
+          + 'instead: the ring would then pass this check, and every body written under the old key '
+          + 'would become unreadable.',
       );
     }
     seenAt.set(version, label);
@@ -362,11 +349,13 @@ export function keyVersionExhaustionWarning(ring: MasterKeyRing): string | undef
     return undefined;
   }
   const remaining = MAX_KEY_VERSION - activeVersion;
-  return 'actor-ts object-storage encryption: the active master-key version is '
+  return (
+    'actor-ts object-storage encryption: the active master-key version is '
     + `${activeVersion} of a maximum ${MAX_KEY_VERSION}; ${remaining} version number(s) remain.  `
     + 'Run reEncryptObjectStorage over every prefix so the whole corpus sits at the active '
     + 'version, then drop the retired entries and restart numbering from 0 — version numbers '
-    + 'are reusable once no body references them.';
+    + 'are reusable once no body references them.'
+  );
 }
 
 /**
@@ -377,7 +366,8 @@ export function keyVersionExhaustionWarning(ring: MasterKeyRing): string | undef
  * can pass-through to the no-encryption path.
  */
 export async function activeEncryptKey(
-  encryption: EncryptionConfig, persistenceId: string,
+  encryption: EncryptionConfig,
+  persistenceId: string,
 ): Promise<{ subKey: Uint8Array; keyVersion: number } | undefined> {
   if (encryption.mode !== 'client-aes256-gcm') return undefined;
   if ('masterKeys' in encryption) {
@@ -411,9 +401,7 @@ export async function activeEncryptKey(
  * version on two entries (#111) — without it, the precedence here would
  * quietly decide which of two keys a body was "meant" to use.
  */
-export function resolveDecryptSubkey(
-  encryption: EncryptionConfig, persistenceId: string,
-): SubKeyResolver | undefined {
+export function resolveDecryptSubkey(encryption: EncryptionConfig, persistenceId: string): SubKeyResolver | undefined {
   if (encryption.mode !== 'client-aes256-gcm') return undefined;
   if ('masterKeys' in encryption) {
     const ring = encryption.masterKeys;
@@ -430,8 +418,7 @@ export function resolveDecryptSubkey(
   // Legacy single-key — the version byte is informational only.
   // Derive once and return the same subkey for any version request.
   const masterKey = encryption.masterKey;
-  return async (_version: number): Promise<Uint8Array> =>
-    deriveSubkey(masterKey, persistenceId, encryption.info);
+  return async (_version: number): Promise<Uint8Array> => deriveSubkey(masterKey, persistenceId, encryption.info);
 }
 
 /**

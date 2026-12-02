@@ -66,10 +66,13 @@ describe('DistributedData replicator mailbox (#1078)', () => {
       .withConfig(Config.parseString(BOUNDING_CONFIG));
     const system = ActorSystem.create(name, systemOptions);
     systems.push(system);
-    const cluster = await Cluster.join(system, ClusterOptions.create()
-      .withHost('h')
-      .withPort(47_901)
-      .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', 47_901))));
+    const cluster = await Cluster.join(
+      system,
+      ClusterOptions.create()
+        .withHost('h')
+        .withPort(47_901)
+        .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', 47_901))),
+    );
     clusters.push(cluster);
     const handle = system.extension(DistributedDataId).start(cluster);
     system.spawn(IdleActor, 'control');
@@ -82,8 +85,11 @@ describe('DistributedData replicator mailbox (#1078)', () => {
     let settled = 0;
     const burst = 2_000;
     for (let i = 0; i < burst; i++) {
-      void handle.updateAsync(`k-${i}`, GCounter.empty, (counter) => counter.increment('a', 1))
-        .finally(() => { settled++; });
+      void handle
+        .updateAsync(`k-${i}`, GCounter.empty, (counter) => counter.increment('a', 1))
+        .finally(() => {
+          settled++;
+        });
     }
     await awaitCondition(() => settled === burst, {
       timeoutMs: 10_000,

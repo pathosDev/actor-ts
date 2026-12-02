@@ -38,24 +38,28 @@ class ShipmentEvent {
 
 /** A subclass, to pin that subscribing to a base collects its registrations. */
 class ExpressShipmentEvent extends ShipmentEvent {
-  constructor(trackingId: string, public readonly hours: number) { super(trackingId); }
+  constructor(
+    trackingId: string,
+    public readonly hours: number,
+  ) {
+    super(trackingId);
+  }
   static override fromJSON(body: Record<string, unknown>): ExpressShipmentEvent {
     return new ExpressShipmentEvent(String(body.trackingId), Number(body.hours));
   }
 }
 
 /** A class with neither a decoder argument nor a static `fromJSON`. */
-class UndecodableEvent { constructor(public readonly value: string) {} }
+class UndecodableEvent {
+  constructor(public readonly value: string) {}
+}
 
 type Node = { readonly kit: TestKit; readonly cluster: Cluster };
 
 let started: Node[] = [];
 
 async function startNode(systemName: string, port: number): Promise<Node> {
-  const kit = TestKit.create(
-    systemName,
-    TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
-  );
+  const kit = TestKit.create(systemName, TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
     .withPort(port)
@@ -102,9 +106,7 @@ describe('ClusterEventStream', () => {
       const node = await startNode('ces-predicate', 42_103);
       const probe = node.kit.createTestProbe();
 
-      node.cluster.eventStream.subscribe<OrderPlacedEvent>(
-        probe, 'order-placed', (event) => event.sku.startsWith('KEEP'),
-      );
+      node.cluster.eventStream.subscribe<OrderPlacedEvent>(probe, 'order-placed', (event) => event.sku.startsWith('KEEP'));
       node.cluster.eventStream.publish({ kind: 'order-placed', sku: 'DROP-1' });
       node.cluster.eventStream.publish({ kind: 'order-placed', sku: 'KEEP-1' });
 
@@ -156,47 +158,48 @@ describe('ClusterEventStream', () => {
       const node = await startNode('ces-unregistered-sub', 42_107);
       const probe = node.kit.createTestProbe();
 
-      expect(() => node.cluster.eventStream.subscribe(probe, ShipmentEvent))
-        .toThrow(/ShipmentEvent has nothing registered under it/);
+      expect(() => node.cluster.eventStream.subscribe(probe, ShipmentEvent)).toThrow(
+        /ShipmentEvent has nothing registered under it/,
+      );
     });
 
     test('publishing an unregistered, kind-less event names both remedies', async () => {
       const node = await startNode('ces-unregistered-pub', 42_108);
 
-      expect(() => node.cluster.eventStream.publish(new ShipmentEvent('TRK-3')))
-        .toThrow(/neither registered nor kind-tagged/);
+      expect(() => node.cluster.eventStream.publish(new ShipmentEvent('TRK-3'))).toThrow(/neither registered nor kind-tagged/);
     });
 
     test('a class with no decoder is refused at registration', async () => {
       const node = await startNode('ces-nodecoder', 42_109);
 
-      expect(() => node.cluster.eventStream.register('UndecodableEvent', UndecodableEvent))
-        .toThrow(/needs a decoder/);
+      expect(() => node.cluster.eventStream.register('UndecodableEvent', UndecodableEvent)).toThrow(/needs a decoder/);
     });
 
     test('an explicit decoder satisfies a class without fromJSON', async () => {
       const node = await startNode('ces-decoder', 42_110);
 
-      expect(() => node.cluster.eventStream.register(
-        'UndecodableEvent',
-        UndecodableEvent,
-        (body) => new UndecodableEvent(String(body.value)),
-      )).not.toThrow();
+      expect(() =>
+        node.cluster.eventStream.register(
+          'UndecodableEvent',
+          UndecodableEvent,
+          (body) => new UndecodableEvent(String(body.value)),
+        ),
+      ).not.toThrow();
     });
 
     test('re-registering a name for a different class is refused', async () => {
       const node = await startNode('ces-collision', 42_111);
 
       node.cluster.eventStream.register('Shipment', ShipmentEvent);
-      expect(() => node.cluster.eventStream.register('Shipment', ExpressShipmentEvent))
-        .toThrow(/already registered for a different class/);
+      expect(() => node.cluster.eventStream.register('Shipment', ExpressShipmentEvent)).toThrow(
+        /already registered for a different class/,
+      );
     });
 
     test('an empty name is refused — it would be the topic', async () => {
       const node = await startNode('ces-emptyname', 42_112);
 
-      expect(() => node.cluster.eventStream.register('', ShipmentEvent))
-        .toThrow(/must not be empty/);
+      expect(() => node.cluster.eventStream.register('', ShipmentEvent)).toThrow(/must not be empty/);
     });
   });
 
@@ -213,11 +216,9 @@ describe('ClusterEventStream', () => {
       node.kit.system.eventStream.publish({ kind: 'order-placed', sku: 'BRIDGED' });
 
       // The existing local subscriber keeps its synchronous delivery ...
-      expect(await localProbe.receiveOne(2_000))
-        .toEqual({ kind: 'order-placed', sku: 'BRIDGED' });
+      expect(await localProbe.receiveOne(2_000)).toEqual({ kind: 'order-placed', sku: 'BRIDGED' });
       // ... and the cluster bus sees the same event.
-      expect(await clusterProbe.receiveOne(2_000))
-        .toEqual({ kind: 'order-placed', sku: 'BRIDGED' });
+      expect(await clusterProbe.receiveOne(2_000)).toEqual({ kind: 'order-placed', sku: 'BRIDGED' });
     });
 
     test('the returned function stops the mirroring', async () => {
@@ -246,10 +247,8 @@ describe('ClusterEventStream', () => {
       // survives and the next event arrives either way.  Delivery therefore
       // cannot tell a guarded bridge from an unguarded one; only the restart
       // that a thrown `publish` would provoke can.
-      node.kit.system.eventStream.subscribe<ActorRestarted>(
-        restarts,
-        ActorRestarted,
-        (event) => event.actor.path.toString().includes('event-stream-bridge'),
+      node.kit.system.eventStream.subscribe<ActorRestarted>(restarts, ActorRestarted, (event) =>
+        event.actor.path.toString().includes('event-stream-bridge'),
       );
 
       // Only the base is registered.  Bridging it is legal — something *is*
@@ -280,23 +279,29 @@ describe('ClusterEventStream', () => {
 
       node.cluster.eventStream.publish({ kind: 'order-placed', sku: 'CLUSTER-ONLY' });
 
-      expect(await clusterProbe.receiveOne(2_000))
-        .toEqual({ kind: 'order-placed', sku: 'CLUSTER-ONLY' });
+      expect(await clusterProbe.receiveOne(2_000)).toEqual({ kind: 'order-placed', sku: 'CLUSTER-ONLY' });
       await localProbe.expectNoMessage(300);
     });
   });
   describe('a subscriber that stops (#1731)', () => {
     class Listener extends Actor<OrderPlacedEvent> {
-      constructor(private readonly node: Node) { super(); }
-      override preStart(): void { this.node.cluster.eventStream.subscribe(this.self, OrderPlacedKey); }
-      override onReceive(): void { /* the subscription is what is under test */ }
+      constructor(private readonly node: Node) {
+        super();
+      }
+      override preStart(): void {
+        this.node.cluster.eventStream.subscribe(this.self, OrderPlacedKey);
+      }
+      override onReceive(): void {
+        /* the subscription is what is under test */
+      }
     }
 
     test('is released from the cluster bus with the node-local one', async () => {
       const node = await startNode('ces-stopped', 42_117);
       const listener = node.kit.system.spawn(() => new Listener(node), 'listener');
       await awaitCondition(() => node.cluster.eventStream.hasSubscribers, {
-        timeoutMs: 3_000, label: 'the listener subscribed',
+        timeoutMs: 3_000,
+        label: 'the listener subscribed',
       });
 
       expect(await gracefulStop(listener, 3_000)).toBe(true);

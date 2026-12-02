@@ -21,10 +21,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { REMEMBER_ENTITIES_COMPACTION_MIN_EVENTS } from '../../../../src/cluster/Constants.js';
-import {
-  JournalRememberEntitiesStore,
-  type RememberEvent,
-} from '../../../../src/cluster/sharding/RememberEntitiesStore.js';
+import { JournalRememberEntitiesStore, type RememberEvent } from '../../../../src/cluster/sharding/RememberEntitiesStore.js';
 import type { JournalEntry, PersistentEvent } from '../../../../src/persistence/JournalTypes.js';
 import { InMemoryJournal } from '../../../../src/persistence/journals/InMemoryJournal.js';
 import { FaultInjectingJournal } from '../../../../src/testkit/FaultInjectingJournal.js';
@@ -135,7 +132,9 @@ describe('JournalRememberEntitiesStore — compaction (#649)', () => {
 
   test('a delete that fails after the snapshot was written loses nothing: load starts at the last snapshot', async () => {
     class FailingDeleteJournal extends InMemoryJournal {
-      override async delete(): Promise<void> { throw new Error('delete refused'); }
+      override async delete(): Promise<void> {
+        throw new Error('delete refused');
+      }
     }
     const journal = new FailingDeleteJournal();
     const store = new JournalRememberEntitiesStore(journal);
@@ -321,4 +320,3 @@ describe('JournalRememberEntitiesStore — the schedule a load or a clear leaves
     expect(journal.snapshotsWritten).toBe(written + 1);
   });
 });
-

@@ -14,9 +14,7 @@
  * with `this.reply(...)` or fans out with `this.broadcast(...)`.
  */
 import { match } from 'ts-pattern';
-import {
-  ActorSystem,
-} from '../../src/index.js';
+import { ActorSystem } from '../../src/index.js';
 import {
   completeText,
   concat,
@@ -33,9 +31,7 @@ type SetNameMessage = { kind: 'setName'; name: string };
 type SayMessage = { kind: 'say'; text: string };
 type ClientMessage = SetNameMessage | SayMessage;
 
-type ServerMessage =
-  | { kind: 'system'; text: string }
-  | { kind: 'chat'; from: string; text: string };
+type ServerMessage = { kind: 'system'; text: string } | { kind: 'chat'; from: string; text: string };
 
 class ChatRoom extends WebsocketServerActor<ServerMessage, ClientMessage> {
   private readonly names = new Map<string, string>();
@@ -50,10 +46,7 @@ class ChatRoom extends WebsocketServerActor<ServerMessage, ClientMessage> {
   private onSetName({ name }: SetNameMessage): void {
     this.names.set(this.connection.id, name);
     this.reply({ kind: 'system', text: `you are now "${name}"` });
-    this.broadcast(
-      { kind: 'system', text: `${name} joined` },
-      (c) => c.id !== this.connection.id,
-    );
+    this.broadcast({ kind: 'system', text: `${name} joined` }, (c) => c.id !== this.connection.id);
   }
 
   private onSay({ text }: SayMessage): void {

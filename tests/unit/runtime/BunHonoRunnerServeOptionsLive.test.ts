@@ -61,7 +61,15 @@ async function plainAnswer(handle: HonoServerHandle): Promise<string> {
 function http1OverTlsAnswer(handle: HonoServerHandle): Promise<string> {
   return new Promise((resolve) => {
     const client = request(
-      { host: '127.0.0.1', port: handle.port, servername: 'localhost', path: '/', ca: CA, agent: false, timeout: ANSWER_WITHIN_MS },
+      {
+        host: '127.0.0.1',
+        port: handle.port,
+        servername: 'localhost',
+        path: '/',
+        ca: CA,
+        agent: false,
+        timeout: ANSWER_WITHIN_MS,
+      },
       (response) => {
         response.resume();
         response.on('end', () => resolve(String(response.statusCode)));
@@ -87,7 +95,7 @@ describe('BunHonoRunner — without tls, a serveOptions bag cannot make the list
   });
 });
 
-describe('BunHonoRunner — what answers is the runner\'s fetch, and where it listens is host and port (#1486)', () => {
+describe("BunHonoRunner — what answers is the runner's fetch, and where it listens is host and port (#1486)", () => {
   // `Bun.serve` answers a path in `routes` or `static` itself, ahead of
   // `fetch`: measured on bun 1.4.2 and 1.4.4, a bag route answered `/x` while
   // `/` still reached the runner's handler.  And a bag `unix` threw at

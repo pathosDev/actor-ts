@@ -41,8 +41,12 @@ class Door extends FSM<DoorState, number, DoorCommand> {
     });
     this.when('open', (opens, message) => (message === 'close' ? this.goto('closed', opens) : this.stay(opens)));
     // No `when('jammed')` at all.
-    this.onEnter('closed', () => { events.push('enter:closed'); });
-    this.onEnter('open', () => { events.push('enter:open'); });
+    this.onEnter('closed', () => {
+      events.push('enter:closed');
+    });
+    this.onEnter('open', () => {
+      events.push('enter:open');
+    });
     this.forMax('open', OPEN_FOR_MS, (opens) => {
       events.push('timeout:open');
       return this.goto('closed', opens);
@@ -77,7 +81,7 @@ async function settle(): Promise<void> {
 }
 
 describe('FSM entry, state timeouts and unhandled messages (#640)', () => {
-  test('the initial state\'s onEnter runs when the FSM starts', async () => {
+  test("the initial state's onEnter runs when the FSM starts", async () => {
     const { kit } = start('fsm-initial-enter');
     kit.system.spawn(Door, 'door');
 
@@ -94,7 +98,8 @@ describe('FSM entry, state timeouts and unhandled messages (#640)', () => {
     scheduler.advance(OPEN_FOR_MS);
     await awaitCondition(() => events.includes('timeout:open'), { timeoutMs: 2_000, label: 'the state timed out' });
     await awaitCondition(() => events.filter((event) => event === 'enter:closed').length === 2, {
-      timeoutMs: 2_000, label: 'the timeout handler closed the door',
+      timeoutMs: 2_000,
+      label: 'the timeout handler closed the door',
     });
   });
 
@@ -121,7 +126,8 @@ describe('FSM entry, state timeouts and unhandled messages (#640)', () => {
     door.tell('open');
     door.tell('close');
     await awaitCondition(() => events.filter((event) => event === 'enter:closed').length === 2, {
-      timeoutMs: 2_000, label: 'the door opened and closed',
+      timeoutMs: 2_000,
+      label: 'the door opened and closed',
     });
 
     scheduler.advance(OPEN_FOR_MS * 2);
@@ -136,7 +142,8 @@ describe('FSM entry, state timeouts and unhandled messages (#640)', () => {
     door.tell('close');
     door.tell('poke');
     await awaitCondition(() => events.some((event) => event.startsWith('timers:')), {
-      timeoutMs: 2_000, label: 'the closed door reported its timers',
+      timeoutMs: 2_000,
+      label: 'the closed door reported its timers',
     });
     expect(events).toContain('timers:0');
   });
@@ -153,7 +160,8 @@ describe('FSM entry, state timeouts and unhandled messages (#640)', () => {
     door.tell('open');
     scheduler.advance(OPEN_FOR_MS);
     await awaitCondition(() => events.filter((event) => event === 'enter:open').length === 2, {
-      timeoutMs: 2_000, label: 'the door opened a second time',
+      timeoutMs: 2_000,
+      label: 'the door opened a second time',
     });
     await settle();
     expect(events).not.toContain('timeout:open');
@@ -181,13 +189,16 @@ describe('FSM entry, state timeouts and unhandled messages (#640)', () => {
         super('closed', 0);
         this.when('closed', (opens) => this.goto('open', opens + 1));
         this.when('open', (opens) => this.stay(opens));
-        this.onTransition(() => { throw new Error('listener failed'); });
+        this.onTransition(() => {
+          throw new Error('listener failed');
+        });
       }
     }
     try {
       system.spawn(Noisy, 'noisy').tell('open');
       await awaitCondition(() => logger.records.some((record) => record.message.includes('onTransition listener threw')), {
-        timeoutMs: 2_000, label: 'the listener failure was logged',
+        timeoutMs: 2_000,
+        label: 'the listener failure was logged',
       });
     } finally {
       await system.terminate();

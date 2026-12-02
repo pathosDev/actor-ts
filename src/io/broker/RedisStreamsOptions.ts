@@ -7,11 +7,7 @@
  * `actor-ts.io.broker.redis-streams` > built-in defaults).
  */
 import { BrokerOptionsBuilder, BrokerOptionsValidator } from './BrokerOptions.js';
-import type {
-  BrokerCommonOptionsType,
-  BrokerDeadLetterOptionsType,
-  BrokerDeadLetterSettings,
-} from './BrokerOptions.js';
+import type { BrokerCommonOptionsType, BrokerDeadLetterOptionsType, BrokerDeadLetterSettings } from './BrokerOptions.js';
 import { findBrokerTlsProblem } from './BrokerTls.js';
 import type { TlsTransportOptionsType } from '../../runtime/tcp/TcpBackend.js';
 import type { ActorRef } from '../../ActorRef.js';
@@ -182,7 +178,7 @@ export class RedisStreamsOptionsValidator extends BrokerOptionsValidator<RedisSt
       this.fail(
         'deadLetter',
         'needs reclaim — on Redis Streams only the reclaim pass redelivers an unacknowledged entry, '
-        + 'so without it no entry is ever delivered twice',
+          + 'so without it no entry is ever delivered twice',
         s.deadLetter,
       );
     }

@@ -130,13 +130,15 @@ const PLAINTEXT_CACHE_ROUTE_PHRASES: Readonly<Record<PlaintextCacheRoute, string
  * the sentence around it, which now varies with the route.
  */
 function plaintextCacheWarning(storeName: string, route: PlaintextCacheRoute): string {
-  return `persistence: CachedSnapshotStore caches decoded snapshot state, and on '${storeName}' `
+  return (
+    `persistence: CachedSnapshotStore caches decoded snapshot state, and on '${storeName}' `
     + `${PLAINTEXT_CACHE_ROUTE_PHRASES[route]} — so the cached copy would be the plaintext of data `
     + 'that store keeps encrypted at rest, in a cache the caller owns and typically shares with '
     + 'other subsystems (#782). The snapshot is being served straight from the wrapped store '
     + 'instead, uncached, and this warning is logged once per store. Call '
     + 'withAllowPlaintextCache(true) to acknowledge the exposure and take the cold-start win, once '
-    + 'the cache is as protected as the bucket is.';
+    + 'the cache is as protected as the bucket is.'
+  );
 }
 
 export class CachedSnapshotStore implements SnapshotStore {
@@ -150,7 +152,7 @@ export class CachedSnapshotStore implements SnapshotStore {
     private readonly underlying: SnapshotStore,
     options: CachedSnapshotStoreOptions,
   ) {
-    const resolvedOptions = (options as CachedSnapshotStoreOptionsType);
+    const resolvedOptions = options as CachedSnapshotStoreOptionsType;
     new CachedSnapshotStoreOptionsValidator().validate(resolvedOptions);
     this.cache = resolvedOptions.cache;
     this.ttlMs = resolvedOptions.ttlMs ?? DEFAULT_SNAPSHOT_CACHE_TTL_MS;
@@ -159,7 +161,9 @@ export class CachedSnapshotStore implements SnapshotStore {
   }
 
   /** The cache is in-process; locality is whatever the wrapped store declares (#1356). */
-  get storageLocality(): StorageLocality | undefined { return this.underlying.storageLocality; }
+  get storageLocality(): StorageLocality | undefined {
+    return this.underlying.storageLocality;
+  }
 
   /**
    * Delegating, never a literal (#960).  This decorator forwards `options`
@@ -293,10 +297,7 @@ export class CachedSnapshotStore implements SnapshotStore {
    * falls through to {@link SnapshotStore.encryptsAtRest}, where a store that
    * declares nothing stays unknown and refuses nothing.
    */
-  private confidentialityRoute(
-    persistenceId: string,
-    options: PersistenceOptions | undefined,
-  ): PlaintextCacheRoute | undefined {
+  private confidentialityRoute(persistenceId: string, options: PersistenceOptions | undefined): PlaintextCacheRoute | undefined {
     if (options?.encryption !== undefined) {
       return options.encryption.mode === 'none' ? undefined : 'per-call-directive';
     }

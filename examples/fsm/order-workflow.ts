@@ -15,19 +15,9 @@
  *     "restart" by spawning a fresh actor against the same journal
  *     and confirm the state is recovered.
  */
-import {
-  Actor,
-  ActorSystem,
-  ActorSystemOptions,
-} from '../../src/index.js';
-import {
-  PersistentFSM,
-  type FsmStateData,
-  type FsmTransitionMap,
-} from '../../src/fsm/index.js';
-import {
-  InMemoryJournal,
-} from '../../src/persistence/index.js';
+import { ActorSystem, ActorSystemOptions } from '../../src/index.js';
+import { PersistentFSM, type FsmStateData, type FsmTransitionMap } from '../../src/fsm/index.js';
+import { InMemoryJournal } from '../../src/persistence/index.js';
 import type { ActorRef } from '../../src/index.js';
 
 type OrderState = 'pending' | 'paid' | 'shipped' | 'cancelled';
@@ -52,23 +42,27 @@ type OrderData = {
 class OrderFsm extends PersistentFSM<OrderCommand, OrderEvent, OrderState, OrderData> {
   readonly persistenceId = 'order-42';
 
-  initialFsmState(): OrderState { return 'pending'; }
-  initialData(): OrderData { return { amountPaid: 0, carrier: null, cancelReason: null }; }
+  initialFsmState(): OrderState {
+    return 'pending';
+  }
+  initialData(): OrderData {
+    return { amountPaid: 0, carrier: null, cancelReason: null };
+  }
 
   transitions: FsmTransitionMap<OrderState, OrderCommand, OrderEvent, OrderData> = {
     pending: {
-      pay:    { event: (c) => ({ kind: 'paid', amount: c.amount }),   next: 'paid', guard: (c) => c.amount > 0 },
+      pay: { event: (c) => ({ kind: 'paid', amount: c.amount }), next: 'paid', guard: (c) => c.amount > 0 },
       cancel: { event: (c) => ({ kind: 'cancelled', reason: c.reason }), next: 'cancelled' },
     },
     paid: {
-      ship:   { event: (c) => ({ kind: 'shipped', carrier: c.carrier }), next: 'shipped' },
+      ship: { event: (c) => ({ kind: 'shipped', carrier: c.carrier }), next: 'shipped' },
       cancel: { event: (c) => ({ kind: 'cancelled', reason: c.reason }), next: 'cancelled' },
     },
   };
 
   applyEvent(_state: OrderState, data: OrderData, e: OrderEvent): FsmStateData<OrderState, OrderData> {
-    if (e.kind === 'paid')      return { state: 'paid',      data: { ...data, amountPaid: e.amount } };
-    if (e.kind === 'shipped')   return { state: 'shipped',   data: { ...data, carrier: e.carrier } };
+    if (e.kind === 'paid') return { state: 'paid', data: { ...data, amountPaid: e.amount } };
+    if (e.kind === 'shipped') return { state: 'shipped', data: { ...data, carrier: e.carrier } };
     return { state: 'cancelled', data: { ...data, cancelReason: e.reason ?? null } };
   }
 
@@ -96,7 +90,7 @@ async function main(): Promise<void> {
   const ref1 = sys1.spawn(OrderFsm, 'order');
   await pretty(ref1, 'initial');
 
-  ref1.tell({ kind: 'ship', carrier: 'fedex' });   // invalid — ignored, state unchanged
+  ref1.tell({ kind: 'ship', carrier: 'fedex' }); // invalid — ignored, state unchanged
   await pretty(ref1, 'after illegal ship');
 
   ref1.tell({ kind: 'pay', amount: 199 });

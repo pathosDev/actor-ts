@@ -21,7 +21,7 @@ import {
  */
 export class PostgresJournal extends RelationalJournal {
   constructor(options: PostgresJournalOptions = {}) {
-    const resolvedOptions = (options as PostgresJournalOptionsType);
+    const resolvedOptions = options as PostgresJournalOptionsType;
     new PostgresJournalOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'PostgresJournal',

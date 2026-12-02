@@ -108,7 +108,9 @@ export class CircuitBreaker {
     this.clock = this.scheduler ?? systemClock;
   }
 
-  get state(): CircuitState { return this._state; }
+  get state(): CircuitState {
+    return this._state;
+  }
 
   /**
    * Epoch milliseconds at which the next call is let through as a probe.  `0`
@@ -119,13 +121,17 @@ export class CircuitBreaker {
    * only way for a metric — or a test — to see the schedule without waiting
    * out the delay it is trying to assert.
    */
-  get nextProbeAt(): number { return this._nextProbeAt; }
+  get nextProbeAt(): number {
+    return this._nextProbeAt;
+  }
 
   /**
    * Opens since the breaker last closed — the exponent `backoffFactor` is
    * raised to.  `0` while closed, `1` on the first open.
    */
-  get consecutiveOpens(): number { return this._consecutiveOpens; }
+  get consecutiveOpens(): number {
+    return this._consecutiveOpens;
+  }
 
   /**
    * Call `factory` under breaker supervision.  Throws `CircuitBreakerOpenError`
@@ -153,9 +159,10 @@ export class CircuitBreaker {
       throw new CircuitBreakerOpenError(undefined, Math.max(0, this._nextProbeAt - this.clock.now()));
     }
 
-    const promise = this.options.callTimeoutMs && this.options.callTimeoutMs > 0
-      ? this.applyTimeout(factory(), this.options.callTimeoutMs)
-      : factory();
+    const promise =
+      this.options.callTimeoutMs && this.options.callTimeoutMs > 0
+        ? this.applyTimeout(factory(), this.options.callTimeoutMs)
+        : factory();
 
     try {
       const value = await promise;
@@ -197,7 +204,13 @@ export class CircuitBreaker {
       this._consecutiveOpens++;
       this._nextProbeAt = this.clock.now() + this.reopenDelayMs();
     }
-    for (const listener of this.listeners) { try { listener(next); } catch { /* ignore */ } }
+    for (const listener of this.listeners) {
+      try {
+        listener(next);
+      } catch {
+        /* ignore */
+      }
+    }
   }
 
   private onSuccess(): void {
@@ -289,12 +302,19 @@ export class CircuitBreaker {
       // else a host timer, armed as a chain: a raw `setTimeout` fires anything
       // past its ~24.9-day ceiling after a millisecond, which failed every call
       // of a breaker whose `callTimeoutMs` the validator had accepted (#870).
-      const armed = this.scheduler !== null && this.scheduler.isVirtual
-        ? this.scheduler.scheduleOnceFunction(ms, timedOut)
-        : armChainedTimeout(timedOut, ms);
+      const armed =
+        this.scheduler !== null && this.scheduler.isVirtual
+          ? this.scheduler.scheduleOnceFunction(ms, timedOut)
+          : armChainedTimeout(timedOut, ms);
       p.then(
-        (v) => { armed.cancel(); resolve(v); },
-        (e) => { armed.cancel(); reject(e); },
+        (v) => {
+          armed.cancel();
+          resolve(v);
+        },
+        (e) => {
+          armed.cancel();
+          reject(e);
+        },
       );
     });
   }

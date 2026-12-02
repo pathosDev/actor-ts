@@ -77,8 +77,7 @@ export type StableObservationOptionsType = {
  * `seeds` and `selfAddress` from `host` / `port`, so its own
  * `stableObservation` field accepts exactly this.
  */
-export type StableObservationTuning =
-  Omit<StableObservationOptionsType, 'seedProvider' | 'selfAddress'>;
+export type StableObservationTuning = Omit<StableObservationOptionsType, 'seedProvider' | 'selfAddress'>;
 
 /**
  * Fluent builder for {@link StableObservationOptionsType}.
@@ -137,8 +136,7 @@ export class StableObservationOptionsBuilder extends OptionsBuilder<StableObserv
 }
 
 /** Validates resolved {@link StableObservationOptionsType} settings. */
-export class StableObservationOptionsValidator
-  extends OptionsValidator<StableObservationOptionsType> {
+export class StableObservationOptionsValidator extends OptionsValidator<StableObservationOptionsType> {
   constructor() {
     super('StableObservationOptions');
   }
@@ -155,12 +153,11 @@ export class StableObservationOptionsValidator
     // Cross-field: an observation cannot become stable after the budget it is
     // measured against has already run out, so this combination can only ever
     // throw.  Caught here rather than 60 s later at the call site.
-    if (s.maxWaitMs !== undefined && s.stableMarginMs !== undefined
-      && s.maxWaitMs <= s.stableMarginMs) {
+    if (s.maxWaitMs !== undefined && s.stableMarginMs !== undefined && s.maxWaitMs <= s.stableMarginMs) {
       this.fail(
         'maxWaitMs',
         `must exceed stableMarginMs (${s.stableMarginMs}) — otherwise the budget `
-        + 'expires before any observation can become stable',
+          + 'expires before any observation can become stable',
         s.maxWaitMs,
       );
     }
@@ -173,8 +170,8 @@ export class StableObservationOptionsValidator
       this.fail(
         'selfAddress',
         'must be the address peers dial, not a wildcard bind address — set '
-        + 'ClusterBootstrapOptions.withHost(...) (or the CLUSTER_HOST / POD_IP env var) '
-        + "to this node's routable host",
+          + 'ClusterBootstrapOptions.withHost(...) (or the CLUSTER_HOST / POD_IP env var) '
+          + "to this node's routable host",
         s.selfAddress.toString(),
       );
     }
@@ -190,11 +187,12 @@ export class StableObservationOptionsValidator
  * operator tunes per environment (a slow DNS refresh, a large replica set)
  * without touching code.
  */
-export type StableObservationConfigDefaults = Partial<Pick<
-  StableObservationOptionsType,
-  'stableMarginMs' | 'pollIntervalMs' | 'maxWaitMs'
-  | 'requiredContactPoints' | 'selfElectionGraceMs'
->>;
+export type StableObservationConfigDefaults = Partial<
+  Pick<
+    StableObservationOptionsType,
+    'stableMarginMs' | 'pollIntervalMs' | 'maxWaitMs' | 'requiredContactPoints' | 'selfElectionGraceMs'
+  >
+>;
 
 /**
  * Read the bootstrap block into the shape {@link bootstrapCluster} merges
@@ -202,14 +200,11 @@ export type StableObservationConfigDefaults = Partial<Pick<
  * absent one falls through to the built-in default instead of landing as an
  * explicit `undefined`.
  */
-export function readStableObservationOptionsFromConfig(
-  config: Config,
-): StableObservationConfigDefaults {
+export function readStableObservationOptionsFromConfig(config: Config): StableObservationConfigDefaults {
   const keys = ConfigKeys.cluster.bootstrap;
   // Mutable while being filled; consumers see the readonly shape.
   const out: {
-    -readonly [K in keyof StableObservationConfigDefaults]:
-    StableObservationConfigDefaults[K]
+    -readonly [K in keyof StableObservationConfigDefaults]: StableObservationConfigDefaults[K];
   } = {};
   if (config.hasPath(keys.stableMargin)) out.stableMarginMs = config.getDuration(keys.stableMargin);
   if (config.hasPath(keys.pollInterval)) out.pollIntervalMs = config.getDuration(keys.pollInterval);
@@ -228,7 +223,6 @@ export function readStableObservationOptionsFromConfig(
  * {@link StableObservationOptionsBuilder} OR a plain
  * {@link StableObservationOptionsType} object.
  */
-export type StableObservationOptions =
-  StableObservationOptionsBuilder | Partial<StableObservationOptionsType>;
+export type StableObservationOptions = StableObservationOptionsBuilder | Partial<StableObservationOptionsType>;
 /** Value alias so `StableObservationOptions.create()` resolves to the builder. */
 export const StableObservationOptions = StableObservationOptionsBuilder;

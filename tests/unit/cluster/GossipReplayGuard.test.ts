@@ -70,9 +70,7 @@ async function startNode(
   failureDetectorAutoDown = false,
 ): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, '10.0.112.1', port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -98,11 +96,12 @@ function internals(cluster: Cluster): ClusterInternals {
 }
 
 /** Deliver a gossip frame with an explicit sequence, as a peer would. */
-function gossipFrom(
-  cluster: Cluster, from: NodeAddress, sequence: number, members: MemberData[],
-): void {
+function gossipFrom(cluster: Cluster, from: NodeAddress, sequence: number, members: MemberData[]): void {
   internals(cluster).handleWire(from, {
-    kind: 'gossip', from: from.toJSON(), sequence, members,
+    kind: 'gossip',
+    from: from.toJSON(),
+    sequence,
+    members,
   });
 }
 
@@ -129,8 +128,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -196,8 +203,7 @@ describe('the frame a peer already sent is refused whole', () => {
     }
     gossipFrom(node.cluster, peer, sequence, records);
 
-    const refused = metricsOf(node.system)
-      .counter('cluster_gossip_records_refused_total', { reason: 'replayed-frame' });
+    const refused = metricsOf(node.system).counter('cluster_gossip_records_refused_total', { reason: 'replayed-frame' });
     expect(refused.value).toBe(5);
   });
 });
@@ -222,9 +228,7 @@ describe('a sequence no clock could have produced is refused, not merged', () =>
     gossipFrom(node.cluster, peer, base, [selfRecord(peer)]);
     expect(markFor(node.cluster, peer)).toBe(base);
 
-    const captured: MemberData[] = [
-      { address: subject.toJSON(), status: 'up', version: base, roles: ['payments'] },
-    ];
+    const captured: MemberData[] = [{ address: subject.toJSON(), status: 'up', version: base, roles: ['payments'] }];
     for (let delivery = 0; delivery < 3; delivery++) {
       gossipFrom(node.cluster, peer, Number.MAX_SAFE_INTEGER, captured);
       expect(internals(node.cluster).members.has(subject.toString())).toBe(false);
@@ -233,8 +237,7 @@ describe('a sequence no clock could have produced is refused, not merged', () =>
 
     // Refused through the existing counter, once per record per delivery — the
     // label set stays closed at four values (#131).
-    const refused = metricsOf(node.system)
-      .counter('cluster_gossip_records_refused_total', { reason: 'replayed-frame' });
+    const refused = metricsOf(node.system).counter('cluster_gossip_records_refused_total', { reason: 'replayed-frame' });
     expect(refused.value).toBe(3);
   });
 
@@ -257,9 +260,7 @@ describe('a sequence no clock could have produced is refused, not merged', () =>
 
     // …so the peer's next ordinary frame — one above the old mark, not above
     // the forged one — is still merged.
-    gossipFrom(node.cluster, peer, base + 1, [
-      { address: subject.toJSON(), status: 'up', version: base, roles: ['worker'] },
-    ]);
+    gossipFrom(node.cluster, peer, base + 1, [{ address: subject.toJSON(), status: 'up', version: base, roles: ['worker'] }]);
     expect(internals(node.cluster).members.get(subject.toString())?.status).toBe('up');
   });
 
@@ -316,9 +317,7 @@ describe('a sequence no clock could have produced is refused, not merged', () =>
     // …and the peer is still able to speak.
     const base = Date.now();
     gossipFrom(node.cluster, peer, base, [selfRecord(peer)]);
-    gossipFrom(node.cluster, peer, base + 1, [
-      { address: subject.toJSON(), status: 'up', version: base, roles: [] },
-    ]);
+    gossipFrom(node.cluster, peer, base + 1, [{ address: subject.toJSON(), status: 'up', version: base, roles: [] }]);
     expect(markFor(node.cluster, peer)).toBe(base + 1);
     expect(internals(node.cluster).members.get(subject.toString())?.status).toBe('up');
   });
@@ -333,9 +332,16 @@ describe('a mark does not outlive its member', () => {
     // mark stays with the entry until the prune, and what admits the restart
     // is the sender clock being kept per incarnation.  Reached only under
     // auto-down since #1426; the opt-out parks the peer instead.
-    const node = await startNode('replay-eviction', 9_406, {
-      heartbeatIntervalMs: 40, unreachableAfterMs: 120, downAfterMs: 240,
-    }, true);
+    const node = await startNode(
+      'replay-eviction',
+      9_406,
+      {
+        heartbeatIntervalMs: 40,
+        unreachableAfterMs: 120,
+        downAfterMs: 240,
+      },
+      true,
+    );
     nodes.push(node);
     const peer = new NodeAddress('replay-eviction', '10.0.112.2', 9_490, 'run-1');
 
@@ -435,8 +441,7 @@ describe('what the guard leaves open: a mark exists only where a frame arrived (
     // the identical frame delivered a second time is refused.
     expect(markFor(node.cluster, sender)).toBe(capturedSequence);
     gossipFrom(node.cluster, sender, capturedSequence, captured);
-    const refused = metricsOf(node.system)
-      .counter('cluster_gossip_records_refused_total', { reason: 'replayed-frame' });
+    const refused = metricsOf(node.system).counter('cluster_gossip_records_refused_total', { reason: 'replayed-frame' });
     expect(refused.value).toBe(1);
   });
 
@@ -456,9 +461,7 @@ describe('what the guard leaves open: a mark exists only where a frame arrived (
     const victim = new NodeAddress('replay-cold-start', '10.0.112.3', 9_491);
 
     const recordedAt = Date.now() - 10 * MINUTE_MS;
-    gossipFrom(node.cluster, sender, recordedAt, [
-      { address: sender.toJSON(), status: 'up', version: recordedAt, roles: [] },
-    ]);
+    gossipFrom(node.cluster, sender, recordedAt, [{ address: sender.toJSON(), status: 'up', version: recordedAt, roles: [] }]);
     expect(internals(node.cluster).members.get(sender.toString())?.status).toBe('up');
     expect(markFor(node.cluster, sender)).toBe(recordedAt);
 

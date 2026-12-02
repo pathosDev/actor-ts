@@ -74,11 +74,7 @@ export class FailureDetectorOptionsValidator extends OptionsValidator<FailureDet
     // Cross-field, so it is spelled out rather than delegated to a helper —
     // and only checked when both are present, since an unset optional must
     // still pass and fall through to the defaults.
-    if (
-      typeof s.unreachableAfterMs === 'number' &&
-      typeof s.downAfterMs === 'number' &&
-      s.downAfterMs <= s.unreachableAfterMs
-    ) {
+    if (typeof s.unreachableAfterMs === 'number' && typeof s.downAfterMs === 'number' && s.downAfterMs <= s.unreachableAfterMs) {
       this.fail(
         'downAfterMs',
         `must be greater than unreachableAfterMs (${s.unreachableAfterMs}) — it is measured from the last heartbeat, not added to it, so an equal or smaller value would never let a peer be reported unreachable`,

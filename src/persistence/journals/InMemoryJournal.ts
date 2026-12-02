@@ -1,11 +1,7 @@
 import { InProcessJournalEventBus, type JournalEventBus } from '../JournalEventBus.js';
 import { persistenceIdPage } from '../Journal.js';
 import type { Journal } from '../Journal.js';
-import {
-  JournalConcurrencyError,
-  type JournalEntry,
-  type PersistentEvent,
-} from '../JournalTypes.js';
+import { JournalConcurrencyError, type JournalEntry, type PersistentEvent } from '../JournalTypes.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
 import { assertValidEntryTags } from '../storage/TagValidator.js';
@@ -52,7 +48,9 @@ export class InMemoryJournal implements Journal {
    */
   private readonly mintedStorageIdentity: string = crypto.randomUUID();
 
-  async storageIdentity(): Promise<string> { return this.mintedStorageIdentity; }
+  async storageIdentity(): Promise<string> {
+    return this.mintedStorageIdentity;
+  }
 
   async append<E>(
     persistenceId: string,
@@ -103,10 +101,8 @@ export class InMemoryJournal implements Journal {
   async read<E>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]> {
     const stream = this.streams.get(persistenceId);
     if (!stream) return [];
-    const to = toSeq ?? (this.highWater.get(persistenceId) ?? 0);
-    return stream
-      .filter(e => e.sequenceNr >= fromSeq && e.sequenceNr <= to)
-      .map(e => e as PersistentEvent<E>);
+    const to = toSeq ?? this.highWater.get(persistenceId) ?? 0;
+    return stream.filter((e) => e.sequenceNr >= fromSeq && e.sequenceNr <= to).map((e) => e as PersistentEvent<E>);
   }
 
   async highestSeq(persistenceId: string): Promise<number> {
@@ -118,7 +114,7 @@ export class InMemoryJournal implements Journal {
     if (!stream) return;
     // Drop the events but keep the high-water mark — sequence numbers never
     // rewind, so a subsequent append still expects seq > the highest ever.
-    const next = stream.filter(e => e.sequenceNr > toSeq);
+    const next = stream.filter((e) => e.sequenceNr > toSeq);
     this.streams.set(persistenceId, next);
   }
 
@@ -144,14 +140,14 @@ export class InMemoryJournal implements Journal {
    * implementation the SQL and CQL push-downs are checked against, and an
    * oracle that skips the method proves nothing about the ones that don't.
    */
-  async persistenceIdsPaginated(
-    afterPersistenceId: string | undefined,
-    limit: number,
-  ): Promise<string[]> {
+  async persistenceIdsPaginated(afterPersistenceId: string | undefined, limit: number): Promise<string[]> {
     return persistenceIdPage(Array.from(this.streams.keys()), afterPersistenceId, limit);
   }
 
-  async close(): Promise<void> { this.streams.clear(); this.highWater.clear(); }
+  async close(): Promise<void> {
+    this.streams.clear();
+    this.highWater.clear();
+  }
 
   /**
    * Migration hook (#9).  Applies `transform` to every persisted

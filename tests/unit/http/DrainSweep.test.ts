@@ -38,7 +38,11 @@ afterEach(async () => {
 /** Whether `promise` settles within `withinMs`. */
 async function settlesWithin(promise: Promise<unknown>, withinMs: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<false>((resolve) => { timer = setTimeout(() => { resolve(false); }, withinMs); });
+  const deadline = new Promise<false>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(false);
+    }, withinMs);
+  });
   try {
     return await Promise.race([promise.then(() => true), deadline]);
   } finally {
@@ -55,17 +59,26 @@ function serverWithAnsweredKeepAliveConnection() {
   let closeCallback: (() => void) | undefined;
   let sweeps = 0;
   const server = {
-    close: (callback?: () => void) => { closeCallback = callback; },
+    close: (callback?: () => void) => {
+      closeCallback = callback;
+    },
     closeIdleConnections: () => {
       sweeps++;
       const callback = closeCallback;
       closeCallback = undefined;
       callback?.();
     },
-    closeAllConnections: () => { /* not the graceful path */ },
+    closeAllConnections: () => {
+      /* not the graceful path */
+    },
     address: () => ({ address: '127.0.0.1', port: 4321 }),
   };
-  return { server, get sweeps() { return sweeps; } };
+  return {
+    server,
+    get sweeps() {
+      return sweeps;
+    },
+  };
 }
 
 describe('NodeHonoRunner — a graceful stop sweeps idle connections, then stops sweeping', () => {
@@ -103,7 +116,9 @@ describe('FastifyBackend — a graceful unbind stops its sweep', () => {
     cleanups.push(() => binding.unbind(0));
     const server = (backend as unknown as { app: { server: { closeIdleConnections?: () => void } } }).app.server;
     let sweeps = 0;
-    server.closeIdleConnections = () => { sweeps++; };
+    server.closeIdleConnections = () => {
+      sweeps++;
+    };
     await binding.unbind(GRACE_PERIOD_MS);
     const sweepsAtUnbind = sweeps;
     await sleep(SEVERAL_SWEEPS_MS); // an absence: a sweep left running would tick several times in this window
@@ -118,14 +133,32 @@ describe('ExpressBackend — a close() that never calls back', () => {
     const binding = await backend.listen('127.0.0.1', 0);
     const holder = backend as unknown as { server: { close: (callback?: () => void) => void } | null };
     const real = holder.server!;
-    cleanups.push(() => new Promise<void>((resolve) => { real.close(() => { resolve(); }); }));
+    cleanups.push(
+      () =>
+        new Promise<void>((resolve) => {
+          real.close(() => {
+            resolve();
+          });
+        }),
+    );
     let sweeps = 0;
     holder.server = {
-      close: () => { /* never calls back, as Bun's can after a WebSocket upgrade */ },
-      closeIdleConnections: () => { sweeps++; },
-      closeAllConnections: () => { /* nothing left to force */ },
+      close: () => {
+        /* never calls back, as Bun's can after a WebSocket upgrade */
+      },
+      closeIdleConnections: () => {
+        sweeps++;
+      },
+      closeAllConnections: () => {
+        /* nothing left to force */
+      },
     } as typeof real;
-    return { binding, get sweeps() { return sweeps; } };
+    return {
+      binding,
+      get sweeps() {
+        return sweeps;
+      },
+    };
   }
 
   test('unbind resolves at the forced deadline', async () => {

@@ -13,10 +13,7 @@ export class Broadcast<T = unknown> {
 }
 
 /** Strategy that picks the next routee(s) for a message. */
-export type RoutingStrategy = (
-  routees: ReadonlyArray<ActorRef>,
-  state: RouterState,
-) => Iterable<ActorRef>;
+export type RoutingStrategy = (routees: ReadonlyArray<ActorRef>, state: RouterState) => Iterable<ActorRef>;
 
 export type RouterState = {
   readonly messageIndex: number;
@@ -166,7 +163,9 @@ class RouterActor<TMessage> extends Actor<TMessage | Broadcast<TMessage>> {
   private routees: ActorRef<TMessage>[] = [];
   private counter = 0;
 
-  constructor(private readonly config: RouterConfig<TMessage>) { super(); }
+  constructor(private readonly config: RouterConfig<TMessage>) {
+    super();
+  }
 
   override async preStart(): Promise<void> {
     for (let i = 0; i < this.config.size; i++) {
@@ -232,12 +231,7 @@ class RouterActor<TMessage> extends Actor<TMessage | Broadcast<TMessage>> {
  */
 function assertPoolSize(size: number): void {
   if (!Number.isInteger(size) || size < 1) {
-    throw new OptionsError(
-      `Router: size must be an integer >= 1 (got ${size})`,
-      'Router',
-      'size',
-      size,
-    );
+    throw new OptionsError(`Router: size must be an integer >= 1 (got ${size})`, 'Router', 'size', size);
   }
 }
 
@@ -268,23 +262,44 @@ function routerFactory<TMessage>(config: RouterConfig<TMessage>): ActorFactory<T
  * factory when it needs dependencies — with its own optional spawn options.
  */
 export const Router = {
-  roundRobin<TMessage>(size: number, routee: ActorClassOrFactory<TMessage>, routeeOptions?: ActorOptions<TMessage>): ActorFactory<TMessage | Broadcast<TMessage>> {
+  roundRobin<TMessage>(
+    size: number,
+    routee: ActorClassOrFactory<TMessage>,
+    routeeOptions?: ActorOptions<TMessage>,
+  ): ActorFactory<TMessage | Broadcast<TMessage>> {
     return routerFactory({ size, routee, routeeOptions, strategy: roundRobinStrategy() });
   },
 
-  random<TMessage>(size: number, routee: ActorClassOrFactory<TMessage>, routeeOptions?: ActorOptions<TMessage>): ActorFactory<TMessage | Broadcast<TMessage>> {
+  random<TMessage>(
+    size: number,
+    routee: ActorClassOrFactory<TMessage>,
+    routeeOptions?: ActorOptions<TMessage>,
+  ): ActorFactory<TMessage | Broadcast<TMessage>> {
     return routerFactory({ size, routee, routeeOptions, strategy: randomStrategy() });
   },
 
-  broadcast<TMessage>(size: number, routee: ActorClassOrFactory<TMessage>, routeeOptions?: ActorOptions<TMessage>): ActorFactory<TMessage | Broadcast<TMessage>> {
+  broadcast<TMessage>(
+    size: number,
+    routee: ActorClassOrFactory<TMessage>,
+    routeeOptions?: ActorOptions<TMessage>,
+  ): ActorFactory<TMessage | Broadcast<TMessage>> {
     return routerFactory({ size, routee, routeeOptions, strategy: broadcastStrategy() });
   },
 
-  smallestMailbox<TMessage>(size: number, routee: ActorClassOrFactory<TMessage>, routeeOptions?: ActorOptions<TMessage>): ActorFactory<TMessage | Broadcast<TMessage>> {
+  smallestMailbox<TMessage>(
+    size: number,
+    routee: ActorClassOrFactory<TMessage>,
+    routeeOptions?: ActorOptions<TMessage>,
+  ): ActorFactory<TMessage | Broadcast<TMessage>> {
     return routerFactory({ size, routee, routeeOptions, strategy: smallestMailboxStrategy() });
   },
 
-  custom<TMessage>(size: number, routee: ActorClassOrFactory<TMessage>, strategy: RoutingStrategy, routeeOptions?: ActorOptions<TMessage>): ActorFactory<TMessage | Broadcast<TMessage>> {
+  custom<TMessage>(
+    size: number,
+    routee: ActorClassOrFactory<TMessage>,
+    strategy: RoutingStrategy,
+    routeeOptions?: ActorOptions<TMessage>,
+  ): ActorFactory<TMessage | Broadcast<TMessage>> {
     return routerFactory({ size, routee, routeeOptions, strategy });
   },
 
@@ -312,7 +327,12 @@ export const Router = {
    * routee is spawned — so folding them into one bag would make a single
    * argument mean two scopes.
    */
-  scatterGatherFirstCompleted<TMessage>(size: number, routee: ActorClassOrFactory<TMessage>, options?: ScatterGatherOptions, routeeOptions?: ActorOptions<TMessage>): ActorFactory<TMessage> {
+  scatterGatherFirstCompleted<TMessage>(
+    size: number,
+    routee: ActorClassOrFactory<TMessage>,
+    options?: ScatterGatherOptions,
+    routeeOptions?: ActorOptions<TMessage>,
+  ): ActorFactory<TMessage> {
     assertPoolSize(size);
     return scatterGatherRouterFactory(size, routee, options, routeeOptions);
   },

@@ -80,14 +80,13 @@ describe('readManagementRoutesOptionsFromConfig', () => {
     // `toStrictEqual`, not `toEqual`: the latter ignores properties whose value
     // is `undefined`, so it cannot tell "absent" from "present and undefined" —
     // which is the only thing this test is about.
-    expect(readManagementRoutesOptionsFromConfig(Config.parseString('actor-ts.system.name = x')))
-      .toStrictEqual({});
+    expect(readManagementRoutesOptionsFromConfig(Config.parseString('actor-ts.system.name = x'))).toStrictEqual({});
   });
 
   test('a block naming one leaf returns exactly that leaf', () => {
-    expect(readManagementRoutesOptionsFromConfig(
-      Config.parseString('actor-ts.management.enable-metrics-endpoint = true'),
-    )).toStrictEqual({ enableMetricsEndpoint: true });
+    expect(
+      readManagementRoutesOptionsFromConfig(Config.parseString('actor-ts.management.enable-metrics-endpoint = true')),
+    ).toStrictEqual({ enableMetricsEndpoint: true });
   });
 
   test('the two middleware fields are deliberately unreadable from a file', () => {
@@ -123,21 +122,19 @@ describe('readManagementRoutesOptionsFromConfig', () => {
 
 describe('readHealthCheckRegistryOptionsFromConfig', () => {
   test('reads the deadline and drops the unit suffix the field keeps', () => {
-    expect(readHealthCheckRegistryOptionsFromConfig(
-      Config.parseString('actor-ts.management.health-checks.check-timeout = 250ms'),
-    )).toStrictEqual({ checkTimeoutMs: 250 });
+    expect(
+      readHealthCheckRegistryOptionsFromConfig(Config.parseString('actor-ts.management.health-checks.check-timeout = 250ms')),
+    ).toStrictEqual({ checkTimeoutMs: 250 });
   });
 
   test('an absent key stays absent rather than shadowing the built-in default', () => {
-    expect(readHealthCheckRegistryOptionsFromConfig(Config.parseString('actor-ts.system.name = x')))
-      .toStrictEqual({});
+    expect(readHealthCheckRegistryOptionsFromConfig(Config.parseString('actor-ts.system.name = x'))).toStrictEqual({});
   });
 
   test('the shipped reference.conf resolves to the documented default', () => {
-    expectExactOptions(
-      readHealthCheckRegistryOptionsFromConfig(Config.parseString(REFERENCE_CONF)),
-      { checkTimeoutMs: DEFAULT_HEALTH_CHECK_TIMEOUT_MS },
-    );
+    expectExactOptions(readHealthCheckRegistryOptionsFromConfig(Config.parseString(REFERENCE_CONF)), {
+      checkTimeoutMs: DEFAULT_HEALTH_CHECK_TIMEOUT_MS,
+    });
   });
 });
 
@@ -148,9 +145,7 @@ describe('the management block goes through the same rules as code', () => {
     // as one segment holding a slash, match no URL segment ever, and take the
     // endpoint out of existence without an error anywhere.
     const settings = {
-      ...readManagementRoutesOptionsFromConfig(
-        Config.parseString('actor-ts.management.readiness-path = "k8s/ready"'),
-      ),
+      ...readManagementRoutesOptionsFromConfig(Config.parseString('actor-ts.management.readiness-path = "k8s/ready"')),
     };
     let thrown: OptionsError | undefined;
     try {
@@ -164,23 +159,19 @@ describe('the management block goes through the same rules as code', () => {
   });
 
   test('an empty probe path is refused too', () => {
-    expect(() => new ManagementRoutesOptionsValidator().validate({ livenessPath: '' }))
-      .toThrow(OptionsError);
+    expect(() => new ManagementRoutesOptionsValidator().validate({ livenessPath: '' })).toThrow(OptionsError);
   });
 
   test('a segment without a slash passes, and so does an unset one', () => {
-    expect(() => new ManagementRoutesOptionsValidator().validate({ livenessPath: 'alive' }))
-      .not.toThrow();
+    expect(() => new ManagementRoutesOptionsValidator().validate({ livenessPath: 'alive' })).not.toThrow();
     expect(() => new ManagementRoutesOptionsValidator().validate({})).not.toThrow();
   });
 
   test('a non-positive check timeout is refused', () => {
     // `0` would expire before any check could answer, so every probe would
     // report every check as timed out; there is no "disabled" reading of it.
-    expect(() => new HealthCheckRegistryOptionsValidator().validate({ checkTimeoutMs: 0 }))
-      .toThrow(OptionsError);
-    expect(() => new HealthCheckRegistryOptionsValidator().validate({ checkTimeoutMs: 1 }))
-      .not.toThrow();
+    expect(() => new HealthCheckRegistryOptionsValidator().validate({ checkTimeoutMs: 0 })).toThrow(OptionsError);
+    expect(() => new HealthCheckRegistryOptionsValidator().validate({ checkTimeoutMs: 1 })).not.toThrow();
     expect(() => new HealthCheckRegistryOptionsValidator().validate({})).not.toThrow();
   });
 });

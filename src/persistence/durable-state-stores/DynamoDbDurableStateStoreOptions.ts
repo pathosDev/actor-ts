@@ -19,8 +19,7 @@ export interface DynamoDbDurableStateStoreOptionsType extends DynamoDbOptionsBas
  *     new DynamoDbDurableStateStore(DynamoDbDurableStateStoreOptions.create()
  *       .withRegion('eu-central-1'))
  */
-export class DynamoDbDurableStateStoreOptionsBuilder
-  extends DynamoDbOptionsBuilderBase<DynamoDbDurableStateStoreOptionsType> {
+export class DynamoDbDurableStateStoreOptionsBuilder extends DynamoDbOptionsBuilderBase<DynamoDbDurableStateStoreOptionsType> {
   /** Start a fresh builder.  Equivalent to `new DynamoDbDurableStateStoreOptionsBuilder()`. */
   static create(): DynamoDbDurableStateStoreOptionsBuilder {
     return new DynamoDbDurableStateStoreOptionsBuilder();
@@ -44,9 +43,10 @@ export type DynamoDbDurableStateStoreOptions =
 export const DynamoDbDurableStateStoreOptions = DynamoDbDurableStateStoreOptionsBuilder;
 
 /** Connection, provisioning and table-name rules. */
-export class DynamoDbDurableStateStoreOptionsValidator
-  extends DynamoDbOptionsValidatorBase<DynamoDbDurableStateStoreOptionsType> {
-  constructor() { super('DynamoDbDurableStateStoreOptions'); }
+export class DynamoDbDurableStateStoreOptionsValidator extends DynamoDbOptionsValidatorBase<DynamoDbDurableStateStoreOptionsType> {
+  constructor() {
+    super('DynamoDbDurableStateStoreOptions');
+  }
 
   protected rules(s: Partial<DynamoDbDurableStateStoreOptionsType>): void {
     this.checkConnectionAndProvisioning(s);

@@ -64,10 +64,13 @@ const SETTLE_TIMEOUT_MS = 3_000;
 
 /** A route that counts the requests that reached it — the one observable these cases assert on. */
 function countingRoute(reached: { count: number }): Route {
-  return path('', get(() => {
-    reached.count += 1;
-    return completeText(200, 'reached');
-  }));
+  return path(
+    '',
+    get(() => {
+      reached.count += 1;
+      return completeText(200, 'reached');
+    }),
+  );
 }
 
 /**
@@ -80,11 +83,14 @@ function rawRequest(port: number, secure: boolean, headerValue: string): Promise
   return new Promise((resolve) => {
     let received = '';
     let settled = false;
-    const request = 'GET / HTTP/1.1\r\nHost: localhost\r\n'
-      + `X-Padding: ${headerValue}\r\nConnection: close\r\n\r\n`;
+    const request = 'GET / HTTP/1.1\r\nHost: localhost\r\n' + `X-Padding: ${headerValue}\r\nConnection: close\r\n\r\n`;
     const socket: net.Socket = secure
-      ? tls.connect({ host: '127.0.0.1', port, ca: CA, servername: 'localhost' }, () => { socket.write(request); })
-      : net.connect({ host: '127.0.0.1', port }, () => { socket.write(request); });
+      ? tls.connect({ host: '127.0.0.1', port, ca: CA, servername: 'localhost' }, () => {
+          socket.write(request);
+        })
+      : net.connect({ host: '127.0.0.1', port }, () => {
+          socket.write(request);
+        });
     const finish = (outcome: 'answered' | 'hung up' | 'timed out'): void => {
       if (settled) return;
       settled = true;
@@ -97,9 +103,15 @@ function rawRequest(port: number, secure: boolean, headerValue: string): Promise
       if (received.includes('\r\n\r\n')) finish('answered');
     });
     // A reset on an oversized request is one of the two valid outcomes.
-    socket.on('error', () => { finish('hung up'); });
-    socket.on('close', () => { finish('hung up'); });
-    const deadline = setTimeout(() => { finish('timed out'); }, SETTLE_TIMEOUT_MS);
+    socket.on('error', () => {
+      finish('hung up');
+    });
+    socket.on('close', () => {
+      finish('hung up');
+    });
+    const deadline = setTimeout(() => {
+      finish('timed out');
+    }, SETTLE_TIMEOUT_MS);
   });
 }
 
@@ -115,12 +127,20 @@ function http2Request(port: number, headerValue: string): Promise<'answered' | '
       session.destroy();
       resolve(outcome);
     };
-    session.on('error', () => { finish('refused'); });
+    session.on('error', () => {
+      finish('refused');
+    });
     const stream = session.request({ ':path': '/', 'x-padding': headerValue });
-    stream.on('response', () => { finish('answered'); });
-    stream.on('error', () => { finish('refused'); });
+    stream.on('response', () => {
+      finish('answered');
+    });
+    stream.on('error', () => {
+      finish('refused');
+    });
     stream.end();
-    const deadline = setTimeout(() => { finish('refused'); }, SETTLE_TIMEOUT_MS);
+    const deadline = setTimeout(() => {
+      finish('refused');
+    }, SETTLE_TIMEOUT_MS);
   });
 }
 
@@ -185,7 +205,7 @@ describe.each(['fastify', 'express'])('max-header-bytes — the framework-built 
     await expectOnlyTheOversizedRequestRefused(binding.port, false, reached);
   });
 
-  test('an unset key keeps the runtime\'s own 16 KiB: the same 4 KiB header block is served', async () => {
+  test("an unset key keeps the runtime's own 16 KiB: the same 4 KiB header block is served", async () => {
     const reached = { count: 0 };
     const binding = await bindWith({ hocon: `actor-ts.http.backend = ${backend}` }, countingRoute(reached));
 
@@ -207,15 +227,13 @@ describe('max-header-bytes — Fastify over TLS', () => {
 
   test('on an HTTP/2 listener the HTTP/1.1 requests sharing the port are capped', async () => {
     const reached = { count: 0 };
-    const serverOptions = HttpServerOptions.create()
-      .withTls({ cert: CERT, key: KEY })
-      .withHttp2();
+    const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2();
     const binding = await bindWith({ hocon: capped('fastify'), serverOptions }, countingRoute(reached));
 
     await expectOnlyTheOversizedRequestRefused(binding.port, true, reached);
   });
 
-  test('an HTTP/2 stream with a 4 KiB header list is refused on Bun — the runtime\'s doing, documented beside the Node gap', async () => {
+  test("an HTTP/2 stream with a 4 KiB header list is refused on Bun — the runtime's doing, documented beside the Node gap", async () => {
     // Pins the runtime behaviour the binding report rests on: Fastify reports
     // the cap in effect on an HTTP/2 listener only where the runtime caps an
     // HTTP/2 stream's header list with it (`headerCapReachesHttp2Streams`).
@@ -225,9 +243,7 @@ describe('max-header-bytes — Fastify over TLS', () => {
     // bind() warns (smoke case 49 holds that half).  The day Bun stops
     // refusing it, the report's `true` goes stale and this case says so first.
     const reached = { count: 0 };
-    const serverOptions = HttpServerOptions.create()
-      .withTls({ cert: CERT, key: KEY })
-      .withHttp2();
+    const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2();
     const binding = await bindWith({ hocon: capped('fastify'), serverOptions }, countingRoute(reached));
 
     expect(await http2Request(binding.port, SMALL)).toBe('answered');
@@ -238,7 +254,10 @@ describe('max-header-bytes — Fastify over TLS', () => {
 
 describe('max-header-bytes — a Fastify built by hand', () => {
   test('without the cap it is refused at bind(), naming the key and the remedy', async () => {
-    const attempt = bindWith({ hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend: new FastifyBackend() }, countingRoute({ count: 0 }));
+    const attempt = bindWith(
+      { hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend: new FastifyBackend() },
+      countingRoute({ count: 0 }),
+    );
 
     await expect(attempt).rejects.toThrow(MAX_HEADER_BYTES);
     await expect(attempt).rejects.toThrow('fastifyFactoryOptions(serverOptions)');
@@ -248,9 +267,7 @@ describe('max-header-bytes — a Fastify built by hand', () => {
     // The shape that reads as capped and is not: Fastify hands the server
     // factory only the `https` bag once it is set.
     const literal = new FastifyBackend({ http: { maxHeaderSize: CAP_BYTES }, https: { cert: CERT, key: KEY } });
-    const serverOptions = HttpServerOptions.create()
-      .withTls({ cert: CERT, key: KEY })
-      .withMaxHeaderBytes(CAP_BYTES);
+    const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withMaxHeaderBytes(CAP_BYTES);
     const attempt = bindWith({ serverOptions, backend: literal }, countingRoute({ count: 0 }));
 
     await expect(attempt).rejects.toThrow(MAX_HEADER_BYTES);
@@ -291,7 +308,10 @@ describe('max-header-bytes — the native backend', () => {
     for (const secure of [false, true]) {
       const reached = { count: 0 };
       const serverOptions = secure ? HttpServerOptions.create().withTls({ cert: CERT, key: KEY }) : undefined;
-      const binding = await bindWith({ hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend: nodeListener(), ...(serverOptions ? { serverOptions } : {}) }, countingRoute(reached));
+      const binding = await bindWith(
+        { hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend: nodeListener(), ...(serverOptions ? { serverOptions } : {}) },
+        countingRoute(reached),
+      );
 
       expect(binding.serverOptionsReport?.maxHeaderBytes).toBe(true);
       await expectOnlyTheOversizedRequestRefused(binding.port, secure, reached);
@@ -301,7 +321,10 @@ describe('max-header-bytes — the native backend', () => {
   test('on its node listener under HTTP/2 the HTTP/1.1 requests sharing the port are capped', async () => {
     const reached = { count: 0 };
     const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2();
-    const binding = await bindWith({ hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend: nodeListener(), serverOptions }, countingRoute(reached));
+    const binding = await bindWith(
+      { hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend: nodeListener(), serverOptions },
+      countingRoute(reached),
+    );
 
     await expectOnlyTheOversizedRequestRefused(binding.port, true, reached);
   });
@@ -317,7 +340,10 @@ describe('max-header-bytes — the native backend', () => {
 describe('max-header-bytes — an Express backend built by hand', () => {
   test('adopts the key: the backend builds the server, so there is nothing to disagree with', async () => {
     const reached = { count: 0 };
-    const binding = await bindWith({ hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend: new ExpressBackend() }, countingRoute(reached));
+    const binding = await bindWith(
+      { hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend: new ExpressBackend() },
+      countingRoute(reached),
+    );
 
     await expectOnlyTheOversizedRequestRefused(binding.port, false, reached);
   });
@@ -345,25 +371,28 @@ describe('max-header-bytes — Hono on Node, through NodeHonoRunner', () => {
   test.each([
     ['plain', false],
     ['TLS', true],
-  ] as const)('%s: a 4 KiB header block never reaches the handler, and the handle says the cap was built in', async (_label, secure) => {
-    const reached = { count: 0 };
-    const handle = await new NodeHonoRunner().serve({
-      host: '127.0.0.1',
-      port: 0,
-      fetch: () => {
-        reached.count += 1;
-        return new Response('reached');
-      },
-      maxHeaderBytes: CAP_BYTES,
-      ...(secure ? { tls: { cert: CERT, key: KEY } } : {}),
-    });
-    handles.push(handle);
+  ] as const)(
+    '%s: a 4 KiB header block never reaches the handler, and the handle says the cap was built in',
+    async (_label, secure) => {
+      const reached = { count: 0 };
+      const handle = await new NodeHonoRunner().serve({
+        host: '127.0.0.1',
+        port: 0,
+        fetch: () => {
+          reached.count += 1;
+          return new Response('reached');
+        },
+        maxHeaderBytes: CAP_BYTES,
+        ...(secure ? { tls: { cert: CERT, key: KEY } } : {}),
+      });
+      handles.push(handle);
 
-    expect(handle.appliedServeOptions?.maxHeaderBytes).toBe(true);
-    await expectOnlyTheOversizedRequestRefused(handle.port, secure, reached);
-  });
+      expect(handle.appliedServeOptions?.maxHeaderBytes).toBe(true);
+      await expectOnlyTheOversizedRequestRefused(handle.port, secure, reached);
+    },
+  );
 
-  test('unset, the handle claims nothing and the runtime\'s own cap stays', async () => {
+  test("unset, the handle claims nothing and the runtime's own cap stays", async () => {
     const reached = { count: 0 };
     const handle = await new NodeHonoRunner().serve({
       host: '127.0.0.1',

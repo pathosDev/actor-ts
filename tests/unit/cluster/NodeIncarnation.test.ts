@@ -64,9 +64,7 @@ function internals(cluster: Cluster): ClusterInternals {
  */
 async function startJoiningNode(systemName: string, port: number): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, '10.0.94.1', port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -74,7 +72,9 @@ async function startJoiningNode(systemName: string, port: number): Promise<NodeH
     .withTransport(new InMemoryTransport(address))
     .withSelfElection('never')
     .withFailureDetector({
-      heartbeatIntervalMs: 60_000, unreachableAfterMs: 120_000, downAfterMs: 240_000,
+      heartbeatIntervalMs: 60_000,
+      unreachableAfterMs: 120_000,
+      downAfterMs: 240_000,
     })
     .withGossipIntervalMs(60_000);
   const cluster = await Cluster.join(system, clusterOptions);
@@ -82,11 +82,12 @@ async function startJoiningNode(systemName: string, port: number): Promise<NodeH
 }
 
 /** Deliver a gossip frame with a fresh, plausible sequence, as a peer would. */
-function gossipFrom(
-  cluster: Cluster, from: NodeAddress, sequence: number, members: MemberData[],
-): void {
+function gossipFrom(cluster: Cluster, from: NodeAddress, sequence: number, members: MemberData[]): void {
   internals(cluster).handleWire(from, {
-    kind: 'gossip', from: from.toJSON(), sequence, members,
+    kind: 'gossip',
+    from: from.toJSON(),
+    sequence,
+    members,
   });
 }
 
@@ -98,8 +99,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -145,7 +154,7 @@ describe('an address says which process is answering at it', () => {
   });
 });
 
-describe('the incarnation is not part of a node\'s identity', () => {
+describe("the incarnation is not part of a node's identity", () => {
   const base = new NodeAddress('identity', '10.0.94.2', 9_690);
   const sameSlot = new NodeAddress('identity', '10.0.94.2', 9_690, NodeAddress.mintIncarnation());
   const otherSlot = new NodeAddress('identity', '10.0.94.2', 9_691, NodeAddress.mintIncarnation());
@@ -182,10 +191,15 @@ describe('the incarnation is not part of a node\'s identity', () => {
 describe('it rides the wire, bounded, and optional in both directions', () => {
   test('toJSON omits it when unset and carries it when set', () => {
     expect(new NodeAddress('wire', 'h', 1).toJSON()).toEqual({
-      systemName: 'wire', host: 'h', port: 1,
+      systemName: 'wire',
+      host: 'h',
+      port: 1,
     });
     expect(new NodeAddress('wire', 'h', 1, 'abc').toJSON()).toEqual({
-      systemName: 'wire', host: 'h', port: 1, incarnation: 'abc',
+      systemName: 'wire',
+      host: 'h',
+      port: 1,
+      incarnation: 'abc',
     });
   });
 
@@ -197,27 +211,20 @@ describe('it rides the wire, bounded, and optional in both directions', () => {
   });
 
   test('fromJSON refuses a malformed incarnation rather than coercing it', () => {
-    expect(() => NodeAddress.fromJSON(addressData({ incarnation: '' })))
-      .toThrow(/Invalid node address/);
-    expect(() => NodeAddress.fromJSON(
-      addressData({ incarnation: 'x'.repeat(MAX_NODE_INCARNATION_LENGTH + 1) }),
-    )).toThrow(/Invalid node address/);
-    expect(() => NodeAddress.fromJSON(
-      addressData({ incarnation: 42 as unknown as string }),
-    )).toThrow(/Invalid node address/);
+    expect(() => NodeAddress.fromJSON(addressData({ incarnation: '' }))).toThrow(/Invalid node address/);
+    expect(() => NodeAddress.fromJSON(addressData({ incarnation: 'x'.repeat(MAX_NODE_INCARNATION_LENGTH + 1) }))).toThrow(
+      /Invalid node address/,
+    );
+    expect(() => NodeAddress.fromJSON(addressData({ incarnation: 42 as unknown as string }))).toThrow(/Invalid node address/);
   });
 
   test('the decode guard holds it to a length, and lets an absent one through', () => {
     expect(isNodeAddressData(addressData())).toBe(true);
     expect(isNodeAddressData(addressData({ incarnation: 'ok' }))).toBe(true);
-    expect(isNodeAddressData(
-      addressData({ incarnation: 'x'.repeat(MAX_NODE_INCARNATION_LENGTH) }),
-    )).toBe(true);
+    expect(isNodeAddressData(addressData({ incarnation: 'x'.repeat(MAX_NODE_INCARNATION_LENGTH) }))).toBe(true);
     // An address rides on every member record of every frame, so an unbounded
     // one is retained per member and re-gossiped to every peer.
-    expect(isNodeAddressData(
-      addressData({ incarnation: 'x'.repeat(MAX_NODE_INCARNATION_LENGTH + 1) }),
-    )).toBe(false);
+    expect(isNodeAddressData(addressData({ incarnation: 'x'.repeat(MAX_NODE_INCARNATION_LENGTH + 1) }))).toBe(false);
     expect(isNodeAddressData(addressData({ incarnation: '' }))).toBe(false);
     expect(isNodeAddressData(addressData({ incarnation: {} as unknown as string }))).toBe(false);
   });
@@ -226,7 +233,10 @@ describe('it rides the wire, bounded, and optional in both directions', () => {
     // `isNodeAddressData` is the shape gate under every address-bearing wire
     // field, so the bound reaches every one of them through this one guard.
     const good: MemberData = {
-      address: addressData({ incarnation: 'fine' }), status: 'up', version: 1, roles: [],
+      address: addressData({ incarnation: 'fine' }),
+      status: 'up',
+      version: 1,
+      roles: [],
     };
     const bad: MemberData = {
       address: addressData({ port: 30_001, incarnation: 'x'.repeat(MAX_NODE_INCARNATION_LENGTH + 1) }),
@@ -235,15 +245,28 @@ describe('it rides the wire, bounded, and optional in both directions', () => {
       roles: [],
     };
     const from = addressData({ incarnation: 'sender-run' });
-    expect(wireFrameProblem({
-      kind: 'gossip', from, sequence: Date.now(), members: [good],
-    } as unknown as { kind: string })).toBeNull();
-    expect(wireFrameProblem({
-      kind: 'gossip', from, sequence: Date.now(), members: [good, bad],
-    } as unknown as { kind: string })).toContain('member[1]');
-    expect(wireFrameProblem({
-      kind: 'hello', self: addressData({ incarnation: '' }),
-    } as unknown as { kind: string })).toContain('`self`');
+    expect(
+      wireFrameProblem({
+        kind: 'gossip',
+        from,
+        sequence: Date.now(),
+        members: [good],
+      } as unknown as { kind: string }),
+    ).toBeNull();
+    expect(
+      wireFrameProblem({
+        kind: 'gossip',
+        from,
+        sequence: Date.now(),
+        members: [good, bad],
+      } as unknown as { kind: string }),
+    ).toContain('member[1]');
+    expect(
+      wireFrameProblem({
+        kind: 'hello',
+        self: addressData({ incarnation: '' }),
+      } as unknown as { kind: string }),
+    ).toContain('`self`');
   });
 
   test('a gossiped peer incarnation survives the merge and is re-gossiped', async () => {
@@ -261,7 +284,7 @@ describe('it rides the wire, bounded, and optional in both directions', () => {
   });
 });
 
-describe('a peer cannot restate this node\'s own incarnation', () => {
+describe("a peer cannot restate this node's own incarnation", () => {
   test('a promotion carrying a forged incarnation lands, with the local one kept', async () => {
     // `maySpeakFor` lets exactly one claim about self through — the leader's
     // promotion out of `joining` — and it is merged wholesale, address included.
@@ -278,13 +301,14 @@ describe('a peer cannot restate this node\'s own incarnation', () => {
     expect(internals(node.cluster).members.get(selfKey)?.status).toBe('joining');
 
     const leader = new NodeAddress('incarnation-promote', '10.0.94.2', 9_690);
-    gossipFrom(node.cluster, leader, Date.now(), [{
-      address: { systemName: 'incarnation-promote', host: node.address.host, port: 9_605,
-        incarnation: 'forged-by-a-peer' },
-      status: 'up',
-      version: Date.now() + 10_000,
-      roles: ['payments'],
-    }]);
+    gossipFrom(node.cluster, leader, Date.now(), [
+      {
+        address: { systemName: 'incarnation-promote', host: node.address.host, port: 9_605, incarnation: 'forged-by-a-peer' },
+        status: 'up',
+        version: Date.now() + 10_000,
+        roles: ['payments'],
+      },
+    ]);
 
     const self = internals(node.cluster).members.get(selfKey);
     // The promotion still lands — substituting the address is not a refusal, and
@@ -305,12 +329,14 @@ describe('a peer cannot restate this node\'s own incarnation', () => {
     expect(localIncarnation).toBeString();
 
     const leader = new NodeAddress('incarnation-blank', '10.0.94.2', 9_690);
-    gossipFrom(node.cluster, leader, Date.now(), [{
-      address: { systemName: 'incarnation-blank', host: node.address.host, port: 9_606 },
-      status: 'up',
-      version: Date.now() + 10_000,
-      roles: [],
-    }]);
+    gossipFrom(node.cluster, leader, Date.now(), [
+      {
+        address: { systemName: 'incarnation-blank', host: node.address.host, port: 9_606 },
+        status: 'up',
+        version: Date.now() + 10_000,
+        roles: [],
+      },
+    ]);
 
     const self = internals(node.cluster).members.get(selfKey);
     expect(self?.status).toBe('up');
@@ -323,20 +349,29 @@ describe('cluster wire v2 requires the incarnation past the handshake (#823)', (
     const from = addressData({ incarnation: 'sender-run' });
     const withRun: MemberData = { address: addressData({ incarnation: 'run' }), status: 'up', version: 1, roles: [] };
     const withoutRun: MemberData = { address: addressData({ port: 30_002 }), status: 'up', version: 1, roles: [] };
-    expect(wireFrameProblem({ kind: 'gossip', from, sequence: Date.now(), members: [withRun] } as unknown as { kind: string }))
-      .toBeNull();
-    expect(wireFrameProblem({ kind: 'gossip', from, sequence: Date.now(), members: [withRun, withoutRun] } as unknown as { kind: string }))
-      .toContain('member[1]');
+    expect(
+      wireFrameProblem({ kind: 'gossip', from, sequence: Date.now(), members: [withRun] } as unknown as { kind: string }),
+    ).toBeNull();
+    expect(
+      wireFrameProblem({ kind: 'gossip', from, sequence: Date.now(), members: [withRun, withoutRun] } as unknown as {
+        kind: string;
+      }),
+    ).toContain('member[1]');
   });
 
   test('a heartbeat, a leave and a refusal from an address without its run are refused', () => {
     const noRun = addressData();
-    expect(wireFrameProblem({ kind: 'heartbeat', from: noRun, seq: 1, ts: 0 } as unknown as { kind: string }))
-      .toContain('incarnation');
+    expect(wireFrameProblem({ kind: 'heartbeat', from: noRun, seq: 1, ts: 0 } as unknown as { kind: string })).toContain(
+      'incarnation',
+    );
     expect(wireFrameProblem({ kind: 'leave', node: noRun } as unknown as { kind: string })).toContain('incarnation');
-    expect(wireFrameProblem({
-      kind: 'membership-refused', from: addressData({ incarnation: 'a' }), subject: noRun,
-    } as unknown as { kind: string })).toContain('incarnation');
+    expect(
+      wireFrameProblem({
+        kind: 'membership-refused',
+        from: addressData({ incarnation: 'a' }),
+        subject: noRun,
+      } as unknown as { kind: string }),
+    ).toContain('incarnation');
   });
 
   test('the handshake stays lenient, so a version-1 hello can be refused with a reason', () => {

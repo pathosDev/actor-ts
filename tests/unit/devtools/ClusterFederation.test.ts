@@ -27,11 +27,7 @@ import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import type { EnvelopeMessage, MemberData, MemberStatus } from '../../../src/cluster/Protocol.js';
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
-import {
-  MAXIMUM_PEER_ACTORS,
-  MAXIMUM_PEER_REPORTS,
-  TOP_MAILBOX_COUNT,
-} from '../../../src/devtools/Constants.js';
+import { MAXIMUM_PEER_ACTORS, MAXIMUM_PEER_REPORTS, TOP_MAILBOX_COUNT } from '../../../src/devtools/Constants.js';
 import { DevToolsFederation } from '../../../src/devtools/cluster/Federation.js';
 import { DevToolsNodeAgent } from '../../../src/devtools/cluster/NodeAgent.js';
 import {
@@ -64,10 +60,7 @@ type Harness = {
 };
 
 interface ClusterInternals {
-  readonly _envelopeHandlersByPath: Map<
-    string,
-    (envelope: EnvelopeMessage, from: NodeAddress) => void
-  >;
+  readonly _envelopeHandlersByPath: Map<string, (envelope: EnvelopeMessage, from: NodeAddress) => void>;
   mergeMember(from: NodeAddress, senderStatus: MemberStatus | undefined, data: MemberData): void;
   _sendEnvelope(to: NodeAddress, envelope: EnvelopeMessage): void;
 }
@@ -79,8 +72,16 @@ const harnesses: Harness[] = [];
 afterEach(async () => {
   for (const harness of harnesses.splice(0)) {
     for (const release of harness.teardown) release();
-    try { await harness.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await harness.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await harness.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await harness.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -92,9 +93,7 @@ afterEach(async () => {
  */
 async function startNode(systemName: string, port: number): Promise<Harness> {
   const address = new NodeAddress(systemName, SELF_HOST, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -110,7 +109,9 @@ async function startNode(systemName: string, port: number): Promise<Harness> {
     .withTombstonePruneIntervalMs(60_000);
   const cluster = await Cluster.join(system, clusterOptions);
   const sent: SentEnvelope[] = [];
-  internals(cluster)._sendEnvelope = (to, envelope) => { sent.push({ to, envelope }); };
+  internals(cluster)._sendEnvelope = (to, envelope) => {
+    sent.push({ to, envelope });
+  };
   const harness: Harness = { system, cluster, address, sent, teardown: [] };
   harnesses.push(harness);
   return harness;
@@ -147,13 +148,15 @@ function deliver(harness: Harness, path: string, from: NodeAddress, body: unknow
 /** Make `peer` a member by gossiping its own record, which is a claim it may make. */
 function joinPeer(cluster: Cluster, peer: NodeAddress): void {
   internals(cluster).mergeMember(peer, 'up', {
-    address: peer.toJSON(), status: 'up', version: Date.now(), roles: [],
+    address: peer.toJSON(),
+    status: 'up',
+    version: Date.now(),
+    roles: [],
   });
 }
 
 /** One mailbox-depth reading, as a well-behaved node would report it. */
-const mailboxDepth = (path: string, size: number): MailboxDepthEntry =>
-  ({ path, size, stashSize: 0, suspended: false });
+const mailboxDepth = (path: string, size: number): MailboxDepthEntry => ({ path, size, stashSize: 0, suspended: false });
 
 /** One actor row, as a well-behaved node would report it. */
 const actorNode = (nodeAddress: string, name: string): ActorNode => ({
@@ -191,10 +194,7 @@ const figuresClaiming = (address: string): NodeFigures => ({
 });
 
 /** A report as it arrives on the wire — `figures` and `actors` are the sender's word. */
-const reportClaiming = (
-  figures: unknown,
-  actors?: unknown,
-): Record<string, unknown> => ({
+const reportClaiming = (figures: unknown, actors?: unknown): Record<string, unknown> => ({
   kind: 'devtools-node-report',
   round: 1,
   figures,
@@ -279,21 +279,22 @@ describe('DevToolsFederation — a report is filed under its sender (#593)', () 
     joinPeer(harness.cluster, peer);
     const federation = attachFederation(harness);
 
-    deliver(harness, DEVTOOLS_COLLECTOR_PATH, peer, reportClaiming(
-      figuresClaiming(ATTACKER_ADDRESS),
-      [actorNode(ATTACKER_ADDRESS, 'orders')],
-    ));
+    deliver(
+      harness,
+      DEVTOOLS_COLLECTOR_PATH,
+      peer,
+      reportClaiming(figuresClaiming(ATTACKER_ADDRESS), [actorNode(ATTACKER_ADDRESS, 'orders')]),
+    );
 
     // One row, under the sender.  `ActorTreeTap` looks a peer's tree back
     // up by `figures.address`, so the normalisation has to reach the
     // figures and not only the map key, or the panel goes blank instead.
-    expect(federation.peers().map((peerSample) => peerSample.figures.address))
-      .toEqual([peer.toString()]);
+    expect(federation.peers().map((peerSample) => peerSample.figures.address)).toEqual([peer.toString()]);
     expect(federation.actorsOf(peer.toString())?.length).toBe(1);
     expect(federation.actorsOf(ATTACKER_ADDRESS)).toBeNull();
   });
 
-  test('a member cannot file readings under another member\'s name', async () => {
+  test("a member cannot file readings under another member's name", async () => {
     const harness = await startNode('collector-impersonation', 9_573);
     const honest = new NodeAddress('collector-impersonation', PEER_HOST, 9_574);
     const liar = new NodeAddress('collector-impersonation', PEER_HOST, 9_575);
@@ -301,16 +302,26 @@ describe('DevToolsFederation — a report is filed under its sender (#593)', () 
     joinPeer(harness.cluster, liar);
     const federation = attachFederation(harness);
 
-    deliver(harness, DEVTOOLS_COLLECTOR_PATH, honest, reportClaiming({
-      ...figuresClaiming(honest.toString()), actorCount: 3,
-    }));
-    deliver(harness, DEVTOOLS_COLLECTOR_PATH, liar, reportClaiming({
-      ...figuresClaiming(honest.toString()), actorCount: 9_999,
-    }));
-
-    const byAddress = new Map(
-      federation.peers().map((peerSample) => [peerSample.figures.address, peerSample.figures]),
+    deliver(
+      harness,
+      DEVTOOLS_COLLECTOR_PATH,
+      honest,
+      reportClaiming({
+        ...figuresClaiming(honest.toString()),
+        actorCount: 3,
+      }),
     );
+    deliver(
+      harness,
+      DEVTOOLS_COLLECTOR_PATH,
+      liar,
+      reportClaiming({
+        ...figuresClaiming(honest.toString()),
+        actorCount: 9_999,
+      }),
+    );
+
+    const byAddress = new Map(federation.peers().map((peerSample) => [peerSample.figures.address, peerSample.figures]));
     expect([...byAddress.keys()].sort()).toEqual([honest.toString(), liar.toString()].sort());
     expect(byAddress.get(honest.toString())?.actorCount).toBe(3);
     expect(byAddress.get(liar.toString())?.actorCount).toBe(9_999);
@@ -321,8 +332,7 @@ describe('DevToolsFederation — a report is filed under its sender (#593)', () 
     const stranger = new NodeAddress('collector-stranger', PEER_HOST, 9_577);
     const federation = attachFederation(harness);
 
-    deliver(harness, DEVTOOLS_COLLECTOR_PATH, stranger,
-      reportClaiming(figuresClaiming(stranger.toString())));
+    deliver(harness, DEVTOOLS_COLLECTOR_PATH, stranger, reportClaiming(figuresClaiming(stranger.toString())));
 
     // `poll()` asks members and nobody else, so an unsolicited report is
     // the only kind that can arrive from a non-member.
@@ -365,8 +375,7 @@ describe('DevToolsFederation — what a report may contain (#593)', () => {
     joinPeer(harness.cluster, peer);
     const federation = attachFederation(harness);
 
-    deliver(harness, DEVTOOLS_COLLECTOR_PATH, peer,
-      reportClaiming(figuresClaiming(peer.toString()), { length: 1e9 }));
+    deliver(harness, DEVTOOLS_COLLECTOR_PATH, peer, reportClaiming(figuresClaiming(peer.toString()), { length: 1e9 }));
 
     expect(federation.peers()).toEqual([]);
   });
@@ -377,19 +386,17 @@ describe('DevToolsFederation — what a report may contain (#593)', () => {
     joinPeer(harness.cluster, peer);
     const federation = attachFederation(harness);
 
-    const huge = Array.from(
-      { length: MAXIMUM_PEER_ACTORS + 5 },
-      (_unused, index) => actorNode(peer.toString(), `actor-${index}`),
+    const huge = Array.from({ length: MAXIMUM_PEER_ACTORS + 5 }, (_unused, index) =>
+      actorNode(peer.toString(), `actor-${index}`),
     );
-    const padded = Array.from(
-      { length: TOP_MAILBOX_COUNT * 4 },
-      (_unused, index) => mailboxDepth(`/user/a-${index}`, index),
-    );
+    const padded = Array.from({ length: TOP_MAILBOX_COUNT * 4 }, (_unused, index) => mailboxDepth(`/user/a-${index}`, index));
 
-    deliver(harness, DEVTOOLS_COLLECTOR_PATH, peer, reportClaiming(
-      { ...figuresClaiming(peer.toString()), topMailboxes: padded },
-      huge,
-    ));
+    deliver(
+      harness,
+      DEVTOOLS_COLLECTOR_PATH,
+      peer,
+      reportClaiming({ ...figuresClaiming(peer.toString()), topMailboxes: padded }, huge),
+    );
 
     expect(federation.actorsOf(peer.toString())?.length).toBe(MAXIMUM_PEER_ACTORS);
     expect(federation.peers()[0]!.figures.topMailboxes.length).toBe(TOP_MAILBOX_COUNT);
@@ -401,11 +408,13 @@ describe('DevToolsFederation — what a report may contain (#593)', () => {
     joinPeer(harness.cluster, peer);
     const federation = attachFederation(harness);
 
-    deliver(harness, DEVTOOLS_COLLECTOR_PATH, peer, reportClaiming(
-      figuresClaiming(peer.toString()), [actorNode(peer.toString(), 'orders')],
-    ));
-    deliver(harness, DEVTOOLS_COLLECTOR_PATH, peer,
-      reportClaiming(figuresClaiming(peer.toString())));
+    deliver(
+      harness,
+      DEVTOOLS_COLLECTOR_PATH,
+      peer,
+      reportClaiming(figuresClaiming(peer.toString()), [actorNode(peer.toString(), 'orders')]),
+    );
+    deliver(harness, DEVTOOLS_COLLECTOR_PATH, peer, reportClaiming(figuresClaiming(peer.toString())));
 
     // Re-keying on the sender must not lose the carry-over: the panel
     // would blank between the rounds that ask for actors otherwise.
@@ -422,8 +431,7 @@ describe('DevToolsFederation — what a report may contain (#593)', () => {
 
     for (const peer of peers) {
       joinPeer(harness.cluster, peer);
-      deliver(harness, DEVTOOLS_COLLECTOR_PATH, peer,
-        reportClaiming(figuresClaiming(peer.toString())));
+      deliver(harness, DEVTOOLS_COLLECTOR_PATH, peer, reportClaiming(figuresClaiming(peer.toString())));
     }
 
     const held = new Set(federation.peers().map((peerSample) => peerSample.figures.address));

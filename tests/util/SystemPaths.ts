@@ -27,7 +27,5 @@ export function coordinatorSegments(systemName: string, typeName: string): strin
 
 /** Segments locating the ShardRegion for `typeName` — the parent of its shards. */
 export function regionSegments(systemName: string, typeName: string): string[] {
-  return pathSegments(
-    systemActorPath(systemName, SystemGroups.clusterSharding, shardRegionName(typeName)),
-  );
+  return pathSegments(systemActorPath(systemName, SystemGroups.clusterSharding, shardRegionName(typeName)));
 }

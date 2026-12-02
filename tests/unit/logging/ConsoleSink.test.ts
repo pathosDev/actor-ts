@@ -35,10 +35,18 @@ beforeEach(() => {
   stdout = [];
   stderr = [];
   for (const method of ['debug', 'log', 'warn', 'error'] as const) {
-    console[method] = ((...args: unknown[]) => { calls.push({ method, args }); }) as typeof console.log;
+    console[method] = ((...args: unknown[]) => {
+      calls.push({ method, args });
+    }) as typeof console.log;
   }
-  process.stdout.write = ((chunk: string) => { stdout.push(String(chunk)); return true; }) as typeof process.stdout.write;
-  process.stderr.write = ((chunk: string) => { stderr.push(String(chunk)); return true; }) as typeof process.stderr.write;
+  process.stdout.write = ((chunk: string) => {
+    stdout.push(String(chunk));
+    return true;
+  }) as typeof process.stdout.write;
+  process.stderr.write = ((chunk: string) => {
+    stderr.push(String(chunk));
+    return true;
+  }) as typeof process.stderr.write;
 });
 
 afterEach(() => {
@@ -132,16 +140,16 @@ describe('ConsoleSink json format', () => {
 
 describe('ConsoleSink resilience', () => {
   it('never throws, even when the console does', () => {
-    console.log = (() => { throw new Error('console gone'); }) as typeof console.log;
+    console.log = (() => {
+      throw new Error('console gone');
+    }) as typeof console.log;
     expect(() => new ConsoleSink().write(record())).not.toThrow();
   });
 });
 
 describe('ConsoleSinkOptions', () => {
   it('accepts the fluent builder', () => {
-    const options = ConsoleSinkOptions.create()
-      .withMinLevel(LogLevel.Warn)
-      .withFormat('json');
+    const options = ConsoleSinkOptions.create().withMinLevel(LogLevel.Warn).withFormat('json');
 
     expect(new ConsoleSink(options).minLevel).toBe(LogLevel.Warn);
   });

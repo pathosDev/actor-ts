@@ -109,7 +109,7 @@ describe('the refusal on every route that builds a system from the file (#1729)'
     }
   });
 
-  test('a WorkerMesh worker over its main thread\'s file fails its own startup on the key, as its main thread does', async () => {
+  test("a WorkerMesh worker over its main thread's file fails its own startup on the key, as its main thread does", async () => {
     // The worker inherits the file without the plug-ins and opens no store at
     // its startup (#1473), but a key nothing reads still builds the extension
     // inside `create`, so the refusal fails the worker's startup and takes it

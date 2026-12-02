@@ -82,9 +82,15 @@ function expectIncludes(text, line) {
 
 // `process.env` on all three, as the loader reads it; Deno's is the node
 // compatibility object, which the smoke run grants `--allow-env`.
-function readVariable(name) { return globalThis.process.env[name]; }
-function writeVariable(name, value) { globalThis.process.env[name] = value; }
-function deleteVariable(name) { delete globalThis.process.env[name]; }
+function readVariable(name) {
+  return globalThis.process.env[name];
+}
+function writeVariable(name, value) {
+  globalThis.process.env[name] = value;
+}
+function deleteVariable(name) {
+  delete globalThis.process.env[name];
+}
 
 /** `fileURLToPath` for the one shape we produce, without a `node:url` import. */
 function urlToPath(url) {

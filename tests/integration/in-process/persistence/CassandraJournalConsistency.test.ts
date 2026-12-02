@@ -37,10 +37,7 @@ class SpyCassandraClient extends FakeCassandraClient {
 }
 
 function journalWith(client: SpyCassandraClient, consistency?: number): CassandraJournal {
-  let options = CassandraJournalOptions.create()
-    .withContactPoints(['fake'])
-    .withKeyspace('app')
-    .withClient(client);
+  let options = CassandraJournalOptions.create().withContactPoints(['fake']).withKeyspace('app').withClient(client);
   if (consistency !== undefined) options = options.withConsistency(consistency);
   return new CassandraJournal(options);
 }

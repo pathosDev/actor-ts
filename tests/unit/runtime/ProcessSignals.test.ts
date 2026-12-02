@@ -34,8 +34,12 @@ function installDenoStub(os: string): DenoStub {
     added: [],
     removed: [],
     build: { os },
-    addSignalListener(signal) { stub.added.push(signal); },
-    removeSignalListener(signal) { stub.removed.push(signal); },
+    addSignalListener(signal) {
+      stub.added.push(signal);
+    },
+    removeSignalListener(signal) {
+      stub.removed.push(signal);
+    },
   };
   globalScope.Deno = stub;
   return stub;

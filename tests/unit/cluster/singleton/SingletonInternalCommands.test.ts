@@ -32,8 +32,12 @@ let running: Running | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.kit.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.kit.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   inMemoryLeaseStore._clear();
@@ -55,21 +59,27 @@ describe('the singleton manager obeys only its own commands (#1267)', () => {
 
     const probe = kit.createTestProbe();
     class Echo extends Actor<string> {
-      override preStart(): void { probe.tell('started'); }
-      override postStop(): void { probe.tell('stopped'); }
-      override onReceive(message: string): void { probe.tell(`got:${message}`); }
+      override preStart(): void {
+        probe.tell('started');
+      }
+      override postStop(): void {
+        probe.tell('stopped');
+      }
+      override onReceive(message: string): void {
+        probe.tell(`got:${message}`);
+      }
     }
     const leaseOptions = LeaseOptions.create().withName('1267-singleton').withOwner('a').withTtlMs(5_000);
     const lease = new InMemoryLease(leaseOptions);
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('echo')
-      .withActor(Echo)
-      .withLease(lease);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('echo').withActor(Echo).withLease(lease);
     const singleton = cluster.singleton.start(singletonOptions);
     await probe.expectMessage('started', 2_000);
 
     const managerPath = systemActorPath(systemName, SystemGroups.clusterSingleton, singletonManagerName('echo'));
-    const segments = managerPath.replace(/^actor-ts:\/\/[^/]+\//, '').split('/').filter((s) => s.length > 0);
+    const segments = managerPath
+      .replace(/^actor-ts:\/\/[^/]+\//, '')
+      .split('/')
+      .filter((s) => s.length > 0);
     const manager = kit.system._resolvePath(segments);
     if (manager.isNone()) throw new Error(`no singleton manager at ${managerPath}`);
 

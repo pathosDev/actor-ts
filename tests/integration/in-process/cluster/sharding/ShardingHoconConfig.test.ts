@@ -43,12 +43,18 @@ class DeadLetterListener extends Actor<DeadLetter> {
     this.system.eventStream.subscribe(this.self, DeadLetter);
     subscribedToDeadLetters = true;
   }
-  override onReceive(letter: DeadLetter): void { letters.push(letter); }
+  override onReceive(letter: DeadLetter): void {
+    letters.push(letter);
+  }
 }
 
 class Entity extends Actor<Command> {
-  override preStart(): void { created++; }
-  override postStop(): void { stopped++; }
+  override preStart(): void {
+    created++;
+  }
+  override postStop(): void {
+    stopped++;
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -90,10 +96,7 @@ async function startNode(
   config: ConfigObject,
   options?: (builder: StartShardingOptionsBuilder<Command>) => void,
 ): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig(config);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -127,16 +130,12 @@ async function captureDeadLetters(node: Node): Promise<() => Promise<void>> {
   await waitFor(() => subscribedToDeadLetters, 4_000, 20, 'the dead-letter listener subscribed');
   return async () => {
     node.system.deadLetters.tell(FENCE);
-    await waitFor(
-      () => letters.some((l) => l.message === FENCE),
-      4_000, 20, 'the fence letter came back',
-    );
+    await waitFor(() => letters.some((l) => l.message === FENCE), 4_000, 20, 'the fence letter came back');
   };
 }
 
 /** The work commands that were dead-lettered, fence excluded. */
-const droppedCommands = (): Command[] =>
-  letters.filter((l) => l.message !== FENCE).map((l) => l.message as Command);
+const droppedCommands = (): Command[] => letters.filter((l) => l.message !== FENCE).map((l) => l.message as Command);
 
 afterEach(async () => {
   if (running) {
@@ -257,11 +256,8 @@ describe('ClusterSharding — actor-ts.sharding.* HOCON keys', () => {
    */
   describe('the resilience keys (#849)', () => {
     test('buffer-size = 0 dead-letters instead of buffering', async () => {
-      const node = await startNode(
-        'hocon-buffer-zero',
-        45_406,
-        { 'actor-ts': { sharding: { 'buffer-size': 0 } } },
-        (builder) => builder.withProxy(true),
+      const node = await startNode('hocon-buffer-zero', 45_406, { 'actor-ts': { sharding: { 'buffer-size': 0 } } }, (builder) =>
+        builder.withProxy(true),
       );
       const settle = await captureDeadLetters(node);
 
@@ -276,7 +272,9 @@ describe('ClusterSharding — actor-ts.sharding.* HOCON keys', () => {
         'hocon-buffer-explicit',
         45_407,
         { 'actor-ts': { sharding: { 'buffer-size': 0 } } },
-        (builder) => { builder.withProxy(true).withBufferSize(8); },
+        (builder) => {
+          builder.withProxy(true).withBufferSize(8);
+        },
       );
       const settle = await captureDeadLetters(node);
 

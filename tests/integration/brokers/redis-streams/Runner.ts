@@ -26,28 +26,31 @@ function requireEnv(name: string): string {
 
 export class InboxActor extends Actor<RedisStreamEntry> {
   readonly received: RedisStreamEntry[] = [];
-  override onReceive(m: RedisStreamEntry): void { this.received.push(m); }
+  override onReceive(m: RedisStreamEntry): void {
+    this.received.push(m);
+  }
 }
 
 async function main(): Promise<void> {
   const url = requireEnv('REDIS_URL');
   const parsed = new URL(url);
   await waitForPort(parsed.hostname, Number(parsed.port || '6379'), {
-    description: 'Redis', deadlineMs: 15_000,
+    description: 'Redis',
+    deadlineMs: 15_000,
   });
 
-  const system = ActorSystem.create('redis-streams-runner', ActorSystemOptions.create()
-    .withLogger(new JsonLogger()).withLogLevel(LogLevel.Info));
-  process.on('SIGTERM', () => { void system.terminate(); });
+  const system = ActorSystem.create(
+    'redis-streams-runner',
+    ActorSystemOptions.create().withLogger(new JsonLogger()).withLogLevel(LogLevel.Info),
+  );
+  process.on('SIGTERM', () => {
+    void system.terminate();
+  });
 
   const context: RedisContext = { env: process.env, url, system };
 
   try {
-    const scenarios: BrokerScenario<RedisContext>[] = [
-      produceScenario,
-      consumeScenario,
-      maxlenScenario,
-    ];
+    const scenarios: BrokerScenario<RedisContext>[] = [produceScenario, consumeScenario, maxlenScenario];
     await runScenarios(scenarios, context);
   } finally {
     await system.terminate();
@@ -61,9 +64,7 @@ export type RedisSpawnOpts = {
 };
 
 export function spawnRedis(context: RedisContext, options: RedisSpawnOpts = {}): ReturnType<ActorSystem['spawnAnonymous']> {
-  const builder = RedisStreamsOptions.create()
-    .withUrl(context.url)
-    .withBlockMs(500);
+  const builder = RedisStreamsOptions.create().withUrl(context.url).withBlockMs(500);
   if (options.streams) builder.withStreams(options.streams);
   if (options.consumerGroup) builder.withConsumerGroup({ ...options.consumerGroup, createIfMissing: true });
   if (options.target) builder.withTarget(options.target as unknown as Parameters<RedisStreamsOptionsBuilder['withTarget']>[0]);
@@ -72,7 +73,8 @@ export function spawnRedis(context: RedisContext, options: RedisSpawnOpts = {}):
 }
 
 export function spawnInbox(context: RedisContext): {
-  ref: ReturnType<ActorSystem['spawnAnonymous']>; inbox: InboxActor;
+  ref: ReturnType<ActorSystem['spawnAnonymous']>;
+  inbox: InboxActor;
 } {
   const inbox = new InboxActor();
   const ref = context.system.spawnAnonymous(() => inbox);

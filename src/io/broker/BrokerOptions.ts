@@ -36,31 +36,33 @@ export type BrokerCommonOptionsType = {
    * attempts.  Set to `false` to disable auto-reconnect (one-shot
    * connections).
    */
-  readonly reconnect?: false | {
-    readonly initialDelayMs?: number;
-    readonly maxDelayMs?: number;
-    readonly factor?: number;
-    /** Cap on retry attempts.  Default: `Infinity` (retry forever). */
-    readonly maxAttempts?: number;
-    /**
-     * Jitter fraction in `[0, 1]`, applied to every reconnect wake-up.
-     * Default `0.2` (±20 %).
-     *
-     * Without it the delay is a pure function of the attempt counter and
-     * these options, so every broker actor that lost the same broker in the
-     * same instant retries in the same millisecond — a thundering herd that
-     * re-forms on every wave and can keep the recovering broker down
-     * (#652).  `0` restores that fully deterministic schedule.
-     */
-    readonly randomFactor?: number;
-    /**
-     * Override `Math.random` for the jitter — the seam that makes a
-     * reconnect schedule assertable in a test.  No HOCON leaf: a function
-     * cannot come from config, and this is a test seam rather than a
-     * tunable.
-     */
-    readonly random?: () => number;
-  };
+  readonly reconnect?:
+    | false
+    | {
+        readonly initialDelayMs?: number;
+        readonly maxDelayMs?: number;
+        readonly factor?: number;
+        /** Cap on retry attempts.  Default: `Infinity` (retry forever). */
+        readonly maxAttempts?: number;
+        /**
+         * Jitter fraction in `[0, 1]`, applied to every reconnect wake-up.
+         * Default `0.2` (±20 %).
+         *
+         * Without it the delay is a pure function of the attempt counter and
+         * these options, so every broker actor that lost the same broker in the
+         * same instant retries in the same millisecond — a thundering herd that
+         * re-forms on every wave and can keep the recovering broker down
+         * (#652).  `0` restores that fully deterministic schedule.
+         */
+        readonly randomFactor?: number;
+        /**
+         * Override `Math.random` for the jitter — the seam that makes a
+         * reconnect schedule assertable in a test.  No HOCON leaf: a function
+         * cannot come from config, and this is a test seam rather than a
+         * tunable.
+         */
+        readonly random?: () => number;
+      };
 
   /**
    * The `CircuitBreakerExtension` id the connect attempts are called through,
@@ -293,10 +295,7 @@ export type BrokerDeadLetterKeys = {
  * set in code replaces it rather than merging into it.  `action` is read as
  * the word it is and checked by the broker's validator.
  */
-export function readBrokerDeadLetterOptionsFromConfig(
-  config: Config,
-  keys: BrokerDeadLetterKeys,
-): BrokerDeadLetterOptionsType {
+export function readBrokerDeadLetterOptionsFromConfig(config: Config, keys: BrokerDeadLetterKeys): BrokerDeadLetterOptionsType {
   if (!config.hasPath(keys.root)) return {};
   const deadLetter: { -readonly [K in keyof BrokerDeadLetterSettings]: BrokerDeadLetterSettings[K] } = {};
   if (config.hasPath(keys.maxAttempts)) deadLetter.maxAttempts = config.getInt(keys.maxAttempts);
@@ -480,8 +479,8 @@ function readCircuitBreakerId(config: Config, path: string): string {
   if (isBlock(config, path)) {
     throw new ConfigError(
       `${path} names a circuit breaker by id and holds no settings of its own: write ${path} = "<id>" and `
-      + 'put max-failures, reset-timeout and the rest under actor-ts.circuit-breaker.<id>, where '
-      + 'CircuitBreakerExtension reads them over actor-ts.circuit-breaker.default.',
+        + 'put max-failures, reset-timeout and the rest under actor-ts.circuit-breaker.<id>, where '
+        + 'CircuitBreakerExtension reads them over actor-ts.circuit-breaker.default.',
     );
   }
   return config.getString(path);
@@ -499,7 +498,10 @@ function isBlock(config: Config, path: string): boolean {
 
 /** Raised when required options are missing from every layer. */
 export class BrokerOptionsError extends Error {
-  constructor(message: string, public readonly configKey: string) {
+  constructor(
+    message: string,
+    public readonly configKey: string,
+  ) {
     super(message);
     this.name = 'BrokerOptionsError';
   }
@@ -565,8 +567,8 @@ export abstract class BrokerOptionsValidator<T extends BrokerCommonOptionsType> 
     const common = s as Partial<BrokerCommonOptionsType>;
 
     if (
-      common.outboundBuffer !== undefined &&
-      (typeof common.outboundBuffer !== 'number' || !Number.isInteger(common.outboundBuffer) || common.outboundBuffer < 0)
+      common.outboundBuffer !== undefined
+      && (typeof common.outboundBuffer !== 'number' || !Number.isInteger(common.outboundBuffer) || common.outboundBuffer < 0)
     ) {
       this.fail('outboundBuffer', 'must be an integer >= 0', common.outboundBuffer);
     }
@@ -575,13 +577,16 @@ export abstract class BrokerOptionsValidator<T extends BrokerCommonOptionsType> 
       const reconnect = common.reconnect;
       this.nestedPositive('reconnect.initialDelayMs', reconnect.initialDelayMs);
       this.nestedPositive('reconnect.maxDelayMs', reconnect.maxDelayMs);
-      if (reconnect.factor !== undefined && (typeof reconnect.factor !== 'number' || !Number.isFinite(reconnect.factor) || reconnect.factor < 1)) {
+      if (
+        reconnect.factor !== undefined
+        && (typeof reconnect.factor !== 'number' || !Number.isFinite(reconnect.factor) || reconnect.factor < 1)
+      ) {
         this.fail('reconnect.factor', 'must be a number >= 1', reconnect.factor);
       }
       // maxAttempts: positive; Infinity is allowed and is the default (retry forever).
       if (
-        reconnect.maxAttempts !== undefined &&
-        (typeof reconnect.maxAttempts !== 'number' || Number.isNaN(reconnect.maxAttempts) || reconnect.maxAttempts <= 0)
+        reconnect.maxAttempts !== undefined
+        && (typeof reconnect.maxAttempts !== 'number' || Number.isNaN(reconnect.maxAttempts) || reconnect.maxAttempts <= 0)
       ) {
         this.fail('reconnect.maxAttempts', 'must be a positive number (Infinity allowed)', reconnect.maxAttempts);
       }
@@ -591,8 +596,8 @@ export abstract class BrokerOptionsValidator<T extends BrokerCommonOptionsType> 
       // moment to learn the config was wrong.  Written as `!(… && …)` so
       // NaN is rejected too.
       if (
-        reconnect.randomFactor !== undefined &&
-        (typeof reconnect.randomFactor !== 'number' || !(reconnect.randomFactor >= 0 && reconnect.randomFactor <= 1))
+        reconnect.randomFactor !== undefined
+        && (typeof reconnect.randomFactor !== 'number' || !(reconnect.randomFactor >= 0 && reconnect.randomFactor <= 1))
       ) {
         this.fail('reconnect.randomFactor', 'must be a number in [0, 1]', reconnect.randomFactor);
       }
@@ -620,10 +625,7 @@ export abstract class BrokerOptionsValidator<T extends BrokerCommonOptionsType> 
    */
   protected acknowledgmentRules(s: Partial<T>): void {
     const acknowledging = s as Partial<BrokerAcknowledgmentOptionsType>;
-    if (
-      acknowledging.acknowledgment !== undefined
-      && !BROKER_ACKNOWLEDGMENT_MODES.includes(acknowledging.acknowledgment)
-    ) {
+    if (acknowledging.acknowledgment !== undefined && !BROKER_ACKNOWLEDGMENT_MODES.includes(acknowledging.acknowledgment)) {
       this.fail(
         'acknowledgment',
         `must be one of ${BROKER_ACKNOWLEDGMENT_MODES.map((mode) => `'${mode}'`).join(', ')}`,
@@ -647,10 +649,7 @@ export abstract class BrokerOptionsValidator<T extends BrokerCommonOptionsType> 
       return;
     }
     const maxAttempts = deadLetter.maxAttempts;
-    if (
-      maxAttempts !== undefined
-      && (typeof maxAttempts !== 'number' || !Number.isInteger(maxAttempts) || maxAttempts < 1)
-    ) {
+    if (maxAttempts !== undefined && (typeof maxAttempts !== 'number' || !Number.isInteger(maxAttempts) || maxAttempts < 1)) {
       this.fail('deadLetter.maxAttempts', 'must be a positive integer', maxAttempts);
     }
     if (deadLetter.action !== undefined && !BROKER_DEAD_LETTER_ACTIONS.includes(deadLetter.action)) {

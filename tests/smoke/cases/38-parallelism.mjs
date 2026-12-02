@@ -18,8 +18,7 @@ export const description = 'system.spawn places actors on two real worker thread
 export async function run({ actorTs }) {
   const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger, ParallelismOptions, PendingRemoteActorRef } = actorTs;
 
-  const parallelism = ParallelismOptions.create()
-    .withModule(new URL('../fixtures/parallelism-actors.mjs', import.meta.url));
+  const parallelism = ParallelismOptions.create().withModule(new URL('../fixtures/parallelism-actors.mjs', import.meta.url));
   const systemOptions = ActorSystemOptions.create()
     .withLogger(new NoopLogger())
     .withLogLevel(LogLevel.Off)

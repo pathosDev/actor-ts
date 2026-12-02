@@ -47,7 +47,8 @@ function internalsOf(cluster: Cluster): ClusterInternals {
  * address are not one cluster.
  */
 export function membershipViewOf(cluster: Cluster): string {
-  return cluster.getMembers()
+  return cluster
+    .getMembers()
     .map((member) => `${member.address.toString()}#${member.address.incarnation ?? '?'}=${member.status}`)
     .sort()
     .join(', ');
@@ -56,7 +57,9 @@ export function membershipViewOf(cluster: Cluster): string {
 /** The incarnation `observer` holds for `subject`, or `undefined` when it holds none. */
 export function incarnationSeen(spec: MultiNodeSpec, observer: string, subject: string): string | undefined {
   const address = spec.addressFor(subject);
-  return spec.clusterFor(observer).getMembers()
+  return spec
+    .clusterFor(observer)
+    .getMembers()
     .find((member) => member.address.equals(address))?.address.incarnation;
 }
 
@@ -68,11 +71,13 @@ export function incarnationSeen(spec: MultiNodeSpec, observer: string, subject: 
 export function converged(spec: MultiNodeSpec, roles: ReadonlyArray<string>): boolean {
   const views = roles.map((role) => spec.clusterFor(role));
   const reference = membershipViewOf(views[0]!);
-  return views.every((cluster) =>
-    cluster.getMembers().length === roles.length
-    && cluster.getMembers().every((member) => member.status === 'up')
-    && membershipViewOf(cluster) === reference
-    && roles.every((role) => cluster.getMembers().some((member) => member.address.equals(spec.addressFor(role)))));
+  return views.every(
+    (cluster) =>
+      cluster.getMembers().length === roles.length
+      && cluster.getMembers().every((member) => member.status === 'up')
+      && membershipViewOf(cluster) === reference
+      && roles.every((role) => cluster.getMembers().some((member) => member.address.equals(spec.addressFor(role)))),
+  );
 }
 
 /**
@@ -103,7 +108,9 @@ export function bookkeepingViolations(
     // the current members plus one tombstone per removal the caller expects.
     const expectedRecords = roles.length + tombstoned.size;
     if (internals.members.size !== expectedRecords) {
-      violations.push(`${role}: member map holds ${internals.members.size} records, expected ${expectedRecords} (${[...internals.members.values()].map((member) => `${member.address.toString()}=${member.status}`).join(', ')})`);
+      violations.push(
+        `${role}: member map holds ${internals.members.size} records, expected ${expectedRecords} (${[...internals.members.values()].map((member) => `${member.address.toString()}=${member.status}`).join(', ')})`,
+      );
     }
     for (const member of internals.members.values()) {
       const address = member.address.toString();
@@ -134,7 +141,12 @@ export function bookkeepingViolations(
     ] as const) {
       if (set.size > 0) violations.push(`${role}: ${name} still holds ${[...set].join(', ')}`);
     }
-    leaders.add(cluster.leader().fold(() => 'none', (member) => member.address.toString()));
+    leaders.add(
+      cluster.leader().fold(
+        () => 'none',
+        (member) => member.address.toString(),
+      ),
+    );
   }
   if (leaders.size !== 1) violations.push(`the nodes name ${leaders.size} leaders: ${[...leaders].join(', ')}`);
   return violations;
@@ -170,8 +182,9 @@ export function replicaSlotViolations(
     for (const replica of value.replicaIds?.() ?? []) {
       if (!currentRuns.has(replica)) violations.push(`${role}: "${key}" still holds a slot for ${replica}, not a current run`);
     }
-    const markers = (handles.get(role) as unknown as { readonly view: { readonly pruning: Map<string, PruningMarkers> } })
-      .view.pruning.get(key) ?? new Map();
+    const markers =
+      (handles.get(role) as unknown as { readonly view: { readonly pruning: Map<string, PruningMarkers> } }).view.pruning.get(key)
+      ?? new Map();
     for (const [replica, marker] of markers) {
       if (marker.kind === 'initialized') violations.push(`${role}: "${key}" is still gathering the pruning of ${replica}`);
     }
@@ -186,6 +199,9 @@ export function replicaSlotViolations(
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (typeof value !== 'object' || value === null) return value;
-  return Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right))
-    .map(([key, inner]) => [key, canonical(inner)] as const));
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, inner]) => [key, canonical(inner)] as const),
+  );
 }

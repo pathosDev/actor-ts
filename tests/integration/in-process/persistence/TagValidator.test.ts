@@ -57,16 +57,19 @@ describe('assertValidTags', () => {
   });
 
   test('rejects too many tags on one event', () => {
-    expect(() => assertValidTags(Array.from({ length: MAX_TAGS_PER_EVENT + 1 }, (_, i) => `t${i}`)))
-      .toThrow(/too many tags/);
+    expect(() => assertValidTags(Array.from({ length: MAX_TAGS_PER_EVENT + 1 }, (_, i) => `t${i}`))).toThrow(/too many tags/);
   });
 });
 
 describe('assertValidEntryTags', () => {
   test('checks every entry, not just the first', () => {
     expect(() => assertValidEntryTags([{ event: 'a' }, { event: 'b' }])).not.toThrow();
-    expect(() => assertValidEntryTags([{ event: 'a', tags: ['fine'] }, { event: 'b', tags: ['bad,tag'] }]))
-      .toThrow(/comma/);
+    expect(() =>
+      assertValidEntryTags([
+        { event: 'a', tags: ['fine'] },
+        { event: 'b', tags: ['bad,tag'] },
+      ]),
+    ).toThrow(/comma/);
   });
 
   test('the per-event cap counts one event, not the whole batch (#631)', () => {
@@ -74,10 +77,18 @@ describe('assertValidEntryTags', () => {
     // ever be measured against a single list shared by every event — so a
     // batch could carry N × the cap and still pass.  Per entry, it cannot.
     const atCap = Array.from({ length: MAX_TAGS_PER_EVENT }, (_, i) => `t${i}`);
-    expect(() => assertValidEntryTags([{ event: 'a', tags: atCap }, { event: 'b', tags: atCap }]))
-      .not.toThrow();
-    expect(() => assertValidEntryTags([{ event: 'a', tags: atCap }, { event: 'b', tags: [...atCap, 'one-too-many'] }]))
-      .toThrow(/too many tags/);
+    expect(() =>
+      assertValidEntryTags([
+        { event: 'a', tags: atCap },
+        { event: 'b', tags: atCap },
+      ]),
+    ).not.toThrow();
+    expect(() =>
+      assertValidEntryTags([
+        { event: 'a', tags: atCap },
+        { event: 'b', tags: [...atCap, 'one-too-many'] },
+      ]),
+    ).toThrow(/too many tags/);
   });
 });
 
@@ -94,10 +105,16 @@ describe('journal append rejects invalid tags', () => {
     // Validation runs over the whole batch up front, so the good first event
     // is not left behind by the rejection of the second.
     const journal = new InMemoryJournal();
-    await expect(journal.append('acct-2', [
-      { event: 'e1', tags: ['fine'] },
-      { event: 'e2', tags: ['line1\nline2'] },
-    ], 0)).rejects.toThrow(/control character/);
+    await expect(
+      journal.append(
+        'acct-2',
+        [
+          { event: 'e1', tags: ['fine'] },
+          { event: 'e2', tags: ['line1\nline2'] },
+        ],
+        0,
+      ),
+    ).rejects.toThrow(/control character/);
     expect(await journal.highestSeq('acct-2')).toBe(0);
     expect(await journal.read('acct-2', 1)).toEqual([]);
   });
@@ -105,10 +122,8 @@ describe('journal append rejects invalid tags', () => {
   test('an empty or duplicate tag is refused at the journal boundary too (#740)', async () => {
     // The shape the issue describes: `[category, subCategory ?? '']`.
     const journal = new InMemoryJournal();
-    await expect(journal.append('acct-3', [{ event: 'e1', tags: ['tenant-1', ''] }], 0))
-      .rejects.toThrow(/empty tag/);
-    await expect(journal.append('acct-3', [{ event: 'e1', tags: ['tenant-1', 'tenant-1'] }], 0))
-      .rejects.toThrow(/duplicate tag/);
+    await expect(journal.append('acct-3', [{ event: 'e1', tags: ['tenant-1', ''] }], 0)).rejects.toThrow(/empty tag/);
+    await expect(journal.append('acct-3', [{ event: 'e1', tags: ['tenant-1', 'tenant-1'] }], 0)).rejects.toThrow(/duplicate tag/);
     expect(await journal.highestSeq('acct-3')).toBe(0);
     expect(await journal.read('acct-3', 1)).toEqual([]);
   });

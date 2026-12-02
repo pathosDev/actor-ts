@@ -40,9 +40,7 @@ import { CONFIG_SECRET_PATTERN } from '../../../src/util/Constants.js';
  * the fixture does not fill — a seventh layer would need a line here first.
  */
 
-const DOCUMENTATION_ROOT = join(
-  import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs',
-);
+const DOCUMENTATION_ROOT = join(import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs');
 
 /** The section on each page, found by its heading — the pages are mirrors. */
 const PAGES = [
@@ -86,10 +84,7 @@ const APPLICATION_CONF = [
   'profiles.production.my-app.db.host = "db.internal"',
 ].join('\n');
 
-const SECRETS_CONF = [
-  'my-app.db.user = "app"',
-  'profiles.production.my-app.db.password = "s3cr3t"',
-].join('\n');
+const SECRETS_CONF = ['my-app.db.user = "app"', 'profiles.production.my-app.db.password = "s3cr3t"'].join('\n');
 
 /**
  * Unset until `beforeAll` has made it, and unset means `undefined`, never
@@ -165,7 +160,10 @@ function proseOf(section: string[]): string {
     }
     if (!inFence) prose.push(line);
   }
-  return prose.join(' ').replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ').replace(/\s+/g, ' ');
+  return prose
+    .join(' ')
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ')
+    .replace(/\s+/g, ' ');
 }
 
 /**
@@ -240,7 +238,9 @@ function fencesOf(section: readonly string[]): Fence[] {
 
 /** The section's `text` fences — the excerpts of the dump — each line by line. */
 const excerptsOf = (section: readonly string[]): (readonly string[])[] =>
-  fencesOf(section).filter((fence) => fence.language === 'text').map((fence) => fence.lines);
+  fencesOf(section)
+    .filter((fence) => fence.language === 'text')
+    .map((fence) => fence.lines);
 
 /** The kinds of fence this file binds; any other in the section is a failure. */
 const BOUND_FENCE_LANGUAGES: ReadonlySet<string> = new Set(['hocon', 'text']);
@@ -273,9 +273,7 @@ function wordsThePatternAccepts(): string[] {
     }
   }
   const accepted = [...candidates].filter((word) => CONFIG_SECRET_PATTERN.test(word));
-  return accepted
-    .filter((word) => !(word.endsWith('s') && accepted.includes(word.slice(0, -1))))
-    .sort();
+  return accepted.filter((word) => !(word.endsWith('s') && accepted.includes(word.slice(0, -1)))).sort();
 }
 
 /** The dotted path a dump line prints. */
@@ -298,8 +296,14 @@ const lastWordOf = (path: string): string => {
 
 describe('the troubleshooting page describes the config dump the code prints — #1546', () => {
   test('the fixture fills every layer the dump can name', () => {
-    expect([...new Set(dumpBody.map(layerOf))].sort())
-      .toEqual(['application', 'override', 'profile', 'project-reference', 'reference', 'secrets']);
+    expect([...new Set(dumpBody.map(layerOf))].sort()).toEqual([
+      'application',
+      'override',
+      'profile',
+      'project-reference',
+      'reference',
+      'secrets',
+    ]);
   });
 
   for (const { language, page, heading } of PAGES) {
@@ -319,8 +323,7 @@ describe('the troubleshooting page describes the config dump the code prints —
       // Vacuity guard: the switches and the excerpt are there to be bound.
       expect(fences.map((fence) => fence.language)).toEqual(expect.arrayContaining(['hocon', 'text']));
       for (const fence of fences) {
-        expect(BOUND_FENCE_LANGUAGES.has(fence.language), `a fence this file does not bind: \`\`\`${fence.language}`)
-          .toBe(true);
+        expect(BOUND_FENCE_LANGUAGES.has(fence.language), `a fence this file does not bind: \`\`\`${fence.language}`).toBe(true);
       }
       // Markup that renders as a code block without being a fence.
       expect(proseOf(section)).not.toMatch(/<pre\b|<Code\b/i);
@@ -358,22 +361,24 @@ describe('the troubleshooting page describes the config dump the code prints —
       // and no credential-named variable behind it, withheld although a layer
       // above the file won it — the one case a rule keyed on the winning layer
       // would print.
-      expect(withheld.some((line) => layerOf(line) !== 'secrets' && namesNoCredential(pathOf(line))
-        && variablesOf(line).every(namesNoCredential)))
-        .toBe(true);
+      expect(
+        withheld.some(
+          (line) => layerOf(line) !== 'secrets' && namesNoCredential(pathOf(line)) && variablesOf(line).every(namesNoCredential),
+        ),
+      ).toBe(true);
       // By variable name: a key whose name says nothing about a credential,
       // withheld because a variable whose name does supplied it (#1788).
-      expect(withheld.some((line) => namesNoCredential(pathOf(line))
-        && !variablesOf(line).every(namesNoCredential)))
-        .toBe(true);
+      expect(withheld.some((line) => namesNoCredential(pathOf(line)) && !variablesOf(line).every(namesNoCredential))).toBe(true);
       // By key name: a credential-named key from a layer other than the secrets file.
-      expect(withheld.some((line) => layerOf(line) !== 'secrets' && !namesNoCredential(pathOf(line))))
-        .toBe(true);
+      expect(withheld.some((line) => layerOf(line) !== 'secrets' && !namesNoCredential(pathOf(line)))).toBe(true);
       // By key name, from a word that is not the last one of the name — the
       // line a rule reading only the last word would print in full.
-      expect(withheld.some((line) => layerOf(line) !== 'secrets'
-        && !namesNoCredential(pathOf(line)) && namesNoCredential(lastWordOf(pathOf(line)))))
-        .toBe(true);
+      expect(
+        withheld.some(
+          (line) =>
+            layerOf(line) !== 'secrets' && !namesNoCredential(pathOf(line)) && namesNoCredential(lastWordOf(pathOf(line))),
+        ),
+      ).toBe(true);
       // By field name inside a list: the list prints, its credential field does not.
       expect(sample.some((line) => / = \[.*"<redacted>".*\] {2}\[/.test(line))).toBe(true);
     });

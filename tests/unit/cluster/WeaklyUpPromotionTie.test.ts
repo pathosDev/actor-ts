@@ -48,8 +48,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -128,7 +136,7 @@ describe('an equal-version tie between weakly-up and up resolves toward up (#935
     expect(node.cluster.isReady()).toBe(true);
   });
 
-  test('a third node holding the member weakly-up takes the leader\'s up at the same version', async () => {
+  test("a third node holding the member weakly-up takes the leader's up at the same version", async () => {
     // Converging on the node itself is not enough: an observer that heard the
     // member's own weakly-up first would otherwise show it weakly-up for good.
     const observer = await startNode(19_311);
@@ -143,11 +151,12 @@ describe('an equal-version tie between weakly-up and up resolves toward up (#935
     gossip(observer, leader, member, 'up', version);
 
     expect(statusHeldBy(observer, member)).toEqual({ status: 'up', version });
-    expect(namesOf(observer.events.filter((event) => event instanceof MemberUp && event.member.address.equals(member))))
-      .toEqual(['MemberUp']);
+    expect(namesOf(observer.events.filter((event) => event instanceof MemberUp && event.member.address.equals(member)))).toEqual([
+      'MemberUp',
+    ]);
   });
 
-  test('the member\'s own weakly-up at the same version does not take an up back', async () => {
+  test("the member's own weakly-up at the same version does not take an up back", async () => {
     // The other order of the same two frames.  A tie-break that simply took the
     // incoming record would flap the member between the two for as long as
     // both kept arriving.

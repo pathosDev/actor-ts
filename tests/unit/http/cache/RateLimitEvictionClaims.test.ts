@@ -52,12 +52,7 @@ const REPOSITORY_ROOT = join(import.meta.dir, '..', '..', '..', '..');
  * fails on a silent revert in either direction.
  */
 const CLAIM_SITES: ReadonlyArray<readonly [label: string, path: string, absolute: RegExp, qualifier: RegExp]> = [
-  [
-    'RateLimit JSDoc',
-    'src/http/cache/RateLimit.ts',
-    /never the victim|safe either way/,
-    /only from outside the\s+\*\s+limiter/,
-  ],
+  ['RateLimit JSDoc', 'src/http/cache/RateLimit.ts', /never the victim|safe either way/, /only from outside the\s+\*\s+limiter/],
   [
     'rate-limit page (English)',
     'docs/src/content/docs/http/middleware/rate-limit.mdx',
@@ -96,7 +91,7 @@ describe('the flooder-immunity claim is qualified, and the qualification is meas
     const statuses = await exhaustThenFlood(shared);
 
     expect(statuses.beforeFlood).toBe(Status.TooManyRequests);
-    expect(statuses.afterFlood).toBe(Status.OK);          // the window silently restarted
+    expect(statuses.afterFlood).toBe(Status.OK); // the window silently restarted
     await shared.close();
   });
 
@@ -114,8 +109,8 @@ describe('the flooder-immunity claim is qualified, and the qualification is meas
     const statuses = await exhaustThenFlood(divided);
 
     expect(statuses.beforeFlood).toBe(Status.TooManyRequests);
-    expect(statuses.afterFlood).toBe(Status.TooManyRequests);   // still limited
-    expect(divided.sizeOfPrefixForTest('idem:')).toBe(2);       // the flood evicted its own
+    expect(statuses.afterFlood).toBe(Status.TooManyRequests); // still limited
+    expect(divided.sizeOfPrefixForTest('idem:')).toBe(2); // the flood evicted its own
     await divided.close();
   });
 });
@@ -126,9 +121,7 @@ describe('the flooder-immunity claim is qualified, and the qualification is meas
  * answer on either side of the flood.  Shared by the two reproductions so the
  * only difference between them is the cache they are handed.
  */
-async function exhaustThenFlood(
-  cache: InMemoryCache,
-): Promise<{ beforeFlood: number; afterFlood: number }> {
+async function exhaustThenFlood(cache: InMemoryCache): Promise<{ beforeFlood: number; afterFlood: number }> {
   const limited = rateLimit({
     cache,
     windowMs: 60_000,

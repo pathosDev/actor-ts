@@ -45,7 +45,9 @@ import { awaitCondition } from '../../../util/AwaitCondition.js';
 
 class CollectingTarget extends Actor<TcpServerMessage> {
   readonly received: TcpServerMessage[] = [];
-  override onReceive(message: TcpServerMessage): void { this.received.push(message); }
+  override onReceive(message: TcpServerMessage): void {
+    this.received.push(message);
+  }
   openedIds(): string[] {
     return this.received.filter((m) => m.kind === 'connectionOpened').map((m) => m.connectionId);
   }
@@ -56,8 +58,15 @@ class CollectingTarget extends Actor<TcpServerMessage> {
 
 /** A listener that binds through the backend the test hands it. */
 class BackendTcpServerActor extends TcpServerActor {
-  constructor(options: TcpServerOptionsBuilder, private readonly backend: TcpBackend) { super(options); }
-  protected override tcpBackend(): Promise<TcpBackend> { return Promise.resolve(this.backend); }
+  constructor(
+    options: TcpServerOptionsBuilder,
+    private readonly backend: TcpBackend,
+  ) {
+    super(options);
+  }
+  protected override tcpBackend(): Promise<TcpBackend> {
+    return Promise.resolve(this.backend);
+  }
 }
 
 type Harness = {
@@ -79,19 +88,12 @@ async function boot(
   backend: TcpBackend,
   customize: (o: TcpServerOptionsBuilder) => TcpServerOptionsBuilder = (o) => o,
 ): Promise<Harness & { readonly listener: () => BackendTcpServerActor }> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   const target = new CollectingTarget();
   const targetRef = system.spawn(() => target, 'target') as ActorRef<TcpServerMessage>;
-  const serverOptions = customize(
-    TcpServerOptions.create()
-      .withBindHost('127.0.0.1')
-      .withBindPort(0)
-      .withTarget(targetRef),
-  );
+  const serverOptions = customize(TcpServerOptions.create().withBindHost('127.0.0.1').withBindPort(0).withTarget(targetRef));
   const held = { current: null as BackendTcpServerActor | null };
   const server = system.spawn(() => {
     held.current = new BackendTcpServerActor(serverOptions, backend);
@@ -139,9 +141,19 @@ class ScriptedNodeSocket {
     for (const listener of this.listeners.get(event) ?? []) listener(...args);
   }
 
-  write(data: Uint8Array): boolean { this.writes.push(data); return !this.full; }
-  end(): void { this.ended = true; this.writesBeforeEnd = this.writes.length; this.emit('close'); }
-  destroy(): void { this.destroyed = true; this.emit('close'); }
+  write(data: Uint8Array): boolean {
+    this.writes.push(data);
+    return !this.full;
+  }
+  end(): void {
+    this.ended = true;
+    this.writesBeforeEnd = this.writes.length;
+    this.emit('close');
+  }
+  destroy(): void {
+    this.destroyed = true;
+    this.emit('close');
+  }
 }
 
 /** `node:net` whose server accepts whatever socket the test hands it. */
@@ -157,7 +169,9 @@ function scriptedNodeModules(): { readonly modules: NodeSocketModules; accept(so
         once: () => {},
       };
     },
-    connect: (): never => { throw new Error('a listener never dials'); },
+    connect: (): never => {
+      throw new Error('a listener never dials');
+    },
   };
   return {
     modules: { net: async () => module as never, tls: async () => module as never },
@@ -206,10 +220,7 @@ describe('TcpServerActor holds payloads while a connection pushes back (#1827, N
   });
 
   test('past max-buffered-bytes the connection is aborted and announced closed', async () => {
-    const { harness, socket, id } = await acceptedOverNode(
-      'tcp-server-bp-overflow',
-      (o) => o.withMaxBufferedBytes(8),
-    );
+    const { harness, socket, id } = await acceptedOverNode('tcp-server-bp-overflow', (o) => o.withMaxBufferedBytes(8));
     socket.full = true;
     harness.server.tell({ kind: 'send', connectionId: id, payload: text('first') });
     // Held: 4 + 4 = 8 bytes, exactly the bound.
@@ -228,10 +239,7 @@ describe('TcpServerActor holds payloads while a connection pushes back (#1827, N
   });
 
   test('what a drain wrote no longer counts against the bound', async () => {
-    const { harness, socket, id } = await acceptedOverNode(
-      'tcp-server-bp-recount',
-      (o) => o.withMaxBufferedBytes(8),
-    );
+    const { harness, socket, id } = await acceptedOverNode('tcp-server-bp-recount', (o) => o.withMaxBufferedBytes(8));
     socket.full = true;
     harness.server.tell({ kind: 'send', connectionId: id, payload: text('first') });
     harness.server.tell({ kind: 'send', connectionId: id, payload: text('12345678') });
@@ -256,10 +264,17 @@ describe('TcpServerActor holds payloads while a connection pushes back (#1827, N
     const inner = new NodeTcpBackend(modules);
     const capturing: TcpBackend = {
       connect: (options) => inner.connect(options),
-      listen: (options) => inner.listen({
-        ...options,
-        handlers: { ...options.handlers, onOpen: (socket) => { accepted.push(socket); options.handlers.onOpen(socket); } },
-      }),
+      listen: (options) =>
+        inner.listen({
+          ...options,
+          handlers: {
+            ...options.handlers,
+            onOpen: (socket) => {
+              accepted.push(socket);
+              options.handlers.onOpen(socket);
+            },
+          },
+        }),
     };
     const harness = await boot('tcp-server-bp-release', capturing);
     const socket = new ScriptedNodeSocket();
@@ -310,7 +325,7 @@ describe('TcpServerActor holds payloads while a connection pushes back (#1827, N
 });
 
 describe('max-buffered-bytes is an option (#1827)', () => {
-  test('defaults to 4 MiB, the WebSocket routes\' outbound cap', () => {
+  test("defaults to 4 MiB, the WebSocket routes' outbound cap", () => {
     expect(DEFAULT_TCP_SERVER_MAX_BUFFERED_BYTES).toBe(4 * 1024 * 1024);
   });
 
@@ -338,14 +353,24 @@ class HeldWriteConnection {
   readonly writes: Array<{ readonly data: Uint8Array; release(): Promise<void> }> = [];
   private finish: () => void = () => {};
   readonly readable = new ReadableStream<Uint8Array>({
-    start: (controller) => { this.finish = () => controller.close(); },
+    start: (controller) => {
+      this.finish = () => controller.close();
+    },
   });
   readonly writable = {
     getWriter: () => ({
       write: (data: Uint8Array): Promise<void> => {
         let resolve: () => void = () => {};
-        const written = new Promise<void>((settle) => { resolve = settle; });
-        this.writes.push({ data, release: async () => { resolve(); await written; } });
+        const written = new Promise<void>((settle) => {
+          resolve = settle;
+        });
+        this.writes.push({
+          data,
+          release: async () => {
+            resolve();
+            await written;
+          },
+        });
         return written;
       },
       close: (): Promise<void> => Promise.resolve(),
@@ -353,7 +378,9 @@ class HeldWriteConnection {
   };
   readonly remoteAddr = { hostname: '127.0.0.1', port: 50_000 };
 
-  close(): void { this.finish(); }
+  close(): void {
+    this.finish();
+  }
 }
 
 describe('TcpServerActor on the Deno adapter (#1827)', () => {
@@ -361,12 +388,16 @@ describe('TcpServerActor on the Deno adapter (#1827)', () => {
   const setDeno = (value: unknown): void => {
     Object.defineProperty(globalThis, 'Deno', { value, configurable: true, writable: true });
   };
-  afterEach(() => { setDeno(realDeno); });
+  afterEach(() => {
+    setDeno(realDeno);
+  });
 
   test('a payload past the 64 KiB mark holds the next until the writer catches up', async () => {
     const connection = new HeldWriteConnection();
     let closeListener: () => void = () => {};
-    const listenerClosed = new Promise<void>((resolve) => { closeListener = resolve; });
+    const listenerClosed = new Promise<void>((resolve) => {
+      closeListener = resolve;
+    });
     setDeno({
       listen: () => ({
         addr: { port: 7_002 },
@@ -407,10 +438,16 @@ function recordingBackend(inner: TcpBackend, events: SocketEvent[]): TcpBackend 
     let wrapped = wrappers.get(socket);
     if (wrapped === undefined) {
       wrapped = {
-        write: (data) => { const answer = socket.write(data); events.push(answer ? 'true' : 'false'); return answer; },
+        write: (data) => {
+          const answer = socket.write(data);
+          events.push(answer ? 'true' : 'false');
+          return answer;
+        },
         end: () => socket.end(),
         destroy: () => socket.destroy?.(),
-        get remoteAddress() { return socket.remoteAddress; },
+        get remoteAddress() {
+          return socket.remoteAddress;
+        },
       };
       wrappers.set(socket, wrapped);
     }
@@ -424,20 +461,21 @@ function recordingBackend(inner: TcpBackend, events: SocketEvent[]): TcpBackend 
         onData: (socket, chunk) => options.handlers.onData(wrap(socket), chunk),
         onClose: (socket) => options.handlers.onClose(wrap(socket)),
         onError: (socket, error) => options.handlers.onError(wrap(socket), error),
-        onDrain: (socket) => { events.push('drain'); options.handlers.onDrain?.(wrap(socket)); },
+        onDrain: (socket) => {
+          events.push('drain');
+          options.handlers.onDrain?.(wrap(socket));
+        },
       };
       return inner.listen({ ...options, handlers });
     },
   };
 }
 
-describe('TcpServerActor honours a real Bun socket\'s back-pressure (#1827)', () => {
+describe("TcpServerActor honours a real Bun socket's back-pressure (#1827)", () => {
   test('after a false nothing is written until the drain, and every payload arrives whole and in order', async () => {
     const events: SocketEvent[] = [];
-    const harness = await boot(
-      'tcp-server-bp-bun',
-      recordingBackend(new BunTcpBackend(), events),
-      (o) => o.withMaxBufferedBytes(64 * 1024 * 1024),
+    const harness = await boot('tcp-server-bp-bun', recordingBackend(new BunTcpBackend(), events), (o) =>
+      o.withMaxBufferedBytes(64 * 1024 * 1024),
     );
     let received = 0;
     const chunks: Uint8Array[] = [];
@@ -446,7 +484,10 @@ describe('TcpServerActor honours a real Bun socket\'s back-pressure (#1827)', ()
       port: harness.listener().boundPort,
       handlers: {
         onOpen: () => {},
-        onData: (_socket, chunk) => { chunks.push(chunk.slice()); received += chunk.byteLength; },
+        onData: (_socket, chunk) => {
+          chunks.push(chunk.slice());
+          received += chunk.byteLength;
+        },
         onClose: () => {},
         onError: () => {},
       },
@@ -461,7 +502,9 @@ describe('TcpServerActor honours a real Bun socket\'s back-pressure (#1827)', ()
       harness.server.tell({ kind: 'send', connectionId: id, payload: new Uint8Array(PAYLOAD_BYTES).fill(index) });
     }
     await awaitCondition(() => received === PAYLOAD_BYTES * PAYLOADS, {
-      timeoutMs: 20_000, intervalMs: 10, label: 'every payload arrived',
+      timeoutMs: 20_000,
+      intervalMs: 10,
+      label: 'every payload arrived',
     });
 
     expect(events).toContain('false');

@@ -21,7 +21,9 @@ import { jetStreamNames, type NatsContext } from '../Runner.js';
 
 class Inbox extends Actor<JetStreamMessage> {
   readonly received: JetStreamMessage[] = [];
-  override onReceive(message: JetStreamMessage): void { this.received.push(message); }
+  override onReceive(message: JetStreamMessage): void {
+    this.received.push(message);
+  }
 }
 
 export const scenario: BrokerScenario<NatsContext> = {
@@ -42,7 +44,8 @@ export const scenario: BrokerScenario<NatsContext> = {
       // sent before that lands in its outbound buffer rather than being lost —
       // so republishing while waiting is safe and keeps the scenario free of a
       // sleep that guesses at connect latency.
-      await waitFor('a push delivery arrived without anything fetching it',
+      await waitFor(
+        'a push delivery arrived without anything fetching it',
         () => {
           actor.tell({ kind: 'publish', publish: { subject: `${subject}.one`, payload: 'push-payload' } });
           return inbox.received.length > 0;

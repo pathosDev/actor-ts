@@ -91,23 +91,33 @@ export class FaultInjectingJournal implements Journal {
    * Read through rather than copied, so a fixture that changes the wrapped
    * journal's locality after construction is seen here too.
    */
-  get storageLocality(): StorageLocality | undefined { return this.inner.storageLocality; }
+  get storageLocality(): StorageLocality | undefined {
+    return this.inner.storageLocality;
+  }
 
   /**
    * The wrapped journal's declaration, read through — so an actor over the
    * decorator refuses or allows a multi-event `persistAll` exactly as it would
    * over the journal itself, and an undeclared one stays undeclared (#959).
    */
-  get atomicBatchAppend(): boolean | undefined { return this.inner.atomicBatchAppend; }
+  get atomicBatchAppend(): boolean | undefined {
+    return this.inner.atomicBatchAppend;
+  }
 
   /** The wrapped journal's event bus, so push-based queries keep working. */
-  get events(): JournalEventBus | undefined { return this.inner.events; }
+  get events(): JournalEventBus | undefined {
+    return this.inner.events;
+  }
 
   /** How many failures this journal has injected so far. */
-  get failuresInjected(): number { return this.script.failuresInjected; }
+  get failuresInjected(): number {
+    return this.script.failuresInjected;
+  }
 
   /** How many times `operation` was called, failing calls included. */
-  callsTo(operation: JournalOperation): number { return this.script.callsTo(operation); }
+  callsTo(operation: JournalOperation): number {
+    return this.script.callsTo(operation);
+  }
 
   append<E = unknown>(
     persistenceId: string,
@@ -117,11 +127,7 @@ export class FaultInjectingJournal implements Journal {
     return this.script.run('append', () => this.inner.append(persistenceId, entries, expectedSeq));
   }
 
-  async read<E = unknown>(
-    persistenceId: string,
-    fromSeq: number,
-    toSeq?: number,
-  ): Promise<PersistentEvent<E>[]> {
+  async read<E = unknown>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]> {
     const events = await this.script.run('read', () => this.inner.read<E>(persistenceId, fromSeq, toSeq));
     const gapAfterSeq = this.settings.gapAfterSeq;
     return gapAfterSeq === undefined ? events : events.filter((event) => event.sequenceNr !== gapAfterSeq + 1);

@@ -97,9 +97,7 @@ export class MongoSnapshotStoreOptionsBuilder extends StoreSerializerOptionsBuil
  * {@link MongoSnapshotStoreOptionsBuilder} OR a plain
  * {@link MongoSnapshotStoreOptionsType} object.
  */
-export type MongoSnapshotStoreOptions =
-  | MongoSnapshotStoreOptionsBuilder
-  | Partial<MongoSnapshotStoreOptionsType>;
+export type MongoSnapshotStoreOptions = MongoSnapshotStoreOptionsBuilder | Partial<MongoSnapshotStoreOptionsType>;
 /** Value alias so `MongoSnapshotStoreOptions.create()` resolves to the builder. */
 export const MongoSnapshotStoreOptions = MongoSnapshotStoreOptionsBuilder;
 
@@ -110,7 +108,9 @@ export const MongoSnapshotStoreOptions = MongoSnapshotStoreOptionsBuilder;
  * store checks them — see `MongoOptionsValidatorBase`.
  */
 export class MongoSnapshotStoreOptionsValidator extends MongoOptionsValidatorBase<MongoSnapshotStoreOptionsType> {
-  constructor() { super('MongoSnapshotStoreOptions'); }
+  constructor() {
+    super('MongoSnapshotStoreOptions');
+  }
 
   protected rules(s: Partial<MongoSnapshotStoreOptionsType>): void {
     assertMongoUrl('MongoSnapshotStoreOptions', s.url);

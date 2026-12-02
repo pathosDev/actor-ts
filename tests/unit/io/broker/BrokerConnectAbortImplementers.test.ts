@@ -51,15 +51,15 @@ describe('the brokers that abort a connect in flight', () => {
     expect(overridesAbort('  protected abortConnectAttempt(_cause: Error): void {')).toBe(false);
   });
 
-  test('are exactly the three the BrokerActor page and the hook\'s JSDoc name', () => {
+  test("are exactly the three the BrokerActor page and the hook's JSDoc name", () => {
     const implementers = sourceFiles(SOURCE_ROOT)
       .filter((file) => overridesAbort(readFileSync(join(SOURCE_ROOT, file), 'utf8')))
       .sort();
     expect(
       implementers,
       'The set of brokers that implement abortConnectAttempt changed.  Name the new set in the call-timeout '
-      + 'bullet of docs/src/content/docs/io/broker-actor-base.mdx (EN + DE) and in the abortConnectAttempt JSDoc '
-      + 'in src/io/broker/BrokerActor.ts, then update DOCUMENTED_IMPLEMENTERS here.',
+        + 'bullet of docs/src/content/docs/io/broker-actor-base.mdx (EN + DE) and in the abortConnectAttempt JSDoc '
+        + 'in src/io/broker/BrokerActor.ts, then update DOCUMENTED_IMPLEMENTERS here.',
     ).toEqual([...DOCUMENTED_IMPLEMENTERS]);
   });
 });

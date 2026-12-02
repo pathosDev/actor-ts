@@ -7,9 +7,15 @@ import { WorkerNode } from '../../src/worker/index.js';
 import { attachDevTools } from '../devtools.js';
 
 class HelloWorker extends Actor<'greet'> {
-  constructor(private readonly workerId: number) { super(); }
-  override preStart(): void { this.log.info(`worker ${this.workerId} online`); }
-  override onReceive(_: 'greet'): void { this.log.info('greet'); }
+  constructor(private readonly workerId: number) {
+    super();
+  }
+  override preStart(): void {
+    this.log.info(`worker ${this.workerId} online`);
+  }
+  override onReceive(_: 'greet'): void {
+    this.log.info('greet');
+  }
 }
 
 async function main(): Promise<void> {

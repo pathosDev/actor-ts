@@ -120,8 +120,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -135,9 +143,7 @@ afterEach(async () => {
  */
 async function startNode(systemName: string, port: number, setup: NodeSetup = {}): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, SELF_HOST, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -180,7 +186,10 @@ const nextSequence = (): number => {
 /** `sender` gossips the given records over its own connection. */
 function gossip(cluster: Cluster, sender: NodeAddress, members: MemberData[]): void {
   internals(cluster).handleWire(sender, {
-    kind: 'gossip', from: sender.toJSON(), sequence: nextSequence(), members,
+    kind: 'gossip',
+    from: sender.toJSON(),
+    sequence: nextSequence(),
+    members,
   });
 }
 
@@ -193,7 +202,10 @@ let lastHeartbeat = 0;
 function heartbeat(cluster: Cluster, run: NodeAddress): void {
   lastHeartbeat += 1;
   internals(cluster).handleWire(run, {
-    kind: 'heartbeat', from: run.toJSON(), seq: lastHeartbeat, ts: Date.now(),
+    kind: 'heartbeat',
+    from: run.toJSON(),
+    seq: lastHeartbeat,
+    ts: Date.now(),
   });
 }
 
@@ -210,8 +222,7 @@ function tick(cluster: Cluster, times = 1): void {
   for (let round = 0; round < times; round++) internals(cluster).failureDetectionTick();
 }
 
-const entryFor = (cluster: Cluster, peer: NodeAddress): Member | undefined =>
-  internals(cluster).members.get(peer.toString());
+const entryFor = (cluster: Cluster, peer: NodeAddress): Member | undefined => internals(cluster).members.get(peer.toString());
 
 const upWithRole = (cluster: Cluster): number => cluster.upMembersWithRole(ROLE).length;
 
@@ -272,10 +283,13 @@ describe('the routes that write a tombstone refuse the same run until the prune 
 
     // The prune is the end of the refusal, not a side note to it: once the
     // entry is gone there is nothing left to compare the old record against.
-    await awaitCondition(() => {
-      internals(cluster).tombstonePruneTick();
-      return entryFor(cluster, run) === undefined;
-    }, { label: 'the prune dropped the tombstone once its time-to-live had passed' });
+    await awaitCondition(
+      () => {
+        internals(cluster).tombstonePruneTick();
+        return entryFor(cluster, run) === undefined;
+      },
+      { label: 'the prune dropped the tombstone once its time-to-live had passed' },
+    );
     expect(upWithRole(cluster)).toBe(0);
 
     announce(cluster, run, version);
@@ -301,10 +315,13 @@ describe('the routes that write a tombstone refuse the same run until the prune 
     tombstoneOf(cluster, run);
     expect(markFor(cluster, run)).toBe(mark);
 
-    await awaitCondition(() => {
-      internals(cluster).tombstonePruneTick();
-      return entryFor(cluster, run) === undefined;
-    }, { label: 'the prune dropped the tombstone once its time-to-live had passed' });
+    await awaitCondition(
+      () => {
+        internals(cluster).tombstonePruneTick();
+        return entryFor(cluster, run) === undefined;
+      },
+      { label: 'the prune dropped the tombstone once its time-to-live had passed' },
+    );
     expect(markFor(cluster, run)).toBeUndefined();
   });
 
@@ -322,10 +339,13 @@ describe('the routes that write a tombstone refuse the same run until the prune 
     // the 1 ms window, which is wall-clock and not a tick count.  Waits for the
     // park to end rather than for a tombstone, so a decision that deleted the
     // entry fails on what it left behind instead of on the wait.
-    await awaitCondition(() => {
-      tick(cluster);
-      return entryFor(cluster, run)?.status !== 'unreachable';
-    }, { label: 'the resolver decided about the silent peer' });
+    await awaitCondition(
+      () => {
+        tick(cluster);
+        return entryFor(cluster, run)?.status !== 'unreachable';
+      },
+      { label: 'the resolver decided about the silent peer' },
+    );
 
     const tombstone = tombstoneOf(cluster, run);
     sameRunKeepsTalking(cluster, run, version);
@@ -350,10 +370,13 @@ describe('the routes that write a tombstone refuse the same run until the prune 
       lastHeardFrom(cluster, run, SILENT_PAST_DOWN_MS);
       tick(cluster);
       expect(entryFor(cluster, run)?.status).toBe('unreachable');
-      await awaitCondition(() => {
-        tick(cluster);
-        return entryFor(cluster, run)?.status !== 'unreachable';
-      }, { label });
+      await awaitCondition(
+        () => {
+          tick(cluster);
+          return entryFor(cluster, run)?.status !== 'unreachable';
+        },
+        { label },
+      );
     };
 
     const firstRun = peerRun('recurring-partition', 9_578, 'run-1');
@@ -440,10 +463,13 @@ describe("the failure detector's route (#1477, #1426, #1834)", () => {
     announce(cluster, run, version);
 
     const announced: string[] = [];
-    cluster.subscribe((event) => {
-      if (event instanceof MemberRemoved) announced.push(`removed ${event.member.address}`);
-      else if (event instanceof MemberUp) announced.push(`up ${event.member.address}`);
-    }, { replayMode: 'snapshot' });
+    cluster.subscribe(
+      (event) => {
+        if (event instanceof MemberRemoved) announced.push(`removed ${event.member.address}`);
+        else if (event instanceof MemberUp) announced.push(`up ${event.member.address}`);
+      },
+      { replayMode: 'snapshot' },
+    );
 
     lastHeardFrom(cluster, run, SILENT_PAST_DOWN_MS);
     tick(cluster);
@@ -463,9 +489,12 @@ describe("the failure detector's route (#1477, #1426, #1834)", () => {
     announce(cluster, run, version);
 
     const removed: string[] = [];
-    cluster.subscribe((event) => {
-      if (event instanceof MemberRemoved) removed.push(event.member.address.toString());
-    }, { replayMode: 'snapshot' });
+    cluster.subscribe(
+      (event) => {
+        if (event instanceof MemberRemoved) removed.push(event.member.address.toString());
+      },
+      { replayMode: 'snapshot' },
+    );
 
     lastHeardFrom(cluster, run, SILENT_PAST_DOWN_MS);
     tick(cluster, HELD_TICKS);
@@ -514,9 +543,12 @@ describe('the tombstone refuses the run, and a restart clears it (#823, #940)', 
     tombstoneOf(cluster, firstRun);
 
     const joined: string[] = [];
-    cluster.subscribe((event) => {
-      if (event instanceof MemberJoined) joined.push(event.member.address.toString());
-    }, { replayMode: 'snapshot' });
+    cluster.subscribe(
+      (event) => {
+        if (event instanceof MemberJoined) joined.push(event.member.address.toString());
+      },
+      { replayMode: 'snapshot' },
+    );
 
     const restart = peerRun('refusal-revival', 9_583, 'run-2');
     const restartVersion = Date.now();
@@ -553,13 +585,15 @@ describe('the tombstone refuses the run, and a restart clears it (#823, #940)', 
     expect(entryFor(cluster, standingPeer)?.status).toBe('up');
 
     const absent = peerRun('refusal-keep-out', 9_580, 'run-1');
-    gossip(cluster, standingPeer, [{
-      address: absent.toJSON(),
-      status: 'removed',
-      version: Date.now() + INSIDE_VERSION_SKEW_MS,
-      roles: [],
-      removedAt: Date.now(),
-    }]);
+    gossip(cluster, standingPeer, [
+      {
+        address: absent.toJSON(),
+        status: 'removed',
+        version: Date.now() + INSIDE_VERSION_SKEW_MS,
+        roles: [],
+        removedAt: Date.now(),
+      },
+    ]);
     const tombstone = tombstoneOf(cluster, absent);
 
     const restart = peerRun('refusal-keep-out', 9_580, 'run-2');

@@ -69,7 +69,9 @@ const gates: Gate[] = [];
 
 const newGate = (): Gate => {
   let open: () => void = () => undefined;
-  const opened = new Promise<void>((resolve) => { open = resolve; });
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
   const gate = { opened, open };
   gates.push(gate);
   return gate;
@@ -87,9 +89,7 @@ afterEach(async () => {
 });
 
 async function startNode(name: string, port: number, logger: Logger = new NoopLogger()): Promise<Cluster> {
-  const options = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Debug);
+  const options = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create(name, options);
   systems.push(system);
   const clusterOptions = ClusterOptions.create()
@@ -142,7 +142,9 @@ class Subscriber extends Actor<SubscriberMessage> {
     /** Subscribe `this.self` to these keys in `preStart`. */
     private readonly keys: readonly string[] = [],
     private readonly received: DistributedDataChanged<GCounter>[] = [],
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override preStart(): void {
     const data = this.system.extension(DistributedDataId).get();
@@ -174,7 +176,9 @@ class Subscriber extends Actor<SubscriberMessage> {
     if (gate === null) return;
     this.control.park = null;
     this.journal.push(`parked:${value}`);
-    return gate.opened.then(() => { this.journal.push(`resumed:${value}`); });
+    return gate.opened.then(() => {
+      this.journal.push(`resumed:${value}`);
+    });
   }
 
   private onProbe(message: ProbeMessage): void {
@@ -194,9 +198,7 @@ class Subscriber extends Actor<SubscriberMessage> {
 
 /** The values the subscriber handled for `key`, in the order it handled them. */
 const changedValues = (journal: readonly string[], key: string = KEY): number[] =>
-  journal
-    .filter((entry) => entry.startsWith(`changed:${key}:`))
-    .map((entry) => Number(entry.slice(`changed:${key}:`.length)));
+  journal.filter((entry) => entry.startsWith(`changed:${key}:`)).map((entry) => Number(entry.slice(`changed:${key}:`.length)));
 
 let probeSequence = 0;
 
@@ -216,8 +218,9 @@ async function drained(subscriber: ActorRef<SubscriberMessage>, journal: readonl
  * unsubscribe has to get right.
  */
 const watchedByReplicator = (subscriber: LocalActorRef<SubscriberMessage>): boolean =>
-  [...(subscriber.getCell() as unknown as { _watchers: ReadonlySet<ActorRef<unknown>> })._watchers]
-    .some((watcher) => watcher.path.toString().endsWith('/cluster/crdt/data'));
+  [...(subscriber.getCell() as unknown as { _watchers: ReadonlySet<ActorRef<unknown>> })._watchers].some((watcher) =>
+    watcher.path.toString().endsWith('/cluster/crdt/data'),
+  );
 
 /**
  * A third-party dispatcher a case steers.  It runs a unit at once, on the
@@ -303,7 +306,7 @@ describe('an actor subscribed to a key', () => {
     expect(logger.records.filter((record) => record.message.includes('subscriber for'))).toEqual([]);
   });
 
-  test("runs on its own turn: the replicator answers while the subscriber is parked in its handler", async () => {
+  test('runs on its own turn: the replicator answers while the subscriber is parked in its handler', async () => {
     const node = await startNode('ddata-ref-b', 48_811);
     const data = node.system.extension(DistributedDataId).start(node);
     const journal: string[] = [];
@@ -425,7 +428,7 @@ describe('replay, repetition and unsubscribe', () => {
     expect(changedValues(journal)).toEqual([1]);
   });
 
-  test('and the first call\'s function ends it as well: a repeated subscription is bound to the one it repeats', async () => {
+  test("and the first call's function ends it as well: a repeated subscription is bound to the one it repeats", async () => {
     // The other order of the case above.  A repeated `subscribe` holds the
     // registration the first call made rather than a fresh one of its own;
     // if it took a fresh one, the first call's function would name a
@@ -641,12 +644,12 @@ describe('death watch and restarts', () => {
       expect(changedValues(journal)).toEqual([1]);
 
       // A message outside the replicator's protocol fails it, and its supervisor restarts it.
-      (await node.system.actorSelection('/system/cluster/crdt/data').resolveOne())
-        .tell({ kind: 'not-a-replicator-message' } as never);
-      await awaitCondition(
-        () => restarts.some((event) => event.actor.path.toString().endsWith('/cluster/crdt/data')),
-        { label: 'the replicator restarted' },
-      );
+      (await node.system.actorSelection('/system/cluster/crdt/data').resolveOne()).tell({
+        kind: 'not-a-replicator-message',
+      } as never);
+      await awaitCondition(() => restarts.some((event) => event.actor.path.toString().endsWith('/cluster/crdt/data')), {
+        label: 'the replicator restarted',
+      });
 
       data.update<GCounter>(KEY, GCounter.empty, (counter) => counter.increment(data.selfReplicaId(), 1));
       await settled(data, subscriber, journal);
@@ -678,10 +681,7 @@ describe('death watch and restarts', () => {
     };
     const journal: string[] = [];
     const control = newControl();
-    const first = node.system.spawn(
-      () => new Subscriber(journal, control),
-      'subscriber',
-    ) as LocalActorRef<SubscriberMessage>;
+    const first = node.system.spawn(() => new Subscriber(journal, control), 'subscriber') as LocalActorRef<SubscriberMessage>;
 
     const gate = newGate();
     control.park = gate;
@@ -757,9 +757,7 @@ describe('a bounded subscriber', () => {
     const data = node.system.extension(DistributedDataId).start(node);
     const journal: string[] = [];
     const control = newControl();
-    const boundedOptions = ActorOptions.create<SubscriberMessage>()
-      .withMailboxCapacity(1)
-      .withMailboxOverflow('drop-head');
+    const boundedOptions = ActorOptions.create<SubscriberMessage>().withMailboxCapacity(1).withMailboxOverflow('drop-head');
     const subscriber = node.system.spawn(() => new Subscriber(journal, control), 'subscriber', boundedOptions);
     data.subscribe<GCounter>(KEY, subscriber);
     const increment = (): void => {
@@ -793,9 +791,7 @@ describe('a bounded subscriber', () => {
     const data = node.system.extension(DistributedDataId).start(node);
     const journal: string[] = [];
     const control = newControl();
-    const boundedOptions = ActorOptions.create<SubscriberMessage>()
-      .withMailboxCapacity(1)
-      .withMailboxOverflow('drop-head');
+    const boundedOptions = ActorOptions.create<SubscriberMessage>().withMailboxCapacity(1).withMailboxOverflow('drop-head');
     const subscriber = node.system.spawn(
       () => new Subscriber(journal, control),
       'subscriber',
@@ -853,7 +849,9 @@ describe('a subscriber whose dispatcher runs its turn inside the post', () => {
     const journal: string[] = [];
     const synchronous: Dispatcher = {
       id: 'synchronous-test-dispatcher',
-      execute(task) { void task(); },
+      execute(task) {
+        void task();
+      },
     };
     const synchronousOptions = ActorOptions.create<SubscriberMessage>().withDispatcher(synchronous);
     const subscriber = node.system.spawn(

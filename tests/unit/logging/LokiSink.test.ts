@@ -24,7 +24,9 @@ const fetchFn: FetchLike = async (url, init) => {
   return { status: 204, ok: true, headers: { get: () => null }, text: async () => '' };
 };
 
-beforeEach(() => { captured = []; });
+beforeEach(() => {
+  captured = [];
+});
 
 const baseOptions = { url: 'http://loki:3100', fetchFn };
 
@@ -116,11 +118,13 @@ describe('LokiSink labels and metadata', () => {
 
   it('puts variable data in structured metadata, never in labels', async () => {
     const sink = new LokiSink({ ...baseOptions, labels: { service: 'orders' } });
-    sink.write(record({
-      source: 'actor-ts://orders/user/order-42',
-      displayName: 'Order 42',
-      fields: { tenant: 'acme', attempts: 3 },
-    }));
+    sink.write(
+      record({
+        source: 'actor-ts://orders/user/order-42',
+        displayName: 'Order 42',
+        fields: { tenant: 'acme', attempts: 3 },
+      }),
+    );
     await sink.flush();
 
     const stream = sentStream();
@@ -155,10 +159,7 @@ describe('LokiSink labels and metadata', () => {
 
 describe('LokiSinkOptions', () => {
   it('accepts the fluent builder', () => {
-    const options = LokiSinkOptions.create()
-      .withUrl('http://loki:3100')
-      .withLabels({ service: 'orders' })
-      .withTenantId('team-a');
+    const options = LokiSinkOptions.create().withUrl('http://loki:3100').withLabels({ service: 'orders' }).withTenantId('team-a');
 
     expect(new LokiSink(options).name).toBe('loki');
   });
@@ -168,8 +169,7 @@ describe('LokiSinkOptions', () => {
   });
 
   it('rejects a label name Loki cannot index', () => {
-    expect(() => new LokiSink({ ...baseOptions, labels: { 'service.name': 'orders' } }))
-      .toThrow(/labels\.service\.name/);
+    expect(() => new LokiSink({ ...baseOptions, labels: { 'service.name': 'orders' } })).toThrow(/labels\.service\.name/);
   });
 
   it('rejects an empty label value', () => {
@@ -177,7 +177,6 @@ describe('LokiSinkOptions', () => {
   });
 
   it('validates the nested delivery block', () => {
-    expect(() => new LokiSink({ ...baseOptions, delivery: { overflow: 'reject' as 'drop-new' } }))
-      .toThrow(/delivery\.overflow/);
+    expect(() => new LokiSink({ ...baseOptions, delivery: { overflow: 'reject' as 'drop-new' } })).toThrow(/delivery\.overflow/);
   });
 });

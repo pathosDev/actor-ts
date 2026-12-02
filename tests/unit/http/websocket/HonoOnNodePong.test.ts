@@ -37,18 +37,26 @@ const clients: WebSocket[] = [];
 
 afterEach(async () => {
   for (const client of clients.splice(0)) {
-    try { client.close(); } catch { /* already closed */ }
+    try {
+      client.close();
+    } catch {
+      /* already closed */
+    }
   }
   for (const binding of bindings.splice(0)) {
-    try { await binding.unbind(); } catch { /* already unbound */ }
+    try {
+      await binding.unbind();
+    } catch {
+      /* already unbound */
+    }
   }
   setRuntimeOverride(null);
   resetHonoRunnerCache();
   restoreNativeGlobals();
 });
 
-describe('Hono under Node: the runtime socket\'s pong reaches the heartbeat (#651)', () => {
-  test('a ping through the adapter comes back as the listener\'s onPong', async () => {
+describe("Hono under Node: the runtime socket's pong reaches the heartbeat (#651)", () => {
+  test("a ping through the adapter comes back as the listener's onPong", async () => {
     setRuntimeOverride('node');
     resetHonoRunnerCache();
 
@@ -65,7 +73,9 @@ describe('Hono under Node: the runtime socket\'s pong reaches the heartbeat (#65
           onMessage: () => {},
           onClose: () => {},
           onError: () => {},
-          onPong: () => { pongs += 1; },
+          onPong: () => {
+            pongs += 1;
+          },
         });
         accepted = adapter;
       },

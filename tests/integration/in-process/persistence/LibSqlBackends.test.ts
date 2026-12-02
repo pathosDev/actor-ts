@@ -31,7 +31,7 @@ describe('LibSqlJournal — schema compatibility with the local SQLite backend',
     const client = new FakeLibSqlClient();
     const journal = new LibSqlJournal(LibSqlJournalOptions.create().withClient(client));
     await journal.append('account-1', [{ event: 'created', tags: ['ledger'] }], 0);
-    await journal.delete('account-1', 1);   // issues the high-water-mark upsert
+    await journal.delete('account-1', 1); // issues the high-water-mark upsert
     const issued = client.log.join('\n');
     // Matching `SqliteJournal`'s statements is what makes a database portable
     // between a local file and Turso without a migration.
@@ -68,19 +68,16 @@ describe('LibSql* option validation', () => {
     test(`rejects the local database URL ${JSON.stringify(url)} with a pointer to SqliteJournal`, () => {
       // `@libsql/client/web` cannot open a local database at all, so without
       // this rule the failure would surface deep in the driver on first append.
-      expect(() => new LibSqlJournal(LibSqlJournalOptions.create().withUrl(url)))
-        .toThrow(/SqliteJournal/);
+      expect(() => new LibSqlJournal(LibSqlJournalOptions.create().withUrl(url))).toThrow(/SqliteJournal/);
     });
   }
 
   test('rejects an unsupported URL scheme', () => {
-    expect(() => new LibSqlJournal(LibSqlJournalOptions.create().withUrl('postgres://host/db')))
-      .toThrow(/must use protocol/);
+    expect(() => new LibSqlJournal(LibSqlJournalOptions.create().withUrl('postgres://host/db'))).toThrow(/must use protocol/);
   });
 
   test('rejects a malformed URL', () => {
-    expect(() => new LibSqlJournal(LibSqlJournalOptions.create().withUrl('not a url')))
-      .toThrow(/must be a valid URL/);
+    expect(() => new LibSqlJournal(LibSqlJournalOptions.create().withUrl('not a url'))).toThrow(/must be a valid URL/);
   });
 
   test('never renders the URL credential into the rejection (#590)', () => {
@@ -106,20 +103,14 @@ describe('LibSql* option validation', () => {
   });
 
   test('rejects an empty auth token', () => {
-    const journalOptions = LibSqlJournalOptions.create()
-      .withUrl('libsql://db.turso.io')
-      .withAuthToken('');
+    const journalOptions = LibSqlJournalOptions.create().withUrl('libsql://db.turso.io').withAuthToken('');
     expect(() => new LibSqlJournal(journalOptions)).toThrow(/authToken/);
   });
 
   test('rejects a fractional keepN but accepts 0 as keep-all', () => {
-    const fractional = LibSqlSnapshotStoreOptions.create()
-      .withClient(new FakeLibSqlClient())
-      .withKeepN(2.5);
+    const fractional = LibSqlSnapshotStoreOptions.create().withClient(new FakeLibSqlClient()).withKeepN(2.5);
     expect(() => new LibSqlSnapshotStore(fractional)).toThrow(/keepN/);
-    const keepAll = LibSqlSnapshotStoreOptions.create()
-      .withClient(new FakeLibSqlClient())
-      .withKeepN(0);
+    const keepAll = LibSqlSnapshotStoreOptions.create().withClient(new FakeLibSqlClient()).withKeepN(0);
     expect(() => new LibSqlSnapshotStore(keepAll)).not.toThrow();
   });
 
@@ -137,7 +128,7 @@ describe('LibSql* client ownership', () => {
     const journal = new LibSqlJournal(LibSqlJournalOptions.create().withClient(client));
     const snapshots = new LibSqlSnapshotStore(LibSqlSnapshotStoreOptions.create().withClient(client));
     const state = new LibSqlDurableStateStore(LibSqlDurableStateStoreOptions.create().withClient(client));
-    await journal.append('account-1', [{ event: 'a' }], 0);   // force the stores open
+    await journal.append('account-1', [{ event: 'a' }], 0); // force the stores open
     await snapshots.save('account-1', 1, { v: 1 });
     await state.upsert('account-1', 0, { v: 1 });
 
@@ -158,9 +149,10 @@ describe('registerLibSqlPlugins', () => {
    * `registerLibSqlPlugins` only populates the factories (the two-step
    * registration #386 is meant to collapse).
    */
-  function bootSystem<Registered>(
-    register: (persistence: PersistenceExtension) => Registered,
-  ): { readonly system: ActorSystem; readonly registered: Registered } {
+  function bootSystem<Registered>(register: (persistence: PersistenceExtension) => Registered): {
+    readonly system: ActorSystem;
+    readonly registered: Registered;
+  } {
     const registrations: Registered[] = [];
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
@@ -173,14 +165,19 @@ describe('registerLibSqlPlugins', () => {
           },
         },
       })
-      .withPersistence({ plugins: [(persistence) => { registrations.push(register(persistence)); }] });
+      .withPersistence({
+        plugins: [
+          (persistence) => {
+            registrations.push(register(persistence));
+          },
+        ],
+      });
     const system = ActorSystem.create('libsql-plugins', systemOptions);
     return { system, registered: registrations[0]! };
   }
 
   test('registers the journal and snapshot store under their plugin ids', async () => {
-    const pluginOptions = RegisterLibSqlPluginsOptions.create()
-      .withClient(new FakeLibSqlClient());
+    const pluginOptions = RegisterLibSqlPluginsOptions.create().withClient(new FakeLibSqlClient());
     const { system, registered: handles } = bootSystem((persistence) => registerLibSqlPlugins(persistence, pluginOptions));
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -198,8 +195,7 @@ describe('registerLibSqlPlugins', () => {
 
   test('a shared client reaches all three stores', async () => {
     const client = new FakeLibSqlClient();
-    const pluginOptions = RegisterLibSqlPluginsOptions.create()
-      .withClient(client);
+    const pluginOptions = RegisterLibSqlPluginsOptions.create().withClient(client);
     const { system, registered: handles } = bootSystem((persistence) => registerLibSqlPlugins(persistence, pluginOptions));
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -220,11 +216,8 @@ describe('registerLibSqlPlugins', () => {
 
   test('a leaf keeps its own table names while inheriting the shared client', async () => {
     const client = new FakeLibSqlClient();
-    const journalOptions = LibSqlJournalOptions.create()
-      .withEventsTable('ledger_events');
-    const pluginOptions = RegisterLibSqlPluginsOptions.create()
-      .withClient(client)
-      .withJournal(journalOptions);
+    const journalOptions = LibSqlJournalOptions.create().withEventsTable('ledger_events');
+    const pluginOptions = RegisterLibSqlPluginsOptions.create().withClient(client).withJournal(journalOptions);
     const { system } = bootSystem((persistence) => registerLibSqlPlugins(persistence, pluginOptions));
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -237,8 +230,7 @@ describe('registerLibSqlPlugins', () => {
   });
 
   test('a shared url is a default that a leaf can override', async () => {
-    const journalOptions = LibSqlJournalOptions.create()
-      .withUrl('libsql://journal.turso.io');
+    const journalOptions = LibSqlJournalOptions.create().withUrl('libsql://journal.turso.io');
     const pluginOptions = RegisterLibSqlPluginsOptions.create()
       .withUrl('libsql://shared.turso.io')
       .withAuthToken('token')

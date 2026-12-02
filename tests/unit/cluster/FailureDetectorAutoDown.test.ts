@@ -30,10 +30,7 @@ import { Cluster } from '../../../src/cluster/Cluster.js';
 import { MemberDown, MemberRemoved, MemberUnreachable } from '../../../src/cluster/ClusterEvents.js';
 import { ClusterOptions, type ClusterOptionsBuilder } from '../../../src/cluster/ClusterOptions.js';
 import type { DowningProvider } from '../../../src/cluster/downing/index.js';
-import type {
-  FailureDetectorImplementation,
-  FailureDetectorLike,
-} from '../../../src/cluster/FailureDetector.js';
+import type { FailureDetectorImplementation, FailureDetectorLike } from '../../../src/cluster/FailureDetector.js';
 import type { Member } from '../../../src/cluster/Member.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import type { MemberData, MemberStatus } from '../../../src/cluster/Protocol.js';
@@ -110,10 +107,18 @@ let clusters: Cluster[] = [];
 
 afterEach(async () => {
   for (const cluster of clusters) {
-    try { await cluster.leave(); } catch { /* teardown is best-effort */ }
+    try {
+      await cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   for (const system of systems) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   clusters = [];
   systems = [];
@@ -122,10 +127,7 @@ afterEach(async () => {
 /** Options for a one-node cluster on an in-memory transport — nothing is ever dialled. */
 function lonelyNode(systemName: string, port: number): ClusterOptionsBuilder {
   const address = new NodeAddress(systemName, SELF_HOST, port);
-  return ClusterOptions.create()
-    .withHost(address.host)
-    .withPort(port)
-    .withTransport(new InMemoryTransport(address));
+  return ClusterOptions.create().withHost(address.host).withPort(port).withTransport(new InMemoryTransport(address));
 }
 
 /**
@@ -154,9 +156,7 @@ const CADENCE_HOCON = `
  */
 async function startNode(systemName: string, port: number, setup: NodeSetup = {}): Promise<NodeHandle> {
   const log = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
   if (setup.config !== undefined) systemOptions.withConfig(setup.config);
   const system = ActorSystem.create(systemName, systemOptions);
   systems.push(system);
@@ -180,13 +180,15 @@ async function startNode(systemName: string, port: number, setup: NodeSetup = {}
   return { cluster, log };
 }
 
-const peerAddress = (systemName: string, port: number): NodeAddress =>
-  new NodeAddress(systemName, PEER_HOST, port);
+const peerAddress = (systemName: string, port: number): NodeAddress => new NodeAddress(systemName, PEER_HOST, port);
 
 /** Merge a peer's own record, as its gossip would carry it — the claim `maySpeakFor` always admits. */
 function gossipSelfRecord(cluster: Cluster, peer: NodeAddress, status: MemberStatus): void {
   internals(cluster).mergeMember(peer, 'up', {
-    address: peer.toJSON(), status, version: Date.now(), roles: [],
+    address: peer.toJSON(),
+    status,
+    version: Date.now(),
+    roles: [],
   });
 }
 
@@ -211,26 +213,25 @@ type Announcements = {
 
 function recordFrom(cluster: Cluster): Announcements {
   const announced: Announcements = { unreachable: [], down: [], removed: [] };
-  cluster.subscribe((event) => {
-    if (event instanceof MemberUnreachable) announced.unreachable.push(event.member.address.toString());
-    else if (event instanceof MemberDown) announced.down.push(event.member.address.toString());
-    else if (event instanceof MemberRemoved) announced.removed.push(event.member.address.toString());
-  }, { replayMode: 'snapshot' });
+  cluster.subscribe(
+    (event) => {
+      if (event instanceof MemberUnreachable) announced.unreachable.push(event.member.address.toString());
+      else if (event instanceof MemberDown) announced.down.push(event.member.address.toString());
+      else if (event instanceof MemberRemoved) announced.removed.push(event.member.address.toString());
+    },
+    { replayMode: 'snapshot' },
+  );
   return announced;
 }
 
 /** The parking warnings `node` logged, in order. */
 function parkingWarnings(log: RecordingLogger): ReadonlyArray<RecordedLog> {
-  return log.records.filter(
-    (record) => record.level === 'warn' && record.message.includes('parked at unreachable'),
-  );
+  return log.records.filter((record) => record.level === 'warn' && record.message.includes('parked at unreachable'));
 }
 
 /** The detector's own removal line for `peer` — the one auto-down logs at info. */
 function evictionLines(log: RecordingLogger, peer: NodeAddress): ReadonlyArray<RecordedLog> {
-  return log.records.filter(
-    (record) => record.message.includes(peer.toString()) && record.message.includes('auto-down removes'),
-  );
+  return log.records.filter((record) => record.message.includes(peer.toString()) && record.message.includes('auto-down removes'));
 }
 
 describe('nothing configured — the shipped default removes the peer (#1426)', () => {
@@ -358,9 +359,9 @@ describe('auto-down = off — the opt-out parks the peer (#1426)', () => {
     // Exactly one each over forty `down` verdicts — the second peer arrives
     // unmarked (`leaving`), so it is the re-mark path that has to report it.
     const warnings = parkingWarnings(node.log);
-    const peersNamed = warnings.map((warning) => [first, second]
-      .filter((peer) => warning.message.includes(peer.toString()))
-      .map((peer) => peer.toString()));
+    const peersNamed = warnings.map((warning) =>
+      [first, second].filter((peer) => warning.message.includes(peer.toString())).map((peer) => peer.toString()),
+    );
     expect(peersNamed).toEqual([[first.toString()], [second.toString()]]);
     for (const warning of warnings) {
       expect(warning.message).toContain(AUTO_DOWN_KEY);
@@ -371,7 +372,7 @@ describe('auto-down = off — the opt-out parks the peer (#1426)', () => {
     }
   });
 
-  test('a parked run that restarts and falls silent again is reported again — the warning leaves with the old run\'s entry', async () => {
+  test("a parked run that restarts and falls silent again is reported again — the warning leaves with the old run's entry", async () => {
     // The restart replaces the parked run's entry (#940): the old one is
     // deleted and the new one admitted.  No detection tick runs in between,
     // so nothing but the delete itself can forget that the slot was reported —
@@ -386,7 +387,10 @@ describe('auto-down = off — the opt-out parks the peer (#1426)', () => {
     expect(parkingWarnings(node.log)).toHaveLength(1);
 
     internals(node.cluster).mergeMember(secondRun, 'unreachable', {
-      address: secondRun.toJSON(), status: 'joining', version: Date.now() + 1_000, roles: [],
+      address: secondRun.toJSON(),
+      status: 'joining',
+      version: Date.now() + 1_000,
+      roles: [],
     });
     expect(internals(node.cluster).members.get(secondRun.toString())?.address.incarnation).toBe('run-2');
     lastHeardFrom(node.cluster, secondRun, SILENT_PAST_DOWN_MS);
@@ -418,7 +422,13 @@ describe('a downing provider decides, whatever auto-down says (#1426)', () => {
    * time between them; `awaitCondition`'s poll interval is that time.
    */
   const tickUntil = (cluster: Cluster, done: () => boolean, label: string): Promise<void> =>
-    awaitCondition(() => { tick(cluster); return done(); }, { timeoutMs: 2_000, label });
+    awaitCondition(
+      () => {
+        tick(cluster);
+        return done();
+      },
+      { timeoutMs: 2_000, label },
+    );
 
   test('in code: beside auto-down on a provider starts, and one that never decides holds the crashed peer at unreachable', async () => {
     let consultedAboutPeer = 0;
@@ -429,7 +439,9 @@ describe('a downing provider decides, whatever auto-down says (#1426)', () => {
       },
     };
     const node = await startNode('provider-beside-on', 9_451, {
-      downing: counting, autoDown: true, quickResolver: true,
+      downing: counting,
+      autoDown: true,
+      quickResolver: true,
     });
     const peer = peerAddress('provider-beside-on', 9_551);
     gossipSelfRecord(node.cluster, peer, 'up');
@@ -451,9 +463,10 @@ describe('a downing provider decides, whatever auto-down says (#1426)', () => {
     expect(parkingWarnings(node.log)).toEqual([]);
   });
 
-  test('under the shipped default a provider in code decides, and the removal is its own, not the detector\'s', async () => {
+  test("under the shipped default a provider in code decides, and the removal is its own, not the detector's", async () => {
     const node = await startNode('provider-default', 9_452, {
-      downing: DOWNS_THE_UNREACHABLE, quickResolver: true,
+      downing: DOWNS_THE_UNREACHABLE,
+      quickResolver: true,
     });
     const peer = peerAddress('provider-default', 9_552);
     gossipSelfRecord(node.cluster, peer, 'up');
@@ -489,10 +502,14 @@ describe('a downing provider decides, whatever auto-down says (#1426)', () => {
     const announced = recordFrom(node.cluster);
 
     lastHeardFrom(node.cluster, silent, SILENT_PAST_DOWN_MS);
-    await tickUntil(node.cluster, () => {
-      lastHeardFrom(node.cluster, talking, 0);
-      return statusOf(node.cluster, silent) === 'removed';
-    }, 'keep-majority downed the silent peer');
+    await tickUntil(
+      node.cluster,
+      () => {
+        lastHeardFrom(node.cluster, talking, 0);
+        return statusOf(node.cluster, silent) === 'removed';
+      },
+      'keep-majority downed the silent peer',
+    );
 
     expect(statusOf(node.cluster, talking)).toBe('up');
     expect(announced.removed).toEqual([silent.toString()]);
@@ -531,7 +548,7 @@ describe('a downing provider decides, whatever auto-down says (#1426)', () => {
     expect(providerParkingLines(node.log)).toHaveLength(2);
   });
 
-  test('a parked run that restarts and falls silent again is handed over again — the line leaves with the old run\'s entry', async () => {
+  test("a parked run that restarts and falls silent again is handed over again — the line leaves with the old run's entry", async () => {
     // As for the warning: no detection tick runs between the restart and the
     // new run's silence, so only the delete of the old entry can forget it.
     const node = await startNode('park-provider-restart', 9_456, { downing: NEVER_DECIDES });
@@ -543,7 +560,10 @@ describe('a downing provider decides, whatever auto-down says (#1426)', () => {
     expect(providerParkingLines(node.log)).toHaveLength(1);
 
     internals(node.cluster).mergeMember(secondRun, 'unreachable', {
-      address: secondRun.toJSON(), status: 'joining', version: Date.now() + 1_000, roles: [],
+      address: secondRun.toJSON(),
+      status: 'joining',
+      version: Date.now() + 1_000,
+      roles: [],
     });
     expect(internals(node.cluster).members.get(secondRun.toString())?.address.incarnation).toBe('run-2');
     lastHeardFrom(node.cluster, secondRun, SILENT_PAST_DOWN_MS);
@@ -555,7 +575,5 @@ describe('a downing provider decides, whatever auto-down says (#1426)', () => {
 
 /** The info lines saying the detector handed a peer to the downing provider (#994). */
 function providerParkingLines(log: RecordingLogger): ReadonlyArray<RecordedLog> {
-  return log.records.filter(
-    (record) => record.level === 'info' && record.message.includes('the downing provider decides'),
-  );
+  return log.records.filter((record) => record.level === 'info' && record.message.includes('the downing provider decides'));
 }

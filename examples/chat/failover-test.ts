@@ -47,7 +47,9 @@ function fail(message: string): never {
   console.error(`✗ ${message}`);
   process.exit(1);
 }
-function ok(message: string): void { console.log(`✔ ${message}`); }
+function ok(message: string): void {
+  console.log(`✔ ${message}`);
+}
 
 /** PID currently bound to the chat HTTP port — null if no listener. */
 function pidOnPort(port: number): number | null {
@@ -61,13 +63,17 @@ function pidOnPort(port: number): number | null {
       const lines = out.split(/\r?\n/).filter(Boolean);
       const pid = parseInt(lines[lines.length - 1]!, 10);
       return Number.isFinite(pid) ? pid : null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }
   try {
     const out = execSync(`lsof -ti tcp:${port} -sTCP:LISTEN`, { encoding: 'utf-8' }).trim();
     if (!out) return null;
     return parseInt(out.split(/\s+/)[0]!, 10);
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 function kill(pid: number): void {
@@ -78,12 +84,7 @@ function kill(pid: number): void {
   }
 }
 
-async function pollFor<T>(
-  what: string,
-  probe: () => T | null,
-  timeoutMs: number,
-  intervalMs = 500,
-): Promise<T> {
+async function pollFor<T>(what: string, probe: () => T | null, timeoutMs: number, intervalMs = 500): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const result = probe();
@@ -109,15 +110,17 @@ async function main(): Promise<void> {
 
   const procs: ChildProcess[] = [];
   process.on('exit', () => {
-    for (const proc of procs) try { proc.kill('SIGKILL'); } catch { /* ignore */ }
+    for (const proc of procs)
+      try {
+        proc.kill('SIGKILL');
+      } catch {
+        /* ignore */
+      }
   });
 
   // Spawn the three nodes.
   for (const node of NODES) {
-    const args = [
-      'examples/chat/backend/main.ts',
-      '--port', String(node.port),
-    ];
+    const args = ['examples/chat/backend/main.ts', '--port', String(node.port)];
     if (node.seeds) args.push('--seeds', node.seeds);
     const child = spawn('bun', args, {
       cwd: repoRoot,
@@ -130,11 +133,7 @@ async function main(): Promise<void> {
   ok(`3 cluster nodes started`);
 
   // Wait for the singleton to bind.
-  const initialPid = await pollFor(
-    `someone to bind :${HTTP_PORT}`,
-    () => pidOnPort(HTTP_PORT),
-    20_000,
-  );
+  const initialPid = await pollFor(`someone to bind :${HTTP_PORT}`, () => pidOnPort(HTTP_PORT), 20_000);
   ok(`initial singleton holder: PID ${initialPid}`);
 
   // Wait a bit for the cluster to fully converge before disrupting.
@@ -171,7 +170,12 @@ async function main(): Promise<void> {
   ok(`post-failover GET / -> 200`);
 
   // Tear everything down.
-  for (const proc of procs) try { proc.kill('SIGKILL'); } catch { /* ignore */ }
+  for (const proc of procs)
+    try {
+      proc.kill('SIGKILL');
+    } catch {
+      /* ignore */
+    }
   await sleep(500);
   process.exit(0);
 }

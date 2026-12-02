@@ -26,9 +26,7 @@ export type BrokerPoisonMessagePolicy = {
  * The policy `options` asks for, or `null` when it has no `deadLetter` block —
  * the unlimited redelivery every consuming broker had before #991.
  */
-export function resolveBrokerPoisonMessagePolicy(
-  options: BrokerDeadLetterOptionsType,
-): BrokerPoisonMessagePolicy | null {
+export function resolveBrokerPoisonMessagePolicy(options: BrokerDeadLetterOptionsType): BrokerPoisonMessagePolicy | null {
   const deadLetter = options.deadLetter;
   if (deadLetter === undefined) return null;
   return {
@@ -58,7 +56,9 @@ export class BrokerDeliveryAttemptCounter {
   constructor(private readonly capacity: number = BROKER_DELIVERY_ATTEMPT_COUNTER_CAPACITY) {}
 
   /** Entries held — exposed for tests. */
-  get size(): number { return this.failures.size; }
+  get size(): number {
+    return this.failures.size;
+  }
 
   /** The 1-based number of the delivery about to be made of `key`. */
   attemptOf(key: string): number {

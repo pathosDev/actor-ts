@@ -1,11 +1,7 @@
 import { sqliteDialect } from '../relational/SqliteDialect.js';
 import { RelationalJournal } from '../relational/RelationalJournal.js';
 import { adaptD1Client, buildD1Client } from './D1Client.js';
-import {
-  D1JournalOptionsValidator,
-  type D1JournalOptions,
-  type D1JournalOptionsType,
-} from './D1JournalOptions.js';
+import { D1JournalOptionsValidator, type D1JournalOptions, type D1JournalOptionsType } from './D1JournalOptions.js';
 
 /**
  * Journal backed by Cloudflare D1 — SQLite at the edge, over D1's REST API.
@@ -38,7 +34,7 @@ export class D1Journal extends RelationalJournal {
   /** No transaction behind `withTransaction` — see the class docblock (#959). */
   override readonly atomicBatchAppend: boolean = false;
   constructor(options: D1JournalOptions = {}) {
-    const resolvedOptions = (options as D1JournalOptionsType);
+    const resolvedOptions = options as D1JournalOptionsType;
     new D1JournalOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'D1Journal',

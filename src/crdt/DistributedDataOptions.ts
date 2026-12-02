@@ -407,18 +407,10 @@ export class DistributedDataOptionsValidator extends OptionsValidator<Distribute
       }
       const star = pattern.indexOf('*');
       if (star !== -1 && star !== pattern.length - 1) {
-        this.fail(
-          'durableKeys',
-          'allows "*" only as the last character of an entry, meaning a prefix match',
-          pattern,
-        );
+        this.fail('durableKeys', 'allows "*" only as the last character of an entry, meaning a prefix match', pattern);
       }
       if (pattern === '*') {
-        this.fail(
-          'durableKeys',
-          'does not take a bare "*" — an empty list already means every key',
-          pattern,
-        );
+        this.fail('durableKeys', 'does not take a bare "*" — an empty list already means every key', pattern);
       }
     }
   }
@@ -433,12 +425,10 @@ export class DistributedDataOptionsValidator extends OptionsValidator<Distribute
  * `durableStore` has no leaf here on purpose: it is a `DurableStateStore`
  * instance, which a config file cannot express.
  */
-export function readDistributedDataOptionsFromConfig(
-  config: Config,
-): Partial<DistributedDataOptionsType> {
+export function readDistributedDataOptionsFromConfig(config: Config): Partial<DistributedDataOptionsType> {
   const keys = ConfigKeys.distributedData;
   const out: {
-    -readonly [K in keyof DistributedDataOptionsType]?: DistributedDataOptionsType[K]
+    -readonly [K in keyof DistributedDataOptionsType]?: DistributedDataOptionsType[K];
   } = {};
   if (config.hasPath(keys.gossipInterval)) {
     out.gossipInterval = config.getDuration(keys.gossipInterval);

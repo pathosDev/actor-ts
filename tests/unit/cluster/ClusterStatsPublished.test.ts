@@ -56,8 +56,12 @@ function internals(cluster: Cluster): ClusterInternals {
 
 /** Collects the event off `system.eventStream`, where a real subscriber sits. */
 class StatsCollector extends Actor<ClusterStatsPublished> {
-  constructor(private readonly seen: ClusterStatsPublished[]) { super(); }
-  override onReceive(event: ClusterStatsPublished): void { this.seen.push(event); }
+  constructor(private readonly seen: ClusterStatsPublished[]) {
+    super();
+  }
+  override onReceive(event: ClusterStatsPublished): void {
+    this.seen.push(event);
+  }
 }
 
 function createSystem(systemName: string, scheduler: ManualScheduler, hocon?: string): ActorSystem {
@@ -133,7 +137,11 @@ function leaveFrom(harness: Harness, peer: NodeAddress): void {
 }
 
 async function stop(harness: Harness): Promise<void> {
-  try { await harness.cluster.leave(); } catch { /* teardown is best-effort */ }
+  try {
+    await harness.cluster.leave();
+  } catch {
+    /* teardown is best-effort */
+  }
   await harness.system.terminate();
 }
 
@@ -184,8 +192,17 @@ describe('publish-stats-interval (#842)', () => {
     expect(sample.up).toBe(harness.cluster.upMembers().length);
     expect(sample.unreachable).toBe(0);
     expect(sample.selfAddress).toBe(harness.cluster.selfAddress);
-    expect(sample.leader.fold(() => null as string | null, (m) => m.address.toString()))
-      .toBe(harness.cluster.leader().fold(() => null as string | null, (m) => m.address.toString()));
+    expect(
+      sample.leader.fold(
+        () => null as string | null,
+        (m) => m.address.toString(),
+      ),
+    ).toBe(
+      harness.cluster.leader().fold(
+        () => null as string | null,
+        (m) => m.address.toString(),
+      ),
+    );
     // A single node counts itself, so the assertions above are about a real
     // membership rather than about three zeros agreeing with three zeros.
     expect(sample.members).toBe(1);
@@ -221,7 +238,12 @@ describe('publish-stats-interval (#842)', () => {
 
     for (const replayMode of ['events', 'snapshot'] as const) {
       const replayed: ClusterEvent[] = [];
-      harness.cluster.subscribe((event) => { replayed.push(event); }, { replayMode });
+      harness.cluster.subscribe(
+        (event) => {
+          replayed.push(event);
+        },
+        { replayMode },
+      );
       expect(replayed.some((event) => event instanceof ClusterStatsPublished)).toBe(false);
       // Not vacuous: the replay did deliver something, it simply never
       // includes the sample.
@@ -316,19 +338,30 @@ describe('publish-stats-interval (#842)', () => {
 
     // The fixture, asserted rather than assumed, including the tombstone that
     // `getMembers()` leaves out and a count over the raw map would not.
-    expect(harness.cluster.getMembers().map((member) => member.status).sort())
-      .toEqual(['down', 'leaving', 'unreachable', 'up', 'up']);
+    expect(
+      harness.cluster
+        .getMembers()
+        .map((member) => member.status)
+        .sort(),
+    ).toEqual(['down', 'leaving', 'unreachable', 'up', 'up']);
     expect(internals(harness.cluster).members.get(departed.toString())?.status).toBe('removed');
 
     harness.scheduler.advance(500);
 
     expect(harness.seen.length).toBe(1);
     const sample = harness.seen[0]!;
-    expect({ members: sample.members, up: sample.up, unreachable: sample.unreachable })
-      .toEqual({ members: 5, up: 2, unreachable: 1 });
+    expect({ members: sample.members, up: sample.up, unreachable: sample.unreachable }).toEqual({
+      members: 5,
+      up: 2,
+      unreachable: 1,
+    });
     // Self has the lowest address of the two `up` members, so it leads.
-    expect(sample.leader.fold(() => null as string | null, (m) => m.address.toString()))
-      .toBe(harness.cluster.selfAddress.toString());
+    expect(
+      sample.leader.fold(
+        () => null as string | null,
+        (m) => m.address.toString(),
+      ),
+    ).toBe(harness.cluster.selfAddress.toString());
 
     await stop(harness);
   });

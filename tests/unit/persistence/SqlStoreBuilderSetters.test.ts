@@ -110,26 +110,29 @@ const DURABLE_STATE_TABLES = [
 
 const BUILDERS: ReadonlyArray<BuilderTable> = [
   builderTable('PostgresJournalOptions', () => PostgresJournalOptions.create(), [...POSTGRES_CONNECTION, ...JOURNAL_TABLES]),
-  builderTable('PostgresSnapshotStoreOptions', () => PostgresSnapshotStoreOptions.create(), [...POSTGRES_CONNECTION, ...SNAPSHOT_TABLES]),
-  builderTable(
-    'PostgresDurableStateStoreOptions',
-    () => PostgresDurableStateStoreOptions.create(),
-    [...POSTGRES_CONNECTION, ...DURABLE_STATE_TABLES],
-  ),
+  builderTable('PostgresSnapshotStoreOptions', () => PostgresSnapshotStoreOptions.create(), [
+    ...POSTGRES_CONNECTION,
+    ...SNAPSHOT_TABLES,
+  ]),
+  builderTable('PostgresDurableStateStoreOptions', () => PostgresDurableStateStoreOptions.create(), [
+    ...POSTGRES_CONNECTION,
+    ...DURABLE_STATE_TABLES,
+  ]),
   builderTable('MariaDbJournalOptions', () => MariaDbJournalOptions.create(), [...MARIADB_CONNECTION, ...JOURNAL_TABLES]),
-  builderTable('MariaDbSnapshotStoreOptions', () => MariaDbSnapshotStoreOptions.create(), [...MARIADB_CONNECTION, ...SNAPSHOT_TABLES]),
-  builderTable(
-    'MariaDbDurableStateStoreOptions',
-    () => MariaDbDurableStateStoreOptions.create(),
-    [...MARIADB_CONNECTION, ...DURABLE_STATE_TABLES],
-  ),
+  builderTable('MariaDbSnapshotStoreOptions', () => MariaDbSnapshotStoreOptions.create(), [
+    ...MARIADB_CONNECTION,
+    ...SNAPSHOT_TABLES,
+  ]),
+  builderTable('MariaDbDurableStateStoreOptions', () => MariaDbDurableStateStoreOptions.create(), [
+    ...MARIADB_CONNECTION,
+    ...DURABLE_STATE_TABLES,
+  ]),
   builderTable('MsSqlJournalOptions', () => MsSqlJournalOptions.create(), [...MSSQL_CONNECTION, ...JOURNAL_TABLES]),
   builderTable('MsSqlSnapshotStoreOptions', () => MsSqlSnapshotStoreOptions.create(), [...MSSQL_CONNECTION, ...SNAPSHOT_TABLES]),
-  builderTable(
-    'MsSqlDurableStateStoreOptions',
-    () => MsSqlDurableStateStoreOptions.create(),
-    [...MSSQL_CONNECTION, ...DURABLE_STATE_TABLES],
-  ),
+  builderTable('MsSqlDurableStateStoreOptions', () => MsSqlDurableStateStoreOptions.create(), [
+    ...MSSQL_CONNECTION,
+    ...DURABLE_STATE_TABLES,
+  ]),
 ];
 
 /** The fields a builder holds — its own enumerable properties, which is all a spread copies. */

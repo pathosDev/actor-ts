@@ -25,10 +25,7 @@ export const scenario: BrokerScenario<NatsContext> = {
         publish: { subject: tag, payload: 'hello-nats' },
       });
 
-      await waitFor(`message arrived on ${tag}`,
-        () => inbox.received.some((message) => message.subject === tag),
-        3_000,
-      );
+      await waitFor(`message arrived on ${tag}`, () => inbox.received.some((message) => message.subject === tag), 3_000);
       const message = inbox.received.find((x) => x.subject === tag)!;
       if (new TextDecoder().decode(message.payload) !== 'hello-nats') {
         throw new Error(`payload mismatch: got ${new TextDecoder().decode(message.payload)}`);

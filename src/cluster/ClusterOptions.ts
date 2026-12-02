@@ -1258,9 +1258,7 @@ export class ClusterOptionsBuilder extends OptionsBuilder<ClusterOptionsType> {
    * Settings whose effective values this node publishes and compares.
    * Default: the cluster wire cap alone (#844).
    */
-  withConfigurationCompatibilityCheckedPaths(
-    configurationCompatibilityCheckedPaths: readonly string[],
-  ): this {
+  withConfigurationCompatibilityCheckedPaths(configurationCompatibilityCheckedPaths: readonly string[]): this {
     return this.set('configurationCompatibilityCheckedPaths', configurationCompatibilityCheckedPaths);
   }
 
@@ -1331,8 +1329,8 @@ export class ClusterOptionsValidator extends OptionsValidator<ClusterOptionsType
       this.fail(
         'advertisedHost',
         'must be the address peers dial, not a wildcard bind address — bind the '
-        + 'wildcard with `host` and name this node\'s routable address here (or in '
-        + 'the CLUSTER_HOST / POD_IP env var)',
+          + "wildcard with `host` and name this node's routable address here (or in "
+          + 'the CLUSTER_HOST / POD_IP env var)',
         s.advertisedHost,
       );
     }
@@ -1426,13 +1424,13 @@ export class ClusterOptionsValidator extends OptionsValidator<ClusterOptionsType
     // `0` would not), so silently accepting it would make the distinction
     // depend on which of two equivalent-looking values was written.
     const selfElection = s.selfElection;
-    if (selfElection !== undefined && selfElection !== 'immediate' && selfElection !== 'never'
-      && (typeof selfElection !== 'number' || !Number.isFinite(selfElection) || selfElection <= 0)) {
-      this.fail(
-        'selfElection',
-        "must be 'immediate', 'never', or a positive number of ms",
-        selfElection,
-      );
+    if (
+      selfElection !== undefined
+      && selfElection !== 'immediate'
+      && selfElection !== 'never'
+      && (typeof selfElection !== 'number' || !Number.isFinite(selfElection) || selfElection <= 0)
+    ) {
+      this.fail('selfElection', "must be 'immediate', 'never', or a positive number of ms", selfElection);
     }
     this.checkSeeds(s.seeds);
     this.checkTrustedSelectionPaths(s.trustedSelectionPaths);
@@ -1459,8 +1457,8 @@ export class ClusterOptionsValidator extends OptionsValidator<ClusterOptionsType
     this.fail(
       'shutdownAfterUnsuccessfulJoinMs',
       `must be 0 (no deadline) or at least seedRetryIntervalMs (${seedRetryIntervalMs} ms) — a shorter `
-      + `${ConfigKeys.cluster.shutdownAfterUnsuccessfulJoin} gives up before the node has dialled its seeds a `
-      + 'second time',
+        + `${ConfigKeys.cluster.shutdownAfterUnsuccessfulJoin} gives up before the node has dialled its seeds a `
+        + 'second time',
       giveUpMs,
     );
   }
@@ -1485,8 +1483,8 @@ export class ClusterOptionsValidator extends OptionsValidator<ClusterOptionsType
     this.fail(
       'appVersion',
       `must be 1 to ${MAX_APP_VERSION_LENGTH} visible ASCII characters, with no whitespace and no `
-      + "control character, because every peer prints it (e.g. '2.4.0', 'v2.4.0-rc.1+build.5'); "
-      + 'leave it unset to state no version',
+        + "control character, because every peer prints it (e.g. '2.4.0', 'v2.4.0-rc.1+build.5'); "
+        + 'leave it unset to state no version',
       appVersion,
     );
   }
@@ -1526,8 +1524,7 @@ export class ClusterOptionsValidator extends OptionsValidator<ClusterOptionsType
       } catch {
         this.fail(
           'seeds',
-          'entries are "system@host:port", or "host:port" to mean this system — a missing port '
-          + 'is the usual cause',
+          'entries are "system@host:port", or "host:port" to mean this system — a missing port ' + 'is the usual cause',
           seed,
         );
       }
@@ -1544,22 +1541,17 @@ export class ClusterOptionsValidator extends OptionsValidator<ClusterOptionsType
    * empty key is a threshold no cluster can ever meet, and the symptom is a
    * cluster that simply never comes up.
    */
-  private validateMinimumMembersBeforeUpPerRole(
-    perRole: Readonly<Record<string, number>> | undefined,
-  ): void {
+  private validateMinimumMembersBeforeUpPerRole(perRole: Readonly<Record<string, number>> | undefined): void {
     if (perRole === undefined) return;
     if (typeof perRole !== 'object' || perRole === null || Array.isArray(perRole)) {
-      this.fail(
-        'minimumMembersBeforeUpPerRole', 'must be an object mapping role name to member count',
-        perRole,
-      );
+      this.fail('minimumMembersBeforeUpPerRole', 'must be an object mapping role name to member count', perRole);
     }
     for (const [role, minimum] of Object.entries(perRole)) {
       if (role.length === 0) {
         this.fail(
           'minimumMembersBeforeUpPerRole',
           'must not carry an empty role name: no member ever has one, so the threshold could '
-          + 'never be met and the cluster would never reach "up"',
+            + 'never be met and the cluster would never reach "up"',
           perRole,
         );
       }
@@ -1590,14 +1582,17 @@ export class ClusterOptionsValidator extends OptionsValidator<ClusterOptionsType
       this.fail('configurationCompatibilityCheckedPaths', 'must be a list of setting names', paths);
     }
     for (const entry of paths) {
-      if (typeof entry !== 'string' || entry.length > MAX_CONFIGURATION_FACT_NAME_LENGTH
-        || !CONFIGURATION_FACT_NAME_PATTERN.test(entry)) {
+      if (
+        typeof entry !== 'string'
+        || entry.length > MAX_CONFIGURATION_FACT_NAME_LENGTH
+        || !CONFIGURATION_FACT_NAME_PATTERN.test(entry)
+      ) {
         this.fail(
           'configurationCompatibilityCheckedPaths',
           'entries name a setting the way reference.conf spells it — lower-case, dots and '
-          + `hyphens, at most ${MAX_CONFIGURATION_FACT_NAME_LENGTH} characters `
-          + "(e.g. 'actor-ts.remote.max-frame-bytes'); anything else is dropped by every peer "
-          + 'that receives it',
+            + `hyphens, at most ${MAX_CONFIGURATION_FACT_NAME_LENGTH} characters `
+            + "(e.g. 'actor-ts.remote.max-frame-bytes'); anything else is dropped by every peer "
+            + 'that receives it',
           entry,
         );
       }
@@ -1631,7 +1626,7 @@ export class ClusterOptionsValidator extends OptionsValidator<ClusterOptionsType
         this.fail(
           'trustedSelectionPaths',
           "'*' is only a pattern as the whole final segment — write '/user/orders/*' for a "
-          + "subtree, '/user/orders' for one actor; nothing else here is a wildcard",
+            + "subtree, '/user/orders' for one actor; nothing else here is a wildcard",
           entry,
         );
       }
@@ -1650,12 +1645,14 @@ export class ClusterOptionsValidator extends OptionsValidator<ClusterOptionsType
  */
 export function isWildcardHost(host: string): boolean {
   const normalized = host.trim().replace(/^\[|\]$/g, '');
-  return normalized === ''
+  return (
+    normalized === ''
     || normalized === '*'
     || normalized === '0.0.0.0'
     || normalized === '::'
     || normalized === '::0'
-    || normalized === '0:0:0:0:0:0:0:0';
+    || normalized === '0:0:0:0:0:0:0:0'
+  );
 }
 
 /**
@@ -1726,11 +1723,8 @@ export function resolveAdvertisedHost(
  * Exists so the diagnostic at the join site can be a lookup rather than a
  * second copy of the chain's conditions, which is how the two drift apart.
  */
-export function advertisedHostWasDerived(
-  options: { readonly host?: string; readonly advertisedHost?: string },
-): boolean {
-  return options.advertisedHost === undefined
-    && (options.host === undefined || isWildcardHost(options.host));
+export function advertisedHostWasDerived(options: { readonly host?: string; readonly advertisedHost?: string }): boolean {
+  return options.advertisedHost === undefined && (options.host === undefined || isWildcardHost(options.host));
 }
 
 /**
@@ -1747,9 +1741,7 @@ export function advertisedHostWasDerived(
  * wildcard, so every value that reaches here is dialable; the only question is
  * whether the deployment remapped it.
  */
-export function resolveAdvertisedPort(
-  options: { readonly port: number; readonly advertisedPort?: number },
-): number {
+export function resolveAdvertisedPort(options: { readonly port: number; readonly advertisedPort?: number }): number {
   return options.advertisedPort ?? options.port;
 }
 
@@ -1797,22 +1789,52 @@ export function resolveAdvertisedPort(
  * config file can make and a transport is not.  `lease-majority` is the case
  * that still cannot be named, and it is refused rather than half-supported.
  */
-export type ClusterConfigDefaults = Partial<Pick<
-  ClusterOptionsType,
-  'host' | 'advertisedHost' | 'port' | 'advertisedPort' | 'seeds' | 'roles' | 'appVersion'
-  | 'gossipIntervalMs' | 'seedRetryIntervalMs' | 'unreachableGossipRounds'
-  | 'failureDetectorImplementation' | 'failureDetectorAutoDown' | 'failureDetector' | 'phiAccrual'
-  | 'maxFrameBytes' | 'tls' | 'requirePeerIdentity'
-  | 'weaklyUpAfterMs' | 'publishStatsIntervalMs' | 'shutdownAfterUnsuccessfulJoinMs'
-  | 'tombstoneTtlMs' | 'tombstonePruneIntervalMs' | 'tombstoneMinRetentionMs'
-  | 'maxMembers' | 'maxTombstones' | 'gossipFramesPerSecondPerSender' | 'downing' | 'splitBrainResolver'
-  | 'runCoordinatedShutdownWhenDown' | 'downSmallerIsland'
-  | 'minimumMembersBeforeUp' | 'minimumMembersBeforeUpPerRole'
-  | 'untrustedMode' | 'trustedSelectionPaths'
-  | 'configurationCompatibilityEnforce' | 'configurationCompatibilityCheckedPaths'
-  | 'handshakeTimeoutMs' | 'connectTimeoutMs' | 'outboundQueueSize' | 'maxInboundConnections'
-  | 'incompleteFrameIdleMs'
->>;
+export type ClusterConfigDefaults = Partial<
+  Pick<
+    ClusterOptionsType,
+    | 'host'
+    | 'advertisedHost'
+    | 'port'
+    | 'advertisedPort'
+    | 'seeds'
+    | 'roles'
+    | 'appVersion'
+    | 'gossipIntervalMs'
+    | 'seedRetryIntervalMs'
+    | 'unreachableGossipRounds'
+    | 'failureDetectorImplementation'
+    | 'failureDetectorAutoDown'
+    | 'failureDetector'
+    | 'phiAccrual'
+    | 'maxFrameBytes'
+    | 'tls'
+    | 'requirePeerIdentity'
+    | 'weaklyUpAfterMs'
+    | 'publishStatsIntervalMs'
+    | 'shutdownAfterUnsuccessfulJoinMs'
+    | 'tombstoneTtlMs'
+    | 'tombstonePruneIntervalMs'
+    | 'tombstoneMinRetentionMs'
+    | 'maxMembers'
+    | 'maxTombstones'
+    | 'gossipFramesPerSecondPerSender'
+    | 'downing'
+    | 'splitBrainResolver'
+    | 'runCoordinatedShutdownWhenDown'
+    | 'downSmallerIsland'
+    | 'minimumMembersBeforeUp'
+    | 'minimumMembersBeforeUpPerRole'
+    | 'untrustedMode'
+    | 'trustedSelectionPaths'
+    | 'configurationCompatibilityEnforce'
+    | 'configurationCompatibilityCheckedPaths'
+    | 'handshakeTimeoutMs'
+    | 'connectTimeoutMs'
+    | 'outboundQueueSize'
+    | 'maxInboundConnections'
+    | 'incompleteFrameIdleMs'
+  >
+>;
 
 /**
  * Read the cluster block into the shape {@link Cluster.join} merges under
@@ -1978,8 +2000,7 @@ export function readClusterOptionsFromConfig(config: Config): ClusterConfigDefau
     // merged settings once, at consume time, and it is the one place that sees
     // an explicit option and a HOCON value in the same shape.  Narrowing here
     // as well would report the same typo from two places with two messages.
-    out.failureDetectorImplementation =
-      config.getString(failureDetectorKeys.implementation) as FailureDetectorImplementation;
+    out.failureDetectorImplementation = config.getString(failureDetectorKeys.implementation) as FailureDetectorImplementation;
   }
   // Flat beside the selector rather than inside `readFailureDetectorFromConfig`:
   // the switch governs both detectors, and that reader builds the simple one's
@@ -2034,7 +2055,7 @@ export function remoteTlsFromConfig(config: Config): TlsTransportOptionsType | n
   if (!config.hasPath(keys.certFile) || !config.hasPath(keys.keyFile)) {
     throw new ConfigError(
       `${keys.enabled} is on, but ${keys.certFile} and ${keys.keyFile} do not both name a file — `
-      + 'the cluster transport has no certificate to present, and refuses to fall back to plaintext',
+        + 'the cluster transport has no certificate to present, and refuses to fall back to plaintext',
     );
   }
   const pem = (key: string): string => {
@@ -2084,16 +2105,9 @@ export function remoteTlsFromConfig(config: Config): TlsTransportOptionsType | n
  * built-in values are applied here — every other field's default is the
  * consumer's `?? DEFAULT_…`, which an absent field already reaches.
  */
-export function withClusterConfigDefaults(
-  config: Config,
-  options: ClusterOptionsType,
-): ClusterOptionsType {
+export function withClusterConfigDefaults(config: Config, options: ClusterOptionsType): ClusterOptionsType {
   const fromConfig = readClusterOptionsFromConfig(config);
-  const merged = mergeOptions<ClusterOptionsType>(
-    { host: DEFAULT_BIND_HOST, port: DEFAULT_PORT },
-    fromConfig,
-    options,
-  );
+  const merged = mergeOptions<ClusterOptionsType>({ host: DEFAULT_BIND_HOST, port: DEFAULT_PORT }, fromConfig, options);
   const failureDetector = {
     ...fromConfig.failureDetector,
     ...stripUndefined(options.failureDetector ?? {}),
@@ -2106,15 +2120,9 @@ export function withClusterConfigDefaults(
     ...fromConfig.splitBrainResolver,
     ...stripUndefined(options.splitBrainResolver ?? {}),
   };
-  const withNested: ClusterOptionsType = Object.keys(failureDetector).length > 0
-    ? { ...merged, failureDetector }
-    : merged;
-  const withPhi = Object.keys(phiAccrual).length > 0
-    ? { ...withNested, phiAccrual }
-    : withNested;
-  return Object.keys(splitBrainResolver).length > 0
-    ? { ...withPhi, splitBrainResolver }
-    : withPhi;
+  const withNested: ClusterOptionsType = Object.keys(failureDetector).length > 0 ? { ...merged, failureDetector } : merged;
+  const withPhi = Object.keys(phiAccrual).length > 0 ? { ...withNested, phiAccrual } : withNested;
+  return Object.keys(splitBrainResolver).length > 0 ? { ...withPhi, splitBrainResolver } : withPhi;
 }
 
 /**
@@ -2148,9 +2156,7 @@ function minimumMembersBeforeUpKeyFor(role: string): string {
  * than refused — the enumeration is over what an operator wrote, and
  * `hasPath` is the only thing that decides whether a path is there.
  */
-function readMinimumMembersBeforeUpPerRoleFromConfig(
-  config: Config,
-): Record<string, number> | undefined {
+function readMinimumMembersBeforeUpPerRoleFromConfig(config: Config): Record<string, number> | undefined {
   const root = ConfigKeys.cluster.role;
   if (!config.hasPath(root)) return undefined;
   const out: Record<string, number> = {};

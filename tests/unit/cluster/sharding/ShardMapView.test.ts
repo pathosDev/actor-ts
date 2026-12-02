@@ -35,7 +35,11 @@ describe('shardMapViewOf', () => {
   test('regroups the assignment map into per-region shard ids', () => {
     const event = new ShardMapChanged(
       'entity',
-      new Map([[7, REGION_A.key], [3, REGION_B.key], [1, REGION_A.key]]),
+      new Map([
+        [7, REGION_A.key],
+        [3, REGION_B.key],
+        [1, REGION_A.key],
+      ]),
       4,
       [REGION_A, REGION_B],
     );
@@ -61,12 +65,10 @@ describe('shardMapViewOf', () => {
   test('the ids come from the assignment map, not from the region shardCount', () => {
     // Both counts are lies. A projection that trusted them would report two
     // shards on A and one on B; the assignment map says the opposite.
-    const event = new ShardMapChanged(
-      'entity',
-      new Map([[5, REGION_B.key]]),
-      1,
-      [{ ...REGION_A, shardCount: 2 }, { ...REGION_B, shardCount: 99 }],
-    );
+    const event = new ShardMapChanged('entity', new Map([[5, REGION_B.key]]), 1, [
+      { ...REGION_A, shardCount: 2 },
+      { ...REGION_B, shardCount: 99 },
+    ]);
 
     const view = shardMapViewOf(event, '', 1);
 
@@ -87,30 +89,20 @@ describe('shardMapViewOf', () => {
   });
 
   test('an assignment naming an unlisted region survives in shardHome', () => {
-    const event = new ShardMapChanged(
-      'entity',
-      new Map([[2, 'system@ghost:2599|/system/cluster/sharding/region-entity']]),
-      1,
-      [REGION_A],
-    );
+    const event = new ShardMapChanged('entity', new Map([[2, 'system@ghost:2599|/system/cluster/sharding/region-entity']]), 1, [
+      REGION_A,
+    ]);
 
     const view = shardMapViewOf(event, '', 1);
 
     // Would be a coordinator bug, so the evidence has to reach the readout
     // rather than be swallowed by the regrouping.
-    expect(view.shardHome).toEqual([
-      { shard: 2, regionKey: 'system@ghost:2599|/system/cluster/sharding/region-entity' },
-    ]);
+    expect(view.shardHome).toEqual([{ shard: 2, regionKey: 'system@ghost:2599|/system/cluster/sharding/region-entity' }]);
     expect(view.regions[0]!.shards).toEqual([]);
   });
 
   test('the whole view survives a JSON round trip unchanged', () => {
-    const event = new ShardMapChanged(
-      'entity',
-      new Map([[0, REGION_A.key]]),
-      2,
-      [REGION_A, { ...REGION_B, proxy: true }],
-    );
+    const event = new ShardMapChanged('entity', new Map([[0, REGION_A.key]]), 2, [REGION_A, { ...REGION_B, proxy: true }]);
 
     const view = shardMapViewOf(event, 'system@host-a:2551', 42);
 

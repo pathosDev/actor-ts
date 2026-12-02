@@ -30,13 +30,7 @@ const PROBE_BYTES = 2 * 1024 * 1024;
 
 export async function run({ actorTs, loadEntry }) {
   const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
-  const {
-    HttpExtensionId,
-    HonoBackend,
-    WebsocketServerActor,
-    WebsocketRouteOptions,
-    websocket,
-  } = await loadEntry('http');
+  const { HttpExtensionId, HonoBackend, WebsocketServerActor, WebsocketRouteOptions, websocket } = await loadEntry('http');
 
   try {
     await import('hono');
@@ -53,9 +47,7 @@ export async function run({ actorTs, loadEntry }) {
     }
   }
 
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('smoke-ws-route-frame-cap', systemOptions);
 
   let binding;
@@ -63,7 +55,8 @@ export async function run({ actorTs, loadEntry }) {
     const server = system.spawn(Echo, 'echo');
     const routeOptions = WebsocketRouteOptions.create().withMaxFrameBytes(ROUTE_FRAME_CAP_BYTES);
     try {
-      binding = await system.extension(HttpExtensionId)
+      binding = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', await freePort())
         .useBackend(new HonoBackend())
         .bind(websocket('/ws', server, routeOptions));
@@ -76,8 +69,8 @@ export async function run({ actorTs, loadEntry }) {
     if (outcome.kind !== 'message') {
       throw new Error(
         `a ${PROBE_BYTES}-byte frame on a ${ROUTE_FRAME_CAP_BYTES}-byte route was refused `
-        + `(${outcome.kind}${outcome.code === undefined ? '' : ` ${outcome.code}`}) — `
-        + 'the transport is capped at something other than the route\'s own limit',
+          + `(${outcome.kind}${outcome.code === undefined ? '' : ` ${outcome.code}`}) — `
+          + "the transport is capped at something other than the route's own limit",
       );
     }
     if (accepted.length !== 1 || accepted[0] !== PROBE_BYTES) {
@@ -128,7 +121,11 @@ function sendOversizeFrame(url, timeoutMs = 15000) {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      try { socket.close(); } catch { /* already closing, or never opened */ }
+      try {
+        socket.close();
+      } catch {
+        /* already closing, or never opened */
+      }
       resolve(outcome);
     };
     const timer = setTimeout(() => finish({ kind: 'timeout' }), timeoutMs);

@@ -14,7 +14,7 @@ import {
  */
 export class PostgresSnapshotStore extends RelationalSnapshotStore {
   constructor(options: PostgresSnapshotStoreOptions = {}) {
-    const resolvedOptions = (options as PostgresSnapshotStoreOptionsType);
+    const resolvedOptions = options as PostgresSnapshotStoreOptionsType;
     new PostgresSnapshotStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'PostgresSnapshotStore',

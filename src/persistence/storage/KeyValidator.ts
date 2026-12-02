@@ -38,7 +38,9 @@
 
 export type KeyValidationRules = {
   /** Error constructor used for every thrown rejection. */
-  readonly errorClass: new (message: string) => Error;
+  readonly errorClass: new (
+    message: string,
+  ) => Error;
   /**
    * Phrase prepended to every rejection message — typically the
    * backend name ('memcached key', 'invalid key' for FS, etc.).
@@ -132,13 +134,23 @@ function utf8ByteLength(key: string): number {
   let bytes = 0;
   for (let index = 0; index < key.length; index++) {
     const unit = key.charCodeAt(index);
-    if (unit < 0x80) { bytes += 1; continue; }
-    if (unit < 0x800) { bytes += 2; continue; }
+    if (unit < 0x80) {
+      bytes += 1;
+      continue;
+    }
+    if (unit < 0x800) {
+      bytes += 2;
+      continue;
+    }
     // A well-formed surrogate pair is one code point encoded in 4 bytes;
     // consume the trail unit here so it is not counted a second time.
-    if (unit >= 0xD800 && unit <= 0xDBFF && index + 1 < key.length) {
+    if (unit >= 0xd800 && unit <= 0xdbff && index + 1 < key.length) {
       const trail = key.charCodeAt(index + 1);
-      if (trail >= 0xDC00 && trail <= 0xDFFF) { bytes += 4; index += 1; continue; }
+      if (trail >= 0xdc00 && trail <= 0xdfff) {
+        bytes += 4;
+        index += 1;
+        continue;
+      }
     }
     // Everything else — BMP code points and unpaired surrogates, the
     // latter encoded as U+FFFD — is 3 bytes.
@@ -184,7 +196,7 @@ export function makeKeyValidator(rules: KeyValidationRules): (key: string) => vo
       if (encodedLength > maxLengthBytes) {
         throw new errorClass(
           `${errorPrefix}: exceeds ${maxLengthBytes}-byte limit `
-          + `(got ${encodedLength} UTF-8 bytes from ${key.length} characters)`,
+            + `(got ${encodedLength} UTF-8 bytes from ${key.length} characters)`,
         );
       }
     }
@@ -200,10 +212,8 @@ export function makeKeyValidator(rules: KeyValidationRules): (key: string) => vo
     if (rejectControlChars) {
       for (let i = 0; i < key.length; i++) {
         const charCode = key.charCodeAt(i);
-        if (charCode <= 0x1F || charCode === 0x7F) {
-          throw new errorClass(
-            `${errorPrefix}: contains control character at index ${i} (charCode=${charCode})`,
-          );
+        if (charCode <= 0x1f || charCode === 0x7f) {
+          throw new errorClass(`${errorPrefix}: contains control character at index ${i} (charCode=${charCode})`);
         }
       }
     }
@@ -218,9 +228,7 @@ export function makeKeyValidator(rules: KeyValidationRules): (key: string) => vo
     if (rejectSpace) {
       const spaceIndex = key.indexOf(' ');
       if (spaceIndex >= 0) {
-        throw new errorClass(
-          `${errorPrefix}: contains space at index ${spaceIndex} — would allow protocol injection`,
-        );
+        throw new errorClass(`${errorPrefix}: contains space at index ${spaceIndex} — would allow protocol injection`);
       }
     }
     // Absolute-path rejection — POSIX `/foo`, Windows `\foo`, drive-letter.
@@ -232,9 +240,7 @@ export function makeKeyValidator(rules: KeyValidationRules): (key: string) => vo
     if (rejectRelativeTraversal) {
       const segs = key.split(/[/\\]/);
       if (segs.some((s) => s === '..')) {
-        throw new errorClass(
-          `${errorPrefix}: path-traversal segments ("..") not allowed (got ${key})`,
-        );
+        throw new errorClass(`${errorPrefix}: path-traversal segments ("..") not allowed (got ${key})`);
       }
     }
   };

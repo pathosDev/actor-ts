@@ -57,8 +57,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -67,10 +75,7 @@ async function startNode(port: number, spec: NodeSpec): Promise<NodeHandle> {
   const address = new NodeAddress(SYSTEM, HOST, port);
   const logger = new RecordingLogger();
   const scheduler = new ManualScheduler();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Debug)
-    .withScheduler(scheduler);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug).withScheduler(scheduler);
   const system = ActorSystem.create(SYSTEM, systemOptions);
   const reasons: Reason[] = [];
   system.extension(CoordinatedShutdownId).addTask(Phases.BeforeServiceUnbind, 'record-the-reason', (reason) => {

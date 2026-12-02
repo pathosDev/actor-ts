@@ -31,7 +31,8 @@
 import { connect } from 'node:net';
 
 export const name = 'hono idle-timeout';
-export const description = 'the Hono backend closes an idle keep-alive connection under idle-timeout = 2s within one sweep on Bun and after 2 s plus its padding on Node, and reports it not installed on Deno, where the connection stays open';
+export const description =
+  'the Hono backend closes an idle keep-alive connection under idle-timeout = 2s within one sweep on Bun and after 2 s plus its padding on Node, and reports it not installed on Deno, where the connection stays open';
 
 const IDLE_TIMEOUT_MS = 2_000;
 /** Bun's idle sweep plus slack: the latest an idle connection may close on Bun or Node. */
@@ -75,12 +76,18 @@ function idleCloseAfterResponse(port, withinMs) {
         idleTimer = setTimeout(() => finish(null, false), withinMs);
       }
     });
-    socket.on('error', () => { /* observed as the close that follows */ });
+    socket.on('error', () => {
+      /* observed as the close that follows */
+    });
     socket.on('close', () => {
-      if (answeredAt === undefined) finish(new Error(`the connection closed before a complete response: ${JSON.stringify(received.slice(0, 200))}`), true);
+      if (answeredAt === undefined)
+        finish(new Error(`the connection closed before a complete response: ${JSON.stringify(received.slice(0, 200))}`), true);
       else finish(Date.now() - answeredAt, false);
     });
-    answerTimer = setTimeout(() => finish(new Error(`no complete response within ${ANSWER_WITHIN_MS}ms`), true), ANSWER_WITHIN_MS);
+    answerTimer = setTimeout(
+      () => finish(new Error(`no complete response within ${ANSWER_WITHIN_MS}ms`), true),
+      ANSWER_WITHIN_MS,
+    );
   });
 }
 
@@ -104,10 +111,16 @@ export async function run({ actorTs, runtime, loadEntry }) {
   let binding;
   try {
     try {
-      binding = await system.extension(HttpExtensionId)
+      binding = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .withServerOptions(serverOptions)
-        .bind(path('', get(() => completeText(200, 'idle'))));
+        .bind(
+          path(
+            '',
+            get(() => completeText(200, 'idle')),
+          ),
+        );
     } catch (e) {
       console.log(`  (skipped: could not bind the Hono backend on this runtime — ${e.message})`);
       return;
@@ -116,28 +129,38 @@ export async function run({ actorTs, runtime, loadEntry }) {
 
     if (runtime === 'deno') {
       if (report?.idleTimeoutMs !== false) {
-        throw new Error(`the binding reports idle-timeout ${JSON.stringify(report?.idleTimeoutMs)} on Deno, whose Deno.serve has no idle knob — it must say not installed`);
+        throw new Error(
+          `the binding reports idle-timeout ${JSON.stringify(report?.idleTimeoutMs)} on Deno, whose Deno.serve has no idle knob — it must say not installed`,
+        );
       }
       const closedAfterMs = await idleCloseAfterResponse(binding.port, DENO_OPEN_FOR_MS);
       if (closedAfterMs !== null) {
-        throw new Error(`Deno closed an idle connection ${closedAfterMs} ms after its response under idle-timeout = 2s, which it reports not installed — the report or this case is wrong`);
+        throw new Error(
+          `Deno closed an idle connection ${closedAfterMs} ms after its response under idle-timeout = 2s, which it reports not installed — the report or this case is wrong`,
+        );
       }
       return;
     }
 
     if (report?.idleTimeoutMs !== true) {
-      throw new Error(`the binding reports idle-timeout ${JSON.stringify(report?.idleTimeoutMs)} on ${runtime}, where the Hono runner installs it`);
+      throw new Error(
+        `the binding reports idle-timeout ${JSON.stringify(report?.idleTimeoutMs)} on ${runtime}, where the Hono runner installs it`,
+      );
     }
     const closedAfterMs = await idleCloseAfterResponse(binding.port, CLOSE_WITHIN_MS);
     if (closedAfterMs === null) {
-      throw new Error(`an idle keep-alive connection was still open ${CLOSE_WITHIN_MS} ms after its response under idle-timeout = 2s on ${runtime}`);
+      throw new Error(
+        `an idle keep-alive connection was still open ${CLOSE_WITHIN_MS} ms after its response under idle-timeout = 2s on ${runtime}`,
+      );
     }
     // Node arms keepAliveTimeout plus a second and is not swept, so a close
     // well before the value means something other than the idle timeout
     // closed the connection.  Bun's sweep can close it up to one sweep early,
     // so there is no floor there.
     if (runtime === 'node' && closedAfterMs < IDLE_TIMEOUT_MS - 500) {
-      throw new Error(`Node closed an idle keep-alive connection ${closedAfterMs} ms after its response, before idle-timeout = 2s`);
+      throw new Error(
+        `Node closed an idle keep-alive connection ${closedAfterMs} ms after its response, before idle-timeout = 2s`,
+      );
     }
   } finally {
     if (binding) await binding.unbind().catch(() => {});

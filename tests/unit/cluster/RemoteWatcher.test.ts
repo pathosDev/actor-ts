@@ -54,10 +54,14 @@ function rig(options: { untrusted?: boolean; refuse?: (to: NodeAddress) => boole
       return true;
     },
     // A RemoteActorRef is only ever an address here.
-    _sendEnvelope(): boolean { return true; },
+    _sendEnvelope(): boolean {
+      return true;
+    },
     subscribe(listener: (event: ClusterEvent) => void): () => void {
       listeners.push(listener);
-      return () => { listeners.splice(listeners.indexOf(listener), 1); };
+      return () => {
+        listeners.splice(listeners.indexOf(listener), 1);
+      };
     },
   };
   const cluster = fake as unknown as Cluster;
@@ -67,12 +71,16 @@ function rig(options: { untrusted?: boolean; refuse?: (to: NodeAddress) => boole
     system,
     watcher,
     sent,
-    emit: (event) => { for (const l of [...listeners]) l(event); },
+    emit: (event) => {
+      for (const l of [...listeners]) l(event);
+    },
   };
 }
 
 class Subject extends Actor<'stop'> {
-  override onReceive(): void { this.context.stopSelf(); }
+  override onReceive(): void {
+    this.context.stopSelf();
+  }
 }
 
 type RecorderCommand = { kind: 'watch'; subject: RemoteActorRef };
@@ -152,20 +160,31 @@ describe('RemoteWatcher — watcher side', () => {
   test('watch-terminated from the far node reaches every watcher as a branded Terminated carrying the watched ref', async () => {
     const r = rig();
     const instances: Recorder[] = [];
-    const first = r.system.spawn(() => { const a = new Recorder(); instances.push(a); return a; }, 'first');
-    const second = r.system.spawn(() => { const a = new Recorder(); instances.push(a); return a; }, 'second');
+    const first = r.system.spawn(() => {
+      const a = new Recorder();
+      instances.push(a);
+      return a;
+    }, 'first');
+    const second = r.system.spawn(() => {
+      const a = new Recorder();
+      instances.push(a);
+      return a;
+    }, 'second');
     const subject = remote(r, 'actor-ts://rw/user/x');
     first.tell({ kind: 'watch', subject });
     second.tell({ kind: 'watch', subject });
     r.watcher.watch(first, subject);
     r.watcher.watch(second, subject);
     r.watcher.onWatchTerminated(PEER, {
-      kind: 'watch-terminated', watcher: first.path.toString(), watchee: 'actor-ts://rw/user/x', existenceConfirmed: false,
+      kind: 'watch-terminated',
+      watcher: first.path.toString(),
+      watchee: 'actor-ts://rw/user/x',
+      existenceConfirmed: false,
     });
-    await awaitCondition(
-      () => instances.length === 2 && instances.every((a) => a.terminations.length === 1),
-      { timeoutMs: 4_000, label: 'both recorders received Terminated' },
-    );
+    await awaitCondition(() => instances.length === 2 && instances.every((a) => a.terminations.length === 1), {
+      timeoutMs: 4_000,
+      label: 'both recorders received Terminated',
+    });
     for (const a of instances) {
       expect(a.terminations[0]!.actor).toBe(subject);
       expect(a.terminations[0]!.existenceConfirmed).toBe(false);
@@ -195,7 +214,10 @@ describe('RemoteWatcher — watcher side', () => {
     watcher.tell({ kind: 'watch', subject });
     r.emit(new MemberRemoved(new Member(stranger, 'up', 1, new Set())));
     r.watcher.onWatchTerminated(stranger, {
-      kind: 'watch-terminated', watcher: watcher.path.toString(), watchee: 'actor-ts://s/user/x', existenceConfirmed: true,
+      kind: 'watch-terminated',
+      watcher: watcher.path.toString(),
+      watchee: 'actor-ts://s/user/x',
+      existenceConfirmed: true,
     });
     r.watcher.watch(watcher, subject);
     await awaitCondition(() => instance?.terminations.length === 2, { timeoutMs: 4_000, label: 'second refusal answered' });
@@ -223,7 +245,10 @@ describe('RemoteWatcher — watchee side', () => {
     await awaitCondition(() => r.sent.length === 1, { timeoutMs: 4_000, label: 'the death crossed the wire' });
     expect(r.sent[0]!.to).toBe(PEER);
     expect(r.sent[0]!.message).toEqual({
-      kind: 'watch-terminated', watcher: 'actor-ts://rw/user/far', watchee: subject.path.toString(), existenceConfirmed: true,
+      kind: 'watch-terminated',
+      watcher: 'actor-ts://rw/user/far',
+      watchee: subject.path.toString(),
+      existenceConfirmed: true,
     });
   });
 
@@ -231,7 +256,12 @@ describe('RemoteWatcher — watchee side', () => {
     const r = rig();
     r.watcher.onWatch(PEER, { kind: 'watch', watcher: 'actor-ts://rw/user/far', watchee: 'actor-ts://rw/user/ghost' });
     expect(r.sent.map((s) => s.message)).toEqual([
-      { kind: 'watch-terminated', watcher: 'actor-ts://rw/user/far', watchee: 'actor-ts://rw/user/ghost', existenceConfirmed: false },
+      {
+        kind: 'watch-terminated',
+        watcher: 'actor-ts://rw/user/far',
+        watchee: 'actor-ts://rw/user/ghost',
+        existenceConfirmed: false,
+      },
     ]);
   });
 
@@ -317,7 +347,10 @@ describe('RemoteWatcher — node loss and shutdown', () => {
     watcher.tell({ kind: 'watch', subject: later });
     r.watcher.watch(watcher, later);
     r.watcher.onWatchTerminated(new NodeAddress('rw', 'h', 3), {
-      kind: 'watch-terminated', watcher: watcher.path.toString(), watchee: 'actor-ts://rw/user/ghost', existenceConfirmed: false,
+      kind: 'watch-terminated',
+      watcher: watcher.path.toString(),
+      watchee: 'actor-ts://rw/user/ghost',
+      existenceConfirmed: false,
     });
     await awaitCondition(() => instance!.terminations.length === 2, { timeoutMs: 4_000, label: 'the later watch answered' });
     expect(instance!.terminations.map((t) => t.actor)).toEqual([subject, later]);
@@ -361,7 +394,10 @@ describe('RemoteWatcher — node loss and shutdown', () => {
     await awaitCondition(() => instance !== null, { timeoutMs: 4_000, label: 'the recorder exists' });
     // Ordered against the subject's own stop: once it is gone nothing else
     // will be sent, and the watcher was never told about the removed node.
-    await awaitCondition(() => r.system._resolvePath(['user', 'subject']).isNone(), { timeoutMs: 4_000, label: 'the subject stopped' });
+    await awaitCondition(() => r.system._resolvePath(['user', 'subject']).isNone(), {
+      timeoutMs: 4_000,
+      label: 'the subject stopped',
+    });
     expect(r.sent).toHaveLength(0);
     expect(instance!.terminations).toHaveLength(0);
   });

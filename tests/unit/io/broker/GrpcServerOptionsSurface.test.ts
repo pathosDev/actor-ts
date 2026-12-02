@@ -37,10 +37,8 @@ describe('GrpcServerOptions offers only what the gRPC server reads', () => {
     expect([withBreaker.bind, withReconnect.bind]).toEqual(['127.0.0.1:0', '127.0.0.1:0']);
   });
 
-  test('the server\'s own setters still chain and land', () => {
-    const grpcServerOptions = GrpcServerOptions.create()
-      .withBind('127.0.0.1:0')
-      .withServiceName('Orders');
+  test("the server's own setters still chain and land", () => {
+    const grpcServerOptions = GrpcServerOptions.create().withBind('127.0.0.1:0').withServiceName('Orders');
     expect(grpcServerOptions.build()).toEqual({ bind: '127.0.0.1:0', serviceName: 'Orders' });
   });
 });

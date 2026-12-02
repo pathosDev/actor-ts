@@ -84,7 +84,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { /* nothing to do — no test routes to an entity */ }
+  private onWork(): void {
+    /* nothing to do — no test routes to an entity */
+  }
 }
 
 const PING = 'ping';
@@ -98,9 +100,13 @@ const answers = new Map<string, unknown[]>();
  * late answer reaching it — or not — is something a test can read.
  */
 class Recorder extends Actor<unknown> {
-  constructor(private readonly label: string) { super(); }
+  constructor(private readonly label: string) {
+    super();
+  }
 
-  override preStart(): void { answers.set(this.label, []); }
+  override preStart(): void {
+    answers.set(this.label, []);
+  }
 
   override onReceive(message: unknown): void {
     if (message === PING) {
@@ -111,9 +117,13 @@ class Recorder extends Actor<unknown> {
   }
 
   /** Answered behind everything already in the mailbox — the recorder's fence. */
-  private onPing(): void { this.sender.forEach((sender) => sender.tell(PONG)); }
+  private onPing(): void {
+    this.sender.forEach((sender) => sender.tell(PONG));
+  }
 
-  private onAnswer(message: unknown): void { answers.get(this.label)?.push(message); }
+  private onAnswer(message: unknown): void {
+    answers.get(this.label)?.push(message);
+  }
 }
 
 /** What the region sent its coordinator, unwrapped. */
@@ -159,7 +169,9 @@ class CoordinatorProbe extends Actor<unknown> {
     this.onFrame(message as ShardingMessage);
   }
 
-  private onFrame(frame: ShardingMessage): void { coordinatorFrames.push(frame); }
+  private onFrame(frame: ShardingMessage): void {
+    coordinatorFrames.push(frame);
+  }
 }
 
 /**
@@ -176,19 +188,21 @@ class SweepClockScheduler extends Scheduler {
   /** Every fixed-rate interval asked for since capture was switched on, captured or armed. */
   private readonly requestedIntervals: number[] = [];
 
-  override now(): number { return super.now() + this.offsetMs; }
+  override now(): number {
+    return super.now() + this.offsetMs;
+  }
 
   /** Move the time every `system.clock` reader sees forward by `ms`. */
-  advance(ms: number): void { this.offsetMs += ms; }
+  advance(ms: number): void {
+    this.offsetMs += ms;
+  }
 
   /** Capture, rather than arm, any fixed-rate timer armed from here on at `intervalMs`. */
-  captureFixedRate(intervalMs: number): void { this.captureIntervalMs = intervalMs; }
+  captureFixedRate(intervalMs: number): void {
+    this.captureIntervalMs = intervalMs;
+  }
 
-  override scheduleAtFixedRateFunction(
-    initialDelayMs: number,
-    intervalMs: number,
-    task: () => void,
-  ): Cancellable {
+  override scheduleAtFixedRateFunction(initialDelayMs: number, intervalMs: number, task: () => void): Cancellable {
     if (this.captureIntervalMs !== null) this.requestedIntervals.push(intervalMs);
     if (intervalMs !== this.captureIntervalMs) {
       return super.scheduleAtFixedRateFunction(initialDelayMs, intervalMs, task);
@@ -201,22 +215,26 @@ class SweepClockScheduler extends Scheduler {
         cancelled = true;
         return true;
       },
-      get isCancelled(): boolean { return cancelled; },
+      get isCancelled(): boolean {
+        return cancelled;
+      },
     };
   }
 
   /** How many timers have been captured so far. */
-  capturedTimers(): number { return this.sweeps.length; }
+  capturedTimers(): number {
+    return this.sweeps.length;
+  }
 
   /** Every fixed-rate interval asked for since capture was switched on — what a failure names. */
-  fixedRateIntervals(): readonly number[] { return this.requestedIntervals; }
+  fixedRateIntervals(): readonly number[] {
+    return this.requestedIntervals;
+  }
 
   /** Fire the region's sweep timer exactly as it would have fired itself. */
   fireSweep(): void {
     if (this.sweeps.length !== 1) {
-      throw new Error(
-        `expected one sweep timer captured at ${this.captureIntervalMs} ms, found ${this.sweeps.length}`,
-      );
+      throw new Error(`expected one sweep timer captured at ${this.captureIntervalMs} ms, found ${this.sweeps.length}`);
     }
     this.sweeps[0]!();
   }
@@ -275,8 +293,12 @@ let remoteListener: InMemoryTransport | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await running.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     running = null;
   }
   if (remoteListener) {
@@ -300,9 +322,7 @@ type Node = {
 async function joinCluster(systemName: string, port: number, hocon?: string): Promise<Node> {
   const log = new RecordingLogger();
   const scheduler = new SweepClockScheduler();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withScheduler(scheduler);
+  const systemOptions = ActorSystemOptions.create().withLogger(log).withScheduler(scheduler);
   if (hocon !== undefined) systemOptions.withConfig(Config.parseString(hocon));
   const system = ActorSystem.create(systemName, systemOptions);
   const transport = new InMemoryTransport(new NodeAddress(systemName, 'h', port));
@@ -335,9 +355,7 @@ async function startRegion(options: HarnessOptions): Promise<Harness> {
   const coordinator = options.withCoordinator === true ? system.spawn(CoordinatorProbe, 'coordinator-probe') : null;
   let coordinatorReachable = false;
   const resolver = (path: string): ActorRef | null =>
-    coordinator !== null && coordinatorReachable && path.includes('coordinator')
-      ? (coordinator as unknown as ActorRef)
-      : null;
+    coordinator !== null && coordinatorReachable && path.includes('coordinator') ? (coordinator as unknown as ActorRef) : null;
 
   const shardingOptions: ShardingOptionsType<Command> = {
     typeName: TYPE_NAME,
@@ -414,8 +432,7 @@ async function startRegion(options: HarnessOptions): Promise<Harness> {
     await region.ask(locationQuery(FENCE_SHARD), 2_000);
   };
 
-  const recorder = (label: string): ActorRef<unknown> =>
-    system.spawn<unknown>(() => new Recorder(label), `recorder-${label}`);
+  const recorder = (label: string): ActorRef<unknown> => system.spawn<unknown>(() => new Recorder(label), `recorder-${label}`);
 
   const harness: Harness = {
     system,
@@ -441,7 +458,9 @@ async function startRegion(options: HarnessOptions): Promise<Harness> {
       scheduler.fireSweep();
       await fence();
     },
-    openCoordinator: () => { coordinatorReachable = true; },
+    openCoordinator: () => {
+      coordinatorReachable = true;
+    },
     acknowledgeRegistration: () => {
       const acknowledgment: RegisterAcknowledgment = {
         kind: 'sharding.RegisterAcknowledgment',
@@ -478,8 +497,7 @@ const debugLines = (log: RecordingLogger, fragment: string): string[] =>
 
 /** The location table, read directly: an emptied key and a deleted one behave alike. */
 const pendingLocationsOf = (region: ShardRegion<Command>): ReadonlyMap<number, readonly unknown[]> =>
-  (region as unknown as { readonly pendingLocationAsks: ReadonlyMap<number, readonly unknown[]> })
-    .pendingLocationAsks;
+  (region as unknown as { readonly pendingLocationAsks: ReadonlyMap<number, readonly unknown[]> }).pendingLocationAsks;
 
 /** The correlations of the `shards()` queries still waiting, oldest first. */
 const statsCorrelationsOf = (region: ShardRegion<Command>): number[] =>
@@ -513,8 +531,9 @@ async function askRemotely(harness: Harness, label: string, shardId: number): Pr
   const work: WorkCommand = { kind: 'work', id: entityId };
   harness.region.tell(work, caller);
   await harness.fence();
-  const correlationId = remoteEnvelopes
-    .find((envelope) => (envelope.message as Partial<WorkCommand>).id === entityId)?.correlationId;
+  const correlationId = remoteEnvelopes.find(
+    (envelope) => (envelope.message as Partial<WorkCommand>).id === entityId,
+  )?.correlationId;
   if (correlationId === undefined || correlationId === null) {
     throw new Error(`no envelope carrying a correlation went out for '${entityId}'`);
   }
@@ -634,11 +653,15 @@ describe('the asks sweep forgets the callers nobody answers (#1436)', () => {
 
     const swept = debugLines(harness.log, 'shardRefFor()');
     expect(swept).toHaveLength(2);
-    expect(swept.find((line) => line.includes('shard 5 '))).toMatch(/2 unanswered shardRefFor\(\) caller\(s\) of shard 5 of 'pending'/);
-    expect(swept.find((line) => line.includes('shard 6 '))).toMatch(/1 unanswered shardRefFor\(\) caller\(s\) of shard 6 of 'pending'/);
+    expect(swept.find((line) => line.includes('shard 5 '))).toMatch(
+      /2 unanswered shardRefFor\(\) caller\(s\) of shard 5 of 'pending'/,
+    );
+    expect(swept.find((line) => line.includes('shard 6 '))).toMatch(
+      /1 unanswered shardRefFor\(\) caller\(s\) of shard 6 of 'pending'/,
+    );
   }, 20_000);
 
-  test('an answer already queued when the sweep fires is delivered — the sweep runs on the region\'s turn', async () => {
+  test("an answer already queued when the sweep fires is delivered — the sweep runs on the region's turn", async () => {
     const harness = await startRegion({ systemName: '1436-turn', port: 45_738, lifetimeMs: LIFETIME_FLOOR_MS });
     const caller = harness.recorder('caller');
 
@@ -704,7 +727,7 @@ describe('how long the region keeps an unanswered caller (#1436)', () => {
     await keptUntil(harness, 60_500, 61_300);
   }, 20_000);
 
-  test('no less than the type\'s shard-region-query-timeout, when that is longer', async () => {
+  test("no less than the type's shard-region-query-timeout, when that is longer", async () => {
     // `shards()` and `shardRefFor()` wait this long by default, so the callers
     // they leave in the region must be kept at least as long.
     const harness = await startRegion({
@@ -716,7 +739,7 @@ describe('how long the region keeps an unanswered caller (#1436)', () => {
     await keptUntil(harness, 89_000, 90_001);
   }, 20_000);
 
-  test('ClusterSharding.start hands the type\'s query timeout to its region', async () => {
+  test("ClusterSharding.start hands the type's query timeout to its region", async () => {
     // The test above sets the field by hand; this is the path that sets it in
     // production.  Nothing else a started type arms runs at this interval, so a
     // timer captured there is the region's sweep, moved by the option.
@@ -731,7 +754,7 @@ describe('how long the region keeps an unanswered caller (#1436)', () => {
 
     await awaitCondition(() => node.scheduler.capturedTimers() > 0, {
       timeoutMs: 4_000,
-      label: 'the started region armed its sweep at the type\'s query timeout',
+      label: "the started region armed its sweep at the type's query timeout",
     });
     expect(node.scheduler.capturedTimers()).toBe(1);
   }, 20_000);
@@ -745,8 +768,7 @@ describe('how long the region keeps an unanswered caller (#1436)', () => {
     await startTypeCapturingTheFloor(node, 1_000);
 
     expect(node.scheduler.fixedRateIntervals()).not.toContain(1_000);
-    expect(node.scheduler.capturedTimers(), `fixed-rate timers armed: ${node.scheduler.fixedRateIntervals()}`)
-      .toBe(1);
+    expect(node.scheduler.capturedTimers(), `fixed-rate timers armed: ${node.scheduler.fixedRateIntervals()}`).toBe(1);
   }, 20_000);
 
   test('and so does the query timeout a type gets when it names none', async () => {
@@ -755,8 +777,7 @@ describe('how long the region keeps an unanswered caller (#1436)', () => {
     const node = await joinCluster('1436-shipped-query', 45_748);
     await startTypeCapturingTheFloor(node);
 
-    expect(node.scheduler.capturedTimers(), `fixed-rate timers armed: ${node.scheduler.fixedRateIntervals()}`)
-      .toBe(1);
+    expect(node.scheduler.capturedTimers(), `fixed-rate timers armed: ${node.scheduler.fixedRateIntervals()}`).toBe(1);
   }, 20_000);
 });
 
@@ -791,7 +812,7 @@ describe('a caller waiting on another node is kept as long, on the same clock (#
   }, 20_000);
 });
 
-describe('a shard id outside the type\'s range is refused at once (#1436)', () => {
+describe("a shard id outside the type's range is refused at once (#1436)", () => {
   test('shardRefFor() for it is answered with a RangeError, and nothing is kept', async () => {
     const harness = await startRegion({ systemName: '1436-range', port: 45_742, lifetimeMs: LIFETIME_FLOOR_MS });
 
@@ -853,7 +874,8 @@ describe('a query made before the region registered is delayed, not lost (#1436)
     harness.acknowledgeRegistration();
 
     await awaitCondition(
-      () => coordinatorFrames.some((frame) => frame.kind === 'sharding.GetShardHome' && frame.shardId === 5)
+      () =>
+        coordinatorFrames.some((frame) => frame.kind === 'sharding.GetShardHome' && frame.shardId === 5)
         && coordinatorFrames.some((frame) => frame.kind === 'sharding.GetClusterShardingStats'),
       { timeoutMs: 4_000, label: 'both queries made before registration were asked again' },
     );
@@ -888,8 +910,7 @@ describe('a query made before the region registered is delayed, not lost (#1436)
     const framesOf = (kind: ShardingMessage['kind']): ShardingMessage[] =>
       coordinatorFrames.filter((frame) => frame.kind === kind);
     const shardHomeRequests = (): number =>
-      framesOf('sharding.GetShardHome').filter((frame) => frame.kind === 'sharding.GetShardHome' && frame.shardId === 5)
-        .length;
+      framesOf('sharding.GetShardHome').filter((frame) => frame.kind === 'sharding.GetShardHome' && frame.shardId === 5).length;
 
     harness.openCoordinator();
     await awaitCondition(() => framesOf('sharding.Register').length > 0, {
@@ -929,8 +950,8 @@ describe('a query made before the region registered is delayed, not lost (#1436)
       withCoordinator: true,
     });
     const stats = harness.recorder('stats');
-    const statsRequests = (): number[] => coordinatorFrames.flatMap((frame) =>
-      frame.kind === 'sharding.GetClusterShardingStats' ? [frame.correlationId] : []);
+    const statsRequests = (): number[] =>
+      coordinatorFrames.flatMap((frame) => (frame.kind === 'sharding.GetClusterShardingStats' ? [frame.correlationId] : []));
 
     harness.openCoordinator();
     await awaitCondition(() => coordinatorFrames.some((frame) => frame.kind === 'sharding.Register'), {
@@ -1025,7 +1046,7 @@ describe('a reply is bound to the node that was asked (#1268)', () => {
     expect(answerCountOf('abandoned')).toBe(0);
   }, 20_000);
 
-  test('a shards() answer from a node other than the coordinator\'s settles nothing', async () => {
+  test("a shards() answer from a node other than the coordinator's settles nothing", async () => {
     const harness = await startRegion({ systemName: '1268-stats', port: 44_326, lifetimeMs: LIFETIME_FLOOR_MS });
     const stats = harness.recorder('stats');
     harness.region.tell(statsQuery(), stats);
@@ -1090,7 +1111,7 @@ describe('a reply is bound to the node that was asked (#1268)', () => {
     harness.reply(forwarded!.correlationId!, 'answer');
     await awaitCondition(() => remoteReplies.some((sent) => sent.correlationId === 77), {
       timeoutMs: 4_000,
-      label: 'the hop relayed the answer to the origin under the origin\'s correlation',
+      label: "the hop relayed the answer to the origin under the origin's correlation",
     });
     expect(remoteReplies.find((sent) => sent.correlationId === 77)?.message).toBe('answer');
   }, 20_000);
@@ -1098,7 +1119,10 @@ describe('a reply is bound to the node that was asked (#1268)', () => {
 
 describe('a remote ask is kept for its own deadline, not the region lifetime (#1760)', () => {
   /** Ask an entity on shard 5, placed on another node, and return the ask and its correlation. */
-  async function askRemotelyWithTimeout(harness: Harness, timeoutMs: number): Promise<{
+  async function askRemotelyWithTimeout(
+    harness: Harness,
+    timeoutMs: number,
+  ): Promise<{
     readonly answer: Promise<unknown>;
     readonly correlationId: number;
   }> {
@@ -1106,8 +1130,9 @@ describe('a remote ask is kept for its own deadline, not the region lifetime (#1
     harness.placeRemotely(5);
     const answer = harness.region.ask({ kind: 'work', id: entityId }, timeoutMs);
     await harness.fence();
-    const correlationId = remoteEnvelopes
-      .find((envelope) => (envelope.message as Partial<WorkCommand>).id === entityId)?.correlationId;
+    const correlationId = remoteEnvelopes.find(
+      (envelope) => (envelope.message as Partial<WorkCommand>).id === entityId,
+    )?.correlationId;
     if (correlationId === undefined || correlationId === null) throw new Error('no envelope went out');
     return { answer, correlationId };
   }
@@ -1126,7 +1151,9 @@ describe('a remote ask is kept for its own deadline, not the region lifetime (#1
     let marker: ReturnType<typeof setTimeout> | undefined;
     const outcome = await Promise.race([
       answer,
-      new Promise((resolve) => { marker = setTimeout(() => resolve('the reply was dropped'), 4_000); }),
+      new Promise((resolve) => {
+        marker = setTimeout(() => resolve('the reply was dropped'), 4_000);
+      }),
     ]);
     clearTimeout(marker);
     expect(outcome).toBe('answered at 150 s');

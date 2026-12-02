@@ -1,10 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import protobuf from 'protobufjs';
 import { ProtobufSerializer } from '../../../src/serialization/ProtobufSerializer.js';
-import {
-  ProtobufSerializerOptions,
-  type ProtobufMessageType,
-} from '../../../src/serialization/ProtobufSerializerOptions.js';
+import { ProtobufSerializerOptions, type ProtobufMessageType } from '../../../src/serialization/ProtobufSerializerOptions.js';
 import { SerializationError } from '../../../src/serialization/Serializer.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import { decodePayload, encodePayload } from '../../../src/persistence/storage/PayloadCodec.js';
@@ -35,9 +32,7 @@ const root = protobuf.parse(orderSource).root;
 const orderType: ProtobufMessageType<Order> = root.lookupType('shop.Order');
 const refundType: ProtobufMessageType<Order> = root.lookupType('shop.Refund');
 
-function serializerFor(
-  overrides: { id?: number; plainObjects?: boolean } = {},
-): ProtobufSerializer<Order> {
+function serializerFor(overrides: { id?: number; plainObjects?: boolean } = {}): ProtobufSerializer<Order> {
   const protobufOptions = ProtobufSerializerOptions.create<Order>()
     .withMessageType(orderType)
     .withId(overrides.id ?? 101);
@@ -114,16 +109,17 @@ describe('ProtobufSerializer', () => {
    */
   test('a value that does not match the schema fails at encode with the field named', () => {
     const serializer = serializerFor();
-    expect(() => serializer.toBinary({ id: 42, amount: 1, note: '' } as unknown as Order))
-      .toThrow(SerializationError);
-    expect(() => serializer.toBinary({ id: 42, amount: 1, note: '' } as unknown as Order))
-      .toThrow(/does not match the schema: id: string expected/);
+    expect(() => serializer.toBinary({ id: 42, amount: 1, note: '' } as unknown as Order)).toThrow(SerializationError);
+    expect(() => serializer.toBinary({ id: 42, amount: 1, note: '' } as unknown as Order)).toThrow(
+      /does not match the schema: id: string expected/,
+    );
   });
 
   test('garbage bytes fail at decode with the serializer named', () => {
     const serializer = serializerFor();
-    expect(() => serializer.fromBinary(Uint8Array.from([0xff, 0xff, 0xff, 0xff]), '.shop.Order'))
-      .toThrow(/protobuf \(id 101, manifest '\.shop\.Order'\): decode failed/);
+    expect(() => serializer.fromBinary(Uint8Array.from([0xff, 0xff, 0xff, 0xff]), '.shop.Order')).toThrow(
+      /protobuf \(id 101, manifest '\.shop\.Order'\): decode failed/,
+    );
   });
 
   /**
@@ -134,15 +130,14 @@ describe('ProtobufSerializer', () => {
    */
   test('a payload written under a different manifest is rejected, not silently decoded', () => {
     const orderSerializer = serializerFor();
-    const refundOptions = ProtobufSerializerOptions.create<Order>()
-      .withMessageType(refundType)
-      .withId(102);
+    const refundOptions = ProtobufSerializerOptions.create<Order>().withMessageType(refundType).withId(102);
     const refundSerializer = new ProtobufSerializer(refundOptions);
     const refundBytes = refundSerializer.toBinary({ id: 'ref-1', amount: 5, note: '' });
 
     expect(orderType.decode(refundBytes)).toBeDefined(); // a bare decode does NOT complain
-    expect(() => orderSerializer.fromBinary(refundBytes, '.shop.Refund'))
-      .toThrow(/cannot decode a payload written with manifest '\.shop\.Refund'/);
+    expect(() => orderSerializer.fromBinary(refundBytes, '.shop.Refund')).toThrow(
+      /cannot decode a payload written with manifest '\.shop\.Refund'/,
+    );
   });
 
   test('rejects an id in the range reserved for built-in serializers', () => {
@@ -152,8 +147,7 @@ describe('ProtobufSerializer', () => {
 
   test('rejects missing required options', () => {
     expect(() => new ProtobufSerializer<Order>({ id: 101 })).toThrow(/messageType.*is required/);
-    expect(() => new ProtobufSerializer<Order>({ messageType: orderType }))
-      .toThrow(/id.*is required/);
+    expect(() => new ProtobufSerializer<Order>({ messageType: orderType })).toThrow(/id.*is required/);
   });
 
   /**

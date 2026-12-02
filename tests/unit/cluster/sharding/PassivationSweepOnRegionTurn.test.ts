@@ -102,15 +102,23 @@ const bump = (counts: Map<string, number>, entityId: string): void => {
  * re-create a passivated shard to hand out its ref.
  */
 class StopListener extends Actor<ActorStopped> {
-  override preStart(): void { this.system.eventStream.subscribe(this.self, ActorStopped); }
+  override preStart(): void {
+    this.system.eventStream.subscribe(this.self, ActorStopped);
+  }
 
-  override onReceive(event: ActorStopped): void { stoppedActors.push(event.actor.path.toString()); }
+  override onReceive(event: ActorStopped): void {
+    stoppedActors.push(event.actor.path.toString());
+  }
 }
 
 class Entity extends Actor<Command> {
-  override preStart(): void { bump(starts, this.entityId); }
+  override preStart(): void {
+    bump(starts, this.entityId);
+  }
 
-  override postStop(): void { bump(stops, this.entityId); }
+  override postStop(): void {
+    bump(stops, this.entityId);
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -120,15 +128,18 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { bump(handled, this.entityId); }
+  private onWork(): void {
+    bump(handled, this.entityId);
+  }
 
   private onLeave(): void {
     const stopCommand: StopCommand = { kind: 'stop', id: this.entityId };
-    this.context.parent.forEach((parent) =>
-      parent.tell(new Passivate(stopCommand, this.self) as never, this.self));
+    this.context.parent.forEach((parent) => parent.tell(new Passivate(stopCommand, this.self) as never, this.self));
   }
 
-  private onStop(): void { this.context.stopSelf(); }
+  private onStop(): void {
+    this.context.stopSelf();
+  }
 }
 
 /**
@@ -139,11 +150,7 @@ class Entity extends Actor<Command> {
 class SweepCapturingScheduler extends Scheduler {
   private readonly sweeps: Array<() => void> = [];
 
-  override scheduleAtFixedRateFunction(
-    initialDelayMs: number,
-    intervalMs: number,
-    task: () => void,
-  ): Cancellable {
+  override scheduleAtFixedRateFunction(initialDelayMs: number, intervalMs: number, task: () => void): Cancellable {
     if (intervalMs !== SWEEP_WINDOW_MS) return super.scheduleAtFixedRateFunction(initialDelayMs, intervalMs, task);
     this.sweeps.push(task);
     let cancelled = false;
@@ -153,7 +160,9 @@ class SweepCapturingScheduler extends Scheduler {
         cancelled = true;
         return true;
       },
-      get isCancelled(): boolean { return cancelled; },
+      get isCancelled(): boolean {
+        return cancelled;
+      },
     };
   }
 
@@ -175,8 +184,12 @@ let running: Node | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await running.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     running = null;
   }
   starts.clear();
@@ -392,14 +405,14 @@ describe('ShardRegion — the empty-shard sweep stops no shard it has just hande
     node.region.tell({ id: previous, kind: 'work' });
     await awaitCondition(() => handled.get(previous) === 1, {
       timeoutMs: 4_000,
-      label: 'the shard\'s only entity handled its message',
+      label: "the shard's only entity handled its message",
     });
     // It passivates, and the region's report of that is where the shard's empty
     // clock starts — so the window is waited out from the region's view of it.
     node.region.tell({ id: previous, kind: 'leave' });
     await awaitCondition(async () => (await shardInfoOf(node, shardId))?.entityCount === 0, {
       timeoutMs: 4_000,
-      label: 'the region saw the shard\'s last entity stop',
+      label: "the region saw the shard's last entity stop",
     });
     await idleForAWindow();
 

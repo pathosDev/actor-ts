@@ -61,7 +61,11 @@ export class DenoHonoRunner implements HonoServerRunner {
         // is already closed has nothing left to force.
         if (shutDown) return;
         ac.abort();
-        try { await server.finished; } catch { /* ignore */ }
+        try {
+          await server.finished;
+        } catch {
+          /* ignore */
+        }
       },
     };
   }
@@ -145,7 +149,12 @@ function denoArityHandler(fetch: FetchHandler): FetchHandler {
  * a unix socket — on Windows `serve()` throws instead.
  */
 const DENO_LISTENER_SHAPE_KEYS: ReadonlySet<string> = new Set([
-  'cert', 'key', 'certFile', 'keyFile', 'certChain', 'privateKey',
+  'cert',
+  'key',
+  'certFile',
+  'keyFile',
+  'certChain',
+  'privateKey',
   'path',
 ]);
 
@@ -179,11 +188,10 @@ function denoTlsOptions(tls: HonoServeTls): { cert: string; key: string } {
   refuseClientCertificateDemand(
     tls,
     'DenoHonoRunner: tls.requestClientCert is not supported — Deno.serve has no client-certificate '
-    + 'option, so the demand could only be ignored.  Terminate TLS in front of the process, or use '
-    + 'the Bun or Node runtime, where it is honoured.',
+      + 'option, so the demand could only be ignored.  Terminate TLS in front of the process, or use '
+      + 'the Bun or Node runtime, where it is honoured.',
   );
-  const pem = (value: string | Uint8Array): string =>
-    typeof value === 'string' ? value : new TextDecoder().decode(value);
+  const pem = (value: string | Uint8Array): string => (typeof value === 'string' ? value : new TextDecoder().decode(value));
   return { cert: pem(tls.cert!), key: pem(tls.key!) };
 }
 

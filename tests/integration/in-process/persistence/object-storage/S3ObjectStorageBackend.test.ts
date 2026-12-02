@@ -74,15 +74,18 @@ describeMaybe('S3ObjectStorageBackend (integration — MinIO)', () => {
     await backend.put(keyA, new Uint8Array([1]));
     await backend.put(keyB, new Uint8Array([2]));
     const items = await backend.list({ prefix: `${runPrefix}list/` });
-    expect(items.map(i => i.key)).toEqual([keyA, keyB]);
+    expect(items.map((i) => i.key)).toEqual([keyA, keyB]);
   });
 
   test('ifNoneMatch=* rejects when the key already exists', async () => {
     const key = `${runPrefix}cas/exists.bin`;
     await backend.put(key, new Uint8Array([0]));
     let caught: unknown;
-    try { await backend.put(key, new Uint8Array([1]), { ifNoneMatch: '*' }); }
-    catch (e) { caught = e; }
+    try {
+      await backend.put(key, new Uint8Array([1]), { ifNoneMatch: '*' });
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(ObjectStorageConcurrencyError);
   });
 
@@ -91,8 +94,11 @@ describeMaybe('S3ObjectStorageBackend (integration — MinIO)', () => {
     const { etag: stale } = await backend.put(key, new Uint8Array([0]));
     await backend.put(key, new Uint8Array([1])); // someone else writes
     let caught: unknown;
-    try { await backend.put(key, new Uint8Array([2]), { ifMatch: stale }); }
-    catch (e) { caught = e; }
+    try {
+      await backend.put(key, new Uint8Array([2]), { ifMatch: stale });
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(ObjectStorageConcurrencyError);
   });
 

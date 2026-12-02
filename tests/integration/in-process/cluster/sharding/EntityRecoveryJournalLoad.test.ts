@@ -108,15 +108,25 @@ type State = { readonly recorded: number };
 let recovered: string[] = [];
 
 class Meter extends PersistentActor<Command, Event, State> {
-  override get persistenceId(): string { return `${TYPE_NAME}-${this.entityId}`; }
+  override get persistenceId(): string {
+    return `${TYPE_NAME}-${this.entityId}`;
+  }
 
-  initialState(): State { return { recorded: 0 }; }
+  initialState(): State {
+    return { recorded: 0 };
+  }
 
-  onEvent(state: State): State { return { recorded: state.recorded + 1 }; }
+  onEvent(state: State): State {
+    return { recorded: state.recorded + 1 };
+  }
 
-  onCommand(): void { /* recovery is the whole observation */ }
+  onCommand(): void {
+    /* recovery is the whole observation */
+  }
 
-  override onRecoveryComplete(): void { recovered.push(this.entityId); }
+  override onRecoveryComplete(): void {
+    recovered.push(this.entityId);
+  }
 }
 
 /** One replay read, and the window it arrived in. */
@@ -138,7 +148,9 @@ class InstrumentedJournal implements Journal {
   private readonly held: Array<() => void> = [];
 
   /** Hold every read open from now on. */
-  hold(): void { this.holding = true; }
+  hold(): void {
+    this.holding = true;
+  }
 
   /** Let every held read finish, and every later one through at once. */
   release(): void {
@@ -148,7 +160,10 @@ class InstrumentedJournal implements Journal {
 
   /** The persistence ids read in `window`, sorted. */
   readIn(window: number): string[] {
-    return this.reads.filter((read) => read.window === window).map((read) => read.persistenceId).sort();
+    return this.reads
+      .filter((read) => read.window === window)
+      .map((read) => read.persistenceId)
+      .sort();
   }
 
   append<E = unknown>(
@@ -164,18 +179,27 @@ class InstrumentedJournal implements Journal {
     this.inFlight++;
     this.peakInFlight = Math.max(this.peakInFlight, this.inFlight);
     try {
-      if (this.holding) await new Promise<void>((resume) => { this.held.push(resume); });
+      if (this.holding)
+        await new Promise<void>((resume) => {
+          this.held.push(resume);
+        });
       return await this.inner.read<E>(persistenceId, fromSeq, toSeq);
     } finally {
       this.inFlight--;
     }
   }
 
-  highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.inner.highestSeq(persistenceId);
+  }
 
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
 
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 }
 
 /** One recovery batch the region armed, held back until the test fires it. */
@@ -204,7 +228,9 @@ class RecoveryBatchScheduler extends Scheduler {
         cancelled = true;
         return true;
       },
-      get isCancelled(): boolean { return cancelled || batch.fired; },
+      get isCancelled(): boolean {
+        return cancelled || batch.fired;
+      },
     };
   }
 
@@ -230,8 +256,12 @@ let running: Node | null = null;
 afterEach(async () => {
   if (running) {
     running.journal.release();
-    await running.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await running.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     running = null;
   }
   recovered = [];
@@ -321,116 +351,132 @@ function openWindow(node: Node, window: number): void {
 }
 
 describe('paced entity recovery, at the journal (#851)', () => {
-  test('constant-rate: the journal sees the replays four per window, and every one completes', async () => {
-    const node = await startNode('851-journal-paced', 45_590, hoconFor('constant-rate', 0));
-    await allocate(node);
+  test(
+    'constant-rate: the journal sees the replays four per window, and every one completes',
+    async () => {
+      const node = await startNode('851-journal-paced', 45_590, hoconFor('constant-rate', 0));
+      await allocate(node);
 
-    let startedBefore: string[] = [];
-    for (let window = 0; window < WINDOWS; window++) {
-      if (window > 0) openWindow(node, window);
-      const startedSoFar = await entitiesStarted(node);
-      expect(startedSoFar).toHaveLength((window + 1) * BATCH);
-      await awaitCondition(() => recovered.length === (window + 1) * BATCH, {
+      let startedBefore: string[] = [];
+      for (let window = 0; window < WINDOWS; window++) {
+        if (window > 0) openWindow(node, window);
+        const startedSoFar = await entitiesStarted(node);
+        expect(startedSoFar).toHaveLength((window + 1) * BATCH);
+        await awaitCondition(() => recovered.length === (window + 1) * BATCH, {
+          timeoutMs: 4_000,
+          label: `every replay of window ${window} completed`,
+        });
+        // Exactly the four entities this window started read the journal in it,
+        // and nothing else did.
+        const startedNow = startedSoFar.filter((entityId) => !startedBefore.includes(entityId));
+        expect(startedNow).toHaveLength(BATCH);
+        expect(node.journal.readIn(window)).toEqual(persistenceIdsOf(startedNow));
+        startedBefore = startedSoFar;
+      }
+
+      // Every remembered entity was replayed exactly once and came back.
+      expect(node.journal.reads.map((read) => read.persistenceId).sort()).toEqual(persistenceIdsOf(REMEMBERED));
+      expect([...recovered].sort()).toEqual([...REMEMBERED].sort());
+      // Each window between batches was the configured one, straight from HOCON,
+      // and the region armed no batch once nothing was owed.
+      expect(node.scheduler.armed.map((batch) => batch.delayMs)).toEqual(
+        Array.from({ length: WINDOWS - 1 }, () => CAPTURED_FREQUENCY_MS),
+      );
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  test(
+    'strategy = all: every replay reaches the journal in one burst',
+    async () => {
+      const node = await startNode('851-journal-burst', 45_591, hoconFor('all', 0));
+      node.journal.hold();
+      await allocate(node);
+
+      expect(await entitiesStarted(node)).toEqual([...REMEMBERED].sort());
+      // All twenty reads are open at once: nothing paced them.
+      await awaitCondition(() => node.journal.inFlight === REMEMBERED.length, {
         timeoutMs: 4_000,
-        label: `every replay of window ${window} completed`,
+        label: 'every replay is open at the journal at once',
       });
-      // Exactly the four entities this window started read the journal in it,
-      // and nothing else did.
-      const startedNow = startedSoFar.filter((entityId) => !startedBefore.includes(entityId));
-      expect(startedNow).toHaveLength(BATCH);
-      expect(node.journal.readIn(window)).toEqual(persistenceIdsOf(startedNow));
-      startedBefore = startedSoFar;
-    }
+      expect(node.scheduler.armed).toHaveLength(0);
 
-    // Every remembered entity was replayed exactly once and came back.
-    expect(node.journal.reads.map((read) => read.persistenceId).sort()).toEqual(persistenceIdsOf(REMEMBERED));
-    expect([...recovered].sort()).toEqual([...REMEMBERED].sort());
-    // Each window between batches was the configured one, straight from HOCON,
-    // and the region armed no batch once nothing was owed.
-    expect(node.scheduler.armed.map((batch) => batch.delayMs)).toEqual(
-      Array.from({ length: WINDOWS - 1 }, () => CAPTURED_FREQUENCY_MS),
-    );
-  }, CASE_TIMEOUT_MS);
-
-  test('strategy = all: every replay reaches the journal in one burst', async () => {
-    const node = await startNode('851-journal-burst', 45_591, hoconFor('all', 0));
-    node.journal.hold();
-    await allocate(node);
-
-    expect(await entitiesStarted(node)).toEqual([...REMEMBERED].sort());
-    // All twenty reads are open at once: nothing paced them.
-    await awaitCondition(() => node.journal.inFlight === REMEMBERED.length, {
-      timeoutMs: 4_000,
-      label: 'every replay is open at the journal at once',
-    });
-    expect(node.scheduler.armed).toHaveLength(0);
-
-    node.journal.release();
-    await awaitCondition(() => recovered.length === REMEMBERED.length, {
-      timeoutMs: 4_000,
-      label: 'every remembered entity recovered',
-    });
-    expect(node.journal.peakInFlight).toBe(REMEMBERED.length);
-  }, CASE_TIMEOUT_MS);
-
-  test('constant-rate alone paces when replays start, not how many are in flight', async () => {
-    const node = await startNode('851-journal-overlap', 45_592, hoconFor('constant-rate', 0));
-    node.journal.hold();
-    await allocate(node);
-
-    // Replays slower than the window: each batch opens four more reads while
-    // the earlier ones are still open.
-    for (let window = 0; window < WINDOWS - 1; window++) {
-      if (window > 0) openWindow(node, window);
-      expect(await entitiesStarted(node)).toHaveLength((window + 1) * BATCH);
-      await awaitCondition(() => node.journal.inFlight === (window + 1) * BATCH, {
+      node.journal.release();
+      await awaitCondition(() => recovered.length === REMEMBERED.length, {
         timeoutMs: 4_000,
-        label: `the replays of windows 0..${window} are all open`,
+        label: 'every remembered entity recovered',
       });
-    }
-    expect(node.journal.peakInFlight).toBe((WINDOWS - 1) * BATCH);
+      expect(node.journal.peakInFlight).toBe(REMEMBERED.length);
+    },
+    CASE_TIMEOUT_MS,
+  );
 
-    node.journal.release();
-    openWindow(node, WINDOWS - 1);
-    await awaitCondition(() => recovered.length === REMEMBERED.length, {
-      timeoutMs: 4_000,
-      label: 'every remembered entity recovered',
-    });
-  }, CASE_TIMEOUT_MS);
+  test(
+    'constant-rate alone paces when replays start, not how many are in flight',
+    async () => {
+      const node = await startNode('851-journal-overlap', 45_592, hoconFor('constant-rate', 0));
+      node.journal.hold();
+      await allocate(node);
 
-  test('with max-concurrent-recoveries = k, the replays in flight never exceed k', async () => {
-    const node = await startNode('851-journal-permits', 45_593, hoconFor('constant-rate', PERMITS));
-    node.journal.hold();
-    await allocate(node);
-    const permits = node.persistence.recoveryPermits;
-    if (permits === null) throw new Error('max-concurrent-recoveries did not install a permit');
+      // Replays slower than the window: each batch opens four more reads while
+      // the earlier ones are still open.
+      for (let window = 0; window < WINDOWS - 1; window++) {
+        if (window > 0) openWindow(node, window);
+        expect(await entitiesStarted(node)).toHaveLength((window + 1) * BATCH);
+        await awaitCondition(() => node.journal.inFlight === (window + 1) * BATCH, {
+          timeoutMs: 4_000,
+          label: `the replays of windows 0..${window} are all open`,
+        });
+      }
+      expect(node.journal.peakInFlight).toBe((WINDOWS - 1) * BATCH);
 
-    // Three windows of slow replays, as in the case above — but now the starts
-    // the pacing lets through queue at the permit instead of at the journal.
-    for (let window = 0; window < WINDOWS - 1; window++) {
-      if (window > 0) openWindow(node, window);
-      const started = (window + 1) * BATCH;
-      expect(await entitiesStarted(node)).toHaveLength(started);
-      await awaitCondition(() => node.journal.inFlight === PERMITS && permits.queued === started - PERMITS, {
+      node.journal.release();
+      openWindow(node, WINDOWS - 1);
+      await awaitCondition(() => recovered.length === REMEMBERED.length, {
         timeoutMs: 4_000,
-        label: `window ${window}: ${PERMITS} replays open, ${started - PERMITS} waiting for a permit`,
+        label: 'every remembered entity recovered',
       });
-    }
+    },
+    CASE_TIMEOUT_MS,
+  );
 
-    node.journal.release();
-    await awaitCondition(() => recovered.length === (WINDOWS - 1) * BATCH, {
-      timeoutMs: 4_000,
-      label: 'every entity started so far recovered once the journal answered',
-    });
-    openWindow(node, WINDOWS - 1);
-    await awaitCondition(() => recovered.length === REMEMBERED.length, {
-      timeoutMs: 4_000,
-      label: 'every remembered entity recovered',
-    });
+  test(
+    'with max-concurrent-recoveries = k, the replays in flight never exceed k',
+    async () => {
+      const node = await startNode('851-journal-permits', 45_593, hoconFor('constant-rate', PERMITS));
+      node.journal.hold();
+      await allocate(node);
+      const permits = node.persistence.recoveryPermits;
+      if (permits === null) throw new Error('max-concurrent-recoveries did not install a permit');
 
-    // The bound held the whole way, at the journal and at the permit itself.
-    expect(node.journal.peakInFlight).toBe(PERMITS);
-    expect(permits.peakInFlight).toBe(PERMITS);
-    expect(node.journal.reads.map((read) => read.persistenceId).sort()).toEqual(persistenceIdsOf(REMEMBERED));
-  }, CASE_TIMEOUT_MS);
+      // Three windows of slow replays, as in the case above — but now the starts
+      // the pacing lets through queue at the permit instead of at the journal.
+      for (let window = 0; window < WINDOWS - 1; window++) {
+        if (window > 0) openWindow(node, window);
+        const started = (window + 1) * BATCH;
+        expect(await entitiesStarted(node)).toHaveLength(started);
+        await awaitCondition(() => node.journal.inFlight === PERMITS && permits.queued === started - PERMITS, {
+          timeoutMs: 4_000,
+          label: `window ${window}: ${PERMITS} replays open, ${started - PERMITS} waiting for a permit`,
+        });
+      }
+
+      node.journal.release();
+      await awaitCondition(() => recovered.length === (WINDOWS - 1) * BATCH, {
+        timeoutMs: 4_000,
+        label: 'every entity started so far recovered once the journal answered',
+      });
+      openWindow(node, WINDOWS - 1);
+      await awaitCondition(() => recovered.length === REMEMBERED.length, {
+        timeoutMs: 4_000,
+        label: 'every remembered entity recovered',
+      });
+
+      // The bound held the whole way, at the journal and at the permit itself.
+      expect(node.journal.peakInFlight).toBe(PERMITS);
+      expect(permits.peakInFlight).toBe(PERMITS);
+      expect(node.journal.reads.map((read) => read.persistenceId).sort()).toEqual(persistenceIdsOf(REMEMBERED));
+    },
+    CASE_TIMEOUT_MS,
+  );
 });

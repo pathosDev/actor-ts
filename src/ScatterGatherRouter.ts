@@ -90,7 +90,9 @@ class ScatterGatherRouterActor<TMessage> extends Actor<TMessage> {
   private readonly routees: ActorRef<TMessage>[] = [];
   private readonly pending = new Set<PendingScatter>();
 
-  constructor(private readonly config: ScatterGatherRouterConfig<TMessage>) { super(); }
+  constructor(private readonly config: ScatterGatherRouterConfig<TMessage>) {
+    super();
+  }
 
   override preStart(): void {
     for (let i = 0; i < this.config.size; i++) {
@@ -174,8 +176,8 @@ class ScatterGatherRouterActor<TMessage> extends Actor<TMessage> {
     this.record('no-reply-target', null);
     this.log.warn(
       `Scatter/gather router ${this.self.path} dropped a message sent with no reply target. `
-      + 'The router answers with the first routee reply, so it needs somewhere to send it: '
-      + 'use `router.ask(message)`, or `router.tell(message, replyToRef)`.',
+        + 'The router answers with the first routee reply, so it needs somewhere to send it: '
+        + 'use `router.ask(message)`, or `router.tell(message, replyToRef)`.',
     );
   }
 
@@ -206,9 +208,7 @@ class ScatterGatherRouterActor<TMessage> extends Actor<TMessage> {
    * holds in-process.
    */
   private onEveryRouteeFailed(scatter: PendingScatter, rejection: unknown): void {
-    const errors: ReadonlyArray<unknown> = rejection instanceof AggregateError
-      ? rejection.errors
-      : [rejection];
+    const errors: ReadonlyArray<unknown> = rejection instanceof AggregateError ? rejection.errors : [rejection];
     const timedOut = errors.length > 0 && errors.every((e) => e instanceof AskTimeoutError);
     const path = this.self.path.toString();
     if (timedOut) {
@@ -245,12 +245,7 @@ class ScatterGatherRouterActor<TMessage> extends Actor<TMessage> {
    * but the reply target is not always one — `router.tell(message,
    * someActorRef)` hands back a real actor — so the guard lives here.
    */
-  private settle(
-    scatter: PendingScatter,
-    outcome: ScatterOutcome,
-    reply: unknown,
-    from: ActorRef | null = null,
-  ): void {
+  private settle(scatter: PendingScatter, outcome: ScatterOutcome, reply: unknown, from: ActorRef | null = null): void {
     if (scatter.settled) return;
     scatter.settled = true;
     this.pending.delete(scatter);
@@ -267,31 +262,30 @@ class ScatterGatherRouterActor<TMessage> extends Actor<TMessage> {
    */
   private record(outcome: ScatterOutcome, latencySeconds: number | null): void {
     const metrics = metricsOf(this.system);
-    metrics.counter(
-      'router_scatter_gather_resolved_total', { outcome },
-      { help: 'Cumulative count of scatter/gather fan-outs by how they ended.' },
-    ).inc();
+    metrics
+      .counter(
+        'router_scatter_gather_resolved_total',
+        { outcome },
+        { help: 'Cumulative count of scatter/gather fan-outs by how they ended.' },
+      )
+      .inc();
     if (latencySeconds === null) return;
-    metrics.histogram(
-      'router_scatter_gather_latency_seconds', {},
-      { help: 'Time from scattering a message to answering the caller, in seconds.' },
-    ).observe(latencySeconds);
+    metrics
+      .histogram(
+        'router_scatter_gather_latency_seconds',
+        {},
+        { help: 'Time from scattering a message to answering the caller, in seconds.' },
+      )
+      .observe(latencySeconds);
   }
 }
 
 /** Nothing left to ask: every routee has stopped and none was re-spawned. */
 function emptyPool(routerPath: string): AggregateError {
-  return new AggregateError(
-    [],
-    `Scatter/gather router ${routerPath} has no routees left to scatter to`,
-  );
+  return new AggregateError([], `Scatter/gather router ${routerPath} has no routees left to scatter to`);
 }
 
-function everyRouteeTimedOut(
-  routerPath: string,
-  timeoutMs: number,
-  errors: ReadonlyArray<unknown>,
-): AggregateError {
+function everyRouteeTimedOut(routerPath: string, timeoutMs: number, errors: ReadonlyArray<unknown>): AggregateError {
   return new AggregateError(
     errors,
     `Scatter/gather router ${routerPath}: none of ${errors.length} routees replied within ${timeoutMs}ms`,
@@ -299,17 +293,11 @@ function everyRouteeTimedOut(
 }
 
 function everyRouteeFailed(routerPath: string, errors: ReadonlyArray<unknown>): AggregateError {
-  return new AggregateError(
-    errors,
-    `Scatter/gather router ${routerPath}: all ${errors.length} routees failed`,
-  );
+  return new AggregateError(errors, `Scatter/gather router ${routerPath}: all ${errors.length} routees failed`);
 }
 
 function routerStopped(routerPath: string): AggregateError {
-  return new AggregateError(
-    [],
-    `Scatter/gather router ${routerPath} stopped while the scatter was still open`,
-  );
+  return new AggregateError([], `Scatter/gather router ${routerPath} stopped while the scatter was still open`);
 }
 
 /**

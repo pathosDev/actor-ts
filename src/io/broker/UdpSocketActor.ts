@@ -32,31 +32,40 @@ export type UdpSocketCommand = SendCommand;
  * lifecycle events still apply (`BrokerConnected` fires once the
  * socket is bound).
  */
-export class UdpSocketActor
-  extends BrokerActor<UdpSocketOptionsType, UdpSocketCommand, UdpOutbound> {
+export class UdpSocketActor extends BrokerActor<UdpSocketOptionsType, UdpSocketCommand, UdpOutbound> {
   private socket: DgramSocket | null = null;
   private actualPort = 0;
 
-  constructor(options: UdpSocketOptions = {}) { super(options); }
+  constructor(options: UdpSocketOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.udp.root; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.udp.root;
+  }
   protected builtInDefaultOptions(): Partial<UdpSocketOptionsType> {
     return { bindHost: '0.0.0.0', bindPort: 0, type: 'udp4' };
   }
   protected readOptionsFromConfig(config: Config): Partial<UdpSocketOptionsType> {
     return readUdpSocketOptionsFromConfig(config);
   }
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_UDP_LEAVES; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_UDP_LEAVES;
+  }
   protected requiredOptions(): ReadonlyArray<keyof UdpSocketOptionsType> {
     return ['target'];
   }
-  protected override optionsValidator(): UdpSocketOptionsValidator { return new UdpSocketOptionsValidator(); }
+  protected override optionsValidator(): UdpSocketOptionsValidator {
+    return new UdpSocketOptionsValidator();
+  }
   protected endpointLabel(): string {
     return `${this.options.type}://${this.options.bindHost}:${this.actualPort || this.options.bindPort}`;
   }
 
   /** OS-assigned port after `bind` (0 before, real number after). */
-  get boundPort(): number { return this.actualPort; }
+  get boundPort(): number {
+    return this.actualPort;
+  }
 
   protected async connectImplementation(): Promise<void> {
     const dgram = await dgramLazy.get();
@@ -72,7 +81,9 @@ export class UdpSocketActor
         this.actualPort = addr.port;
         sock.on('message', (message, rinfo) => {
           this.options.target?.tell({
-            payload: message, remoteHost: rinfo.address, remotePort: rinfo.port,
+            payload: message,
+            remoteHost: rinfo.address,
+            remotePort: rinfo.port,
           });
         });
         sock.on('error', (e) => this.handleConnectionLost(e));
@@ -101,9 +112,7 @@ export class UdpSocketActor
 
   protected async dispatchOutgoing(env: OutboundEnvelope<UdpOutbound>): Promise<void> {
     if (!this.socket) throw new Error('UdpSocketActor: socket not bound');
-    const bytes = env.payload.payload instanceof Uint8Array
-      ? env.payload.payload
-      : new TextEncoder().encode(env.payload.payload);
+    const bytes = env.payload.payload instanceof Uint8Array ? env.payload.payload : new TextEncoder().encode(env.payload.payload);
     return new Promise<void>((resolve, reject) => {
       this.socket!.send(bytes, env.payload.port, env.payload.host, (err) => {
         err ? reject(err) : resolve();

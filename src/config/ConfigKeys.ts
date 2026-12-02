@@ -1983,8 +1983,7 @@ export const ConfigKeys = {
         /** Comment-only in `reference.conf` — `""` is refused by the validator. */
         refereeAddress: 'actor-ts.cluster.split-brain-resolver.keep-referee.referee-address',
         /** Comment-only — absence is what "no extra quorum rule" has to look like. */
-        downAllIfBelowQuorum:
-          'actor-ts.cluster.split-brain-resolver.keep-referee.down-all-if-below-quorum',
+        downAllIfBelowQuorum: 'actor-ts.cluster.split-brain-resolver.keep-referee.down-all-if-below-quorum',
       },
       staticQuorum: {
         role: 'actor-ts.cluster.split-brain-resolver.static-quorum.role',
@@ -2147,8 +2146,7 @@ export const ConfigKeys = {
       maxRemoteNodesPerTopic: 'actor-ts.cluster.pub-sub.max-remote-nodes-per-topic',
       maxTopicsClaimedPerSender: 'actor-ts.cluster.pub-sub.max-topics-claimed-per-sender',
       maxTopicNameLength: 'actor-ts.cluster.pub-sub.max-topic-name-length',
-      sendToDeadLettersWhenNoSubscribers:
-        'actor-ts.cluster.pub-sub.send-to-dead-letters-when-no-subscribers',
+      sendToDeadLettersWhenNoSubscribers: 'actor-ts.cluster.pub-sub.send-to-dead-letters-when-no-subscribers',
     },
 
     /**
@@ -2599,10 +2597,8 @@ export const ConfigKeys = {
      * with a precedence rule between them.
      */
     passivationReplacement: 'actor-ts.sharding.passivation.replacement',
-    passivationSegmentedProtectedProportion:
-      'actor-ts.sharding.passivation.segmented-protected-proportion',
-    passivationAdmissionWindowProportion:
-      'actor-ts.sharding.passivation.admission-window-proportion',
+    passivationSegmentedProtectedProportion: 'actor-ts.sharding.passivation.segmented-protected-proportion',
+    passivationAdmissionWindowProportion: 'actor-ts.sharding.passivation.admission-window-proportion',
     passivationAdmissionFilter: 'actor-ts.sharding.passivation.admission-filter',
     passivationStopTimeout: 'actor-ts.sharding.passivation.stop-timeout',
     bufferSize: 'actor-ts.sharding.buffer-size',
@@ -2618,8 +2614,7 @@ export const ConfigKeys = {
     shardRegionQueryTimeout: 'actor-ts.sharding.shard-region-query-timeout',
     entityRecoveryStrategy: 'actor-ts.sharding.entity-recovery.strategy',
     entityRecoveryConstantRateFrequency: 'actor-ts.sharding.entity-recovery.constant-rate.frequency',
-    entityRecoveryConstantRateNumberOfEntities:
-      'actor-ts.sharding.entity-recovery.constant-rate.number-of-entities',
+    entityRecoveryConstantRateNumberOfEntities: 'actor-ts.sharding.entity-recovery.constant-rate.number-of-entities',
     /**
      * Stale-region detection — `actor-ts.sharding.stale-region-detection.*`
      * (#853).  Grouped in HOCON because the three are only meaningful together;
@@ -2891,9 +2886,9 @@ export const ConfigKeys = {
    * namespace.
    */
   worker: {
-    hello:     'worker-hello',
-    init:      'worker-init',
-    ready:     'worker-ready',
+    hello: 'worker-hello',
+    init: 'worker-init',
+    ready: 'worker-ready',
     transport: 'worker-transport',
   },
 } as const;

@@ -106,7 +106,9 @@ describe('JSON tree — the depth cap reaches every recursion site', () => {
     // `Error`, and a callback that returns one reads to `not.toThrow` as a
     // throw.
     let decoded: unknown;
-    expect(() => { decoded = decodeJsonTree(tree, { maxNestingDepth: 200 }); }).not.toThrow();
+    expect(() => {
+      decoded = decodeJsonTree(tree, { maxNestingDepth: 200 });
+    }).not.toThrow();
     expect(decoded).toBeDefined();
   });
 
@@ -116,7 +118,9 @@ describe('JSON tree — the depth cap reaches every recursion site', () => {
     const tree = encodeJsonTree({ __map__: deepPlainObject(60) });
     expect(() => decodeJsonTree(tree, { maxNestingDepth: 10 })).toThrow(SerializationError);
     let decoded: unknown;
-    expect(() => { decoded = decodeJsonTree(tree, { maxNestingDepth: 200 }); }).not.toThrow();
+    expect(() => {
+      decoded = decodeJsonTree(tree, { maxNestingDepth: 200 });
+    }).not.toThrow();
     expect(decoded).toEqual({ __map__: deepPlainObject(60) });
   });
 });
@@ -191,11 +195,11 @@ describe('JSON tree — a tagged container charges for its own level', () => {
       const parsed = JSON.parse(json) as unknown;
       const deepestCharged = chain.chargesPerLevel * (CHAIN_LEVELS - 1);
 
-      expect(() => decodeJsonTree(parsed, { maxNestingDepth: deepestCharged - 1 }))
-        .toThrow(SerializationError);
+      expect(() => decodeJsonTree(parsed, { maxNestingDepth: deepestCharged - 1 })).toThrow(SerializationError);
       let decoded: unknown;
-      expect(() => { decoded = decodeJsonTree(parsed, { maxNestingDepth: deepestCharged }); })
-        .not.toThrow();
+      expect(() => {
+        decoded = decodeJsonTree(parsed, { maxNestingDepth: deepestCharged });
+      }).not.toThrow();
       expect(decoded).toBeDefined();
     },
   );
@@ -221,8 +225,7 @@ describe('CBOR — the configurable ceilings', () => {
   test('a lower depth refuses what the default accepts', () => {
     const encoded = new CborEncoder().encode([[[[[[[[[[1]]]]]]]]]]);
     expect(new CborDecoder().decode(encoded)).toBeInstanceOf(Array);
-    expect(() => new CborDecoder({ maxNestingDepth: 3 }).decode(encoded))
-      .toThrow(/nesting deeper than 3/);
+    expect(() => new CborDecoder({ maxNestingDepth: 3 }).decode(encoded)).toThrow(/nesting deeper than 3/);
     expect(new CborDecoder({ maxNestingDepth: 32 }).decode(encoded)).toBeInstanceOf(Array);
   });
 
@@ -230,8 +233,7 @@ describe('CBOR — the configurable ceilings', () => {
     // 64 KiB of payload against a 1 KiB ceiling.  The header alone decides it,
     // which is what makes the check worth having.
     const payload = cborTextString(64 * 1024);
-    expect(() => new CborDecoder({ maxStringLength: 1024 }).decode(payload))
-      .toThrow(/exceeds maxStringLength 1024/);
+    expect(() => new CborDecoder({ maxStringLength: 1024 }).decode(payload)).toThrow(/exceeds maxStringLength 1024/);
     expect(new CborDecoder({ maxStringLength: 128 * 1024 }).decode(payload)).toHaveLength(64 * 1024);
   });
 
@@ -239,8 +241,7 @@ describe('CBOR — the configurable ceilings', () => {
     // Claims 4 GiB, carries nothing.  Refused by the ceiling rather than by
     // `readBytes`'s truncation check, i.e. without the slice being attempted.
     const claim = new Uint8Array([0x7a, 0xff, 0xff, 0xff, 0xff]);
-    expect(() => new CborDecoder({ maxStringLength: 1024 }).decode(claim))
-      .toThrow(/exceeds maxStringLength/);
+    expect(() => new CborDecoder({ maxStringLength: 1024 }).decode(claim)).toThrow(/exceeds maxStringLength/);
   });
 
   test('0 removes the string ceiling', () => {
@@ -254,15 +255,13 @@ describe('the serializers carry the ceilings', () => {
 
   test('JsonSerializer refuses a document past maxDocumentBytes before parsing', () => {
     const serializer = new JsonSerializer({ maxDocumentBytes: 16 });
-    expect(() => serializer.fromBinary(bytesOf('{"a":"'.padEnd(64, 'x') + '"}'), ''))
-      .toThrow(/exceeds maxDocumentBytes 16/);
+    expect(() => serializer.fromBinary(bytesOf('{"a":"'.padEnd(64, 'x') + '"}'), '')).toThrow(/exceeds maxDocumentBytes 16/);
     expect(serializer.fromBinary(bytesOf('{"a":1}'), '')).toEqual({ a: 1 });
   });
 
   test('JsonSerializer applies the depth cap to untrusted bytes', () => {
     const serializer = new JsonSerializer({ maxNestingDepth: 8 });
-    expect(() => serializer.fromBinary(bytesOf(nestedArrayJson(40)), ''))
-      .toThrow(SerializationError);
+    expect(() => serializer.fromBinary(bytesOf(nestedArrayJson(40)), '')).toThrow(SerializationError);
     expect(serializer.fromBinary(bytesOf(nestedArrayJson(4)), '')).toBeInstanceOf(Array);
   });
 
@@ -293,8 +292,7 @@ describe('validation', () => {
   test('the read depth may not exceed the encoder ceiling', () => {
     expect(() => validate({ maxNestingDepth: MAX_NESTING_DEPTH })).not.toThrow();
     expect(() => validate({ maxNestingDepth: MAX_NESTING_DEPTH + 1 })).toThrow(OptionsError);
-    expect(() => validate({ maxNestingDepth: MAX_NESTING_DEPTH + 1 }))
-      .toThrow(/must not exceed the encoder/);
+    expect(() => validate({ maxNestingDepth: MAX_NESTING_DEPTH + 1 })).toThrow(/must not exceed the encoder/);
   });
 
   test('a depth of zero or below is refused, a byte ceiling of zero is not', () => {
@@ -350,15 +348,11 @@ describe('config', () => {
     expect(merged.maxNestingDepth).toBe(8);
     expect(merged.maxStringLength).toBe(4 * 1024 * 1024);
     expect(merged.maxDocumentBytes).toBeUndefined();
-    expect(new CborDecoder(merged as Record<string, number>).decode(new CborEncoder().encode(1)))
-      .toBe(1);
+    expect(new CborDecoder(merged as Record<string, number>).decode(new CborEncoder().encode(1))).toBe(1);
   });
 
   test('a builder is structurally the options bag consumers read', () => {
-    const options = ReadConstraintsOptions.create()
-      .withMaxNestingDepth(16)
-      .withMaxDocumentBytes(1024)
-      .withMaxStringLength(512);
+    const options = ReadConstraintsOptions.create().withMaxNestingDepth(16).withMaxDocumentBytes(1024).withMaxStringLength(512);
     expect({ ...options }).toEqual({
       maxNestingDepth: 16,
       maxDocumentBytes: 1024,

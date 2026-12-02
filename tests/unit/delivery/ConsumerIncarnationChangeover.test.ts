@@ -61,7 +61,9 @@ function harness(name: string, options: Partial<ConsumerControllerOptionsType<st
   let controller: ConsumerController<string> | null = null;
   const consumer = kit.system.spawn<Delivery<string>>(() => {
     controller = new ConsumerController<string>({
-      handler: (body) => { handled.push(body); },
+      handler: (body) => {
+        handled.push(body);
+      },
       producerIdleTtlMs: IDLE_TTL_MS,
       ...options,
     });
@@ -95,14 +97,9 @@ function deliver(h: Harness, incarnation: string, seq: number, body: string): vo
 }
 
 /** Deliver, and wait for the acknowledgment — which follows the handler, when it runs. */
-async function deliverAndAwaitAcknowledgment(
-  h: Harness,
-  incarnation: string,
-  seq: number,
-  body: string,
-): Promise<void> {
+async function deliverAndAwaitAcknowledgment(h: Harness, incarnation: string, seq: number, body: string): Promise<void> {
   deliver(h, incarnation, seq, body);
-  const acknowledgment = await h.acknowledgments.receiveOne(4_000) as Acknowledgment;
+  const acknowledgment = (await h.acknowledgments.receiveOne(4_000)) as Acknowledgment;
   expect(acknowledgment.incarnation).toBe(incarnation);
   expect(acknowledgment.seq).toBe(seq);
 }
@@ -204,7 +201,7 @@ describe('ConsumerController — an unrecognised incarnation for a live producer
     // One incarnation too many: no handler call, no acknowledgment, and the
     // envelope goes to the dead-letter office naming this consumer.
     deliver(h, THIRD, 1, 'third-1');
-    const letter = await h.deadLetters.receiveOne(4_000) as DeadLetter;
+    const letter = (await h.deadLetters.receiveOne(4_000)) as DeadLetter;
     expect((letter.message as Delivery<string>).incarnation).toBe(THIRD);
     expect(letter.recipient.path.toString()).toBe(h.consumer.path.toString());
     await h.acknowledgments.expectNoMessage(50);
@@ -234,7 +231,7 @@ describe('ConsumerController — an unrecognised incarnation for a live producer
     expect(h.controller().incarnationsHeldFor(PRODUCER)).toBe(4);
 
     deliver(h, 'held-4', 1, 'refused');
-    const letter = await h.deadLetters.receiveOne(4_000) as DeadLetter;
+    const letter = (await h.deadLetters.receiveOne(4_000)) as DeadLetter;
     expect((letter.message as Delivery<string>).incarnation).toBe('held-4');
     expect(h.handled).not.toContain('refused');
 

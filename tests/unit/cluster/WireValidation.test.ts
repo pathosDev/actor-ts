@@ -68,18 +68,24 @@ describe('isMemberData', () => {
     // The #563 payload verbatim. `Cluster.emitStatusTransition` dispatches on
     // this with `.exhaustive()`, which throws — after the member has already
     // been written to the map and is therefore due to be re-gossiped.
-    expect(isMemberData({
-      address: { systemName: 'app', host: 'h', port: 60_100 },
-      status: 'pwned',
-      version: 1,
-    })).toBe(false);
+    expect(
+      isMemberData({
+        address: { systemName: 'app', host: 'h', port: 60_100 },
+        status: 'pwned',
+        version: 1,
+      }),
+    ).toBe(false);
   });
 
   test('accepts every legal status', () => {
     for (const status of ['joining', 'weakly-up', 'up', 'unreachable', 'leaving', 'down', 'removed']) {
-      expect(isMemberData({
-        address: { systemName: 'app', host: 'h', port: 1 }, status, version: 1,
-      })).toBe(true);
+      expect(
+        isMemberData({
+          address: { systemName: 'app', host: 'h', port: 1 },
+          status,
+          version: 1,
+        }),
+      ).toBe(true);
     }
   });
 
@@ -102,7 +108,10 @@ describe('validateWireFrame — per-kind shapes', () => {
 
   test('rejects gossip whose member list is not an array', () => {
     const result = validateWireFrame({
-      kind: 'gossip', from: address, sequence: 1, members: 'all-of-them',
+      kind: 'gossip',
+      from: address,
+      sequence: 1,
+      members: 'all-of-them',
     });
     expect(result).toHaveProperty('problem');
   });
@@ -110,7 +119,10 @@ describe('validateWireFrame — per-kind shapes', () => {
   test('reports which member of a gossip batch is malformed', () => {
     const good = { address, status: 'up', version: 1 };
     const result = validateWireFrame({
-      kind: 'gossip', from: address, sequence: 1, members: [good, { ...good, status: 'pwned' }],
+      kind: 'gossip',
+      from: address,
+      sequence: 1,
+      members: [good, { ...good, status: 'pwned' }],
     });
     expect((result as { problem: string }).problem).toContain('member[1]');
   });
@@ -127,14 +139,12 @@ describe('validateWireFrame — per-kind shapes', () => {
   });
 
   test('rejects an envelope with no destination path', () => {
-    expect(validateWireFrame({ kind: 'envelope', to: '', from: null, body: {} }))
-      .toHaveProperty('problem');
+    expect(validateWireFrame({ kind: 'envelope', to: '', from: null, body: {} })).toHaveProperty('problem');
   });
 
   test('accepts an envelope whose from is null', () => {
     // `null` is the documented "no sender", distinct from a missing field.
-    expect(validateWireFrame({ kind: 'envelope', to: '/user/a', from: null, body: {} }))
-      .toHaveProperty('message');
+    expect(validateWireFrame({ kind: 'envelope', to: '/user/a', from: null, body: {} })).toHaveProperty('message');
   });
 
   test('accepts well-formed frames of every core kind', () => {
@@ -144,7 +154,9 @@ describe('validateWireFrame — per-kind shapes', () => {
       { kind: 'heartbeat', from: address, seq: 1, ts: Date.now() },
       { kind: 'heartbeat-ack', from: address, seq: 1 },
       {
-        kind: 'gossip', from: address, sequence: Date.now(),
+        kind: 'gossip',
+        from: address,
+        sequence: Date.now(),
         members: [{ address, status: 'up', version: 1 }],
       },
       { kind: 'envelope', to: '/user/a', from: '/user/b', body: { hello: 'world' } },
@@ -153,7 +165,9 @@ describe('validateWireFrame — per-kind shapes', () => {
       { kind: 'unwatch', watcher: 'actor-ts://s/user/w', watchee: 'actor-ts://s/user/x' },
       {
         kind: 'watch-terminated',
-        watcher: 'actor-ts://s/user/w', watchee: 'actor-ts://s/user/x', existenceConfirmed: false,
+        watcher: 'actor-ts://s/user/w',
+        watchee: 'actor-ts://s/user/x',
+        existenceConfirmed: false,
       },
     ];
     for (const frame of frames) {
@@ -163,14 +177,18 @@ describe('validateWireFrame — per-kind shapes', () => {
 
   test('rejects a watch frame missing either path, and a watch-terminated without its boolean (#918)', () => {
     const watcher = 'actor-ts://s/user/w';
-    expect(validateWireFrame({ kind: 'watch', watcher, watchee: '' }))
-      .toEqual({ problem: '`watchee` is not a non-empty path string' });
-    expect(validateWireFrame({ kind: 'unwatch', watchee: 'actor-ts://s/user/x' }))
-      .toEqual({ problem: '`watcher` is not a non-empty path string' });
-    expect(validateWireFrame({ kind: 'watch-terminated', watcher, watchee: 'actor-ts://s/user/x' }))
-      .toEqual({ problem: '`existenceConfirmed` is not a boolean' });
-    expect(validateWireFrame({ kind: 'watch-terminated', watcher, watchee: 'actor-ts://s/user/x', existenceConfirmed: 'yes' }))
-      .toEqual({ problem: '`existenceConfirmed` is not a boolean' });
+    expect(validateWireFrame({ kind: 'watch', watcher, watchee: '' })).toEqual({
+      problem: '`watchee` is not a non-empty path string',
+    });
+    expect(validateWireFrame({ kind: 'unwatch', watchee: 'actor-ts://s/user/x' })).toEqual({
+      problem: '`watcher` is not a non-empty path string',
+    });
+    expect(validateWireFrame({ kind: 'watch-terminated', watcher, watchee: 'actor-ts://s/user/x' })).toEqual({
+      problem: '`existenceConfirmed` is not a boolean',
+    });
+    expect(
+      validateWireFrame({ kind: 'watch-terminated', watcher, watchee: 'actor-ts://s/user/x', existenceConfirmed: 'yes' }),
+    ).toEqual({ problem: '`existenceConfirmed` is not a boolean' });
   });
 
   test('passes an unknown kind through to its extension handler', () => {
@@ -178,8 +196,7 @@ describe('validateWireFrame — per-kind shapes', () => {
     // their own kinds via `Cluster._onWire`; their payloads are not part of
     // `WireMessage`. Rejecting what this module does not recognise would break
     // every one of them — they validate their own payloads instead.
-    expect(validateWireFrame({ kind: 'ddata-gossip', anything: true }))
-      .toHaveProperty('message');
+    expect(validateWireFrame({ kind: 'ddata-gossip', anything: true })).toHaveProperty('message');
   });
 });
 
@@ -189,8 +206,12 @@ describe('sanitizeWireLogContext — a peer may add context, not rewrite the rec
     // fields — they replaced the real ones, and the forged record was
     // indistinguishable from a genuine one downstream.
     const safe = sanitizeWireLogContext({
-      ts: 'yesterday', level: 'DEBUG', source: 'somewhere-else', msg: 'nothing happened',
-      args: 'x', correlationId: 'abc-123',
+      ts: 'yesterday',
+      level: 'DEBUG',
+      source: 'somewhere-else',
+      msg: 'nothing happened',
+      args: 'x',
+      correlationId: 'abc-123',
     });
     expect(safe).toEqual({ correlationId: 'abc-123' });
   });
@@ -208,8 +229,7 @@ describe('sanitizeWireLogContext — a peer may add context, not rewrite the rec
   });
 
   test('keeps the primitives LogContextData actually admits', () => {
-    expect(sanitizeWireLogContext({ s: 'x', n: 42, b: true }))
-      .toEqual({ s: 'x', n: 42, b: true });
+    expect(sanitizeWireLogContext({ s: 'x', n: 42, b: true })).toEqual({ s: 'x', n: 42, b: true });
   });
 
   test('drops non-primitive values and non-finite numbers', () => {

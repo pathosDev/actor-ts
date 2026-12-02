@@ -38,9 +38,7 @@ class Staller extends Actor<Message> {
 }
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-stash', systemOptions);
 
   const run = async (batch: number): Promise<void> => {
@@ -55,9 +53,9 @@ async function main(): Promise<void> {
   // batches would trip StashOverflowError, restart the actor, and lose the
   // `count` ask reply.  The benchmark stays within that limit.
   await runGroup('single-node · stash-unstash', [
-    { name: 'stash=100',  unit: 'msg', iterations: 200, opsPerIteration: 100,   run: () => run(100) },
-    { name: 'stash=500',  unit: 'msg', iterations: 80,  opsPerIteration: 500,   run: () => run(500) },
-    { name: 'stash=1000', unit: 'msg', iterations: 40,  opsPerIteration: 1_000, run: () => run(1_000) },
+    { name: 'stash=100', unit: 'msg', iterations: 200, opsPerIteration: 100, run: () => run(100) },
+    { name: 'stash=500', unit: 'msg', iterations: 80, opsPerIteration: 500, run: () => run(500) },
+    { name: 'stash=1000', unit: 'msg', iterations: 40, opsPerIteration: 1_000, run: () => run(1_000) },
   ]);
 
   await system.terminate();

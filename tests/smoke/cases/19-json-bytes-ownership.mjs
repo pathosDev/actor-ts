@@ -25,7 +25,9 @@ export const description = 'decoded __bytes__ / __typedarray__ payloads own an e
 export async function run({ actorTs, runtime, loadEntry }) {
   const { JsonSerializer } = await loadEntry('serialization');
   const json = new JsonSerializer();
-  const fail = (message) => { throw new Error(message); };
+  const fail = (message) => {
+    throw new Error(message);
+  };
 
   const decode = (value) => json.fromBinary(json.toBinary(value), json.manifest(value));
   const ownsExactBuffer = (view) => view.byteOffset === 0 && view.buffer.byteLength === view.byteLength;
@@ -35,7 +37,9 @@ export async function run({ actorTs, runtime, loadEntry }) {
   // run on Bun is not mistaken for proof about the other two.
   const probe = typeof Buffer === 'undefined' ? undefined : Buffer.from('AQIDBA==', 'base64');
   const pools = probe !== undefined && probe.buffer.byteLength !== probe.byteLength;
-  console.log(`  (${runtime}: base64 decodes are ${pools ? 'POOLED' : 'not pooled'} — this case is ${pools ? 'binding' : 'a no-op guard'} here)`);
+  console.log(
+    `  (${runtime}: base64 decodes are ${pools ? 'POOLED' : 'not pooled'} — this case is ${pools ? 'binding' : 'a no-op guard'} here)`,
+  );
 
   // The `__bytes__` tag: the path an HTTP body takes.  A "secret" payload is
   // decoded first so a leak has something recognisable to expose.

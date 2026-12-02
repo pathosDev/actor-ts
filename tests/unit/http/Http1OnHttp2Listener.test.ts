@@ -52,18 +52,26 @@ async function fastifyHttp2(name: string, serverBlock: string): Promise<number> 
     .withConfig(Config.parseString(`actor-ts.http.backend = fastify\nactor-ts.http.server { ${serverBlock} }`));
   const system = ActorSystem.create(name, systemOptions);
   cleanups.push(() => system.terminate());
-  const serverOptions = HttpServerOptions.create()
-    .withTls({ cert: CERT, key: KEY })
-    .withHttp2();
+  const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2();
   const routes = concat(
-    path('', get(() => completeText(200, 'ok'))),
-    path('slow', get(async () => {
-      await new Promise<void>((resolve) => setTimeout(resolve, SLOW_HANDLER_MS)); // the handler's own work, which the bound must not cut
-      return completeText(200, 'late but whole');
-    })),
-    path('upload', post(() => completeText(200, 'received'))),
+    path(
+      '',
+      get(() => completeText(200, 'ok')),
+    ),
+    path(
+      'slow',
+      get(async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, SLOW_HANDLER_MS)); // the handler's own work, which the bound must not cut
+        return completeText(200, 'late but whole');
+      }),
+    ),
+    path(
+      'upload',
+      post(() => completeText(200, 'received')),
+    ),
   );
-  const binding = await system.extension(HttpExtensionId)
+  const binding = await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .withServerOptions(serverOptions)
     .bind(routes);
@@ -74,9 +82,17 @@ async function fastifyHttp2(name: string, serverBlock: string): Promise<number> 
 /** A TLS connection that negotiated HTTP/1.1, destroyed after the test whatever happened. */
 async function http1Connection(port: number): Promise<TLSSocket> {
   const socket = connect({ host: '127.0.0.1', port, ca: CA, servername: 'localhost', ALPNProtocols: ['http/1.1'] });
-  socket.on('error', () => { /* observed as the 'close' that follows */ });
-  cleanups.push(() => { socket.destroy(); });
-  await new Promise<void>((resolve) => { socket.once('secureConnect', () => { resolve(); }); });
+  socket.on('error', () => {
+    /* observed as the 'close' that follows */
+  });
+  cleanups.push(() => {
+    socket.destroy();
+  });
+  await new Promise<void>((resolve) => {
+    socket.once('secureConnect', () => {
+      resolve();
+    });
+  });
   expect(socket.alpnProtocol).toBe('http/1.1');
   return socket;
 }
@@ -85,12 +101,16 @@ async function http1Connection(port: number): Promise<TLSSocket> {
 function closedWithin(socket: TLSSocket, since: number, withinMs: number): Promise<{ afterMs: number | null; received: string }> {
   return new Promise((resolve) => {
     let received = '';
-    socket.on('data', (chunk: Buffer) => { received += chunk.toString('latin1'); });
+    socket.on('data', (chunk: Buffer) => {
+      received += chunk.toString('latin1');
+    });
     if (socket.destroyed) {
       resolve({ afterMs: performance.now() - since, received });
       return;
     }
-    const timer = setTimeout(() => { resolve({ afterMs: null, received }); }, withinMs);
+    const timer = setTimeout(() => {
+      resolve({ afterMs: null, received });
+    }, withinMs);
     socket.once('close', () => {
       clearTimeout(timer);
       resolve({ afterMs: performance.now() - since, received });
@@ -110,49 +130,69 @@ function getOnce(socket: TLSSocket, requestPath: string, bodyMarker: string): Pr
       }
     };
     socket.on('data', onData);
-    socket.once('close', () => { reject(new Error(`closed before the response completed: ${JSON.stringify(received.slice(0, 120))}`)); });
+    socket.once('close', () => {
+      reject(new Error(`closed before the response completed: ${JSON.stringify(received.slice(0, 120))}`));
+    });
     socket.write(`GET ${requestPath} HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n`);
   });
 }
 
-describe('Fastify\'s HTTP/2 listener bounds the HTTP/1.1 connections on its port (#1756)', () => {
-  test('idle-timeout closes a keep-alive HTTP/1.1 connection after its response', async () => {
-    const port = await fastifyHttp2('h1-on-h2-idle', `idle-timeout = ${IDLE_TIMEOUT_MS}ms`);
-    const socket = await http1Connection(port);
-    const answeredAt = await getOnce(socket, '/', 'ok');
+describe("Fastify's HTTP/2 listener bounds the HTTP/1.1 connections on its port (#1756)", () => {
+  test(
+    'idle-timeout closes a keep-alive HTTP/1.1 connection after its response',
+    async () => {
+      const port = await fastifyHttp2('h1-on-h2-idle', `idle-timeout = ${IDLE_TIMEOUT_MS}ms`);
+      const socket = await http1Connection(port);
+      const answeredAt = await getOnce(socket, '/', 'ok');
 
-    const { afterMs } = await closedWithin(socket, answeredAt, IDLE_TIMEOUT_MS + SLACK_MS + 4_000);
+      const { afterMs } = await closedWithin(socket, answeredAt, IDLE_TIMEOUT_MS + SLACK_MS + 4_000);
 
-    expect(afterMs, 'an idle HTTP/1.1 connection outlived idle-timeout').not.toBeNull();
-    expect(afterMs!).toBeLessThanOrEqual(IDLE_TIMEOUT_MS + SLACK_MS);
-    expect(afterMs!).toBeGreaterThanOrEqual(IDLE_TIMEOUT_MS / 2);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(afterMs, 'an idle HTTP/1.1 connection outlived idle-timeout').not.toBeNull();
+      expect(afterMs!).toBeLessThanOrEqual(IDLE_TIMEOUT_MS + SLACK_MS);
+      expect(afterMs!).toBeGreaterThanOrEqual(IDLE_TIMEOUT_MS / 2);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('a handler that outlasts idle-timeout is answered in full: the bound counts between requests only', async () => {
-    const port = await fastifyHttp2('h1-on-h2-slow', `idle-timeout = ${IDLE_TIMEOUT_MS}ms`);
-    const socket = await http1Connection(port);
+  test(
+    'a handler that outlasts idle-timeout is answered in full: the bound counts between requests only',
+    async () => {
+      const port = await fastifyHttp2('h1-on-h2-slow', `idle-timeout = ${IDLE_TIMEOUT_MS}ms`);
+      const socket = await http1Connection(port);
 
-    await getOnce(socket, '/slow', 'late but whole');
-  }, LIVE_TEST_TIMEOUT_MS);
+      await getOnce(socket, '/slow', 'late but whole');
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('request-timeout closes an HTTP/1.1 request whose body stalls', async () => {
-    const port = await fastifyHttp2('h1-on-h2-stall', `request-timeout = ${REQUEST_TIMEOUT_MS}ms`);
-    const socket = await http1Connection(port);
-    const sentAt = performance.now();
-    socket.write('POST /upload HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/plain\r\nContent-Length: 1000\r\n\r\n0123456789');
+  test(
+    'request-timeout closes an HTTP/1.1 request whose body stalls',
+    async () => {
+      const port = await fastifyHttp2('h1-on-h2-stall', `request-timeout = ${REQUEST_TIMEOUT_MS}ms`);
+      const socket = await http1Connection(port);
+      const sentAt = performance.now();
+      socket.write(
+        'POST /upload HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/plain\r\nContent-Length: 1000\r\n\r\n0123456789',
+      );
 
-    const { afterMs, received } = await closedWithin(socket, sentAt, REQUEST_TIMEOUT_MS + SLACK_MS + 6_000);
+      const { afterMs, received } = await closedWithin(socket, sentAt, REQUEST_TIMEOUT_MS + SLACK_MS + 6_000);
 
-    expect(afterMs, 'a stalled HTTP/1.1 body outlived request-timeout').not.toBeNull();
-    expect(afterMs!).toBeLessThanOrEqual(REQUEST_TIMEOUT_MS + SLACK_MS);
-    expect(received).toContain('408');
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(afterMs, 'a stalled HTTP/1.1 body outlived request-timeout').not.toBeNull();
+      expect(afterMs!).toBeLessThanOrEqual(REQUEST_TIMEOUT_MS + SLACK_MS);
+      expect(received).toContain('408');
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('a slow GET is not cut by request-timeout: its request was received in full', async () => {
-    // request-timeout bounds the receive, never the handler: a GET has no body.
-    const port = await fastifyHttp2('h1-on-h2-slow-get', `request-timeout = ${IDLE_TIMEOUT_MS}ms`);
-    const socket = await http1Connection(port);
+  test(
+    'a slow GET is not cut by request-timeout: its request was received in full',
+    async () => {
+      // request-timeout bounds the receive, never the handler: a GET has no body.
+      const port = await fastifyHttp2('h1-on-h2-slow-get', `request-timeout = ${IDLE_TIMEOUT_MS}ms`);
+      const socket = await http1Connection(port);
 
-    await getOnce(socket, '/slow', 'late but whole');
-  }, LIVE_TEST_TIMEOUT_MS);
+      await getOnce(socket, '/slow', 'late but whole');
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 });

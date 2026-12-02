@@ -2,12 +2,7 @@ import { MAX_TIMER_DELAY_MS } from '../../util/Constants.js';
 import { Lazy } from '../../util/Lazy.js';
 import { lazyImportModule } from '../../util/LazyImport.js';
 import { OptionsValidator } from '../../util/OptionsValidator.js';
-import {
-  mongoCaFileConflicts,
-  mongoUrlKeysNaming,
-  readCaFile,
-  type MongoTypedOption,
-} from './ConnectionStringInspection.js';
+import { mongoCaFileConflicts, mongoUrlKeysNaming, readCaFile, type MongoTypedOption } from './ConnectionStringInspection.js';
 
 /**
  * Minimal shapes of the `mongodb` driver API the MongoDB backends use.  Own
@@ -58,11 +53,7 @@ export interface MongoCollectionLike<TDocument extends MongoDocument = MongoDocu
   insertOne(document: TDocument): Promise<unknown>;
   find(filter: MongoDocument): MongoCursorLike<TDocument>;
   findOne(filter: MongoDocument): Promise<TDocument | null>;
-  updateOne(
-    filter: MongoDocument,
-    update: MongoDocument,
-    options?: { upsert?: boolean },
-  ): Promise<MongoUpdateResult>;
+  updateOne(filter: MongoDocument, update: MongoDocument, options?: { upsert?: boolean }): Promise<MongoUpdateResult>;
   deleteMany(filter: MongoDocument): Promise<MongoDeleteResult>;
   deleteOne(filter: MongoDocument): Promise<MongoDeleteResult>;
   distinct(field: string): Promise<unknown[]>;
@@ -141,8 +132,8 @@ type MongoModule = {
   MongoClient: new (url: string, options?: Record<string, unknown>) => MongoClientLike;
 };
 
-const mongoLazy: Lazy<Promise<MongoModule>> = Lazy.of(
-  () => lazyImportModule<MongoModule>('mongodb', {
+const mongoLazy: Lazy<Promise<MongoModule>> = Lazy.of(() =>
+  lazyImportModule<MongoModule>('mongodb', {
     context: 'The MongoDB persistence backends',
     installHint: 'npm install mongodb@^6',
   }),
@@ -271,7 +262,7 @@ export abstract class MongoOptionsValidatorBase<T extends MongoConnection> exten
       this.fail(
         'minPoolSize',
         `(the min-pool-size leaf) must not exceed maxPoolSize (${s.maxPoolSize}): the driver refuses such a pool, `
-        + 'but only once it connects',
+          + 'but only once it connects',
         s.minPoolSize,
       );
     }
@@ -294,7 +285,7 @@ export abstract class MongoOptionsValidatorBase<T extends MongoConnection> exten
         this.fail(
           field,
           `(the ${leaf} leaf) and the url's ${inUrl.join(', ')} both set the driver's ${option}, and the driver `
-          + 'would keep the field and drop the url\'s without a word — set it in one place',
+            + "would keep the field and drop the url's without a word — set it in one place",
         );
       }
     }
@@ -305,7 +296,7 @@ export abstract class MongoOptionsValidatorBase<T extends MongoConnection> exten
         this.fail(
           'caFile',
           '(the ca-file leaf) is set beside a pre-built client, which was configured where it was built and never '
-          + 'reads it — give that client its CA, or pass url instead of client',
+            + 'reads it — give that client its CA, or pass url instead of client',
         );
       }
       const inUrl = s.url === undefined ? [] : mongoCaFileConflicts(s.url);
@@ -313,7 +304,7 @@ export abstract class MongoOptionsValidatorBase<T extends MongoConnection> exten
         this.fail(
           'caFile',
           `(the ca-file leaf) is set beside the url's ${inUrl.join(', ')}, which names another CA or leaves this `
-          + 'one unused — set TLS in one place',
+            + 'one unused — set TLS in one place',
         );
       }
       this.checkCaFileAgainstClientOptions(clientOptions);
@@ -370,7 +361,11 @@ export abstract class MongoOptionsValidatorBase<T extends MongoConnection> exten
   private timerDelay(field: 'serverSelectionTimeoutMs' | 'connectTimeoutMs', value: number | undefined): void {
     this.positiveInt(field as never);
     if (value !== undefined && value > MAX_TIMER_DELAY_MS) {
-      this.fail(field, `must be at most ${MAX_TIMER_DELAY_MS} ms: the driver arms it as a timer, and a longer one fires at once`, value);
+      this.fail(
+        field,
+        `must be at most ${MAX_TIMER_DELAY_MS} ms: the driver arms it as a timer, and a longer one fires at once`,
+        value,
+      );
     }
   }
 }
@@ -383,8 +378,9 @@ export abstract class MongoOptionsValidatorBase<T extends MongoConnection> exten
  */
 function clientOptionKey(clientOptions: Readonly<Record<string, unknown>>, option: string): string | undefined {
   const wanted = option.toLowerCase();
-  return Object.keys(clientOptions).find((key) => key.toLowerCase() === wanted
-    && clientOptions[key] !== undefined && clientOptions[key] !== null);
+  return Object.keys(clientOptions).find(
+    (key) => key.toLowerCase() === wanted && clientOptions[key] !== undefined && clientOptions[key] !== null,
+  );
 }
 
 /** `false`, or the string the driver reads as false. */

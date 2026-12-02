@@ -52,15 +52,15 @@ export class DynamoDbJournalOptionsBuilder extends DynamoDbOptionsBuilderBase<Dy
  * {@link DynamoDbJournalOptionsBuilder} OR a plain
  * {@link DynamoDbJournalOptionsType} object.
  */
-export type DynamoDbJournalOptions =
-  | DynamoDbJournalOptionsBuilder
-  | Partial<DynamoDbJournalOptionsType>;
+export type DynamoDbJournalOptions = DynamoDbJournalOptionsBuilder | Partial<DynamoDbJournalOptionsType>;
 /** Value alias so `DynamoDbJournalOptions.create()` resolves to the builder. */
 export const DynamoDbJournalOptions = DynamoDbJournalOptionsBuilder;
 
 /** Connection, provisioning and table-name rules. */
 export class DynamoDbJournalOptionsValidator extends DynamoDbOptionsValidatorBase<DynamoDbJournalOptionsType> {
-  constructor() { super('DynamoDbJournalOptions'); }
+  constructor() {
+    super('DynamoDbJournalOptions');
+  }
 
   protected rules(s: Partial<DynamoDbJournalOptionsType>): void {
     this.checkConnectionAndProvisioning(s);

@@ -62,9 +62,7 @@ describe('the documented Infinity opt-outs survive a code-supplied config (#1513
   });
 
   test('an Infinity max-decompressed-bytes reaches the plugin options', () => {
-    const options = readObjectStoragePluginOptionsFromConfig(
-      Config.fromObject(objectStorageConfig(Number.POSITIVE_INFINITY)),
-    );
+    const options = readObjectStoragePluginOptionsFromConfig(Config.fromObject(objectStorageConfig(Number.POSITIVE_INFINITY)));
     expect(options.maxDecompressedBytes).toBe(Number.POSITIVE_INFINITY);
   });
 
@@ -74,9 +72,7 @@ describe('the documented Infinity opt-outs survive a code-supplied config (#1513
     const system = systemWith(websocketConfig('30s'));
     expect(resolveWebsocketPolicy(system, {}).acceptTimeoutMs).toBe(30_000);
     expect(resolveWebsocketPolicy(systemWith(websocketConfig(250)), {}).acceptTimeoutMs).toBe(250);
-    const options = readObjectStoragePluginOptionsFromConfig(
-      Config.fromObject(objectStorageConfig('512M')),
-    );
+    const options = readObjectStoragePluginOptionsFromConfig(Config.fromObject(objectStorageConfig('512M')));
     expect(options.maxDecompressedBytes).toBe(536_870_912);
   });
 });
@@ -86,9 +82,9 @@ describe('the opt-out is positive-only, key-exact and accessor-exact (#1513)', (
     // Neither spells anything at either key: the validators reject both, and
     // `Number.isFinite` reads `NaN` as "arm the watchdog" with a `NaN` delay.
     for (const bad of [Number.NaN, Number.NEGATIVE_INFINITY]) {
-      expect(() =>
-        Config.fromObject(websocketConfig(bad)).getDuration(ConfigKeys.http.websocket.acceptTimeout),
-      ).toThrow(ConfigError);
+      expect(() => Config.fromObject(websocketConfig(bad)).getDuration(ConfigKeys.http.websocket.acceptTimeout)).toThrow(
+        ConfigError,
+      );
       expect(() =>
         Config.fromObject(objectStorageConfig(bad)).getBytes(
           ConfigKeys.persistence.snapshotStore.objectStorage.maxDecompressedBytes,
@@ -104,17 +100,15 @@ describe('the opt-out is positive-only, key-exact and accessor-exact (#1513)', (
     const websocket = Config.fromObject({
       'actor-ts': { http: { websocket: { 'max-frame-bytes': Number.POSITIVE_INFINITY } } },
     });
-    expect(() => websocket.getBytes(ConfigKeys.http.websocket.maxFrameBytes)).toThrow(
-      /is not a finite size \(got Infinity\)/,
-    );
+    expect(() => websocket.getBytes(ConfigKeys.http.websocket.maxFrameBytes)).toThrow(/is not a finite size \(got Infinity\)/);
     const keepN = Config.fromObject({
       'actor-ts': {
         persistence: { 'snapshot-store': { 'object-storage': { 'keep-n': Number.POSITIVE_INFINITY } } },
       },
     });
-    expect(() =>
-      keepN.getNumber(ConfigKeys.persistence.snapshotStore.objectStorage.keepN),
-    ).toThrow(/is not a finite number \(got Infinity\)/);
+    expect(() => keepN.getNumber(ConfigKeys.persistence.snapshotStore.objectStorage.keepN)).toThrow(
+      /is not a finite number \(got Infinity\)/,
+    );
   });
 
   test('an opt-out key read with a different accessor still refuses Infinity', () => {
@@ -122,16 +116,12 @@ describe('the opt-out is positive-only, key-exact and accessor-exact (#1513)', (
     // the abstract: `accept-timeout` is a duration and nothing reads it as a
     // number or a size.
     const websocket = Config.fromObject(websocketConfig(Number.POSITIVE_INFINITY));
-    expect(() => websocket.getNumber(ConfigKeys.http.websocket.acceptTimeout)).toThrow(
-      /is not a finite number \(got Infinity\)/,
-    );
-    expect(() => websocket.getBytes(ConfigKeys.http.websocket.acceptTimeout)).toThrow(
-      /is not a finite size \(got Infinity\)/,
-    );
+    expect(() => websocket.getNumber(ConfigKeys.http.websocket.acceptTimeout)).toThrow(/is not a finite number \(got Infinity\)/);
+    expect(() => websocket.getBytes(ConfigKeys.http.websocket.acceptTimeout)).toThrow(/is not a finite size \(got Infinity\)/);
     const store = Config.fromObject(objectStorageConfig(Number.POSITIVE_INFINITY));
-    expect(() =>
-      store.getDuration(ConfigKeys.persistence.snapshotStore.objectStorage.maxDecompressedBytes),
-    ).toThrow(/is not a finite duration \(got Infinity\)/);
+    expect(() => store.getDuration(ConfigKeys.persistence.snapshotStore.objectStorage.maxDecompressedBytes)).toThrow(
+      /is not a finite duration \(got Infinity\)/,
+    );
   });
 
   test('a path that merely contains an opt-out path still refuses Infinity', () => {
@@ -158,14 +148,15 @@ describe('the opt-out is positive-only, key-exact and accessor-exact (#1513)', (
     // the message #785 gave it rather than being waved through by path.
     for (const spelling of ['Infinity', 'infinity', '1e999', '9'.repeat(400)]) {
       expect(() =>
-        Config.parseString(`actor-ts.http.websocket.accept-timeout = "${spelling}"`)
-          .getDuration(ConfigKeys.http.websocket.acceptTimeout),
+        Config.parseString(`actor-ts.http.websocket.accept-timeout = "${spelling}"`).getDuration(
+          ConfigKeys.http.websocket.acceptTimeout,
+        ),
       ).toThrow(/Invalid duration|Unknown duration unit/);
     }
     expect(() =>
-      Config.parseString(
-        `actor-ts.persistence.snapshot-store.object-storage.max-decompressed-bytes = "Infinity"`,
-      ).getBytes(ConfigKeys.persistence.snapshotStore.objectStorage.maxDecompressedBytes),
+      Config.parseString(`actor-ts.persistence.snapshot-store.object-storage.max-decompressed-bytes = "Infinity"`).getBytes(
+        ConfigKeys.persistence.snapshotStore.objectStorage.maxDecompressedBytes,
+      ),
     ).toThrow(/Invalid size|Unknown size unit/);
   });
 });

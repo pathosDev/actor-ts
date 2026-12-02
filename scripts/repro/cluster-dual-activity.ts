@@ -49,8 +49,7 @@ if (process.argv[2] === 'node') {
 }
 
 async function runNode(port: number): Promise<void> {
-  const report = (event: string, extra: object = {}) =>
-    console.log(JSON.stringify({ event, port, time: Date.now(), ...extra }));
+  const report = (event: string, extra: object = {}) => console.log(JSON.stringify({ event, port, time: Date.now(), ...extra }));
 
   type EntityCommand = { id: string; kind: 'wake' | 'beat' };
   class Entity extends Actor<EntityCommand> {
@@ -97,7 +96,12 @@ async function runNode(port: number): Promise<void> {
       report('self-left');
     }
     if (event instanceof LeaderChanged) {
-      report('leader', { id: event.leader.fold(() => 'none', (member) => String(member.address.port)) });
+      report('leader', {
+        id: event.leader.fold(
+          () => 'none',
+          (member) => String(member.address.port),
+        ),
+      });
     }
   });
   const coordinatorStateStore = new DistributedDataCoordinatorStateStore(
@@ -189,8 +193,8 @@ async function drive(scenario: string): Promise<void> {
     const late = runningTwice(now - 2000, now);
     const leaderOnJoiner = reports.find((r) => r.port === lowest && r.event === 'leader' && r.id === String(lowest));
     console.log(
-      `join of ${lowest}: leader on it after ${leaderOnJoiner ? `${leaderOnJoiner.time - joinedAt} ms` : 'never'}; ` +
-        `${early.length} of ${ENTITIES.length} entities live on two nodes in the first 5 s, ${late.length} still at 13–15 s`,
+      `join of ${lowest}: leader on it after ${leaderOnJoiner ? `${leaderOnJoiner.time - joinedAt} ms` : 'never'}; `
+        + `${early.length} of ${ENTITIES.length} entities live on two nodes in the first 5 s, ${late.length} still at 13–15 s`,
     );
     if (early.length > 0) console.log(early.slice(0, 10).join(' '));
     stopAll();
@@ -210,11 +214,12 @@ async function drive(scenario: string): Promise<void> {
     const now = Date.now();
     const early = runningTwice(restartedAt, restartedAt + 5000);
     const late = runningTwice(now - 2000, now);
-    const leaderOnRestarted = reports.find((r) =>
-      r.port === lowest && r.time >= restartedAt && r.event === 'leader' && r.id === String(lowest));
+    const leaderOnRestarted = reports.find(
+      (r) => r.port === lowest && r.time >= restartedAt && r.event === 'leader' && r.id === String(lowest),
+    );
     console.log(
-      `restart of ${lowest}: leader on it after ${leaderOnRestarted ? `${leaderOnRestarted.time - restartedAt} ms` : 'never'}; ` +
-        `${early.length} of ${ENTITIES.length} entities live on two nodes in the first 5 s, ${late.length} still at 13–15 s`,
+      `restart of ${lowest}: leader on it after ${leaderOnRestarted ? `${leaderOnRestarted.time - restartedAt} ms` : 'never'}; `
+        + `${early.length} of ${ENTITIES.length} entities live on two nodes in the first 5 s, ${late.length} still at 13–15 s`,
     );
     if (early.length > 0) console.log(early.slice(0, 10).join(' '));
     stopAll();
@@ -238,10 +243,10 @@ async function drive(scenario: string): Promise<void> {
   // the end: a node that stands down 20 s late still ran a second copy.
   const twice = runningTwice(resumed, now);
   console.log(
-    `pause of ${victim} for ${PAUSE_MS} ms (it hosted ${ownBefore.size} entities): after resume ` +
-      `self-removed=${after.some((r) => r.event === 'self-removed')}, ` +
-      `left the cluster ${left === undefined ? 'never' : `${left - resumed} ms after resuming`}, ` +
-      `${twice.length} of ${ENTITIES.length} entities live on two nodes at some point after resume`,
+    `pause of ${victim} for ${PAUSE_MS} ms (it hosted ${ownBefore.size} entities): after resume `
+      + `self-removed=${after.some((r) => r.event === 'self-removed')}, `
+      + `left the cluster ${left === undefined ? 'never' : `${left - resumed} ms after resuming`}, `
+      + `${twice.length} of ${ENTITIES.length} entities live on two nodes at some point after resume`,
   );
   if (twice.length > 0) console.log(twice.slice(0, 10).join(' '));
   stopAll();

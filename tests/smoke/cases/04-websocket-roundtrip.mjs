@@ -16,15 +16,16 @@ export const description = 'client actor ↔ server actor via websocket() route'
 
 export async function run({ actorTs, loadEntry }) {
   const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
-  const { HttpExtensionId, WebsocketServerActor, WebsocketClientActor, WebsocketClientOptions, websocket } = await loadEntry('http');
+  const { HttpExtensionId, WebsocketServerActor, WebsocketClientActor, WebsocketClientOptions, websocket } =
+    await loadEntry('http');
 
   class Echo extends WebsocketServerActor {
-    onMessage(message) { this.reply({ pong: message.n }); }
+    onMessage(message) {
+      this.reply({ pong: message.n });
+    }
   }
 
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create('smoke-ws', sysOptions);
   let binding;
   try {
@@ -39,12 +40,14 @@ export async function run({ actorTs, loadEntry }) {
     const received = [];
     class Client extends WebsocketClientActor {
       constructor(url) {
-        super(WebsocketClientOptions.create()
-          .withUrl(url)
-          .withReconnect({ maxAttempts: 5, initialDelayMs: 50 }));
+        super(WebsocketClientOptions.create().withUrl(url).withReconnect({ maxAttempts: 5, initialDelayMs: 50 }));
       }
-      onConnected() { this.send({ n: 7 }); }
-      onMessage(m) { received.push(m); }
+      onConnected() {
+        this.send({ n: 7 });
+      }
+      onMessage(m) {
+        received.push(m);
+      }
     }
     sys.spawn(() => new Client(`ws://127.0.0.1:${binding.port}/ws`), 'client');
 

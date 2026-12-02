@@ -1,9 +1,5 @@
 import { DYNAMODB_STORAGE_IDENTITY_KEY } from '../Constants.js';
-import {
-  DurableStateConcurrencyError,
-  type DurableStateRecord,
-  type DurableStateStore,
-} from '../DurableStateStore.js';
+import { DurableStateConcurrencyError, type DurableStateRecord, type DurableStateStore } from '../DurableStateStore.js';
 import { JournalError } from '../JournalTypes.js';
 import type { PersistenceOptionSupport } from '../PersistenceCapabilities.js';
 import type { PersistenceOptions } from '../PersistenceOptions.js';
@@ -63,7 +59,7 @@ export class DynamoDbDurableStateStore extends DynamoDbStore implements DurableS
   private readonly serializer?: SerializerSource;
 
   constructor(options: DynamoDbDurableStateStoreOptions = {}) {
-    const resolvedOptions = (options as DynamoDbDurableStateStoreOptionsType);
+    const resolvedOptions = options as DynamoDbDurableStateStoreOptionsType;
     new DynamoDbDurableStateStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'DynamoDbDurableStateStore',
@@ -139,7 +135,9 @@ export class DynamoDbDurableStateStore extends DynamoDbStore implements DurableS
     } catch (e) {
       if (isConditionalCheckFailed(e)) {
         throw new DurableStateConcurrencyError(
-          persistenceId, expectedRevision, await this.currentRevision(operations, persistenceId),
+          persistenceId,
+          expectedRevision,
+          await this.currentRevision(operations, persistenceId),
         );
       }
       this.fail('upsert', e);

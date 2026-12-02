@@ -40,7 +40,7 @@ export class GelfMessageTooLargeError extends Error {
   constructor(readonly requiredChunks: number) {
     super(
       `GELF message needs ${requiredChunks} chunks, more than the ${GELF_MAX_CHUNKS} the protocol allows; `
-      + 'send it over TCP, or reduce what the record carries',
+        + 'send it over TCP, or reduce what the record carries',
     );
     this.name = 'GelfMessageTooLargeError';
   }
@@ -52,11 +52,7 @@ export class GelfMessageTooLargeError extends Error {
  * Returns the payload unchanged, as a single datagram, when it fits — an
  * unchunked message is what a receiver prefers, and most records fit.
  */
-export function chunkGelfDatagram(
-  payload: Uint8Array,
-  messageId: Uint8Array,
-  maxChunkBytes: number,
-): Uint8Array[] {
+export function chunkGelfDatagram(payload: Uint8Array, messageId: Uint8Array, maxChunkBytes: number): Uint8Array[] {
   if (payload.length <= maxChunkBytes) return [payload];
 
   const bodyBytes = maxChunkBytes - GELF_CHUNK_HEADER_BYTES;

@@ -98,7 +98,7 @@ describe('documentation frontmatter', () => {
     expect(
       pages.length,
       `Found ${pages.length} documentation pages under the docs content root. The tree moved `
-      + 'or the walk broke, and the assertion below is filtering an empty list.',
+        + 'or the walk broke, and the assertion below is filtering an empty list.',
     ).toBeGreaterThan(400);
   });
 
@@ -113,8 +113,8 @@ describe('documentation frontmatter', () => {
     expect(
       parseFailure(`description: ${value}`),
       'Bun.YAML.parse accepted an unquoted description containing a colon and a space. That '
-      + 'is the exact input that stopped `astro build` in #1525, so if the parser now takes '
-      + 'it this guard no longer covers the defect it was written for.',
+        + 'is the exact input that stopped `astro build` in #1525, so if the parser now takes '
+        + 'it this guard no longer covers the defect it was written for.',
     ).not.toBeNull();
     expect(
       parseFailure(`description: ${JSON.stringify(value)}`),
@@ -138,16 +138,16 @@ describe('documentation frontmatter', () => {
     expect(
       withFrontmatter,
       'Almost no page appears to have frontmatter. The `---` scan stopped matching, so the '
-      + 'parse assertion below runs over nothing.',
+        + 'parse assertion below runs over nothing.',
     ).toBeGreaterThan(400);
 
     expect(
       failures,
       'These pages have frontmatter YAML cannot parse, which fails `astro build` during '
-      + 'content sync before a single page renders — and the only workflow that builds the '
-      + 'site runs on `main`, at release time. The usual cause is a colon followed by a '
-      + 'space inside an unquoted value, which YAML reads as a nested mapping: wrap the '
-      + 'value in double quotes (#1525).',
+        + 'content sync before a single page renders — and the only workflow that builds the '
+        + 'site runs on `main`, at release time. The usual cause is a colon followed by a '
+        + 'space inside an unquoted value, which YAML reads as a nested mapping: wrap the '
+        + 'value in double quotes (#1525).',
     ).toEqual([]);
   });
 });

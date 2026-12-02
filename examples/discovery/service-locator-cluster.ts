@@ -6,28 +6,17 @@
  *
  *   bun run examples/discovery/service-locator-cluster.ts
  */
-import {
-  Actor,
-  ActorSystem,
-} from '../../src/index.js';
-import {
-  Cluster,
-  ClusterOptions,
-  InMemoryTransport,
-  NodeAddress,
-} from '../../src/cluster/index.js';
-import {
-  Listing,
-  ReceptionistId,
-  ReceptionistOptions,
-  Subscribe,
-  Register,
-  ServiceKey,
-} from '../../src/discovery/index.js';
+import { Actor, ActorSystem } from '../../src/index.js';
+import { Cluster, ClusterOptions, InMemoryTransport, NodeAddress } from '../../src/cluster/index.js';
+import { Listing, ReceptionistId, ReceptionistOptions, Subscribe, Register, ServiceKey } from '../../src/discovery/index.js';
 
 class Worker extends Actor<string> {
-  constructor(private readonly host: string) { super(); }
-  override onReceive(m: string): void { console.log(`[worker@${this.host}] got ${m}`); }
+  constructor(private readonly host: string) {
+    super();
+  }
+  override onReceive(m: string): void {
+    console.log(`[worker@${this.host}] got ${m}`);
+  }
 }
 
 class StreamClient extends Actor<Listing<string>> {
@@ -37,7 +26,11 @@ class StreamClient extends Actor<Listing<string>> {
   }
 }
 
-async function startNode(host: string, port: number, seeds: string[] = []): Promise<{ sys: ActorSystem; cluster: Cluster; name: string }> {
+async function startNode(
+  host: string,
+  port: number,
+  seeds: string[] = [],
+): Promise<{ sys: ActorSystem; cluster: Cluster; name: string }> {
   const sys = ActorSystem.create('service-locator');
   const clusterOptions = ClusterOptions.create()
     .withHost(host)
@@ -85,7 +78,10 @@ async function main(): Promise<void> {
   // Wait for gossip to drop C's worker from the view.
   await Bun.sleep(500);
 
-  for (const node of [nodeA, nodeB]) { await node.cluster.leave(); await node.sys.terminate(); }
+  for (const node of [nodeA, nodeB]) {
+    await node.cluster.leave();
+    await node.sys.terminate();
+  }
 }
 
 void main();

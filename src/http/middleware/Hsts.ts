@@ -96,9 +96,9 @@ function configuredMaxAge(config: Config, key: string): number {
   if (maxAge >= 0 && maxAge < MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS) {
     throw new ConfigError(
       `Config at "${key}" must be at least ${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS} (one day, in seconds), got ${maxAge}.  `
-      + 'max-age=0 tells every browser to forget its HSTS pin, and a shorter pin than a day lapses before a '
-      + 'visitor comes back the next day, so a configuration file may not set either for every hsts() route '
-      + 'in the process.  A shorter max-age is set in code, with withMaxAge(...).',
+        + 'max-age=0 tells every browser to forget its HSTS pin, and a shorter pin than a day lapses before a '
+        + 'visitor comes back the next day, so a configuration file may not set either for every hsts() route '
+        + 'in the process.  A shorter max-age is set in code, with withMaxAge(...).',
     );
   }
   return maxAge;
@@ -129,7 +129,8 @@ export function strictTransportSecurity(options: HstsOptions = {}): Middleware {
   // `withX` on it must not reach a middleware it was already handed to.
   const routeOptions: Partial<HstsOptionsType> = { ...(options as Partial<HstsOptionsType>) };
   return configAwareMiddleware(ConfigKeys.http.hsts.root, (config) =>
-    headerDecorator({ 'strict-transport-security': hstsHeaderValue(resolveHsts(routeOptions, config)) }));
+    headerDecorator({ 'strict-transport-security': hstsHeaderValue(resolveHsts(routeOptions, config)) }),
+  );
 }
 
 /** Short alias for {@link strictTransportSecurity}. */

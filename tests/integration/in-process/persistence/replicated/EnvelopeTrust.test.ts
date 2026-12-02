@@ -94,7 +94,9 @@ class TrustCounter extends ReplicatedEventSourcedActor<Command, Event, State> {
   /** Per-test override of the history ceiling; 0 means "leave the default". */
   static observedEventsCeiling = 0;
 
-  initialState(): State { return { value: 0 }; }
+  initialState(): State {
+    return { value: 0 };
+  }
 
   onEvent(state: State, event: Event): State {
     appliedAmounts.push(event.n);
@@ -111,14 +113,16 @@ class TrustCounter extends ReplicatedEventSourcedActor<Command, Event, State> {
   }
 
   protected override maxObservedEvents(): number {
-    return TrustCounter.observedEventsCeiling > 0
-      ? TrustCounter.observedEventsCeiling
-      : super.maxObservedEvents();
+    return TrustCounter.observedEventsCeiling > 0 ? TrustCounter.observedEventsCeiling : super.maxObservedEvents();
   }
 
   /** Test hooks — the fields the fix touches are private, the snapshot is not. */
-  publishSnapshot(): Promise<void> { return this.saveSnapshot(); }
-  get replica(): string { return this.replicaId; }
+  publishSnapshot(): Promise<void> {
+    return this.saveSnapshot();
+  }
+  get replica(): string {
+    return this.replicaId;
+  }
 }
 
 type LogRecord = { readonly level: string; readonly message: string };
@@ -137,19 +141,33 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   private record(level: string, message: string): void {
     this.sink.records.push({ level, message });
   }
 
-  debug(message: string): void { this.record('debug', message); }
-  info(message: string): void { this.record('info', message); }
-  warn(message: string): void { this.record('warn', message); }
-  error(message: string): void { this.record('error', message); }
+  debug(message: string): void {
+    this.record('debug', message);
+  }
+  info(message: string): void {
+    this.record('info', message);
+  }
+  warn(message: string): void {
+    this.record('warn', message);
+  }
+  error(message: string): void {
+    this.record('error', message);
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 type Replica = {
@@ -194,16 +212,14 @@ async function startReplica(name: string, port: number, storage?: ReplicaStorage
   // the *second* `preStart` of the same entity, and `> 0` is already true of
   // the incarnation that has just stopped.
   const preStartsBefore = preStartSuccesses;
-  const ref = system.spawn(
-    () => {
-      const created = new TrustCounter();
-      instance = created;
-      return created as unknown as Actor<Command>;
-    },
-    'counter',
-  );
+  const ref = system.spawn(() => {
+    const created = new TrustCounter();
+    instance = created;
+    return created as unknown as Actor<Command>;
+  }, 'counter');
   await awaitCondition(() => !!instance && preStartSuccesses > preStartsBefore, {
-    ...WAIT, label: `${name}: the replica finished preStart`,
+    ...WAIT,
+    label: `${name}: the replica finished preStart`,
   });
   return { system, cluster, ref, instance, journal, snapshotStore, logger };
 }
@@ -224,9 +240,7 @@ async function stopReplica(replica: Replica): Promise<void> {
  * The returned `Replica` carries a *fresh* `RecordingLogger`, so a `WARN`
  * counted after this call cannot be one the previous incarnation emitted.
  */
-async function restartReplica(
-  replica: Replica, name: string, port: number, storage: ReplicaStorage,
-): Promise<Replica> {
+async function restartReplica(replica: Replica, name: string, port: number, storage: ReplicaStorage): Promise<Replica> {
   await stopReplica(replica);
   return startReplica(name, port, storage);
 }
@@ -247,14 +261,13 @@ function resetSpies(): void {
  * only connects addresses somebody sends to, and neither has the other as a
  * seed. So the only delivery into the receiver is the `tell` the test makes.
  */
-async function harvestVictimEnvelope(
-  port: number, amount: number,
-): Promise<ReplicatedEventEnvelope<Event>> {
+async function harvestVictimEnvelope(port: number, amount: number): Promise<ReplicatedEventEnvelope<Event>> {
   const victim = await startReplica('trust-victim', port);
   try {
     victim.ref.tell({ kind: 'add', n: amount });
     await awaitCondition(() => appliedAmounts.includes(amount), {
-      ...WAIT, label: "the victim's own event was folded",
+      ...WAIT,
+      label: "the victim's own event was folded",
     });
     const written = await victim.journal.read<ReplicatedEventEnvelope<Event>>(PERSISTENCE_ID, 1);
     const envelope = written.find((entry) => entry.event.event.n === amount)?.event;
@@ -277,7 +290,8 @@ async function harvestVictimEnvelope(
 async function drainWithSentinel(replica: Replica, marker: number): Promise<void> {
   replica.ref.tell({ kind: 'add', n: marker });
   await awaitCondition(() => appliedAmounts.includes(marker), {
-    ...WAIT, label: `the sentinel add(${marker}) was folded, so every earlier message is handled`,
+    ...WAIT,
+    label: `the sentinel add(${marker}) was folded, so every earlier message is handled`,
   });
 }
 
@@ -295,9 +309,7 @@ const TOPIC = `replicated-es:${PERSISTENCE_ID}`;
  * `EnvelopeAuthorship.test.ts` is about.
  */
 function deliverFromPeer(replica: Replica, envelope: unknown, sendingNode: string): void {
-  replica.ref.tell(
-    new PubSubEnvelope(TOPIC, envelope, NodeAddress.parse(sendingNode)) as unknown as Command,
-  );
+  replica.ref.tell(new PubSubEnvelope(TOPIC, envelope, NodeAddress.parse(sendingNode)) as unknown as Command);
 }
 
 const warningsMatching = (replica: Replica, needle: string): LogRecord[] =>
@@ -341,8 +353,7 @@ function expectPermanentRefusalWarning(message: string): void {
   for (const claim of REFUSAL_IS_PERMANENT_CLAIMS) {
     expect(message, 'the refusal WARN stopped saying the ceiling never lifts').toContain(claim);
   }
-  expect(message, 'the refusal WARN offers snapshot-and-compact as relief again')
-    .not.toMatch(RETRACTED_RELIEF);
+  expect(message, 'the refusal WARN offers snapshot-and-compact as relief again').not.toMatch(RETRACTED_RELIEF);
 }
 
 /**
@@ -377,7 +388,8 @@ describe('replicated envelope trust — event ids (#706)', () => {
       const rounds = 50;
       for (let round = 1; round <= rounds; round++) replica.ref.tell({ kind: 'add', n: round });
       await awaitCondition(() => appliedAmounts.length === rounds, {
-        ...WAIT, label: 'all fifty local events were folded',
+        ...WAIT,
+        label: 'all fifty local events were folded',
       });
 
       const journalled = await replica.journal.read<ReplicatedEventEnvelope<Event>>(PERSISTENCE_ID, 1);
@@ -435,10 +447,7 @@ describe('replicated envelope trust — event ids (#706)', () => {
       deliverFromPeer(replica, victimEnvelope, victimEnvelope.replica);
       await drainWithSentinel(replica, 9);
 
-      expect(
-        appliedAmounts,
-        "the victim's genuine event was suppressed by a pre-claimed deduplication key",
-      ).toContain(4_242);
+      expect(appliedAmounts, "the victim's genuine event was suppressed by a pre-claimed deduplication key").toContain(4_242);
       // The attacker's own event lands, as any member's honest write does —
       // which is what makes the case above a real pre-claim rather than a
       // message that was refused before its key was ever read.
@@ -499,9 +508,7 @@ describe('replicated envelope trust — shape validation (#706)', () => {
           what: 'the vc carries more entries than are accepted',
           envelope: {
             ...wellFormed,
-            vc: Object.fromEntries(
-              Array.from({ length: MAX_VECTOR_CLOCK_ENTRIES + 1 }, (_, index) => [`invented-${index}`, 1]),
-            ),
+            vc: Object.fromEntries(Array.from({ length: MAX_VECTOR_CLOCK_ENTRIES + 1 }, (_, index) => [`invented-${index}`, 1])),
           },
         },
         { what: 'a vc key is over-long', envelope: { ...wellFormed, vc: { ['x'.repeat(MAX_REPLICA_ID_LENGTH + 1)]: 1 } } },
@@ -528,28 +535,30 @@ describe('replicated envelope trust — shape validation (#706)', () => {
         const base = testCase.envelope as Record<string, unknown>;
         // Sent by the peer whose id the case claims, so authorship never
         // enters into it: every refusal below is the shape check's doing.
-        deliverFromPeer(replica, {
-          ...base,
-          // Both identity fields are made unique per case *after* the spread,
-          // and only where the case did not deliberately replace the shared
-          // value — spreading `base` last would silently restore
-          // `wellFormed`'s and put the collision back.
-          seqAtReplica: base.seqAtReplica === wellFormed.seqAtReplica ? 100 + index : base.seqAtReplica,
-          eventId: base.eventId === wellFormed.eventId
-            ? `${peerReplica}#${index.toString(16).padStart(REPLICATED_EVENT_ID_ENTROPY_CHARACTERS, '0')}`
-            : base.eventId,
-          event: { kind: 'added', n: amountFor(index) },
-        }, peerReplica);
+        deliverFromPeer(
+          replica,
+          {
+            ...base,
+            // Both identity fields are made unique per case *after* the spread,
+            // and only where the case did not deliberately replace the shared
+            // value — spreading `base` last would silently restore
+            // `wellFormed`'s and put the collision back.
+            seqAtReplica: base.seqAtReplica === wellFormed.seqAtReplica ? 100 + index : base.seqAtReplica,
+            eventId:
+              base.eventId === wellFormed.eventId
+                ? `${peerReplica}#${index.toString(16).padStart(REPLICATED_EVENT_ID_ENTROPY_CHARACTERS, '0')}`
+                : base.eventId,
+            event: { kind: 'added', n: amountFor(index) },
+          },
+          peerReplica,
+        );
       });
       await drainWithSentinel(replica, 9);
 
       const absorbed = hostile
         .filter((_testCase, index) => appliedAmounts.includes(amountFor(index)))
         .map((testCase) => testCase.what);
-      expect(
-        absorbed,
-        'these malformed envelopes reached onEvent — state was mutated before the shape was checked',
-      ).toEqual([]);
+      expect(absorbed, 'these malformed envelopes reached onEvent — state was mutated before the shape was checked').toEqual([]);
       expect(
         preStartSuccesses,
         'the actor restarted, so a malformed envelope escaped into supervision instead of being dropped',
@@ -693,8 +702,7 @@ describe('replicated envelope trust — the ceiling survives a snapshot and a re
       // The relief the old prose offered, measured. A snapshot here is not a
       // checkpoint that lets the history be dropped: it *is* the history,
       // three peer events and two local persists, written out whole.
-      expect(stored.toNullable()!.state.events, 'the snapshot shed events')
-        .toHaveLength(5);
+      expect(stored.toNullable()!.state.events, 'the snapshot shed events').toHaveLength(5);
 
       replica = await restartReplica(replica, 'trust-permanent', 70_508, replica);
       // A fresh instance and a fresh logger: the `WARN` is latched per
@@ -704,8 +712,7 @@ describe('replicated envelope trust — the ceiling survives a snapshot and a re
 
       deliverFromPeer(replica, envelopeAt(5), peerReplica);
       await drainWithSentinel(replica, 17);
-      expect(appliedAmounts, 'the restart admitted a remote event the ceiling had refused')
-        .not.toContain(305);
+      expect(appliedAmounts, 'the restart admitted a remote event the ceiling had refused').not.toContain(305);
       const afterRestart = warningsMatching(replica, 'maxObservedEvents()');
       expect(afterRestart, 'the refusal did not survive the restart').toHaveLength(1);
       expect(afterRestart[0]!.message).toContain('refused');
@@ -761,9 +768,16 @@ describe('replicated envelope trust — replica id bound (#706)', () => {
     resetSpies();
     let failure: unknown = null;
     class OverLongReplica extends TrustCounter {
-      override get replicaId(): string { return 'r'.repeat(MAX_REPLICA_ID_LENGTH + 1); }
+      override get replicaId(): string {
+        return 'r'.repeat(MAX_REPLICA_ID_LENGTH + 1);
+      }
       override async preStart(): Promise<void> {
-        try { await super.preStart(); } catch (error) { failure = error; throw error; }
+        try {
+          await super.preStart();
+        } catch (error) {
+          failure = error;
+          throw error;
+        }
       }
     }
     const system = ActorSystem.create('trust-longid', ActorSystemOptions.create().withLogger(new RecordingLogger()));
@@ -778,7 +792,8 @@ describe('replicated envelope trust — replica id bound (#706)', () => {
     try {
       system.spawn(() => new OverLongReplica() as unknown as Actor<Command>, 'counter');
       await awaitCondition(() => failure !== null, {
-        ...WAIT, label: 'the over-long replicaId was refused at preStart',
+        ...WAIT,
+        label: 'the over-long replicaId was refused at preStart',
       });
       expect(String(failure)).toContain('replicaId must be a non-empty string');
       expect(preStartSuccesses).toBe(0);

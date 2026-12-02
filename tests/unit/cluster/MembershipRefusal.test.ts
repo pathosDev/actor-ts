@@ -59,8 +59,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -72,9 +80,7 @@ afterEach(async () => {
  */
 async function startNode(systemName: string, port: number, downing?: DowningProvider): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, SELF_HOST, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const transport = new InMemoryTransport(address);
   const sent: WireMessage[] = [];
@@ -113,7 +119,10 @@ const nextSequence = (): number => {
 
 function gossip(cluster: Cluster, sender: NodeAddress, members: MemberData[]): void {
   internals(cluster).handleWire(sender, {
-    kind: 'gossip', from: sender.toJSON(), sequence: nextSequence(), members,
+    kind: 'gossip',
+    from: sender.toJSON(),
+    sequence: nextSequence(),
+    members,
   });
 }
 
@@ -170,7 +179,10 @@ describe('the survivor answers the run it removed with a refusal (#940)', () => 
     const connection = new NodeAddress(run.systemName, run.host, run.port);
     lastHeartbeat += 1;
     internals(node.cluster).handleWire(connection, {
-      kind: 'heartbeat', from: run.toJSON(), seq: lastHeartbeat, ts: Date.now(),
+      kind: 'heartbeat',
+      from: run.toJSON(),
+      seq: lastHeartbeat,
+      ts: Date.now(),
     });
     expect(repliesOfKind(node, 'membership-refused')).toHaveLength(1);
 
@@ -179,7 +191,10 @@ describe('the survivor answers the run it removed with a refusal (#940)', () => 
     const elsewhere = peerRun('refusal-injected', 1, 9_490, 'run-1');
     lastHeartbeat += 1;
     internals(node.cluster).handleWire(connection, {
-      kind: 'heartbeat', from: elsewhere.toJSON(), seq: lastHeartbeat, ts: Date.now(),
+      kind: 'heartbeat',
+      from: elsewhere.toJSON(),
+      seq: lastHeartbeat,
+      ts: Date.now(),
     });
     expect(repliesOfKind(node, 'membership-refused')).toEqual([]);
   });
@@ -293,11 +308,13 @@ describe('every peer refusing is a settled view: the provider is asked at once (
     internals(node.cluster).failureDetectionTick();
 
     await awaitCondition(() => node.events.some((event) => event instanceof SelfRemoved), {
-      timeoutMs: 2_000, label: 'SelfRemoved was announced',
+      timeoutMs: 2_000,
+      label: 'SelfRemoved was announced',
     });
     expect(node.cluster.selfMember()?.status).toBe('removed');
-    const ownRemovals = node.events.filter((event) =>
-      event instanceof MemberRemoved && event.member.address.equals(node.cluster.selfAddress));
+    const ownRemovals = node.events.filter(
+      (event) => event instanceof MemberRemoved && event.member.address.equals(node.cluster.selfAddress),
+    );
     expect(ownRemovals).toHaveLength(1);
     expect(node.events.filter((event) => event instanceof SelfRemoved)).toHaveLength(1);
   });

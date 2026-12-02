@@ -1,14 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { match, P } from 'ts-pattern';
-import {
-  Either,
-  Left,
-  Right,
-  eitherOf,
-  eitherSequence,
-  left,
-  right,
-} from '../../../src/util/Either.js';
+import { Either, Left, Right, eitherOf, eitherSequence, left, right } from '../../../src/util/Either.js';
 
 describe('Either — Right (primary, right-biased)', () => {
   test('right wraps a value; flags report correctly', () => {
@@ -19,11 +11,15 @@ describe('Either — Right (primary, right-biased)', () => {
   });
 
   test('map transforms the Right value', () => {
-    expect(right(3).map(n => n * 2).getOrElse(0)).toBe(6);
+    expect(
+      right(3)
+        .map((n) => n * 2)
+        .getOrElse(0),
+    ).toBe(6);
   });
 
   test('flatMap chains to another Either', () => {
-    const ok = right(5).flatMap<string, number>(n => right(n + 1));
+    const ok = right(5).flatMap<string, number>((n) => right(n + 1));
     expect((ok as Right<number>).value).toBe(6);
     const bad = right(5).flatMap<string, number>(() => left('err'));
     expect(bad.isLeft()).toBe(true);
@@ -35,7 +31,12 @@ describe('Either — Right (primary, right-biased)', () => {
   });
 
   test('fold applies onRight', () => {
-    expect(right(7).fold(() => 'L', v => `R:${v}`)).toBe('R:7');
+    expect(
+      right(7).fold(
+        () => 'L',
+        (v) => `R:${v}`,
+      ),
+    ).toBe('R:7');
   });
 
   test('swap turns Right into Left', () => {
@@ -53,13 +54,18 @@ describe('Either — Right (primary, right-biased)', () => {
   });
 
   test('bimap on Right applies only onRight', () => {
-    const either = right(10).bimap(() => 'never', (n) => n * 3);
+    const either = right(10).bimap(
+      () => 'never',
+      (n) => n * 3,
+    );
     expect((either as Right<number>).value).toBe(30);
   });
 
   test('forEach on Right runs the side-effect', () => {
     const box: { seen: number | null } = { seen: null };
-    right(7).forEach((n) => { box.seen = n; });
+    right(7).forEach((n) => {
+      box.seen = n;
+    });
     expect(box.seen).toBe(7);
   });
 
@@ -68,7 +74,10 @@ describe('Either — Right (primary, right-biased)', () => {
     expect((result as Right<number>).value).toBe(1);
     // Thunk variant — never called.
     let called = 0;
-    const r2 = right(1).orElse(() => { called++; return right(99) as Either<never, number>; });
+    const r2 = right(1).orElse(() => {
+      called++;
+      return right(99) as Either<never, number>;
+    });
     expect((r2 as Right<number>).value).toBe(1);
     expect(called).toBe(0);
   });
@@ -92,7 +101,7 @@ describe('Either — Left (alternative)', () => {
 
   test('map passes Left through untouched', () => {
     const either: Either<string, number> = left('err');
-    expect(either.map(n => n * 2)).toBe(either as Either<string, number>);
+    expect(either.map((n) => n * 2)).toBe(either as Either<string, number>);
   });
 
   test('flatMap passes Left through untouched', () => {
@@ -100,7 +109,7 @@ describe('Either — Left (alternative)', () => {
     // `Left.flatMap` types its callback `(r: never) => …`, so `R2` infers as
     // `never` and the result is an `Either<string, never>`.  The claim here is
     // reference identity, not the right-hand type.
-    expect<unknown>(either.flatMap(n => right(n))).toBe(either);
+    expect<unknown>(either.flatMap((n) => right(n))).toBe(either);
   });
 
   test('mapLeft transforms the Left value', () => {
@@ -109,12 +118,20 @@ describe('Either — Left (alternative)', () => {
   });
 
   test('bimap on Left applies only onLeft', () => {
-    const either = left(1).bimap((n) => n + 1, () => 'never');
+    const either = left(1).bimap(
+      (n) => n + 1,
+      () => 'never',
+    );
     expect((either as Left<number>).value).toBe(2);
   });
 
   test('fold applies onLeft', () => {
-    expect(left('bad').fold(l => `L:${l}`, () => 'R')).toBe('L:bad');
+    expect(
+      left('bad').fold(
+        (l) => `L:${l}`,
+        () => 'R',
+      ),
+    ).toBe('L:bad');
   });
 
   test('swap turns Left into Right', () => {
@@ -140,7 +157,9 @@ describe('Either — Left (alternative)', () => {
 
   test('forEach on Left is a no-op', () => {
     let calls = 0;
-    (left('x') as Either<string, number>).forEach(() => { calls++; });
+    (left('x') as Either<string, number>).forEach(() => {
+      calls++;
+    });
     expect(calls).toBe(0);
   });
 });
@@ -148,7 +167,9 @@ describe('Either — Left (alternative)', () => {
 describe('Either — factories and helpers', () => {
   test('eitherOf captures a throwing thunk as Left', () => {
     expect(eitherOf(() => 1 + 1).getOrElse(-1)).toBe(2);
-    const either = eitherOf<number>(() => { throw new Error('x'); });
+    const either = eitherOf<number>(() => {
+      throw new Error('x');
+    });
     expect(either.isLeft()).toBe(true);
     expect((either as Left<Error>).value.message).toBe('x');
   });
@@ -158,15 +179,21 @@ describe('Either — factories and helpers', () => {
     // The helper must wrap them so callers always get an Error on the
     // Left side, otherwise downstream consumers handling `Error.message`
     // would crash on a raw string.
-    const e1 = eitherOf(() => { throw 'plain-string'; });
+    const e1 = eitherOf(() => {
+      throw 'plain-string';
+    });
     expect(e1.isLeft()).toBe(true);
     expect((e1 as Left<Error>).value).toBeInstanceOf(Error);
     expect((e1 as Left<Error>).value.message).toBe('plain-string');
 
-    const e2 = eitherOf(() => { throw 42; });
+    const e2 = eitherOf(() => {
+      throw 42;
+    });
     expect((e2 as Left<Error>).value.message).toBe('42');
 
-    const e3 = eitherOf(() => { throw { code: 'X' }; });
+    const e3 = eitherOf(() => {
+      throw { code: 'X' };
+    });
     // The default toString of a plain object — pin behaviour, not value.
     expect((e3 as Left<Error>).value).toBeInstanceOf(Error);
   });

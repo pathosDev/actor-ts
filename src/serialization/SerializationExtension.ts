@@ -2,10 +2,7 @@ import { createHash } from 'node:crypto';
 import { type Extension, type ExtensionId, extensionId } from '../Extension.js';
 import { CborSerializer } from './CborSerializer.js';
 import { JsonSerializer } from './JsonSerializer.js';
-import {
-  readReadConstraintsOptionsFromConfig,
-  type ReadConstraintsOptions,
-} from './ReadConstraintsOptions.js';
+import { readReadConstraintsOptionsFromConfig, type ReadConstraintsOptions } from './ReadConstraintsOptions.js';
 import {
   readSerializationBindingsOptionsFromConfig,
   SerializationBindingsOptionsValidator,
@@ -69,7 +66,9 @@ export class SerializationExtension implements Extension {
   }
 
   /** The serializer used for values with no explicit class binding.  Defaults to JSON. */
-  get defaultSerializer(): Serializer { return this._default; }
+  get defaultSerializer(): Serializer {
+    return this._default;
+  }
 
   /** Set the fallback serializer.  Wins over `default-serializer` from configuration. */
   setDefault(serializer: Serializer): void {
@@ -82,9 +81,7 @@ export class SerializationExtension implements Extension {
   register(serializer: Serializer): void {
     const existing = this.byId.get(serializer.id);
     if (existing && existing !== serializer) {
-      throw new SerializationError(
-        `Serializer id ${serializer.id} already registered as "${existing.name}"`,
-      );
+      throw new SerializationError(`Serializer id ${serializer.id} already registered as "${existing.name}"`);
     }
     this.byId.set(serializer.id, serializer);
     this.applyConfiguredBindings();
@@ -142,8 +139,14 @@ export class SerializationExtension implements Extension {
         unresolved.push(`${className}: serializer ${JSON.stringify(reference)} is not registered, or its name is ambiguous`);
       }
     }
-    if (this.configuredDefault !== undefined && !this.defaultSetInCode && this.resolveReference(this.configuredDefault) === undefined) {
-      unresolved.push(`default-serializer: serializer ${JSON.stringify(this.configuredDefault)} is not registered, or its name is ambiguous`);
+    if (
+      this.configuredDefault !== undefined
+      && !this.defaultSetInCode
+      && this.resolveReference(this.configuredDefault) === undefined
+    ) {
+      unresolved.push(
+        `default-serializer: serializer ${JSON.stringify(this.configuredDefault)} is not registered, or its name is ambiguous`,
+      );
     }
     return unresolved;
   }
@@ -295,7 +298,9 @@ export class SerializationExtension implements Extension {
    */
   onBindingsChanged(listener: () => void): () => void {
     this.changeListeners.add(listener);
-    return () => { this.changeListeners.delete(listener); };
+    return () => {
+      this.changeListeners.delete(listener);
+    };
   }
 
   private notifyChanged(): void {
@@ -306,8 +311,9 @@ export class SerializationExtension implements Extension {
 /** ExtensionId for the stock serialisation registry — install via `system.extension(...)`. */
 export const SerializationExtensionId: ExtensionId<SerializationExtension> = extensionId(
   'SerializationExtension',
-  (system) => new SerializationExtension(
-    readReadConstraintsOptionsFromConfig(system.config),
-    readSerializationBindingsOptionsFromConfig(system.config),
-  ),
+  (system) =>
+    new SerializationExtension(
+      readReadConstraintsOptionsFromConfig(system.config),
+      readSerializationBindingsOptionsFromConfig(system.config),
+    ),
 );

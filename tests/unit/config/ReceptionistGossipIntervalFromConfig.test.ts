@@ -48,8 +48,12 @@ interface ClusterInternals {
 
 /** Keeps every message it receives. */
 class Observer extends Actor<unknown> {
-  constructor(private readonly received: unknown[]) { super(); }
-  override onReceive(message: unknown): void { this.received.push(message); }
+  constructor(private readonly received: unknown[]) {
+    super();
+  }
+  override onReceive(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
 /**
@@ -89,7 +93,11 @@ async function startNode(systemName: string, port: number, hocon: string): Promi
 }
 
 async function stopNode(node: Node): Promise<void> {
-  try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
+  try {
+    await node.cluster.leave();
+  } catch {
+    /* teardown is best-effort */
+  }
   await node.system.terminate();
 }
 
@@ -129,8 +137,7 @@ const pushes = (node: Node): number => node.frames.filter((kind) => kind === REC
 
 describe('ReceptionistId.start applies actor-ts.cluster.receptionist.gossip-interval (#842)', () => {
   test('the key paces the receptionist gossip', async () => {
-    const node = await startNode('receptionist-config-interval', 64_721,
-      'actor-ts.cluster.receptionist.gossip-interval = 250ms');
+    const node = await startNode('receptionist-config-interval', 64_721, 'actor-ts.cluster.receptionist.gossip-interval = 250ms');
     introducePeer(node, 64_722);
     await startReceptionist(node);
     const before = pushes(node);
@@ -148,8 +155,7 @@ describe('ReceptionistId.start applies actor-ts.cluster.receptionist.gossip-inte
   test('the cluster gossip-interval does not pace it', async () => {
     // The receptionist has a timer of its own, at its own key's 1 s default,
     // and does not follow the cluster's cadence.
-    const node = await startNode('receptionist-config-own-timer', 64_723,
-      'actor-ts.cluster.gossip-interval = 100ms');
+    const node = await startNode('receptionist-config-own-timer', 64_723, 'actor-ts.cluster.gossip-interval = 100ms');
     introducePeer(node, 64_724);
     await startReceptionist(node);
     const receptionistBefore = pushes(node);
@@ -167,8 +173,7 @@ describe('ReceptionistId.start applies actor-ts.cluster.receptionist.gossip-inte
   });
 
   test('an explicit option outranks the key', async () => {
-    const node = await startNode('receptionist-config-explicit', 64_725,
-      'actor-ts.cluster.receptionist.gossip-interval = 250ms');
+    const node = await startNode('receptionist-config-explicit', 64_725, 'actor-ts.cluster.receptionist.gossip-interval = 250ms');
     introducePeer(node, 64_726);
     const receptionistOptions = ReceptionistOptions.create().withGossipIntervalMs(500);
     await startReceptionist(node, receptionistOptions);

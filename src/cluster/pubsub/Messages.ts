@@ -41,7 +41,10 @@ export class Subscribe {
 
 /** Unsubscribe a local actor from a topic. */
 export class Unsubscribe {
-  constructor(public readonly topic: string, public readonly ref: ActorRef) {}
+  constructor(
+    public readonly topic: string,
+    public readonly ref: ActorRef,
+  ) {}
 }
 
 /** Remove every subscription the actor holds on this mediator. */
@@ -143,14 +146,15 @@ export class AuthenticatedPubSubMessage {
 }
 
 /** Sent back from Subscribe/Unsubscribe when the registry has been updated. */
-export class SubscribeAcknowledgment { constructor(public readonly subscribe: Subscribe) {} }
-export class UnsubscribeAcknowledgment { constructor(public readonly unsubscribe: Unsubscribe) {} }
+export class SubscribeAcknowledgment {
+  constructor(public readonly subscribe: Subscribe) {}
+}
+export class UnsubscribeAcknowledgment {
+  constructor(public readonly unsubscribe: Unsubscribe) {}
+}
 
 /** Which cap refused a {@link Subscribe} — named after the option that set it. */
-export type PubSubSubscribeRejectionReason =
-  | 'maxSubscribersPerTopic'
-  | 'maxTopics'
-  | 'maxTopicNameLength';
+export type PubSubSubscribeRejectionReason = 'maxSubscribersPerTopic' | 'maxTopics' | 'maxTopicNameLength';
 
 /**
  * Refusal sent instead of a {@link SubscribeAcknowledgment} when a mediator
@@ -174,8 +178,12 @@ export class SubscribeRejected {
 }
 
 /** Query the current per-topic subscriber counts (local + remote). */
-export class GetTopics { constructor(public readonly replyTo: ActorRef) {} }
-export class CurrentTopics { constructor(public readonly topics: ReadonlyArray<string>) {} }
+export class GetTopics {
+  constructor(public readonly replyTo: ActorRef) {}
+}
+export class CurrentTopics {
+  constructor(public readonly topics: ReadonlyArray<string>) {}
+}
 
 /* ============================ Internal wire ============================== */
 
@@ -226,11 +234,20 @@ export type PubSubPublishOneMessage = {
   readonly body: unknown;
 };
 
-export type PubSubWireMessage =
-  | PubSubGossipMessage
-  | PubSubPublishMessage
-  | PubSubPublishOneMessage;
+export type PubSubWireMessage = PubSubGossipMessage | PubSubPublishMessage | PubSubPublishOneMessage;
 
 // The framework's own messages, exempt from the message-boundary check
 // (#1386): each crosses the boundaries it needs to by its own mechanism.
-markFrameworkMessage(Subscribe, Unsubscribe, UnsubscribeAll, Publish, PubSubEnvelope, AuthenticatedPubSubMessage, SubscribeAcknowledgment, UnsubscribeAcknowledgment, SubscribeRejected, GetTopics, CurrentTopics);
+markFrameworkMessage(
+  Subscribe,
+  Unsubscribe,
+  UnsubscribeAll,
+  Publish,
+  PubSubEnvelope,
+  AuthenticatedPubSubMessage,
+  SubscribeAcknowledgment,
+  UnsubscribeAcknowledgment,
+  SubscribeRejected,
+  GetTopics,
+  CurrentTopics,
+);

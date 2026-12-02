@@ -14,8 +14,10 @@ describe('resolveBrokerPoisonMessagePolicy (#991)', () => {
   });
 
   test('a set leaf wins over its default', () => {
-    expect(resolveBrokerPoisonMessagePolicy({ deadLetter: { maxAttempts: 2, action: 'drop' } }))
-      .toEqual({ maxAttempts: 2, action: 'drop' });
+    expect(resolveBrokerPoisonMessagePolicy({ deadLetter: { maxAttempts: 2, action: 'drop' } })).toEqual({
+      maxAttempts: 2,
+      action: 'drop',
+    });
   });
 });
 

@@ -169,6 +169,6 @@ export function readStoreEnum<T>(config: Config, path: string, values: Readonly<
   const codeSpelling = Object.entries(values).find(([, value]) => value === raw);
   throw new ConfigError(
     `${path} must be one of ${Object.keys(values).join(' | ')} (got ${JSON.stringify(raw)})`
-    + (codeSpelling === undefined ? '' : ` — that is how code spells it; in a config file, write ${codeSpelling[0]}`),
+      + (codeSpelling === undefined ? '' : ` — that is how code spells it; in a config file, write ${codeSpelling[0]}`),
   );
 }

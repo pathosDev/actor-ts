@@ -13,13 +13,7 @@ import { ActorSystemOptions } from '../../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import { Cluster } from '../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../src/cluster/ClusterOptions.js';
-import {
-  CurrentClusterState,
-  MemberJoined,
-  MemberUp,
-  SelfUp,
-  type ClusterEvent,
-} from '../../../../src/cluster/ClusterEvents.js';
+import { CurrentClusterState, MemberJoined, MemberUp, SelfUp, type ClusterEvent } from '../../../../src/cluster/ClusterEvents.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import { InMemoryTransport } from '../../../../src/cluster/Transport.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
@@ -33,15 +27,21 @@ const running: Node[] = [];
 
 afterEach(async () => {
   for (const node of running.splice(0)) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
 async function startNode(port: number, seeds: ReadonlyArray<string>): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(SYSTEM, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(HOST)
@@ -59,7 +59,9 @@ async function startNode(port: number, seeds: ReadonlyArray<string>): Promise<No
 /** Both nodes up, seen from `cluster` — the state a late subscriber should be told about. */
 async function awaitTwoUpMembers(cluster: Cluster, label: string): Promise<void> {
   await awaitCondition(() => cluster.upMembers().length === 2, {
-    timeoutMs: 4_000, intervalMs: 20, label,
+    timeoutMs: 4_000,
+    intervalMs: 20,
+    label,
   });
 }
 
@@ -70,7 +72,9 @@ describe('a late subscriber sees the converged cluster (#161)', () => {
     await awaitTwoUpMembers(second.cluster, 'the joining node saw both members up');
 
     const seen: ClusterEvent[] = [];
-    second.cluster.subscribe((event) => { seen.push(event); });
+    second.cluster.subscribe((event) => {
+      seen.push(event);
+    });
 
     const joined = seen
       .filter((event): event is MemberJoined => event instanceof MemberJoined)
@@ -89,13 +93,19 @@ describe('a late subscriber sees the converged cluster (#161)', () => {
     await awaitTwoUpMembers(second.cluster, 'the joining node saw both members up');
 
     const seen: ClusterEvent[] = [];
-    second.cluster.subscribe((event) => { seen.push(event); }, { replayMode: 'snapshot' });
+    second.cluster.subscribe(
+      (event) => {
+        seen.push(event);
+      },
+      { replayMode: 'snapshot' },
+    );
 
     expect(seen.length).toBe(1);
     const snapshot = seen[0] as CurrentClusterState;
     expect(snapshot).toBeInstanceOf(CurrentClusterState);
     expect(snapshot.members.map((member) => member.address.toString())).toEqual([
-      `${SYSTEM}@${HOST}:55311`, `${SYSTEM}@${HOST}:55312`,
+      `${SYSTEM}@${HOST}:55311`,
+      `${SYSTEM}@${HOST}:55312`,
     ]);
     expect(snapshot.unreachable).toEqual([]);
     // Lowest address leads, and both nodes must name the same one.

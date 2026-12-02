@@ -150,18 +150,17 @@ function drainReadinessOnShutdown(shutdown: CoordinatedShutdown, registry: Healt
  * probes of one node disagree.  Never removed: once startup is over it
  * reports `true`, or `false` naming the task that failed.
  */
-export const HealthCheckExtensionId: ExtensionId<HealthCheckRegistry> =
-  extensionId<HealthCheckRegistry>(
-    'actor-ts/health-checks',
-    (system) => {
-      const registry = new HealthCheckRegistry(readHealthCheckRegistryOptionsFromConfig(system.config));
-      registry.addLiveness(() => actorSystemLiveness(system));
-      const startup = system.extension(CoordinatedStartupId);
-      if (startup.hasTasks) registry.addReadiness(() => startupReadiness(startup));
-      drainReadinessOnShutdown(system.extension(CoordinatedShutdownId), registry);
-      return registry;
-    },
-  );
+export const HealthCheckExtensionId: ExtensionId<HealthCheckRegistry> = extensionId<HealthCheckRegistry>(
+  'actor-ts/health-checks',
+  (system) => {
+    const registry = new HealthCheckRegistry(readHealthCheckRegistryOptionsFromConfig(system.config));
+    registry.addLiveness(() => actorSystemLiveness(system));
+    const startup = system.extension(CoordinatedStartupId);
+    if (startup.hasTasks) registry.addReadiness(() => startupReadiness(startup));
+    drainReadinessOnShutdown(system.extension(CoordinatedShutdownId), registry);
+    return registry;
+  },
+);
 
 /**
  * The registry every health consumer on this system shares — the place to

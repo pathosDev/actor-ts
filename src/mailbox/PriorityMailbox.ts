@@ -1,6 +1,6 @@
 import { match } from 'ts-pattern';
 import type { Envelope } from '../internal/Mailbox.js';
-import { DroppingMailbox, MailboxFullError, deadLetterDropsFor } from './DroppingMailbox.js';
+import { DroppingMailbox, deadLetterDropsFor } from './DroppingMailbox.js';
 import {
   PriorityMailboxOptionsValidator,
   type PriorityMailboxOptions,
@@ -239,7 +239,8 @@ export class PriorityMailbox<T = unknown> extends DroppingMailbox<T> {
   private insert(envelope: Envelope<T>): void {
     const priority = this.priorityOf(envelope.message);
     const entry: PriorityEntry<T> = { envelope, priority, sequence: this.sequence++ };
-    let low = 0, high = this.ordered.length;
+    let low = 0,
+      high = this.ordered.length;
     while (low < high) {
       const middle = (low + high) >>> 1;
       const item = this.ordered[middle]!;
@@ -289,9 +290,13 @@ export class PriorityMailbox<T = unknown> extends DroppingMailbox<T> {
     return undefined;
   }
 
-  override get size(): number { return this.ordered.length; }
+  override get size(): number {
+    return this.ordered.length;
+  }
 
-  override hasUserMessages(): boolean { return this.ordered.length > 0; }
+  override hasUserMessages(): boolean {
+    return this.ordered.length > 0;
+  }
 
   override drainUser(): Envelope<T>[] {
     const drained = this.ordered.map((entry) => entry.envelope);

@@ -106,7 +106,9 @@ describe('NodeHonoRunner — transport frame cap', () => {
       const created = createNodeWebSocket(options as { app: Hono });
       return {
         ...created,
-        injectWebSocket: (server: unknown) => { injected.push(server); },
+        injectWebSocket: (server: unknown) => {
+          injected.push(server);
+        },
       } as unknown as ReturnType<CreateNodeWebSocketFunction>;
     };
 

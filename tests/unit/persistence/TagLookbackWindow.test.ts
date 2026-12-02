@@ -49,7 +49,8 @@ describe('TagLookbackWindow', () => {
 
   test('keeps one mark per persistence id, and forgets it once it falls behind the window', () => {
     const window = TagLookbackWindow.startingAt(offsetStart, WINDOW_MS);
-    for (let sequenceNr = 1; sequenceNr <= 50; sequenceNr++) window.markDelivered(eventOf('busy', sequenceNr, 1_000 + sequenceNr));
+    for (let sequenceNr = 1; sequenceNr <= 50; sequenceNr++)
+      window.markDelivered(eventOf('busy', sequenceNr, 1_000 + sequenceNr));
     window.markDelivered(eventOf('quiet', 1, 1_000));
     expect(window.cursor().delivered).toHaveLength(2);
 
@@ -73,11 +74,9 @@ describe('TagLookbackWindow', () => {
     const plain: TagCursor = { timestamp: 10_000, persistenceId: 'b', sequenceNr: 1 };
     const window = TagLookbackWindow.resuming(plain, WINDOW_MS);
     expect(window.readFrom()).toEqual(plain);
-    expect(keysOf(window.admit([
-      tagged(eventOf('a', 1, 9_999)),
-      tagged(eventOf('b', 1, 10_000)),
-      tagged(eventOf('c', 1, 10_000)),
-    ]))).toEqual(['c#1']);
+    expect(
+      keysOf(window.admit([tagged(eventOf('a', 1, 9_999)), tagged(eventOf('b', 1, 10_000)), tagged(eventOf('c', 1, 10_000))])),
+    ).toEqual(['c#1']);
     // Carried in the saved cursor until it falls behind the window.
     expect(window.cursor().floor).toEqual(plain);
     window.markDelivered(eventOf('d', 1, 12_000));
@@ -90,36 +89,35 @@ describe('TagLookbackWindow', () => {
     const saved = JSON.parse(JSON.stringify(first.cursor())) as TagCursor;
 
     const resumed = TagLookbackWindow.resuming(saved, WINDOW_MS);
-    expect(keysOf(resumed.admit([
-      tagged(eventOf('a', 1, 9_500)),
-      tagged(eventOf('b', 1, 10_000)),
-    ]))).toEqual(['a#1']);
+    expect(keysOf(resumed.admit([tagged(eventOf('a', 1, 9_500)), tagged(eventOf('b', 1, 10_000))]))).toEqual(['a#1']);
   });
 
   test('a malformed mark in a loaded cursor is dropped, and an id spelled __proto__ is just an id', () => {
     const loaded = JSON.parse(
       '{"timestamp":10000,"persistenceId":"b","sequenceNr":1,"delivered":['
-      + '{"persistenceId":"__proto__","sequenceNr":3,"timestamp":9900},'
-      + '{"persistenceId":"x","sequenceNr":"9","timestamp":9900},'
-      + 'null]}',
+        + '{"persistenceId":"__proto__","sequenceNr":3,"timestamp":9900},'
+        + '{"persistenceId":"x","sequenceNr":"9","timestamp":9900},'
+        + 'null]}',
     ) as TagCursor;
     const window = TagLookbackWindow.resuming(loaded, WINDOW_MS);
-    expect(keysOf(window.admit([
-      tagged(eventOf('__proto__', 3, 9_900)),
-      tagged(eventOf('__proto__', 4, 9_950)),
-      tagged(eventOf('x', 1, 9_900)),
-    ]))).toEqual(['__proto__#4', 'x#1']);
+    expect(
+      keysOf(
+        window.admit([
+          tagged(eventOf('__proto__', 3, 9_900)),
+          tagged(eventOf('__proto__', 4, 9_950)),
+          tagged(eventOf('x', 1, 9_900)),
+        ]),
+      ),
+    ).toEqual(['__proto__#4', 'x#1']);
     expect(({} as Record<string, unknown>).sequenceNr).toBeUndefined();
   });
 
   test('a stream start offset is inclusive: the event at it is delivered, the one before it is not', () => {
     const start = offsetOfEvent(eventOf('m', 1, 10_000));
     const window = TagLookbackWindow.startingAt(start, WINDOW_MS);
-    expect(keysOf(window.admit([
-      tagged(eventOf('a', 1, 10_000)),
-      tagged(eventOf('m', 1, 10_000)),
-      tagged(eventOf('z', 1, 10_000)),
-    ]))).toEqual(['m#1', 'z#1']);
+    expect(
+      keysOf(window.admit([tagged(eventOf('a', 1, 10_000)), tagged(eventOf('m', 1, 10_000)), tagged(eventOf('z', 1, 10_000))])),
+    ).toEqual(['m#1', 'z#1']);
   });
 
   test('an event a single read returns twice is admitted once', () => {
@@ -129,8 +127,9 @@ describe('TagLookbackWindow', () => {
   });
 
   /** A probe on the private mark map: `cursor()` filters exactly, so only the map shows whether prune ran. */
-  const markIdsOf = (window: TagLookbackWindow): string[] =>
-    [...(window as unknown as { marks: Map<string, unknown> }).marks.keys()];
+  const markIdsOf = (window: TagLookbackWindow): string[] => [
+    ...(window as unknown as { marks: Map<string, unknown> }).marks.keys(),
+  ];
 
   describe('a loaded floor is validated before it is trusted', () => {
     test('a well-formed floor ahead of the lookback is where the next read starts, and nothing behind it is admitted', () => {
@@ -140,18 +139,19 @@ describe('TagLookbackWindow', () => {
         WINDOW_MS,
       );
       expect(window.readFrom()).toEqual(floor);
-      expect(keysOf(window.admit([
-        tagged(eventOf('a', 1, 9_400)),
-        tagged(eventOf('f', 2, 9_500)),
-        tagged(eventOf('g', 1, 9_600)),
-      ]))).toEqual(['g#1']);
+      expect(
+        keysOf(window.admit([tagged(eventOf('a', 1, 9_400)), tagged(eventOf('f', 2, 9_500)), tagged(eventOf('g', 1, 9_600))])),
+      ).toEqual(['g#1']);
       expect(window.cursor().floor).toEqual(floor);
     });
 
     test('a floor at an infinite stamp is dropped: the window does not wedge there', () => {
       const window = TagLookbackWindow.resuming(
         {
-          timestamp: 10_000, persistenceId: 'b', sequenceNr: 1, delivered: [],
+          timestamp: 10_000,
+          persistenceId: 'b',
+          sequenceNr: 1,
+          delivered: [],
           floor: { timestamp: Infinity, persistenceId: 'p', sequenceNr: 1 },
         },
         WINDOW_MS,
@@ -164,7 +164,7 @@ describe('TagLookbackWindow', () => {
     test('a floor whose persistence id is not a string is dropped', () => {
       const loaded = JSON.parse(
         '{"timestamp":10000,"persistenceId":"b","sequenceNr":1,"delivered":[],'
-        + '"floor":{"timestamp":9500,"persistenceId":1,"sequenceNr":1}}',
+          + '"floor":{"timestamp":9500,"persistenceId":1,"sequenceNr":1}}',
       ) as TagCursor;
       const window = TagLookbackWindow.resuming(loaded, WINDOW_MS);
       expect(window.readFrom()).toEqual({ ...offsetStart, timestamp: 9_000 });
@@ -174,7 +174,10 @@ describe('TagLookbackWindow', () => {
     test('a floor already behind the horizon is pruned on resume', () => {
       const window = TagLookbackWindow.resuming(
         {
-          timestamp: 10_000, persistenceId: 'b', sequenceNr: 1, delivered: [],
+          timestamp: 10_000,
+          persistenceId: 'b',
+          sequenceNr: 1,
+          delivered: [],
           floor: { timestamp: 5_000, persistenceId: 'a', sequenceNr: 1 },
         },
         WINDOW_MS,
@@ -205,10 +208,7 @@ describe('TagLookbackWindow', () => {
       const window = TagLookbackWindow.resuming(plain, WINDOW_MS);
       window.markDelivered(eventOf('c', 1, 11_000));
       expect(window.cursor().floor).toEqual(plain);
-      expect(keysOf(window.admit([
-        tagged(eventOf('a', 1, 10_000)),
-        tagged(eventOf('d', 1, 10_500)),
-      ]))).toEqual(['d#1']);
+      expect(keysOf(window.admit([tagged(eventOf('a', 1, 10_000)), tagged(eventOf('d', 1, 10_500))]))).toEqual(['d#1']);
     });
   });
 
@@ -241,7 +241,9 @@ describe('the push-driven eventsByTag stream around its catch-up read', () => {
     // Hold the catch-up read until the bus has published p2, so the bus event
     // arrives first and the catch-up then returns p1 *and* p2.
     let release: () => void = () => {};
-    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const read = journal.read.bind(journal);
     journal.read = (async (...args: Parameters<typeof read>) => {
       await gate;
@@ -275,7 +277,9 @@ describe('the push-driven eventsByPersistenceId stream around its catch-up read'
     const journal = new InMemoryJournal();
     await journal.append('p', [{ event: 'p1' }, { event: 'p2' }], 0);
     let release: () => void = () => {};
-    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const read = journal.read.bind(journal);
     journal.read = (async (...args: Parameters<typeof read>) => {
       await gate;

@@ -104,7 +104,9 @@ export const MariaDbJournalOptions = MariaDbJournalOptionsBuilder;
 
 /** The connection rules every MariaDB store shares — see `MariaDbOptionsValidatorBase`. */
 export class MariaDbJournalOptionsValidator extends MariaDbOptionsValidatorBase<MariaDbJournalOptionsType> {
-  constructor() { super('MariaDbJournalOptions'); }
+  constructor() {
+    super('MariaDbJournalOptions');
+  }
 
   protected rules(s: Partial<MariaDbJournalOptionsType>): void {
     this.checkConnection(s);

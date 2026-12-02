@@ -40,9 +40,7 @@ describe('buildSqliteDatabase and assertLocalSqlitePath read database: null as n
   });
 
   test('without a path, buildSqliteDatabase refuses it as a connection given neither', async () => {
-    await expect(buildSqliteDatabase(withNullDatabase({}))).rejects.toThrow(
-      /path is required unless `database` is supplied/,
-    );
+    await expect(buildSqliteDatabase(withNullDatabase({}))).rejects.toThrow(/path is required unless `database` is supplied/);
   });
 
   test('without a path, assertLocalSqlitePath refuses it for a store that takes a handle', () => {

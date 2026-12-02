@@ -5,29 +5,18 @@
  *
  *   bun run benchmarks/cluster/three-node-formation.ts
  */
-import {
-  ActorSystem,
-  ActorSystemOptions,
-  LogLevel,
-  NoopLogger,
-} from '../../src/index.js';
-import {
-  Cluster,
-  ClusterOptions,
-  InMemoryTransport,
-  NodeAddress,
-} from '../../src/cluster/index.js';
+import { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } from '../../src/index.js';
+import { Cluster, ClusterOptions, InMemoryTransport, NodeAddress } from '../../src/cluster/index.js';
 import { runGroup } from '../lib/harness.js';
 
 let portSeed = 41_000;
 
 async function formTriangle(): Promise<void> {
-  const base = portSeed; portSeed += 3;
+  const base = portSeed;
+  portSeed += 3;
   const systemName = `form-${base}`;
   const mkNode = async (p: number, seeds: string[] = []): Promise<{ sys: ActorSystem; cluster: Cluster }> => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create(systemName, sysOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
@@ -46,9 +35,7 @@ async function formTriangle(): Promise<void> {
 
   const deadline = Date.now() + 5_000;
   while (Date.now() < deadline) {
-    if (a.cluster.upMembers().length === 3
-      && b.cluster.upMembers().length === 3
-      && c.cluster.upMembers().length === 3) break;
+    if (a.cluster.upMembers().length === 3 && b.cluster.upMembers().length === 3 && c.cluster.upMembers().length === 3) break;
     await Bun.sleep(10);
   }
 

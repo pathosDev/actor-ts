@@ -14,7 +14,9 @@ type PingPong = PingMessage | PongMessage | StartMessage;
 
 class Pinger extends Actor<PingPong> {
   private remaining = 5;
-  constructor(private readonly target: () => import('../src/index.js').ActorRef<PingPong>) { super(); }
+  constructor(private readonly target: () => import('../src/index.js').ActorRef<PingPong>) {
+    super();
+  }
 
   override onReceive(message: PingPong): void {
     match(message)
@@ -30,11 +32,16 @@ class Pinger extends Actor<PingPong> {
 
   private onPong(m: PongMessage): void {
     console.log(`[pinger] got pong#${m.n}`);
-    if (--this.remaining <= 0) { this.self.stop(); return; }
+    if (--this.remaining <= 0) {
+      this.self.stop();
+      return;
+    }
     this.target().tell({ kind: 'ping', n: m.n + 1 }, this.self);
   }
 
-  private onPing(): void { /* Pinger doesn't handle pings */ }
+  private onPing(): void {
+    /* Pinger doesn't handle pings */
+  }
 }
 
 class Ponger extends Actor<PingPong> {
@@ -49,7 +56,9 @@ class Ponger extends Actor<PingPong> {
     this.sender.forEach((s) => s.tell({ kind: 'pong', n: m.n }, this.self));
   }
 
-  private onUnhandled(): void { /* Ponger only reacts to pings */ }
+  private onUnhandled(): void {
+    /* Ponger only reacts to pings */
+  }
 }
 
 async function main(): Promise<void> {

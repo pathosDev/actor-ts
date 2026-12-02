@@ -41,9 +41,7 @@ export class MailboxFullError extends Error {
  * by the three bounded mailboxes, whose `overflow` vocabularies all carry
  * `reject`.
  */
-export function deadLetterDropsFor(
-  options: { readonly overflow?: string; readonly deadLetterDrops?: boolean },
-): boolean {
+export function deadLetterDropsFor(options: { readonly overflow?: string; readonly deadLetterDrops?: boolean }): boolean {
   return options.deadLetterDrops ?? options.overflow === 'reject';
 }
 
@@ -155,7 +153,7 @@ export abstract class DroppingMailbox<T = unknown> extends Mailbox<T> implements
     this.failedObservers.add(observer);
     console.error(
       'actor-ts: a mailbox drop observer threw; the drop still happened and the sender was not failed.  '
-      + 'Later throws from the same observer are not reported again.',
+        + 'Later throws from the same observer are not reported again.',
       error,
     );
   }

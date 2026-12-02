@@ -125,9 +125,7 @@ const LEDGER_MEASURED_ON = '2026-08-18';
  * times.  It survived because no tsconfig in the repository sets
  * `noUnusedLocals`, so nothing flagged it.
  */
-const LEGACY_SLEEP_DECLARATIONS: readonly string[] = [
-    'tests/integration/scenarios/Types.ts',
-];
+const LEGACY_SLEEP_DECLARATIONS: readonly string[] = ['tests/integration/scenarios/Types.ts'];
 
 /**
  * Every hand-rolled polling helper, as `<file>#<name>`, measured at
@@ -147,8 +145,8 @@ const LEGACY_SLEEP_DECLARATIONS: readonly string[] = [
  * assertion.
  */
 const LEGACY_POLLING_HELPERS: readonly string[] = [
-    'tests/integration/brokers/lib/Scenario.ts#waitFor',
-    'tests/integration/scenarios/Types.ts#waitFor',
+  'tests/integration/brokers/lib/Scenario.ts#waitFor',
+  'tests/integration/scenarios/Types.ts#waitFor',
 ];
 
 /**
@@ -167,24 +165,24 @@ const LEGACY_POLLING_HELPERS: readonly string[] = [
  * the replacement text.
  */
 const LEGACY_UNEXPLAINED_WAITS: Readonly<Record<string, number>> = {
-    'tests/integration/brokers/amqp/scenarios/02-ack-nack.ts': 1,
-    'tests/integration/brokers/amqp/scenarios/03-fanout-exchange.ts': 1,
-    'tests/integration/brokers/email/scenarios/01-send-and-receive.ts': 1,
-    'tests/integration/brokers/email/scenarios/02-no-acknowledgment-redelivers.ts': 3,
-    'tests/integration/brokers/email/scenarios/04-move-mode.ts': 2,
-    'tests/integration/brokers/grpc/Runner.ts': 1,
-    'tests/integration/brokers/kafka/scenarios/03-manual-commit.ts': 1,
-    'tests/integration/brokers/kafka/scenarios/04-headers.ts': 3,
-    'tests/integration/brokers/lib/Scenario.ts': 1,
-    'tests/integration/brokers/lib/WaitForPort.ts': 1,
-    'tests/integration/brokers/mqtt/scenarios/02-qos1.ts': 1,
-    'tests/integration/brokers/mqtt/scenarios/03-qos2.ts': 1,
-    'tests/integration/brokers/mqtt/scenarios/04-retained.ts': 2,
-    'tests/integration/brokers/mqtt/scenarios/05-wildcard.ts': 2,
-    'tests/integration/brokers/nats/scenarios/02-wildcard.ts': 2,
-    'tests/integration/brokers/redis-streams/scenarios/03-maxlen.ts': 1,
-    'tests/integration/scenarios/11-persistence-recovery.ts': 1,
-    'tests/integration/scenarios/Types.ts': 2,
+  'tests/integration/brokers/amqp/scenarios/02-ack-nack.ts': 1,
+  'tests/integration/brokers/amqp/scenarios/03-fanout-exchange.ts': 1,
+  'tests/integration/brokers/email/scenarios/01-send-and-receive.ts': 1,
+  'tests/integration/brokers/email/scenarios/02-no-acknowledgment-redelivers.ts': 3,
+  'tests/integration/brokers/email/scenarios/04-move-mode.ts': 2,
+  'tests/integration/brokers/grpc/Runner.ts': 1,
+  'tests/integration/brokers/kafka/scenarios/03-manual-commit.ts': 1,
+  'tests/integration/brokers/kafka/scenarios/04-headers.ts': 3,
+  'tests/integration/brokers/lib/Scenario.ts': 1,
+  'tests/integration/brokers/lib/WaitForPort.ts': 1,
+  'tests/integration/brokers/mqtt/scenarios/02-qos1.ts': 1,
+  'tests/integration/brokers/mqtt/scenarios/03-qos2.ts': 1,
+  'tests/integration/brokers/mqtt/scenarios/04-retained.ts': 2,
+  'tests/integration/brokers/mqtt/scenarios/05-wildcard.ts': 2,
+  'tests/integration/brokers/nats/scenarios/02-wildcard.ts': 2,
+  'tests/integration/brokers/redis-streams/scenarios/03-maxlen.ts': 1,
+  'tests/integration/scenarios/11-persistence-recovery.ts': 1,
+  'tests/integration/scenarios/Types.ts': 1,
 };
 
 /**
@@ -230,7 +228,11 @@ function blankNonCode(source: string): BlankedSource {
   while (index < length) {
     const character = source[index];
     if (character === '/' && source[index + 1] === '/') {
-      while (index < length && source[index] !== '\n') { comment[index] = true; out[index] = ' '; index++; }
+      while (index < length && source[index] !== '\n') {
+        comment[index] = true;
+        out[index] = ' ';
+        index++;
+      }
       continue;
     }
     if (character === '/' && source[index + 1] === '*') {
@@ -317,8 +319,7 @@ function matchDelimiter(code: string, open: number, opener: string, closer: stri
  * no file here wraps declarations in a namespace — and because an indented
  * `const sleep` inside a test body is a local, not a rival declaration.
  */
-const SLEEP_DECLARATION =
-  /^(?:export\s+)?(?:(?:const|let|var)\s+sleep\b|(?:async\s+)?function\s+sleep\s*\()/gm;
+const SLEEP_DECLARATION = /^(?:export\s+)?(?:(?:const|let|var)\s+sleep\b|(?:async\s+)?function\s+sleep\s*\()/gm;
 
 /**
  * The three shapes a fixed-delay wait takes here, and the reason all three
@@ -436,9 +437,7 @@ function scanSource(file: string, source: string): FileScan {
     if (!PREDICATE_PARAMETER.test(code.slice(parameterOpen + 1, parameterClose))) continue;
     const brace = code.indexOf('{', parameterClose);
     const semicolon = code.indexOf(';', parameterClose);
-    const end = brace >= 0 && (semicolon < 0 || brace < semicolon)
-      ? matchDelimiter(code, brace, '{', '}')
-      : semicolon;
+    const end = brace >= 0 && (semicolon < 0 || brace < semicolon) ? matchDelimiter(code, brace, '{', '}') : semicolon;
     if (end < 0) continue;
     const body = code.slice(match.index, end);
     FIXED_DELAY_WAIT.lastIndex = 0;
@@ -474,13 +473,10 @@ function testTreeFiles(directory: string, out: string[] = []): string[] {
   return out;
 }
 
-const relativeToRoot = (absolutePath: string): string =>
-  relative(REPOSITORY_ROOT, absolutePath).replaceAll('\\', '/');
+const relativeToRoot = (absolutePath: string): string => relative(REPOSITORY_ROOT, absolutePath).replaceAll('\\', '/');
 
 const scannedFiles = testTreeFiles(TESTS_DIRECTORY).map(relativeToRoot).sort();
-const scans = scannedFiles.map((file) =>
-  scanSource(file, readFileSync(join(REPOSITORY_ROOT, file), 'utf8')),
-);
+const scans = scannedFiles.map((file) => scanSource(file, readFileSync(join(REPOSITORY_ROOT, file), 'utf8')));
 const declarations = scans.flatMap((scan) => scan.declarations);
 const waits = scans.flatMap((scan) => scan.waits);
 const helpers = scans.flatMap((scan) => scan.helpers);
@@ -494,8 +490,7 @@ for (const wait of waits) {
 }
 
 /** The ledger text to paste, printed only where the ratchet moves down. */
-const ledgerLines = (entries: readonly string[]): string =>
-  entries.map((entry) => `    '${entry}',`).join('\n');
+const ledgerLines = (entries: readonly string[]): string => entries.map((entry) => `    '${entry}',`).join('\n');
 
 /* ------------------------------------------------------------------ */
 /* The ratchet                                                         */
@@ -510,10 +505,10 @@ describe('fixed-delay waits in the test tree only ever get fewer', () => {
     expect(
       offenders,
       `${offenders.length} module(s) declare their own \`sleep\` on top of the ${LEGACY_SLEEP_DECLARATIONS.length} `
-      + `that already did at ${LEDGER_REVISION} (${LEDGER_MEASURED_ON}):\n${offenders.join('\n')}\n`
-      + `${CANONICAL_WAIT_HELPER} exports one — import it instead:\n`
-      + "  import { sleep } from '<relative>/util/AwaitCondition.js';\n"
-      + 'Adding a line to LEGACY_SLEEP_DECLARATIONS is not the fix: that ledger only shrinks.',
+        + `that already did at ${LEDGER_REVISION} (${LEDGER_MEASURED_ON}):\n${offenders.join('\n')}\n`
+        + `${CANONICAL_WAIT_HELPER} exports one — import it instead:\n`
+        + "  import { sleep } from '<relative>/util/AwaitCondition.js';\n"
+        + 'Adding a line to LEGACY_SLEEP_DECLARATIONS is not the fix: that ledger only shrinks.',
     ).toEqual([]);
   });
 
@@ -523,9 +518,9 @@ describe('fixed-delay waits in the test tree only ever get fewer', () => {
     expect(
       stale,
       `${stale.length} ledger entr(y|ies) no longer declare a \`sleep\` — the ratchet moved down and has to `
-      + `be tightened, or the next file to re-add the shim goes unnoticed:\n`
-      + `${stale.map((file) => `  ${file}`).join('\n')}\n`
-      + `Replace LEGACY_SLEEP_DECLARATIONS with:\n${ledgerLines([...found].sort())}`,
+        + `be tightened, or the next file to re-add the shim goes unnoticed:\n`
+        + `${stale.map((file) => `  ${file}`).join('\n')}\n`
+        + `Replace LEGACY_SLEEP_DECLARATIONS with:\n${ledgerLines([...found].sort())}`,
     ).toEqual([]);
   });
 
@@ -537,11 +532,11 @@ describe('fixed-delay waits in the test tree only ever get fewer', () => {
     expect(
       offenders,
       `${offenders.length} module(s) declare a hand-rolled polling helper on top of the `
-      + `${LEGACY_POLLING_HELPERS.length} that already did at ${LEDGER_REVISION} (${LEDGER_MEASURED_ON}):\n`
-      + `${offenders.join('\n')}\n`
-      + 'Call `awaitCondition(predicate, { timeoutMs, label })` directly, or — to keep existing call sites '
-      + 'byte-identical — forward the body to it, the way tests/unit/EntityContext.test.ts does. '
-      + 'A hand-rolled deadline loop has no label and falls through silently when it expires.',
+        + `${LEGACY_POLLING_HELPERS.length} that already did at ${LEDGER_REVISION} (${LEDGER_MEASURED_ON}):\n`
+        + `${offenders.join('\n')}\n`
+        + 'Call `awaitCondition(predicate, { timeoutMs, label })` directly, or — to keep existing call sites '
+        + 'byte-identical — forward the body to it, the way tests/unit/EntityContext.test.ts does. '
+        + 'A hand-rolled deadline loop has no label and falls through silently when it expires.',
     ).toEqual([]);
   });
 
@@ -551,8 +546,8 @@ describe('fixed-delay waits in the test tree only ever get fewer', () => {
     expect(
       stale,
       `${stale.length} ledger entr(y|ies) are gone from the tree — tighten the ratchet so the name cannot `
-      + `come back:\n${stale.map((entry) => `  ${entry}`).join('\n')}\n`
-      + `Replace LEGACY_POLLING_HELPERS with:\n${ledgerLines([...found].sort())}`,
+        + `come back:\n${stale.map((entry) => `  ${entry}`).join('\n')}\n`
+        + `Replace LEGACY_POLLING_HELPERS with:\n${ledgerLines([...found].sort())}`,
     ).toEqual([]);
   });
 
@@ -563,19 +558,19 @@ describe('fixed-delay waits in the test tree only ever get fewer', () => {
       if (unexplained.length <= recorded) continue;
       offenders.push(
         `  ${file}: ${unexplained.length} unexplained, ledger records ${recorded}\n`
-        + unexplained.map((wait) => `      :${wait.line}  ${wait.source}`).join('\n'),
+          + unexplained.map((wait) => `      :${wait.line}  ${wait.source}`).join('\n'),
       );
     }
     expect(
       offenders,
       `${offenders.length} module(s) wait on a fixed delay more often than the ledger recorded at `
-      + `${LEDGER_REVISION} (${LEDGER_MEASURED_ON}), without saying why:\n${offenders.join('\n')}\n`
-      + 'Two ways out, both cheap. Wait on the state instead —\n'
-      + "  await awaitCondition(() => received.length >= 3, { label: 'the third event arrived' });\n"
-      + '— polling the same object the following `expect` reads, not one mailbox hop upstream of it '
-      + '(#1145). Or, if the wait has to stay because the assertion is an absence or the elapsed time '
-      + 'IS the assertion, say so in a comment on the line above or at the end of the line. '
-      + 'Raising the ledger is not one of the ways out.',
+        + `${LEDGER_REVISION} (${LEDGER_MEASURED_ON}), without saying why:\n${offenders.join('\n')}\n`
+        + 'Two ways out, both cheap. Wait on the state instead —\n'
+        + "  await awaitCondition(() => received.length >= 3, { label: 'the third event arrived' });\n"
+        + '— polling the same object the following `expect` reads, not one mailbox hop upstream of it '
+        + '(#1145). Or, if the wait has to stay because the assertion is an absence or the elapsed time '
+        + 'IS the assertion, say so in a comment on the line above or at the end of the line. '
+        + 'Raising the ledger is not one of the ways out.',
     ).toEqual([]);
   });
 
@@ -593,8 +588,8 @@ describe('fixed-delay waits in the test tree only ever get fewer', () => {
     expect(
       slack,
       `${slack.length} ledger entr(y|ies) sit above the tree — the waits went away but the ceiling did `
-      + `not, so that much debt could come back unnoticed:\n${slack.join('\n')}\n`
-      + `Replace LEGACY_UNEXPLAINED_WAITS with:\n${replacement}`,
+        + `not, so that much debt could come back unnoticed:\n${slack.join('\n')}\n`
+        + `Replace LEGACY_UNEXPLAINED_WAITS with:\n${replacement}`,
     ).toEqual([]);
   });
 });
@@ -678,15 +673,18 @@ describe('the sleep ratchet is still reading the tree', () => {
    * off by one until something checks it.
    */
   test('the scanner reports the line each finding sits on', () => {
-    const scan = scanSource('tests/unit/Fixture.test.ts', [
-      "import { test } from 'bun:test';",
-      'const sleep = (ms: number): Promise<void> => Bun.sleep(ms);',
-      '',
-      'await sleep(30);',
-      'async function waitFor(predicate: () => boolean): Promise<void> {',
-      '  while (!predicate()) await sleep(5);',
-      '}',
-    ].join('\n'));
+    const scan = scanSource(
+      'tests/unit/Fixture.test.ts',
+      [
+        "import { test } from 'bun:test';",
+        'const sleep = (ms: number): Promise<void> => Bun.sleep(ms);',
+        '',
+        'await sleep(30);',
+        'async function waitFor(predicate: () => boolean): Promise<void> {',
+        '  while (!predicate()) await sleep(5);',
+        '}',
+      ].join('\n'),
+    );
     expect(scan.declarations.map((declaration) => declaration.line)).toEqual([2]);
     expect(scan.waits.map((wait) => wait.line)).toEqual([4, 6]);
     expect(scan.waits[0]!.source).toBe('await sleep(30);');
@@ -772,7 +770,8 @@ describe('the sleep ratchet is still reading the tree', () => {
     },
     {
       what: 'a hand-rolled polling helper',
-      source: 'async function waitFor(predicate: () => boolean, timeoutMs = 5_000): Promise<void> {\n'
+      source:
+        'async function waitFor(predicate: () => boolean, timeoutMs = 5_000): Promise<void> {\n'
         + '  const deadline = Date.now() + timeoutMs;\n'
         + '  while (Date.now() < deadline) { if (predicate()) return; await Bun.sleep(10); }\n'
         + '}\n',
@@ -784,7 +783,8 @@ describe('the sleep ratchet is still reading the tree', () => {
     {
       // The recommended shape: same name, same call sites, body forwarded.
       what: 'a wrapper that forwards to awaitCondition',
-      source: 'const waitFor = (predicate: () => boolean, label: string): Promise<void> =>\n'
+      source:
+        'const waitFor = (predicate: () => boolean, label: string): Promise<void> =>\n'
         + '  awaitCondition(predicate, { timeoutMs: 4_000, label });\n',
       declarations: 0,
       waits: 0,
@@ -795,9 +795,7 @@ describe('the sleep ratchet is still reading the tree', () => {
       // A predicate is a parameter that returns boolean.  A helper with a
       // void callback and a timer is not a polling helper.
       what: 'a helper with a callback parameter but no predicate',
-      source: 'function afterOpen(onOpen: () => void, ms: number): void {\n'
-        + '  setTimeout(onOpen, ms);\n'
-        + '}\n',
+      source: 'function afterOpen(onOpen: () => void, ms: number): void {\n' + '  setTimeout(onOpen, ms);\n' + '}\n',
       declarations: 0,
       waits: 0,
       unexplained: 0,
@@ -805,7 +803,8 @@ describe('the sleep ratchet is still reading the tree', () => {
     },
     {
       what: 'a predicate that is not the first parameter',
-      source: 'export async function waitFor(\n'
+      source:
+        'export async function waitFor(\n'
         + '  description: string,\n'
         + '  check: () => Promise<boolean> | boolean,\n'
         + '): Promise<void> {\n'
@@ -818,7 +817,8 @@ describe('the sleep ratchet is still reading the tree', () => {
     },
     {
       what: 'the shapes quoted inside a string or a comment',
-      source: '// await sleep(30) used to live here\n'
+      source:
+        '// await sleep(30) used to live here\n'
         + "const example = 'const sleep = (ms: number) => Bun.sleep(ms);';\n"
         + 'const alsoExample = "await new Promise((r) => setTimeout(r, 10));";\n',
       declarations: 0,
@@ -836,13 +836,16 @@ describe('the sleep ratchet is still reading the tree', () => {
       unexplained: 2,
       helpers: 0,
     },
-  ])('the scanner reads $what', ({ source, declarations: expectedDeclarations, waits: expectedWaits, unexplained, helpers: expectedHelpers }) => {
-    const scan = scanSource('tests/unit/Fixture.test.ts', source);
-    expect(scan.declarations).toHaveLength(expectedDeclarations);
-    expect(scan.waits).toHaveLength(expectedWaits);
-    expect(scan.waits.filter((wait) => !wait.explained)).toHaveLength(unexplained);
-    expect(scan.helpers).toHaveLength(expectedHelpers);
-  });
+  ])(
+    'the scanner reads $what',
+    ({ source, declarations: expectedDeclarations, waits: expectedWaits, unexplained, helpers: expectedHelpers }) => {
+      const scan = scanSource('tests/unit/Fixture.test.ts', source);
+      expect(scan.declarations).toHaveLength(expectedDeclarations);
+      expect(scan.waits).toHaveLength(expectedWaits);
+      expect(scan.waits.filter((wait) => !wait.explained)).toHaveLength(unexplained);
+      expect(scan.helpers).toHaveLength(expectedHelpers);
+    },
+  );
 });
 
 /* ------------------------------------------------------------------ */
@@ -873,9 +876,9 @@ test.skipIf(process.env.ACTOR_TS_SLEEP_RATCHET_REMEASURE !== '1')(
     const unexplained = [...unexplainedByFile.entries()].sort();
     console.log(
       `\nconst LEGACY_SLEEP_DECLARATIONS: readonly string[] = [\n${ledgerLines(shims)}\n];\n\n`
-      + `const LEGACY_POLLING_HELPERS: readonly string[] = [\n${ledgerLines(polling)}\n];\n\n`
-      + 'const LEGACY_UNEXPLAINED_WAITS: Readonly<Record<string, number>> = {\n'
-      + `${unexplained.map(([file, waitsInFile]) => `    '${file}': ${waitsInFile.length},`).join('\n')}\n};\n`,
+        + `const LEGACY_POLLING_HELPERS: readonly string[] = [\n${ledgerLines(polling)}\n];\n\n`
+        + 'const LEGACY_UNEXPLAINED_WAITS: Readonly<Record<string, number>> = {\n'
+        + `${unexplained.map(([file, waitsInFile]) => `    '${file}': ${waitsInFile.length},`).join('\n')}\n};\n`,
     );
     expect(shims.length).toBeGreaterThan(0);
     expect(polling.length).toBeGreaterThan(0);

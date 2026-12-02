@@ -10,10 +10,8 @@ import type { MetricSample } from '../../../src/metrics/Metrics.js';
 
 const FLOOR = 100;
 
-const createSystem = (name: string): ActorSystem => ActorSystem.create(
-  name,
-  ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
-);
+const createSystem = (name: string): ActorSystem =>
+  ActorSystem.create(name, ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
 
 const depthSamples = (registry: DefaultMetricsRegistry): ReadonlyArray<MetricSample> =>
   registry.collect().filter((s) => s.name === 'actor_mailbox_size');
@@ -24,10 +22,14 @@ const depthSamples = (registry: DefaultMetricsRegistry): ReadonlyArray<MetricSam
  */
 function wedged(system: ActorSystem, queued: number): () => void {
   let release: () => void = () => {};
-  const latch = new Promise<void>((resolve) => { release = resolve; });
+  const latch = new Promise<void>((resolve) => {
+    release = resolve;
+  });
 
   class Sink extends Actor<number> {
-    override async onReceive(n: number): Promise<void> { if (n === 0) await latch; }
+    override async onReceive(n: number): Promise<void> {
+      if (n === 0) await latch;
+    }
   }
   const ref = system.spawnAnonymous(Sink);
   for (let i = 0; i < queued; i++) ref.tell(i);
@@ -40,7 +42,7 @@ describe('MailboxDepthSampler (#1148)', () => {
     const registry = new DefaultMetricsRegistry();
     const sampler = new MailboxDepthSampler(system, registry, 60_000, FLOOR);
     const release = wedged(system, FLOOR * 3);
-    await Bun.sleep(10);   // let the cell run its `create`, so the class is known
+    await Bun.sleep(10); // let the cell run its `create`, so the class is known
 
     sampler.sample();
 

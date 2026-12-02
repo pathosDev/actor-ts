@@ -231,7 +231,12 @@ async function renderListing(
   };
 }
 
-async function serveFromDirectory(root: string, rawRest: string, request: HttpRequest, settings: ResolvedStaticOptions): Promise<HttpResponse> {
+async function serveFromDirectory(
+  root: string,
+  rawRest: string,
+  request: HttpRequest,
+  settings: ResolvedStaticOptions,
+): Promise<HttpResponse> {
   const resolved = resolveStaticPath(root, rawRest, { dotfiles: settings.dotfiles });
   if (!resolved.ok) return notFound();
 
@@ -297,7 +302,10 @@ export function getFromDirectory(a: string, b?: string | StaticFilesOptions, c?:
   const settings = resolveStaticOptions(options);
   const inner = concat(
     get((request) => serveFromDirectory(fsRoot, '', request, settings)),
-    path('*', get((request) => serveFromDirectory(fsRoot, request.params['*'] ?? '', request, settings))),
+    path(
+      '*',
+      get((request) => serveFromDirectory(fsRoot, request.params['*'] ?? '', request, settings)),
+    ),
   );
   return routePrefix !== undefined ? path(routePrefix, inner) : inner;
 }

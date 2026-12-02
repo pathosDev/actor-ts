@@ -78,7 +78,10 @@ export function uiAssetRoutes(assets: ReadonlyArray<UiAsset>): Route {
 
   return concat(
     get((request) => serveIndex(request, serve)),
-    path('*', get((request) => serve(request.params['*'] ?? INDEX_PATH, request))),
+    path(
+      '*',
+      get((request) => serve(request.params['*'] ?? INDEX_PATH, request)),
+    ),
   );
 }
 
@@ -91,10 +94,7 @@ export function uiAssetRoutes(assets: ReadonlyArray<UiAsset>): Route {
  * trailing slash, so `/devtools` has to become `/devtools/` before the
  * page can load `assets/main.js`.
  */
-function serveIndex(
-  request: HttpRequest,
-  serve: (assetPath: string, request: HttpRequest) => HttpResponse,
-): HttpResponse {
+function serveIndex(request: HttpRequest, serve: (assetPath: string, request: HttpRequest) => HttpResponse): HttpResponse {
   if (!request.path.endsWith('/')) {
     return { status: Status.MovedPermanently, headers: { location: `${request.path}/` } };
   }
@@ -120,11 +120,7 @@ function compressedBytes(asset: UiAsset, cache: Map<string, Uint8Array>): Uint8A
 }
 
 /** Decompressed bytes for the rare client that cannot take gzip. */
-function identityBytes(
-  asset: UiAsset,
-  cache: Map<string, Uint8Array>,
-  gzipCache: Map<string, Uint8Array>,
-): Uint8Array {
+function identityBytes(asset: UiAsset, cache: Map<string, Uint8Array>, gzipCache: Map<string, Uint8Array>): Uint8Array {
   const cached = cache.get(asset.path);
   if (cached !== undefined) return cached;
   const bytes = new Uint8Array(gunzipSync(compressedBytes(asset, gzipCache)));

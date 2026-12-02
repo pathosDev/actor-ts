@@ -19,7 +19,9 @@ import { MAX_TIMER_DELAY_MS } from '../../src/util/Constants.js';
 
 /** Never replies, so only the deadline can settle the ask. */
 class Silent extends Actor<{ kind: 'ping' }> {
-  override onReceive(): void { /* deliberately nothing */ }
+  override onReceive(): void {
+    /* deliberately nothing */
+  }
 }
 
 describe('an ask deadline is virtual under a ManualScheduler', () => {
@@ -46,7 +48,9 @@ describe('an ask deadline is virtual under a ManualScheduler', () => {
     try {
       const silent = kit.system.spawn(Silent, 'silent');
       let rejected = false;
-      const pending = silent.ask({ kind: 'ping' }, 5_000).catch(() => { rejected = true; });
+      const pending = silent.ask({ kind: 'ping' }, 5_000).catch(() => {
+        rejected = true;
+      });
 
       scheduler.advance(4_999);
       await kit.settle();
@@ -68,7 +72,9 @@ describe('an ask deadline is virtual under a ManualScheduler', () => {
     try {
       const silent = kit.system.spawn(Silent, 'silent');
       let rejected = false;
-      const pending = silent.ask({ kind: 'ping' }, MAX_TIMER_DELAY_MS + 1).catch(() => { rejected = true; });
+      const pending = silent.ask({ kind: 'ping' }, MAX_TIMER_DELAY_MS + 1).catch(() => {
+        rejected = true;
+      });
 
       scheduler.advance(MAX_TIMER_DELAY_MS);
       await kit.settle();

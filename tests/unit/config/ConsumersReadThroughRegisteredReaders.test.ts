@@ -61,7 +61,7 @@ function calledWith(spy: Mock<(...parameters: unknown[]) => unknown>, config: Co
 }
 
 describe('the ActorSystem constructor', () => {
-  test('reads its own leaves through the core readers, from the system\'s config', async () => {
+  test("reads its own leaves through the core readers, from the system's config", async () => {
     const coreReaders = [
       'readSystemNameFromConfig',
       'readDispatcherOptionsFromConfig',
@@ -106,18 +106,14 @@ describe('CoordinatedShutdown', () => {
 describe('CoordinatedStartup', () => {
   test('reads its block through readCoordinatedStartupOptionsFromConfig', async () => {
     // Built inside `create`, so the spy has to be in place before it.
-    await withSpies(
-      CoordinatedStartupOptionsModule,
-      ['readCoordinatedStartupOptionsFromConfig'] as const,
-      async (spies) => {
-        const system = silentSystem();
-        try {
-          expect(calledWith(spies.readCoordinatedStartupOptionsFromConfig, system.config)).toBe(true);
-        } finally {
-          await system.terminate();
-        }
-      },
-    );
+    await withSpies(CoordinatedStartupOptionsModule, ['readCoordinatedStartupOptionsFromConfig'] as const, async (spies) => {
+      const system = silentSystem();
+      try {
+        expect(calledWith(spies.readCoordinatedStartupOptionsFromConfig, system.config)).toBe(true);
+      } finally {
+        await system.terminate();
+      }
+    });
   });
 });
 

@@ -51,8 +51,12 @@ type MockMessage = {
 class MockProducer implements KafkaProducerLike {
   disconnected = false;
   async connect(): Promise<void> {}
-  async disconnect(): Promise<void> { this.disconnected = true; }
-  async send(): Promise<unknown> { return undefined; }
+  async disconnect(): Promise<void> {
+    this.disconnected = true;
+  }
+  async send(): Promise<unknown> {
+    return undefined;
+  }
 }
 
 class MockConsumer implements KafkaConsumerLike {
@@ -60,23 +64,38 @@ class MockConsumer implements KafkaConsumerLike {
   readonly committed: Array<{ topic: string; partition: number; offset: string }> = [];
   /** Each `eachMessage` invocation's resolution — `null` while still pending. */
   readonly inflight: Array<{
-    message: MockMessage; promise: Promise<void>;
-    resolved: boolean; rejected: boolean; rejectError?: Error;
+    message: MockMessage;
+    promise: Promise<void>;
+    resolved: boolean;
+    rejected: boolean;
+    rejectError?: Error;
     /** Number of times the captured heartbeat() callback has fired. */
     heartbeats: number;
   }> = [];
   private autoCommit = true;
-  private eachMessage: ((m: {
-    topic: string; partition: number; message: { offset: string; key: Uint8Array | null; value: Uint8Array | null; timestamp: string; headers?: Record<string, never> };
-    heartbeat?: () => Promise<void>;
-  }) => Promise<void>) | null = null;
+  private eachMessage:
+    | ((m: {
+        topic: string;
+        partition: number;
+        message: {
+          offset: string;
+          key: Uint8Array | null;
+          value: Uint8Array | null;
+          timestamp: string;
+          headers?: Record<string, never>;
+        };
+        heartbeat?: () => Promise<void>;
+      }) => Promise<void>)
+    | null = null;
 
   /** Every subscribe() this consumer received, in order. */
   readonly subscribed: Array<{ topic: string; fromBeginning: boolean }> = [];
   disconnected = false;
 
   async connect(): Promise<void> {}
-  async disconnect(): Promise<void> { this.disconnected = true; }
+  async disconnect(): Promise<void> {
+    this.disconnected = true;
+  }
   async subscribe(args?: { topic: string; fromBeginning?: boolean }): Promise<void> {
     if (args) this.subscribed.push({ topic: args.topic, fromBeginning: args.fromBeginning ?? false });
   }
@@ -89,7 +108,15 @@ class MockConsumer implements KafkaConsumerLike {
   async run(args: {
     autoCommit?: boolean;
     eachMessage: (m: {
-      topic: string; partition: number; message: { offset: string; key: Uint8Array | null; value: Uint8Array | null; timestamp: string; headers?: Record<string, never> };
+      topic: string;
+      partition: number;
+      message: {
+        offset: string;
+        key: Uint8Array | null;
+        value: Uint8Array | null;
+        timestamp: string;
+        headers?: Record<string, never>;
+      };
       heartbeat?: () => Promise<void>;
     }) => Promise<void>;
   }): Promise<void> {
@@ -97,14 +124,12 @@ class MockConsumer implements KafkaConsumerLike {
     this.eachMessage = args.eachMessage;
   }
 
-  async commitOffsets(
-    args: ReadonlyArray<{ topic: string; partition: number; offset: string }>,
-  ): Promise<void> {
+  async commitOffsets(args: ReadonlyArray<{ topic: string; partition: number; offset: string }>): Promise<void> {
     for (const actor of args) this.committed.push({ ...actor });
   }
 
   /** Drive a message into the pump.  Returns the in-flight tracker. */
-  push(topic: string, partition: number, offset: string): typeof this.inflight[number] {
+  push(topic: string, partition: number, offset: string): (typeof this.inflight)[number] {
     if (!this.eachMessage) throw new Error('mock consumer: run() not called yet');
     const tracker = {
       message: { topic, partition, offset },
@@ -117,25 +142,37 @@ class MockConsumer implements KafkaConsumerLike {
     // Record every kafkajs heartbeat() invocation so tests can assert
     // the actor really called through to the broker, not just bumped
     // an internal counter.
-    const heartbeat = async (): Promise<void> => { tracker.heartbeats += 1; };
+    const heartbeat = async (): Promise<void> => {
+      tracker.heartbeats += 1;
+    };
     tracker.promise = this.eachMessage({
-      topic, partition,
+      topic,
+      partition,
       message: {
-        offset, key: null, value: null,
+        offset,
+        key: null,
+        value: null,
         timestamp: String(Date.now()),
         headers: {},
       },
       heartbeat,
     }).then(
-      () => { tracker.resolved = true; },
-      (err: Error) => { tracker.rejected = true; tracker.rejectError = err; },
+      () => {
+        tracker.resolved = true;
+      },
+      (err: Error) => {
+        tracker.rejected = true;
+        tracker.rejectError = err;
+      },
     );
     this.inflight.push(tracker);
     return tracker;
   }
 
   /** True iff `args.autoCommit === false` was set in run(). */
-  get manualCommitConfigured(): boolean { return !this.autoCommit; }
+  get manualCommitConfigured(): boolean {
+    return !this.autoCommit;
+  }
 }
 
 class MockKafka implements KafkaInstanceLike {
@@ -187,17 +224,25 @@ class MockKafkaActor extends KafkaActor {
   }
 
   /** Real kafkajs surfaces a drop through a failing send / pump. */
-  publicSimulateLoss(): void { this.handleConnectionLost(new Error('simulated broker loss')); }
-  publicConnectionState(): string { return this.connectionState; }
+  publicSimulateLoss(): void {
+    this.handleConnectionLost(new Error('simulated broker loss'));
+  }
+  publicConnectionState(): string {
+    return this.connectionState;
+  }
   /**
    * How many topics the actor *wants* subscribed, independent of any one
    * consumer.  A `subscribe` that arrives during an outage lands here and
    * nowhere else, so it is the only way to observe that it was remembered
    * rather than dropped — before the reconnect that applies it.
    */
-  publicDesiredCount(): number { return this.desiredSubscriptionCount; }
+  publicDesiredCount(): number {
+    return this.desiredSubscriptionCount;
+  }
   /** The options as the three layers resolved them. */
-  publicResolvedOptions(): KafkaOptionsType { return this.options; }
+  publicResolvedOptions(): KafkaOptionsType {
+    return this.options;
+  }
 }
 
 /* --------------------------- Helpers ---------------------------- */
@@ -211,7 +256,9 @@ type TargetReply = 'acknowledge' | 'negative' | 'hold';
 
 class CapturingTarget extends Actor<KafkaRecord> {
   readonly received: KafkaRecord[] = [];
-  constructor(private readonly reply: TargetReply = 'acknowledge') { super(); }
+  constructor(private readonly reply: TargetReply = 'acknowledge') {
+    super();
+  }
   override onReceive(rec: KafkaRecord): void {
     this.received.push(rec);
     if (this.reply === 'acknowledge') acknowledgeDelivery(rec);
@@ -227,9 +274,7 @@ class CapturingTarget extends Actor<KafkaRecord> {
 }
 
 function quietSystem(name: string): ActorSystem {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 }
 
@@ -251,33 +296,36 @@ function awaitForwarded(target: CapturingTarget, count: number): Promise<void> {
 }
 
 async function bootActor(
-  sys: ActorSystem, options: KafkaOptionsBuilder, reply: TargetReply = 'acknowledge',
+  sys: ActorSystem,
+  options: KafkaOptionsBuilder,
+  reply: TargetReply = 'acknowledge',
 ): Promise<{
-  actor: ActorRef<KafkaCommand>; mock: MockKafka;
-  target: CapturingTarget; instance: MockKafkaActor;
+  actor: ActorRef<KafkaCommand>;
+  mock: MockKafka;
+  target: CapturingTarget;
+  instance: MockKafkaActor;
 }> {
   const target = new CapturingTarget(reply);
   const targetRef = sys.spawn(() => target, 'target');
   const ref = { current: null as MockKafkaActor | null };
-  const actor = sys.spawn(
-    () => {
-      const actor = new MockKafkaActor(options.withTarget(targetRef));
-      ref.current = actor;
-      return actor;
-    },
-    'kafka',
-  );
+  const actor = sys.spawn(() => {
+    const actor = new MockKafkaActor(options.withTarget(targetRef));
+    ref.current = actor;
+    return actor;
+  }, 'kafka');
   // `connected` is set only after `connectImplementation` returned, and that
   // method subscribes every desired topic and calls `run()` before it does —
   // so this one condition covers the whole boot, including the `run()`
   // registration a later `push()` depends on.
-  await awaitCondition(
-    () => ref.current !== null && ref.current.publicConnectionState() === 'connected',
-    { timeoutMs: 4_000, label: 'the Kafka actor connected and started its consumer pump' },
-  );
+  await awaitCondition(() => ref.current !== null && ref.current.publicConnectionState() === 'connected', {
+    timeoutMs: 4_000,
+    label: 'the Kafka actor connected and started its consumer pump',
+  });
   return {
-    actor: actor as ActorRef<KafkaCommand>, mock: ref.current!.mock,
-    target, instance: ref.current!,
+    actor: actor as ActorRef<KafkaCommand>,
+    mock: ref.current!.mock,
+    target,
+    instance: ref.current!,
   };
 }
 
@@ -289,11 +337,10 @@ async function reconnect(instance: MockKafkaActor): Promise<void> {
   // subscriptions are replayed, and `connected` is what the base class sets
   // after `connectImplementation` — and so after `applyDesiredSubscriptions`
   // — returned.  Waiting on the object alone is the #1145 shape.
-  await awaitCondition(
-    () => instance.mock.consumers.length > consumerCount
-      && instance.publicConnectionState() === 'connected',
-    { timeoutMs: 4_000, label: 'the reconnect built a fresh consumer and replayed its topics' },
-  );
+  await awaitCondition(() => instance.mock.consumers.length > consumerCount && instance.publicConnectionState() === 'connected', {
+    timeoutMs: 4_000,
+    label: 'the reconnect built a fresh consumer and replayed its topics',
+  });
   // Callers count the consumers exactly; see SETTLE_MS.
   await sleep(SETTLE_MS);
 }
@@ -302,8 +349,8 @@ async function reconnect(instance: MockKafkaActor): Promise<void> {
 /* Tests                                                          */
 /* ============================================================== */
 
-describe('KafkaActor — auto-commit acknowledges on the target\'s reply (#975)', () => {
-  test('the default holds kafkajs\'s handler until the target acknowledges', async () => {
+describe("KafkaActor — auto-commit acknowledges on the target's reply (#975)", () => {
+  test("the default holds kafkajs's handler until the target acknowledges", async () => {
     const sys = quietSystem('kafka-on-reply');
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -316,7 +363,7 @@ describe('KafkaActor — auto-commit acknowledges on the target\'s reply (#975)'
       await awaitForwarded(target, 1);
       // In the mailbox and not yet processed: kafkajs must not be allowed to
       // commit, which it does the moment this promise resolves.
-      await sleep(SETTLE_MS);  // the claim is "still pending"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "still pending"; see SETTLE_MS
       expect(tracker.resolved).toBe(false);
       expect(tracker.rejected).toBe(false);
       expect(target.received[0]!.replyTo).toBeDefined();
@@ -379,7 +426,9 @@ describe('KafkaActor — auto-commit acknowledges on the target\'s reply (#975)'
       const { mock } = await bootActor(sys, kafkaOptions, 'hold');
       await mock.consumer_.push('orders', 0, '8').promise;
       await mock.consumer_.push('orders', 0, '9').promise;
-      const silent = log.records.filter((r) => r.level === 'warn' && r.message.includes('has not acknowledged a single delivery'));
+      const silent = log.records.filter(
+        (r) => r.level === 'warn' && r.message.includes('has not acknowledged a single delivery'),
+      );
       expect(silent).toHaveLength(1);
       expect(silent[0]!.message).toContain('KafkaActor: target ');
     } finally {
@@ -417,7 +466,8 @@ describe('KafkaActor — auto-commit acknowledges on the target\'s reply (#975)'
       await awaitForwarded(target, 1);
       actor.stop();
       await awaitCondition(() => tracker.rejected, {
-        timeoutMs: 2_000, label: 'teardown rejected the handler waiting for a reply',
+        timeoutMs: 2_000,
+        label: 'teardown rejected the handler waiting for a reply',
       });
       expect(tracker.rejectError?.message).toContain('disconnecting');
     } finally {
@@ -438,7 +488,7 @@ describe('KafkaActor — auto-commit acknowledges on the target\'s reply (#975)'
       await tracker.promise;
       expect(tracker.resolved).toBe(true);
       await awaitForwarded(target, 1);
-      await sleep(SETTLE_MS);  // the upper half of "exactly one"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the upper half of "exactly one"; see SETTLE_MS
       expect(target.received).toHaveLength(1);
       expect(target.received[0]!.offset).toBe('42');
       expect(target.received[0]!.replyTo).toBeUndefined();
@@ -470,9 +520,7 @@ describe('KafkaActor — auto-commit acknowledges on the target\'s reply (#975)'
 
 describe('KafkaActor — manual commit (#2)', () => {
   test('eachMessage stays pending until a commit command arrives', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-manual', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -487,7 +535,7 @@ describe('KafkaActor — manual commit (#2)', () => {
       // assertions below mean anything: under a fixed sleep an unresolved
       // tracker could equally mean the pump had not run yet.
       await awaitForwarded(target, 1);
-      await sleep(SETTLE_MS);  // the two "still pending" claims are absences
+      await sleep(SETTLE_MS); // the two "still pending" claims are absences
       expect(target.received).toHaveLength(1);
       // Still pending — manual mode hasn't received commit yet.
       expect(tracker.resolved).toBe(false);
@@ -497,18 +545,14 @@ describe('KafkaActor — manual commit (#2)', () => {
       await tracker.promise;
       expect(tracker.resolved).toBe(true);
       // Committed offset is `next` = 43.
-      expect(mock.consumer_.committed).toEqual([
-        { topic: 'orders', partition: 0, offset: '43' },
-      ]);
+      expect(mock.consumer_.committed).toEqual([{ topic: 'orders', partition: 0, offset: '43' }]);
     } finally {
       await sys.terminate();
     }
   });
 
   test('nack rejects the pending promise and skips the commit', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-nack', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -529,9 +573,7 @@ describe('KafkaActor — manual commit (#2)', () => {
   });
 
   test('commit-timeout rejects the pending promise after commitTimeoutMs', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-timeout', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -540,7 +582,7 @@ describe('KafkaActor — manual commit (#2)', () => {
         .withTopics(['orders']);
       const { mock } = await bootActor(sys, kafkaOptions);
       const tracker = mock.consumer_.push('orders', 0, '99');
-      await tracker.promise;   // wait for the timeout to fire
+      await tracker.promise; // wait for the timeout to fire
       expect(tracker.rejected).toBe(true);
       expect(tracker.rejectError?.message).toMatch(/no commit\/nack/);
       expect(mock.consumer_.committed).toEqual([]);
@@ -550,9 +592,7 @@ describe('KafkaActor — manual commit (#2)', () => {
   });
 
   test('commit for unknown / already-committed offset is a silent no-op', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-unknown', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -573,9 +613,7 @@ describe('KafkaActor — manual commit (#2)', () => {
   });
 
   test('multiple in-flight commits across partitions resolve independently', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-multi', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -590,7 +628,7 @@ describe('KafkaActor — manual commit (#2)', () => {
       // assertion below is then an absence — none of them may have resolved
       // without a commit — so it gets a settle rather than a poll.
       await awaitForwarded(target, 3);
-      await sleep(SETTLE_MS);  // "none resolved" is an absence, so it is a settle
+      await sleep(SETTLE_MS); // "none resolved" is an absence, so it is a settle
       expect(t1.resolved || t2.resolved || t3.resolved).toBe(false);
 
       // Commit them out of order to verify the map doesn't care.
@@ -600,17 +638,14 @@ describe('KafkaActor — manual commit (#2)', () => {
       await Promise.all([t1.promise, t2.promise, t3.promise]);
       expect([t1.resolved, t2.resolved, t3.resolved]).toEqual([true, true, true]);
       // Each committed at next-offset.  Order matches the cmd arrival.
-      expect(mock.consumer_.committed.map((c) => `${c.partition}:${c.offset}`))
-        .toEqual(['1:21', '2:31', '0:11']);
+      expect(mock.consumer_.committed.map((c) => `${c.partition}:${c.offset}`)).toEqual(['1:21', '2:31', '0:11']);
     } finally {
       await sys.terminate();
     }
   });
 
   test('actor.stop() rejects every pending commit so kafkajs disconnects cleanly', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-stop', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -630,9 +665,7 @@ describe('KafkaActor — manual commit (#2)', () => {
   });
 
   test('large offset values stay exact via BigInt arithmetic', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-bigint', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -642,7 +675,7 @@ describe('KafkaActor — manual commit (#2)', () => {
       const { actor, mock, target } = await bootActor(sys, kafkaOptions);
       // Offset close to Number.MAX_SAFE_INTEGER + a few — Number arithmetic
       // would lose precision; BigInt arithmetic stays exact.
-      const big = '9007199254740993';   // 2^53 + 1
+      const big = '9007199254740993'; // 2^53 + 1
       const tracker = mock.consumer_.push('orders', 0, big);
       await awaitForwarded(target, 1);
       actor.tell({ kind: 'commit', topic: 'orders', partition: 0, offset: big });
@@ -656,9 +689,7 @@ describe('KafkaActor — manual commit (#2)', () => {
 
 describe('KafkaActor — options parsing', () => {
   test('commitMode + commitTimeoutMs flow through to the consumer pump', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-options', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -722,9 +753,7 @@ describe('KafkaActor — options parsing', () => {
       },
     });
     try {
-      const kafkaOptions = KafkaOptions.create()
-        .withBrokers(['fake:9092'])
-        .withProducer({ idempotent: false });
+      const kafkaOptions = KafkaOptions.create().withBrokers(['fake:9092']).withProducer({ idempotent: false });
       const { mock } = await bootActor(sys, kafkaOptions);
       // The leaf the constructor named wins; the sibling HOCON set survives
       // underneath it, because the group is merged per leaf (#975).
@@ -739,9 +768,18 @@ describe('KafkaActor — options parsing', () => {
       name: 'kafka-consumer-precedence',
       config: {
         'actor-ts': {
-          io: { broker: { kafka: { consumer: {
-            'group-id': 'from-hocon', 'commit-mode': 'manual', 'commit-timeout': '5s', 'from-beginning': true,
-          } } } },
+          io: {
+            broker: {
+              kafka: {
+                consumer: {
+                  'group-id': 'from-hocon',
+                  'commit-mode': 'manual',
+                  'commit-timeout': '5s',
+                  'from-beginning': true,
+                },
+              },
+            },
+          },
         },
       },
     });
@@ -785,15 +823,21 @@ describe('KafkaActor — options parsing', () => {
   test('HOCON acknowledgment leaves reach the resolved options', async () => {
     const sys = createTestActorSystem({
       name: 'kafka-acknowledgment-hocon',
-      config: { 'actor-ts': { io: { broker: { kafka: {
-        acknowledgment: 'on-delivery', 'acknowledgment-timeout': '2s',
-      } } } } },
+      config: {
+        'actor-ts': {
+          io: {
+            broker: {
+              kafka: {
+                acknowledgment: 'on-delivery',
+                'acknowledgment-timeout': '2s',
+              },
+            },
+          },
+        },
+      },
     });
     try {
-      const kafkaOptions = KafkaOptions.create()
-        .withBrokers(['fake:9092'])
-        .withConsumer({ groupId: 'g' })
-        .withTopics(['t']);
+      const kafkaOptions = KafkaOptions.create().withBrokers(['fake:9092']).withConsumer({ groupId: 'g' }).withTopics(['t']);
       const { instance } = await bootActor(sys, kafkaOptions);
       expect(instance.publicResolvedOptions().acknowledgment).toBe('on-delivery');
       expect(instance.publicResolvedOptions().acknowledgmentTimeoutMs).toBe(2_000);
@@ -857,7 +901,8 @@ describe('KafkaActor — subscriptions across a reconnect (#504)', () => {
 
       actor.tell({ kind: 'subscribe', topic: 'audit' });
       await awaitCondition(() => mock.consumer_.subscribedTopics.length >= 2, {
-        timeoutMs: 4_000, label: 'the runtime topic reached the live consumer',
+        timeoutMs: 4_000,
+        label: 'the runtime topic reached the live consumer',
       });
       // The topic set is asserted exactly; see SETTLE_MS.
       await sleep(SETTLE_MS);
@@ -889,12 +934,13 @@ describe('KafkaActor — subscriptions across a reconnect (#504)', () => {
       // makes the reconnect below prove a *replay* rather than a fresh
       // subscribe that happened to arrive after the new consumer existed.
       await awaitCondition(() => instance.publicDesiredCount() >= 2, {
-        timeoutMs: 4_000, label: 'the offline subscribe was remembered',
+        timeoutMs: 4_000,
+        label: 'the offline subscribe was remembered',
       });
-      await awaitCondition(
-        () => mock.consumers.length >= 2 && instance.publicConnectionState() === 'connected',
-        { timeoutMs: 4_000, label: 'the backoff retry connected and applied the remembered topic' },
-      );
+      await awaitCondition(() => mock.consumers.length >= 2 && instance.publicConnectionState() === 'connected', {
+        timeoutMs: 4_000,
+        label: 'the backoff retry connected and applied the remembered topic',
+      });
       // The topic set is asserted exactly; see SETTLE_MS.
       await sleep(SETTLE_MS);
       expect(instance.publicConnectionState()).toBe('connected');
@@ -925,9 +971,7 @@ describe('KafkaActor — subscriptions across a reconnect (#504)', () => {
 
 describe('KafkaActor — heartbeat (#78)', () => {
   test('heartbeat command forwards to the captured kafkajs callback', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-hb-1', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -943,7 +987,8 @@ describe('KafkaActor — heartbeat (#78)', () => {
       actor.tell({ kind: 'heartbeat', topic: 'orders', partition: 0, offset: '7' });
       actor.tell({ kind: 'heartbeat', topic: 'orders', partition: 0, offset: '7' });
       await awaitCondition(() => tracker.heartbeats >= 3, {
-        timeoutMs: 4_000, label: 'all three heartbeats reached the kafkajs callback',
+        timeoutMs: 4_000,
+        label: 'all three heartbeats reached the kafkajs callback',
       });
       // Three commands, three heartbeats — not four; see SETTLE_MS.
       await sleep(SETTLE_MS);
@@ -961,9 +1006,7 @@ describe('KafkaActor — heartbeat (#78)', () => {
   });
 
   test('heartbeat for an unknown / already-committed offset is a silent no-op', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-hb-2', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -985,9 +1028,7 @@ describe('KafkaActor — heartbeat (#78)', () => {
   });
 
   test('withAutoHeartbeat schedules periodic heartbeats and clears on completion', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-hb-3', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -1004,7 +1045,10 @@ describe('KafkaActor — heartbeat (#78)', () => {
       // poll without deleting what is under test.
       const result = await withAutoHeartbeat(
         { kafka: actor, record: { topic: 'orders', partition: 0, offset: '11' }, everyMs: 25 },
-        async () => { await sleep(120); return 'done'; },  // the elapsed time IS the assertion
+        async () => {
+          await sleep(120); // the elapsed time IS the assertion
+          return 'done';
+        },
       );
       expect(result).toBe('done');
       // Heartbeats fire on a setInterval — count is approximate but
@@ -1018,7 +1062,7 @@ describe('KafkaActor — heartbeat (#78)', () => {
       // counter staying flat is only meaningful *because* more than one
       // 25 ms cadence passed, so this is the assertion, not a wait before it.
       const finalCount = tracker.heartbeats;
-      await sleep(60);  // more than one cadence with no new heartbeat — an absence
+      await sleep(60); // more than one cadence with no new heartbeat — an absence
       expect(tracker.heartbeats).toBe(finalCount);
     } finally {
       await sys.terminate();
@@ -1026,9 +1070,7 @@ describe('KafkaActor — heartbeat (#78)', () => {
   });
 
   test('withAutoHeartbeat clears the timer when the body throws', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('kafka-hb-4', sysOptions);
     try {
       const kafkaOptions = KafkaOptions.create()
@@ -1041,10 +1083,12 @@ describe('KafkaActor — heartbeat (#78)', () => {
 
       // The body's delay is the fixture: it has to outlast the 20 ms cadence,
       // or the timer under test never fires before the throw.
-      await expect(withAutoHeartbeat(
-        { kafka: actor, record: { topic: 'orders', partition: 0, offset: '13' }, everyMs: 20 },
-        async () => { await sleep(50); throw new Error('boom'); },  // must outlast the cadence
-      )).rejects.toThrow('boom');
+      await expect(
+        withAutoHeartbeat({ kafka: actor, record: { topic: 'orders', partition: 0, offset: '13' }, everyMs: 20 }, async () => {
+          await sleep(50); // must outlast the cadence
+          throw new Error('boom');
+        }),
+      ).rejects.toThrow('boom');
 
       // Brief drain so any heartbeat `tell()`s already on the actor's
       // mailbox at throw-time finish processing before we sample.
@@ -1069,14 +1113,17 @@ describe('KafkaActor — heartbeat (#78)', () => {
 function collectDeadLetteredRecords(sys: ActorSystem): KafkaRecord[] {
   const seen: KafkaRecord[] = [];
   sys.eventStream.subscribe(
-    sys.spawnAnonymous(() => new (class extends Actor<DeadLetter> {
-      override onReceive(letter: DeadLetter): void {
-        const message = letter.message as Partial<KafkaRecord> | null;
-        if (typeof message === 'object' && message !== null && typeof message.offset === 'string') {
-          seen.push(message as KafkaRecord);
-        }
-      }
-    })()),
+    sys.spawnAnonymous(
+      () =>
+        new (class extends Actor<DeadLetter> {
+          override onReceive(letter: DeadLetter): void {
+            const message = letter.message as Partial<KafkaRecord> | null;
+            if (typeof message === 'object' && message !== null && typeof message.offset === 'string') {
+              seen.push(message as KafkaRecord);
+            }
+          }
+        })(),
+    ),
     DeadLetter,
   );
   return seen;
@@ -1084,9 +1131,11 @@ function collectDeadLetteredRecords(sys: ActorSystem): KafkaRecord[] {
 
 /** Push one record `times` times — kafkajs re-reading an uncommitted offset — and settle each handler. */
 async function rereadAuto(
-  consumer: MockConsumer, offset: string, times: number,
-): Promise<Array<typeof consumer.inflight[number]>> {
-  const trackers: Array<typeof consumer.inflight[number]> = [];
+  consumer: MockConsumer,
+  offset: string,
+  times: number,
+): Promise<Array<(typeof consumer.inflight)[number]>> {
+  const trackers: Array<(typeof consumer.inflight)[number]> = [];
   for (let index = 0; index < times; index++) {
     const tracker = consumer.push('orders', 0, offset);
     await tracker.promise;
@@ -1108,9 +1157,13 @@ describe('KafkaActor — the poison-message policy (#991)', () => {
       const trackers = await rereadAuto(mock.consumer_, '42', 5);
       expect(trackers.map((tracker) => tracker.rejected)).toEqual([true, true, true, true, true]);
       expect(target.received.map((record) => record.deliveryAttempt)).toEqual([
-        undefined, undefined, undefined, undefined, undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
       ]);
-      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "nothing dead-lettered"; see SETTLE_MS
       expect(deadLettered).toEqual([]);
     } finally {
       await sys.terminate();
@@ -1151,7 +1204,7 @@ describe('KafkaActor — the poison-message policy (#991)', () => {
       const { mock } = await bootActor(sys, kafkaOptions, 'negative');
       const trackers = await rereadAuto(mock.consumer_, '42', 2);
       expect(trackers.map((tracker) => tracker.rejected)).toEqual([true, false]);
-      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "nothing dead-lettered"; see SETTLE_MS
       expect(deadLettered).toEqual([]);
     } finally {
       await sys.terminate();
@@ -1185,7 +1238,7 @@ describe('KafkaActor — the poison-message policy (#991)', () => {
         .withTopics(['orders'])
         .withDeadLetter({ maxAttempts: 2 });
       const { actor, mock, target } = await bootActor(sys, kafkaOptions);
-      const trackers: Array<typeof mock.consumer_.inflight[number]> = [];
+      const trackers: Array<(typeof mock.consumer_.inflight)[number]> = [];
       for (let index = 0; index < 2; index++) {
         const tracker = mock.consumer_.push('orders', 0, '42');
         await awaitForwarded(target, index + 1);

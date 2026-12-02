@@ -7,18 +7,13 @@ import { keyspaceDdl, tagIndexDdl } from '../../../src/persistence/journals/Cass
 // cluster inside one CREATE KEYSPACE before anything rejected it.
 describe('keyspaceDdl validates its identifiers (#616)', () => {
   test('accepts a plain keyspace', () => {
-    expect(keyspaceDdl({ contactPoints: ['h'], keyspace: 'my_app' }))
-      .toBe(`CREATE KEYSPACE IF NOT EXISTS my_app WITH replication = { 'class': 'SimpleStrategy', 'replication_factor': 1 }`);
+    expect(keyspaceDdl({ contactPoints: ['h'], keyspace: 'my_app' })).toBe(
+      `CREATE KEYSPACE IF NOT EXISTS my_app WITH replication = { 'class': 'SimpleStrategy', 'replication_factor': 1 }`,
+    );
   });
 
   test('rejects an injected keyspace', () => {
-    for (const bad of [
-      'app WITH durable_writes = false --',
-      'a;DROP KEYSPACE x',
-      'a b',
-      'a-b',
-      '',
-    ]) {
+    for (const bad of ['app WITH durable_writes = false --', 'a;DROP KEYSPACE x', 'a b', 'a-b', '']) {
       expect(() => keyspaceDdl({ contactPoints: ['h'], keyspace: bad })).toThrow(/identifier/);
     }
   });
@@ -50,25 +45,31 @@ describe('keyspaceDdl escapes data-center names as CQL string literals (#616)', 
 describe('keyspaceDdl narrows replication factors to integers (#616)', () => {
   test('rejects a non-integer replicationFactor', () => {
     for (const bad of ['1 } AND durable_writes = false --', 1.5, Number.NaN, -1]) {
-      expect(() => keyspaceDdl({
-        contactPoints: ['h'],
-        keyspace: 'app',
-        replication: { replicationFactor: bad as number },
-      })).toThrow(/non-negative integer/);
+      expect(() =>
+        keyspaceDdl({
+          contactPoints: ['h'],
+          keyspace: 'app',
+          replication: { replicationFactor: bad as number },
+        }),
+      ).toThrow(/non-negative integer/);
     }
   });
 
   test('rejects a non-integer per-data-center factor but allows zero replicas', () => {
-    expect(() => keyspaceDdl({
-      contactPoints: ['h'],
-      keyspace: 'app',
-      replication: { class: 'NetworkTopologyStrategy', dataCenters: { dc1: '3 } --' as unknown as number } },
-    })).toThrow(/non-negative integer/);
-    expect(keyspaceDdl({
-      contactPoints: ['h'],
-      keyspace: 'app',
-      replication: { class: 'NetworkTopologyStrategy', dataCenters: { dc1: 3, dc2: 0 } },
-    })).toContain(`'dc2': 0`);
+    expect(() =>
+      keyspaceDdl({
+        contactPoints: ['h'],
+        keyspace: 'app',
+        replication: { class: 'NetworkTopologyStrategy', dataCenters: { dc1: '3 } --' as unknown as number } },
+      }),
+    ).toThrow(/non-negative integer/);
+    expect(
+      keyspaceDdl({
+        contactPoints: ['h'],
+        keyspace: 'app',
+        replication: { class: 'NetworkTopologyStrategy', dataCenters: { dc1: 3, dc2: 0 } },
+      }),
+    ).toContain(`'dc2': 0`);
   });
 });
 
@@ -81,8 +82,9 @@ describe('keyspaceDdl refuses a NetworkTopologyStrategy with no data center', ()
       { class: 'NetworkTopologyStrategy', dataCenters: {} },
       { class: 'NetworkTopologyStrategy' },
     ] as const) {
-      expect(() => keyspaceDdl({ contactPoints: ['h'], keyspace: 'app', replication }))
-        .toThrow(/keyspace app: NetworkTopologyStrategy needs at least one data center/);
+      expect(() => keyspaceDdl({ contactPoints: ['h'], keyspace: 'app', replication })).toThrow(
+        /keyspace app: NetworkTopologyStrategy needs at least one data center/,
+      );
     }
   });
 });

@@ -106,24 +106,21 @@ export function transportReachesCluster(
   // connection: `peers()` also lists a `ClusterClient`'s inbound socket, and
   // counting that would let an attached client keep a fully isolated node in
   // the load balancer.
-  return expected.some((member) =>
-    member.status !== 'unreachable' && connected.has(member.address.toString()));
+  return expected.some((member) => member.status !== 'unreachable' && connected.has(member.address.toString()));
 }
 
 /**
  * Members other than self that this node still expects to be able to reach —
  * neither terminal nor in `parked`, keyed like the member map.
  */
-function expectedPeers(
-  members: ReadonlyArray<Member>,
-  self: NodeAddress,
-  parked: ReadonlySet<string>,
-): ReadonlyArray<Member> {
-  return members.filter((member) =>
-    !member.address.equals(self)
-    && member.status !== 'down'
-    && member.status !== 'removed'
-    && !parked.has(member.address.toString()));
+function expectedPeers(members: ReadonlyArray<Member>, self: NodeAddress, parked: ReadonlySet<string>): ReadonlyArray<Member> {
+  return members.filter(
+    (member) =>
+      !member.address.equals(self)
+      && member.status !== 'down'
+      && member.status !== 'removed'
+      && !parked.has(member.address.toString()),
+  );
 }
 
 /**
@@ -146,7 +143,7 @@ export function readShardingHealthCheckNamesFromConfig(config: Config): Readonly
     if (name.length === 0) {
       throw new ConfigError(
         `${key}[${index}] is empty: list the type name a region is started with, `
-        + 'or take the entry out — a check for an empty name could never pass',
+          + 'or take the entry out — a check for an empty name could never pass',
       );
     }
   }
@@ -192,23 +189,14 @@ const installedByRegistry = new WeakMap<HealthCheckRegistry, () => void>();
  * facade is built lazily, so a node that never starts a named type would never
  * carry the one check that has to keep it out of rotation.
  */
-export function registerClusterHealthChecks(
-  cluster: Cluster,
-  health: HealthCheckRegistry,
-): () => void {
+export function registerClusterHealthChecks(cluster: Cluster, health: HealthCheckRegistry): () => void {
   installedByRegistry.get(health)?.();
   const removals = [
-    health.addReadiness(
-      () => clusterMembershipResult(cluster.getMembers(), cluster.selfAddress),
+    health.addReadiness(() => clusterMembershipResult(cluster.getMembers(), cluster.selfAddress)),
+    health.addReadiness(() =>
+      clusterTransportResult(cluster.getMembers(), cluster.selfAddress, cluster.transport.peers(), cluster._parkedPeers()),
     ),
-    health.addReadiness(
-      () => clusterTransportResult(
-        cluster.getMembers(), cluster.selfAddress, cluster.transport.peers(), cluster._parkedPeers(),
-      ),
-    ),
-    ...cluster._shardingHealthCheckNames.map(
-      (typeName) => health.addReadiness(shardRegionRegistered(cluster, typeName)),
-    ),
+    ...cluster._shardingHealthCheckNames.map((typeName) => health.addReadiness(shardRegionRegistered(cluster, typeName))),
   ];
   const remove = (): void => {
     for (const removal of removals) removal();
@@ -228,10 +216,7 @@ export function registerClusterHealthChecks(
  * `/ready` is assertable without a bound transport — the detail is the only
  * thing that says *why* a node is out of rotation.
  */
-export function clusterMembershipResult(
-  members: ReadonlyArray<Member>,
-  self: NodeAddress,
-): HealthCheckResult {
+export function clusterMembershipResult(members: ReadonlyArray<Member>, self: NodeAddress): HealthCheckResult {
   if (selfIsFullMember(members, self)) {
     return { name: CLUSTER_MEMBERSHIP_CHECK_NAME, status: true };
   }
@@ -271,10 +256,11 @@ export function clusterTransportResult(
   return {
     name: CLUSTER_TRANSPORT_CHECK_NAME,
     status: false,
-    detail: stillConnected.length === 0
-      ? `no transport connection to any of the ${expected.length} peer(s) this node still expects`
-      : `no reachable peer among the ${expected.length} this node still expects: `
-        + `${stillConnected.length} connection(s) are still open and every peer behind them `
-        + `is 'unreachable'`,
+    detail:
+      stillConnected.length === 0
+        ? `no transport connection to any of the ${expected.length} peer(s) this node still expects`
+        : `no reachable peer among the ${expected.length} this node still expects: `
+          + `${stillConnected.length} connection(s) are still open and every peer behind them `
+          + `is 'unreachable'`,
   };
 }

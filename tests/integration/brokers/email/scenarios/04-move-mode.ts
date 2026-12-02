@@ -25,10 +25,7 @@ export const scenario: BrokerScenario<EmailContext> = {
     try {
       bridge.bridge.tell({ kind: 'send', email: { to: context.address, subject: tag, text: tag } });
 
-      await waitFor(`message ${tag} arrived before the move`,
-        () => bridge.inbox.received.some((m) => m.subject === tag),
-        30_000,
-      );
+      await waitFor(`message ${tag} arrived before the move`, () => bridge.inbox.received.some((m) => m.subject === tag), 30_000);
       messageId = bridge.inbox.received.find((m) => m.subject === tag)!.messageId!;
       await new Promise((r) => setTimeout(r, 1_000)); // let the MOVE land
     } finally {

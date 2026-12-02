@@ -44,21 +44,13 @@ import { isEnvelope } from './Envelope.js';
  * already shipped some envelopes at a higher version and you want
  * the migration to start from there.
  */
-export function wrapEventAsEnvelope<E>(
-  event: E,
-  manifestFor: (e: E) => string,
-  version = 1,
-): JournalEnvelope<E> {
+export function wrapEventAsEnvelope<E>(event: E, manifestFor: (e: E) => string, version = 1): JournalEnvelope<E> {
   if (isEnvelope(event)) return event as unknown as JournalEnvelope<E>;
   return { _v: version, _t: manifestFor(event), _e: event };
 }
 
 /** Same shape as {@link wrapEventAsEnvelope}, separate name for clarity. */
-export function wrapStateAsEnvelope<S>(
-  state: S,
-  manifestFor: (s: S) => string,
-  version = 1,
-): JournalEnvelope<S> {
+export function wrapStateAsEnvelope<S>(state: S, manifestFor: (s: S) => string, version = 1): JournalEnvelope<S> {
   if (isEnvelope(state)) return state as unknown as JournalEnvelope<S>;
   return { _v: version, _t: manifestFor(state), _e: state };
 }
@@ -108,8 +100,8 @@ export async function migrateInMemoryJournal<E>(
   if (typeof (journal as InternalMigratableJournal)._remapForMigration !== 'function') {
     throw new Error(
       'migrateInMemoryJournal: journal does not expose _remapForMigration. '
-      + 'Use the per-row `wrapEventAsEnvelope` primitive with a backend-specific '
-      + 'rewrite path (SQL UPDATE / S3 PUT / CQL UPDATE).',
+        + 'Use the per-row `wrapEventAsEnvelope` primitive with a backend-specific '
+        + 'rewrite path (SQL UPDATE / S3 PUT / CQL UPDATE).',
     );
   }
   const migratable = journal as InternalMigratableJournal;
@@ -127,8 +119,8 @@ export async function migrateInMemoryJournal<E>(
       if (isEnvelope(persistedEvent.event)) skipped += 1;
       else wrapped += 1;
     }
-    await migratable._remapForMigration<E, JournalEnvelope<E>>(
-      persistenceId, (e) => wrapEventAsEnvelope<E>(e, manifestFor, version),
+    await migratable._remapForMigration<E, JournalEnvelope<E>>(persistenceId, (e) =>
+      wrapEventAsEnvelope<E>(e, manifestFor, version),
     );
   }
   return { inspected, wrapped, skipped };

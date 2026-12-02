@@ -17,7 +17,8 @@ export const scenario: BrokerScenario<EmailContext> = {
     try {
       bridge.bridge.tell({ kind: 'send', email: { to: context.address, subject: tag, text: tag } });
 
-      await waitFor(`message ${tag} arrived on the polling path`,
+      await waitFor(
+        `message ${tag} arrived on the polling path`,
         () => bridge.inbox.received.some((m) => m.subject === tag),
         30_000,
       );

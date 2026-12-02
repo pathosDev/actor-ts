@@ -3,46 +3,39 @@ import { ActorSystem } from '../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../src/ActorSystemOptions.js';
 import { extensionId, Extensions, type Extension, type ExtensionId } from '../../src/Extension.js';
 import { LogLevel, NoopLogger } from '../../src/Logger.js';
-import {
-  SerializationExtension,
-  SerializationExtensionId,
-} from '../../src/serialization/SerializationExtension.js';
+import { SerializationExtension, SerializationExtensionId } from '../../src/serialization/SerializationExtension.js';
 
 class Counter implements Extension {
   constructor(public readonly startedAt: number) {}
   value = 0;
-  inc(): void { this.value++; }
+  inc(): void {
+    this.value++;
+  }
 }
 
-const CounterId: ExtensionId<Counter> = extensionId(
-  'test.Counter',
-  () => new Counter(Date.now()),
-);
+const CounterId: ExtensionId<Counter> = extensionId('test.Counter', () => new Counter(Date.now()));
 
 const factorySpyCount = { n: 0 };
-const SpyId: ExtensionId<Counter> = extensionId(
-  'test.SpyCounter',
-  () => { factorySpyCount.n++; return new Counter(0); },
-);
+const SpyId: ExtensionId<Counter> = extensionId('test.SpyCounter', () => {
+  factorySpyCount.n++;
+  return new Counter(0);
+});
 
 function newSystem(name = 'ext-test'): ActorSystem {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 }
 
 describe('extensionId', () => {
   test('creates an ExtensionId with a global-symbol key and name', () => {
-    const first = extensionId('foo', () => ({} as Extension));
-    const second = extensionId('foo', () => ({} as Extension));
-    expect(first.key).toBe(second.key);      // same name → same symbol
+    const first = extensionId('foo', () => ({}) as Extension);
+    const second = extensionId('foo', () => ({}) as Extension);
+    expect(first.key).toBe(second.key); // same name → same symbol
     expect(first.name).toBe('foo');
   });
 
   test('different names yield different keys', () => {
-    expect(extensionId('x', () => ({} as Extension)).key)
-      .not.toBe(extensionId('y', () => ({} as Extension)).key);
+    expect(extensionId('x', () => ({}) as Extension).key).not.toBe(extensionId('y', () => ({}) as Extension).key);
   });
 });
 
@@ -73,7 +66,8 @@ describe('Extensions registry', () => {
     const counterA = first.extensions.get(CounterId);
     const counterB = second.extensions.get(CounterId);
     expect(counterA).not.toBe(counterB);
-    await first.terminate(); await second.terminate();
+    await first.terminate();
+    await second.terminate();
   });
 
   test('has() reports membership without creating', async () => {
@@ -126,8 +120,8 @@ describe('SerializationExtensionId integration', () => {
     const sys = newSystem();
     const ser = sys.extension(SerializationExtensionId);
     expect(ser).toBeInstanceOf(SerializationExtension);
-    expect(ser.registeredIds()).toContain(1);   // JSON
-    expect(ser.registeredIds()).toContain(2);   // CBOR
+    expect(ser.registeredIds()).toContain(1); // JSON
+    expect(ser.registeredIds()).toContain(2); // CBOR
     await sys.terminate();
   });
 

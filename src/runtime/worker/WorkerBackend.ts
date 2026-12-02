@@ -54,14 +54,8 @@ export type WorkerEventMap = {
 
 export interface WorkerLike {
   postMessage(value: unknown, transfer?: unknown[]): void;
-  addEventListener<K extends keyof WorkerEventMap>(
-    event: K,
-    handler: (ev: WorkerEventMap[K]) => void,
-  ): void;
-  removeEventListener<K extends keyof WorkerEventMap>(
-    event: K,
-    handler: (ev: WorkerEventMap[K]) => void,
-  ): void;
+  addEventListener<K extends keyof WorkerEventMap>(event: K, handler: (ev: WorkerEventMap[K]) => void): void;
+  removeEventListener<K extends keyof WorkerEventMap>(event: K, handler: (ev: WorkerEventMap[K]) => void): void;
   /**
    * Kill the thread and resolve once it is actually gone — **best effort, and
    * bounded**.

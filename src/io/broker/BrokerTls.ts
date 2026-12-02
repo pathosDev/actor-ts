@@ -59,9 +59,7 @@ export type BrokerDriverTlsOptions = {
  * for `kafkajs` and `nats.js` is expressed by the option object being present
  * at all.
  */
-export function toBrokerDriverTls(
-  tls: TlsTransportOptionsType | undefined,
-): BrokerDriverTlsOptions | undefined {
+export function toBrokerDriverTls(tls: TlsTransportOptionsType | undefined): BrokerDriverTlsOptions | undefined {
   if (tls === undefined) return undefined;
   return {
     ca: tls.ca,

@@ -67,7 +67,9 @@ async function connectedPair() {
   await receiver.start();
   sender.send(receiverAddress, envelope(0));
   await awaitCondition(() => received.includes(0), {
-    timeoutMs: 5_000, intervalMs: 10, label: 'the first frame arrived',
+    timeoutMs: 5_000,
+    intervalMs: 10,
+    label: 'the first frame arrived',
   });
   return { sender, receiver, senderAddress, receiverAddress, senderLog, receiverLog, received };
 }
@@ -79,7 +81,9 @@ describe('TcpTransport refuses to write a frame over its own cap (#1306)', () =>
     sender.send(receiverAddress, envelope(1, MAX_FRAME_BYTES * 2));
     sender.send(receiverAddress, envelope(2));
     await awaitCondition(() => received.includes(2), {
-      timeoutMs: 5_000, intervalMs: 10, label: 'the frame after the oversized one arrived',
+      timeoutMs: 5_000,
+      intervalMs: 10,
+      label: 'the frame after the oversized one arrived',
     });
 
     expect(received).toEqual([0, 2]);
@@ -109,7 +113,9 @@ describe('TcpTransport refuses to write a frame over its own cap (#1306)', () =>
 
     sender.send(receiverAddress, atCap);
     await awaitCondition(() => received.includes(3), {
-      timeoutMs: 5_000, intervalMs: 10, label: 'the frame at the cap arrived',
+      timeoutMs: 5_000,
+      intervalMs: 10,
+      label: 'the frame at the cap arrived',
     });
     expect(senderLog.records.filter((record) => record.level === 'error')).toEqual([]);
   }, 15_000);

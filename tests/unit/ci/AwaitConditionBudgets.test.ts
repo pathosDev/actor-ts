@@ -102,7 +102,10 @@ function blankNonCode(source: string): string {
   while (index < length) {
     const character = source[index];
     if (character === '/' && source[index + 1] === '/') {
-      while (index < length && source[index] !== '\n') { out[index] = ' '; index++; }
+      while (index < length && source[index] !== '\n') {
+        out[index] = ' ';
+        index++;
+      }
       continue;
     }
     if (character === '/' && source[index + 1] === '*') {
@@ -110,7 +113,11 @@ function blankNonCode(source: string): string {
         if (source[index] !== '\n') out[index] = ' ';
         index++;
       }
-      if (index < length) { out[index] = ' '; out[index + 1] = ' '; index += 2; }
+      if (index < length) {
+        out[index] = ' ';
+        out[index + 1] = ' ';
+        index += 2;
+      }
       continue;
     }
     if (character === "'" || character === '"' || character === '`') {
@@ -177,8 +184,14 @@ function matchDelimiter(blanked: string, open: number, opener: string, closer: s
 }
 
 const TEST_CALL = /\b(?:test|it)(?:\.(?:skip|todo|only|failing|if|skipIf|todoIf|each))?\s*\(/g;
-/** The third argument of `test(name, fn, timeout)` — the per-test cap. */
-const TRAILING_TIMEOUT_ARGUMENT = /,\s*([0-9][0-9_]*)\s*$/;
+/**
+ * The third argument of `test(name, fn, timeout)` — the per-test cap.
+ *
+ * The optional comma after it is the formatter's layout (#417): once the
+ * arguments break over lines, Biome ends the last one with a trailing comma,
+ * so `}, 30_000);` becomes `30_000,` on a line of its own before the `)`.
+ */
+const TRAILING_TIMEOUT_ARGUMENT = /,\s*([0-9][0-9_]*)\s*,?\s*$/;
 /**
  * The same argument written as `scaledMs(N)` — a cap that rises with the time
  * factor (#1376).
@@ -189,7 +202,7 @@ const TRAILING_TIMEOUT_ARGUMENT = /,\s*([0-9][0-9_]*)\s*$/;
  * a raised factor therefore has to say so, and this is how it says it.  A plain
  * literal cap stays unscaled here, because that is exactly what bun will use.
  */
-const TRAILING_SCALED_TIMEOUT_ARGUMENT = /,\s*scaledMs\(\s*([0-9][0-9_]*)\s*\)\s*$/;
+const TRAILING_SCALED_TIMEOUT_ARGUMENT = /,\s*scaledMs\(\s*([0-9][0-9_]*)\s*\)\s*,?\s*$/;
 const AWAIT_CONDITION_CALL = /\bawaitCondition\s*\(/g;
 /**
  * A `timeoutMs` in an options object, in every form the tree writes it.
@@ -205,8 +218,7 @@ const AWAIT_CONDITION_CALL = /\bawaitCondition\s*\(/g;
  */
 const TIMEOUT_OPTION = /timeoutMs\s*(?::\s*([A-Za-z0-9_$]+))?/g;
 /** A module-level `const NAME = 4_000;`, so a budget may be named. */
-const NUMERIC_CONSTANT =
-  /^(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]*)?=\s*([0-9][0-9_]*)\s*;/gm;
+const NUMERIC_CONSTANT = /^(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]*)?=\s*([0-9][0-9_]*)\s*;/gm;
 const HELPER_DECLARATION =
   /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(|^(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]*)?=/gm;
 
@@ -363,8 +375,7 @@ function scanFile(absolutePath: string, unreadable: UnreadableBudget[] = []): Te
     }
     blocks.push({ start, end: close, head: call.index });
   }
-  const insideATest = (index: number): boolean =>
-    blocks.some((block) => index >= block.start && index < block.end);
+  const insideATest = (index: number): boolean => blocks.some((block) => index >= block.start && index < block.end);
 
   // Module-level numeric constants, so `{ timeoutMs: SETTLE_MS }` is a budget
   // this scanner can read rather than one it has to report.
@@ -402,25 +413,19 @@ function scanFile(absolutePath: string, unreadable: UnreadableBudget[] = []): Te
       start: declaration.index,
       end,
       parameter,
-      budgets: budgetsBetween(
-        blanked, declaration.index, end, constants, parameter?.fallback, unreadable, file,
-      ),
+      budgets: budgetsBetween(blanked, declaration.index, end, constants, parameter?.fallback, unreadable, file),
     });
   }
   // Expression-bodied arrows — `const waitFor = (p, l) => awaitCondition(…);` —
   // have no brace body for the pass above to bound.
-  for (const declaration of blanked.matchAll(
-    /^(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]*)?=\s*\(/gm,
-  )) {
+  for (const declaration of blanked.matchAll(/^(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]*)?=\s*\(/gm)) {
     if (insideATest(declaration.index)) continue;
     const name = declaration[1]!;
     if ((helpers.get(name)?.budgets.length ?? 0) > 0) continue;
     const statementEnd = blanked.indexOf(';', declaration.index);
     if (statementEnd < 0) continue;
     const parameter = budgetParameterOf(parameterListAt(declaration.index));
-    const budgets = budgetsBetween(
-      blanked, declaration.index, statementEnd, constants, parameter?.fallback, unreadable, file,
-    );
+    const budgets = budgetsBetween(blanked, declaration.index, statementEnd, constants, parameter?.fallback, unreadable, file);
     if (budgets.length > 0) {
       helpers.set(name, { start: declaration.index, end: statementEnd, budgets, parameter });
     }
@@ -450,9 +455,9 @@ function scanFile(absolutePath: string, unreadable: UnreadableBudget[] = []): Te
       : declaredScaled
         ? scaledMs(numeric(declaredScaled[1]!))
         : undefined;
-    const budgets: Budget[] = budgetsBetween(
-      blanked, block.start, block.end, constants, undefined, unreadable, file,
-    ).map((milliseconds) => ({ milliseconds, helper: '' }));
+    const budgets: Budget[] = budgetsBetween(blanked, block.start, block.end, constants, undefined, unreadable, file).map(
+      (milliseconds) => ({ milliseconds, helper: '' }),
+    );
     for (const [name, helper] of helpers) {
       if (helper.budgets.length === 0) continue;
       const calls = [...argumentsBlanked.matchAll(new RegExp(`\\b${name}\\s*\\(`, 'g'))];
@@ -512,24 +517,24 @@ describe('awaitCondition budgets fit inside the per-test timeout', () => {
       // The budget as the runner will see it: `awaitCondition` multiplies by
       // the factor, so at a raised one the comparison has to as well or the
       // guard would certify a budget that can no longer report (#1376).
-      .filter((block) =>
-        scaledMs(block.largest.milliseconds) + HEADROOM_MS > block.effectiveTimeoutMs)
-      .map((block) =>
-        `  ${block.file}:${block.line}\n`
-        + `      cap ${block.effectiveTimeoutMs}ms`
-        + `${block.declaredTimeoutMs === undefined ? " (bun's default — the test declares none)" : ''}`
-        + `, largest budget ${scaledMs(block.largest.milliseconds)}ms`
-        + `${TIME_FACTOR === 1 ? '' : ` (${block.largest.milliseconds}ms x ${TIME_FACTOR})`}`
-        + `${block.largest.helper === '' ? '' : ` via ${block.largest.helper}()`}\n`
-        + `      "${block.name}"`,
+      .filter((block) => scaledMs(block.largest.milliseconds) + HEADROOM_MS > block.effectiveTimeoutMs)
+      .map(
+        (block) =>
+          `  ${block.file}:${block.line}\n`
+          + `      cap ${block.effectiveTimeoutMs}ms`
+          + `${block.declaredTimeoutMs === undefined ? " (bun's default — the test declares none)" : ''}`
+          + `, largest budget ${scaledMs(block.largest.milliseconds)}ms`
+          + `${TIME_FACTOR === 1 ? '' : ` (${block.largest.milliseconds}ms x ${TIME_FACTOR})`}`
+          + `${block.largest.helper === '' ? '' : ` via ${block.largest.helper}()`}\n`
+          + `      "${block.name}"`,
       );
     expect(
       offenders,
       `${offenders.length} test(s) declare an awaitCondition budget the per-test timeout `
-      + `cannot reach, so the label never reaches the reporter and the run says `
-      + `"this test timed out after ${BUN_DEFAULT_TEST_TIMEOUT_MS}ms" instead:\n`
-      + `${offenders.join('\n')}\n`
-      + `Give the test a third argument — test(name, fn, ${HEADROOM_MS}+budget) — or lower the budget.`,
+        + `cannot reach, so the label never reaches the reporter and the run says `
+        + `"this test timed out after ${BUN_DEFAULT_TEST_TIMEOUT_MS}ms" instead:\n`
+        + `${offenders.join('\n')}\n`
+        + `Give the test a third argument — test(name, fn, ${HEADROOM_MS}+budget) — or lower the budget.`,
     ).toEqual([]);
   });
 
@@ -545,16 +550,14 @@ describe('awaitCondition budgets fit inside the per-test timeout', () => {
    * or a module-level `const`.
    */
   test('every budget is one the scanner could actually read', () => {
-    const offenders = unreadableBudgets.map(
-      (budget) => `  ${budget.file}:${budget.line}  timeoutMs: ${budget.token}`,
-    );
+    const offenders = unreadableBudgets.map((budget) => `  ${budget.file}:${budget.line}  timeoutMs: ${budget.token}`);
     expect(
       offenders,
       `${offenders.length} awaitCondition budget(s) could not be evaluated, so this guard cannot `
-      + 'say whether the per-test cap can reach them:\n'
-      + `${offenders.join('\n')}\n`
-      + 'State the budget as a numeric literal, or as a module-level `const NAME = 4_000;` this '
-      + 'file can resolve. An expression the scanner has to guess at is a budget nobody can check.',
+        + 'say whether the per-test cap can reach them:\n'
+        + `${offenders.join('\n')}\n`
+        + 'State the budget as a numeric literal, or as a module-level `const NAME = 4_000;` this '
+        + 'file can resolve. An expression the scanner has to guess at is a budget nobody can check.',
     ).toEqual([]);
   });
 
@@ -585,6 +588,18 @@ describe('awaitCondition budgets fit inside the per-test timeout', () => {
       largest: 9_000,
     },
     {
+      what: 'a declared third argument the formatter put on a line of its own',
+      source: "test(\n  'a',\n  async () => {\n    await awaitCondition(f, { timeoutMs: 9_000 });\n  },\n  30_000,\n);",
+      cap: 30_000,
+      largest: 9_000,
+    },
+    {
+      what: 'a scaled third argument the formatter put on a line of its own',
+      source: "test(\n  'a',\n  async () => {\n    await awaitCondition(f, { timeoutMs: 9_000 });\n  },\n  scaledMs(30_000),\n);",
+      cap: scaledMs(30_000),
+      largest: 9_000,
+    },
+    {
       what: 'a call with no timeoutMs at all',
       source: "test('a', async () => { await awaitCondition(f); });",
       cap: 5_000,
@@ -592,15 +607,13 @@ describe('awaitCondition budgets fit inside the per-test timeout', () => {
     },
     {
       what: 'a budget reached through a module-level helper',
-      source: 'const settle = (p) => awaitCondition(p, { timeoutMs: 8_000 });\n'
-        + "test('a', async () => { await settle(f); });",
+      source: 'const settle = (p) => awaitCondition(p, { timeoutMs: 8_000 });\n' + "test('a', async () => { await settle(f); });",
       cap: 5_000,
       largest: 8_000,
     },
     {
       what: 'a name containing a paren and a quoted brace',
-      source: 'test(\'expect(a > b) and "}"\', async () => '
-        + '{ await awaitCondition(f, { timeoutMs: 7_000 }); });',
+      source: 'test(\'expect(a > b) and "}"\', async () => ' + '{ await awaitCondition(f, { timeoutMs: 7_000 }); });',
       cap: 5_000,
       largest: 7_000,
     },
@@ -609,7 +622,8 @@ describe('awaitCondition budgets fit inside the per-test timeout', () => {
       // wrong one and the body's budgets vanish while a number at the end of
       // the table is mistaken for the cap — a false pass in both halves.
       what: 'a test.each table, whose arguments live in the second call',
-      source: 'test.each([{ n: 1 }, { n: 9_000 }])(\n'
+      source:
+        'test.each([{ n: 1 }, { n: 9_000 }])(\n'
         + "  'case $n', async () => { await awaitCondition(f, { timeoutMs: 6_000 }); }, 25_000);",
       cap: 25_000,
       largest: 6_000,
@@ -619,7 +633,8 @@ describe('awaitCondition budgets fit inside the per-test timeout', () => {
       // `timeoutMs` in shorthand, so there is no literal inside the
       // `awaitCondition(` call at all.  Its value is the parameter's default.
       what: 'a wrapper that forwards timeoutMs in shorthand',
-      source: 'const waitFor = (p, timeoutMs = 4_000, label = 0) =>'
+      source:
+        'const waitFor = (p, timeoutMs = 4_000, label = 0) =>'
         + ' awaitCondition(p, { timeoutMs, intervalMs: 25, label });\n'
         + "test('a', async () => { await waitFor(f); });",
       cap: 5_000,
@@ -630,7 +645,8 @@ describe('awaitCondition budgets fit inside the per-test timeout', () => {
       // call site may pass a bigger budget positionally, which the helper's own
       // default says nothing about.
       what: 'a budget passed positionally to such a wrapper',
-      source: 'const waitFor = (p, timeoutMs = 4_000, label = 0) =>'
+      source:
+        'const waitFor = (p, timeoutMs = 4_000, label = 0) =>'
         + ' awaitCondition(p, { timeoutMs, intervalMs: 25, label });\n'
         + "test('a', async () => { await waitFor(f, 8_000); });",
       cap: 5_000,
@@ -638,8 +654,7 @@ describe('awaitCondition budgets fit inside the per-test timeout', () => {
     },
     {
       what: 'a budget named by a module-level constant',
-      source: 'const SETTLE_MS = 7_000;\n'
-        + "test('a', async () => { await awaitCondition(f, { timeoutMs: SETTLE_MS }); });",
+      source: 'const SETTLE_MS = 7_000;\n' + "test('a', async () => { await awaitCondition(f, { timeoutMs: SETTLE_MS }); });",
       cap: 5_000,
       largest: 7_000,
     },
@@ -665,10 +680,7 @@ describe('awaitCondition budgets fit inside the per-test timeout', () => {
     const directory = mkdtempSync(join(tmpdir(), 'actor-ts-budget-unreadable-'));
     try {
       const path = join(directory, 'Fixture.test.ts');
-      writeFileSync(
-        path,
-        "test('a', async () => { await awaitCondition(f, { timeoutMs: budgets.slow }); });",
-      );
+      writeFileSync(path, "test('a', async () => { await awaitCondition(f, { timeoutMs: budgets.slow }); });");
       const unreadable: UnreadableBudget[] = [];
       const scanned = scanFile(path, unreadable);
       // No budget was attributed at all — the old scanner would have silently
@@ -698,7 +710,10 @@ describe("bun's per-test timeout is what makes the budgets matter", () => {
     const thrown = await awaitCondition(() => false, {
       timeoutMs: 200,
       label: 'a condition that is never true',
-    }).then(() => undefined, (error: unknown) => error as Error);
+    }).then(
+      () => undefined,
+      (error: unknown) => error as Error,
+    );
     expect(thrown?.message).toContain('a condition that is never true');
     expect(thrown?.message).toContain('did not become true within 200ms');
   }, 3_000);
@@ -741,14 +756,15 @@ describe("bun's per-test timeout is what makes the budgets matter", () => {
 
       // The over-cap test: bun's message, and the rejection's label is NOT
       // what the reporter attached to it.
-      const overLine = output
-        .split(/\r?\n/)
-        .findIndex((line) => line.includes('over the cap'));
+      const overLine = output.split(/\r?\n/).findIndex((line) => line.includes('over the cap'));
       expect(overLine).toBeGreaterThanOrEqual(0);
       expect(
-        output.split(/\r?\n/).slice(overLine, overLine + 2).join('\n'),
+        output
+          .split(/\r?\n/)
+          .slice(overLine, overLine + 2)
+          .join('\n'),
         'bun no longer preempts a rejection scheduled past the per-test timeout — '
-        + 'if that is now true, this whole guard can be deleted',
+          + 'if that is now true, this whole guard can be deleted',
       ).toContain('timed out after 300ms');
 
       // The under-cap test: its own label survives to the reporter.

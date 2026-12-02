@@ -8,10 +8,7 @@
  *   bun run examples/persistence/cassandra-plugin-hello.ts
  */
 import { match } from 'ts-pattern';
-import {
-  ActorSystem,
-  ActorSystemOptions,
-} from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions } from '../../src/index.js';
 import {
   CASSANDRA_JOURNAL_PLUGIN_ID,
   CASSANDRA_SNAPSHOT_PLUGIN_ID,
@@ -30,7 +27,9 @@ type Event = { kind: 'incremented'; amount: number };
 
 class Counter extends PersistentActor<Command, Event, number> {
   override readonly persistenceId = 'counter-1';
-  override initialState(): number { return 0; }
+  override initialState(): number {
+    return 0;
+  }
 
   override async onCommand(state: number, command: Command): Promise<void> {
     await match(command)
@@ -60,9 +59,7 @@ async function main(): Promise<void> {
     .withContactPoints(['fake'])
     .withKeyspace('app')
     .withAutoCreateKeyspace(true);
-  const snapshotOptions = CassandraSnapshotStoreOptions.create()
-    .withContactPoints(['fake'])
-    .withKeyspace('app');
+  const snapshotOptions = CassandraSnapshotStoreOptions.create().withContactPoints(['fake']).withKeyspace('app');
   const cassandraPluginsOptions = RegisterCassandraPluginsOptions.create()
     .withClient(client)
     .withJournal(journalOptions)

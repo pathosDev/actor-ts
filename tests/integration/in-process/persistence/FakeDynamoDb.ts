@@ -35,7 +35,9 @@ import type {
 
 class ConditionalCheckFailed extends Error {
   readonly name = 'ConditionalCheckFailedException';
-  constructor() { super('The conditional request failed'); }
+  constructor() {
+    super('The conditional request failed');
+  }
 }
 
 class TransactionCancelled extends Error {
@@ -47,12 +49,16 @@ class TransactionCancelled extends Error {
 
 class TableNotFound extends Error {
   readonly name = 'ResourceNotFoundException';
-  constructor(table: string) { super(`Requested resource not found: Table: ${table}`); }
+  constructor(table: string) {
+    super(`Requested resource not found: Table: ${table}`);
+  }
 }
 
 class TableInUse extends Error {
   readonly name = 'ResourceInUseException';
-  constructor(table: string) { super(`Table already exists: ${table}`); }
+  constructor(table: string) {
+    super(`Table already exists: ${table}`);
+  }
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -89,8 +95,7 @@ export type FakeDynamoDbOptions = {
  * read-consistency posture is one boolean per call site, so recording it lets a
  * test assert the request shape directly instead of only its effect.
  */
-const consistencyOf = (input: Record<string, unknown>): string =>
-  input.ConsistentRead === true ? 'strong' : 'eventual';
+const consistencyOf = (input: Record<string, unknown>): string => (input.ConsistentRead === true ? 'strong' : 'eventual');
 
 export class FakeDynamoDb implements DynamoDbOperations {
   private readonly tables = new Map<string, FakeTable>();
@@ -279,10 +284,7 @@ export class FakeDynamoDb implements DynamoDbOperations {
    * silently ignored filter would let a test assert over unfiltered data
    * while believing otherwise.
    */
-  private applyScanFilter(
-    input: Record<string, unknown>,
-    items: DynamoDbItem[],
-  ): DynamoDbItem[] {
+  private applyScanFilter(input: Record<string, unknown>, items: DynamoDbItem[]): DynamoDbItem[] {
     const expression = input.FilterExpression as string | undefined;
     if (expression === undefined) return items;
     const form = expression.match(/^pid <> (:[A-Za-z][A-Za-z0-9]*)$/);
@@ -299,11 +301,7 @@ export class FakeDynamoDb implements DynamoDbOperations {
    * The item view one read sees: the live table, or the frozen replica when the
    * caller did not ask for a strong read and a replica is being held back.
    */
-  private readView(
-    name: string,
-    table: FakeTable,
-    input: Record<string, unknown>,
-  ): ReadonlyMap<string, DynamoDbItem> {
+  private readView(name: string, table: FakeTable, input: Record<string, unknown>): ReadonlyMap<string, DynamoDbItem> {
     if (this.replica === undefined || input.ConsistentRead === true) return table.items;
     return this.replica.get(name) ?? new Map();
   }
@@ -313,16 +311,11 @@ export class FakeDynamoDb implements DynamoDbOperations {
    * hand back a prefix plus the key to resume from.  Only active when
    * `pageSize` is set, so ordinary tests see whole result sets.
    */
-  private page(
-    table: FakeTable,
-    matched: ReadonlyArray<DynamoDbItem>,
-    input: Record<string, unknown>,
-  ): DynamoDbQueryResult {
+  private page(table: FakeTable, matched: ReadonlyArray<DynamoDbItem>, input: Record<string, unknown>): DynamoDbQueryResult {
     if (this.pageSize === undefined) return { Items: matched.map(clone) };
     const startKey = input.ExclusiveStartKey as DynamoDbItem | undefined;
-    const startIndex = startKey === undefined
-      ? 0
-      : matched.findIndex((item) => this.keyOf(table, item) === this.keyOf(table, startKey)) + 1;
+    const startIndex =
+      startKey === undefined ? 0 : matched.findIndex((item) => this.keyOf(table, item) === this.keyOf(table, startKey)) + 1;
     const slice = matched.slice(startIndex, startIndex + this.pageSize);
     const consumed = startIndex + slice.length;
     return {
@@ -340,7 +333,9 @@ export class FakeDynamoDb implements DynamoDbOperations {
     return key;
   }
 
-  async close(): Promise<void> { this.closed = true; }
+  async close(): Promise<void> {
+    this.closed = true;
+  }
 
   /* ------------------------------ internals ------------------------------- */
 
@@ -412,15 +407,9 @@ function applyUpdateExpression(existing: DynamoDbItem, input: Record<string, unk
  * one — splitting would silently mangle every ranged read.  `<=` and `>=` are
  * listed before `<` and `>` so the two-character operators win.
  */
-const KEY_CLAUSE_PATTERN =
-  /(\w+)\s+BETWEEN\s+(:\w+)\s+AND\s+(:\w+)|(\w+)\s*(<=|>=|=|<|>)\s*(:\w+)/g;
+const KEY_CLAUSE_PATTERN = /(\w+)\s+BETWEEN\s+(:\w+)\s+AND\s+(:\w+)|(\w+)\s*(<=|>=|=|<|>)\s*(:\w+)/g;
 
-function matchesKeyCondition(
-  table: FakeTable,
-  item: DynamoDbItem,
-  condition: string,
-  values: Record<string, unknown>,
-): boolean {
+function matchesKeyCondition(table: FakeTable, item: DynamoDbItem, condition: string, values: Record<string, unknown>): boolean {
   let constrainsPartition = false;
   let clauseCount = 0;
   let satisfied = true;
@@ -438,12 +427,23 @@ function matchesKeyCondition(
     const actual = scalar(item[field!]);
     const expected = scalar(values[placeholder!]);
     switch (operator) {
-      case '=': if (actual !== expected) satisfied = false; break;
-      case '<': if (!(Number(actual) < Number(expected))) satisfied = false; break;
-      case '<=': if (!(Number(actual) <= Number(expected))) satisfied = false; break;
-      case '>': if (!(Number(actual) > Number(expected))) satisfied = false; break;
-      case '>=': if (!(Number(actual) >= Number(expected))) satisfied = false; break;
-      default: throw new Error(`FakeDynamoDb: unsupported operator ${operator}`);
+      case '=':
+        if (actual !== expected) satisfied = false;
+        break;
+      case '<':
+        if (!(Number(actual) < Number(expected))) satisfied = false;
+        break;
+      case '<=':
+        if (!(Number(actual) <= Number(expected))) satisfied = false;
+        break;
+      case '>':
+        if (!(Number(actual) > Number(expected))) satisfied = false;
+        break;
+      case '>=':
+        if (!(Number(actual) >= Number(expected))) satisfied = false;
+        break;
+      default:
+        throw new Error(`FakeDynamoDb: unsupported operator ${operator}`);
     }
   }
   if (clauseCount === 0) throw new Error(`FakeDynamoDb: unsupported key condition ${condition}`);

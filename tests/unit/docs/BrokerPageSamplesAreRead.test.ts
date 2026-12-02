@@ -78,8 +78,7 @@ function fenceHolding(page: string, marker: string): string {
 }
 
 const mqttFenceOf = (ioDirectory: string): string => fenceHolding(`${ioDirectory}/mqtt.mdx`, 'broker-url');
-const tcpServerFenceOf = (ioDirectory: string): string =>
-  fenceHolding(`${ioDirectory}/tcp.mdx`, 'actor-ts.io.broker.tcp-server');
+const tcpServerFenceOf = (ioDirectory: string): string => fenceHolding(`${ioDirectory}/tcp.mdx`, 'actor-ts.io.broker.tcp-server');
 
 describe('the HOCON the MQTT and TCP pages publish configures what they say (#1443)', () => {
   test('both languages publish the same two fences', () => {
@@ -87,69 +86,89 @@ describe('the HOCON the MQTT and TCP pages publish configures what they say (#14
     expect(tcpServerFenceOf('de/io')).toBe(tcpServerFenceOf('io'));
   });
 
-  test.each([...LANGUAGES])('$language: the MQTT connection fence sets nothing while its variables are unset', ({ ioDirectory }) => {
-    environment();
-    const { credentials, ...rest } = readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory)));
-    expect(rest).toEqual({});
-    // The block stays, empty, once both of its leaves are unset.
-    expect(credentials ?? {}).toEqual({});
-  });
+  test.each([...LANGUAGES])(
+    '$language: the MQTT connection fence sets nothing while its variables are unset',
+    ({ ioDirectory }) => {
+      environment();
+      const { credentials, ...rest } = readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory)));
+      expect(rest).toEqual({});
+      // The block stays, empty, once both of its leaves are unset.
+      expect(credentials ?? {}).toEqual({});
+    },
+  );
 
-  test.each([...LANGUAGES])('$language: every MQTT leaf reaches its option from its variable, and the validator takes them', ({ ioDirectory }) => {
-    environment({
-      ACTOR_TS_MQTT_BROKER_URL: 'mqtts://mqtt.example.com:8883',
-      ACTOR_TS_MQTT_CLIENT_ID: 'my-app',
-      ACTOR_TS_MQTT_USERNAME: 'my-user',
-      ACTOR_TS_MQTT_PASSWORD: 'secret',
-      ACTOR_TS_MQTT_QOS: '1',
-      ACTOR_TS_MQTT_CLEAN_SESSION: 'false',
-      ACTOR_TS_MQTT_KEEP_ALIVE: '30s',
-      ACTOR_TS_MQTT_PROTOCOL_VERSION: '5',
-    });
-    const options = readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory)));
-    expect(options).toEqual({
-      brokerUrl: 'mqtts://mqtt.example.com:8883',
-      clientId: 'my-app',
-      credentials: { username: 'my-user', password: 'secret' },
-      qos: 1,
-      cleanSession: false,
-      keepAlive: 30,
-      protocolVersion: 5,
-    });
-    expect(() => new MqttOptionsValidator().validate(options)).not.toThrow();
-  });
+  test.each([...LANGUAGES])(
+    '$language: every MQTT leaf reaches its option from its variable, and the validator takes them',
+    ({ ioDirectory }) => {
+      environment({
+        ACTOR_TS_MQTT_BROKER_URL: 'mqtts://mqtt.example.com:8883',
+        ACTOR_TS_MQTT_CLIENT_ID: 'my-app',
+        ACTOR_TS_MQTT_USERNAME: 'my-user',
+        ACTOR_TS_MQTT_PASSWORD: 'secret',
+        ACTOR_TS_MQTT_QOS: '1',
+        ACTOR_TS_MQTT_CLEAN_SESSION: 'false',
+        ACTOR_TS_MQTT_KEEP_ALIVE: '30s',
+        ACTOR_TS_MQTT_PROTOCOL_VERSION: '5',
+      });
+      const options = readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory)));
+      expect(options).toEqual({
+        brokerUrl: 'mqtts://mqtt.example.com:8883',
+        clientId: 'my-app',
+        credentials: { username: 'my-user', password: 'secret' },
+        qos: 1,
+        cleanSession: false,
+        keepAlive: 30,
+        protocolVersion: 5,
+      });
+      expect(() => new MqttOptionsValidator().validate(options)).not.toThrow();
+    },
+  );
 
-  test.each([...LANGUAGES])('$language: keep-alive from the environment takes 30s and refuses a bare 30, as the page says', ({ ioDirectory }) => {
-    environment({ ACTOR_TS_MQTT_KEEP_ALIVE: '30' });
-    expect(() => readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory))))
-      .toThrow(/keep-alive = 30 ms is not a whole number of seconds/);
-    environment({ ACTOR_TS_MQTT_KEEP_ALIVE: '30s' });
-    expect(readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory))).keepAlive).toBe(30);
-  });
+  test.each([...LANGUAGES])(
+    '$language: keep-alive from the environment takes 30s and refuses a bare 30, as the page says',
+    ({ ioDirectory }) => {
+      environment({ ACTOR_TS_MQTT_KEEP_ALIVE: '30' });
+      expect(() => readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory)))).toThrow(
+        /keep-alive = 30 ms is not a whole number of seconds/,
+      );
+      environment({ ACTOR_TS_MQTT_KEEP_ALIVE: '30s' });
+      expect(readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory))).keepAlive).toBe(30);
+    },
+  );
 
-  test.each([...LANGUAGES])('$language: a client id or password that reads as a number changes spelling unless quoted, as the page says', ({ ioDirectory }) => {
-    environment({ ACTOR_TS_MQTT_CLIENT_ID: '1e3', ACTOR_TS_MQTT_USERNAME: 'my-app', ACTOR_TS_MQTT_PASSWORD: '1.50' });
-    const plain = readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory)));
-    expect(plain.clientId).toBe('1000');
-    expect(plain.credentials?.password).toBe('1.5');
-    environment({ ACTOR_TS_MQTT_CLIENT_ID: '"1e3"', ACTOR_TS_MQTT_USERNAME: 'my-app', ACTOR_TS_MQTT_PASSWORD: '"1.50"' });
-    const quoted = readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory)));
-    expect(quoted.clientId).toBe('1e3');
-    expect(quoted.credentials?.password).toBe('1.50');
-  });
+  test.each([...LANGUAGES])(
+    '$language: a client id or password that reads as a number changes spelling unless quoted, as the page says',
+    ({ ioDirectory }) => {
+      environment({ ACTOR_TS_MQTT_CLIENT_ID: '1e3', ACTOR_TS_MQTT_USERNAME: 'my-app', ACTOR_TS_MQTT_PASSWORD: '1.50' });
+      const plain = readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory)));
+      expect(plain.clientId).toBe('1000');
+      expect(plain.credentials?.password).toBe('1.5');
+      environment({ ACTOR_TS_MQTT_CLIENT_ID: '"1e3"', ACTOR_TS_MQTT_USERNAME: 'my-app', ACTOR_TS_MQTT_PASSWORD: '"1.50"' });
+      const quoted = readMqttOptionsFromConfig(Config.parseString(mqttFenceOf(ioDirectory)));
+      expect(quoted.clientId).toBe('1e3');
+      expect(quoted.credentials?.password).toBe('1.50');
+    },
+  );
 
-  test.each([...LANGUAGES])('$language: the tcp-server framing is lines with its 64K cap, and the delimiter comes from its variable', ({ ioDirectory }) => {
-    const keys = ConfigKeys.io.broker.tcpServer.framing;
-    environment();
-    expect(readFramingFromConfig(Config.parseString(tcpServerFenceOf(ioDirectory)), keys))
-      .toEqual({ kind: 'lines', maxLineBytes: 64 * 1024 });
-    // max-frame-bytes is shown commented out, because lines framing has no
-    // frame cap: uncommented, it would be a line the reader never reads, and
-    // the result would not change, so its absence is what is checked.
-    environment({ ACTOR_TS_TCP_SERVER_DELIMITER: ';', ACTOR_TS_TCP_SERVER_MAX_FRAME_BYTES: '1K' });
-    const configured = Config.parseString(tcpServerFenceOf(ioDirectory));
-    expect(configured.hasPath(keys.maxFrameBytes), 'the lines sample sets max-frame-bytes, which lines framing never reads')
-      .toBe(false);
-    expect(readFramingFromConfig(configured, keys)).toEqual({ kind: 'lines', delimiter: ';', maxLineBytes: 64 * 1024 });
-  });
+  test.each([...LANGUAGES])(
+    '$language: the tcp-server framing is lines with its 64K cap, and the delimiter comes from its variable',
+    ({ ioDirectory }) => {
+      const keys = ConfigKeys.io.broker.tcpServer.framing;
+      environment();
+      expect(readFramingFromConfig(Config.parseString(tcpServerFenceOf(ioDirectory)), keys)).toEqual({
+        kind: 'lines',
+        maxLineBytes: 64 * 1024,
+      });
+      // max-frame-bytes is shown commented out, because lines framing has no
+      // frame cap: uncommented, it would be a line the reader never reads, and
+      // the result would not change, so its absence is what is checked.
+      environment({ ACTOR_TS_TCP_SERVER_DELIMITER: ';', ACTOR_TS_TCP_SERVER_MAX_FRAME_BYTES: '1K' });
+      const configured = Config.parseString(tcpServerFenceOf(ioDirectory));
+      expect(
+        configured.hasPath(keys.maxFrameBytes),
+        'the lines sample sets max-frame-bytes, which lines framing never reads',
+      ).toBe(false);
+      expect(readFramingFromConfig(configured, keys)).toEqual({ kind: 'lines', delimiter: ';', maxLineBytes: 64 * 1024 });
+    },
+  );
 });

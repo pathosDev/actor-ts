@@ -30,10 +30,7 @@ import { metricsOf } from '../../metrics/MetricsExtension.js';
 import { classNameOf } from '../../util/ClassName.js';
 import { redactedUrlLabel } from '../../util/RedactUrlCredentials.js';
 import { jsonCodec, WebsocketDecodeError, type WebsocketCodec } from './WebsocketCodec.js';
-import {
-  DEFAULT_WEBSOCKET_INBOUND_LOW_WATER_MARK_DIVISOR,
-  WebsocketClientOptionsValidator,
-} from './WebsocketClientOptions.js';
+import { DEFAULT_WEBSOCKET_INBOUND_LOW_WATER_MARK_DIVISOR, WebsocketClientOptionsValidator } from './WebsocketClientOptions.js';
 import type { WebsocketClientOptions, WebsocketClientOptionsType } from './WebsocketClientOptions.js';
 import {
   isWebsocketClientSignal,
@@ -49,15 +46,8 @@ import {
   type WebsocketClientSignal,
 } from './WebsocketMessages.js';
 import { websocketClientConstructor, type WebsocketLike } from './WebsocketConstructor.js';
-import {
-  DEFAULT_WEBSOCKET_MAX_FRAME_BYTES,
-  MAXIMUM_INBOUND_SHAPE_LABEL_LENGTH,
-} from '../Constants.js';
-import {
-  frameByteLength,
-  normalizeInbound,
-  type WebsocketFrame,
-} from './Types.js';
+import { DEFAULT_WEBSOCKET_MAX_FRAME_BYTES, MAXIMUM_INBOUND_SHAPE_LABEL_LENGTH } from '../Constants.js';
+import { frameByteLength, normalizeInbound, type WebsocketFrame } from './Types.js';
 
 /**
  * A short, log-safe name for an inbound payload that could not be normalised:
@@ -74,9 +64,11 @@ function inboundShapeLabel(data: unknown): string {
   return label.slice(0, MAXIMUM_INBOUND_SHAPE_LABEL_LENGTH);
 }
 
-export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
-  extends BrokerActor<WebsocketClientOptionsType<TOut, TIn>, WebsocketClientMessage<TOut, TIn, TSelf>, WebsocketFrame> {
-
+export abstract class WebsocketClientActor<TOut, TIn, TSelf = never> extends BrokerActor<
+  WebsocketClientOptionsType<TOut, TIn>,
+  WebsocketClientMessage<TOut, TIn, TSelf>,
+  WebsocketFrame
+> {
   private socket: WebsocketLike | null = null;
   private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
   private _codec: WebsocketCodec<TOut, TIn> | null = null;
@@ -167,7 +159,9 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
    * gets a timer that may send nothing, by its own choice and without the
    * warning an un-overridden hook earns.
    */
-  protected keepAliveFrame(): WebsocketFrame | null { return null; }
+  protected keepAliveFrame(): WebsocketFrame | null {
+    return null;
+  }
   /**
    * App-level message told to this actor's ref — your `TSelf` — or anything
    * else none of the client's own kinds matched, which includes a body a
@@ -223,9 +217,7 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
   /* ----------------------- sealed dispatch ----------------------- */
 
   /** @internal Sealed — override onMessage + hooks instead. */
-  protected override onCommand(
-    command: WebsocketClientMessage<TOut, TIn, TSelf>,
-  ): void | Promise<void> {
+  protected override onCommand(command: WebsocketClientMessage<TOut, TIn, TSelf>): void | Promise<void> {
     // Matched against the envelope union rather than the mailbox type: `TSelf`
     // is an open type parameter, and ts-pattern cannot build a `Pattern<>` for
     // a union that still contains one.  `.otherwise` is reached exactly when
@@ -240,14 +232,26 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     const envelope = command as WebsocketClientSend<TOut> | WebsocketClientSignal<TIn>;
     return match(envelope)
       .with({ kind: 'websocket-client-send' }, (c) => this.onWebsocketClientSend(c))
-      .with({ kind: 'websocket-client-inbound' }, (c) => isWebsocketClientSignal(c), (c) =>
-        this.onWebsocketClientInbound(c))
-      .with({ kind: 'websocket-client-invalid' }, (c) => isWebsocketClientSignal(c), (c) =>
-        this.onWebsocketClientInvalid(c))
-      .with({ kind: 'websocket-client-connected' }, (c) => isWebsocketClientSignal(c), () =>
-        this.onWebsocketClientConnected())
-      .with({ kind: 'websocket-client-disconnected' }, (c) => isWebsocketClientSignal(c), (c) =>
-        this.onWebsocketClientDisconnected(c))
+      .with(
+        { kind: 'websocket-client-inbound' },
+        (c) => isWebsocketClientSignal(c),
+        (c) => this.onWebsocketClientInbound(c),
+      )
+      .with(
+        { kind: 'websocket-client-invalid' },
+        (c) => isWebsocketClientSignal(c),
+        (c) => this.onWebsocketClientInvalid(c),
+      )
+      .with(
+        { kind: 'websocket-client-connected' },
+        (c) => isWebsocketClientSignal(c),
+        () => this.onWebsocketClientConnected(),
+      )
+      .with(
+        { kind: 'websocket-client-disconnected' },
+        (c) => isWebsocketClientSignal(c),
+        (c) => this.onWebsocketClientDisconnected(c),
+      )
       .otherwise(() => this.onSelfMessage(command as TSelf));
   }
 
@@ -280,13 +284,21 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
 
   /* ----------------------- BrokerActor plumbing ------------------ */
 
-  protected configKey(): string { return ConfigKeys.io.broker.websocket.root; }
-  protected builtInDefaultOptions(): Partial<WebsocketClientOptionsType<TOut, TIn>> { return {}; }
-  protected requiredOptions(): ReadonlyArray<keyof WebsocketClientOptionsType<TOut, TIn>> { return ['url']; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.websocket.root;
+  }
+  protected builtInDefaultOptions(): Partial<WebsocketClientOptionsType<TOut, TIn>> {
+    return {};
+  }
+  protected requiredOptions(): ReadonlyArray<keyof WebsocketClientOptionsType<TOut, TIn>> {
+    return ['url'];
+  }
   protected override optionsValidator(): WebsocketClientOptionsValidator<TOut, TIn> {
     return new WebsocketClientOptionsValidator<TOut, TIn>();
   }
-  protected endpointLabel(): string { return this.options.url ?? '<unknown>'; }
+  protected endpointLabel(): string {
+    return this.options.url ?? '<unknown>';
+  }
 
   protected readOptionsFromConfig(config: Config): Partial<WebsocketClientOptionsType<TOut, TIn>> {
     // The reader never touches `codec`, the one field the type parameters
@@ -294,10 +306,16 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     return readWebsocketClientOptionsFromConfig(config) as Partial<WebsocketClientOptionsType<TOut, TIn>>;
   }
 
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_WEBSOCKET_CLIENT_LEAVES; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_WEBSOCKET_CLIENT_LEAVES;
+  }
 
-  protected override idleTimeoutMs(): number | undefined { return this.options.idleTimeoutMs; }
-  protected override connectTimeoutMs(): number | undefined { return this.options.connectTimeoutMs; }
+  protected override idleTimeoutMs(): number | undefined {
+    return this.options.idleTimeoutMs;
+  }
+  protected override connectTimeoutMs(): number | undefined {
+    return this.options.connectTimeoutMs;
+  }
 
   /**
    * Route an elapsed read-idle deadline through the same door a `close` event
@@ -312,7 +330,13 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     // Captured before the close, because a runtime that answers it
     // synchronously runs the `close` listener — and that nulls the field.
     const socket = this.socket;
-    if (socket) { try { socket.close(); } catch { /* ignore */ } }
+    if (socket) {
+      try {
+        socket.close();
+      } catch {
+        /* ignore */
+      }
+    }
     this.onSocketDown(cause, socket);
   }
 
@@ -366,7 +390,11 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
    * unrecognised-frame path, which now says so once and names the shape.
    */
   private requestArrayBufferPayloads(ws: WebsocketLike): void {
-    try { ws.binaryType = 'arraybuffer'; } catch { /* socket does not offer it */ }
+    try {
+      ws.binaryType = 'arraybuffer';
+    } catch {
+      /* socket does not offer it */
+    }
   }
 
   /**
@@ -451,13 +479,21 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     if (this.connectionState !== 'connected' || ws !== this.socket) return;
     const frame = this.keepAliveFrame();
     if (frame !== null) {
-      try { ws.send(frame.data); } catch { /* ignore — see above */ }
+      try {
+        ws.send(frame.data);
+      } catch {
+        /* ignore — see above */
+      }
       return;
     }
     // A socket that refuses a ping is not a reason to drop a connection that
     // is otherwise working — but unlike before, this catch can no longer be
     // hiding a method that was never there: `armKeepAlive` checked.
-    try { ws.ping?.(); } catch { /* ignore */ }
+    try {
+      ws.ping?.();
+    } catch {
+      /* ignore */
+    }
   }
 
   /**
@@ -475,10 +511,10 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     this.keepAliveWarned = true;
     this.log.warn(
       `WebsocketClientActor: pingIntervalMs is set (${intervalMs} ms) on `
-      + `${this.redactedEndpointLabel()}, but nothing can be sent — this runtime's WebSocket has `
-      + 'no ping() and keepAliveFrame() is not overridden, so no keepalive timer was started. '
-      + 'Override keepAliveFrame() to supply an application-level frame, and set idleTimeoutMs so '
-      + 'a connection dropped anyway is still detected.',
+        + `${this.redactedEndpointLabel()}, but nothing can be sent — this runtime's WebSocket has `
+        + 'no ping() and keepAliveFrame() is not overridden, so no keepalive timer was started. '
+        + 'Override keepAliveFrame() to supply an application-level frame, and set idleTimeoutMs so '
+        + 'a connection dropped anyway is still detected.',
     );
   }
 
@@ -494,7 +530,11 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
         if (settled) return;
         settled = true;
         this.connectAbort = null;
-        try { ws.close(); } catch { /* ignore */ }
+        try {
+          ws.close();
+        } catch {
+          /* ignore */
+        }
         reject(cause);
       };
       ws.addEventListener('open', () => {
@@ -517,17 +557,30 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
         if (settled) return;
         settled = true;
         this.connectAbort = null;
-        try { ws.close(); } catch { /* ignore */ }
+        try {
+          ws.close();
+        } catch {
+          /* ignore */
+        }
         reject(new Error('websocket connect error'));
       });
     });
   }
 
   protected async disconnectImplementation(): Promise<void> {
-    if (this.keepAliveTimer) { clearInterval(this.keepAliveTimer); this.keepAliveTimer = null; }
+    if (this.keepAliveTimer) {
+      clearInterval(this.keepAliveTimer);
+      this.keepAliveTimer = null;
+    }
     const sock = this.socket;
     this.socket = null;
-    if (sock) { try { sock.close(); } catch { /* ignore */ } }
+    if (sock) {
+      try {
+        sock.close();
+      } catch {
+        /* ignore */
+      }
+    }
   }
 
   protected async dispatchOutgoing(env: OutboundEnvelope<WebsocketFrame>): Promise<void> {
@@ -564,7 +617,10 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     if (!this.socket) return; // already handled this connection's drop
     if (ws !== this.socket) return; // a superseded socket's event, not ours
     this.socket = null;
-    if (this.keepAliveTimer) { clearInterval(this.keepAliveTimer); this.keepAliveTimer = null; }
+    if (this.keepAliveTimer) {
+      clearInterval(this.keepAliveTimer);
+      this.keepAliveTimer = null;
+    }
     this.settleInboundPause();
     this.self.tell(websocketClientDisconnected(cause));
     // Trigger BrokerActor's reconnect cycle.
@@ -610,9 +666,7 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     // keeping the path, which is what tells two connections to the same host
     // apart (#592).
     const endpoint = redactedUrlLabel(this.options.url ?? '<unknown>');
-    this.log.warn(
-      `WebsocketClientActor: oversize inbound frame (> ${cap} bytes) from ${endpoint} — closing with 1009`,
-    );
+    this.log.warn(`WebsocketClientActor: oversize inbound frame (> ${cap} bytes) from ${endpoint} — closing with 1009`);
     // 1009 is RFC 6455 "Message Too Big".  Order matters, and not the way it
     // first looks: `onSocketDown` ignores every call after the first (it nulls
     // `this.socket` as its guard), and `close()` makes the runtime fire our own
@@ -625,7 +679,11 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     // because `onSocketDown` clears the field.
     const socket = this.socket;
     this.onSocketDown(new Error('oversize inbound frame'), socket);
-    try { socket?.close(1009, 'message too big'); } catch { /* ignore */ }
+    try {
+      socket?.close(1009, 'message too big');
+    } catch {
+      /* ignore */
+    }
   }
 
   /**
@@ -653,7 +711,7 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     this.unrecognisedFrameWarned = true;
     this.log.warn(
       `WebsocketClientActor: unrecognised inbound frame type (${inboundShapeLabel(data)}) — dropped; `
-      + 'further occurrences on this connection are not logged',
+        + 'further occurrences on this connection are not logged',
     );
   }
 
@@ -700,7 +758,11 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
         this.self.tell(websocketClientInvalid(decodeError));
       } else if (policy === 'disconnect') {
         this.log.warn(`WebsocketClientActor: invalid inbound message — disconnecting: ${decodeError.message}`);
-        try { this.socket?.close(1003, 'unsupported data'); } catch { /* ignore */ }
+        try {
+          this.socket?.close(1003, 'unsupported data');
+        } catch {
+          /* ignore */
+        }
       } else {
         this.log.warn(`WebsocketClientActor: invalid inbound message — dropped: ${decodeError.message}`);
       }
@@ -733,9 +795,9 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     this.inboundFlowControlWarned = true;
     this.log.warn(
       `WebsocketClientActor: inboundHighWaterMark is set (${this.options.inboundHighWaterMark}) on `
-      + `${this.redactedEndpointLabel()}, but this runtime's WebSocket has no pause()/resume() — the `
-      + 'socket cannot be paused, so inbound frames are handed on as they arrive, as before. '
-      + 'Bun 1.4.1+ supports it; Node and Deno do not.',
+        + `${this.redactedEndpointLabel()}, but this runtime's WebSocket has no pause()/resume() — the `
+        + 'socket cannot be paused, so inbound frames are handed on as they arrive, as before. '
+        + 'Bun 1.4.1+ supports it; Node and Deno do not.',
     );
   }
 
@@ -746,7 +808,11 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     if (high === undefined || this.inboundPaused || this.inboundPending < high) return;
     const socket = this.socket;
     if (socket === null || typeof socket.pause !== 'function') return;
-    try { socket.pause(); } catch { return; }
+    try {
+      socket.pause();
+    } catch {
+      return;
+    }
     this.inboundPaused = true;
     this.inboundPausedSince = performance.now();
   }
@@ -756,12 +822,15 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     if (this.inboundPending > 0) this.inboundPending -= 1;
     if (!this.inboundPaused) return;
     const high = this.options.inboundHighWaterMark ?? 0;
-    const low = this.options.inboundLowWaterMark
-      ?? Math.floor(high / DEFAULT_WEBSOCKET_INBOUND_LOW_WATER_MARK_DIVISOR);
+    const low = this.options.inboundLowWaterMark ?? Math.floor(high / DEFAULT_WEBSOCKET_INBOUND_LOW_WATER_MARK_DIVISOR);
     if (this.inboundPending > low) return;
     const socket = this.socket;
     if (socket !== null && typeof socket.resume === 'function') {
-      try { socket.resume(); } catch { /* the connection is going; settle below anyway */ }
+      try {
+        socket.resume();
+      } catch {
+        /* the connection is going; settle below anyway */
+      }
     }
     this.settleInboundPause();
   }
@@ -775,10 +844,13 @@ export abstract class WebsocketClientActor<TOut, TIn, TSelf = never>
     if (!this.inboundPaused) return;
     this.inboundPaused = false;
     const pausedSeconds = (performance.now() - this.inboundPausedSince) / 1000;
-    metricsOf(this.system).counter(
-      'websocket_client_inbound_paused_seconds_total', {},
-      { help: 'Cumulative seconds a WebSocket client socket spent paused by its inbound high-water mark.' },
-    ).inc(pausedSeconds);
+    metricsOf(this.system)
+      .counter(
+        'websocket_client_inbound_paused_seconds_total',
+        {},
+        { help: 'Cumulative seconds a WebSocket client socket spent paused by its inbound high-water mark.' },
+      )
+      .inc(pausedSeconds);
   }
 }
 

@@ -49,9 +49,7 @@ class Supervisor extends Actor<Command> {
 }
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-supervise', systemOptions);
   const ref = system.spawnAnonymous(Supervisor);
 

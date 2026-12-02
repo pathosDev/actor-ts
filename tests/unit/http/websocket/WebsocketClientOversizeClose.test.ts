@@ -60,14 +60,20 @@ class RecordingSocket {
   }
 
   send(_data: string | Uint8Array): void {}
-  close(code?: number, reason?: string): void { this.closeCalls.push({ code, reason }); }
-  ping(): void { this.pingCount++; }
+  close(code?: number, reason?: string): void {
+    this.closeCalls.push({ code, reason });
+  }
+  ping(): void {
+    this.pingCount++;
+  }
 
   fire(event: string, payload?: unknown): void {
     for (const listener of [...(this.listeners.get(event) ?? [])]) listener(payload);
   }
 
-  get isOpen(): boolean { return (this.listeners.get('message') ?? []).length > 0; }
+  get isOpen(): boolean {
+    return (this.listeners.get('message') ?? []).length > 0;
+  }
 }
 
 const CAP_BYTES = 8;
@@ -141,8 +147,7 @@ describe('WebsocketClientActor — oversize inbound frame is a hard stop (#750)'
     };
     websocketClientConstructor.setOverride(Promise.resolve(constructor));
 
-    const systemOptions = ActorSystemOptions.create()
-      .withLogLevel(LogLevel.Error);
+    const systemOptions = ActorSystemOptions.create().withLogLevel(LogLevel.Error);
     const system = ActorSystem.create(name, systemOptions);
     systems.push(system);
     system.spawn(actorClass, 'client');

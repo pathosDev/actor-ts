@@ -46,10 +46,7 @@ describe('rateLimit — required fields are checked at construction (#1269)', ()
   }
 
   test('the builder is held to the same rule', () => {
-    const rateLimitOptions = RateLimitOptions.create()
-      .withWindowMs(60_000)
-      .withMax(1)
-      .withKey(key);
+    const rateLimitOptions = RateLimitOptions.create().withWindowMs(60_000).withMax(1).withKey(key);
     expect(refusal(() => rateLimit(rateLimitOptions)).field).toBe('cache');
   });
 
@@ -117,7 +114,10 @@ describe('cached — required fields are checked at construction (#1269)', () =>
 
   test('a complete set still caches', async () => {
     let calls = 0;
-    const handler = cached(complete)(() => { calls++; return ok(); });
+    const handler = cached(complete)(() => {
+      calls++;
+      return ok();
+    });
     await handler(request);
     await handler(request);
     expect(calls).toBe(1);

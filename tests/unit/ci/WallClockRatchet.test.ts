@@ -195,7 +195,10 @@ function blankNonCode(source: string): string {
   while (index < source.length) {
     const character = source[index];
     if (character === '/' && source[index + 1] === '/') {
-      while (index < source.length && source[index] !== '\n') { out[index] = ' '; index++; }
+      while (index < source.length && source[index] !== '\n') {
+        out[index] = ' ';
+        index++;
+      }
       continue;
     }
     if (character === '/' && source[index + 1] === '*') {
@@ -203,7 +206,11 @@ function blankNonCode(source: string): string {
         if (source[index] !== '\n') out[index] = ' ';
         index++;
       }
-      if (index < source.length) { out[index] = ' '; out[index + 1] = ' '; index += 2; }
+      if (index < source.length) {
+        out[index] = ' ';
+        out[index + 1] = ' ';
+        index += 2;
+      }
       continue;
     }
     if (character === "'" || character === '"' || character === '`') {
@@ -265,7 +272,9 @@ function sourceFiles(directory: string, found: string[] = []): string[] {
 }
 
 const relativeToRoot = (absolutePath: string): string =>
-  absolutePath.split(BACKSLASH).join('/')
+  absolutePath
+    .split(BACKSLASH)
+    .join('/')
     .slice(REPOSITORY_ROOT.split(BACKSLASH).join('/').length + 1);
 
 type FileReads = { readonly file: string; readonly reads: number };
@@ -283,9 +292,9 @@ describe('the wall clock is read in fewer places over time', () => {
     expect(
       counted.reduce((sum, entry) => sum + entry.reads, 0),
       'The scanner found almost no wall-clock reads in src/, which is far more '
-      + 'likely to mean it stopped reading the tree than that the migration '
-      + `finished. ${LEGACY_WALL_CLOCK_READS['src/cluster/Cluster.ts'] ?? 0} were `
-      + 'expected in Cluster.ts alone.',
+        + 'likely to mean it stopped reading the tree than that the migration '
+        + `finished. ${LEGACY_WALL_CLOCK_READS['src/cluster/Cluster.ts'] ?? 0} were `
+        + 'expected in Cluster.ts alone.',
     ).toBeGreaterThan(SCANNER_SANITY_FLOOR);
   });
 
@@ -296,12 +305,12 @@ describe('the wall clock is read in fewer places over time', () => {
       expect(
         reads,
         `${file} reads the wall clock ${reads} time(s); the ledger measured `
-        + `${allowed} at ${LEDGER_REVISION}. A component that needs the time `
-        + 'should take `system.clock` (or a `Clock` of its own) so a '
-        + 'ManualScheduler can drive it — that is what this ratchet is for. If '
-        + 'the value genuinely has to survive virtual time (a version seed, a '
-        + 'log timestamp, an HTTP Date header), raise the entry and write the '
-        + 'reason beside it.',
+          + `${allowed} at ${LEDGER_REVISION}. A component that needs the time `
+          + 'should take `system.clock` (or a `Clock` of its own) so a '
+          + 'ManualScheduler can drive it — that is what this ratchet is for. If '
+          + 'the value genuinely has to survive virtual time (a version seed, a '
+          + 'log timestamp, an HTTP Date header), raise the entry and write the '
+          + 'reason beside it.',
       ).toBeLessThanOrEqual(allowed);
     },
   );
@@ -313,7 +322,7 @@ describe('the wall clock is read in fewer places over time', () => {
     expect(
       Object.keys(LEGACY_WALL_CLOCK_READS).filter((file) => !present.has(file)),
       'These ledger entries name files that no longer exist. Remove them — an '
-      + 'entry nobody can spend makes the remaining work look larger than it is.',
+        + 'entry nobody can spend makes the remaining work look larger than it is.',
     ).toEqual([]);
   });
 
@@ -324,25 +333,22 @@ describe('the wall clock is read in fewer places over time', () => {
     expect(
       Object.keys(LEGACY_WALL_CLOCK_READS).filter((file) => (byFile.get(file) ?? 0) === 0),
       'These files no longer read the wall clock, so their ledger entries are '
-      + 'spare budget a later change could spend without anyone noticing. Delete '
-      + 'the entries.',
+        + 'spare budget a later change could spend without anyone noticing. Delete '
+        + 'the entries.',
     ).toEqual([]);
   });
 
-  test.each([...CANONICAL_CLOCKS])(
-    '%s is still a clock implementation and nothing more',
-    (file) => {
-      const entry = scanned.find((candidate) => candidate.file === file);
-      expect(entry, `${file} is exempt from the ledger but no longer exists`).toBeDefined();
-      expect(
-        entry?.reads,
-        `${file} is exempt because reading the wall clock IS its implementation, `
+  test.each([...CANONICAL_CLOCKS])('%s is still a clock implementation and nothing more', (file) => {
+    const entry = scanned.find((candidate) => candidate.file === file);
+    expect(entry, `${file} is exempt from the ledger but no longer exists`).toBeDefined();
+    expect(
+      entry?.reads,
+      `${file} is exempt because reading the wall clock IS its implementation, `
         + 'which holds while it contains exactly one such read. More than one '
         + 'means the exemption now covers something else too — move that read '
         + 'out, or stop exempting the file.',
-      ).toBe(1);
-    },
-  );
+    ).toBe(1);
+  });
 
   test('the ledger is dated, so its distance from today is readable', () => {
     // Not a behaviour check. The pair is load-bearing documentation and this is

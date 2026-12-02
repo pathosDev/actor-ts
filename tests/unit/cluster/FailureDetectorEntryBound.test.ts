@@ -103,9 +103,7 @@ function expectEntriesForWatchedPeersOnly(node: NodeHandle, seeds: ReadonlyArray
     .map((m) => m.address.toString());
   const keys = detectorKeys(node.cluster);
   for (const member of liveMembers) expect(keys.has(member)).toBe(true);
-  const watchedSeeds = seeds
-    .filter((seed) => members.get(seed.toString())?.status !== 'removed')
-    .map((seed) => seed.toString());
+  const watchedSeeds = seeds.filter((seed) => members.get(seed.toString())?.status !== 'removed').map((seed) => seed.toString());
   const allowed = new Set([...liveMembers, ...watchedSeeds]);
   expect([...keys].filter((key) => !allowed.has(key))).toEqual([]);
 }
@@ -114,9 +112,7 @@ let nodes: NodeHandle[] = [];
 
 async function startNode(systemName: string, port: number, settings: NodeSettings = {}): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, HOST, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -140,9 +136,7 @@ async function startNode(systemName: string, port: number, settings: NodeSetting
   }
   if (settings.maxMembers !== undefined) clusterOptions.withMaxMembers(settings.maxMembers);
   if (settings.tombstoneTtlMs !== undefined) {
-    clusterOptions
-      .withTombstoneTtlMs(settings.tombstoneTtlMs)
-      .withTombstoneMinRetentionMs(settings.tombstoneTtlMs);
+    clusterOptions.withTombstoneTtlMs(settings.tombstoneTtlMs).withTombstoneMinRetentionMs(settings.tombstoneTtlMs);
   }
   const cluster = await Cluster.join(system, clusterOptions);
   const node = { system, cluster, address };
@@ -152,8 +146,16 @@ async function startNode(systemName: string, port: number, settings: NodeSetting
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -213,7 +215,11 @@ for (const implementation of ['simple', 'phi'] as const) {
 
       expect(detectorEntries(node.cluster)).toBe(before);
       expectEntriesForWatchedPeersOnly(node);
-      expect(internals(node.cluster).failureDetector.lastSeen(stranger(name, FLOOD - 1)).isNone()).toBe(true);
+      expect(
+        internals(node.cluster)
+          .failureDetector.lastSeen(stranger(name, FLOOD - 1))
+          .isNone(),
+      ).toBe(true);
     });
 
     test('a heartbeat frame under each of 500 claimed names adds no entry and no sample', async () => {
@@ -226,7 +232,11 @@ for (const implementation of ['simple', 'phi'] as const) {
       }
 
       expect(detectorEntries(node.cluster)).toBe(before);
-      expect(internals(node.cluster).failureDetector.lastSeen(stranger(name, FLOOD - 1)).isNone()).toBe(true);
+      expect(
+        internals(node.cluster)
+          .failureDetector.lastSeen(stranger(name, FLOOD - 1))
+          .isNone(),
+      ).toBe(true);
     });
 
     test('a member is still watched, and a tombstone is not', async () => {
@@ -357,10 +367,10 @@ describe('a legitimate join is not judged on frames it sent before it was a memb
     const atSeed = unreachableAnnouncements(seed.cluster, joiner.address);
     const atJoiner = unreachableAnnouncements(joiner.cluster, seed.address);
 
-    await awaitCondition(
-      () => isUpAt(seed.cluster, joiner.address) && isUpAt(joiner.cluster, seed.address),
-      { label: 'both nodes up at both nodes', timeoutMs: 5_000 },
-    );
+    await awaitCondition(() => isUpAt(seed.cluster, joiner.address) && isUpAt(joiner.cluster, seed.address), {
+      label: 'both nodes up at both nodes',
+      timeoutMs: 5_000,
+    });
     // The elapsed time IS the assertion: a full `unreachableAfterMs` (400 ms)
     // and then some, at a 50 ms heartbeat.  This guards the steady-state pair —
     // two members heartbeating each other stay reachable under the gated

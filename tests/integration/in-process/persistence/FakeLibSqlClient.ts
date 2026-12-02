@@ -25,10 +25,10 @@ import type {
 } from '../../../../src/persistence/journals/LibSqlClient.js';
 import { pagePersistenceIds } from './PersistenceIdPaging.js';
 
-type EventRow = { persistence_id: string; sequence_nr: number; payload: string; tags: string | null; timestamp: number; };
-type TagRow = { persistence_id: string; sequence_nr: number; tag: string; timestamp: number; };
-type SnapshotRow = { persistence_id: string; sequence_nr: number; payload: string; timestamp: number; };
-type StateRow = { persistence_id: string; revision: number; payload: string; timestamp: number; };
+type EventRow = { persistence_id: string; sequence_nr: number; payload: string; tags: string | null; timestamp: number };
+type TagRow = { persistence_id: string; sequence_nr: number; tag: string; timestamp: number };
+type SnapshotRow = { persistence_id: string; sequence_nr: number; payload: string; timestamp: number };
+type StateRow = { persistence_id: string; revision: number; payload: string; timestamp: number };
 
 class SqliteConstraintViolation extends Error {
   readonly code = 'SQLITE_CONSTRAINT_PRIMARYKEY';
@@ -92,8 +92,7 @@ export class FakeLibSqlClient implements LibSqlClientLike {
     if (/^INSERT INTO \w+\(persistence_id, sequence_nr, payload, tags, timestamp\)/i.test(sql)) {
       const table = tableAfter(sql, 'INTO');
       const rows = this.events.get(table) ?? this.events.set(table, []).get(table)!;
-      const [persistence_id, sequence_nr, payload, tags, timestamp] =
-        args as [string, number, string, string | null, number];
+      const [persistence_id, sequence_nr, payload, tags, timestamp] = args as [string, number, string, string | null, number];
       if (rows.some((row) => row.persistence_id === persistence_id && row.sequence_nr === sequence_nr)) {
         throw new SqliteConstraintViolation(`UNIQUE constraint failed: ${table}.persistence_id, ${table}.sequence_nr`);
       }
@@ -105,8 +104,13 @@ export class FakeLibSqlClient implements LibSqlClientLike {
       const table = tableAfter(sql, 'INTO');
       const rows = this.tags.get(table) ?? this.tags.set(table, []).get(table)!;
       const [persistence_id, sequence_nr, tag, timestamp] = args as [string, number, string, number];
-      const duplicate = rows.some((row) => row.tag === tag && row.timestamp === timestamp
-        && row.persistence_id === persistence_id && row.sequence_nr === sequence_nr);
+      const duplicate = rows.some(
+        (row) =>
+          row.tag === tag
+          && row.timestamp === timestamp
+          && row.persistence_id === persistence_id
+          && row.sequence_nr === sequence_nr,
+      );
       if (!duplicate) rows.push({ persistence_id, sequence_nr, tag, timestamp });
       return affected(duplicate ? 0 : 1);
     }
@@ -116,9 +120,12 @@ export class FakeLibSqlClient implements LibSqlClientLike {
       const bounded = /sequence_nr <= \?/.test(sql);
       const [persistenceId, fromSeq, toSeq] = args as [string, number, number?];
       const rows = (this.events.get(table) ?? [])
-        .filter((row) => row.persistence_id === persistenceId
-          && row.sequence_nr >= fromSeq
-          && (!bounded || row.sequence_nr <= (toSeq as number)))
+        .filter(
+          (row) =>
+            row.persistence_id === persistenceId
+            && row.sequence_nr >= fromSeq
+            && (!bounded || row.sequence_nr <= (toSeq as number)),
+        )
         .sort((a, b) => a.sequence_nr - b.sequence_nr);
       return rowsOnly(rows.map((row) => ({ ...row })));
     }
@@ -138,8 +145,10 @@ export class FakeLibSqlClient implements LibSqlClientLike {
       const [persistence_id, sequence_nr, payload, timestamp] = args as [string, number, string, number];
       const existing = rows.find((row) => row.persistence_id === persistence_id && row.sequence_nr === sequence_nr);
       // ON CONFLICT … DO UPDATE SET payload = excluded.payload, …
-      if (existing) { existing.payload = payload; existing.timestamp = timestamp; }
-      else rows.push({ persistence_id, sequence_nr, payload, timestamp });
+      if (existing) {
+        existing.payload = payload;
+        existing.timestamp = timestamp;
+      } else rows.push({ persistence_id, sequence_nr, payload, timestamp });
       return affected(1);
     }
 
@@ -148,8 +157,7 @@ export class FakeLibSqlClient implements LibSqlClientLike {
       const strictlyBelow = /sequence_nr < \?/.test(sql);
       const [persistenceId, seq] = args as [string, number?];
       const rows = (this.snapshots.get(table) ?? [])
-        .filter((row) => row.persistence_id === persistenceId
-          && (!strictlyBelow || row.sequence_nr < (seq as number)))
+        .filter((row) => row.persistence_id === persistenceId && (!strictlyBelow || row.sequence_nr < (seq as number)))
         .sort((a, b) => b.sequence_nr - a.sequence_nr);
       const row = rows[0];
       return rowsOnly(row ? [{ ...row }] : []);
@@ -161,7 +169,7 @@ export class FakeLibSqlClient implements LibSqlClientLike {
       const table = tableAfter(sql, 'INTO');
       const records = this.states.get(table) ?? this.states.set(table, new Map()).get(table)!;
       const [persistence_id, revision, payload, timestamp] = args as [string, number, string, number];
-      if (records.has(persistence_id)) return affected(0);   // ON CONFLICT DO NOTHING
+      if (records.has(persistence_id)) return affected(0); // ON CONFLICT DO NOTHING
       records.set(persistence_id, { persistence_id, revision, payload, timestamp });
       return affected(1);
     }
@@ -169,8 +177,7 @@ export class FakeLibSqlClient implements LibSqlClientLike {
     if (/^UPDATE \w+ SET revision/i.test(sql)) {
       const table = tableAfter(sql, 'UPDATE');
       const records = this.states.get(table) ?? new Map<string, StateRow>();
-      const [revision, payload, timestamp, persistence_id, expected] =
-        args as [number, string, number, string, number];
+      const [revision, payload, timestamp, persistence_id, expected] = args as [number, string, number, string, number];
       const current = records.get(persistence_id);
       if (!current || current.revision !== expected) return affected(0);
       records.set(persistence_id, { persistence_id, revision, payload, timestamp });
@@ -180,9 +187,7 @@ export class FakeLibSqlClient implements LibSqlClientLike {
     if (/^SELECT revision, payload, timestamp FROM/i.test(sql)) {
       const table = tableAfter(sql, 'FROM');
       const current = this.states.get(table)?.get(args[0] as string);
-      return rowsOnly(current
-        ? [{ revision: current.revision, payload: current.payload, timestamp: current.timestamp }]
-        : []);
+      return rowsOnly(current ? [{ revision: current.revision, payload: current.payload, timestamp: current.timestamp }] : []);
     }
 
     if (/^SELECT revision FROM/i.test(sql)) {
@@ -247,13 +252,21 @@ export class FakeLibSqlClient implements LibSqlClientLike {
         if (settled) throw new Error('FakeLibSqlClient: transaction already settled');
         return this.execute(statement);
       },
-      commit: async () => { settled = true; },
-      rollback: async () => { settled = true; },
-      close: () => { settled = true; },
+      commit: async () => {
+        settled = true;
+      },
+      rollback: async () => {
+        settled = true;
+      },
+      close: () => {
+        settled = true;
+      },
     };
   }
 
-  close(): void { this.closed = true; }
+  close(): void {
+    this.closed = true;
+  }
 }
 
 function rowsOnly(rows: ReadonlyArray<Record<string, unknown>>): LibSqlResultSet {

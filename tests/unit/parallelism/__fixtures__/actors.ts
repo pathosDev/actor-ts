@@ -53,13 +53,19 @@ export class Echo extends Actor<EchoCommand> {
 export const stopped: string[] = [];
 
 export class Lifecycle extends Actor<never> {
-  override onReceive(): void { /* nothing */ }
-  override postStop(): void { stopped.push(this.context.self.path.toString()); }
+  override onReceive(): void {
+    /* nothing */
+  }
+  override postStop(): void {
+    stopped.push(this.context.self.path.toString());
+  }
 }
 
 /** Not exported as an actor the mesh can name: the class the "unexported" cases spawn. */
 export class Registered extends Actor<never> {
-  override onReceive(): void { /* nothing */ }
+  override onReceive(): void {
+    /* nothing */
+  }
 }
 
 export const NOT_AN_ACTOR = 42;

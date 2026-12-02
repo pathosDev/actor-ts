@@ -9,10 +9,7 @@
  * Expected output: 9 "worker@X started on host Y" lines (roughly 3 per node)
  * followed by a stream of partition-keyed poll-ticks.
  */
-import {
-  Actor,
-  ActorSystem,
-} from '../../src/index.js';
+import { Actor, ActorSystem } from '../../src/index.js';
 import {
   Cluster,
   ClusterBootstrapOptions,
@@ -23,7 +20,12 @@ import {
 } from '../../src/cluster/index.js';
 
 class PartitionWorker extends Actor<string> {
-  constructor(private readonly partition: number, private readonly host: string) { super(); }
+  constructor(
+    private readonly partition: number,
+    private readonly host: string,
+  ) {
+    super();
+  }
   override preStart(): void {
     console.log(`worker@${this.partition} started on host ${this.host}`);
     this.context.timers.startTimerWithFixedDelay('poll', 'poll', 150, 50);
@@ -34,8 +36,14 @@ class PartitionWorker extends Actor<string> {
   }
 }
 
-async function startNode(host: string, port: number, seeds: string[] = []): Promise<{
-  sys: ActorSystem; cluster: Cluster; name: string;
+async function startNode(
+  host: string,
+  port: number,
+  seeds: string[] = [],
+): Promise<{
+  sys: ActorSystem;
+  cluster: Cluster;
+  name: string;
 }> {
   const { system, cluster } = await Cluster.bootstrap(
     ClusterBootstrapOptions.create('fixed-workers')
@@ -46,7 +54,8 @@ async function startNode(host: string, port: number, seeds: string[] = []): Prom
       .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 400 })
       .withGossipIntervalMs(80)
       .withReceptionist(false)
-      .withShutdownOnSignals(false));
+      .withShutdownOnSignals(false),
+  );
   return { sys: system, cluster, name: host };
 }
 
@@ -60,17 +69,23 @@ async function main(): Promise<void> {
   // Each node calls init — the coordinator (on the leader) places each
   // daemon on exactly one node.
   for (const { sys, cluster, name } of [nodeA, nodeB, nodeC]) {
-    ShardedDaemonProcess.init<string>(sys, cluster,
+    ShardedDaemonProcess.init<string>(
+      sys,
+      cluster,
       ShardedDaemonProcessOptions.create<string>()
         .withName('partitions')
         .withNumDaemons(9)
-        .withActorFor((i) => () => new PartitionWorker(i, name)));
+        .withActorFor((i) => () => new PartitionWorker(i, name)),
+    );
   }
 
   // Let the daemons poll for a while so the distribution is observable.
   await Bun.sleep(1_500);
 
-  for (const node of [nodeA, nodeB, nodeC]) { await node.cluster.leave(); await node.sys.terminate(); }
+  for (const node of [nodeA, nodeB, nodeC]) {
+    await node.cluster.leave();
+    await node.sys.terminate();
+  }
 }
 
 void main();

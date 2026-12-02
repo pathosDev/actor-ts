@@ -44,7 +44,9 @@ export class Lazy<T> {
   private constructor(private readonly compute: () => T) {}
 
   /** Build a lazy cell from a thunk.  Preferred entry point. */
-  static of<T>(compute: () => T): Lazy<T> { return new Lazy(compute); }
+  static of<T>(compute: () => T): Lazy<T> {
+    return new Lazy(compute);
+  }
 
   /** Build a lazy cell that's already evaluated to `value` (no thunk runs). */
   static evaluated<T>(value: T): Lazy<T> {
@@ -73,8 +75,12 @@ export class Lazy<T> {
       if (isThenable(value)) {
         const thenable = value as PromiseLike<unknown>;
         thenable.then(
-          (resolved) => { this.resolvedAsyncValue = { value: resolved }; },
-          () => { /* leave resolvedAsyncValue unset; getSync will throw */ },
+          (resolved) => {
+            this.resolvedAsyncValue = { value: resolved };
+          },
+          () => {
+            /* leave resolvedAsyncValue unset; getSync will throw */
+          },
         );
       }
       return value;
@@ -119,9 +125,7 @@ export class Lazy<T> {
     // need its resolved form; otherwise return as-is.
     if (isThenable(this.state.value)) {
       if (this.resolvedAsyncValue === undefined) {
-        throw new Error(
-          'Lazy.getSync(): underlying Promise has not resolved yet — await get() first',
-        );
+        throw new Error('Lazy.getSync(): underlying Promise has not resolved yet — await get() first');
       }
       return this.resolvedAsyncValue.value as U;
     }
@@ -164,7 +168,9 @@ export class Lazy<T> {
    * Run a side effect against the evaluated value.  Forces evaluation;
    * idempotent by virtue of the cache.
    */
-  forEach(f: (value: T) => void): void { f(this.get()); }
+  forEach(f: (value: T) => void): void {
+    f(this.get());
+  }
 
   /**
    * Forget the memoised value so the next `get()` re-runs the thunk.
@@ -198,9 +204,5 @@ export const lazy = Lazy.of;
  * `getSync` should expose post-settlement.
  */
 function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (
-    value !== null &&
-    typeof value === 'object' &&
-    typeof (value as { then?: unknown }).then === 'function'
-  );
+  return value !== null && typeof value === 'object' && typeof (value as { then?: unknown }).then === 'function';
 }

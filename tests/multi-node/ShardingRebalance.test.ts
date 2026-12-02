@@ -25,7 +25,6 @@
 import { match } from 'ts-pattern';
 import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../src/Actor.js';
-import { ClusterSharding } from '../../src/cluster/sharding/ClusterSharding.js';
 import { StartShardingOptions } from '../../src/cluster/sharding/StartShardingOptions.js';
 import { MultiNodeSpec } from '../../src/testkit/MultiNodeSpec.js';
 import { MultiNodeTransport } from '../../src/testkit/internal/MultiNodeTransport.js';
@@ -78,7 +77,7 @@ function cachesShardHomeOn(region: ActorRef<Command>, node: string): boolean {
     getCell?: () => { actor?: { shardHomeNodes: Map<number, { toString(): string }> } };
   };
   const homes = internal.getCell?.().actor?.shardHomeNodes;
-  if (!homes) return true;                    // not materialised yet — not ready
+  if (!homes) return true; // not materialised yet — not ready
   return [...homes.values()].some((address) => address.toString() === node);
 }
 
@@ -94,11 +93,7 @@ describe('multi-node sharding rebalance', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const shardingOptions = StartShardingOptions.create<Command>()
         .withTypeName('entity')
@@ -121,9 +116,7 @@ describe('multi-node sharding rebalance', () => {
       // regardless of which node hosts the shard — that's the whole
       // point of location-transparent regions.
       const round1 = await Promise.all(
-        Array.from({ length: 16 }, (_, i) =>
-          regions.a.ask<string>({ id: `e-${i}`, kind: 'ping' }, 3_000),
-        ),
+        Array.from({ length: 16 }, (_, i) => regions.a.ask<string>({ id: `e-${i}`, kind: 'ping' }, 3_000)),
       );
       expect(round1).toEqual(Array.from({ length: 16 }, () => 'pong'));
 
@@ -131,41 +124,30 @@ describe('multi-node sharding rebalance', () => {
       // landed there) must be re-homed by the coordinator.
       const crashedAddress = spec.addressFor('c').toString();
       await spec.crash('c');
-      await Promise.all([
-        spec.awaitMembers('a', 2, 5_000),
-        spec.awaitMembers('b', 2, 5_000),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 2, 5_000), spec.awaitMembers('b', 2, 5_000)]);
 
       // Membership converging is not the same as the regions having noticed.
       // Both regions the rounds below ask through still route round 1's shards
       // at the node that just died until their `MemberRemoved` lands — that is
       // the race the 500 ms sleep was hiding, and it is directly readable.
-      await awaitCondition(
-        () => !cachesShardHomeOn(regions.a, crashedAddress)
-          && !cachesShardHomeOn(regions.b, crashedAddress),
-        {
-          timeoutMs: 10_000,
-          intervalMs: 10,
-          label: 'both surviving regions dropped every shard home on the crashed node',
-        },
-      );
+      await awaitCondition(() => !cachesShardHomeOn(regions.a, crashedAddress) && !cachesShardHomeOn(regions.b, crashedAddress), {
+        timeoutMs: 10_000,
+        intervalMs: 10,
+        label: 'both surviving regions dropped every shard home on the crashed node',
+      });
 
       // Round 2: ask again from a's region.  Every shard now lives on
       // a or b, but the same `e-i` ids are reused — entities may have
       // been recreated on the new host (sharding has no persistence
       // here), but the response semantics are identical.
       const round2 = await Promise.all(
-        Array.from({ length: 16 }, (_, i) =>
-          regions.a.ask<string>({ id: `e-${i}`, kind: 'ping' }, 5_000),
-        ),
+        Array.from({ length: 16 }, (_, i) => regions.a.ask<string>({ id: `e-${i}`, kind: 'ping' }, 5_000)),
       );
       expect(round2).toEqual(Array.from({ length: 16 }, () => 'pong'));
 
       // And from b's region — proves ask routing works from any survivor.
       const round3 = await Promise.all(
-        Array.from({ length: 8 }, (_, i) =>
-          regions.b.ask<string>({ id: `f-${i}`, kind: 'echo', payload: `r-${i}` }, 5_000),
-        ),
+        Array.from({ length: 8 }, (_, i) => regions.b.ask<string>({ id: `f-${i}`, kind: 'echo', payload: `r-${i}` }, 5_000)),
       );
       expect(round3).toEqual(Array.from({ length: 8 }, (_, i) => `r-${i}`));
     } finally {

@@ -31,13 +31,11 @@ import type { PeerCertificate } from '../runtime/tcp/index.js';
  * per-node certs naming `systemName@host`.  Wildcards are matched only in
  * the leftmost label, as TLS itself does.
  */
-export function certificateVouchesFor(
-  certificate: PeerCertificate,
-  claimed: NodeAddress,
-): boolean {
-  const names = certificate.commonName === undefined
-    ? certificate.subjectAlternativeNames
-    : [certificate.commonName, ...certificate.subjectAlternativeNames];
+export function certificateVouchesFor(certificate: PeerCertificate, claimed: NodeAddress): boolean {
+  const names =
+    certificate.commonName === undefined
+      ? certificate.subjectAlternativeNames
+      : [certificate.commonName, ...certificate.subjectAlternativeNames];
 
   const host = claimed.host.trim().toLowerCase();
   const perNodeIdentity = `${claimed.systemName}@${claimed.host}`.trim().toLowerCase();

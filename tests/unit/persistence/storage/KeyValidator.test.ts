@@ -30,8 +30,7 @@ const rulesWith = (extra: Partial<KeyValidationRules>): KeyValidationRules => ({
   ...extra,
 });
 
-const validatorWith = (extra: Partial<KeyValidationRules>): ((key: string) => void) =>
-  makeKeyValidator(rulesWith(extra));
+const validatorWith = (extra: Partial<KeyValidationRules>): ((key: string) => void) => makeKeyValidator(rulesWith(extra));
 
 /**
  * Composed rather than written as a literal: a raw control byte in a source
@@ -96,13 +95,13 @@ describe('makeKeyValidator — maxLengthBytes counts UTF-8 bytes, not characters
     const encoder = new TextEncoder();
     const samples = [
       'plain-ascii',
-      '\u00e9\u00fc',               // 2-byte
-      '\u4e00\u56db',               // 3-byte
-      '\u{1f600}\u{1d11e}',         // 4-byte, surrogate pairs
+      '\u00e9\u00fc', // 2-byte
+      '\u4e00\u56db', // 3-byte
+      '\u{1f600}\u{1d11e}', // 4-byte, surrogate pairs
       'mixed-\u00e9\u4e00\u{1f600}',
-      '\ud800',                     // lone lead surrogate -> U+FFFD, 3 bytes
-      '\udc00tail',                 // lone trail surrogate
-      '\ud800\ud800',               // two lead surrogates, neither paired
+      '\ud800', // lone lead surrogate -> U+FFFD, 3 bytes
+      '\udc00tail', // lone trail surrogate
+      '\ud800\ud800', // two lead surrogates, neither paired
     ];
     for (const sample of samples) {
       const expected = encoder.encode(sample).length;
@@ -115,8 +114,8 @@ describe('makeKeyValidator — maxLengthBytes counts UTF-8 bytes, not characters
 
   test('maxLength and maxLengthBytes are independent', () => {
     const assertBoth = validatorWith({ maxLength: 4, maxLengthBytes: 12 });
-    expect(() => assertBoth('\u4e00\u4e8c\u4e09\u56db')).not.toThrow();  // 4 chars, 12 bytes
-    expect(() => assertBoth('abcde')).toThrow(/exceeds 4-byte limit/);   // character cap
+    expect(() => assertBoth('\u4e00\u4e8c\u4e09\u56db')).not.toThrow(); // 4 chars, 12 bytes
+    expect(() => assertBoth('abcde')).toThrow(/exceeds 4-byte limit/); // character cap
     expect(() => assertBoth('\u4e00\u4e8c\u4e09')).not.toThrow();
   });
 });
@@ -152,8 +151,11 @@ describe('makeKeyValidator — NUL and control characters', () => {
     // factory and therefore printed by two object-storage backends that adopt
     // the rule for an unrelated one.
     let message = '';
-    try { validatorWith({ rejectControlChars: true })('a\nb'); }
-    catch (thrown) { message = (thrown as Error).message; }
+    try {
+      validatorWith({ rejectControlChars: true })('a\nb');
+    } catch (thrown) {
+      message = (thrown as Error).message;
+    }
     expect(message).toContain('control character');
     expect(message).not.toContain('protocol injection');
   });

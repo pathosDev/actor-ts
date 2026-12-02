@@ -70,5 +70,7 @@ export class EntityRef<TMessage = unknown> extends ActorRef<TMessage> {
     return this.region._defaultAskTimeoutMs();
   }
 
-  override _virtualScheduler(): Scheduler | null { return this.region._virtualScheduler(); }
+  override _virtualScheduler(): Scheduler | null {
+    return this.region._virtualScheduler();
+  }
 }

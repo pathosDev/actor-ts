@@ -17,11 +17,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { RESERVED_LABEL_PREFIX } from '../../../src/metrics/Constants.js';
-import {
-  DefaultMetricsRegistry,
-  METRICS_OVERFLOW_LABEL_VALUE,
-  NoopMetricsRegistry,
-} from '../../../src/metrics/Metrics.js';
+import { DefaultMetricsRegistry, METRICS_OVERFLOW_LABEL_VALUE, NoopMetricsRegistry } from '../../../src/metrics/Metrics.js';
 import { exportPrometheus } from '../../../src/metrics/PrometheusExporter.js';
 import {
   PROMETHEUS_LABEL_NAME_PATTERN,
@@ -169,11 +165,12 @@ describe('DefaultMetricsRegistry — the reserved label key `thread` (#1570)', (
   // the key where labels are minted turns both into an error at the
   // developer's desk, on every thread, with a message that says what to do.
   type Kind = 'counter' | 'gauge' | 'histogram';
-  const mint = (registry: DefaultMetricsRegistry, kind: Kind): unknown => (
-    kind === 'counter' ? registry.counter('jobs_total', { thread: 'io' })
-      : kind === 'gauge' ? registry.gauge('jobs_total', { thread: 'io' })
-        : registry.histogram('jobs_total', { thread: 'io' })
-  );
+  const mint = (registry: DefaultMetricsRegistry, kind: Kind): unknown =>
+    kind === 'counter'
+      ? registry.counter('jobs_total', { thread: 'io' })
+      : kind === 'gauge'
+        ? registry.gauge('jobs_total', { thread: 'io' })
+        : registry.histogram('jobs_total', { thread: 'io' });
   for (const kind of ['counter', 'gauge', 'histogram'] as const) {
     test(`${kind}: a tuple carrying \`thread\` is refused when the family is minted, and nothing is minted`, () => {
       const registry = new DefaultMetricsRegistry();
@@ -238,11 +235,12 @@ describe('DefaultMetricsRegistry — the reserved label key `thread` (#1570)', (
  */
 describe('DefaultMetricsRegistry — the reserved `__` label-key prefix (#1513)', () => {
   type Kind = 'counter' | 'gauge' | 'histogram';
-  const mint = (registry: DefaultMetricsRegistry, kind: Kind): unknown => (
-    kind === 'counter' ? registry.counter('hits_total', { __name__: 'forged_series' })
-      : kind === 'gauge' ? registry.gauge('hits_total', { __name__: 'forged_series' })
-        : registry.histogram('hits_total', { __name__: 'forged_series' })
-  );
+  const mint = (registry: DefaultMetricsRegistry, kind: Kind): unknown =>
+    kind === 'counter'
+      ? registry.counter('hits_total', { __name__: 'forged_series' })
+      : kind === 'gauge'
+        ? registry.gauge('hits_total', { __name__: 'forged_series' })
+        : registry.histogram('hits_total', { __name__: 'forged_series' });
 
   for (const kind of ['counter', 'gauge', 'histogram'] as const) {
     test(`${kind}: a tuple carrying \`__name__\` is refused at the mint, and nothing is minted`, () => {
@@ -256,8 +254,7 @@ describe('DefaultMetricsRegistry — the reserved `__` label-key prefix (#1513)'
 
   test('the walkthrough from the report no longer renders a forgeable series', () => {
     const registry = new DefaultMetricsRegistry();
-    expect(() => registry.counter('hits_total', { __name__: 'forged_series' }).inc())
-      .toThrow(/Reserved label key/);
+    expect(() => registry.counter('hits_total', { __name__: 'forged_series' }).inc()).toThrow(/Reserved label key/);
     expect(exportPrometheus(registry)).not.toContain('forged_series');
   });
 
@@ -313,8 +310,7 @@ describe('DefaultMetricsRegistry — the reserved `__` label-key prefix (#1513)'
     // applied to values would silently disarm the cardinality cap.
     const registry = new DefaultMetricsRegistry({ maxSeriesPerFamily: 1 });
     expect(() => registry.counter('hits_total', { path: METRICS_OVERFLOW_LABEL_VALUE }).inc()).not.toThrow();
-    expect(registry.collect().map((sample) => sample.labels['path']))
-      .toEqual([METRICS_OVERFLOW_LABEL_VALUE]);
+    expect(registry.collect().map((sample) => sample.labels['path'])).toEqual([METRICS_OVERFLOW_LABEL_VALUE]);
   });
 
   test('the overflow series a full family folds into is still minted', () => {
@@ -330,8 +326,12 @@ describe('DefaultMetricsRegistry — the reserved `__` label-key prefix (#1513)'
     } finally {
       console.warn = warn;
     }
-    expect(registry.collect().map((sample) => sample.labels['path']).sort())
-      .toEqual(['/a', METRICS_OVERFLOW_LABEL_VALUE]);
+    expect(
+      registry
+        .collect()
+        .map((sample) => sample.labels['path'])
+        .sort(),
+    ).toEqual(['/a', METRICS_OVERFLOW_LABEL_VALUE]);
   });
 
   test('the prefix is the constant beside the other exposition vocabulary', () => {
@@ -355,8 +355,7 @@ describe('DefaultMetricsRegistry — the reserved `__` label-key prefix (#1513)'
 describe('DefaultMetricsRegistry — label key validation (#784)', () => {
   test('rejects a key that would close the quoted value early, and mints nothing', () => {
     const registry = new DefaultMetricsRegistry();
-    expect(() => registry.counter('http_requests_total', { 'x" 1\nnode_up': 'y' }))
-      .toThrow(/Invalid label key/);
+    expect(() => registry.counter('http_requests_total', { 'x" 1\nnode_up': 'y' })).toThrow(/Invalid label key/);
     expect(registry.collect()).toEqual([]);
   });
 
@@ -376,11 +375,9 @@ describe('DefaultMetricsRegistry — label key validation (#784)', () => {
     // request data puts the derived key wherever its object literal happens to
     // put it.
     const registry = new DefaultMetricsRegistry();
-    expect(() => registry.counter('hits_total', { route: '/a', 'bad" 1\nnode_up': 'x' }))
-      .toThrow(/Invalid label key/);
+    expect(() => registry.counter('hits_total', { route: '/a', 'bad" 1\nnode_up': 'x' })).toThrow(/Invalid label key/);
     // Third position too, so "checks the first two" is refused as well.
-    expect(() => registry.gauge('queue_depth', { a: '1', b: '2', 'c d': '3' }))
-      .toThrow(/Invalid label key/);
+    expect(() => registry.gauge('queue_depth', { a: '1', b: '2', 'c d': '3' })).toThrow(/Invalid label key/);
     expect(registry.collect()).toEqual([]);
     expect(exportPrometheus(registry)).toBe('');
   });
@@ -433,8 +430,7 @@ describe('DefaultMetricsRegistry — label key validation (#784)', () => {
     // that is already full mint an overflow series with a forged key in it.
     const registry = new DefaultMetricsRegistry({ maxSeriesPerFamily: 1 });
     registry.counter('hits_total', { route: '/a' }).inc();
-    expect(() => registry.counter('hits_total', { 'route" 1\nnode_up': '/b' }))
-      .toThrow(/Invalid label key/);
+    expect(() => registry.counter('hits_total', { 'route" 1\nnode_up': '/b' })).toThrow(/Invalid label key/);
     const forged = exportPrometheus(registry);
     expect(forged).not.toContain('node_up');
   });
@@ -466,7 +462,8 @@ describe('exportPrometheus — label-value escaping, the boundary #784 stops at'
     // Every non-comment line of the body belongs to the one family declared.
     // The `\n` in the payload survives as the two characters `\` and `n`, so
     // this split finds one line where the unescaped value would have made two.
-    const seriesNames = text.split('\n')
+    const seriesNames = text
+      .split('\n')
       .filter((line) => line !== '' && !line.startsWith('#'))
       .map((line) => /^[a-zA-Z_:][a-zA-Z0-9_:]*/.exec(line)?.[0] ?? `<unparseable: ${line}>`);
     expect([...new Set(seriesNames)]).toEqual(['hits_total']);
@@ -556,9 +553,11 @@ describe('the exposition grammars are reachable from the metrics barrel (#784)',
     // The same objects the registry consults, not a second copy that could
     // drift: the counter sees the call made through the barrel binding.
     const registry = new DefaultMetricsRegistry();
-    expect(patternCallsDuring(PROMETHEUS_METRIC_NAME_PATTERN, () => {
-      registry.counter('hits_total');
-    })).toBe(1);
+    expect(
+      patternCallsDuring(PROMETHEUS_METRIC_NAME_PATTERN, () => {
+        registry.counter('hits_total');
+      }),
+    ).toBe(1);
   });
 
   test('neither pattern carries the `g` flag, which would make it answer alternately', () => {
@@ -580,7 +579,6 @@ describe('the exposition grammars are reachable from the metrics barrel (#784)',
     expect('__name__'.startsWith(RESERVED_LABEL_PREFIX_FROM_BARREL)).toBe(true);
 
     const registry = new DefaultMetricsRegistry();
-    expect(() => registry.counter('hits_total', { __name__: 'forged_series' }))
-      .toThrow();
+    expect(() => registry.counter('hits_total', { __name__: 'forged_series' })).toThrow();
   });
 });

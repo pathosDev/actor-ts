@@ -33,7 +33,9 @@ class DyingTarget extends Actor<DieMessage> {
       .exhaustive();
   }
 
-  private onDie(): void { this.self.stop(); }
+  private onDie(): void {
+    this.self.stop();
+  }
 }
 
 type WatchMessage = { readonly kind: 'watch'; readonly target: ActorRef<DieMessage> };
@@ -47,7 +49,9 @@ const seen = { watched: false, stashed: false, died: false, fillers: 0 };
 /** A busy-wait, so the burst lands while the watcher is still in its handler. */
 const busyFor = (ms: number): void => {
   const until = performance.now() + ms;
-  while (performance.now() < until) { /* hold the turn */ }
+  while (performance.now() < until) {
+    /* hold the turn */
+  }
 };
 
 const onWatch = (context: TypedActorContext<WatcherMessage>, message: WatchMessage): Behavior<WatcherMessage> => {
@@ -56,7 +60,11 @@ const onWatch = (context: TypedActorContext<WatcherMessage>, message: WatchMessa
   return Behaviors.same;
 };
 
-const onTargetDied = (stash: StashBuffer<WatcherMessage>, message: TargetDiedMessage, replayed: { value: boolean }): Behavior<WatcherMessage> => {
+const onTargetDied = (
+  stash: StashBuffer<WatcherMessage>,
+  message: TargetDiedMessage,
+  replayed: { value: boolean },
+): Behavior<WatcherMessage> => {
   if (!replayed.value) {
     stash.stash(message);
     seen.stashed = true;
@@ -66,7 +74,11 @@ const onTargetDied = (stash: StashBuffer<WatcherMessage>, message: TargetDiedMes
   return Behaviors.same;
 };
 
-const onReplay = (self: ActorRef<WatcherMessage>, stash: StashBuffer<WatcherMessage>, replayed: { value: boolean }): Behavior<WatcherMessage> => {
+const onReplay = (
+  self: ActorRef<WatcherMessage>,
+  stash: StashBuffer<WatcherMessage>,
+  replayed: { value: boolean },
+): Behavior<WatcherMessage> => {
   replayed.value = true;
   stash.unstashAll();
   // The burst, sent while this turn is still running: the notification now
@@ -99,8 +111,9 @@ describe('a death notification parked in a typed stash survives a drop-head repl
     const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('1319-typed-stash-drop-head', systemOptions);
     try {
-      const watcherOptions = ActorOptions.create<WatcherMessage>()
-        .withMailbox(() => new BoundedMailbox<WatcherMessage>({ capacity: 2, overflow: 'drop-head' }));
+      const watcherOptions = ActorOptions.create<WatcherMessage>().withMailbox(
+        () => new BoundedMailbox<WatcherMessage>({ capacity: 2, overflow: 'drop-head' }),
+      );
       const watcherRef = system.spawnAnonymous(typedActor<WatcherMessage>(watcher()), watcherOptions);
       const target = system.spawn(DyingTarget, 'target');
 

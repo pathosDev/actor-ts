@@ -68,7 +68,9 @@ function rig(options: RigOptions = {}): Rig {
   const hosted: Array<Promise<{ readonly system: ActorSystem }>> = [];
   const hostOptions = { hardStop: options.hardStop ?? false };
   const backend = new FakeWorkerBackend({
-    onSpawn: (worker) => { hosted.push(hostMeshNode(worker, importer, hostOptions).node); },
+    onSpawn: (worker) => {
+      hosted.push(hostMeshNode(worker, importer, hostOptions).node);
+    },
   });
   const base = ParallelismOptions.create().withModule(ACTORS).withBackend(backend);
   const parallelism = (options.configure ?? ((o) => o))(options.workersFromConfig ? base : base.withWorkers(2));
@@ -151,7 +153,7 @@ describe('ParallelismExtension — actors on workers from config alone (#1563)',
     }
   }, 20_000);
 
-  test('auto-start = on in the main thread\'s configuration reaches every worker, and the bootstrap\'s explicit off still wins there', async () => {
+  test("auto-start = on in the main thread's configuration reaches every worker, and the bootstrap's explicit off still wins there", async () => {
     // The file says "open the stores at boot" and every worker inherits the
     // file.  Read as the worker's own setting, that line would open a store
     // whose factory only the main thread's code registers, and fail the
@@ -244,12 +246,16 @@ describe('ParallelismExtension — actors on workers from config alone (#1563)',
       r.system.eventStream.subscribe(probe, DeadLetter);
       const early = r.system.spawn(Stranger, 'remote-early');
       early.tell(undefined as never);
-      const letter = await probe.receiveOne(10_000) as DeadLetter;
+      const letter = (await probe.receiveOne(10_000)) as DeadLetter;
       expect(letter.recipient.path.toString()).toBe(early.path.toString());
 
       await r.system.extension(ParallelismExtensionId).whenReady();
       let caught: unknown;
-      try { r.system.spawn(Stranger, 'remote-late'); } catch (error) { caught = error; }
+      try {
+        r.system.spawn(Stranger, 'remote-late');
+      } catch (error) {
+        caught = error;
+      }
       const message = (caught as Error).message;
       expect(message).toContain('Stranger');
       expect(message).toContain('actors.ts');
@@ -307,7 +313,7 @@ describe('ParallelismExtension — actors on workers from config alone (#1563)',
       r.system.eventStream.subscribe(probe, DeadLetter);
       const ref = r.system.spawn(Where, 'remote-silent');
       ref.tell({ kind: 'where', replyTo: probe });
-      const letter = await probe.receiveOne(10_000) as DeadLetter;
+      const letter = (await probe.receiveOne(10_000)) as DeadLetter;
       expect(letter.recipient.path.toString()).toBe(ref.path.toString());
       expect((ref as PendingRemoteActorRef).isResolved).toBe(false);
     } finally {
@@ -322,11 +328,14 @@ describe('ParallelismExtension — actors on workers from config alone (#1563)',
       r.system.eventStream.subscribe(probe, DeadLetter);
       const counter = r.system.spawn(Counter, 'remote-counter');
       for (const value of [1, 2, 3]) counter.tell({ kind: 'add', value });
-      const letter = await probe.receiveOne(10_000) as DeadLetter;
+      const letter = (await probe.receiveOne(10_000)) as DeadLetter;
       expect(letter.message).toEqual({ kind: 'add', value: 3 });
       // The ask would be the fourth message into a full buffer; once the
       // worker has acknowledged, the two that fit have been delivered.
-      await awaitCondition(() => (counter as PendingRemoteActorRef).isResolved, { timeoutMs: 12_000, label: 'spawn acknowledged' });
+      await awaitCondition(() => (counter as PendingRemoteActorRef).isResolved, {
+        timeoutMs: 12_000,
+        label: 'spawn acknowledged',
+      });
       expect((await counter.ask<{ total: number }>({ kind: 'total' })).total).toBe(3);
     } finally {
       await r.system.terminate();
@@ -340,7 +349,12 @@ describe('ParallelismExtension — actors on workers from config alone (#1563)',
       await extension.whenReady();
       const mesh = extension.workerMesh!;
       expect(mesh.cluster.isLeader()).toBe(false);
-      expect(mesh.cluster.leader().map((m) => m.address.toString()).getOrElse('none')).toBe('para@compute:2');
+      expect(
+        mesh.cluster
+          .leader()
+          .map((m) => m.address.toString())
+          .getOrElse('none'),
+      ).toBe('para@compute:2');
       expect((await whereIs(r.system.spawn(Where, 'w'))).startsWith('para@compute:')).toBe(true);
     } finally {
       await r.system.terminate();
@@ -358,7 +372,9 @@ describe('ParallelismExtension — actors on workers from config alone (#1563)',
       configure: (o) => o.withLeader('worker').withWorkers(1),
       config: { 'worker-mesh': { 'worker-hostname': 'alpha' } },
     });
-    return agreement.system.extension(ParallelismExtensionId).whenReady()
+    return agreement.system
+      .extension(ParallelismExtensionId)
+      .whenReady()
       .then(() => {
         const leader = agreement.system.extension(ParallelismExtensionId).workerMesh!.cluster.leader();
         expect(leader.map((m) => m.address.toString()).getOrElse('none')).toBe('para@alpha:2');
@@ -531,8 +547,9 @@ describe('ParallelismExtension — actors on workers from config alone (#1563)',
         'coordinated-shutdown': { phases: { 'before-cluster-shutdown': { timeout: '20ms' } } },
       },
     });
-    const terminateSpy = spyOn(WorkerMesh.prototype, 'terminate')
-      .mockImplementation(() => Promise.reject(new Error('hand-off failed')));
+    const terminateSpy = spyOn(WorkerMesh.prototype, 'terminate').mockImplementation(() =>
+      Promise.reject(new Error('hand-off failed')),
+    );
     try {
       const ref = r.system.spawn(Lifecycle, 'lifecycle');
       const extension = r.system.extension(ParallelismExtensionId);

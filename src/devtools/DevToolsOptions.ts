@@ -431,11 +431,11 @@ export class DevToolsOptionsValidator extends OptionsValidator<DevToolsOptionsTy
         this.fail(
           'allowUngatedMount',
           'must be `true` to mount DevTools without `auth` or `ipAllowlist`: '
-          + '`mount()` hands its routes to a server DevTools cannot inspect, so '
-          + 'it cannot tell a loopback port from a public one.  Pass `auth` or '
-          + '`ipAllowlist` to gate the tree itself, or set '
-          + '`allowUngatedMount: true` if the surrounding server already gates '
-          + 'the mount point — or you accept an unauthenticated debugger',
+            + '`mount()` hands its routes to a server DevTools cannot inspect, so '
+            + 'it cannot tell a loopback port from a public one.  Pass `auth` or '
+            + '`ipAllowlist` to gate the tree itself, or set '
+            + '`allowUngatedMount: true` if the surrounding server already gates '
+            + 'the mount point — or you accept an unauthenticated debugger',
         );
       }
       return;
@@ -446,8 +446,8 @@ export class DevToolsOptionsValidator extends OptionsValidator<DevToolsOptionsTy
         this.fail(
           'host',
           'binds a non-loopback interface without `auth` or `ipAllowlist`; '
-          + 'pass one of them, or set `allowRemote: true` to accept an '
-          + 'unauthenticated remote debugger',
+            + 'pass one of them, or set `allowRemote: true` to accept an '
+            + 'unauthenticated remote debugger',
           host,
         );
       }

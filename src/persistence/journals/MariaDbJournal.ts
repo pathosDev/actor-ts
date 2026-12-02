@@ -17,7 +17,7 @@ import {
  */
 export class MariaDbJournal extends RelationalJournal {
   constructor(options: MariaDbJournalOptions = {}) {
-    const resolvedOptions = (options as MariaDbJournalOptionsType);
+    const resolvedOptions = options as MariaDbJournalOptionsType;
     new MariaDbJournalOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'MariaDbJournal',

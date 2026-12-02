@@ -30,12 +30,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {
-  ActorSystem,
-  ActorSystemOptions,
-  CoordinatedShutdownId,
-  Phases,
-} from '../../../src/index.js';
+import { ActorSystem, ActorSystemOptions, CoordinatedShutdownId, Phases } from '../../../src/index.js';
 import {
   Cluster,
   ClusterOptions,
@@ -55,25 +50,12 @@ import {
 } from '../../../src/persistence/index.js';
 import { DistributedDataId, DistributedDataOptions } from '../../../src/crdt/index.js';
 import { DistributedPubSubId, DistributedPubSubOptions } from '../../../src/cluster/pubsub/index.js';
-import {
-  parseArguments,
-  BASE_CLUSTER_PORT,
-  MAX_NODE_SLOTS,
-} from './config.js';
-import {
-  SameHostScanSeedProvider,
-  pickFirstFreePort,
-} from './discovery/sameHostScan.js';
+import { parseArguments, BASE_CLUSTER_PORT, MAX_NODE_SLOTS } from './config.js';
+import { SameHostScanSeedProvider, pickFirstFreePort } from './discovery/sameHostScan.js';
 import { SessionStore, resolveSessionSecret } from './auth/sessionStore.js';
-import {
-  ChatRoomActor,
-  type ChatRoomCommand,
-} from './actors/ChatRoomActor.js';
+import { ChatRoomActor, type ChatRoomCommand } from './actors/ChatRoomActor.js';
 import { ChatRoomDirectoryActor } from './actors/ChatRoomDirectoryActor.js';
-import {
-  DirectMessageChannelActor,
-  type DirectMessageChannelCommand,
-} from './actors/DirectMessageChannelActor.js';
+import { DirectMessageChannelActor, type DirectMessageChannelCommand } from './actors/DirectMessageChannelActor.js';
 import { OnlineUsersActor } from './actors/OnlineUsersActor.js';
 import { ReadReceiptsActor } from './actors/ReadReceiptsActor.js';
 import { httpIngressFactory } from './actors/HttpIngressActor.js';
@@ -110,19 +92,22 @@ async function main(): Promise<void> {
     basePort: BASE_CLUSTER_PORT,
     maxSlots: MAX_NODE_SLOTS,
   });
-  const port = config.port ?? await pickFirstFreePort({
-    host: config.host,
-    basePort: BASE_CLUSTER_PORT,
-    maxSlots: MAX_NODE_SLOTS,
-  });
-  const seeds = config.seeds !== null
-    ? [...config.seeds]
-    : (await seedProvider.lookup())
-        // Don't seed ourselves: the scan ran before we bound `port`,
-        // but the user-passed port (or the picked port) might still
-        // be a no-op address.  Filter for cleanliness.
-        .filter((a) => a.port !== port)
-        .map((a) => a.toString());
+  const port =
+    config.port
+    ?? (await pickFirstFreePort({
+      host: config.host,
+      basePort: BASE_CLUSTER_PORT,
+      maxSlots: MAX_NODE_SLOTS,
+    }));
+  const seeds =
+    config.seeds !== null
+      ? [...config.seeds]
+      : (await seedProvider.lookup())
+          // Don't seed ourselves: the scan ran before we bound `port`,
+          // but the user-passed port (or the picked port) might still
+          // be a no-op address.  Filter for cleanliness.
+          .filter((a) => a.port !== port)
+          .map((a) => a.toString());
 
   // -------- 2. Persistence: SQLite journal + snapshot store -----------
   // Snapshot store keeps `ChatRoomActor` recovery bounded: without it,
@@ -140,15 +125,9 @@ async function main(): Promise<void> {
   fs.mkdirSync(config.dataDir, { recursive: true });
   const journalPath = path.join(config.dataDir, 'chat.db');
   const snapshotPath = path.join(config.dataDir, 'chat-snapshots.db');
-  const journalOptions = SqliteJournalOptions.create()
-    .withPath(journalPath)
-    .withWal(true);
-  const snapshotOptions = SqliteSnapshotStoreOptions.create()
-    .withPath(snapshotPath)
-    .withKeepN(3);
-  const sqliteOptions = RegisterSqlitePluginsOptions.create()
-    .withJournal(journalOptions)
-    .withSnapshotStore(snapshotOptions);
+  const journalOptions = SqliteJournalOptions.create().withPath(journalPath).withWal(true);
+  const snapshotOptions = SqliteSnapshotStoreOptions.create().withPath(snapshotPath).withKeepN(3);
+  const sqliteOptions = RegisterSqlitePluginsOptions.create().withJournal(journalOptions).withSnapshotStore(snapshotOptions);
 
   // -------- 3. ActorSystem --------
   // Hand the framework's HOCON loader a path to this sample's
@@ -163,16 +142,12 @@ async function main(): Promise<void> {
   // registers both stores before it returns, and the system opens them as
   // part of its startup: a database it cannot open makes
   // `runUntilTerminated()` below reject, and the process exit non-zero.
-  const configFile = path.resolve(
-    import.meta.dirname ?? __dirname, '..', 'application.conf',
-  );
+  const configFile = path.resolve(import.meta.dirname ?? __dirname, '..', 'application.conf');
   const systemOptions = ActorSystemOptions.create()
     .withConfigFile(configFile)
     .withPersistence({ plugins: [(persistence) => registerSqlitePlugins(persistence, sqliteOptions)] });
   const system = ActorSystem.create(SYSTEM_NAME, systemOptions);
-  const seedSummary = seeds.length > 0
-    ? ` · seeds=[${seeds.join(',')}]`
-    : ' · bootstrap (no seeds)';
+  const seedSummary = seeds.length > 0 ? ` · seeds=[${seeds.join(',')}]` : ' · bootstrap (no seeds)';
   system.log.info(
     `chat node starting · cluster=${config.host}:${port} · http=${config.host}:${config.httpPort} (singleton)${seedSummary}`,
   );
@@ -195,37 +170,26 @@ async function main(): Promise<void> {
   // the singleton manager's hand-off — are phase tasks already, and
   // `before-actor-system-terminate` closes the stores after the node has left
   // the cluster and before the system is terminated.
-  system.extension(CoordinatedShutdownId).addTask(
-    Phases.BeforeActorSystemTerminate,
-    'close-persistence',
-    async () => {
-      await journal.close?.();
-      await snapshotStore.close?.();
-    },
-  );
+  system.extension(CoordinatedShutdownId).addTask(Phases.BeforeActorSystemTerminate, 'close-persistence', async () => {
+    await journal.close?.();
+    await snapshotStore.close?.();
+  });
 
   // -------- 4. Cluster.join --------
   // Only what differs per node is set here.  Gossip cadence, the failure
   // detector's thresholds and the keep-majority strategy that removes a
   // dead node come from `application.conf` — an explicit option would win
   // over the file and leave it describing a cluster that is not running.
-  const clusterOptions = ClusterOptions.create()
-    .withHost(config.host)
-    .withPort(port)
-    .withSeeds(seeds);
+  const clusterOptions = ClusterOptions.create().withHost(config.host).withPort(port).withSeeds(seeds);
   const cluster = await Cluster.join(system, clusterOptions);
   // After the join, so the cluster panel has something to show — a
   // system cannot hand out its own `Cluster`.
   await attachDevTools(system, { cluster });
   cluster.subscribe((evt) => {
-    if (evt instanceof MemberUp)
-      system.log.info(`[+] ${evt.member.address} is UP`);
-    else if (evt instanceof MemberUnreachable)
-      system.log.warn(`[?] ${evt.member.address} unreachable`);
-    else if (evt instanceof MemberDown)
-      system.log.warn(`[x] ${evt.member.address} marked DOWN`);
-    else if (evt instanceof MemberRemoved)
-      system.log.warn(`[-] ${evt.member.address} removed`);
+    if (evt instanceof MemberUp) system.log.info(`[+] ${evt.member.address} is UP`);
+    else if (evt instanceof MemberUnreachable) system.log.warn(`[?] ${evt.member.address} unreachable`);
+    else if (evt instanceof MemberDown) system.log.warn(`[x] ${evt.member.address} marked DOWN`);
+    else if (evt instanceof MemberRemoved) system.log.warn(`[-] ${evt.member.address} removed`);
   });
 
   // -------- 5. DistributedData (presence + session tokens) + DistributedPubSub (broadcast) --------
@@ -247,10 +211,13 @@ async function main(): Promise<void> {
 
   // -------- 6. ClusterSharding: one ChatRoomActor per room --------
   const sharding = cluster.sharding;
-  const chatRoomRegion = sharding.start('ChatRoom', ChatRoomActor,
+  const chatRoomRegion = sharding.start(
+    'ChatRoom',
+    ChatRoomActor,
     StartShardingOptions.create<ChatRoomCommand>()
       .withExtractEntityId((message) => message.room)
-      .withNumShards(16));
+      .withNumShards(16),
+  );
 
   // -------- 6b. ClusterSharding: one DirectMessageChannelActor per pair --------
   // Same sharding shape, separate typeName so the two entity sets
@@ -258,10 +225,13 @@ async function main(): Promise<void> {
   // `shared/directMessage.ts` for the canonicalization.  Sixteen shards matches
   // the chat-room region; the DM workload is similar (write-heavy,
   // small per-entity state) so a single tuning value covers both.
-  const directMessageChannelRegion = sharding.start('DirectMessageChannel', DirectMessageChannelActor,
+  const directMessageChannelRegion = sharding.start(
+    'DirectMessageChannel',
+    DirectMessageChannelActor,
     StartShardingOptions.create<DirectMessageChannelCommand>()
       .withExtractEntityId((message) => message.pairId)
-      .withNumShards(16));
+      .withNumShards(16),
+  );
 
   // -------- 7. OnlineUsersActor (top-level, runs on every node) --------
   const onlineUsers = system.spawn(OnlineUsersActor, 'online-users');
@@ -292,12 +262,13 @@ async function main(): Promise<void> {
   // listener into a TLS-terminating server.  Frontends already pick
   // `wss:` based on `location.protocol`, so no client change is
   // required to flip the whole sample to TLS.
-  const tls = (config.tlsCert && config.tlsKey)
-    ? {
-        cert: fs.readFileSync(config.tlsCert),
-        key:  fs.readFileSync(config.tlsKey),
-      }
-    : undefined;
+  const tls =
+    config.tlsCert && config.tlsKey
+      ? {
+          cert: fs.readFileSync(config.tlsCert),
+          key: fs.readFileSync(config.tlsKey),
+        }
+      : undefined;
   if (tls) {
     system.log.info(`TLS enabled · cert=${config.tlsCert} · key=${config.tlsKey}`);
   }
@@ -313,20 +284,22 @@ async function main(): Promise<void> {
   const staticDir = path.join(import.meta.dirname ?? __dirname, '..', 'static');
   const singletonOptions = StartSingletonOptions.create()
     .withTypeName('http-ingress')
-    .withActor(httpIngressFactory({
-      host: config.host,
-      httpPort: config.httpPort,
-      staticDir,
-      system,
-      chatRoomRegion,
-      directMessageChannelRegion,
-      onlineUsers,
-      mediator,
-      sessions,
-      roomDirectory,
-      readReceipts,
-      ...(tls ? { tls } : {}),
-    }));
+    .withActor(
+      httpIngressFactory({
+        host: config.host,
+        httpPort: config.httpPort,
+        staticDir,
+        system,
+        chatRoomRegion,
+        directMessageChannelRegion,
+        onlineUsers,
+        mediator,
+        sessions,
+        roomDirectory,
+        readReceipts,
+        ...(tls ? { tls } : {}),
+      }),
+    );
   cluster.singleton.start(singletonOptions);
 
   // -------- 10. Run until shut down --------

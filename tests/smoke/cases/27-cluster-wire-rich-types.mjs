@@ -21,7 +21,8 @@
  * fixed pair is a collision waiting to happen on a shared runner.
  */
 export const name = 'cluster wire rich types';
-export const description = 'Map / Set / Date / bytes / bigint, and a class bound to its own serializer, survive a cross-node tell over real TCP';
+export const description =
+  'Map / Set / Date / bytes / bigint, and a class bound to its own serializer, survive a cross-node tell over real TCP';
 
 const CONVERGE_TIMEOUT_MS = 10_000;
 const DELIVERY_TIMEOUT_MS = 5_000;
@@ -35,26 +36,31 @@ export async function run({ actorTs, loadEntry }) {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   /** One free loopback port, released before the caller binds it. */
-  const freePort = () => new Promise((resolve, reject) => {
-    const probe = net.createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address();
-      probe.close((err) => (err ? reject(err) : resolve(port)));
+  const freePort = () =>
+    new Promise((resolve, reject) => {
+      const probe = net.createServer();
+      probe.once('error', reject);
+      probe.listen(0, '127.0.0.1', () => {
+        const { port } = probe.address();
+        probe.close((err) => (err ? reject(err) : resolve(port)));
+      });
     });
-  });
 
   let delivered = null;
   let deliveredOrder = null;
   class Sink extends Actor {
     onReceive(message) {
-      if (message instanceof Order) deliveredOrder = message; else delivered = message;
+      if (message instanceof Order) deliveredOrder = message;
+      else delivered = message;
     }
   }
 
   /** A class bound to its own serializer on both nodes: it crosses as bytes (#450). */
   class Order {
-    constructor(id, quantity) { this.id = id; this.quantity = quantity; }
+    constructor(id, quantity) {
+      this.id = id;
+      this.quantity = quantity;
+    }
   }
   const orderSerializer = {
     id: 4501,
@@ -72,18 +78,12 @@ export async function run({ actorTs, loadEntry }) {
 
   /** No `withTransport`, so the cluster builds a real `TcpTransport` (#450). */
   async function buildNode(port, seeds) {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create(systemName, systemOptions);
     const registry = system.extension(SerializationExtensionId);
     registry.register(orderSerializer);
     registry.bind(Order, orderSerializer.id);
-    const clusterOptions = ClusterOptions.create()
-      .withHost('127.0.0.1')
-      .withPort(port)
-      .withSeeds(seeds)
-      .withGossipIntervalMs(50);
+    const clusterOptions = ClusterOptions.create().withHost('127.0.0.1').withPort(port).withSeeds(seeds).withGossipIntervalMs(50);
     const cluster = await Cluster.join(system, clusterOptions);
     return { system, cluster };
   }
@@ -115,16 +115,15 @@ export async function run({ actorTs, loadEntry }) {
     }
 
     const sink = nodeB.system.spawn(Sink, 'sink');
-    const remote = new RemoteActorRef(
-      new NodeAddress(systemName, '127.0.0.1', portB),
-      sink.path.toString(),
-      nodeA.cluster,
-    );
+    const remote = new RemoteActorRef(new NodeAddress(systemName, '127.0.0.1', portB), sink.path.toString(), nodeA.cluster);
 
     const when = new Date('2026-08-15T10:20:30.400Z');
     remote.tell({
       kind: 'rich',
-      byName: new Map([['a', 1], ['b', 2]]),
+      byName: new Map([
+        ['a', 1],
+        ['b', 2],
+      ]),
       seen: new Set(['x', 'y']),
       when,
       bytes: new Uint8Array([0, 1, 254, 255]),
@@ -136,7 +135,9 @@ export async function run({ actorTs, loadEntry }) {
     while (delivered === null && Date.now() < deadline) await sleep(10);
     if (delivered === null) throw new Error('the cross-node tell never arrived');
 
-    const fail = (what) => { throw new Error(`${what} did not survive the cluster wire`); };
+    const fail = (what) => {
+      throw new Error(`${what} did not survive the cluster wire`);
+    };
     if (!(delivered.byName instanceof Map) || delivered.byName.get('b') !== 2) fail('Map');
     if (!(delivered.seen instanceof Set) || !delivered.seen.has('y')) fail('Set');
     if (!(delivered.when instanceof Date) || delivered.when.getTime() !== when.getTime()) fail('Date');

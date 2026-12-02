@@ -81,7 +81,9 @@ import { awaitCondition } from '../../../util/AwaitCondition.js';
 import { nextShardToken } from '../../../util/ShardTokens.js';
 
 class NoopEntity extends Actor<unknown> {
-  override onReceive(): void { /* never told anything */ }
+  override onReceive(): void {
+    /* never told anything */
+  }
 }
 
 /** The three fields every non-proxy region must have, so only the backoff is under test. */
@@ -105,28 +107,27 @@ function refusalOf(settings: Partial<ShardingOptionsType<unknown>>): OptionsErro
 describe('ShardingOptionsValidator — the shard failure backoff (#1437)', () => {
   test('the shipped defaults and a legal set are accepted', () => {
     expect(refusalOf({})).toBeNull();
-    expect(refusalOf({
-      shardFailureBackoffMinMs: 50,
-      shardFailureBackoffMaxMs: 50,
-      shardFailureBackoffRandomFactor: 0,
-      shardFailureBackoffResetAfterMs: 1,
-    })).toBeNull();
+    expect(
+      refusalOf({
+        shardFailureBackoffMinMs: 50,
+        shardFailureBackoffMaxMs: 50,
+        shardFailureBackoffRandomFactor: 0,
+        shardFailureBackoffResetAfterMs: 1,
+      }),
+    ).toBeNull();
     // Both ends of the jitter range are real values: 0 makes every wait exact,
     // 1 lets a wait fall anywhere between nothing and twice its length.
     expect(refusalOf({ shardFailureBackoffRandomFactor: 1 })).toBeNull();
   });
 
-  test.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
-    'a first wait of %p is refused, naming the field',
-    (value) => {
-      // Zero is the one that matters: every later wait is a multiple of it, so
-      // a zero first wait is the loop the backoff exists to end.
-      const refusal = refusalOf({ shardFailureBackoffMinMs: value });
+  test.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])('a first wait of %p is refused, naming the field', (value) => {
+    // Zero is the one that matters: every later wait is a multiple of it, so
+    // a zero first wait is the loop the backoff exists to end.
+    const refusal = refusalOf({ shardFailureBackoffMinMs: value });
 
-      expect(refusal?.field).toBe('shardFailureBackoffMinMs');
-      expect(refusal?.message).toMatch(/^ShardingOptions: shardFailureBackoffMinMs must be a positive finite number/);
-    },
-  );
+    expect(refusal?.field).toBe('shardFailureBackoffMinMs');
+    expect(refusal?.message).toMatch(/^ShardingOptions: shardFailureBackoffMinMs must be a positive finite number/);
+  });
 
   test.each([0, -5, Number.NaN])('a reset window of %p is refused, naming the field', (value) => {
     // A zero window would count every death as the first, so the wait would never grow.
@@ -150,7 +151,7 @@ describe('ShardingOptionsValidator — the shard failure backoff (#1437)', () =>
     expect(refusal?.message).toMatch(/must be a finite number >= shardFailureBackoffMinMs \(5000\)/);
   });
 
-  test('the pair is checked as resolved, so one field cannot cross the other\'s default', () => {
+  test("the pair is checked as resolved, so one field cannot cross the other's default", () => {
     // A first wait above the shipped 10 s ceiling, with the ceiling left unset —
     // and the mirror image.  Checked one field at a time, both would pass and the
     // policy the region builds from the resolved pair would throw at its start.
@@ -159,8 +160,7 @@ describe('ShardingOptionsValidator — the shard failure backoff (#1437)', () =>
   });
 
   test('an unbounded ceiling is refused: the doubling needs somewhere to stop', () => {
-    expect(refusalOf({ shardFailureBackoffMaxMs: Number.POSITIVE_INFINITY })?.field)
-      .toBe('shardFailureBackoffMaxMs');
+    expect(refusalOf({ shardFailureBackoffMaxMs: Number.POSITIVE_INFINITY })?.field).toBe('shardFailureBackoffMaxMs');
   });
 
   test('a value from HOCON is refused the same way at start, since the reader leaves the bound to the validator', () => {
@@ -172,8 +172,9 @@ describe('ShardingOptionsValidator — the shard failure backoff (#1437)', () =>
     );
     const merged = mergeOptions<ShardingOptionsType<unknown>>({}, fromConfig, REQUIRED);
 
-    expect(() => new StartShardingOptionsValidator<unknown>().validate(merged))
-      .toThrow(/^StartShardingOptions: shardFailureBackoffRandomFactor must be a number in \[0, 1\] \(got 1\.5\)/);
+    expect(() => new StartShardingOptionsValidator<unknown>().validate(merged)).toThrow(
+      /^StartShardingOptions: shardFailureBackoffRandomFactor must be a number in \[0, 1\] \(got 1\.5\)/,
+    );
   });
 });
 
@@ -227,7 +228,9 @@ let letters: DeadLetter[] = [];
 let subscribed = false;
 
 class Entity extends Actor<Command> {
-  override preStart(): void { started.push(this.entityId); }
+  override preStart(): void {
+    started.push(this.entityId);
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -237,7 +240,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(message: WorkCommand): void { delivered.push(`${message.id}#${message.sequence}`); }
+  private onWork(message: WorkCommand): void {
+    delivered.push(`${message.id}#${message.sequence}`);
+  }
 
   private onEcho(message: EchoCommand): void {
     const reply: EchoedReply = { kind: 'echoed', id: message.id };
@@ -251,15 +256,15 @@ class Entity extends Actor<Command> {
 
 /** The sender a held message has to keep. */
 class ReplyCollector extends Actor<EchoedReply> {
-  override onReceive(reply: EchoedReply): void { replies.push(reply.id); }
+  override onReceive(reply: EchoedReply): void {
+    replies.push(reply.id);
+  }
 }
 
 /** Stands at the coordinator's path: records every frame the region sends there and answers none. */
 class CoordinatorProbe extends Actor<unknown> {
   override onReceive(message: unknown): void {
-    coordinatorFrames.push(
-      message instanceof AuthenticatedShardingMessage ? message.message : message as ShardingMessage,
-    );
+    coordinatorFrames.push(message instanceof AuthenticatedShardingMessage ? message.message : (message as ShardingMessage));
   }
 }
 
@@ -269,7 +274,9 @@ class DeadLetterListener extends Actor<DeadLetter> {
     subscribed = true;
   }
 
-  override onReceive(letter: DeadLetter): void { letters.push(letter); }
+  override onReceive(letter: DeadLetter): void {
+    letters.push(letter);
+  }
 }
 
 /** One backoff wait the region armed, held back until a test fires it. */
@@ -296,7 +303,12 @@ class BackoffScheduler extends Scheduler {
   override scheduleOnceFunction(delayMs: number, task: () => void): Cancellable {
     if (delayMs === RECOVERY_FREQUENCY_MS) {
       this.recoveryBatches.push(task);
-      return { cancel: (): boolean => false, get isCancelled(): boolean { return false; } };
+      return {
+        cancel: (): boolean => false,
+        get isCancelled(): boolean {
+          return false;
+        },
+      };
     }
     if (!BACKOFF_WAITS.has(delayMs)) return super.scheduleOnceFunction(delayMs, task);
     const wait: ArmedWait = { delayMs, fire: task, cancelled: false, fired: false };
@@ -307,12 +319,16 @@ class BackoffScheduler extends Scheduler {
         wait.cancelled = true;
         return true;
       },
-      get isCancelled(): boolean { return wait.cancelled || wait.fired; },
+      get isCancelled(): boolean {
+        return wait.cancelled || wait.fired;
+      },
     };
   }
 
   /** Every wait the region armed, in order. */
-  get delays(): number[] { return this.armed.map((wait) => wait.delayMs); }
+  get delays(): number[] {
+    return this.armed.map((wait) => wait.delayMs);
+  }
 
   /** Fire the wait armed last, exactly as its timer would have. */
   fireLast(): void {
@@ -336,7 +352,12 @@ class BackoffScheduler extends Scheduler {
   override scheduleAtFixedRateFunction(initialDelayMs: number, intervalMs: number, task: () => void): Cancellable {
     if (intervalMs !== CAPTURED_SWEEP_MS) return super.scheduleAtFixedRateFunction(initialDelayMs, intervalMs, task);
     this.sweeps.push(task);
-    return { cancel: (): boolean => false, get isCancelled(): boolean { return false; } };
+    return {
+      cancel: (): boolean => false,
+      get isCancelled(): boolean {
+        return false;
+      },
+    };
   }
 
   /** Fire the region's passivation sweep, exactly as its timer would have. */
@@ -346,18 +367,20 @@ class BackoffScheduler extends Scheduler {
   }
 }
 
-type RegionSettings = Partial<Pick<
-  ShardingOptionsType<Command>,
-  | 'rememberEntities'
-  | 'bufferSize'
-  | 'shardFailureBackoffResetAfterMs'
-  | 'entityOptions'
-  | 'entityRecoveryStrategy'
-  | 'entityRecoveryConstantRateFrequencyMs'
-  | 'entityRecoveryConstantRateNumberOfEntities'
-  | 'passivationIdleMs'
-  | 'shardPassivationIdleMs'
->>;
+type RegionSettings = Partial<
+  Pick<
+    ShardingOptionsType<Command>,
+    | 'rememberEntities'
+    | 'bufferSize'
+    | 'shardFailureBackoffResetAfterMs'
+    | 'entityOptions'
+    | 'entityRecoveryStrategy'
+    | 'entityRecoveryConstantRateFrequencyMs'
+    | 'entityRecoveryConstantRateNumberOfEntities'
+    | 'passivationIdleMs'
+    | 'shardPassivationIdleMs'
+  >
+>;
 
 type ShardStatsRow = ShardRegionStats['shards'][number];
 
@@ -392,8 +415,12 @@ let running: { cluster: Cluster; system: ActorSystem } | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await running.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     running = null;
   }
   started = [];
@@ -407,9 +434,7 @@ afterEach(async () => {
 async function startRegion(systemName: string, port: number, settings: RegionSettings = {}): Promise<Harness> {
   const scheduler = new BackoffScheduler();
   const log = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withScheduler(scheduler);
+  const systemOptions = ActorSystemOptions.create().withLogger(log).withScheduler(scheduler);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -446,18 +471,21 @@ async function startRegion(systemName: string, port: number, settings: RegionSet
   // The coordinator's path, and the probe's own for the stats replies, both
   // resolve to the probe: the region registers with it and reports to it.
   const resolver = (path: string): ActorRef | null =>
-    path === coordinatorLocation || path === probePath ? probe as ActorRef : null;
+    path === coordinatorLocation || path === probePath ? (probe as ActorRef) : null;
   const config = ShardRegion.settingsToConfig<Command>(options, cluster, resolver);
-  const region = system.spawn<Command>(
-    () => new ShardRegion<Command>(config) as unknown as Actor<Command>,
-    'region',
-  );
+  const region = system.spawn<Command>(() => new ShardRegion<Command>(config) as unknown as Actor<Command>, 'region');
 
   const directive = (message: ShardingMessage): void => {
     (region as ActorRef<unknown>).tell(new AuthenticatedShardingMessage(cluster.selfAddress, message));
   };
   const place = (shardId: number): void => {
-    directive({ kind: 'sharding.ShardHome', token: nextShardToken(), shardId, region: region.path.toString(), node: cluster.selfAddress.toJSON() });
+    directive({
+      kind: 'sharding.ShardHome',
+      token: nextShardToken(),
+      shardId,
+      region: region.path.toString(),
+      node: cluster.selfAddress.toJSON(),
+    });
   };
   // A path no actor answers on: what is relayed there is lost, which keeps a
   // case about what stays *here* from depending on where the traffic went.
@@ -470,7 +498,9 @@ async function startRegion(systemName: string, port: number, settings: RegionSet
       node: cluster.selfAddress.toJSON(),
     });
   };
-  const handOff = (shardId: number): void => { directive({ kind: 'sharding.HandOff', shardId, token: nextShardToken() }); };
+  const handOff = (shardId: number): void => {
+    directive({ kind: 'sharding.HandOff', shardId, token: nextShardToken() });
+  };
   const evict = (): void => {
     directive({ kind: 'sharding.RegionEvicted', coordinator: coordinatorLocation, silentForMs: 30_000 });
   };
@@ -480,7 +510,9 @@ async function startRegion(systemName: string, port: number, settings: RegionSet
   const send = (entityId: string, sequence: number, sender?: ActorRef<unknown>): void => {
     region.tell({ kind: 'work', id: entityId, sequence }, sender ?? null);
   };
-  const echo = (entityId: string): void => { region.tell({ kind: 'echo', id: entityId }, collector); };
+  const echo = (entityId: string): void => {
+    region.tell({ kind: 'echo', id: entityId }, collector);
+  };
   const toShard = (shardId: number, message: unknown): void => {
     (region as ActorRef<unknown>).tell({ kind: 'sharding.ToShard', shardId, message });
   };
@@ -488,13 +520,13 @@ async function startRegion(systemName: string, port: number, settings: RegionSet
     await (region as ActorRef<unknown>).ask<ActorRef<unknown>>({ kind: 'sharding.GetShardLocation', shardId }, ASK_TIMEOUT_MS);
 
   // `_resolvePath` walks from the root, so strip `actor-ts://<system>/`.
-  const regionSegments = region.path.toString()
+  const regionSegments = region.path
+    .toString()
     .replace(/^actor-ts:\/\/[^/]+\//, '')
     .split('/')
     .filter((segment) => segment.length > 0);
   const shardPath = (shardId: number): string => region.path.child(shardName(shardId)).toString();
-  const shardIsUp = (shardId: number): boolean =>
-    system._resolvePath([...regionSegments, shardName(shardId)]).isSome();
+  const shardIsUp = (shardId: number): boolean => system._resolvePath([...regionSegments, shardName(shardId)]).isSome();
   const killShard = (shardId: number): void => {
     const resolved = system._resolvePath([...regionSegments, shardName(shardId)]);
     if (resolved.isNone()) throw new Error(`shard ${shardId} is not up to be killed`);
@@ -511,21 +543,43 @@ async function startRegion(systemName: string, port: number, settings: RegionSet
       requesterNode: cluster.selfAddress.toJSON(),
     });
     let answer: ShardRegionStats | undefined;
-    await awaitCondition(() => {
-      answer = coordinatorFrames.find((frame): frame is ShardRegionStats =>
-        frame.kind === 'sharding.ShardRegionStats' && frame.queryId === queryId);
-      return answer !== undefined;
-    }, { timeoutMs: ASK_TIMEOUT_MS, label: `the region answered stats query ${queryId}` });
+    await awaitCondition(
+      () => {
+        answer = coordinatorFrames.find(
+          (frame): frame is ShardRegionStats => frame.kind === 'sharding.ShardRegionStats' && frame.queryId === queryId,
+        );
+        return answer !== undefined;
+      },
+      { timeoutMs: ASK_TIMEOUT_MS, label: `the region answered stats query ${queryId}` },
+    );
     return answer!;
   };
   const statsOf = async (shardId: number): Promise<ShardStatsRow | undefined> =>
     (await regionStats()).shards.find((row) => row.shardId === shardId);
-  const fence = async (): Promise<void> => { await regionStats(); };
+  const fence = async (): Promise<void> => {
+    await regionStats();
+  };
 
   return {
-    system, scheduler, log, region, collector,
-    place, placeElsewhere, handOff, evict, remember, send, echo, toShard, locate,
-    shardPath, shardIsUp, killShard, statsOf, fence,
+    system,
+    scheduler,
+    log,
+    region,
+    collector,
+    place,
+    placeElsewhere,
+    handOff,
+    evict,
+    remember,
+    send,
+    echo,
+    toShard,
+    locate,
+    shardPath,
+    shardIsUp,
+    killShard,
+    statsOf,
+    fence,
   };
 }
 
@@ -560,8 +614,7 @@ async function killed(harness: Harness, waits: number): Promise<void> {
 
 /** How often the region asked the coordinator for `shardId`'s registry. */
 function registryRequests(shardId: number): number {
-  return coordinatorFrames.filter((frame) =>
-    frame.kind === 'sharding.GetRememberedEntities' && frame.shardId === shardId).length;
+  return coordinatorFrames.filter((frame) => frame.kind === 'sharding.GetRememberedEntities' && frame.shardId === shardId).length;
 }
 
 /** The work commands that went to dead letters, by sequence. */
@@ -712,7 +765,10 @@ describe('a shard that stops unexpectedly is backed off (#1437)', () => {
 
     // The message re-creates the shard and its entity; the shard then dies at once.
     harness.send(ID, 1);
-    await awaitCondition(() => delivered.includes(`${ID}#1`), { timeoutMs: ASK_TIMEOUT_MS, label: 'the message re-created the shard' });
+    await awaitCondition(() => delivered.includes(`${ID}#1`), {
+      timeoutMs: ASK_TIMEOUT_MS,
+      label: 'the message re-created the shard',
+    });
     await killed(harness, 3);
 
     expect(harness.scheduler.delays).toEqual([MIN_MS, MIN_MS * 2, MIN_MS]);
@@ -746,7 +802,10 @@ describe('a shard that stops unexpectedly is backed off (#1437)', () => {
     await awaitCondition(() => !harness.shardIsUp(SHARD), { timeoutMs: ASK_TIMEOUT_MS, label: 'the empty shard passivated' });
 
     harness.send(ID, 1);
-    await awaitCondition(() => delivered.includes(`${ID}#1`), { timeoutMs: ASK_TIMEOUT_MS, label: 'the message re-created the shard' });
+    await awaitCondition(() => delivered.includes(`${ID}#1`), {
+      timeoutMs: ASK_TIMEOUT_MS,
+      label: 'the message re-created the shard',
+    });
     await killed(harness, 3);
 
     expect(harness.scheduler.delays).toEqual([MIN_MS, MIN_MS * 2, MIN_MS * 4]);
@@ -789,7 +848,10 @@ describe('a shard that stops unexpectedly is backed off (#1437)', () => {
     expect(started).toEqual([ID]);
     // The relaying ref still works once the shard is back.
     ref.tell({ kind: 'sharding.EntityEnvelope', entityId: ID, message: { kind: 'work', id: ID, sequence: 3 } });
-    await awaitCondition(() => delivered.includes(`${ID}#3`), { timeoutMs: ASK_TIMEOUT_MS, label: 'the relayed message arrived' });
+    await awaitCondition(() => delivered.includes(`${ID}#3`), {
+      timeoutMs: ASK_TIMEOUT_MS,
+      label: 'the relayed message arrived',
+    });
   }, 15_000);
 
   test('under rememberEntities the registry is asked for when the shard comes back, not when it dies', async () => {
@@ -851,7 +913,10 @@ describe('a shard that stops unexpectedly is backed off (#1437)', () => {
       label: 'the re-created shard asked for its registry',
     });
     harness.remember(SHARD, [ID, ID_2, ID_3]);
-    await awaitCondition(() => started.length === 2, { timeoutMs: ASK_TIMEOUT_MS, label: 'the re-asked registry started a batch' });
+    await awaitCondition(() => started.length === 2, {
+      timeoutMs: ASK_TIMEOUT_MS,
+      label: 'the re-asked registry started a batch',
+    });
     expect(started).toEqual([ID, ID]);
   }, 15_000);
 
@@ -889,7 +954,8 @@ describe('a shard that stops unexpectedly is backed off (#1437)', () => {
     // entities — running beside the new home's copy.
     harness.placeElsewhere(SHARD);
     await awaitCondition(() => !harness.shardIsUp(SHARD), {
-      timeoutMs: ASK_TIMEOUT_MS, label: 'the shard that moved away was stopped',
+      timeoutMs: ASK_TIMEOUT_MS,
+      label: 'the shard that moved away was stopped',
     });
     await harness.fence();
     // A release, not a death and not a hand-off: no backoff for a shard that
@@ -917,8 +983,7 @@ describe('a shard that stops unexpectedly is backed off (#1437)', () => {
     const stopped = (shardId: number): void => {
       (harness.region as ActorRef<unknown>).tell({ kind: 'sharding.EntityStopped', shardId, entityId: ID });
     };
-    const relayedStops = (): number =>
-      coordinatorFrames.filter((frame) => frame.kind === 'sharding.EntityStopped').length;
+    const relayedStops = (): number => coordinatorFrames.filter((frame) => frame.kind === 'sharding.EntityStopped').length;
 
     // The control: while the shard is this region's, the report goes up.
     stopped(SHARD);
@@ -936,7 +1001,8 @@ describe('a shard that stops unexpectedly is backed off (#1437)', () => {
     // Moved away for good, and the old copy gone: not this region's at all.
     harness.placeElsewhere(SHARD);
     await awaitCondition(() => !harness.shardIsUp(SHARD), {
-      timeoutMs: ASK_TIMEOUT_MS, label: 'the shard that moved away was stopped',
+      timeoutMs: ASK_TIMEOUT_MS,
+      label: 'the shard that moved away was stopped',
     });
     stopped(SHARD);
     await harness.fence();
@@ -1056,16 +1122,17 @@ describe('a shard that stops unexpectedly is backed off (#1437)', () => {
       label: 'the escalated failure stopped the shard into its backoff',
     });
 
-    const deliveredOf = (from: number, to: number): number[] => delivered
-      .filter((entry) => entry.startsWith(`${ID}#`))
-      .map((entry) => Number(entry.slice(ID.length + 1)))
-      .filter((sequence) => sequence >= from && sequence <= to);
+    const deliveredOf = (from: number, to: number): number[] =>
+      delivered
+        .filter((entry) => entry.startsWith(`${ID}#`))
+        .map((entry) => Number(entry.slice(ID.length + 1)))
+        .filter((sequence) => sequence >= from && sequence <= to);
     // Lost in the shard's mailbox, a message is dead-lettered as the envelope
     // the region sent; lost in the entity's, as the command itself.
     const workOf = (letter: DeadLetter): WorkCommand | null => {
       const message = letter.message as Partial<EntityEnvelope<WorkCommand>> & Partial<WorkCommand>;
       if (message.kind === 'sharding.EntityEnvelope') return message.message?.kind === 'work' ? message.message : null;
-      return message.kind === 'work' ? message as WorkCommand : null;
+      return message.kind === 'work' ? (message as WorkCommand) : null;
     };
     const lost = (): DeadLetter[] => letters.filter((letter) => workOf(letter) !== null);
     await awaitCondition(() => deliveredOf(1, 40).length + lost().length === 40, {
@@ -1082,8 +1149,9 @@ describe('a shard that stops unexpectedly is backed off (#1437)', () => {
       expect(letter.recipient.path.toString().startsWith(harness.shardPath(SHARD))).toBe(true);
       expect(letter.sender?.path.toString()).toBe(harness.collector.path.toString());
     }
-    expect([...deliveredOf(1, 40), ...lostSequences].sort((a, b) => a - b))
-      .toEqual(Array.from({ length: 40 }, (_, index) => index + 1));
+    expect([...deliveredOf(1, 40), ...lostSequences].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 40 }, (_, index) => index + 1),
+    );
 
     // From the death on, the region holds what it routes for the shard, and the
     // re-created shard gets it, in order.
@@ -1123,7 +1191,7 @@ describe('a shard that stops unexpectedly is backed off (#1437)', () => {
  * meantime keeps the entity the request found busy, and a placement the
  * coordinator repeats does not reopen a shard that is on its way out.
  */
-describe('the empty-shard sweep\'s request, overtaken while the shard declines it (#1441)', () => {
+describe("the empty-shard sweep's request, overtaken while the shard declines it (#1441)", () => {
   /** The empty-shard window runs on the wall clock, so it is waited out there. */
   async function waitOutShardWindow(): Promise<void> {
     const placedAt = Date.now();
@@ -1137,11 +1205,12 @@ describe('the empty-shard sweep\'s request, overtaken while the shard declines i
   const sweepOnly: RegionSettings = { passivationIdleMs: 0, shardPassivationIdleMs: CAPTURED_SWEEP_MS };
 
   /** The work commands for `sequence` that went to dead letters, from anywhere. */
-  const deadWorkFor = (sequence: number): DeadLetter[] => letters.filter((letter) => {
-    const message = letter.message as { kind?: unknown; sequence?: unknown; message?: { kind?: unknown; sequence?: unknown } };
-    const work = message.kind === 'sharding.EntityEnvelope' ? message.message : message;
-    return work?.kind === 'work' && work.sequence === sequence;
-  });
+  const deadWorkFor = (sequence: number): DeadLetter[] =>
+    letters.filter((letter) => {
+      const message = letter.message as { kind?: unknown; sequence?: unknown; message?: { kind?: unknown; sequence?: unknown } };
+      const work = message.kind === 'sharding.EntityEnvelope' ? message.message : message;
+      return work?.kind === 'work' && work.sequence === sequence;
+    });
 
   test('a hand-off ordered behind the request keeps its own stop, and what arrives while the shard goes waits for its next home', async () => {
     const harness = await startRegion('sweep-request-hand-off', 47_456, sweepOnly);
@@ -1185,7 +1254,8 @@ describe('the empty-shard sweep\'s request, overtaken while the shard declines i
     harness.scheduler.fireSweep();
     harness.placeElsewhere(SHARD);
     await awaitCondition(() => !harness.shardIsUp(SHARD), {
-      timeoutMs: ASK_TIMEOUT_MS, label: 'the shard that moved away was stopped',
+      timeoutMs: ASK_TIMEOUT_MS,
+      label: 'the shard that moved away was stopped',
     });
     await harness.fence();
     expect(harness.scheduler.armed).toHaveLength(0);

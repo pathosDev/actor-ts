@@ -24,12 +24,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import fc from 'fast-check';
-import {
-  deliveryScenario,
-  deliveryScheduler,
-  deliverySchedulerFor,
-  runScheduledDelivery,
-} from '../../util/ScheduledDelivery.js';
+import { deliveryScenario, deliveryScheduler, deliverySchedulerFor, runScheduledDelivery } from '../../util/ScheduledDelivery.js';
 
 /** Cases per commit — measured at well under a second for the whole property. */
 const PER_COMMIT_RUNS = 40;
@@ -40,13 +35,9 @@ const PER_COMMIT_MAXIMUM_SENDS = 4;
 describe('reliable delivery under a controlled resolution order', () => {
   test('no loss, no duplicate handling and no sequence gap, whichever hop lands first', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        deliveryScheduler(),
-        deliveryScenario(PER_COMMIT_MAXIMUM_SENDS),
-        async (scheduler, scenario) => {
-          expect(await runScheduledDelivery(scheduler, scenario)).toEqual([]);
-        },
-      ),
+      fc.asyncProperty(deliveryScheduler(), deliveryScenario(PER_COMMIT_MAXIMUM_SENDS), async (scheduler, scenario) => {
+        expect(await runScheduledDelivery(scheduler, scenario)).toEqual([]);
+      }),
       { numRuns: PER_COMMIT_RUNS },
     );
   });
@@ -65,7 +56,11 @@ describe('reliable delivery under a controlled resolution order', () => {
     // run, the rest are network hops.
     const scheduler = deliverySchedulerFor([1, 2, 3, 5, 6, 4, 7, 8, 9, 12, 11, 13, 10, 14, 15]);
     const violations = await runScheduledDelivery(scheduler, {
-      steps: [{ kind: 'send', body: 0 }, { kind: 'send', body: 1 }, { kind: 'send', body: 2 }],
+      steps: [
+        { kind: 'send', body: 0 },
+        { kind: 'send', body: 1 },
+        { kind: 'send', body: 2 },
+      ],
       losses: [false, true, true, false, true, true, true, true],
       windowSize: 4,
     });

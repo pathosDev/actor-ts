@@ -55,7 +55,11 @@ import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import { DeadLetter, Terminated } from '../../../../src/SystemMessages.js';
 import type { HttpRequest } from '../../../../src/http/Types.js';
 import { ConnectionTracker, trackSocket, wireConnection } from '../../../../src/http/websocket/ConnectionWiring.js';
-import { WebsocketReadyState, type WebsocketListeners, type WebsocketSocketAdapter } from '../../../../src/http/websocket/SocketAdapter.js';
+import {
+  WebsocketReadyState,
+  type WebsocketListeners,
+  type WebsocketSocketAdapter,
+} from '../../../../src/http/websocket/SocketAdapter.js';
 import type { WebsocketCloseInfo } from '../../../../src/http/websocket/Types.js';
 import { jsonCodec } from '../../../../src/http/websocket/WebsocketCodec.js';
 import type { OutCommand, WebsocketConnection } from '../../../../src/http/websocket/WebsocketConnection.js';
@@ -221,8 +225,7 @@ const encoder = new TextEncoder();
  * 1000–1014 except 1004, 1005 and 1006, and 3000–4999.
  */
 function wsAcceptsCloseCode(code: number): boolean {
-  return (code >= 1000 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006)
-    || (code >= 3000 && code <= 4999);
+  return (code >= 1000 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006) || (code >= 3000 && code <= 4999);
 }
 
 /**
@@ -330,7 +333,9 @@ class RecordingHub extends WebsocketServerActor<ServerMessage, ClientMessage, Hu
       .exhaustive();
   }
 
-  private onPing(): void { /* recorded above; nothing to answer */ }
+  private onPing(): void {
+    /* recorded above; nothing to answer */
+  }
 
   /** The documented shape: answer, then close — nothing in between drains. */
   private onGoodbye(message: GoodbyeMessage): void {
@@ -436,7 +441,10 @@ type Harness = {
   /** Names of the actors {@link watchStop} was asked about that have stopped. */
   readonly stopped: string[];
   /** Wire `socket` up as a new connection and wait until the hub has it. */
-  readonly connect: <TSocket extends HandshakeSocket>(socket: TSocket, policy?: ResolvedWebsocketPolicy) => Promise<{
+  readonly connect: <TSocket extends HandshakeSocket>(
+    socket: TSocket,
+    policy?: ResolvedWebsocketPolicy,
+  ) => Promise<{
     readonly connection: WebsocketConnection<ServerMessage>;
     readonly socket: TSocket;
   }>;
@@ -465,7 +473,10 @@ function harness(name: string, logger?: RecordingLogger): Harness {
   // argument (the record the test reads back).
   const hub = system.spawn(() => new RecordingHub(state), 'hub') as WebsocketServerRef<ServerMessage, ClientMessage, HubCommand>;
   const deadLetters: DeadLetter[] = [];
-  system.eventStream.subscribe(system.spawn(() => new DeadLetterCollector(deadLetters), 'dead-letters'), DeadLetter);
+  system.eventStream.subscribe(
+    system.spawn(() => new DeadLetterCollector(deadLetters), 'dead-letters'),
+    DeadLetter,
+  );
   const stopped: string[] = [];
   const watcher = system.spawn(() => new StopWatcher(stopped), 'stop-watcher');
   const tracker = new ConnectionTracker();
@@ -496,10 +507,10 @@ function harness(name: string, logger?: RecordingLogger): Harness {
 
   const runOnHubTurn = async (label: string, body: () => void): Promise<void> => {
     hub.tell({ kind: 'run-on-hub-turn', label, body });
-    await awaitCondition(
-      () => state.events.some((event) => event === `ran:${label}` || event.startsWith(`threw:${label}:`)),
-      { timeoutMs: 4_000, label: `the hub ran ${label}` },
-    );
+    await awaitCondition(() => state.events.some((event) => event === `ran:${label}` || event.startsWith(`threw:${label}:`)), {
+      timeoutMs: 4_000,
+      label: `the hub ran ${label}`,
+    });
   };
 
   // The hub spawns each connection actor as its own child, named after the
@@ -558,11 +569,7 @@ describe('inbound frames once this side has closed (#1431)', () => {
     socket.deliver({ kind: 'ping', n: 7 });
     await h.sentinel('after-the-late-frame');
 
-    expect(h.events).toEqual([
-      `connected:${connection.id}`,
-      disconnected,
-      'sentinel:after-the-late-frame',
-    ]);
+    expect(h.events).toEqual([`connected:${connection.id}`, disconnected, 'sentinel:after-the-late-frame']);
   });
 
   test('a frame pipelined behind an oversize frame never reaches onMessage', async () => {
@@ -630,7 +637,7 @@ describe('inbound frames once this side has closed (#1431)', () => {
     expect(h.events).toEqual([`connected:${connection.id}`, disconnected, 'sentinel:after-the-late-frame']);
   });
 
-  test('under onInvalidMessage: \'hook\', an undecodable frame delivered after the server closed never reaches onInvalidMessage', async () => {
+  test("under onInvalidMessage: 'hook', an undecodable frame delivered after the server closed never reaches onInvalidMessage", async () => {
     const h = harness('ws-late-invalid-frame-hook');
     const { connection, socket } = await h.connect(new HandshakeSocket(), { ...cappedPolicy, onInvalidMessage: 'hook' });
 
@@ -650,7 +657,7 @@ describe('inbound frames once this side has closed (#1431)', () => {
     expect(h.events).toEqual([`connected:${connection.id}`, disconnected, 'sentinel:after-the-late-frame']);
   });
 
-  test('under onInvalidMessage: \'hook\', an undecodable frame still reaches onInvalidMessage while the connection is open', async () => {
+  test("under onInvalidMessage: 'hook', an undecodable frame still reaches onInvalidMessage while the connection is open", async () => {
     const h = harness('ws-invalid-frame-hook-open');
     const { connection, socket } = await h.connect(new HandshakeSocket(), { ...cappedPolicy, onInvalidMessage: 'hook' });
 
@@ -704,12 +711,13 @@ describe('abort() acts before it returns (#1431)', () => {
       timeoutMs: 4_000,
       label: 'the aborted backlog was dead-lettered',
     });
-    expect(backlog().map((letter) => (letter.message as OutCommand<ServerMessage>).message.n))
-      .toEqual(Array.from({ length: BURST }, (_, n) => n));
+    expect(backlog().map((letter) => (letter.message as OutCommand<ServerMessage>).message.n)).toEqual(
+      Array.from({ length: BURST }, (_, n) => n),
+    );
     expect(socket.calls).toEqual(['terminate']);
   });
 
-  test('the hub hears one onClientDisconnected, with the abort\'s code and reason as the server\'s — not the 1006 the socket\'s own close event carries', async () => {
+  test("the hub hears one onClientDisconnected, with the abort's code and reason as the server's — not the 1006 the socket's own close event carries", async () => {
     const h = harness('ws-abort-disconnect-info');
     const { connection, socket } = await h.connect(new TerminableSocket());
 
@@ -725,12 +733,7 @@ describe('abort() acts before it returns (#1431)', () => {
       label: 'the hub heard the abort',
     });
     await h.sentinel('after-the-abort');
-    expect(h.events).toEqual([
-      `connected:${connection.id}`,
-      'ran:abort',
-      disconnected,
-      'sentinel:after-the-abort',
-    ]);
+    expect(h.events).toEqual([`connected:${connection.id}`, 'ran:abort', disconnected, 'sentinel:after-the-abort']);
   });
 
   test('without terminate, abort() closes with its code and reason before it returns, and no frame delivered afterwards reaches onMessage', async () => {
@@ -757,12 +760,7 @@ describe('abort() acts before it returns (#1431)', () => {
     socket.deliver({ kind: 'ping', n: 8 });
     await h.sentinel('after-the-late-frames');
 
-    expect(h.events).toEqual([
-      `connected:${connection.id}`,
-      'ran:abort',
-      disconnected,
-      'sentinel:after-the-late-frames',
-    ]);
+    expect(h.events).toEqual([`connected:${connection.id}`, 'ran:abort', disconnected, 'sentinel:after-the-late-frames']);
     expect(socket.calls).toEqual(['close:1008:rate limited']);
   });
 
@@ -801,7 +799,7 @@ describe('abort() acts before it returns (#1431)', () => {
   });
 });
 
-describe('abort() keeps the hub\'s per-connection order (#1431)', () => {
+describe("abort() keeps the hub's per-connection order (#1431)", () => {
   test('frames the peer sent before the abort still reach onMessage, ahead of the one onClientDisconnected', async () => {
     const h = harness('ws-abort-inbound-order');
     const { connection, socket } = await h.connect(new TerminableSocket());
@@ -840,7 +838,7 @@ describe('abort() on a connection that is no longer open does nothing (#1431)', 
    * the client is already closing, and report the server's 1008 in place of
    * the client's own close.
    */
-  test('between the peer\'s close frame and the transport\'s close event: the client\'s close stands, and the socket is not terminated', async () => {
+  test("between the peer's close frame and the transport's close event: the client's close stands, and the socket is not terminated", async () => {
     const h = harness('ws-abort-while-peer-closing');
     const { connection, socket } = await h.connect(new TerminableSocket());
 
@@ -857,7 +855,7 @@ describe('abort() on a connection that is no longer open does nothing (#1431)', 
     const disconnected = `disconnected:${connection.id}:1000:bye:client`;
     await awaitCondition(() => h.events.includes(disconnected), {
       timeoutMs: 4_000,
-      label: 'the hub heard the client\'s close',
+      label: "the hub heard the client's close",
     });
     await h.sentinel('after-the-close');
     expect(h.events).toEqual([
@@ -885,16 +883,11 @@ describe('abort() on a connection that is no longer open does nothing (#1431)', 
       label: 'the hub heard the ordered close',
     });
     await h.sentinel('after-the-close');
-    expect(h.events).toEqual([
-      `connected:${connection.id}`,
-      'ran:close-then-abort',
-      disconnected,
-      'sentinel:after-the-close',
-    ]);
+    expect(h.events).toEqual([`connected:${connection.id}`, 'ran:close-then-abort', disconnected, 'sentinel:after-the-close']);
     expect(socket.calls).toEqual(['send:{"kind":"pong","n":1}', 'close:1000:bye']);
   });
 
-  test('a second abort(): the first one\'s code and reason stand, and the socket is terminated once', async () => {
+  test("a second abort(): the first one's code and reason stand, and the socket is terminated once", async () => {
     const h = harness('ws-abort-twice');
     const { connection, socket } = await h.connect(new TerminableSocket());
 
@@ -909,12 +902,7 @@ describe('abort() on a connection that is no longer open does nothing (#1431)', 
       label: 'the hub heard the first abort',
     });
     await h.sentinel('after-both-aborts');
-    expect(h.events).toEqual([
-      `connected:${connection.id}`,
-      'ran:abort-twice',
-      disconnected,
-      'sentinel:after-both-aborts',
-    ]);
+    expect(h.events).toEqual([`connected:${connection.id}`, 'ran:abort-twice', disconnected, 'sentinel:after-both-aborts']);
     expect(socket.calls).toEqual(['terminate']);
   });
 
@@ -932,12 +920,7 @@ describe('abort() on a connection that is no longer open does nothing (#1431)', 
 
     await h.runOnHubTurn('abort-after-stop', () => connection.abort(1008, 'rate limited'));
     await h.sentinel('after-the-abort');
-    expect(h.events).toEqual([
-      `connected:${connection.id}`,
-      disconnected,
-      'ran:abort-after-stop',
-      'sentinel:after-the-abort',
-    ]);
+    expect(h.events).toEqual([`connected:${connection.id}`, disconnected, 'ran:abort-after-stop', 'sentinel:after-the-abort']);
     expect(socket.calls).toEqual([]);
   });
 
@@ -987,7 +970,7 @@ describe('abort() on a connection that is no longer open does nothing (#1431)', 
     expect(socket.calls).toEqual(['close:1003:unsupported data']);
   });
 
-  test('after the client closed it: the client\'s code and reason stand, even where readyState does not show the close', async () => {
+  test("after the client closed it: the client's code and reason stand, even where readyState does not show the close", async () => {
     const h = harness('ws-abort-after-client-close');
     const { connection, socket } = await h.connect(new StaleStateSocket());
 

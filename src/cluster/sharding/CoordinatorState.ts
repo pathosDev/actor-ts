@@ -204,7 +204,7 @@ export class JournalCoordinatorStateStore implements CoordinatorStateStore {
 
   async save(typeName: string, state: CoordinatorStateData): Promise<void> {
     const persistenceId = this.persistenceIdFor(typeName);
-    const expected = this.heads.get(typeName) ?? await this.journal.highestSeq(persistenceId);
+    const expected = this.heads.get(typeName) ?? (await this.journal.highestSeq(persistenceId));
     let written: number;
     try {
       const [event] = await this.journal.append<CoordinatorStateEvent>(

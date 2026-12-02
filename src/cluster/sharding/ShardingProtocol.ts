@@ -543,10 +543,12 @@ export type ShardingMessage =
   | ShardMapUpdate;
 
 export function isShardingMessage(message: unknown): message is ShardingMessage {
-  return typeof message === 'object'
+  return (
+    typeof message === 'object'
     && message !== null
     && typeof (message as { kind?: unknown }).kind === 'string'
-    && (message as { kind: string }).kind.startsWith('sharding.');
+    && (message as { kind: string }).kind.startsWith('sharding.')
+  );
 }
 
 /**

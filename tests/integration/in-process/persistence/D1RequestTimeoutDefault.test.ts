@@ -26,10 +26,11 @@ const credentials = { accountId: 'acct', databaseId: 'db-uuid', apiToken: 'token
 
 /** Run one statement against a stubbed D1 endpoint and return every timer delay it armed. */
 async function deadlinesArmedBy(connection: D1Connection): Promise<number[]> {
-  globalThis.fetch = (async () => new Response(
-    JSON.stringify({ success: true, result: [{ success: true, results: [], meta: { changes: 0 } }] }),
-    { status: 200, headers: { 'content-type': 'application/json' } },
-  )) as unknown as typeof fetch;
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ success: true, result: [{ success: true, results: [], meta: { changes: 0 } }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })) as unknown as typeof fetch;
   const armed: number[] = [];
   globalThis.setTimeout = ((handler: () => void, delayMs?: number) => {
     armed.push(delayMs ?? 0);

@@ -16,9 +16,7 @@
  * own 403 as well — inside the header layers, so the response it hands back
  * still flows through them.
  */
-import {
-  ActorSystem,
-} from '../../src/index.js';
+import { ActorSystem } from '../../src/index.js';
 import {
   CorsOptions,
   CsrfOptions,
@@ -48,9 +46,7 @@ async function main(): Promise<void> {
   const system = ActorSystem.create('secure-service');
   const devtools = await attachDevTools(system);
 
-  const corsOptions = CorsOptions.create()
-    .withOrigins('https://app.example')
-    .withCredentials();
+  const corsOptions = CorsOptions.create().withOrigins('https://app.example').withCredentials();
 
   const csrfOptions = CsrfOptions.create()
     // Demo secret — load from a secret manager in production.
@@ -62,26 +58,46 @@ async function main(): Promise<void> {
     .withCookieName('csrf-token')
     .withCookie({ secure: false });
 
-  const routes =
-    withMiddleware(requestId(),
-    withMiddleware(securityHeaders(),
-    cors(corsOptions,
-    withMiddleware(requestTimeout(5000),
-    handleErrors(
-      (err) => (err instanceof HttpError ? completeJson(err.status, { error: err.message }) : null),
-    withMiddleware(csrfProtection(csrfOptions),
-      concat(
-        get((request) => completeHtml(Status.OK, html`
+  const routes = withMiddleware(
+    requestId(),
+    withMiddleware(
+      securityHeaders(),
+      cors(
+        corsOptions,
+        withMiddleware(
+          requestTimeout(5000),
+          handleErrors(
+            (err) => (err instanceof HttpError ? completeJson(err.status, { error: err.message }) : null),
+            withMiddleware(
+              csrfProtection(csrfOptions),
+              concat(
+                get((request) =>
+                  completeHtml(
+                    Status.OK,
+                    html`
           <h1>secure-service</h1>
           <p>Your CSRF token: <code>${readCsrfToken(request) ?? '(none)'}</code></p>
-        `)),
-        path('api', path('echo', post((request) => {
-          const body = entity<{ readonly message: string }>(request);
-          return completeJson(Status.OK, { echo: body.message });
-        }))),
-        fallback((request) => completeJson(Status.NotFound, { error: 'no such route', path: request.path })),
+        `,
+                  ),
+                ),
+                path(
+                  'api',
+                  path(
+                    'echo',
+                    post((request) => {
+                      const body = entity<{ readonly message: string }>(request);
+                      return completeJson(Status.OK, { echo: body.message });
+                    }),
+                  ),
+                ),
+                fallback((request) => completeJson(Status.NotFound, { error: 'no such route', path: request.path })),
+              ),
+            ),
+          ),
+        ),
       ),
-    ))))));
+    ),
+  );
 
   const binding = await system.http(8080, { host: '127.0.0.1' }).bind(routes);
   system.log.info(`secure-service on http://${binding.host}:${binding.port}/`);

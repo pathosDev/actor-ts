@@ -25,20 +25,22 @@ const tempDirectory = mkdtempSync(join(tmpdir(), 'actor-ts-sqlite-journal-'));
 afterAll(() => {
   // Best-effort: on Windows the SQLite driver can release its file handle a
   // beat after close(), and a locked file must not fail the suite.
-  try { rmSync(tempDirectory, { recursive: true, force: true }); } catch { /* leave the temp dir to the OS */ }
+  try {
+    rmSync(tempDirectory, { recursive: true, force: true });
+  } catch {
+    /* leave the temp dir to the OS */
+  }
 });
 
 function newJournal(): SqliteJournal {
-  const sqliteJournalOptions = SqliteJournalOptions.create()
-    .withPath(':memory:');
+  const sqliteJournalOptions = SqliteJournalOptions.create().withPath(':memory:');
   const journal = new SqliteJournal(sqliteJournalOptions);
   cleanups.push(() => journal.close());
   return journal;
 }
 
 function newSnapshots(): SqliteSnapshotStore {
-  const sqliteSnapshotStoreOptions = SqliteSnapshotStoreOptions.create()
-    .withPath(':memory:');
+  const sqliteSnapshotStoreOptions = SqliteSnapshotStoreOptions.create().withPath(':memory:');
   const snapshotStore = new SqliteSnapshotStore(sqliteSnapshotStoreOptions);
   cleanups.push(() => snapshotStore.close());
   return snapshotStore;
@@ -61,9 +63,7 @@ type CountingSqliteDriver = {
  * the same failure back", one open apart from two, and a closed handle apart
  * from one left behind.
  */
-async function countingSqliteDriver(
-  failure: 'none' | 'first-exec' | 'backfill' = 'none',
-): Promise<CountingSqliteDriver> {
+async function countingSqliteDriver(failure: 'none' | 'first-exec' | 'backfill' = 'none'): Promise<CountingSqliteDriver> {
   const runtimeDriver = await getSqliteDriver();
   let opens = 0;
   let closes = 0;
@@ -84,7 +84,9 @@ async function countingSqliteDriver(
         prepare: (sql: string) => database.prepare(sql),
         transaction<F extends (...callArguments: never[]) => unknown>(body: F): F {
           if (failing && failure === 'backfill') {
-            return (() => { throw new Error('disk I/O error'); }) as unknown as F;
+            return (() => {
+              throw new Error('disk I/O error');
+            }) as unknown as F;
           }
           return database.transaction(body);
         },
@@ -154,7 +156,14 @@ describe('SqliteJournal', () => {
 
   test('tags round-trip through CSV encoding', async () => {
     const journal = newJournal();
-    await journal.append('p', [{ event: 'e1', tags: ['orders', 'vip'] }, { event: 'e2', tags: ['orders', 'vip'] }], 0);
+    await journal.append(
+      'p',
+      [
+        { event: 'e1', tags: ['orders', 'vip'] },
+        { event: 'e2', tags: ['orders', 'vip'] },
+      ],
+      0,
+    );
     const events = await journal.read('p', 1);
     for (const e of events) expect([...(e.tags ?? [])]).toEqual(['orders', 'vip']);
   });
@@ -166,12 +175,9 @@ describe('SqliteJournal', () => {
     // different ways.  Rejecting at the validator is what closes it: the
     // trailing comma the join would produce is now unreachable.
     const journal = newJournal();
-    await expect(journal.append('p', [{ event: 'e1', tags: ['orders', ''] }], 0))
-      .rejects.toThrow(/empty tag/);
-    await expect(journal.append('p', [{ event: 'e1', tags: ['', 'orders'] }], 0))
-      .rejects.toThrow(/empty tag/);
-    await expect(journal.append('p', [{ event: 'e1', tags: ['orders', 'orders'] }], 0))
-      .rejects.toThrow(/duplicate tag/);
+    await expect(journal.append('p', [{ event: 'e1', tags: ['orders', ''] }], 0)).rejects.toThrow(/empty tag/);
+    await expect(journal.append('p', [{ event: 'e1', tags: ['', 'orders'] }], 0)).rejects.toThrow(/empty tag/);
+    await expect(journal.append('p', [{ event: 'e1', tags: ['orders', 'orders'] }], 0)).rejects.toThrow(/duplicate tag/);
     // Nothing was written, so no row carries a comma that splits into an
     // empty member on read.
     expect(await journal.highestSeq('p')).toBe(0);
@@ -193,8 +199,7 @@ describe('SqliteJournal', () => {
     const raw = driver.open(path);
     try {
       // What SqliteJournal v0 would have stored for `['orders', '']`.
-      raw.prepare('UPDATE events SET tags = ? WHERE persistence_id = ? AND sequence_nr = ?')
-        .run('orders,', 'p', 1);
+      raw.prepare('UPDATE events SET tags = ? WHERE persistence_id = ? AND sequence_nr = ?').run('orders,', 'p', 1);
     } finally {
       raw.close();
     }
@@ -209,7 +214,7 @@ describe('SqliteJournal', () => {
     const journal = newJournal();
     await journal.append('p', [{ event: 'a' }, { event: 'b' }, { event: 'c' }, { event: 'd' }], 0);
     const slice = await journal.read('p', 2, 3);
-    expect(slice.map(e => e.event)).toEqual(['b', 'c']);
+    expect(slice.map((e) => e.event)).toEqual(['b', 'c']);
   });
 
   test('delete removes events up to and including toSeq', async () => {
@@ -217,7 +222,7 @@ describe('SqliteJournal', () => {
     await journal.append('p', [{ event: 'a' }, { event: 'b' }, { event: 'c' }], 0);
     await journal.delete('p', 2);
     const rest = await journal.read('p', 1);
-    expect(rest.map(e => e.event)).toEqual(['c']);
+    expect(rest.map((e) => e.event)).toEqual(['c']);
   });
 
   test('persistenceIds lists distinct streams', async () => {
@@ -228,8 +233,7 @@ describe('SqliteJournal', () => {
   });
 
   test('survives close with clear error afterwards', async () => {
-    const sqliteJournalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:');
+    const sqliteJournalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(sqliteJournalOptions);
     await journal.append('p', [{ event: 'x' }], 0);
     await journal.close();
@@ -238,9 +242,7 @@ describe('SqliteJournal', () => {
 
   test('a failed open closes the database it opened, and the next call opens afresh (#1473)', async () => {
     const counting = await countingSqliteDriver('first-exec');
-    const sqliteJournalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:')
-      .withDriver(counting.driver);
+    const sqliteJournalOptions = SqliteJournalOptions.create().withPath(':memory:').withDriver(counting.driver);
     const journal = new SqliteJournal(sqliteJournalOptions);
     cleanups.push(() => journal.close());
 
@@ -264,12 +266,14 @@ describe('SqliteJournal', () => {
     await seeding.close();
     const runtimeDriver = await getSqliteDriver();
     const raw = runtimeDriver.open(path);
-    try { raw.exec('DELETE FROM events_tags'); } finally { raw.close(); }
+    try {
+      raw.exec('DELETE FROM events_tags');
+    } finally {
+      raw.close();
+    }
 
     const counting = await countingSqliteDriver('backfill');
-    const sqliteJournalOptions = SqliteJournalOptions.create()
-      .withPath(path)
-      .withDriver(counting.driver);
+    const sqliteJournalOptions = SqliteJournalOptions.create().withPath(path).withDriver(counting.driver);
     const journal = new SqliteJournal(sqliteJournalOptions);
     cleanups.push(() => journal.close());
 
@@ -317,9 +321,7 @@ describe('SqliteJournal', () => {
 
   test('a failed start() is retried by the next one, and start() after close() rejects (#1473)', async () => {
     const counting = await countingSqliteDriver('first-exec');
-    const sqliteJournalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:')
-      .withDriver(counting.driver);
+    const sqliteJournalOptions = SqliteJournalOptions.create().withPath(':memory:').withDriver(counting.driver);
     const journal = new SqliteJournal(sqliteJournalOptions);
 
     await expect(journal.start()).rejects.toThrow(/SQLITE_BUSY/);
@@ -337,9 +339,7 @@ describe('SqliteJournal', () => {
     // finished before close() runs: the caller is still waiting on the open, and
     // only the check after that wait keeps it off the handle close() just closed.
     const counting = await countingSqliteDriver();
-    const sqliteJournalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:')
-      .withDriver(counting.driver);
+    const sqliteJournalOptions = SqliteJournalOptions.create().withPath(':memory:').withDriver(counting.driver);
     const journal = new SqliteJournal(sqliteJournalOptions);
 
     const operation = journal.highestSeq('p');
@@ -363,17 +363,19 @@ describe('SqliteSnapshotStore', () => {
 
   test('loadBefore picks the right snapshot', async () => {
     const snapshotStore = newSnapshots();
-    await snapshotStore.save('p', 1, 'a'); await snapshotStore.save('p', 4, 'b'); await snapshotStore.save('p', 8, 'c');
+    await snapshotStore.save('p', 1, 'a');
+    await snapshotStore.save('p', 4, 'b');
+    await snapshotStore.save('p', 8, 'c');
     expect((await snapshotStore.loadBefore('p', 5)).toNullable()?.sequenceNr).toBe(4);
   });
 
   test('keepN prunes older snapshots automatically', async () => {
-    const sqliteSnapshotStoreOptions = SqliteSnapshotStoreOptions.create()
-      .withPath(':memory:')
-      .withKeepN(2);
+    const sqliteSnapshotStoreOptions = SqliteSnapshotStoreOptions.create().withPath(':memory:').withKeepN(2);
     const snapshotStore = new SqliteSnapshotStore(sqliteSnapshotStoreOptions);
     cleanups.push(() => snapshotStore.close());
-    await snapshotStore.save('p', 1, {}); await snapshotStore.save('p', 2, {}); await snapshotStore.save('p', 3, {});
+    await snapshotStore.save('p', 1, {});
+    await snapshotStore.save('p', 2, {});
+    await snapshotStore.save('p', 3, {});
     const before4 = await snapshotStore.loadBefore('p', 4);
     const before3 = await snapshotStore.loadBefore('p', 3);
     const before2 = await snapshotStore.loadBefore('p', 2);
@@ -385,7 +387,8 @@ describe('SqliteSnapshotStore', () => {
 
   test('delete removes snapshots up to toSeq', async () => {
     const snapshotStore = newSnapshots();
-    await snapshotStore.save('p', 1, {}); await snapshotStore.save('p', 2, {});
+    await snapshotStore.save('p', 1, {});
+    await snapshotStore.save('p', 2, {});
     await snapshotStore.delete('p', 1);
     expect((await snapshotStore.loadLatest('p')).toNullable()?.sequenceNr).toBe(2);
     expect((await snapshotStore.loadBefore('p', 2)).isNone()).toBe(true);
@@ -393,9 +396,7 @@ describe('SqliteSnapshotStore', () => {
 
   test('a failed open closes the database it opened, and the next call opens afresh (#1473)', async () => {
     const counting = await countingSqliteDriver('first-exec');
-    const sqliteSnapshotStoreOptions = SqliteSnapshotStoreOptions.create()
-      .withPath(':memory:')
-      .withDriver(counting.driver);
+    const sqliteSnapshotStoreOptions = SqliteSnapshotStoreOptions.create().withPath(':memory:').withDriver(counting.driver);
     const snapshotStore = new SqliteSnapshotStore(sqliteSnapshotStoreOptions);
     cleanups.push(() => snapshotStore.close());
 
@@ -435,9 +436,7 @@ describe('SqliteSnapshotStore', () => {
 
   test('a failed start() is retried by the next one, and start() after close() rejects (#1473)', async () => {
     const counting = await countingSqliteDriver('first-exec');
-    const sqliteSnapshotStoreOptions = SqliteSnapshotStoreOptions.create()
-      .withPath(':memory:')
-      .withDriver(counting.driver);
+    const sqliteSnapshotStoreOptions = SqliteSnapshotStoreOptions.create().withPath(':memory:').withDriver(counting.driver);
     const snapshotStore = new SqliteSnapshotStore(sqliteSnapshotStoreOptions);
 
     await expect(snapshotStore.start()).rejects.toThrow(/SQLITE_BUSY/);
@@ -453,9 +452,7 @@ describe('SqliteSnapshotStore', () => {
   test('close() in the same tick as the first operation fails that operation as closed (#1473)', async () => {
     // The injected-driver path, for the reason the journal's twin gives.
     const counting = await countingSqliteDriver();
-    const sqliteSnapshotStoreOptions = SqliteSnapshotStoreOptions.create()
-      .withPath(':memory:')
-      .withDriver(counting.driver);
+    const sqliteSnapshotStoreOptions = SqliteSnapshotStoreOptions.create().withPath(':memory:').withDriver(counting.driver);
     const snapshotStore = new SqliteSnapshotStore(sqliteSnapshotStoreOptions);
 
     const operation = snapshotStore.loadLatest('p');

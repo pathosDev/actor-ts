@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../src/Actor.js';
-import {
-  StashOutsideHandlerError,
-  StashOverflowError,
-} from '../../src/ActorContext.js';
+import { StashOutsideHandlerError, StashOverflowError } from '../../src/ActorContext.js';
 import { ActorOptions } from '../../src/ActorOptions.js';
 import { ActorSystem } from '../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../src/ActorSystemOptions.js';
@@ -12,19 +9,24 @@ import { DeadLetter } from '../../src/SystemMessages.js';
 import { awaitCondition } from '../util/AwaitCondition.js';
 
 const newSystem = (name = 'stash-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
 class DeadLetterListener extends Actor<DeadLetter> {
-  constructor(private readonly seen: DeadLetter[], private readonly ready: { value: boolean }) { super(); }
+  constructor(
+    private readonly seen: DeadLetter[],
+    private readonly ready: { value: boolean },
+  ) {
+    super();
+  }
   override preStart(): void {
     this.system.eventStream.subscribe(this.self, DeadLetter);
     this.ready.value = true;
   }
-  override onReceive(letter: DeadLetter): void { this.seen.push(letter); }
+  override onReceive(letter: DeadLetter): void {
+    this.seen.push(letter);
+  }
 }
 
 /** Subscribing happens in preStart, so wait for it before provoking anything. */
@@ -58,7 +60,9 @@ describe('Stash', () => {
 
     const sys = newSystem();
     const ref = sys.spawn(S, 'a');
-    ref.tell('a'); ref.tell('b'); ref.tell('c');
+    ref.tell('a');
+    ref.tell('b');
+    ref.tell('c');
     ref.tell('ready');
     await awaitCondition(() => seen.length === 3, {
       timeoutMs: 4_000,
@@ -79,7 +83,10 @@ describe('Stash', () => {
           this.context.unstashAll();
           return;
         }
-        if (!this.ready) { this.context.stash(); return; }
+        if (!this.ready) {
+          this.context.stash();
+          return;
+        }
         seen.push(message);
       }
     }
@@ -103,7 +110,10 @@ describe('Stash', () => {
 
     class S extends Actor<string> {
       override onReceive(message: string): void {
-        if (message === 'count') { sizes.push(this.context.stashSize); return; }
+        if (message === 'count') {
+          sizes.push(this.context.stashSize);
+          return;
+        }
         this.context.stash();
         sizes.push(this.context.stashSize);
       }
@@ -111,7 +121,9 @@ describe('Stash', () => {
 
     const sys = newSystem();
     const ref = sys.spawn(S, 'a');
-    ref.tell('x'); ref.tell('y'); ref.tell('count');
+    ref.tell('x');
+    ref.tell('y');
+    ref.tell('count');
     await awaitCondition(() => sizes.length === 3, {
       timeoutMs: 4_000,
       label: 'all three messages reported a stash size',
@@ -126,7 +138,11 @@ describe('Stash', () => {
     class S extends Actor<string> {
       override preStart(): void {
         // preStart has no current envelope — stash must reject.
-        try { this.context.stash(); } catch (envelope) { err = envelope; }
+        try {
+          this.context.stash();
+        } catch (envelope) {
+          err = envelope;
+        }
       }
       override onReceive(_: string): void {}
     }
@@ -146,7 +162,10 @@ describe('Stash', () => {
 
     class S extends Actor<string> {
       override onReceive(message: string): void {
-        if (message === 'flush') { this.context.unstashAll(); return; }
+        if (message === 'flush') {
+          this.context.unstashAll();
+          return;
+        }
         seen.push(message);
       }
     }
@@ -200,7 +219,9 @@ describe('Stash — the replay meets a bounded mailbox (#772)', () => {
       private readonly latch: Promise<void>,
       private readonly wedged: { value: boolean },
       private readonly stashed: { count: number },
-    ) { super(); }
+    ) {
+      super();
+    }
 
     override async onReceive(message: string): Promise<void> {
       if (message === 'wedge') {
@@ -230,11 +251,11 @@ describe('Stash — the replay meets a bounded mailbox (#772)', () => {
     const wedged = { value: false };
     const stashed = { count: 0 };
     let release: () => void = () => {};
-    const latch = new Promise<void>((resolve) => { release = resolve; });
+    const latch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
 
-    const options = ActorOptions.create<string>()
-      .withMailboxCapacity(capacity)
-      .withMailboxOverflow(overflow);
+    const options = ActorOptions.create<string>().withMailboxCapacity(capacity).withMailboxOverflow(overflow);
     const ref = sys.spawn(() => new WedgedParker(seen, latch, wedged, stashed), 'parker', options);
 
     // One at a time, waiting for each to be parked: the arrangement wants the
@@ -283,8 +304,8 @@ describe('Stash — the replay meets a bounded mailbox (#772)', () => {
     // still the stash's, because the cell put it back before letting the
     // error travel.  Without that, `reject` would be the one policy that
     // loses a whole stash silently.
-    const mine = (): DeadLetter[] => letters.filter((l) => typeof l.message === 'string'
-      && (l.message as string).startsWith('park'));
+    const mine = (): DeadLetter[] =>
+      letters.filter((l) => typeof l.message === 'string' && (l.message as string).startsWith('park'));
     await awaitCondition(() => mine().length === 2, {
       timeoutMs: 4_000,
       label: 'the refused stash reached dead letters',
@@ -304,7 +325,9 @@ describe('Stash — the replay meets a bounded mailbox (#772)', () => {
 describe('Stash — messages that never get unstashed', () => {
   /** Parks everything; `boom` throws, so supervision restarts the instance. */
   class Parking extends Actor<string> {
-    constructor(private readonly stashed: string[]) { super(); }
+    constructor(private readonly stashed: string[]) {
+      super();
+    }
     override onReceive(message: string): void {
       if (message === 'boom') throw new Error('boom');
       this.stashed.push(message);
@@ -318,7 +341,9 @@ describe('Stash — messages that never get unstashed', () => {
     const stashed: string[] = [];
 
     const ref = sys.spawn(() => new Parking(stashed), 'a');
-    ref.tell('a'); ref.tell('b'); ref.tell('c');
+    ref.tell('a');
+    ref.tell('b');
+    ref.tell('c');
     await awaitCondition(() => stashed.length === 3, { label: 'all three messages were stashed' });
 
     ref.stop();
@@ -338,7 +363,8 @@ describe('Stash — messages that never get unstashed', () => {
     const stashed: string[] = [];
 
     const ref = sys.spawn(() => new Parking(stashed), 'a');
-    ref.tell('a'); ref.tell('b');
+    ref.tell('a');
+    ref.tell('b');
     await awaitCondition(() => stashed.length === 2, { label: 'both messages were stashed' });
 
     // Supervision restarts the instance.  The stash belongs to the outgoing

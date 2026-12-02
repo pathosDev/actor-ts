@@ -48,8 +48,16 @@ import {
 import type { MasterKeyRing } from '../../../../../src/persistence/PersistenceOptions.js';
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'actor-ts-keyring-validation-')); });
-afterEach(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } });
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'actor-ts-keyring-validation-'));
+});
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+});
 
 const v0 = new Uint8Array(32).fill(0xa0);
 const v1 = new Uint8Array(32).fill(0xa1);
@@ -63,9 +71,7 @@ const duplicateRing: MasterKeyRing = {
 };
 
 function silencedSystem(name: string): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, systemOptions);
 }
 
@@ -73,7 +79,10 @@ describe('validateMasterKeyRing (#111)', () => {
   test('accepts a well-formed ring', () => {
     const ring: MasterKeyRing = {
       active: { version: 2, key: v2 },
-      retired: [{ version: 1, key: v1 }, { version: 0, key: v0 }],
+      retired: [
+        { version: 1, key: v1 },
+        { version: 0, key: v0 },
+      ],
     };
     expect(() => validateMasterKeyRing(ring)).not.toThrow();
   });
@@ -83,22 +92,24 @@ describe('validateMasterKeyRing (#111)', () => {
   });
 
   test('rejects a version shared by active and a retired entry', () => {
-    expect(() => validateMasterKeyRing(duplicateRing))
-      .toThrow(/version 1 appears twice \(active and retired\[0\]\)/);
+    expect(() => validateMasterKeyRing(duplicateRing)).toThrow(/version 1 appears twice \(active and retired\[0\]\)/);
   });
 
   test('rejects a version shared by two retired entries', () => {
     const ring: MasterKeyRing = {
       active: { version: 2, key: v2 },
-      retired: [{ version: 0, key: v0 }, { version: 0, key: v1 }],
+      retired: [
+        { version: 0, key: v0 },
+        { version: 0, key: v1 },
+      ],
     };
-    expect(() => validateMasterKeyRing(ring))
-      .toThrow(/version 0 appears twice \(retired\[0\] and retired\[1\]\)/);
+    expect(() => validateMasterKeyRing(ring)).toThrow(/version 0 appears twice \(retired\[0\] and retired\[1\]\)/);
   });
 
   test('rejects a version past the single manifest byte', () => {
-    expect(() => validateMasterKeyRing({ active: { version: 256, key: v0 } }))
-      .toThrow(/keyring active version must be an integer in \[0, 255\], got 256/);
+    expect(() => validateMasterKeyRing({ active: { version: 256, key: v0 } })).toThrow(
+      /keyring active version must be an integer in \[0, 255\], got 256/,
+    );
   });
 
   test('rejects a negative or fractional version, naming the retired slot', () => {
@@ -123,20 +134,17 @@ describe('validateMasterKeyRing (#111)', () => {
       active: { version: 1, key: v1 },
       retired: [{ version: 0, key: new Uint8Array(16) }],
     };
-    expect(() => validateMasterKeyRing(ring))
-      .toThrow(/keyring retired\[0\] key must be 32 bytes \(AES-256\), got 16/);
+    expect(() => validateMasterKeyRing(ring)).toThrow(/keyring retired\[0\] key must be 32 bytes \(AES-256\), got 16/);
   });
 
   test('rejects malformed input that only a JavaScript caller can produce', () => {
     const noActive = { retired: [{ version: 0, key: v0 }] } as unknown as MasterKeyRing;
     expect(() => validateMasterKeyRing(noActive)).toThrow(/keyring active is not a \{ version, key \} entry/);
-    expect(() => validateMasterKeyRing(undefined as unknown as MasterKeyRing))
-      .toThrow(/keyring must be an object/);
+    expect(() => validateMasterKeyRing(undefined as unknown as MasterKeyRing)).toThrow(/keyring must be an object/);
   });
 
   test('the error prefix names the caller', () => {
-    expect(() => validateMasterKeyRing(duplicateRing, 'registerObjectStoragePlugins'))
-      .toThrow(/^registerObjectStoragePlugins: /);
+    expect(() => validateMasterKeyRing(duplicateRing, 'registerObjectStoragePlugins')).toThrow(/^registerObjectStoragePlugins: /);
   });
 });
 
@@ -147,8 +155,9 @@ describe('keyring validation at the entry points (#111)', () => {
     const pluginOptions = ObjectStoragePluginOptions.create()
       .withBackend({ kind: 'filesystem', dir })
       .withEncryption({ mode: 'client-aes256-gcm', masterKeys: duplicateRing, info });
-    await expect(registerObjectStoragePlugins(extension, pluginOptions))
-      .rejects.toThrow(/registerObjectStoragePlugins: keyring version 1 appears twice/);
+    await expect(registerObjectStoragePlugins(extension, pluginOptions)).rejects.toThrow(
+      /registerObjectStoragePlugins: keyring version 1 appears twice/,
+    );
     await system.terminate();
   });
 
@@ -158,12 +167,13 @@ describe('keyring validation at the entry points (#111)', () => {
     const extension = system.extension(PersistenceExtensionId);
     const pluginOptions = ObjectStoragePluginOptions.create()
       .withBackend({ kind: 'filesystem', dir })
-      .withEncryption(encryptionByPrefix({
-        default: { mode: 'sse-s3' },
-        'secret-': { mode: 'client-aes256-gcm', masterKeys: duplicateRing, info },
-      }));
-    await expect(registerObjectStoragePlugins(extension, pluginOptions))
-      .rejects.toThrow(/keyring version 1 appears twice/);
+      .withEncryption(
+        encryptionByPrefix({
+          default: { mode: 'sse-s3' },
+          'secret-': { mode: 'client-aes256-gcm', masterKeys: duplicateRing, info },
+        }),
+      );
+    await expect(registerObjectStoragePlugins(extension, pluginOptions)).rejects.toThrow(/keyring version 1 appears twice/);
     await system.terminate();
   });
 
@@ -186,8 +196,7 @@ describe('keyring validation at the entry points (#111)', () => {
    * ring's own entry points have to carry the guard as well.
    */
   test('a store configured with a duplicate-version ring fails on write and on read', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
 
     // Lay down one readable body under a sound ring, so the read below
@@ -205,31 +214,29 @@ describe('keyring validation at the entry points (#111)', () => {
       .withBackend(backend)
       .withEncryption({ mode: 'client-aes256-gcm', masterKeys: duplicateRing, info });
     const store = new ObjectStorageSnapshotStore(storeOptions);
-    await expect(store.save('user-1', 2, { balance: 200 }))
-      .rejects.toThrow(/keyring version 1 appears twice/);
+    await expect(store.save('user-1', 2, { balance: 200 })).rejects.toThrow(/keyring version 1 appears twice/);
     // Without the guard this read would decrypt under `active` (v2's key)
     // and fail with an opaque authentication-tag error instead.
-    await expect(store.loadLatest('user-1'))
-      .rejects.toThrow(/keyring version 1 appears twice/);
+    await expect(store.loadLatest('user-1')).rejects.toThrow(/keyring version 1 appears twice/);
   });
 
   test('reEncryptObjectStorage refuses a duplicate-version ring before touching the corpus', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
-    await expect(reEncryptObjectStorage(backend, {
-      keyPrefix: '',
-      keyring: duplicateRing,
-      info,
-    })).rejects.toThrow(/reEncryptObjectStorage: keyring version 1 appears twice/);
+    await expect(
+      reEncryptObjectStorage(backend, {
+        keyPrefix: '',
+        keyring: duplicateRing,
+        info,
+      }),
+    ).rejects.toThrow(/reEncryptObjectStorage: keyring version 1 appears twice/);
   });
 });
 
 describe('key-version exhaustion warning (#111)', () => {
   test('stays quiet while there is headroom', () => {
     const belowThreshold = KEY_VERSION_EXHAUSTION_THRESHOLD - 1;
-    expect(keyVersionExhaustionWarning({ active: { version: belowThreshold, key: v0 } }))
-      .toBeUndefined();
+    expect(keyVersionExhaustionWarning({ active: { version: belowThreshold, key: v0 } })).toBeUndefined();
   });
 
   test('fires from the threshold on and reports the remaining headroom', () => {
@@ -240,14 +247,17 @@ describe('key-version exhaustion warning (#111)', () => {
     // The remedy matters more than the number — an operator who reads
     // only the first line should still know the space is reusable.
     expect(atThreshold).toContain('reEncryptObjectStorage');
-    expect(keyVersionExhaustionWarning({ active: { version: MAX_KEY_VERSION, key: v0 } }))
-      .toContain('0 version number(s) remain');
+    expect(keyVersionExhaustionWarning({ active: { version: MAX_KEY_VERSION, key: v0 } })).toContain(
+      '0 version number(s) remain',
+    );
   });
 
   test('registration emits the warning', async () => {
     const originalWarn = console.warn;
     const warnings: string[] = [];
-    console.warn = (...args: unknown[]): void => { warnings.push(args.map(String).join(' ')); };
+    console.warn = (...args: unknown[]): void => {
+      warnings.push(args.map(String).join(' '));
+    };
     try {
       const system = silencedSystem('keyring-exhaustion-warning');
       const extension = system.extension(PersistenceExtensionId);
@@ -269,7 +279,9 @@ describe('key-version exhaustion warning (#111)', () => {
   test('registration of a low-numbered ring warns about nothing', async () => {
     const originalWarn = console.warn;
     const warnings: string[] = [];
-    console.warn = (...args: unknown[]): void => { warnings.push(args.map(String).join(' ')); };
+    console.warn = (...args: unknown[]): void => {
+      warnings.push(args.map(String).join(' '));
+    };
     try {
       const system = silencedSystem('keyring-no-warning');
       const extension = system.extension(PersistenceExtensionId);
@@ -304,7 +316,11 @@ describe('key-version exhaustion warning (#111)', () => {
 describe('a reused key version after the retired entry is gone (#1050)', () => {
   test('the duplicate-version message rules out deleting the retired entry', () => {
     let caught: unknown = null;
-    try { validateMasterKeyRing(duplicateRing); } catch (error) { caught = error; }
+    try {
+      validateMasterKeyRing(duplicateRing);
+    } catch (error) {
+      caught = error;
+    }
     expect((caught as Error).message).toMatch(/give the promoted key the next free version number/i);
     expect((caught as Error).message).toMatch(/do not remove the retired entry/i);
   });
@@ -324,8 +340,9 @@ describe('a reused key version after the retired entry is gone (#1050)', () => {
       .withBackend(backend)
       .withEncryption({ mode: 'client-aes256-gcm', masterKeys: reused, info });
     const reader = new ObjectStorageSnapshotStore(readerOptions);
-    await expect(reader.loadLatest('user-1'))
-      .rejects.toThrow(/key version 1 failed to authenticate.*probably not the key it was written with/s);
+    await expect(reader.loadLatest('user-1')).rejects.toThrow(
+      /key version 1 failed to authenticate.*probably not the key it was written with/s,
+    );
   });
 
   test('a failure that is not an authentication failure keeps its own message', async () => {
@@ -339,7 +356,9 @@ describe('a reused key version after the retired entry is gone (#1050)', () => {
     let caught: unknown = null;
     try {
       await decodeBody(body, { encryption: { subKey: new Uint8Array(16) } });
-    } catch (error) { caught = error; }
+    } catch (error) {
+      caught = error;
+    }
     expect((caught as Error).message).toBe('subkey must be 32 bytes');
   });
 });

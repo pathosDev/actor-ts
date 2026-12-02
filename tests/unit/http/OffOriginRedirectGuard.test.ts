@@ -39,12 +39,24 @@ class ErrorRecorder implements Logger {
   readonly errors: string[] = [];
   readonly level = LogLevel.Debug;
   constructor(private readonly root: ErrorRecorder | null = null) {}
-  debug(): void { /* not asserted */ }
-  info(): void { /* not asserted */ }
-  warn(): void { /* not asserted */ }
-  error(message: string): void { (this.root ?? this).errors.push(message); }
-  withSource(): Logger { return new ErrorRecorder(this.root ?? this); }
-  withFields(_fields: LogContextData): Logger { return new ErrorRecorder(this.root ?? this); }
+  debug(): void {
+    /* not asserted */
+  }
+  info(): void {
+    /* not asserted */
+  }
+  warn(): void {
+    /* not asserted */
+  }
+  error(message: string): void {
+    (this.root ?? this).errors.push(message);
+  }
+  withSource(): Logger {
+    return new ErrorRecorder(this.root ?? this);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new ErrorRecorder(this.root ?? this);
+  }
 }
 
 const backends: ReadonlyArray<readonly [string, () => HttpServerBackend]> = [
@@ -53,20 +65,45 @@ const backends: ReadonlyArray<readonly [string, () => HttpServerBackend]> = [
   ['hono', () => new HonoBackend()],
 ];
 
-const routes = (): Route => concat(
-  // The issue's own reproduction: the target is a request parameter.
-  path('literal', get((request) => complete(Status.Found, null, { location: queryParam(request, 'next') ?? '/' }))),
-  // 303 has no `Status` constant; the literal is the status under test.
-  path('cased', get((request) => complete(303, null, { Location: queryParam(request, 'next') ?? '/' }))),
-  path('same-host', get((request) => complete(Status.Found, null, { location: `http://${request.headers['host']}/home` }))),
-  path('not-a-redirect', get(() => complete(Status.OK, 'body', { location: 'https://evil.example/' }))),
-  path('external', get(() => redirectExternal('https://payments.example/checkout'))),
-  path('external-decorated', withMiddleware(securityHeaders(), get(() => redirectExternal('https://payments.example/checkout')))),
-  path('thrown', get(() => {
-    throw new HttpError(Status.Found, 'moved', undefined, { location: 'https://evil.example/phish' });
-  })),
-  fallback(() => complete(Status.MovedPermanently, null, { location: 'https://evil.example/fallback' })),
-);
+const routes = (): Route =>
+  concat(
+    // The issue's own reproduction: the target is a request parameter.
+    path(
+      'literal',
+      get((request) => complete(Status.Found, null, { location: queryParam(request, 'next') ?? '/' })),
+    ),
+    // 303 has no `Status` constant; the literal is the status under test.
+    path(
+      'cased',
+      get((request) => complete(303, null, { Location: queryParam(request, 'next') ?? '/' })),
+    ),
+    path(
+      'same-host',
+      get((request) => complete(Status.Found, null, { location: `http://${request.headers['host']}/home` })),
+    ),
+    path(
+      'not-a-redirect',
+      get(() => complete(Status.OK, 'body', { location: 'https://evil.example/' })),
+    ),
+    path(
+      'external',
+      get(() => redirectExternal('https://payments.example/checkout')),
+    ),
+    path(
+      'external-decorated',
+      withMiddleware(
+        securityHeaders(),
+        get(() => redirectExternal('https://payments.example/checkout')),
+      ),
+    ),
+    path(
+      'thrown',
+      get(() => {
+        throw new HttpError(Status.Found, 'moved', undefined, { location: 'https://evil.example/phish' });
+      }),
+    ),
+    fallback(() => complete(Status.MovedPermanently, null, { location: 'https://evil.example/fallback' })),
+  );
 
 const live: Array<{ readonly binding: ServerBinding; readonly system: ActorSystem }> = [];
 afterEach(async () => {
@@ -82,13 +119,9 @@ async function serve(
   configure: (builder: ServerBuilder) => ServerBuilder = (builder) => builder,
 ): Promise<{ readonly url: string; readonly log: ErrorRecorder }> {
   const log = new ErrorRecorder();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create('off-origin-redirects', systemOptions);
-  const builder = system.extension(HttpExtensionId)
-    .newServerAt('127.0.0.1', 0)
-    .useBackend(makeBackend());
+  const builder = system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).useBackend(makeBackend());
   const binding = await configure(builder).bind(routes());
   live.push({ binding, system });
   return { url: `http://${binding.host}:${binding.port}`, log };
@@ -124,7 +157,7 @@ describe.each(backends)('%s: an off-origin 3xx is refused (#1056)', (_name, make
     expect(response.headers.get('location')).toBe('/home');
   });
 
-  test('an absolute URL naming the request\'s own host still redirects', async () => {
+  test("an absolute URL naming the request's own host still redirects", async () => {
     const { url } = await serve(makeBackend);
     const response = await fetchManual(`${url}/same-host`);
     expect(response.status).toBe(302);
@@ -184,8 +217,9 @@ describe('withAllowedRedirectOrigins refuses what is not an origin', () => {
     const systemOptions = ActorSystemOptions.create().withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('off-origin-redirects-validation', systemOptions);
     try {
-      expect(() => system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).withAllowedRedirectOrigins([origin]))
-        .toThrow(/withAllowedRedirectOrigins/);
+      expect(() => system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).withAllowedRedirectOrigins([origin])).toThrow(
+        /withAllowedRedirectOrigins/,
+      );
     } finally {
       void system.terminate();
     }

@@ -40,14 +40,15 @@ export async function run({ actorTs, loadEntry }) {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   /** One free loopback port, released before the caller binds it. */
-  const freePort = () => new Promise((resolve, reject) => {
-    const probe = net.createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address();
-      probe.close((err) => (err ? reject(err) : resolve(port)));
+  const freePort = () =>
+    new Promise((resolve, reject) => {
+      const probe = net.createServer();
+      probe.once('error', reject);
+      probe.listen(0, '127.0.0.1', () => {
+        const { port } = probe.address();
+        probe.close((err) => (err ? reject(err) : resolve(port)));
+      });
     });
-  });
 
   async function until(condition, timeoutMs) {
     const deadline = Date.now() + timeoutMs;
@@ -62,14 +63,9 @@ export async function run({ actorTs, loadEntry }) {
 
   /** No `withTransport`, so the cluster builds a real `TcpTransport`. */
   async function buildNode(port, configure) {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create(systemName, systemOptions);
-    const clusterOptions = configure(ClusterOptions.create()
-      .withHost('127.0.0.1')
-      .withPort(port)
-      .withGossipIntervalMs(60));
+    const clusterOptions = configure(ClusterOptions.create().withHost('127.0.0.1').withPort(port).withGossipIntervalMs(60));
     try {
       const cluster = await Cluster.join(system, clusterOptions);
       return { system, cluster };
@@ -81,7 +77,11 @@ export async function run({ actorTs, loadEntry }) {
 
   async function stop(node) {
     if (node === undefined) return;
-    try { await node.cluster.leave(); } finally { await node.system.terminate(); }
+    try {
+      await node.cluster.leave();
+    } finally {
+      await node.system.terminate();
+    }
   }
 
   for (const delayMs of SEED_DELAYS_MS) {
@@ -91,10 +91,12 @@ export async function run({ actorTs, loadEntry }) {
     let joiner;
     let seed;
     try {
-      joiner = await buildNode(portNode, (options) => options
-        .withSeeds([`${systemName}@127.0.0.1:${portSeed}`])
-        .withSeedRetryIntervalMs(50)
-        .withWeaklyUpAfterMs(20));
+      joiner = await buildNode(portNode, (options) =>
+        options
+          .withSeeds([`${systemName}@127.0.0.1:${portSeed}`])
+          .withSeedRetryIntervalMs(50)
+          .withWeaklyUpAfterMs(20),
+      );
       const promoted = await until(() => joiner.cluster.selfMember()?.status === 'weakly-up', WEAKLY_UP_TIMEOUT_MS);
       if (!promoted) {
         throw new Error(`the node never reached weakly-up (still "${joiner.cluster.selfMember()?.status}")`);
@@ -109,12 +111,16 @@ export async function run({ actorTs, loadEntry }) {
         const seedView = seed.cluster.getMembers().find((member) => member.address.port === portNode);
         throw new Error(
           `with the seed ${delayMs} ms late the node stayed "${self?.status}" at v${self?.version} `
-          + `while the seed holds it "${seedView?.status}" at v${seedView?.version}`,
+            + `while the seed holds it "${seedView?.status}" at v${seedView?.version}`,
         );
       }
       if (!joiner.cluster.isReady()) throw new Error(`with the seed ${delayMs} ms late the node is up but not ready`);
     } finally {
-      try { await stop(joiner); } finally { await stop(seed); }
+      try {
+        await stop(joiner);
+      } finally {
+        await stop(seed);
+      }
     }
   }
 }

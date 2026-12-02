@@ -1,10 +1,4 @@
-import {
-  seriesKey,
-  stripExpositionControlCharacters,
-  type Labels,
-  type MetricSample,
-  type MetricsRegistry,
-} from './Metrics.js';
+import { seriesKey, stripExpositionControlCharacters, type Labels, type MetricSample, type MetricsRegistry } from './Metrics.js';
 
 /**
  * Prometheus 0.0.4 text-format exposition.
@@ -60,7 +54,10 @@ export function renderPrometheusSamples(samples: ReadonlyArray<MetricSample>): s
   const byName = new Map<string, MetricSample[]>();
   for (const sample of samples) {
     let arr = byName.get(sample.name);
-    if (!arr) { arr = []; byName.set(sample.name, arr); }
+    if (!arr) {
+      arr = [];
+      byName.set(sample.name, arr);
+    }
     arr.push(sample);
   }
   const out: string[] = [];
@@ -79,7 +76,10 @@ export function renderPrometheusSamples(samples: ReadonlyArray<MetricSample>): s
       for (const sample of group) {
         const key = seriesKey(sample.labels);
         let arr = byLabel.get(key);
-        if (!arr) { arr = []; byLabel.set(key, arr); }
+        if (!arr) {
+          arr = [];
+          byLabel.set(key, arr);
+        }
         arr.push(sample);
       }
       for (const groupSamples of byLabel.values()) {
@@ -122,13 +122,12 @@ export function renderPrometheusSamples(samples: ReadonlyArray<MetricSample>): s
  *     fetch: prometheusHandler(system.metrics),
  *   });
  */
-export function prometheusHandler(
-  registry: MetricsRegistry,
-): (req: Request) => Response {
-  return (_req) => new Response(exportPrometheus(registry), {
-    status: 200,
-    headers: { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' },
-  });
+export function prometheusHandler(registry: MetricsRegistry): (req: Request) => Response {
+  return (_req) =>
+    new Response(exportPrometheus(registry), {
+      status: 200,
+      headers: { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' },
+    });
 }
 
 /* ------------------------------ helpers --------------------------------- */
@@ -136,9 +135,7 @@ export function prometheusHandler(
 function renderLabels(labels: Labels): string {
   const keys = Object.keys(labels).sort();
   if (keys.length === 0) return '';
-  const inner = keys
-    .map((key) => `${key}="${escapeLabelValue(String(labels[key]))}"`)
-    .join(',');
+  const inner = keys.map((key) => `${key}="${escapeLabelValue(String(labels[key]))}"`).join(',');
   return `{${inner}}`;
 }
 
@@ -185,10 +182,7 @@ function renderLabels(labels: Labels): string {
  * than relying on this.
  */
 function escapeLabelValue(value: string): string {
-  return stripExpositionControlCharacters(value)
-    .replace(/\\/g, '\\\\')
-    .replace(/\n/g, '\\n')
-    .replace(/"/g, '\\"');
+  return stripExpositionControlCharacters(value).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/"/g, '\\"');
 }
 
 /**
@@ -204,9 +198,7 @@ function escapeLabelValue(value: string): string {
  * the same call, its consequence is only the bytes.
  */
 function escapeHelp(value: string): string {
-  return stripExpositionControlCharacters(value)
-    .replace(/\\/g, '\\\\')
-    .replace(/\n/g, '\\n');
+  return stripExpositionControlCharacters(value).replace(/\\/g, '\\\\').replace(/\n/g, '\\n');
 }
 
 function formatNumber(n: number): string {

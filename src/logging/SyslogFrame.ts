@@ -63,8 +63,10 @@ export function syslogMessageFor(record: LogRecord, parts: SyslogFrameParts): st
   const priority = parts.facility * 8 + SEVERITY[record.level];
   const timestamp = new Date(record.timestampMs).toISOString();
   const message = messageTextOf(record);
-  return `<${priority}>1 ${timestamp} ${nilOr(parts.hostName, MAX_HOST_NAME)}`
-    + ` ${nilOr(parts.appName, MAX_APP_NAME)} ${nilOr(parts.processId, 128)} ${NIL} ${NIL} ${message}`;
+  return (
+    `<${priority}>1 ${timestamp} ${nilOr(parts.hostName, MAX_HOST_NAME)}`
+    + ` ${nilOr(parts.appName, MAX_APP_NAME)} ${nilOr(parts.processId, 128)} ${NIL} ${NIL} ${message}`
+  );
 }
 
 /**

@@ -12,10 +12,11 @@ describe('DnsSeedProvider — basic lookup', () => {
       .withSystemName('sys')
       .withPort(2552)
       .withCacheTtlMs(0)
-      .withResolve(async () => { calls++; return ['10.0.0.1', '10.0.0.2']; });
-    const provider = new DnsSeedProvider(
-      dnsOptions,
-    );
+      .withResolve(async () => {
+        calls++;
+        return ['10.0.0.1', '10.0.0.2'];
+      });
+    const provider = new DnsSeedProvider(dnsOptions);
     const seeds = await provider.lookup();
     expect(seeds).toHaveLength(2);
     expect(seeds[0]!.host).toBe('10.0.0.1');
@@ -30,10 +31,11 @@ describe('DnsSeedProvider — basic lookup', () => {
       .withPort(2552)
       .withUseSrv(true)
       .withCacheTtlMs(0)
-      .withResolveSrv(async () => [ { name: 'pod-1', port: 2551 }, { name: 'pod-2', port: 2553 }, ]);
-    const provider = new DnsSeedProvider(
-      dnsOptions,
-    );
+      .withResolveSrv(async () => [
+        { name: 'pod-1', port: 2551 },
+        { name: 'pod-2', port: 2553 },
+      ]);
+    const provider = new DnsSeedProvider(dnsOptions);
     const seeds = await provider.lookup();
     expect(seeds.map((s) => s.port)).toEqual([2551, 2553]);
   });
@@ -47,10 +49,11 @@ describe('DnsSeedProvider — TTL cache', () => {
       .withSystemName('sys')
       .withPort(2552)
       .withCacheTtlMs(60_000)
-      .withResolve(async () => { calls++; return ['10.0.0.1']; });
-    const provider = new DnsSeedProvider(
-      dnsOptions,
-    );
+      .withResolve(async () => {
+        calls++;
+        return ['10.0.0.1'];
+      });
+    const provider = new DnsSeedProvider(dnsOptions);
     await provider.lookup();
     await provider.lookup();
     await provider.lookup();
@@ -64,10 +67,11 @@ describe('DnsSeedProvider — TTL cache', () => {
       .withSystemName('sys')
       .withPort(2552)
       .withCacheTtlMs(30)
-      .withResolve(async () => { calls++; return ['10.0.0.1']; });
-    const provider = new DnsSeedProvider(
-      dnsOptions,
-    );
+      .withResolve(async () => {
+        calls++;
+        return ['10.0.0.1'];
+      });
+    const provider = new DnsSeedProvider(dnsOptions);
     await provider.lookup();
     // The elapsed time IS the assertion: the 30 ms cache TTL has to expire, and
     // expiry has no observable of its own — the only way to see it is that the
@@ -84,10 +88,11 @@ describe('DnsSeedProvider — TTL cache', () => {
       .withSystemName('sys')
       .withPort(2552)
       .withCacheTtlMs(0)
-      .withResolve(async () => { calls++; return ['10.0.0.1']; });
-    const provider = new DnsSeedProvider(
-      dnsOptions,
-    );
+      .withResolve(async () => {
+        calls++;
+        return ['10.0.0.1'];
+      });
+    const provider = new DnsSeedProvider(dnsOptions);
     await provider.lookup();
     await provider.lookup();
     expect(calls).toBe(2);
@@ -100,10 +105,12 @@ describe('DnsSeedProvider — TTL cache', () => {
       .withSystemName('sys')
       .withPort(2552)
       .withCacheTtlMs(60_000)
-      .withResolve(async () => { calls++; if (calls === 1) throw new Error('NXDOMAIN'); return ['10.0.0.1']; });
-    const provider = new DnsSeedProvider(
-      dnsOptions,
-    );
+      .withResolve(async () => {
+        calls++;
+        if (calls === 1) throw new Error('NXDOMAIN');
+        return ['10.0.0.1'];
+      });
+    const provider = new DnsSeedProvider(dnsOptions);
     await expect(provider.lookup()).rejects.toThrow();
     const second = await provider.lookup();
     expect(second).toHaveLength(1);
@@ -112,14 +119,8 @@ describe('DnsSeedProvider — TTL cache', () => {
 
   test('rejects negative cacheTtlMs', () => {
     expect(() => {
-      const dnsOptions = DnsSeedProviderOptions.create()
-        .withHostname('x')
-        .withSystemName('sys')
-        .withPort(1)
-        .withCacheTtlMs(-1);
-      return new DnsSeedProvider(
-      dnsOptions,
-    );
+      const dnsOptions = DnsSeedProviderOptions.create().withHostname('x').withSystemName('sys').withPort(1).withCacheTtlMs(-1);
+      return new DnsSeedProvider(dnsOptions);
     }).toThrow(OptionsError);
   });
 
@@ -130,10 +131,11 @@ describe('DnsSeedProvider — TTL cache', () => {
       .withSystemName('sys')
       .withPort(2552)
       .withCacheTtlMs(60_000)
-      .withResolve(async () => { calls++; return ['10.0.0.1']; });
-    const provider = new DnsSeedProvider(
-      dnsOptions,
-    );
+      .withResolve(async () => {
+        calls++;
+        return ['10.0.0.1'];
+      });
+    const provider = new DnsSeedProvider(dnsOptions);
     await provider.lookup();
     provider.invalidateCacheForTest();
     await provider.lookup();

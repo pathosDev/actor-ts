@@ -46,10 +46,16 @@ class CapturingLogger implements Logger {
   readonly warnings: string[] = [];
   debug(_message: string, ..._args: unknown[]): void {}
   info(_message: string, ..._args: unknown[]): void {}
-  warn(message: string, ..._args: unknown[]): void { this.warnings.push(message); }
+  warn(message: string, ..._args: unknown[]): void {
+    this.warnings.push(message);
+  }
   error(_message: string, ..._args: unknown[]): void {}
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: Record<string, unknown>): Logger { return this; }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: Record<string, unknown>): Logger {
+    return this;
+  }
 }
 
 /** Just enough of a socket for the two guards these tests provoke. */
@@ -63,7 +69,9 @@ function mockSocket(): MockSocket {
   return {
     ended: false,
     write(_data: Uint8Array): void {},
-    end(): void { this.ended = true; },
+    end(): void {
+      this.ended = true;
+    },
   };
 }
 
@@ -118,7 +126,11 @@ const started: ActorSystem[] = [];
 afterEach(async () => {
   const systems = started.splice(0, started.length);
   for (const system of systems) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -132,10 +144,7 @@ async function joinConfigured(
   hocon: string,
 ): Promise<{ readonly cluster: Cluster; readonly log: CapturingLogger }> {
   const log = new CapturingLogger();
-  const system = ActorSystem.create(
-    name,
-    ActorSystemOptions.create().withLogger(log).withConfig(Config.parseString(hocon)),
-  );
+  const system = ActorSystem.create(name, ActorSystemOptions.create().withLogger(log).withConfig(Config.parseString(hocon)));
   started.push(system);
   const clusterOptions = ClusterOptions.create()
     .withHost('127.0.0.1')
@@ -169,10 +178,7 @@ async function joinRefusal(name: string, hocon: string): Promise<OptionsError> {
 
 describe('the association-lifecycle bounds reach the transport Cluster builds (#846)', () => {
   test('a configured inbound cap is the one that refuses a socket', async () => {
-    const { cluster } = await joinConfigured(
-      'lifecycle-bounds-inbound-cap',
-      'actor-ts.remote.max-inbound-connections = 2',
-    );
+    const { cluster } = await joinConfigured('lifecycle-bounds-inbound-cap', 'actor-ts.remote.max-inbound-connections = 2');
 
     const accepted = [mockSocket(), mockSocket()];
     for (const socket of accepted) internals(cluster).attachInbound(socket);
@@ -209,15 +215,17 @@ describe('the association-lifecycle bounds reach the transport Cluster builds (#
   });
 
   test('a configured outbound queue is the depth at which frames start dropping', async () => {
-    const { cluster, log } = await joinConfigured(
-      'lifecycle-bounds-outbound-queue',
-      'actor-ts.remote.outbound-queue-size = 2',
-    );
+    const { cluster, log } = await joinConfigured('lifecycle-bounds-outbound-queue', 'actor-ts.remote.outbound-queue-size = 2');
     // Never listened on, so the dial fails on a later tick — well after the
     // three synchronous buffer writes below.
     const peer = new NodeAddress('unreachable-peer', '127.0.0.1', await freePort());
 
-    cluster.transport.send(peer, { kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: peer.toJSON() });
+    cluster.transport.send(peer, {
+      kind: 'hello',
+      wireVersion: CLUSTER_WIRE_VERSION,
+      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+      self: peer.toJSON(),
+    });
     cluster.transport.send(peer, { kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: peer.toJSON() });
     cluster.transport.send(peer, { kind: 'heartbeat', from: peer.toJSON(), seq: 1, ts: 1 });
 
@@ -260,10 +268,7 @@ describe('the association-lifecycle bounds reach the transport Cluster builds (#
   });
 
   test('a configured connect deadline is the one a dial is given up by (#1475)', async () => {
-    const { cluster, log } = await joinConfigured(
-      'lifecycle-bounds-connect',
-      'actor-ts.remote.connect-timeout = 150ms',
-    );
+    const { cluster, log } = await joinConfigured('lifecycle-bounds-connect', 'actor-ts.remote.connect-timeout = 150ms');
     // Never listened on, so the dial cannot connect: refused, or — where the
     // host retries a refused connect, as Windows does — given up by the
     // connect deadline first.  Either way it is reported in that deadline's
@@ -285,20 +290,14 @@ describe('the association-lifecycle bounds reach the transport Cluster builds (#
     // The pair a shipped connect default would have refused: with a constant
     // of 5 s for the connect deadline, lowering the one key an operator knows
     // would trip a rule about a key they never wrote.
-    const { cluster } = await joinConfigured(
-      'lifecycle-bounds-lone-low-handshake',
-      'actor-ts.remote.handshake-timeout = 1s',
-    );
+    const { cluster } = await joinConfigured('lifecycle-bounds-lone-low-handshake', 'actor-ts.remote.handshake-timeout = 1s');
 
     expect(resolvedBounds(cluster).handshakeTimeoutMs).toBe(1_000);
     expect(resolvedBounds(cluster).connectTimeoutMs).toBe(1_000);
   });
 
   test('a lone connect-timeout past the handshake default is refused under its own name (#1475)', async () => {
-    const refusal = await joinRefusal(
-      'lifecycle-bounds-lone-connect',
-      'actor-ts.remote.connect-timeout = 10s',
-    );
+    const refusal = await joinRefusal('lifecycle-bounds-lone-connect', 'actor-ts.remote.connect-timeout = 10s');
 
     expect(refusal).toBeInstanceOf(OptionsError);
     expect(refusal.field).toBe('connectTimeoutMs');
@@ -313,17 +312,13 @@ describe('the association-lifecycle bounds reach the transport Cluster builds (#
     // HOCON the stall deadline arrives as a value too — and a rule that read
     // "supplied" off presence named that half, the one key that is not in the
     // operator's config, and sent them looking for it (#846).
-    const refusal = await joinRefusal(
-      'lifecycle-bounds-lone-handshake',
-      'actor-ts.remote.handshake-timeout = 45s',
-    );
+    const refusal = await joinRefusal('lifecycle-bounds-lone-handshake', 'actor-ts.remote.handshake-timeout = 45s');
 
     expect(refusal).toBeInstanceOf(OptionsError);
     expect(refusal.field).toBe('handshakeTimeoutMs');
     expect(refusal.value).toBe(45_000);
     expect(refusal.message).toContain(
-      `handshakeTimeoutMs must be less than incompleteFrameIdleMs (${INCOMPLETE_FRAME_IDLE_MS} ms, `
-      + 'the built-in default)',
+      `handshakeTimeoutMs must be less than incompleteFrameIdleMs (${INCOMPLETE_FRAME_IDLE_MS} ms, ` + 'the built-in default)',
     );
   });
 
@@ -331,17 +326,13 @@ describe('the association-lifecycle bounds reach the transport Cluster builds (#
     // The other half of the same rule, approached from the side the operator
     // did write — and the default it ran into is called one, which over HOCON
     // it was not: the handshake deadline arrived from `reference.conf` too.
-    const refusal = await joinRefusal(
-      'lifecycle-bounds-lone-stall',
-      'actor-ts.remote.incomplete-frame-idle = 1s',
-    );
+    const refusal = await joinRefusal('lifecycle-bounds-lone-stall', 'actor-ts.remote.incomplete-frame-idle = 1s');
 
     expect(refusal).toBeInstanceOf(OptionsError);
     expect(refusal.field).toBe('incompleteFrameIdleMs');
     expect(refusal.value).toBe(1_000);
     expect(refusal.message).toContain(
-      `incompleteFrameIdleMs must be greater than handshakeTimeoutMs (${HANDSHAKE_TIMEOUT_MS} ms, `
-      + 'the built-in default)',
+      `incompleteFrameIdleMs must be greater than handshakeTimeoutMs (${HANDSHAKE_TIMEOUT_MS} ms, ` + 'the built-in default)',
     );
   });
 
@@ -370,11 +361,11 @@ describe('the association-lifecycle bounds reach the transport Cluster builds (#
     // One port for both: the join refuses a transport built for another
     // address than the one it resolves (#1854).
     const port = await freePort();
-    const injected = new TcpTransport(
-      new NodeAddress('lifecycle-bounds-injected', '127.0.0.1', port),
-      new CapturingLogger(),
-      { maxInboundConnections: 7, bindHost: '127.0.0.1', bindPort: 0 },
-    );
+    const injected = new TcpTransport(new NodeAddress('lifecycle-bounds-injected', '127.0.0.1', port), new CapturingLogger(), {
+      maxInboundConnections: 7,
+      bindHost: '127.0.0.1',
+      bindPort: 0,
+    });
     const system = ActorSystem.create(
       'lifecycle-bounds-injected',
       ActorSystemOptions.create()
@@ -382,11 +373,7 @@ describe('the association-lifecycle bounds reach the transport Cluster builds (#
         .withConfig(Config.parseString('actor-ts.remote.max-inbound-connections = 2')),
     );
     started.push(system);
-    const clusterOptions = ClusterOptions.create()
-      .withHost('127.0.0.1')
-      .withPort(port)
-      .withSeeds([])
-      .withTransport(injected);
+    const clusterOptions = ClusterOptions.create().withHost('127.0.0.1').withPort(port).withSeeds([]).withTransport(injected);
 
     const cluster = await Cluster.join(system, clusterOptions);
 

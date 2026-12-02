@@ -45,10 +45,7 @@ import {
   DEFAULT_SHARD_REGION_BUFFER_SIZE,
 } from '../../../../src/cluster/sharding/ShardingOptions.js';
 import type { ShardingOptionsType } from '../../../../src/cluster/sharding/ShardingOptions.js';
-import {
-  AuthenticatedShardingMessage,
-  type ShardHome,
-} from '../../../../src/cluster/sharding/ShardingProtocol.js';
+import { AuthenticatedShardingMessage, type ShardHome } from '../../../../src/cluster/sharding/ShardingProtocol.js';
 import { DeadLetter } from '../../../../src/SystemMessages.js';
 import { RecordingLogger } from '../../../util/RecordingLogger.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
@@ -71,12 +68,16 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(message: WorkCommand): void { delivered.push(message.sequence); }
+  private onWork(message: WorkCommand): void {
+    delivered.push(message.sequence);
+  }
 }
 
 /** Somebody to be the sender, so a dropped message has one to name. */
 class Bystander extends Actor<unknown> {
-  override onReceive(): void { /* never told anything */ }
+  override onReceive(): void {
+    /* never told anything */
+  }
 }
 
 /** Collects dead letters, plus a fence that proves the burst has landed. */
@@ -85,7 +86,9 @@ class DeadLetterListener extends Actor<DeadLetter> {
     this.system.eventStream.subscribe(this.self, DeadLetter);
     subscribed = true;
   }
-  override onReceive(letter: DeadLetter): void { letters.push(letter); }
+  override onReceive(letter: DeadLetter): void {
+    letters.push(letter);
+  }
 }
 
 const FENCE = 'fence — every earlier letter is already queued';
@@ -111,8 +114,12 @@ let running: { cluster: Cluster; system: ActorSystem } | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await running.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     running = null;
   }
   delivered = [];
@@ -161,10 +168,7 @@ async function startRegion(systemName: string, port: number, bufferSize: number)
   // to the leader before it resolves the ref, so the region trusts this node's
   // directives while having nothing to send a `Register` to.
   const config = ShardRegion.settingsToConfig<Command>(options, cluster, () => null);
-  const region = system.spawn<Command>(
-    () => new ShardRegion<Command>(config) as unknown as Actor<Command>,
-    'region',
-  );
+  const region = system.spawn<Command>(() => new ShardRegion<Command>(config) as unknown as Actor<Command>, 'region');
 
   const send = (entityId: string, from: number, count: number): void => {
     for (let index = 0; index < count; index++) {
@@ -195,8 +199,7 @@ async function startRegion(systemName: string, port: number, bufferSize: number)
 }
 
 /** The payloads that were actually dead-lettered, fence excluded. */
-const dropped = (): WorkCommand[] =>
-  letters.filter((l) => l.message !== FENCE).map((l) => l.message as WorkCommand);
+const dropped = (): WorkCommand[] => letters.filter((l) => l.message !== FENCE).map((l) => l.message as WorkCommand);
 
 const bufferFullWarnings = (log: RecordingLogger): string[] =>
   log.records.filter((r) => r.level === 'warn' && r.message.includes('buffer')).map((r) => r.message);
@@ -300,7 +303,11 @@ describe('the region buffer is bounded (#849)', () => {
     harness.send(ID_B, 6, 1);
     await harness.settle();
 
-    expect(dropped().map((m) => m.sequence).sort()).toEqual([5, 6]);
+    expect(
+      dropped()
+        .map((m) => m.sequence)
+        .sort(),
+    ).toEqual([5, 6]);
 
     harness.place(SHARD_A);
     harness.place(SHARD_B);
@@ -334,9 +341,7 @@ describe('the region buffer is bounded (#849)', () => {
 });
 
 describe('ShardRegion.settingsToConfig — the buffer bound and the register retry', () => {
-  const resolve = (
-    extra: Partial<ShardingOptionsType<Command>>,
-  ): ReturnType<typeof ShardRegion.settingsToConfig<Command>> =>
+  const resolve = (extra: Partial<ShardingOptionsType<Command>>): ReturnType<typeof ShardRegion.settingsToConfig<Command>> =>
     ShardRegion.settingsToConfig<Command>(
       {
         typeName: TYPE_NAME,

@@ -47,7 +47,9 @@ function startTransport(): { transport: TcpTransport; log: RecordingLogger; dial
     },
   };
   const delivered: Delivery[] = [];
-  transport.setHandler((from, message) => { delivered.push({ from: from.toString(), message }); });
+  transport.setHandler((from, message) => {
+    delivered.push({ from: from.toString(), message });
+  });
   return { transport, log, dials, delivered };
 }
 
@@ -67,12 +69,15 @@ describe('TcpTransport delivers a frame addressed to its own node (#1813)', () =
     await settle();
 
     expect(delivered.map((delivery) => delivery.from)).toEqual([self.toString(), self.toString()]);
-    expect(delivered.map((delivery) => (delivery.message as unknown as { payload: unknown }).payload)).toEqual([{ n: 1 }, { n: 2 }]);
+    expect(delivered.map((delivery) => (delivery.message as unknown as { payload: unknown }).payload)).toEqual([
+      { n: 1 },
+      { n: 2 },
+    ]);
     expect(dials).toEqual([]);
     expect(transport.peers()).toEqual([]);
   });
 
-  test('an address equal to the node\'s own, built separately, is the node itself', async () => {
+  test("an address equal to the node's own, built separately, is the node itself", async () => {
     const { transport, dials, delivered } = startTransport();
 
     transport.send(new NodeAddress('sim', '10.0.0.100', 5_000, 'test-run'), envelope('x'));
@@ -113,8 +118,9 @@ describe('TcpTransport delivers a frame addressed to its own node (#1813)', () =
     await settle();
 
     expect(delivered).toEqual([]);
-    expect(log.records.filter((record) => record.level === 'error' && record.message.startsWith("dropping a 'envelope' frame")))
-      .toHaveLength(1);
+    expect(
+      log.records.filter((record) => record.level === 'error' && record.message.startsWith("dropping a 'envelope' frame")),
+    ).toHaveLength(1);
   });
 
   test('a frame over maxFrameBytes is dropped and logged, with nothing thrown from the delivery', async () => {
@@ -124,9 +130,13 @@ describe('TcpTransport delivers a frame addressed to its own node (#1813)', () =
     const transport = new TcpTransport(self, log, { maxFrameBytes: 1_024 });
     transports.push(transport);
     const delivered: WireMessage[] = [];
-    transport.setHandler((_from, message) => { delivered.push(message); });
+    transport.setHandler((_from, message) => {
+      delivered.push(message);
+    });
     const uncaught: unknown[] = [];
-    const onUncaught = (error: unknown): void => { uncaught.push(error); };
+    const onUncaught = (error: unknown): void => {
+      uncaught.push(error);
+    };
     process.on('uncaughtException', onUncaught);
     try {
       transport.send(self, envelope('x'.repeat(4_096)));
@@ -139,8 +149,9 @@ describe('TcpTransport delivers a frame addressed to its own node (#1813)', () =
     expect(delivered).toEqual([]);
     // Refused where it is produced, as on a real connection (#1306) — before
     // that it reached the decoder and was refused there with a warn.
-    expect(log.records.filter((record) => record.level === 'error' && record.message.startsWith("not sending an 'envelope' frame")))
-      .toHaveLength(1);
+    expect(
+      log.records.filter((record) => record.level === 'error' && record.message.startsWith("not sending an 'envelope' frame")),
+    ).toHaveLength(1);
   });
 
   test('a frame that fails the shape check is dropped like an inbound one', async () => {
@@ -150,13 +161,20 @@ describe('TcpTransport delivers a frame addressed to its own node (#1813)', () =
     await settle();
 
     expect(delivered).toEqual([]);
-    expect(log.records.some((record) => record.level === 'warn' && record.message.startsWith('rejecting malformed frame'))).toBe(true);
+    expect(log.records.some((record) => record.level === 'warn' && record.message.startsWith('rejecting malformed frame'))).toBe(
+      true,
+    );
   });
 
   test('a handshake frame addressed to the node itself is not handed to the handler', async () => {
     const { transport, delivered } = startTransport();
 
-    transport.send(self, { kind: 'hello', self: self.toJSON(), wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION } as WireMessage);
+    transport.send(self, {
+      kind: 'hello',
+      self: self.toJSON(),
+      wireVersion: CLUSTER_WIRE_VERSION,
+      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+    } as WireMessage);
     transport.send(self, { kind: 'hello-ack', self: self.toJSON(), wireVersion: CLUSTER_WIRE_VERSION } as WireMessage);
     await settle();
 
@@ -165,12 +183,16 @@ describe('TcpTransport delivers a frame addressed to its own node (#1813)', () =
 
   test('a handler that throws is contained and logged', async () => {
     const { transport, log } = startTransport();
-    transport.setHandler(() => { throw new Error('handler failed'); });
+    transport.setHandler(() => {
+      throw new Error('handler failed');
+    });
 
     transport.send(self, envelope('boom'));
     await settle();
 
-    expect(log.records.some((record) => record.level === 'warn' && record.message.startsWith('wire handler threw on a frame from'))).toBe(true);
+    expect(
+      log.records.some((record) => record.level === 'warn' && record.message.startsWith('wire handler threw on a frame from')),
+    ).toBe(true);
   });
 
   test('a stopped transport delivers nothing to itself', async () => {

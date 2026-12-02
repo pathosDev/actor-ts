@@ -151,8 +151,7 @@ export class CacheExtension implements Extension {
     const existing = this.instances.get(name);
     if (existing) return existing;
     const pluginId = this.pluginIdFor(name);
-    const factory = this.factories.get(pluginId)
-      ?? this.factories.get(ConfigKeys.cache.inMemory)!;
+    const factory = this.factories.get(pluginId) ?? this.factories.get(ConfigKeys.cache.inMemory)!;
     const instance = factory(this.system, name);
     this.instances.set(name, instance);
     return instance;
@@ -172,9 +171,7 @@ export class CacheExtension implements Extension {
 
   private pluginIdFor(name: string): string {
     const path = `${ConfigKeys.cache.root}.${name}.plugin`;
-    return this.system.config.hasPath(path)
-      ? this.system.config.getString(path)
-      : ConfigKeys.cache.inMemory;
+    return this.system.config.hasPath(path) ? this.system.config.getString(path) : ConfigKeys.cache.inMemory;
   }
 }
 

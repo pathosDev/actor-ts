@@ -73,9 +73,13 @@ describe('DistributedData wire authority', () => {
     const evil = await attacker('evil', 48_102);
     const innocent = await attacker('innocent', 48_103);
     const receivedByInnocent: string[] = [];
-    innocent.setHandler((_from, message) => { receivedByInnocent.push(message.kind); });
+    innocent.setHandler((_from, message) => {
+      receivedByInnocent.push(message.kind);
+    });
     const receivedByEvil: string[] = [];
-    evil.setHandler((_from, message) => { receivedByEvil.push(message.kind); });
+    evil.setHandler((_from, message) => {
+      receivedByEvil.push(message.kind);
+    });
 
     evil.send(victim.selfAddress, {
       kind: 'ddata-write-request',
@@ -108,9 +112,13 @@ describe('DistributedData wire authority', () => {
     const evil = await attacker('evil2', 48_112);
     const innocent = await attacker('innocent2', 48_113);
     const receivedByInnocent: string[] = [];
-    innocent.setHandler((_from, message) => { receivedByInnocent.push(message.kind); });
+    innocent.setHandler((_from, message) => {
+      receivedByInnocent.push(message.kind);
+    });
     const receivedByEvil: string[] = [];
-    evil.setHandler((_from, message) => { receivedByEvil.push(message.kind); });
+    evil.setHandler((_from, message) => {
+      receivedByEvil.push(message.kind);
+    });
 
     evil.send(victim.selfAddress, {
       kind: 'ddata-read-request',

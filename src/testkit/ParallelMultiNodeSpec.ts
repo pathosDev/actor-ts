@@ -1,14 +1,7 @@
 import { match } from 'ts-pattern';
-import {
-  DEFAULT_CONTROL_RPC_TIMEOUT_MS,
-  ParallelMultiNodeSpecOptionsValidator,
-} from './ParallelMultiNodeSpecOptions.js';
+import { DEFAULT_CONTROL_RPC_TIMEOUT_MS, ParallelMultiNodeSpecOptionsValidator } from './ParallelMultiNodeSpecOptions.js';
 import type { ParallelMultiNodeSpecOptions, ParallelMultiNodeSpecOptionsType } from './ParallelMultiNodeSpecOptions.js';
-import type {
-  BrokeredMessage,
-  PortLike,
-} from '../cluster/transports/MessageChannelTransport.js';
-import type { FailureDetectorOptionsType } from '../cluster/FailureDetectorOptions.js';
+import type { BrokeredMessage, PortLike } from '../cluster/transports/MessageChannelTransport.js';
 import type { Member } from '../cluster/Member.js';
 import { NodeAddress } from '../cluster/NodeAddress.js';
 import { LogLevel } from '../Logger.js';
@@ -73,33 +66,36 @@ import type { MemberSnapshot } from './internal/ParallelMultiNodeBootstrap.js';
 type NodeRecord = {
   readonly role: string;
   readonly address: NodeAddress;
-  worker: WorkerLike | null;       // null after crash/leave
-  port: PortLike | null;           // broker-side port
+  worker: WorkerLike | null; // null after crash/leave
+  port: PortLike | null; // broker-side port
   removed: boolean;
 };
 
-let nextPortBase = 30_500;          // disjoint from MultiNodeSpec's 30_000
+let nextPortBase = 30_500; // disjoint from MultiNodeSpec's 30_000
 
 /* ---------- Control channel: same wire as the bootstrap expects ---------- */
 
 type QueryMembersResponse = {
-  kind: 'mns-test.query-members-response'; reqId: number; members: MemberSnapshot[];
+  kind: 'mns-test.query-members-response';
+  reqId: number;
+  members: MemberSnapshot[];
 };
 type QueryLeaderResponse = {
-  kind: 'mns-test.query-leader-response'; reqId: number; leader: string | null;
+  kind: 'mns-test.query-leader-response';
+  reqId: number;
+  leader: string | null;
 };
 type LeaveResponse = { kind: 'mns-test.leave-response'; reqId: number; error?: string };
 type RunCommandResponse = {
-  kind: 'mns-test.run-command-response'; reqId: number; result: unknown; error?: string;
+  kind: 'mns-test.run-command-response';
+  reqId: number;
+  result: unknown;
+  error?: string;
 };
-type ControlResponse =
-  | QueryMembersResponse | QueryLeaderResponse
-  | LeaveResponse | RunCommandResponse;
+type ControlResponse = QueryMembersResponse | QueryLeaderResponse | LeaveResponse | RunCommandResponse;
 
 /** The four requests `controlRpc` can post; each reply is this plus `-response`. */
-type ControlRequestKind =
-  | 'mns-test.query-members' | 'mns-test.query-leader'
-  | 'mns-test.leave' | 'mns-test.run-command';
+type ControlRequestKind = 'mns-test.query-members' | 'mns-test.query-leader' | 'mns-test.leave' | 'mns-test.run-command';
 
 /**
  * One control RPC the harness is waiting on.
@@ -121,15 +117,28 @@ type PendingControlRequest = {
 };
 
 export class ParallelMultiNodeSpec {
-  private readonly options: Required<Omit<
-    ParallelMultiNodeSpecOptionsType,
-    | 'addresses' | 'failureDetector' | 'failureDetectorAutoDown' | 'scenarioModule'
-    | 'scenarioInitDataFor' | 'bootstrapModule' | 'backend'
-  >> & Pick<
-    ParallelMultiNodeSpecOptionsType,
-    | 'addresses' | 'failureDetector' | 'failureDetectorAutoDown' | 'scenarioModule'
-    | 'scenarioInitDataFor' | 'bootstrapModule' | 'backend'
-  >;
+  private readonly options: Required<
+    Omit<
+      ParallelMultiNodeSpecOptionsType,
+      | 'addresses'
+      | 'failureDetector'
+      | 'failureDetectorAutoDown'
+      | 'scenarioModule'
+      | 'scenarioInitDataFor'
+      | 'bootstrapModule'
+      | 'backend'
+    >
+  > &
+    Pick<
+      ParallelMultiNodeSpecOptionsType,
+      | 'addresses'
+      | 'failureDetector'
+      | 'failureDetectorAutoDown'
+      | 'scenarioModule'
+      | 'scenarioInitDataFor'
+      | 'bootstrapModule'
+      | 'backend'
+    >;
   private readonly nodes = new Map<string, NodeRecord>();
   private readonly broker = new MultiNodeBroker();
   private started = false;
@@ -201,17 +210,13 @@ export class ParallelMultiNodeSpec {
     this.options.roles.forEach((role, index) => {
       const explicit = this.options.addresses?.[role];
       const host = explicit?.host ?? '127.0.0.1';
-      const port = explicit?.port ?? (portBase + index);
+      const port = explicit?.port ?? portBase + index;
       addressByRole.set(role, new NodeAddress(role, host, port));
     });
 
-    const seeds = this.options.seedRoles
-      .map((r) => addressByRole.get(r)!.toString());
+    const seeds = this.options.seedRoles.map((r) => addressByRole.get(r)!.toString());
 
-    const orderedRoles = [
-      ...this.options.seedRoles,
-      ...this.options.roles.filter((r) => !this.options.seedRoles.includes(r)),
-    ];
+    const orderedRoles = [...this.options.seedRoles, ...this.options.roles.filter((r) => !this.options.seedRoles.includes(r))];
     for (const role of orderedRoles) {
       const address = addressByRole.get(role)!;
       const handle = await this.spawnRole(role, address, seeds);
@@ -230,7 +235,11 @@ export class ParallelMultiNodeSpec {
       // workers (busy on a now-dead transport) starved every subsequent
       // worker-thread test to zero CPU — control RPCs timed out and no gossip
       // ever flowed.
-      try { if (node.worker) await this.terminateAndWait(node.worker); } catch (e) { errs.push(e as Error); }
+      try {
+        if (node.worker) await this.terminateAndWait(node.worker);
+      } catch (e) {
+        errs.push(e as Error);
+      }
     }
     this.broker.close();
     this.nodes.clear();
@@ -243,7 +252,10 @@ export class ParallelMultiNodeSpec {
     this.pending.clear();
     if (errs.length > 0) {
       // eslint-disable-next-line no-console
-      console.warn(`ParallelMultiNodeSpec.stop ran into ${errs.length} error(s):`, errs.map((e) => e.message));
+      console.warn(
+        `ParallelMultiNodeSpec.stop ran into ${errs.length} error(s):`,
+        errs.map((e) => e.message),
+      );
     }
   }
 
@@ -252,26 +264,39 @@ export class ParallelMultiNodeSpec {
     if (node.removed) return;
     node.removed = true;
     if (node.worker) {
-      try { await this.terminateAndWait(node.worker); } catch { /* ignore */ }
+      try {
+        await this.terminateAndWait(node.worker);
+      } catch {
+        /* ignore */
+      }
     }
     if (node.port) this.broker.unregister(node.address);
-    node.worker = null; node.port = null;
+    node.worker = null;
+    node.port = null;
   }
 
   async leave(role: string): Promise<void> {
     const node = this.requireNode(role);
     if (node.removed) return;
     node.removed = true;
-    try { await this.controlRpc(node, { kind: 'mns-test.leave' }); }
-    catch { /* ignore — graceful leave is best-effort */ }
+    try {
+      await this.controlRpc(node, { kind: 'mns-test.leave' });
+    } catch {
+      /* ignore — graceful leave is best-effort */
+    }
     // After cluster.leave returns, the worker has closed its
     // transport; we still have to terminate the worker process — through
     // `terminateAndWait`, for the reason stated there (#1277).
     if (node.worker) {
-      try { await this.terminateAndWait(node.worker); } catch { /* ignore */ }
+      try {
+        await this.terminateAndWait(node.worker);
+      } catch {
+        /* ignore */
+      }
     }
     if (node.port) this.broker.unregister(node.address);
-    node.worker = null; node.port = null;
+    node.worker = null;
+    node.port = null;
   }
 
   partition(roleA: string, roleB: string): void {
@@ -284,8 +309,12 @@ export class ParallelMultiNodeSpec {
 
   /* ---------------------------- accessors --------------------------- */
 
-  addressFor(role: string): NodeAddress { return this.requireNode(role).address; }
-  allRoles(): string[] { return Array.from(this.nodes.keys()); }
+  addressFor(role: string): NodeAddress {
+    return this.requireNode(role).address;
+  }
+  allRoles(): string[] {
+    return Array.from(this.nodes.keys());
+  }
 
   /** Async snapshot of the worker's view of cluster members. */
   async getMembers(role: string): Promise<MemberSnapshot[]> {
@@ -304,7 +333,9 @@ export class ParallelMultiNodeSpec {
   async runIn<R = unknown>(role: string, command: string, args: unknown = undefined): Promise<R> {
     const node = this.requireNode(role);
     const response = await this.controlRpc<RunCommandResponse>(node, {
-      kind: 'mns-test.run-command', command, args,
+      kind: 'mns-test.run-command',
+      command,
+      args,
     });
     if (response.error) throw new Error(`runIn(${role}, ${command}): ${response.error}`);
     return response.result as R;
@@ -312,9 +343,7 @@ export class ParallelMultiNodeSpec {
 
   /* ---------------------------- await helpers --------------------------- */
 
-  async awaitMembers(
-    role: string, expectedCount: number, timeoutMs: number = this.options.awaitTimeoutMs,
-  ): Promise<void> {
+  async awaitMembers(role: string, expectedCount: number, timeoutMs: number = this.options.awaitTimeoutMs): Promise<void> {
     await this.awaitCondition(
       async () => {
         const members = await this.getMembers(role);
@@ -326,7 +355,9 @@ export class ParallelMultiNodeSpec {
   }
 
   async awaitMemberStatus(
-    role: string, targetRole: string, status: Member['status'],
+    role: string,
+    targetRole: string,
+    status: Member['status'],
     timeoutMs: number = this.options.awaitTimeoutMs,
   ): Promise<void> {
     const targetAddr = this.requireNode(targetRole).address.toString();
@@ -341,12 +372,11 @@ export class ParallelMultiNodeSpec {
   }
 
   async awaitLeader(
-    role: string, expectedLeaderRole: string | null,
+    role: string,
+    expectedLeaderRole: string | null,
     timeoutMs: number = this.options.awaitTimeoutMs,
   ): Promise<void> {
-    const expectedAddr = expectedLeaderRole
-      ? this.requireNode(expectedLeaderRole).address.toString()
-      : null;
+    const expectedAddr = expectedLeaderRole ? this.requireNode(expectedLeaderRole).address.toString() : null;
     await this.awaitCondition(
       async () => (await this.getLeader(role)) === expectedAddr,
       `awaitLeader(${role}, expected=${expectedLeaderRole ?? 'null'})`,
@@ -392,10 +422,18 @@ export class ParallelMultiNodeSpec {
         clearTimeout(fallback);
         resolve();
       };
-      try { worker.addEventListener('close', fin); } catch { /* ignore */ }
+      try {
+        worker.addEventListener('close', fin);
+      } catch {
+        /* ignore */
+      }
       fallback = setTimeout(fin, 3_000);
     });
-    try { await worker.terminate(); } catch { /* ignore */ }
+    try {
+      await worker.terminate();
+    } catch {
+      /* ignore */
+    }
     await closed;
   }
 
@@ -417,19 +455,20 @@ export class ParallelMultiNodeSpec {
    * not being up yet, and the one still happening when the budget ran out is
    * the one that was never going to stop.
    */
-  private async awaitCondition(
-    cond: () => Promise<boolean>, description: string, timeoutMs: number,
-  ): Promise<void> {
+  private async awaitCondition(cond: () => Promise<boolean>, description: string, timeoutMs: number): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     let lastError: string | undefined;
     while (Date.now() < deadline) {
-      try { if (await cond()) return; }
-      catch (e) { lastError = e instanceof Error ? e.message : String(e); }
+      try {
+        if (await cond()) return;
+      } catch (e) {
+        lastError = e instanceof Error ? e.message : String(e);
+      }
       await new Promise((r) => setTimeout(r, 50));
     }
     throw new Error(
       `ParallelMultiNodeSpec: timeout after ${timeoutMs} ms${describeTimeFactor()} — ${description}`
-      + (lastError === undefined ? '' : `; last error: ${lastError}`),
+        + (lastError === undefined ? '' : `; last error: ${lastError}`),
     );
   }
 
@@ -438,18 +477,12 @@ export class ParallelMultiNodeSpec {
    * worker-side port with the broker, and wire up the control
    * channel so RPC responses flow back to `this.pending`.
    */
-  private async spawnRole(
-    role: string, address: NodeAddress, seeds: string[],
-  ): Promise<NodeRecord> {
+  private async spawnRole(role: string, address: NodeAddress, seeds: string[]): Promise<NodeRecord> {
     // Before the spawn: a backend that declares no error containment is
     // reported before the first worker that could take the test process with
     // it exists (#1288).  Once per backend instance — the helper latches.
-    const backend = await resolveWorkerBackend(
-      this.options.backend,
-      (message) => this.reportUncontainedBackend(message),
-    );
-    const bootstrap = this.options.bootstrapModule
-      ?? new URL('./internal/ParallelMultiNodeBootstrap.js', import.meta.url);
+    const backend = await resolveWorkerBackend(this.options.backend, (message) => this.reportUncontainedBackend(message));
+    const bootstrap = this.options.bootstrapModule ?? new URL('./internal/ParallelMultiNodeBootstrap.js', import.meta.url);
     const worker = backend.spawn(bootstrap, { name: `parallel-mns-${role}` });
 
     const initData = {
@@ -544,13 +577,11 @@ export class ParallelMultiNodeSpec {
    * to log through, and a silent drop leaves the reader with a timeout and no
    * clue that a stray frame ever existed.
    */
-  private onMisdirectedControlFrame(
-    role: string, kind: string, requestId: number, pending: PendingControlRequest,
-  ): void {
+  private onMisdirectedControlFrame(role: string, kind: string, requestId: number, pending: PendingControlRequest): void {
     console.warn(
       `ParallelMultiNodeSpec: dropped control frame '${kind}' from role '${role}' `
-      + `(reqId ${requestId}) — that reqId belongs to a '${pending.expectedKind}' `
-      + `awaited from role '${pending.role}'`,
+        + `(reqId ${requestId}) — that reqId belongs to a '${pending.expectedKind}' `
+        + `awaited from role '${pending.role}'`,
     );
   }
 
@@ -593,15 +624,19 @@ export class ParallelMultiNodeSpec {
         const message: WorkerTransportMessage = { kind: 'worker-transport', envelope };
         worker.postMessage(message);
       },
-      get onmessage(): ((e: { data: unknown }) => void) | null { return handler; },
-      set onmessage(h: ((e: { data: unknown }) => void) | null) { handler = h; },
-      close(): void { handler = null; },
+      get onmessage(): ((e: { data: unknown }) => void) | null {
+        return handler;
+      },
+      set onmessage(h: ((e: { data: unknown }) => void) | null) {
+        handler = h;
+      },
+      close(): void {
+        handler = null;
+      },
     } as PortLike;
   }
 
-  private handshake(
-    worker: WorkerLike, init: WorkerInitMessage, addr: NodeAddress,
-  ): Promise<void> {
+  private handshake(worker: WorkerLike, init: WorkerInitMessage, addr: NodeAddress): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       // The handshake and the control RPC below scale too: they are the two
       // deadlines a slow runner actually crosses, and #538's documented symptom
@@ -609,9 +644,7 @@ export class ParallelMultiNodeSpec {
       const handshakeMs = scaledMs(10_000);
       const timeout = setTimeout(() => {
         worker.removeEventListener('message', onMessage);
-        reject(new Error(
-          `Worker ${addr} did not become ready within ${handshakeMs}ms${describeTimeFactor()}`,
-        ));
+        reject(new Error(`Worker ${addr} did not become ready within ${handshakeMs}ms${describeTimeFactor()}`));
       }, handshakeMs);
       /**
        * First hello wins — the same latch as `WorkerCluster.handshake`, and
@@ -645,11 +678,13 @@ export class ParallelMultiNodeSpec {
       const onInitFrameRefused = (cause: unknown): void => {
         clearTimeout(timeout);
         worker.removeEventListener('message', onMessage);
-        reject(new Error(
-          `Worker ${addr} could not be sent its init frame — the role's init data must be `
-          + `structured-cloneable (${cause instanceof Error ? cause.message : String(cause)})`,
-          { cause },
-        ));
+        reject(
+          new Error(
+            `Worker ${addr} could not be sent its init frame — the role's init data must be `
+              + `structured-cloneable (${cause instanceof Error ? cause.message : String(cause)})`,
+            { cause },
+          ),
+        );
       };
       const onWorkerReady = (_ready: WorkerReadyMessage): void => {
         clearTimeout(timeout);
@@ -699,10 +734,11 @@ export class ParallelMultiNodeSpec {
       const controlRpcMs = this.options.controlRpcTimeoutMs;
       const timer = setTimeout(() => {
         this.pending.delete(requestId);
-        reject(new Error(
-          `controlRpc(${request.kind}) to role '${node.role}': `
-          + `timed out after ${controlRpcMs}ms${describeTimeFactor()}`,
-        ));
+        reject(
+          new Error(
+            `controlRpc(${request.kind}) to role '${node.role}': ` + `timed out after ${controlRpcMs}ms${describeTimeFactor()}`,
+          ),
+        );
       }, controlRpcMs);
       this.pending.set(requestId, {
         role: node.role,

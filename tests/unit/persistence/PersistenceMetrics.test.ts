@@ -52,13 +52,10 @@ const metricsSystemOf = (config?: ConfigObject) => {
 };
 
 /** Every sample of `family` whose labels carry each pair in `labels`. */
-function samplesOf(
-  registry: MetricsRegistry,
-  family: string,
-  labels: Readonly<Record<string, string>> = {},
-): MetricSample[] {
-  return registry.collect().filter((sample) => sample.name === family
-    && Object.entries(labels).every(([key, value]) => sample.labels[key] === value));
+function samplesOf(registry: MetricsRegistry, family: string, labels: Readonly<Record<string, string>> = {}): MetricSample[] {
+  return registry
+    .collect()
+    .filter((sample) => sample.name === family && Object.entries(labels).every(([key, value]) => sample.labels[key] === value));
 }
 
 /** Observations in one histogram series — `0` when the series was never minted. */
@@ -113,18 +110,29 @@ const newObservations = (): Observations => ({ recovered: [], recoveryFailures: 
 
 /** A ledger whose every command is one store-touching step. */
 class Ledger extends PersistentActor<LedgerCommand, DepositedEvent, LedgerState> {
-  constructor(readonly persistenceId: string, private readonly observations: Observations) { super(); }
+  constructor(
+    readonly persistenceId: string,
+    private readonly observations: Observations,
+  ) {
+    super();
+  }
 
-  initialState(): LedgerState { return { balance: 0 }; }
+  initialState(): LedgerState {
+    return { balance: 0 };
+  }
 
   onEvent(state: LedgerState, event: DepositedEvent): LedgerState {
     return { balance: state.balance + event.amount };
   }
 
-  override onRecoveryComplete(): void { this.observations.recovered.push(this.persistenceId); }
+  override onRecoveryComplete(): void {
+    this.observations.recovered.push(this.persistenceId);
+  }
 
   /** Records and returns, so a failed recovery stops the actor instead of restarting it. */
-  override onRecoveryFailure(reason: Error): void { this.observations.recoveryFailures.push(reason); }
+  override onRecoveryFailure(reason: Error): void {
+    this.observations.recoveryFailures.push(reason);
+  }
 
   async onCommand(_state: LedgerState, command: LedgerCommand): Promise<void> {
     await match(command)
@@ -161,7 +169,9 @@ class Ledger extends PersistentActor<LedgerCommand, DepositedEvent, LedgerState>
 class DegradingJournal extends InMemoryJournal {
   appendDelayMs = 0;
 
-  constructor(private readonly scheduler: Scheduler) { super(); }
+  constructor(private readonly scheduler: Scheduler) {
+    super();
+  }
 
   override async append<E>(
     persistenceId: string,
@@ -175,15 +185,21 @@ class DegradingJournal extends InMemoryJournal {
   }
 
   private delayed(delayMs: number): Promise<void> {
-    return new Promise<void>((resolve) => { this.scheduler.scheduleOnceFunction(delayMs, resolve); });
+    return new Promise<void>((resolve) => {
+      this.scheduler.scheduleOnceFunction(delayMs, resolve);
+    });
   }
 }
 
 /** Reads like a healthy journal; every append is refused with the error the test names. */
 class AppendRefusingJournal extends InMemoryJournal {
-  constructor(private readonly refusal: () => Error) { super(); }
+  constructor(private readonly refusal: () => Error) {
+    super();
+  }
 
-  override async append<E>(): Promise<PersistentEvent<E>[]> { throw this.refusal(); }
+  override async append<E>(): Promise<PersistentEvent<E>[]> {
+    throw this.refusal();
+  }
 }
 
 /** A hole in the middle of the stream — what a crash inside a claimed sequence range leaves. */
@@ -196,10 +212,18 @@ class HoledJournal extends InMemoryJournal {
 
 /** Every call throws — the snapshot store is simply gone. */
 class UnreachableSnapshotStore implements SnapshotStore {
-  async save<S>(): Promise<Snapshot<S>> { throw new Error('snapshot store is unreachable'); }
-  async loadLatest<S>(): Promise<Option<Snapshot<S>>> { throw new Error('snapshot store is unreachable'); }
-  async loadBefore<S>(): Promise<Option<Snapshot<S>>> { throw new Error('snapshot store is unreachable'); }
-  async delete(): Promise<void> { throw new Error('snapshot store is unreachable'); }
+  async save<S>(): Promise<Snapshot<S>> {
+    throw new Error('snapshot store is unreachable');
+  }
+  async loadLatest<S>(): Promise<Option<Snapshot<S>>> {
+    throw new Error('snapshot store is unreachable');
+  }
+  async loadBefore<S>(): Promise<Option<Snapshot<S>>> {
+    throw new Error('snapshot store is unreachable');
+  }
+  async delete(): Promise<void> {
+    throw new Error('snapshot store is unreachable');
+  }
 }
 
 /* -------------------------------- the tests -------------------------------- */
@@ -297,9 +321,13 @@ describe('Persistence seam metrics (#1496)', () => {
       await awaitCondition(() => observations.steps.length === 2, { label: 'the losing append settled' });
 
       const holed = new HoledJournal();
-      await holed.append<DepositedEvent>('ledger-holed', [1, 2, 3].map((amount) => ({
-        event: { kind: 'deposited', amount },
-      })), 0);
+      await holed.append<DepositedEvent>(
+        'ledger-holed',
+        [1, 2, 3].map((amount) => ({
+          event: { kind: 'deposited', amount },
+        })),
+        0,
+      );
       extension.configure({ journal: holed });
       system.spawn(() => new Ledger('ledger-holed', observations), 'ledger-holed');
       await awaitCondition(() => observations.recoveryFailures.length === 1, { label: 'the holed replay failed' });
@@ -326,13 +354,17 @@ describe('Persistence seam metrics (#1496)', () => {
       'actor-ts': { 'circuit-breaker': { 'persistence-journal': { 'max-failures': 1, 'call-timeout': '30ms' } } },
     });
     try {
-      await expect(extension.callThroughJournalBreaker('append', () => new Promise<never>(() => {})))
-        .rejects.toBeInstanceOf(CircuitBreakerTimeoutError);
+      await expect(extension.callThroughJournalBreaker('append', () => new Promise<never>(() => {}))).rejects.toBeInstanceOf(
+        CircuitBreakerTimeoutError,
+      );
       expect(extension.journalBreaker!.state).toBe('open');
       let asked = 0;
       for (let i = 0; i < 3; i++) {
-        await expect(extension.callThroughJournalBreaker('append', async () => { asked++; }))
-          .rejects.toBeInstanceOf(CircuitBreakerOpenError);
+        await expect(
+          extension.callThroughJournalBreaker('append', async () => {
+            asked++;
+          }),
+        ).rejects.toBeInstanceOf(CircuitBreakerOpenError);
       }
       expect(asked).toBe(0);
 
@@ -361,9 +393,11 @@ describe('Persistence seam metrics (#1496)', () => {
     });
     try {
       for (let i = 0; i < 3; i++) {
-        await expect(extension.callThroughJournalBreaker('append', async () => {
-          throw new JournalUnavailableError('append');
-        })).rejects.toBeInstanceOf(JournalUnavailableError);
+        await expect(
+          extension.callThroughJournalBreaker('append', async () => {
+            throw new JournalUnavailableError('append');
+          }),
+        ).rejects.toBeInstanceOf(JournalUnavailableError);
       }
       // The list decides what trips the breaker; the counter reports what happened.
       expect(extension.journalBreaker!.state).toBe('closed');
@@ -373,7 +407,7 @@ describe('Persistence seam metrics (#1496)', () => {
     }
   });
 
-  test('a snapshot store that cannot answer is counted on the snapshot families, never the journal\'s', async () => {
+  test("a snapshot store that cannot answer is counted on the snapshot families, never the journal's", async () => {
     const { system, registry, extension } = metricsSystemOf({
       'actor-ts': { persistence: { 'snapshot-is-optional': true } },
     });
@@ -434,9 +468,11 @@ describe('Persistence breaker-state gauge (#1496)', () => {
       expect(breakerStateOf(registry, 'journal')).toBe(0);
       expect(breakerStateOf(registry, 'snapshot')).toBe(0);
 
-      await expect(extension.callThroughJournalBreaker('append', async () => {
-        throw new JournalUnavailableError('append');
-      })).rejects.toBeInstanceOf(JournalUnavailableError);
+      await expect(
+        extension.callThroughJournalBreaker('append', async () => {
+          throw new JournalUnavailableError('append');
+        }),
+      ).rejects.toBeInstanceOf(JournalUnavailableError);
       expect(breakerStateOf(registry, 'journal')).toBe(2);
       expect(breakerStateOf(registry, 'snapshot')).toBe(0);
 
@@ -585,7 +621,7 @@ describe('Persistence breaker-state gauge (#1496)', () => {
  * reached `onSecondWriterDetected` — and failed every recovery although the
  * journal held the data.
  */
-describe('A registry that refuses a write never changes a store call\'s outcome (#1496)', () => {
+describe("A registry that refuses a write never changes a store call's outcome (#1496)", () => {
   /** The needle of the one warning a refusing registry is reported with. */
   const REFUSAL_NEEDLE = 'the metrics registry refused';
 
@@ -603,38 +639,54 @@ describe('A registry that refuses a write never changes a store call\'s outcome 
     return { system, registry, log, extension: system.extension(PersistenceExtensionId) };
   };
 
-  const latencyTakenAsCounter = (registry: MetricsRegistry): void => { registry.counter(JOURNAL_LATENCY); };
-  const failuresTakenAsGauge = (registry: MetricsRegistry): void => { registry.gauge(JOURNAL_FAILURES); };
-  const breakerStateTakenAsCounter = (registry: MetricsRegistry): void => { registry.counter(BREAKER_STATE); };
+  const latencyTakenAsCounter = (registry: MetricsRegistry): void => {
+    registry.counter(JOURNAL_LATENCY);
+  };
+  const failuresTakenAsGauge = (registry: MetricsRegistry): void => {
+    registry.gauge(JOURNAL_FAILURES);
+  };
+  const breakerStateTakenAsCounter = (registry: MetricsRegistry): void => {
+    registry.counter(BREAKER_STATE);
+  };
 
   const refusalsLogged = (log: RecordingLogger): string[] =>
-    log.records.filter((record) => record.level === 'warn' && record.message.includes(REFUSAL_NEEDLE))
+    log.records
+      .filter((record) => record.level === 'warn' && record.message.includes(REFUSAL_NEEDLE))
       .map((record) => record.message);
 
   test('a completed call returns its value, and the store is asked once', async () => {
     const { system, extension } = refusingSystemOf(latencyTakenAsCounter);
     try {
       let asked = 0;
-      await expect(extension.callThroughJournalBreaker('append', async () => {
-        asked++;
-        return 'appended';
-      })).resolves.toBe('appended');
+      await expect(
+        extension.callThroughJournalBreaker('append', async () => {
+          asked++;
+          return 'appended';
+        }),
+      ).resolves.toBe('appended');
       expect(asked).toBe(1);
     } finally {
       await system.terminate();
     }
   });
 
-  test('a failed call rejects with the store\'s own error, whichever family refuses', async () => {
+  test("a failed call rejects with the store's own error, whichever family refuses", async () => {
     for (const claim of [latencyTakenAsCounter, failuresTakenAsGauge]) {
       const { system, extension } = refusingSystemOf(claim);
       try {
         const outage = new JournalUnavailableError('append');
-        await expect(extension.callThroughJournalBreaker('append', async () => { throw outage; })).rejects.toBe(outage);
+        await expect(
+          extension.callThroughJournalBreaker('append', async () => {
+            throw outage;
+          }),
+        ).rejects.toBe(outage);
 
         const ownership = new JournalConcurrencyError('ledger-1', 1, 2);
-        await expect(extension.callThroughJournalBreaker('append', async () => { throw ownership; }))
-          .rejects.toBe(ownership);
+        await expect(
+          extension.callThroughJournalBreaker('append', async () => {
+            throw ownership;
+          }),
+        ).rejects.toBe(ownership);
       } finally {
         await system.terminate();
       }
@@ -651,10 +703,15 @@ describe('A registry that refuses a write never changes a store call\'s outcome 
       await expect(extension.callThroughSnapshotBreaker('load', async () => 'loaded')).resolves.toBe('loaded');
 
       const outage = new JournalUnavailableError('append');
-      await expect(extension.callThroughJournalBreaker('append', async () => { throw outage; })).rejects.toBe(outage);
+      await expect(
+        extension.callThroughJournalBreaker('append', async () => {
+          throw outage;
+        }),
+      ).rejects.toBe(outage);
       expect(extension.journalBreaker!.state).toBe('open');
-      await expect(extension.callThroughJournalBreaker('append', async () => 'refused'))
-        .rejects.toBeInstanceOf(CircuitBreakerOpenError);
+      await expect(extension.callThroughJournalBreaker('append', async () => 'refused')).rejects.toBeInstanceOf(
+        CircuitBreakerOpenError,
+      );
     } finally {
       await system.terminate();
     }
@@ -704,8 +761,12 @@ describe('A registry that refuses a write never changes a store call\'s outcome 
       throw new Error('the log sink is down');
     }
 
-    withSource(): Logger { return this; }
-    withFields(): Logger { return this; }
+    withSource(): Logger {
+      return this;
+    }
+    withFields(): Logger {
+      return this;
+    }
   }
 
   test('a log sink that throws on the report cannot change the outcome either', async () => {
@@ -717,7 +778,11 @@ describe('A registry that refuses a write never changes a store call\'s outcome 
     try {
       await expect(extension.callThroughJournalBreaker('append', async () => 'appended')).resolves.toBe('appended');
       const outage = new JournalUnavailableError('append');
-      await expect(extension.callThroughJournalBreaker('append', async () => { throw outage; })).rejects.toBe(outage);
+      await expect(
+        extension.callThroughJournalBreaker('append', async () => {
+          throw outage;
+        }),
+      ).rejects.toBe(outage);
       // The report was made, and refused, rather than never attempted.
       expect(log.refusedReports).toBe(1);
     } finally {
@@ -734,7 +799,10 @@ describe('A registry that refuses a write never changes a store call\'s outcome 
     try {
       for (let i = 0; i < 3; i++) {
         await extension.callThroughJournalBreaker('append', async () => 'appended');
-        await extension.callThroughJournalBreaker('append', async () => { throw new JournalUnavailableError('append'); })
+        await extension
+          .callThroughJournalBreaker('append', async () => {
+            throw new JournalUnavailableError('append');
+          })
           .catch(() => undefined);
       }
 

@@ -1,15 +1,8 @@
 import type { Journal } from '../Journal.js';
-import {
-  JournalConcurrencyError,
-  type JournalEntry,
-  type PersistentEvent,
-} from '../JournalTypes.js';
+import { JournalConcurrencyError, type JournalEntry, type PersistentEvent } from '../JournalTypes.js';
 import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
-import {
-  assertStringPersistenceId,
-  assertValidPersistenceId,
-} from '../storage/PersistenceIdValidator.js';
+import { assertStringPersistenceId, assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
 import { assertValidEntryTags } from '../storage/TagValidator.js';
 import {
   buildMongoResource,
@@ -20,11 +13,7 @@ import {
 } from './MongoClient.js';
 import { DEFAULT_EVENTS_TABLE } from '../Constants.js';
 import { MongoStore } from './MongoStore.js';
-import {
-  MongoJournalOptionsValidator,
-  type MongoJournalOptions,
-  type MongoJournalOptionsType,
-} from './MongoJournalOptions.js';
+import { MongoJournalOptionsValidator, type MongoJournalOptions, type MongoJournalOptionsType } from './MongoJournalOptions.js';
 
 /** One event document.  `payload` is JSON text — see the class docblock. */
 type EventDocument = {
@@ -98,7 +87,7 @@ export class MongoJournal extends MongoStore implements Journal {
   private readonly _serializer?: SerializerSource;
 
   constructor(options: MongoJournalOptions = {}) {
-    const resolvedOptions = (options as MongoJournalOptionsType);
+    const resolvedOptions = options as MongoJournalOptionsType;
     new MongoJournalOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'MongoJournal',
@@ -112,7 +101,9 @@ export class MongoJournal extends MongoStore implements Journal {
   }
 
   /** The configured payload serializer — read by `MongoQuery` so tag reads decode like the journal. */
-  get serializer(): SerializerSource | undefined { return this._serializer; }
+  get serializer(): SerializerSource | undefined {
+    return this._serializer;
+  }
 
   protected async createIndexes(database: MongoDatabaseLike): Promise<void> {
     // Unique, and load-bearing: this index IS the concurrency backstop.
@@ -211,11 +202,7 @@ export class MongoJournal extends MongoStore implements Journal {
       // check don't rewind once the highest events are compacted away.  `$max`
       // is the monotonic update — it writes only when the new value is greater,
       // which is exactly `GREATEST` in the SQL dialects.
-      await this.meta(database).updateOne(
-        { _id: persistenceId },
-        { $max: { deletedTo: toSeq } },
-        { upsert: true },
-      );
+      await this.meta(database).updateOne({ _id: persistenceId }, { $max: { deletedTo: toSeq } }, { upsert: true });
     } catch (e) {
       this.fail('delete', e);
     }
@@ -226,11 +213,7 @@ export class MongoJournal extends MongoStore implements Journal {
     assertStringPersistenceId(persistenceId, 'MongoJournal.raiseCompactionMark');
     const { database } = await this.ensureOpen();
     try {
-      await this.meta(database).updateOne(
-        { _id: persistenceId },
-        { $max: { deletedTo: throughSeq } },
-        { upsert: true },
-      );
+      await this.meta(database).updateOne({ _id: persistenceId }, { $max: { deletedTo: throughSeq } }, { upsert: true });
     } catch (e) {
       this.fail('raiseCompactionMark', e);
     }
@@ -271,11 +254,7 @@ export class MongoJournal extends MongoStore implements Journal {
 
   /** Highest sequence number ever written — the events head or the compaction mark. */
   private async readHead(database: MongoDatabaseLike, persistenceId: string): Promise<number> {
-    const [head] = await this.eventDocuments(database)
-      .find({ persistenceId })
-      .sort({ sequenceNr: -1 })
-      .limit(1)
-      .toArray();
+    const [head] = await this.eventDocuments(database).find({ persistenceId }).sort({ sequenceNr: -1 }).limit(1).toArray();
     const mark = await this.meta(database).findOne({ _id: persistenceId });
     return Math.max(Number(head?.sequenceNr ?? 0), Number(mark?.deletedTo ?? 0));
   }
@@ -291,13 +270,16 @@ export class MongoJournal extends MongoStore implements Journal {
 }
 
 /** Shared row mapping — also used by `MongoQuery`. */
-export function toPersistentEvent<E>(document: {
-  persistenceId: string;
-  sequenceNr: number | unknown;
-  payload: string;
-  tags?: ReadonlyArray<string>;
-  timestamp: number | unknown;
-}, serializer?: SerializerSource): PersistentEvent<E> {
+export function toPersistentEvent<E>(
+  document: {
+    persistenceId: string;
+    sequenceNr: number | unknown;
+    payload: string;
+    tags?: ReadonlyArray<string>;
+    timestamp: number | unknown;
+  },
+  serializer?: SerializerSource,
+): PersistentEvent<E> {
   return {
     persistenceId: document.persistenceId,
     sequenceNr: Number(document.sequenceNr),

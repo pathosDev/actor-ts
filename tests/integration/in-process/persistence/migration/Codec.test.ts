@@ -9,17 +9,9 @@
  *     reverse on decode.
  */
 import { describe, expect, test } from 'bun:test';
-import {
-  composeCodecs,
-  jsonCodec,
-  zodCodec,
-  type ParserLike,
-} from '../../../../../src/persistence/migration/Codec.js';
+import { composeCodecs, jsonCodec, zodCodec, type ParserLike } from '../../../../../src/persistence/migration/Codec.js';
 import { defaultsAdapter } from '../../../../../src/persistence/migration/DefaultsAdapter.js';
-import {
-  validatedEventAdapter,
-  validatedSnapshotAdapter,
-} from '../../../../../src/persistence/migration/ValidatedAdapter.js';
+import { validatedEventAdapter, validatedSnapshotAdapter } from '../../../../../src/persistence/migration/ValidatedAdapter.js';
 
 /** Tiny hand-rolled `parse` validator standing in for Zod. */
 function strictNumberAmount(): ParserLike<{ amount: number; currency: 'USD' | 'EUR' }> {
@@ -103,7 +95,9 @@ describe('validatedEventAdapter', () => {
     const out = adapter.toJournal({ amount: 100, currency: 'USD' });
     expect(out.payload).toEqual({ amount: 100, currency: 'USD' });
     const back = adapter.fromJournal({
-      manifest: 'Tx.Deposited', version: 1, payload: { amount: 100, currency: 'USD' },
+      manifest: 'Tx.Deposited',
+      version: 1,
+      payload: { amount: 100, currency: 'USD' },
     });
     expect(back).toEqual({ amount: 100, currency: 'USD' });
   });
@@ -134,7 +128,9 @@ describe('validatedEventAdapter', () => {
     const adapter = validatedEventAdapter(inner, zodCodec(strictNumberAmount()));
     try {
       adapter.fromJournal({
-        manifest: 'Tx.Deposited', version: 1, payload: { amount: 'corrupt', currency: 'USD' },
+        manifest: 'Tx.Deposited',
+        version: 1,
+        payload: { amount: 'corrupt', currency: 'USD' },
       });
       expect.unreachable();
     } catch (err) {
@@ -149,14 +145,12 @@ describe('validatedEventAdapter', () => {
       currentVersion: 1,
       defaults: {},
     });
-    const adapter = validatedEventAdapter(
-      inner,
-      zodCodec(strictNumberAmount()),
-      { previewWire: (_w) => '<redacted>' },
-    );
+    const adapter = validatedEventAdapter(inner, zodCodec(strictNumberAmount()), { previewWire: (_w) => '<redacted>' });
     try {
       adapter.fromJournal({
-        manifest: 'Tx.Deposited', version: 1, payload: { amount: 'bad', currency: 'USD' },
+        manifest: 'Tx.Deposited',
+        version: 1,
+        payload: { amount: 'bad', currency: 'USD' },
       });
       expect.unreachable();
     } catch (err) {

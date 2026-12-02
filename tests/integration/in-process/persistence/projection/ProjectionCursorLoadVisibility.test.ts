@@ -104,12 +104,24 @@ class CapturingLogger implements Logger {
     this.records.push({ level, message, detail: args.map(renderArgument).join(' | ') });
   }
 
-  debug(message: string, ...args: unknown[]): void { this.push('debug', message, args); }
-  info(message: string, ...args: unknown[]): void { this.push('info', message, args); }
-  warn(message: string, ...args: unknown[]): void { this.push('warn', message, args); }
-  error(message: string, ...args: unknown[]): void { this.push('error', message, args); }
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  debug(message: string, ...args: unknown[]): void {
+    this.push('debug', message, args);
+  }
+  info(message: string, ...args: unknown[]): void {
+    this.push('info', message, args);
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.push('warn', message, args);
+  }
+  error(message: string, ...args: unknown[]): void {
+    this.push('error', message, args);
+  }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 
   /**
    * The projection's own error records — whose **message** names it as
@@ -167,9 +179,7 @@ function newFixture(name: string): Fixture {
 }
 
 function pollFailures(system: ActorSystem, projection: string): number {
-  return metricsOf(system)
-    .counter('persistence_projection_failures_total', { projection, reason: 'poll' })
-    .value;
+  return metricsOf(system).counter('persistence_projection_failures_total', { projection, reason: 'poll' }).value;
 }
 
 function stalledGauge(system: ActorSystem, projection: string): number {
@@ -192,7 +202,9 @@ describe('ProjectionActor — a refused cursor key is visible to the operator', 
       .withQuery(fixture.query)
       .withOffsetStore(offsetStore)
       .withPersistenceId('alice')
-      .withHandle((event) => { controlSeen.push(event.event.n); })
+      .withHandle((event) => {
+        controlSeen.push(event.event.n);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const controlRef = ProjectionActor.byPersistenceId<{ n: number }>(fixture.system, controlOptions);
 
@@ -202,7 +214,9 @@ describe('ProjectionActor — a refused cursor key is visible to the operator', 
       .withQuery(fixture.query)
       .withOffsetStore(offsetStore)
       .withPersistenceId(LONG_PERSISTENCE_ID)
-      .withHandle((event) => { subjectSeen.push(event.event.n); })
+      .withHandle((event) => {
+        subjectSeen.push(event.event.n);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const subjectRef = ProjectionActor.byPersistenceId<{ n: number }>(fixture.system, subjectOptions);
 
@@ -249,7 +263,9 @@ describe('ProjectionActor — a refused cursor key is visible to the operator', 
       .withQuery(fixture.query)
       .withOffsetStore(offsetStore)
       .withPersistenceId('counter')
-      .withHandle((event) => { seen.push(event.event.n); })
+      .withHandle((event) => {
+        seen.push(event.event.n);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const ref = ProjectionActor.byPersistenceId<{ n: number }>(fixture.system, projectionOptions);
 

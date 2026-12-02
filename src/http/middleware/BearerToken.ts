@@ -78,8 +78,7 @@ export function BearerTokenAuth(options: BearerTokenAuthOptions): Middleware {
     // constant-time only when buffers are the same length, so we
     // length-mismatch any mismatched-length comparison after a probe.
     for (const candidate of expected) {
-      const equal = candidate.length === presented.length
-        && timingSafeEqual(candidate, presented);
+      const equal = candidate.length === presented.length && timingSafeEqual(candidate, presented);
       // OR the result without short-circuiting.  `||=` on a boolean
       // doesn't short-circuit at the bytecode level here because both
       // operands are already evaluated above.

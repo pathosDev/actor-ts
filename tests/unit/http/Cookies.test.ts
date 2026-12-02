@@ -92,8 +92,9 @@ describe('serializeCookie', () => {
     expect(() => serializeCookie('__Host-x', 'v', { secure: false })).toThrow(/__Host-/);
     expect(() => serializeCookie('__Host-x', 'v', { path: '/nested' })).toThrow(/__Host-/);
     expect(() => serializeCookie('__Host-x', 'v', { domain: 'x.com' })).toThrow(/__Host-/);
-    expect(serializeCookie('__Host-x', 'v', { secure: true, path: '/' }))
-      .toBe('__Host-x=v; Path=/; HttpOnly; Secure; SameSite=Lax');
+    expect(serializeCookie('__Host-x', 'v', { secure: true, path: '/' })).toBe(
+      '__Host-x=v; Path=/; HttpOnly; Secure; SameSite=Lax',
+    );
   });
 
   test('rejects a non-integer Max-Age', () => {

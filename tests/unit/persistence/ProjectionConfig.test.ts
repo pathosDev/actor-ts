@@ -71,50 +71,40 @@ describe('readProjectionOptionsFromConfig', () => {
   });
 
   test('reads each leaf on its own, leaving the others absent', () => {
-    expectExactOptions(
-      readProjectionOptionsFromConfig(hocon('actor-ts.projection { recovery-strategy = "retry-and-skip" }')),
-      { recoveryStrategy: 'retry-and-skip' },
-    );
+    expectExactOptions(readProjectionOptionsFromConfig(hocon('actor-ts.projection { recovery-strategy = "retry-and-skip" }')), {
+      recoveryStrategy: 'retry-and-skip',
+    });
 
-    expectExactOptions(
-      readProjectionOptionsFromConfig(hocon('actor-ts.projection { max-retries = 7 }')),
-      { maxRetries: 7 },
-    );
+    expectExactOptions(readProjectionOptionsFromConfig(hocon('actor-ts.projection { max-retries = 7 }')), { maxRetries: 7 });
 
-    expectExactOptions(
-      readProjectionOptionsFromConfig(hocon('actor-ts.projection { retry-backoff = 250ms }')),
-      { retryBackoffMs: 250 },
-    );
+    expectExactOptions(readProjectionOptionsFromConfig(hocon('actor-ts.projection { retry-backoff = 250ms }')), {
+      retryBackoffMs: 250,
+    });
 
-    expectExactOptions(
-      readProjectionOptionsFromConfig(hocon('actor-ts.projection { max-retry-backoff = 2m }')),
-      { maxRetryBackoffMs: 120_000 },
-    );
+    expectExactOptions(readProjectionOptionsFromConfig(hocon('actor-ts.projection { max-retry-backoff = 2m }')), {
+      maxRetryBackoffMs: 120_000,
+    });
 
-    expectExactOptions(
-      readProjectionOptionsFromConfig(hocon('actor-ts.projection { poll-interval = 1500ms }')),
-      { pollIntervalMs: 1_500 },
-    );
+    expectExactOptions(readProjectionOptionsFromConfig(hocon('actor-ts.projection { poll-interval = 1500ms }')), {
+      pollIntervalMs: 1_500,
+    });
 
-    expectExactOptions(
-      readProjectionOptionsFromConfig(hocon('actor-ts.projection { group-after-envelopes = 50 }')),
-      { groupAfterEnvelopes: 50 },
-    );
+    expectExactOptions(readProjectionOptionsFromConfig(hocon('actor-ts.projection { group-after-envelopes = 50 }')), {
+      groupAfterEnvelopes: 50,
+    });
 
-    expectExactOptions(
-      readProjectionOptionsFromConfig(hocon('actor-ts.projection { lookback-window = 90s }')),
-      { lookbackWindowMs: 90_000 },
-    );
+    expectExactOptions(readProjectionOptionsFromConfig(hocon('actor-ts.projection { lookback-window = 90s }')), {
+      lookbackWindowMs: 90_000,
+    });
   });
 
   test('an unquoted strategy resolves too — a hyphenated bare word is a HOCON string', () => {
     // reference.conf quotes it, but nothing forces an operator to, and the
     // hyphens make `retry-and-skip` look like arithmetic until you know the
     // parser treats an unquoted value as text to end-of-line.
-    expectExactOptions(
-      readProjectionOptionsFromConfig(hocon('actor-ts.projection { recovery-strategy = retry-and-skip }')),
-      { recoveryStrategy: 'retry-and-skip' },
-    );
+    expectExactOptions(readProjectionOptionsFromConfig(hocon('actor-ts.projection { recovery-strategy = retry-and-skip }')), {
+      recoveryStrategy: 'retry-and-skip',
+    });
   });
 
   test('the shipped reference block reads back as the built-in defaults', () => {
@@ -143,8 +133,9 @@ describe('readProjectionOptionsFromConfig', () => {
     const malformed = hocon('actor-ts.projection { max-retries = 2, group-after-envelopes = 2.5 }');
     expectExactOptions(readProjectionOptionsFromConfig(malformed, 'handle'), { maxRetries: 2 });
     // ...and is refused by key wherever it does apply.
-    expect(() => readProjectionOptionsFromConfig(malformed, 'handleGroup'))
-      .toThrow('Config at "actor-ts.projection.group-after-envelopes" is not a integer (got number)');
+    expect(() => readProjectionOptionsFromConfig(malformed, 'handleGroup')).toThrow(
+      'Config at "actor-ts.projection.group-after-envelopes" is not a integer (got number)',
+    );
   });
 });
 
@@ -152,7 +143,9 @@ describe('readProjectionOptionsFromConfig', () => {
 
 /** Collects dead letters, so a `skip` that HOCON asked for is observable. */
 class DeadLetterCollector extends Actor<unknown> {
-  constructor(private readonly sink: DeadLetter[]) { super(); }
+  constructor(private readonly sink: DeadLetter[]) {
+    super();
+  }
   override onReceive(message: unknown): void {
     if (message instanceof DeadLetter) this.sink.push(message);
   }
@@ -228,19 +221,14 @@ async function settle(): Promise<void> {
 }
 
 function skippedCount(system: ActorSystem, projection: string): number {
-  return metricsOf(system)
-    .counter('persistence_projection_events_skipped_total', { projection })
-    .value;
+  return metricsOf(system).counter('persistence_projection_events_skipped_total', { projection }).value;
 }
 
 /* ------------------------------ precedence ----------------------------- */
 
 describe('actor-ts.projection is the layer between explicit options and the defaults', () => {
   test('HOCON alone turns a handler failure into a skip the built-in default would retry', async () => {
-    const fixture = newFixture(
-      'proj-config-skip',
-      'actor-ts.projection { recovery-strategy = "skip" }',
-    );
+    const fixture = newFixture('proj-config-skip', 'actor-ts.projection { recovery-strategy = "skip" }');
     await fixture.journal.append('poison', [{ event: { n: 1 } }, { event: { n: 2 } }], 0);
 
     const seen: number[] = [];
@@ -254,7 +242,10 @@ describe('actor-ts.projection is the layer between explicit options and the defa
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('poison')
       .withHandle((ev) => {
-        if (ev.event.n === 1) { poisonAttempts++; throw new Error('poison'); }
+        if (ev.event.n === 1) {
+          poisonAttempts++;
+          throw new Error('poison');
+        }
         seen.push(ev.event.n);
       });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
@@ -288,7 +279,10 @@ describe('actor-ts.projection is the layer between explicit options and the defa
       .withPersistenceId('poison')
       .withRecoveryStrategy('retry-and-skip')
       .withHandle((ev) => {
-        if (ev.event.n === 1) { poisonAttempts++; throw new Error('poison'); }
+        if (ev.event.n === 1) {
+          poisonAttempts++;
+          throw new Error('poison');
+        }
         seen.push(ev.event.n);
       });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
@@ -352,7 +346,9 @@ describe('actor-ts.projection.poll-interval drives the tick', () => {
       .withQuery(fixture.query)
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('stream')
-      .withHandle((ev) => { seen.push(ev.event.n); });
+      .withHandle((ev) => {
+        seen.push(ev.event.n);
+      });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
 
     await assertPollCadence(fixture, seen, 250);
@@ -375,7 +371,9 @@ describe('actor-ts.projection.poll-interval drives the tick', () => {
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('stream')
       .withLiveOptions({})
-      .withHandle((ev) => { seen.push(ev.event.n); });
+      .withHandle((ev) => {
+        seen.push(ev.event.n);
+      });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
 
     await assertPollCadence(fixture, seen, 250);
@@ -400,7 +398,9 @@ describe('actor-ts.projection.poll-interval drives the tick', () => {
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('stream')
       .withLiveOptions({ pollIntervalMs: undefined })
-      .withHandle((ev) => { seen.push(ev.event.n); });
+      .withHandle((ev) => {
+        seen.push(ev.event.n);
+      });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
 
     await assertPollCadence(fixture, seen, 250);
@@ -420,7 +420,9 @@ describe('actor-ts.projection.poll-interval drives the tick', () => {
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('stream')
       .withLiveOptions({ pollIntervalMs: 60 })
-      .withHandle((ev) => { seen.push(ev.event.n); });
+      .withHandle((ev) => {
+        seen.push(ev.event.n);
+      });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
 
     await assertPollCadence(fixture, seen, 60);
@@ -456,7 +458,9 @@ describe('actor-ts.projection.group-after-envelopes sizes the groups of a groupe
       .withQuery(fixture.query)
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('stream')
-      .withHandleGroup((events) => { groups.push(events.map((ev) => ev.event.n)); });
+      .withHandleGroup((events) => {
+        groups.push(events.map((ev) => ev.event.n));
+      });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
 
     await waitFor(() => groups.flat().length === 7);
@@ -479,7 +483,9 @@ describe('actor-ts.projection.group-after-envelopes sizes the groups of a groupe
       .withQuery(fixture.query)
       .withOffsetStore(fixture.offsetStore)
       .withTag('orders')
-      .withHandleGroup((events) => { groups.push(events.map((ev) => ev.event.n)); });
+      .withHandleGroup((events) => {
+        groups.push(events.map((ev) => ev.event.n));
+      });
     const ref = ProjectionActor.byTag<CountedEvent>(fixture.system, projectionOptions);
 
     await waitFor(() => groups.flat().length === 7);
@@ -500,11 +506,16 @@ describe('actor-ts.projection.group-after-envelopes sizes the groups of a groupe
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('stream')
       .withGroupAfterEnvelopes(5)
-      .withHandleGroup((events) => { groups.push(events.map((ev) => ev.event.n)); });
+      .withHandleGroup((events) => {
+        groups.push(events.map((ev) => ev.event.n));
+      });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
 
     await waitFor(() => groups.flat().length === 7);
-    expect(groups).toEqual([[1, 2, 3, 4, 5], [6, 7]]);
+    expect(groups).toEqual([
+      [1, 2, 3, 4, 5],
+      [6, 7],
+    ]);
 
     ref.stop();
     await fixture.system.terminate();
@@ -524,10 +535,13 @@ describe('actor-ts.projection.group-after-envelopes sizes the groups of a groupe
       .withQuery(fixture.query)
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('stream')
-      .withHandle((ev) => { calls.push(ev.event.n); });
+      .withHandle((ev) => {
+        calls.push(ev.event.n);
+      });
     let ref: ReturnType<typeof ProjectionActor.byPersistenceId> | undefined;
-    expect(() => { ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions); })
-      .not.toThrow();
+    expect(() => {
+      ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
+    }).not.toThrow();
 
     await waitFor(() => calls.length === 7);
     await settle();
@@ -552,10 +566,7 @@ describe('a bad HOCON value is rejected like a bad explicit option', () => {
   }
 
   test('an unknown recovery-strategy throws OptionsError out of the static factory', async () => {
-    const fixture = newFixture(
-      'proj-config-bad-strategy',
-      'actor-ts.projection { recovery-strategy = "nonsense" }',
-    );
+    const fixture = newFixture('proj-config-bad-strategy', 'actor-ts.projection { recovery-strategy = "nonsense" }');
 
     // Out of the *factory*, synchronously — not as a supervised actor failure
     // that would hand the caller a ref which never works.
@@ -570,20 +581,13 @@ describe('a bad HOCON value is rejected like a bad explicit option', () => {
     // `retry-backoff`: the cap is checked on the MERGED settings, so raising
     // only the delay puts 90 s against reference.conf's 60 s and stops every
     // projection in the process — from a config file, with no code change.
-    const fixture = newFixture(
-      'proj-config-uncapped',
-      'actor-ts.projection { retry-backoff = 90s }',
-    );
+    const fixture = newFixture('proj-config-uncapped', 'actor-ts.projection { retry-backoff = 90s }');
 
     expect(() => spawnWith(fixture, 'uncapped-proj')).toThrow(OptionsError);
-    expect(() => spawnWith(fixture, 'uncapped-proj'))
-      .toThrow(/maxRetryBackoffMs must be >= retryBackoffMs \(90000\)/);
+    expect(() => spawnWith(fixture, 'uncapped-proj')).toThrow(/maxRetryBackoffMs must be >= retryBackoffMs \(90000\)/);
 
     // And raising the cap with it is all the operator has to do.
-    const capped = newFixture(
-      'proj-config-capped',
-      'actor-ts.projection { retry-backoff = 90s, max-retry-backoff = 120s }',
-    );
+    const capped = newFixture('proj-config-capped', 'actor-ts.projection { retry-backoff = 90s, max-retry-backoff = 120s }');
     expect(() => spawnWith(capped, 'capped-proj')).not.toThrow();
 
     await fixture.system.terminate();
@@ -591,10 +595,7 @@ describe('a bad HOCON value is rejected like a bad explicit option', () => {
   });
 
   test('a group-after-envelopes below 1 stops every grouped projection and no handle projection', async () => {
-    const fixture = newFixture(
-      'proj-config-bad-group',
-      'actor-ts.projection { group-after-envelopes = 0 }',
-    );
+    const fixture = newFixture('proj-config-bad-group', 'actor-ts.projection { group-after-envelopes = 0 }');
     const spawnGrouped = (): void => {
       const projectionOptions = ByPersistenceIdProjectionOptions.create<CountedEvent>()
         .withName('bad-group-proj')
@@ -618,7 +619,10 @@ describe('a bad HOCON value is rejected like a bad explicit option', () => {
   // A value no integer reader accepts fails where the leaf is read rather
   // than in the validator, so this is the case that shows where that is.
   // Read for every projection, a malformed leaf refused `handle` ones too.
-  for (const [label, value] of [['a fraction', '2.5'], ['a word', 'lots']] as const) {
+  for (const [label, value] of [
+    ['a fraction', '2.5'],
+    ['a word', 'lots'],
+  ] as const) {
     test(`a group-after-envelopes that is ${label} leaves a handle projection running`, async () => {
       const fixture = newFixture(
         `proj-config-malformed-group-handle-${value}`,
@@ -632,14 +636,18 @@ describe('a bad HOCON value is rejected like a bad explicit option', () => {
         .withQuery(fixture.query)
         .withOffsetStore(fixture.offsetStore)
         .withPersistenceId('stream')
-        .withHandle((event) => { delivered.push(`pid#${event.event.n}`); });
+        .withHandle((event) => {
+          delivered.push(`pid#${event.event.n}`);
+        });
       ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, byPersistenceIdOptions);
       const byTagOptions = ByTagProjectionOptions.create<CountedEvent>()
         .withName('malformed-group-handle-tag')
         .withQuery(fixture.query)
         .withOffsetStore(fixture.offsetStore)
         .withTag('orders')
-        .withHandle((event) => { delivered.push(`tag#${event.event.n}`); });
+        .withHandle((event) => {
+          delivered.push(`tag#${event.event.n}`);
+        });
       ProjectionActor.byTag<CountedEvent>(fixture.system, byTagOptions);
 
       await waitFor(() => delivered.length === 4);
@@ -707,11 +715,7 @@ const STORED_CURSOR_STAMP_MS = 100_000;
  * list, which is what makes the read start `lookbackWindowMs` behind it — a
  * plain offset would be an inclusive floor and pin the read to the cursor.
  */
-async function firstReadStamp(
-  fixture: Fixture,
-  name: string,
-  lookbackWindowMs?: number,
-): Promise<number> {
+async function firstReadStamp(fixture: Fixture, name: string, lookbackWindowMs?: number): Promise<number> {
   await fixture.offsetStore.saveOffset(name, 'orders', {
     timestamp: STORED_CURSOR_STAMP_MS,
     persistenceId: 'stream',
@@ -737,7 +741,7 @@ async function firstReadStamp(
   return readFrom[0]!;
 }
 
-describe('actor-ts.projection.lookback-window sizes a by-tag projection\'s re-read', () => {
+describe("actor-ts.projection.lookback-window sizes a by-tag projection's re-read", () => {
   test('a projection that names no window re-reads the configured one', async () => {
     const fixture = newFixture('proj-config-lookback', 'actor-ts.projection { lookback-window = 5s }');
     expect(await firstReadStamp(fixture, 'lookback-config')).toBe(STORED_CURSOR_STAMP_MS - 5_000);
@@ -746,8 +750,7 @@ describe('actor-ts.projection.lookback-window sizes a by-tag projection\'s re-re
 
   test('the shipped default applies when neither the projection nor the config names one', async () => {
     const fixture = newFixture('proj-config-lookback-default', '');
-    expect(await firstReadStamp(fixture, 'lookback-default'))
-      .toBe(STORED_CURSOR_STAMP_MS - DEFAULT_TAG_LOOKBACK_WINDOW_MS);
+    expect(await firstReadStamp(fixture, 'lookback-default')).toBe(STORED_CURSOR_STAMP_MS - DEFAULT_TAG_LOOKBACK_WINDOW_MS);
     await fixture.system.terminate();
   });
 

@@ -17,8 +17,7 @@ const IDENTITY: EntityContext = { entityId: 'cart:42', typeName: 'cart', shardId
  * its own polling loop, whose timeout message named neither the condition nor
  * how long it actually waited.
  */
-const waitFor = (pred: () => boolean, label: string): Promise<void> =>
-  awaitCondition(pred, { timeoutMs: 4_000, label });
+const waitFor = (pred: () => boolean, label: string): Promise<void> => awaitCondition(pred, { timeoutMs: 4_000, label });
 
 /**
  * Reports its own sharding identity back to the test.  `entityId`/`entity`
@@ -41,11 +40,17 @@ class ProbeActor extends Actor<string> {
     if (message === 'spawn-child') this.spawnChild();
   }
 
-  readEntityId(): string { return this.entityId; }
+  readEntityId(): string {
+    return this.entityId;
+  }
 
-  readEntity(): EntityContext { return this.entity; }
+  readEntity(): EntityContext {
+    return this.entity;
+  }
 
-  readEntityOption(): Option<EntityContext> { return this.context.entity; }
+  readEntityOption(): Option<EntityContext> {
+    return this.context.entity;
+  }
 
   private spawnChild(): void {
     const child = new ProbeActor();
@@ -86,8 +91,9 @@ describe('ActorOptions.withEntity', () => {
 
   test('the plain-object form is interchangeable with the builder', () => {
     const base = (): ProbeActor => new ProbeActor();
-    expect(actorBlueprintOf(base, { entity: IDENTITY }).entity)
-      .toEqual(actorBlueprintOf(base, ActorOptions.create().withEntity(IDENTITY)).entity);
+    expect(actorBlueprintOf(base, { entity: IDENTITY }).entity).toEqual(
+      actorBlueprintOf(base, ActorOptions.create().withEntity(IDENTITY)).entity,
+    );
   });
 
   test('an actor spawned without options has no identity at all', () => {

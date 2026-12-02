@@ -40,14 +40,11 @@ import { LWWMap } from '../../../../src/crdt/LWWMap.js';
 
 /* --------------------------- public messages --------------------------- */
 
-export type UpdateCommand      = { readonly kind: 'Update';      readonly room: string; readonly username: string; readonly ts: number };
-export type SubscribeCommand   = { readonly kind: 'Subscribe';   readonly room: string; readonly ref: ActorRef<ReceiptsChanged> };
+export type UpdateCommand = { readonly kind: 'Update'; readonly room: string; readonly username: string; readonly ts: number };
+export type SubscribeCommand = { readonly kind: 'Subscribe'; readonly room: string; readonly ref: ActorRef<ReceiptsChanged> };
 export type UnsubscribeCommand = { readonly kind: 'Unsubscribe'; readonly room: string; readonly ref: ActorRef<ReceiptsChanged> };
 
-export type ReadReceiptsCommand =
-  | UpdateCommand
-  | SubscribeCommand
-  | UnsubscribeCommand;
+export type ReadReceiptsCommand = UpdateCommand | SubscribeCommand | UnsubscribeCommand;
 
 export type ReceiptsChanged = {
   readonly kind: 'ReceiptsChanged';
@@ -102,9 +99,9 @@ export class ReadReceiptsActor extends Actor<ReadReceiptsInbox> {
 
   override onReceive(message: ReadReceiptsInbox): void {
     match(message)
-      .with({ kind: 'Update' },                   (m) => this.onUpdate(m))
-      .with({ kind: 'Subscribe' },                (m) => this.onSubscribe(m))
-      .with({ kind: 'Unsubscribe' },              (m) => this.onUnsubscribe(m))
+      .with({ kind: 'Update' }, (m) => this.onUpdate(m))
+      .with({ kind: 'Subscribe' }, (m) => this.onSubscribe(m))
+      .with({ kind: 'Unsubscribe' }, (m) => this.onUnsubscribe(m))
       .with({ kind: 'distributed-data-changed' }, (m) => this.onDistributedDataChanged(m))
       .exhaustive();
   }
@@ -184,8 +181,11 @@ export class ReadReceiptsActor extends Actor<ReadReceiptsInbox> {
     state.lastReceipts = receipts;
     const event: ReceiptsChanged = { kind: 'ReceiptsChanged', room: state.room, receipts };
     for (const subscriber of state.subscribers) {
-      try { subscriber.tell(event); }
-      catch (e) { this.log.warn(`ReadReceipts: subscriber for ${state.room} threw`, e); }
+      try {
+        subscriber.tell(event);
+      } catch (e) {
+        this.log.warn(`ReadReceipts: subscriber for ${state.room} threw`, e);
+      }
     }
   }
 }

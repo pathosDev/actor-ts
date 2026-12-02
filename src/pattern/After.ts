@@ -27,11 +27,7 @@ export interface CancellablePromise<T> extends Promise<T> {
  *   test advance past it instead of waiting it out (#1424).  Either way a delay
  *   longer than one host timer holds (~24.9 days) is waited out in full.
  */
-export function after<T>(
-  delayMs: number,
-  factory: () => Promise<T>,
-  scheduler: Scheduler | null = null,
-): CancellablePromise<T> {
+export function after<T>(delayMs: number, factory: () => Promise<T>, scheduler: Scheduler | null = null): CancellablePromise<T> {
   let timer: Cancellable | ReturnType<typeof setTimeout> | null = null;
   let cancelled = false;
   let rejectOuter: ((err: Error) => void) | null = null;

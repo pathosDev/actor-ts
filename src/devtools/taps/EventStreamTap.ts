@@ -152,10 +152,7 @@ export class EventStreamTap implements DevToolsTap {
       PUBSUB_TOPICS_TIMEOUT_MS,
       'devtools',
     );
-    pubsub.mediator.tell(
-      new GetTopics(reply as unknown as ActorRef) as never,
-      reply as unknown as ActorRef,
-    );
+    pubsub.mediator.tell(new GetTopics(reply as unknown as ActorRef) as never, reply as unknown as ActorRef);
     const current = await reply.promise;
     return { started: true, topics: [...current.topics] };
   }
@@ -164,10 +161,8 @@ export class EventStreamTap implements DevToolsTap {
 
   private startTicking(): void {
     if (this.ticker !== null) return;
-    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.flushIntervalMs,
-      this.flushIntervalMs,
-      () => this.flush(),
+    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(this.flushIntervalMs, this.flushIntervalMs, () =>
+      this.flush(),
     );
   }
 

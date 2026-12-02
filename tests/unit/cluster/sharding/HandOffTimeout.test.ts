@@ -124,8 +124,12 @@ let nextPort = 47_660;
 afterEach(async () => {
   if (running) {
     for (const handOff of running.coordinator.rebalanceInProgress.values()) handOff.timer.cancel();
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
 });
@@ -142,9 +146,7 @@ afterEach(async () => {
  */
 async function startCoordinator(systemName: string): Promise<Harness> {
   const port = nextPort++;
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -262,8 +264,10 @@ function listing(coordinator: CoordinatorInternals): Record<string, number[]> {
 
 /** Shards in flight as `[shardId, region it is being handed off from]`. */
 function inFlight(coordinator: CoordinatorInternals): Array<[number, string]> {
-  return Array.from(coordinator.rebalanceInProgress.entries())
-    .map(([shardId, handOff]): [number, string] => [shardId, nameOf(handOff.from)]);
+  return Array.from(coordinator.rebalanceInProgress.entries()).map(([shardId, handOff]): [number, string] => [
+    shardId,
+    nameOf(handOff.from),
+  ]);
 }
 
 /**
@@ -354,7 +358,7 @@ describe('a hand-off that times out releases the shard from the region it timed 
   });
 });
 
-describe('a hand-off ends only on its own region\'s word (#1467)', () => {
+describe("a hand-off ends only on its own region's word (#1467)", () => {
   test('a completion from a region the hand-off was not sent to ends nothing', async () => {
     // A region refused over its shard count answers every `HandOff` it is sent,
     // and a stale copy told to stand down reports its hand-off too — so a

@@ -1,15 +1,6 @@
 import { Actor } from '../Actor.js';
-import {
-  DurableStateConcurrencyError,
-  type DurableStateRecord,
-  type DurableStateStore,
-} from './DurableStateStore.js';
-import type {
-  CompressionConfig,
-  EncryptionConfig,
-  IntegrityConfig,
-  PersistenceOptions,
-} from './PersistenceOptions.js';
+import { DurableStateConcurrencyError, type DurableStateRecord, type DurableStateStore } from './DurableStateStore.js';
+import type { CompressionConfig, EncryptionConfig, IntegrityConfig, PersistenceOptions } from './PersistenceOptions.js';
 import type { StateAdapter } from './migration/Adapter.js';
 import { decodeState, encodeState } from './migration/Envelope.js';
 import type { DurableStateOptions, DurableStateOptionsType } from './DurableStateOptions.js';
@@ -62,7 +53,9 @@ export abstract class DurableStateActor<Command, S> extends Actor<Command> {
    * `preStart()`.  Strict on read: a non-envelope state with adapter
    * present throws `MigrationError`.  See `src/persistence/migration/`.
    */
-  protected stateAdapter(): StateAdapter<S> | undefined { return undefined; }
+  protected stateAdapter(): StateAdapter<S> | undefined {
+    return undefined;
+  }
 
   /**
    * Per-actor compression — overrides the plugin default.  Default
@@ -76,7 +69,9 @@ export abstract class DurableStateActor<Command, S> extends Actor<Command> {
    * performance hint — so it logs one warning naming the store and the
    * record is written uncompressed (#960).
    */
-  protected compression(): CompressionConfig | undefined { return undefined; }
+  protected compression(): CompressionConfig | undefined {
+    return undefined;
+  }
 
   /**
    * Per-actor encryption — overrides the plugin default.  Used on both
@@ -92,7 +87,9 @@ export abstract class DurableStateActor<Command, S> extends Actor<Command> {
    * treat as having been ciphertext.  `{ mode: 'none' }` is accepted
    * everywhere.
    */
-  protected encryption(): EncryptionConfig | undefined { return undefined; }
+  protected encryption(): EncryptionConfig | undefined {
+    return undefined;
+  }
 
   /**
    * Per-actor body integrity — overrides the plugin default.  Used on the
@@ -107,7 +104,9 @@ export abstract class DurableStateActor<Command, S> extends Actor<Command> {
    * `persistenceOptionSupport` declaration, so a third-party store that
    * declares nothing is treated as unknown and is never refused.
    */
-  protected integrity(): IntegrityConfig | undefined { return undefined; }
+  protected integrity(): IntegrityConfig | undefined {
+    return undefined;
+  }
 
   /**
    * The store this actor actually writes to — the one named in its options,
@@ -125,8 +124,7 @@ export abstract class DurableStateActor<Command, S> extends Actor<Command> {
    */
   protected get store(): DurableStateStore {
     if (!this._store) {
-      this._store = this.options.store
-        ?? this.system.extension(PersistenceExtensionId).durableStateStore;
+      this._store = this.options.store ?? this.system.extension(PersistenceExtensionId).durableStateStore;
     }
     return this._store;
   }
@@ -141,9 +139,7 @@ export abstract class DurableStateActor<Command, S> extends Actor<Command> {
     // the first `persist`: loading with `encryption()` set against a store
     // that cannot decrypt returns a plaintext record the actor then treats
     // as having been ciphertext all along.
-    persistence.assertPersistenceOptionsSupported(
-      'durable-state-store', store, this.persistenceOptions(),
-    );
+    persistence.assertPersistenceOptionsSupported('durable-state-store', store, this.persistenceOptions());
     await this.loadRecord();
   }
 
@@ -156,11 +152,12 @@ export abstract class DurableStateActor<Command, S> extends Actor<Command> {
    */
   private async loadRecord(): Promise<void> {
     const adapter = this.stateAdapter();
-    const loaded = await this.store.load<unknown>(
-      this.options.persistenceId, this.persistenceOptions(),
-    );
+    const loaded = await this.store.load<unknown>(this.options.persistenceId, this.persistenceOptions());
     const option = loaded.toNullable();
-    if (!option) { this._record = null; return; }
+    if (!option) {
+      this._record = null;
+      return;
+    }
     const decoded = decodeState<S>(option.state, adapter);
     this._record = {
       persistenceId: option.persistenceId,
@@ -203,13 +200,11 @@ export abstract class DurableStateActor<Command, S> extends Actor<Command> {
     // Store sees an envelope (or raw value when no adapter).  We re-stamp
     // the local record with the original `next` so callers see the
     // current-version domain shape.
-    const upsertPromise = this.store.upsert<unknown>(
-      this.options.persistenceId,
-      expected,
-      wire,
-      this.persistenceOptions(),
+    const upsertPromise = this.store.upsert<unknown>(this.options.persistenceId, expected, wire, this.persistenceOptions());
+    this._persisting = upsertPromise.then(
+      () => undefined,
+      () => undefined,
     );
-    this._persisting = upsertPromise.then(() => undefined, () => undefined);
     try {
       const record = await upsertPromise;
       const local: DurableStateRecord<S> = {
@@ -234,7 +229,7 @@ export abstract class DurableStateActor<Command, S> extends Actor<Command> {
     } catch (refreshError) {
       this.log.warn(
         `[persistence] '${this.options.persistenceId}': could not re-read the record after a `
-        + 'concurrency conflict — keeping the stale revision until the next conflict retries',
+          + 'concurrency conflict — keeping the stale revision until the next conflict retries',
         { conflict, refreshError },
       );
     }

@@ -49,16 +49,23 @@ type State = StateV2;
 
 class Account extends PersistentActor<Command, Event, State> {
   readonly persistenceId: string;
-  constructor(persistenceId: string, private readonly seen: unknown[]) {
+  constructor(
+    persistenceId: string,
+    private readonly seen: unknown[],
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
-  initialState(): State { return { balance: 0, currency: 'USD' }; }
+  initialState(): State {
+    return { balance: 0, currency: 'USD' };
+  }
   onEvent(s: State, e: Event): State {
     if (e.kind === 'deposited') return { balance: s.balance + e.amount, currency: e.currency };
     return s;
   }
-  override onRecoveryComplete(s: State): void { this.seen.push({ ready: s }); }
+  override onRecoveryComplete(s: State): void {
+    this.seen.push({ ready: s });
+  }
   override eventAdapter(): EventAdapter<Event> {
     return defaultsAdapter<DepositedV2>({
       manifest: 'BankAccount.Deposited',
@@ -73,7 +80,9 @@ class Account extends PersistentActor<Command, Event, State> {
       defaults: { 1: { currency: 'USD' } },
     });
   }
-  override snapshotPolicy() { return everyNEvents<State, Event>(2); }
+  override snapshotPolicy() {
+    return everyNEvents<State, Event>(2);
+  }
   async onCommand(state: State, command: Command): Promise<void> {
     await match(command)
       .with({ kind: 'deposit' }, (c) => this.onDeposit(c))
@@ -82,8 +91,9 @@ class Account extends PersistentActor<Command, Event, State> {
   }
 
   private async onDeposit(command: DepositCommand): Promise<void> {
-    await this.persist({ kind: 'deposited', amount: command.amount, currency: 'EUR' },
-      (s) => { this.seen.push({ balance: s.balance, currency: s.currency }); });
+    await this.persist({ kind: 'deposited', amount: command.amount, currency: 'EUR' }, (s) => {
+      this.seen.push({ balance: s.balance, currency: s.currency });
+    });
   }
 
   private onBalance(state: State): void {
@@ -92,9 +102,7 @@ class Account extends PersistentActor<Command, Event, State> {
 }
 
 function makeSystem(name: string): { system: ActorSystem; journal: InMemoryJournal; snapshots: InMemorySnapshotStore } {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   const journal = new InMemoryJournal();
   const snapshots = new InMemorySnapshotStore();
@@ -129,9 +137,7 @@ describe('PersistentActor — adapter round-trip', () => {
     await system.terminate();
 
     // Restart on the same journal — recovery up-casts envelopes through the adapter.
-    const sys2Options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sys2Options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys2 = ActorSystem.create('rt2', sys2Options);
     const ext2 = sys2.extension(PersistenceExtensionId);
     ext2.setJournal(journal);
@@ -150,10 +156,14 @@ describe('PersistentActor — v1 → v2 upcast on recovery', () => {
   test('legacy v1 envelopes are up-cast through the adapter', async () => {
     const { system, journal } = makeSystem('uc');
     // Pre-populate journal with v1 envelopes (no currency).
-    await journal.append<unknown>('acct-uc', [
-      { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 10 } as DepositedV1 } },
-      { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 5 } as DepositedV1 } },
-    ], 0);
+    await journal.append<unknown>(
+      'acct-uc',
+      [
+        { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 10 } as DepositedV1 } },
+        { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 5 } as DepositedV1 } },
+      ],
+      0,
+    );
 
     const seen: unknown[] = [];
     system.spawn(() => new Account('acct-uc', seen), 'a');
@@ -165,11 +175,15 @@ describe('PersistentActor — v1 → v2 upcast on recovery', () => {
 
   test('mixed v1+v2 stream replays in order with per-event upcasting', async () => {
     const { system, journal } = makeSystem('mix');
-    await journal.append<unknown>('acct-mix', [
-      { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 10 } } },
-      { event: { _v: 2, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 5, currency: 'EUR' } } },
-      { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 3 } } },
-    ], 0);
+    await journal.append<unknown>(
+      'acct-mix',
+      [
+        { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 10 } } },
+        { event: { _v: 2, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 5, currency: 'EUR' } } },
+        { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 3 } } },
+      ],
+      0,
+    );
 
     const seen: unknown[] = [];
     system.spawn(() => new Account('acct-mix', seen), 'a');
@@ -187,15 +201,17 @@ describe('PersistentActor — strict mode', () => {
     const { system, journal } = makeSystem('strict');
     // Pre-populate with a RAW v1 event (no envelope) — what bare-bones older
     // apps would have on disk before adopting the adapter.
-    await journal.append<unknown>('acct-strict', [
-      { event: { kind: 'deposited', amount: 10 } as DepositedV1 },
-    ], 0);
+    await journal.append<unknown>('acct-strict', [{ event: { kind: 'deposited', amount: 10 } as DepositedV1 }], 0);
 
     let recovered: unknown = null;
     let recoveryError: Error | null = null;
     class StrictAccount extends Account {
-      override onRecoveryFailure(e: Error): void { recoveryError = e; }
-      override onRecoveryComplete(s: State): void { recovered = s; }
+      override onRecoveryFailure(e: Error): void {
+        recoveryError = e;
+      }
+      override onRecoveryComplete(s: State): void {
+        recovered = s;
+      }
     }
     system.spawn(() => new StrictAccount('acct-strict', []), 'a');
     await awaitCondition(() => recoveryError !== null, {
@@ -223,8 +239,8 @@ describe('PersistentActor — snapshot adapter', () => {
     // 60: every deposit has to be journalled, and the policy's snapshot has to
     // have been stored.  Either one alone can hold while the other is pending.
     await awaitCondition(
-      async () => (await journal.read<unknown>('acct-snap', 1)).length === 3
-        && (await snapshots.loadLatest<unknown>('acct-snap')).isSome(),
+      async () =>
+        (await journal.read<unknown>('acct-snap', 1)).length === 3 && (await snapshots.loadLatest<unknown>('acct-snap')).isSome(),
       { label: 'all three deposits journalled and a snapshot stored' },
     );
 
@@ -238,9 +254,7 @@ describe('PersistentActor — snapshot adapter', () => {
     await system.terminate();
 
     // Restart — recovery loads the snapshot and continues from there.
-    const sys2Options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sys2Options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys2 = ActorSystem.create('snap2', sys2Options);
     const ext2 = sys2.extension(PersistenceExtensionId);
     ext2.setJournal(journal);
@@ -256,7 +270,9 @@ describe('PersistentActor — snapshot adapter', () => {
     const { system, snapshots } = makeSystem('snap-uc');
     // Pre-populate snapshot at seq=10 with a v1 state envelope.
     await snapshots.save<unknown>('acct-snap-uc', 10, {
-      _v: 1, _t: 'BankAccount.State', _e: { balance: 999 } as StateV1,
+      _v: 1,
+      _t: 'BankAccount.State',
+      _e: { balance: 999 } as StateV1,
     });
     const seen: unknown[] = [];
     system.spawn(() => new Account('acct-snap-uc', seen), 'a');
@@ -276,34 +292,52 @@ describe('PersistentActor — MigrationChain non-additive', () => {
 
   class CentsAccount extends PersistentActor<Command, DepositedV3, ChainState> {
     readonly persistenceId: string;
-    constructor(persistenceId: string, private readonly seen: unknown[]) { super(); this.persistenceId = persistenceId; }
-    initialState(): ChainState { return { balanceCents: 0, currency: 'USD' }; }
+    constructor(
+      persistenceId: string,
+      private readonly seen: unknown[],
+    ) {
+      super();
+      this.persistenceId = persistenceId;
+    }
+    initialState(): ChainState {
+      return { balanceCents: 0, currency: 'USD' };
+    }
     onEvent(s: ChainState, e: DepositedV3): ChainState {
       return { balanceCents: s.balanceCents + e.cents, currency: e.currency };
     }
-    override onRecoveryComplete(s: ChainState): void { this.seen.push({ ready: s }); }
+    override onRecoveryComplete(s: ChainState): void {
+      this.seen.push({ ready: s });
+    }
     override eventAdapter(): EventAdapter<DepositedV3> {
       const chain = MigrationChain.for<DepositedV3>('BankAccount.Deposited', 3)
-        .add({ fromVersion: 1, toVersion: 2,
-               upcast: (v: DepositedV1): DepositedV2 => ({ ...v, currency: 'USD' }) })
-        .add({ fromVersion: 2, toVersion: 3,
-               upcast: (v: DepositedV2): DepositedV3 => ({ kind: v.kind, cents: v.amount * 100, currency: v.currency }) });
+        .add({ fromVersion: 1, toVersion: 2, upcast: (v: DepositedV1): DepositedV2 => ({ ...v, currency: 'USD' }) })
+        .add({
+          fromVersion: 2,
+          toVersion: 3,
+          upcast: (v: DepositedV2): DepositedV3 => ({ kind: v.kind, cents: v.amount * 100, currency: v.currency }),
+        });
       return {
         manifest: () => 'BankAccount.Deposited',
         toJournal: (e) => ({ manifest: 'BankAccount.Deposited', version: 3, payload: e }),
         fromJournal: (s) => chain.upcast(s),
       };
     }
-    async onCommand(_state: ChainState, _command: Command): Promise<void> { /* not exercised */ }
+    async onCommand(_state: ChainState, _command: Command): Promise<void> {
+      /* not exercised */
+    }
   }
 
   test('v1 → v2 → v3 chain converts amount to cents on recovery', async () => {
     const { system, journal } = makeSystem('chain');
-    await journal.append<unknown>('acct-chain', [
-      { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 1 } } },
-      { event: { _v: 2, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 2, currency: 'EUR' } } },
-      { event: { _v: 3, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', cents: 250, currency: 'USD' } } },
-    ], 0);
+    await journal.append<unknown>(
+      'acct-chain',
+      [
+        { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 1 } } },
+        { event: { _v: 2, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 2, currency: 'EUR' } } },
+        { event: { _v: 3, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', cents: 250, currency: 'USD' } } },
+      ],
+      0,
+    );
     const seen: unknown[] = [];
     system.spawn(() => new CentsAccount('acct-chain', seen), 'a');
     await awaitCondition(() => seen.length > 0, { label: 'recovery through the v1→v2→v3 chain completed' });
@@ -317,20 +351,24 @@ describe('PersistentActor — MigrationChain non-additive', () => {
 
 describe('PersistentActor — SQLite e2e with adapter', () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'actor-ts-mig-')); });
-  afterEach(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } });
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'actor-ts-mig-'));
+  });
+  afterEach(() => {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
+  });
 
   test('JSON.stringify round-trip preserves envelope structure', async () => {
     const path = join(dir, 'mig.db');
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(path);
+    const journalOptions = SqliteJournalOptions.create().withPath(path);
     const journal = new SqliteJournal(journalOptions);
-    const snapshotStoreOptions = SqliteSnapshotStoreOptions.create()
-      .withPath(path);
+    const snapshotStoreOptions = SqliteSnapshotStoreOptions.create().withPath(path);
     const snapshots = new SqliteSnapshotStore(snapshotStoreOptions);
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('sqlite-mig', systemOptions);
     const ext = system.extension(PersistenceExtensionId);
     ext.setJournal(journal);
@@ -348,15 +386,11 @@ describe('PersistentActor — SQLite e2e with adapter', () => {
     await snapshots.close();
 
     // Reopen on the SAME files — recovery must succeed.
-    const journal2Options = SqliteJournalOptions.create()
-      .withPath(path);
+    const journal2Options = SqliteJournalOptions.create().withPath(path);
     const journal2 = new SqliteJournal(journal2Options);
-    const snapshots2Options = SqliteSnapshotStoreOptions.create()
-      .withPath(path);
+    const snapshots2Options = SqliteSnapshotStoreOptions.create().withPath(path);
     const snapshots2 = new SqliteSnapshotStore(snapshots2Options);
-    const sys2Options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sys2Options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys2 = ActorSystem.create('sqlite-mig-2', sys2Options);
     sys2.extension(PersistenceExtensionId).setJournal(journal2);
     sys2.extension(PersistenceExtensionId).setSnapshotStore(snapshots2);
@@ -416,18 +450,24 @@ describe('PersistentActor — registry adapter on a foreign manifest', () => {
       super();
       this.persistenceId = persistenceId;
     }
-    initialState(): RegistryState { return { balance: 0, closed: false }; }
-    onEvent(s: RegistryState, e: RegistryEvent): RegistryState {
-      return e.kind === 'deposited'
-        ? { ...s, balance: s.balance + e.amount }
-        : { ...s, closed: true };
+    initialState(): RegistryState {
+      return { balance: 0, closed: false };
     }
-    override onRecoveryComplete(s: RegistryState): void { this.seen.push({ ready: s }); }
-    override onRecoveryFailure(e: Error): void { this.failures.push(e); }
+    onEvent(s: RegistryState, e: RegistryEvent): RegistryState {
+      return e.kind === 'deposited' ? { ...s, balance: s.balance + e.amount } : { ...s, closed: true };
+    }
+    override onRecoveryComplete(s: RegistryState): void {
+      this.seen.push({ ready: s });
+    }
+    override onRecoveryFailure(e: Error): void {
+      this.failures.push(e);
+    }
     override eventAdapter(): EventAdapter<RegistryEvent> {
       return this.registry.eventAdapter<RegistryEvent>('Account.Deposited');
     }
-    async onCommand(_state: RegistryState, _command: Command): Promise<void> { /* not exercised */ }
+    async onCommand(_state: RegistryState, _command: Command): Promise<void> {
+      /* not exercised */
+    }
   }
 
   test('a journal row tagged with another registered manifest fails recovery', async () => {
@@ -435,10 +475,14 @@ describe('PersistentActor — registry adapter on a foreign manifest', () => {
     // A legitimate row, then one whose `_t` names the *other* registered type.
     // Both are valid under their own codec, so the second is refused for its
     // manifest alone — nothing else in the read path objects to it.
-    await journal.append<unknown>('acct-foreign', [
-      { event: { _v: 1, _t: 'Account.Deposited', _e: { kind: 'deposited', amount: 10 } } },
-      { event: { _v: 1, _t: 'Account.Closed', _e: { kind: 'closed', reason: 'fraud' } } },
-    ], 0);
+    await journal.append<unknown>(
+      'acct-foreign',
+      [
+        { event: { _v: 1, _t: 'Account.Deposited', _e: { kind: 'deposited', amount: 10 } } },
+        { event: { _v: 1, _t: 'Account.Closed', _e: { kind: 'closed', reason: 'fraud' } } },
+      ],
+      0,
+    );
 
     const seen: unknown[] = [];
     const failures: Error[] = [];
@@ -466,10 +510,14 @@ describe('PersistentActor — registry adapter on a foreign manifest', () => {
     const { system, journal } = makeSystem('registry-own');
     // The inverse, on the identical wiring: a guard that refused every frame,
     // or one that compared the wrong side, would break this too.
-    await journal.append<unknown>('acct-own', [
-      { event: { _v: 1, _t: 'Account.Deposited', _e: { kind: 'deposited', amount: 10 } } },
-      { event: { _v: 1, _t: 'Account.Deposited', _e: { kind: 'deposited', amount: 5 } } },
-    ], 0);
+    await journal.append<unknown>(
+      'acct-own',
+      [
+        { event: { _v: 1, _t: 'Account.Deposited', _e: { kind: 'deposited', amount: 10 } } },
+        { event: { _v: 1, _t: 'Account.Deposited', _e: { kind: 'deposited', amount: 5 } } },
+      ],
+      0,
+    );
 
     const seen: unknown[] = [];
     const failures: Error[] = [];
@@ -491,10 +539,18 @@ describe('PersistentActor — no-adapter regression', () => {
     type RawState = { balance: number };
     class RawAccount extends PersistentActor<Command, RawEvent, RawState> {
       readonly persistenceId = 'acct-raw';
-      constructor(private readonly seen: unknown[]) { super(); }
-      initialState(): RawState { return { balance: 0 }; }
-      onEvent(s: RawState, e: RawEvent): RawState { return { balance: s.balance + e.amount }; }
-      override onRecoveryComplete(s: RawState): void { this.seen.push({ ready: s }); }
+      constructor(private readonly seen: unknown[]) {
+        super();
+      }
+      initialState(): RawState {
+        return { balance: 0 };
+      }
+      onEvent(s: RawState, e: RawEvent): RawState {
+        return { balance: s.balance + e.amount };
+      }
+      override onRecoveryComplete(s: RawState): void {
+        this.seen.push({ ready: s });
+      }
       async onCommand(_s: RawState, command: Command): Promise<void> {
         if (command.kind === 'deposit') {
           await this.persist({ kind: 'deposited', amount: command.amount });

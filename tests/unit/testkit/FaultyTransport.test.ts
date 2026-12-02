@@ -35,19 +35,31 @@ const frame = (seq: number): WireMessage => ({
 /** Records what reached it, in the order it reached it. */
 class RecordingTransport implements Transport {
   readonly delivered: Array<{ to: string; seq: number }> = [];
-  handler: WireHandler = () => { /* no-op */ };
+  handler: WireHandler = () => {
+    /* no-op */
+  };
   shutdownCount = 0;
 
   constructor(readonly self: NodeAddress) {}
 
-  setHandler(handler: WireHandler): void { this.handler = handler; }
-  async start(): Promise<void> { /* nothing to open */ }
-  async shutdown(): Promise<void> { this.shutdownCount++; }
+  setHandler(handler: WireHandler): void {
+    this.handler = handler;
+  }
+  async start(): Promise<void> {
+    /* nothing to open */
+  }
+  async shutdown(): Promise<void> {
+    this.shutdownCount++;
+  }
   send(to: NodeAddress, message: WireMessage): void {
     this.delivered.push({ to: to.toString(), seq: (message as { seq: number }).seq });
   }
-  disconnect(): void { /* stateless */ }
-  peers(): NodeAddress[] { return []; }
+  disconnect(): void {
+    /* stateless */
+  }
+  peers(): NodeAddress[] {
+    return [];
+  }
 
   /** The `seq` numbers delivered to `peer`, in arrival order. */
   seqsTo(peer: NodeAddress): number[] {
@@ -57,7 +69,8 @@ class RecordingTransport implements Transport {
 
 /** Send `count` frames through a link and report what the inner transport saw. */
 function run(
-  options: Parameters<typeof FaultyTransport.prototype.send> extends never ? never
+  options: Parameters<typeof FaultyTransport.prototype.send> extends never
+    ? never
     : ConstructorParameters<typeof FaultyTransport>[1],
   count = 100,
   peer = address('b'),
@@ -78,11 +91,9 @@ describe('a clean link changes nothing', () => {
   test('a link configured with all-zero faults is still clean', () => {
     // The defaults spelled out. This is the case the fast path in `send`
     // takes, and it must be indistinguishable from the undecorated transport.
-    const { seqs, link } = run(FaultyTransportOptions.create()
-      .withDropProbability(0)
-      .withDuplicateProbability(0)
-      .withReorderWindow(0)
-      .withLatencyMs(0));
+    const { seqs, link } = run(
+      FaultyTransportOptions.create().withDropProbability(0).withDuplicateProbability(0).withReorderWindow(0).withLatencyMs(0),
+    );
     expect(link.hasFaults).toBe(false);
     expect(seqs).toEqual(Array.from({ length: 100 }, (_unused, index) => index));
   });
@@ -91,7 +102,9 @@ describe('a clean link changes nothing', () => {
     const inner = new RecordingTransport(address('a'));
     const link = new FaultyTransport(inner);
     expect(link.self).toBe(inner.self);
-    const handler: WireHandler = () => { /* no-op */ };
+    const handler: WireHandler = () => {
+      /* no-op */
+    };
     link.setHandler(handler);
     expect(inner.handler).toBe(handler);
   });
@@ -147,8 +160,7 @@ describe('reordering', () => {
   test('a window permutes the order without losing or inventing frames', () => {
     const { seqs } = run({ reorderWindow: 4, seed: 3 }, 60);
     expect(seqs).not.toEqual(Array.from({ length: 60 }, (_unused, index) => index));
-    expect([...seqs].sort((a, b) => a - b))
-      .toEqual(Array.from({ length: 60 }, (_unused, index) => index));
+    expect([...seqs].sort((a, b) => a - b)).toEqual(Array.from({ length: 60 }, (_unused, index) => index));
   });
 
   test('the window bounds how far a frame can be displaced', () => {
@@ -280,27 +292,27 @@ describe('the options refuse what cannot work', () => {
     ['a negative reorder window', { reorderWindow: -1 }],
     ['a negative latency', { latencyMs: -1 }],
   ])('%s is refused', (_label, options) => {
-    expect(() => new FaultyTransport(new RecordingTransport(address('a')), options))
-      .toThrow(OptionsError);
+    expect(() => new FaultyTransport(new RecordingTransport(address('a')), options)).toThrow(OptionsError);
   });
 
   test('a percentage written as a probability is refused rather than read as a partition', () => {
     // `withDropProbability(20)` meaning "20 %" would drop every frame and
     // present as a severed link — the one thing this decorator exists to tell
     // apart from a loss rate.
-    expect(() => new FaultyTransport(new RecordingTransport(address('a')), { dropProbability: 20 }))
-      .toThrow(/dropProbability/);
+    expect(() => new FaultyTransport(new RecordingTransport(address('a')), { dropProbability: 20 })).toThrow(/dropProbability/);
   });
 
   test('a latency with no scheduler is refused rather than taken from the wall clock', () => {
-    expect(() => new FaultyTransport(new RecordingTransport(address('a')), { latencyMs: 10 }))
-      .toThrow(/scheduler/);
+    expect(() => new FaultyTransport(new RecordingTransport(address('a')), { latencyMs: 10 })).toThrow(/scheduler/);
   });
 
   test('a bad per-peer profile names the peer it came from', () => {
-    expect(() => new FaultyTransport(new RecordingTransport(address('a')), {
-      perPeer: { 'b@127.0.0.1:2552': { dropProbability: 5 } },
-    })).toThrow(/b@127\.0\.0\.1:2552/);
+    expect(
+      () =>
+        new FaultyTransport(new RecordingTransport(address('a')), {
+          perPeer: { 'b@127.0.0.1:2552': { dropProbability: 5 } },
+        }),
+    ).toThrow(/b@127\.0\.0\.1:2552/);
   });
 });
 
@@ -310,7 +322,9 @@ describe('it decorates any transport, which is why it is a decorator', () => {
     // at all, and still has none — the controls come from the wrapper.
     const receiver = new InMemoryTransport(new NodeAddress('receiver', '127.0.0.1', 2662, 'test-run'));
     const received: number[] = [];
-    receiver.setHandler((_from, message) => { received.push((message as { seq: number }).seq); });
+    receiver.setHandler((_from, message) => {
+      received.push((message as { seq: number }).seq);
+    });
     await receiver.start();
 
     const sender = new InMemoryTransport(new NodeAddress('sender', '127.0.0.1', 2663, 'test-run'));

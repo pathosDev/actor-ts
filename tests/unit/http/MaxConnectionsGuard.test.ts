@@ -1,10 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { connect, type Socket } from 'node:net';
 import { afterEach, describe, expect, test } from 'bun:test';
-import {
-  enforceMaxConnections,
-  type ConnectionCapReport,
-} from '../../../src/http/backend/HttpServerBackend.js';
+import { enforceMaxConnections, type ConnectionCapReport } from '../../../src/http/backend/HttpServerBackend.js';
 
 /**
  * #1505 — the connection cap against a **real** `node:http` server.
@@ -52,7 +49,9 @@ afterEach(async () => {
   while (sockets.length) sockets.shift()!.destroy();
   while (servers.length) {
     const server = servers.shift()!;
-    await new Promise<void>((resolve) => { server.close(() => resolve()); });
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
   }
 });
 
@@ -62,13 +61,13 @@ afterEach(async () => {
  * `maxConnections` is never assigned — that is the point. Setting it would
  * hand the job to the runtime, and this file would be measuring the runtime.
  */
-async function guardedServer(
-  cap: number,
-): Promise<{ port: number; report: () => ConnectionCapReport }> {
+async function guardedServer(cap: number): Promise<{ port: number; report: () => ConnectionCapReport }> {
   const server = createServer((_request, response) => response.end('ok'));
   servers.push(server);
   const report = enforceMaxConnections(server, cap);
-  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', () => resolve()); });
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve());
+  });
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('no port');
   return { port: address.port, report };
@@ -101,7 +100,9 @@ function speak(port: number): Promise<Attempt> {
       settled = true;
       resolve({ socket, closed, served: body.length > 0 });
     };
-    socket.on('data', (chunk) => { body += chunk.toString('utf8'); });
+    socket.on('data', (chunk) => {
+      body += chunk.toString('utf8');
+    });
     socket.on('error', () => settle(true));
     socket.once('close', () => settle(true));
     const timer = setTimeout(() => settle(false), VERDICT_MS);
@@ -150,7 +151,9 @@ describe('the cap holds on a real server, with no help from the runtime', () => 
     expect(first.closed).toBe(false);
     first.socket.destroy();
     // The server learns of the close on its own socket, not on ours.
-    await new Promise((resolve) => { setTimeout(resolve, 150); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 150);
+    });
 
     const second = await speak(port);
     expect(second.closed, 'the slot freed by a close was not reused').toBe(false);
@@ -186,7 +189,11 @@ describe('a connection the guard cannot account for degrades towards refusing', 
     expect(report().installed).toBe(true);
 
     let destroyed = 0;
-    const uncloseable = { destroy: () => { destroyed++; } };
+    const uncloseable = {
+      destroy: () => {
+        destroyed++;
+      },
+    };
     // Three connections through a cap of one.  The first fills it; the next
     // two are refused, because none of them can ever give the slot back.
     for (let index = 0; index < 3; index++) for (const listener of listeners) listener(uncloseable);

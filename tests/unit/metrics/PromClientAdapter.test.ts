@@ -6,10 +6,7 @@ import { Config } from '../../../src/config/Config.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { MetricsExtensionId } from '../../../src/metrics/MetricsExtension.js';
 import { promClientRegistry } from '../../../src/metrics/PromClientAdapter.js';
-import {
-  PromClientAdapterOptions,
-  type PromClientAdapterOptionsBuilder,
-} from '../../../src/metrics/PromClientAdapterOptions.js';
+import { PromClientAdapterOptions, type PromClientAdapterOptionsBuilder } from '../../../src/metrics/PromClientAdapterOptions.js';
 import { METRICS_OVERFLOW_LABEL_VALUE, isCollectable } from '../../../src/metrics/Metrics.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 
@@ -37,8 +34,10 @@ type RecordedCall = {
 
 type FakePromMetric = {
   readonly options: {
-    name: string; help: string;
-    labelNames?: string[]; buckets?: number[];
+    name: string;
+    help: string;
+    labelNames?: string[];
+    buckets?: number[];
     registers?: unknown[];
   };
   readonly calls: RecordedCall[];
@@ -57,7 +56,11 @@ function makeFakeClient(reg: FakePromRegistry): {
   Gauge: new (options: FakePromMetric['options']) => Record<string, unknown>;
   Histogram: new (options: FakePromMetric['options']) => Record<string, unknown>;
 } {
-  function makeChild(metric: FakePromMetric, labels: Record<string, string | number>, type: RecordedCall['type'][]): Record<string, (v?: number) => void> {
+  function makeChild(
+    metric: FakePromMetric,
+    labels: Record<string, string | number>,
+    type: RecordedCall['type'][],
+  ): Record<string, (v?: number) => void> {
     const declared = metric.options.labelNames ?? [];
     for (const labelName of Object.keys(labels)) {
       if (!declared.includes(labelName)) {
@@ -77,18 +80,23 @@ function makeFakeClient(reg: FakePromRegistry): {
       reg.registered.push(metric);
       this['__metric'] = metric;
       this['labels'] = (labels: Record<string, string | number>) => makeChild(metric, labels, allowed);
-      this['remove'] = (labels: Record<string, string | number>) => { metric.removed.push(labels); };
+      this['remove'] = (labels: Record<string, string | number>) => {
+        metric.removed.push(labels);
+      };
       // Direct (no-labels) mutators land on `{}`-keyed series.
       if (allowed.includes('inc')) this['inc'] = (v: number = 1) => metric.calls.push({ type: 'inc', labels: {}, value: v });
       if (allowed.includes('dec')) this['dec'] = (v: number = 1) => metric.calls.push({ type: 'dec', labels: {}, value: v });
       if (allowed.includes('set')) this['set'] = (v: number) => metric.calls.push({ type: 'set', labels: {}, value: v });
-      if (allowed.includes('observe')) this['observe'] = (v: number) => metric.calls.push({ type: 'observe', labels: {}, value: v });
+      if (allowed.includes('observe'))
+        this['observe'] = (v: number) => metric.calls.push({ type: 'observe', labels: {}, value: v });
       void type;
-    } as unknown as new (options: FakePromMetric['options']) => Record<string, unknown>;
+    } as unknown as new (
+      options: FakePromMetric['options'],
+    ) => Record<string, unknown>;
   }
   return {
-    Counter:   instance('counter',   ['inc']),
-    Gauge:     instance('gauge',     ['set', 'inc', 'dec']),
+    Counter: instance('counter', ['inc']),
+    Gauge: instance('gauge', ['set', 'inc', 'dec']),
     Histogram: instance('histogram', ['observe']),
   };
 }
@@ -96,8 +104,12 @@ function makeFakeClient(reg: FakePromRegistry): {
 function makeFakeRegistry(): FakePromRegistry {
   const reg: FakePromRegistry = {
     registered: [],
-    registerMetric(m) { reg.registered.push(m); },
-    getSingleMetric(name) { return reg.registered.find((m) => m.options.name === name); },
+    registerMetric(m) {
+      reg.registered.push(m);
+    },
+    getSingleMetric(name) {
+      return reg.registered.find((m) => m.options.name === name);
+    },
   };
   return reg;
 }
@@ -113,11 +125,15 @@ function makeNameCheckingClient(reg: FakePromRegistry): ReturnType<typeof makeFa
   const client = makeFakeClient(reg);
   const checked = (
     Metric: new (options: FakePromMetric['options']) => Record<string, unknown>,
-  ): new (options: FakePromMetric['options']) => Record<string, unknown> =>
+  ): (new (
+    options: FakePromMetric['options'],
+  ) => Record<string, unknown>) =>
     function NameChecked(options: FakePromMetric['options']): Record<string, unknown> {
       if (!/^[a-zA-Z_:][a-zA-Z0-9_:]*$/.test(options.name)) throw new Error(`Invalid metric name: ${options.name}`);
       return new Metric(options);
-    } as unknown as new (options: FakePromMetric['options']) => Record<string, unknown>;
+    } as unknown as new (
+      options: FakePromMetric['options'],
+    ) => Record<string, unknown>;
   return { Counter: checked(client.Counter), Gauge: checked(client.Gauge), Histogram: checked(client.Histogram) };
 }
 
@@ -128,9 +144,7 @@ describe('promClientRegistry', () => {
     const promOptions = PromClientAdapterOptions.create()
       .withClient(client as never)
       .withRegistry(reg);
-    const adapted = promClientRegistry(
-      promOptions,
-    );
+    const adapted = promClientRegistry(promOptions);
 
     const counter = adapted.counter('foo_total', { node: 'a' }, { help: 'hits' });
     counter.inc();
@@ -138,10 +152,7 @@ describe('promClientRegistry', () => {
 
     const metric = reg.registered.find((m) => m.options.name === 'foo_total')!;
     expect(metric.options.labelNames).toEqual(['node']);
-    expect(metric.calls.map((x) => `${x.type}:${x.value}@${x.labels['node']}`)).toEqual([
-      'inc:1@a',
-      'inc:4@a',
-    ]);
+    expect(metric.calls.map((x) => `${x.type}:${x.value}@${x.labels['node']}`)).toEqual(['inc:1@a', 'inc:4@a']);
     // Local mirror works without round-tripping through prom-client.
     expect(counter.value).toBe(5);
   });
@@ -152,9 +163,7 @@ describe('promClientRegistry', () => {
     const promOptions = PromClientAdapterOptions.create()
       .withClient(client as never)
       .withRegistry(reg);
-    const adapted = promClientRegistry(
-      promOptions,
-    );
+    const adapted = promClientRegistry(promOptions);
 
     const gauge = adapted.gauge('mailbox_depth');
     gauge.set(10);
@@ -172,9 +181,7 @@ describe('promClientRegistry', () => {
     const promOptions = PromClientAdapterOptions.create()
       .withClient(client as never)
       .withRegistry(reg);
-    const adapted = promClientRegistry(
-      promOptions,
-    );
+    const adapted = promClientRegistry(promOptions);
 
     const histogram = adapted.histogram('lat_seconds', undefined, { buckets: [0.1, 0.5, 1] });
     histogram.observe(0.05);
@@ -197,20 +204,14 @@ describe('promClientRegistry', () => {
       .withClient(client as never)
       .withRegistry(reg)
       .withNamePrefix('actor_ts_');
-    const adapted = promClientRegistry(
-      promOptions,
-    );
+    const adapted = promClientRegistry(promOptions);
 
     adapted.counter('messages_delivered_total');
     adapted.gauge('members_up');
     adapted.histogram('handler_seconds');
 
     const names = reg.registered.map((m) => m.options.name).sort();
-    expect(names).toEqual([
-      'actor_ts_handler_seconds',
-      'actor_ts_members_up',
-      'actor_ts_messages_delivered_total',
-    ]);
+    expect(names).toEqual(['actor_ts_handler_seconds', 'actor_ts_members_up', 'actor_ts_messages_delivered_total']);
   });
 
   test('remove forwards to prom-client and frees the slot it held (#745)', () => {
@@ -251,7 +252,7 @@ describe('promClientRegistry', () => {
     const originalWarn = console.warn;
     console.warn = (): void => {};
     try {
-      adapted.counter('hits', { route: '/b' }).inc();   // folds into overflow
+      adapted.counter('hits', { route: '/b' }).inc(); // folds into overflow
     } finally {
       console.warn = originalWarn;
     }
@@ -273,9 +274,7 @@ describe('promClientRegistry', () => {
     const promOptions = PromClientAdapterOptions.create()
       .withClient(client as never)
       .withRegistry(reg);
-    const adapted = promClientRegistry(
-      promOptions,
-    );
+    const adapted = promClientRegistry(promOptions);
 
     adapted.counter('busy');
     expect(() => adapted.gauge('busy')).toThrow(/already registered/);
@@ -287,9 +286,7 @@ describe('promClientRegistry', () => {
     const promOptions = PromClientAdapterOptions.create()
       .withClient(client as never)
       .withRegistry(reg);
-    const adapted = promClientRegistry(
-      promOptions,
-    );
+    const adapted = promClientRegistry(promOptions);
 
     adapted.counter('hits', { node: 'a' }).inc();
     adapted.counter('hits', { node: 'b' }).inc(2);
@@ -299,9 +296,7 @@ describe('promClientRegistry', () => {
     // both label values land on it via .labels(...).inc().
     const hits = reg.registered.filter((m) => m.options.name === 'hits');
     expect(hits.length).toBe(1);
-    expect(hits[0]!.calls.map((counter) => `${counter.value}@${counter.labels['node']}`)).toEqual([
-      '1@a', '2@b', '3@a',
-    ]);
+    expect(hits[0]!.calls.map((counter) => `${counter.value}@${counter.labels['node']}`)).toEqual(['1@a', '2@b', '3@a']);
   });
 });
 
@@ -321,33 +316,39 @@ describe('promClientRegistry', () => {
  * message delivery later instead.
  */
 describe('promClientRegistry — namePrefix', () => {
-  test.each(['app-', '5', 'a,b:c/d@e', 'app prefix', ' '])('a prefix no metric name can start with, %p, is refused under its field', (namePrefix) => {
-    const registry = makeFakeRegistry();
-    const client = makeFakeClient(registry);
+  test.each(['app-', '5', 'a,b:c/d@e', 'app prefix', ' '])(
+    'a prefix no metric name can start with, %p, is refused under its field',
+    (namePrefix) => {
+      const registry = makeFakeRegistry();
+      const client = makeFakeClient(registry);
 
-    let refusal: unknown = null;
-    try {
-      promClientRegistry({ client: client as never, registry, namePrefix });
-    } catch (error) {
-      refusal = error;
-    }
+      let refusal: unknown = null;
+      try {
+        promClientRegistry({ client: client as never, registry, namePrefix });
+      } catch (error) {
+        refusal = error;
+      }
 
-    expect(refusal).toBeInstanceOf(OptionsError);
-    expect((refusal as OptionsError).field).toBe('namePrefix');
-    expect((refusal as Error).message).toStartWith('PromClientAdapterOptions: namePrefix ');
-    expect((refusal as Error).message).toContain(JSON.stringify(namePrefix));
-    expect(registry.registered).toEqual([]);
-  });
+      expect(refusal).toBeInstanceOf(OptionsError);
+      expect((refusal as OptionsError).field).toBe('namePrefix');
+      expect((refusal as Error).message).toStartWith('PromClientAdapterOptions: namePrefix ');
+      expect((refusal as Error).message).toContain(JSON.stringify(namePrefix));
+      expect(registry.registered).toEqual([]);
+    },
+  );
 
-  test.each(['', 'app_', 'actor_ts:', ':recorded', '_9'])('a prefix every name can follow, %p, is accepted and applied', (namePrefix) => {
-    const registry = makeFakeRegistry();
-    const client = makeNameCheckingClient(registry);
-    const adapted = promClientRegistry({ client: client as never, registry, namePrefix });
+  test.each(['', 'app_', 'actor_ts:', ':recorded', '_9'])(
+    'a prefix every name can follow, %p, is accepted and applied',
+    (namePrefix) => {
+      const registry = makeFakeRegistry();
+      const client = makeNameCheckingClient(registry);
+      const adapted = promClientRegistry({ client: client as never, registry, namePrefix });
 
-    adapted.counter('hits_total').inc();
+      adapted.counter('hits_total').inc();
 
-    expect(registry.registered.map((metric) => metric.options.name)).toEqual([`${namePrefix}hits_total`]);
-  });
+      expect(registry.registered.map((metric) => metric.options.name)).toEqual([`${namePrefix}hits_total`]);
+    },
+  );
 });
 
 describe('promClientRegistry — cardinality cap', () => {
@@ -373,7 +374,9 @@ describe('promClientRegistry — cardinality cap', () => {
   function withWarningsCaptured<T>(body: () => T): { result: T; warnings: string[] } {
     const warnings: string[] = [];
     const originalWarn = console.warn;
-    console.warn = (...args: unknown[]): void => { warnings.push(args.map((a) => String(a)).join(' ')); };
+    console.warn = (...args: unknown[]): void => {
+      warnings.push(args.map((a) => String(a)).join(' '));
+    };
     try {
       return { result: body(), warnings };
     } finally {
@@ -416,13 +419,16 @@ describe('promClientRegistry — cardinality cap', () => {
     withWarningsCaptured(() => {
       adapted.counter('hits', { path: '/a' }).inc();
       adapted.counter('hits', { path: '/b' }).inc();
-      adapted.counter('hits', { path: '/c' }).inc(9);   // overflows
-      adapted.counter('hits', { path: '/a' }).inc(4);   // still its own series
+      adapted.counter('hits', { path: '/c' }).inc(9); // overflows
+      adapted.counter('hits', { path: '/a' }).inc(4); // still its own series
     });
 
     const metric = registry.registered.find((m) => m.options.name === 'hits')!;
     expect(metric.calls.map((call) => `${call.value}@${call.labels['path']}`)).toEqual([
-      '1@/a', '1@/b', `9@${METRICS_OVERFLOW_LABEL_VALUE}`, '4@/a',
+      '1@/a',
+      '1@/b',
+      `9@${METRICS_OVERFLOW_LABEL_VALUE}`,
+      '4@/a',
     ]);
   });
 
@@ -446,7 +452,7 @@ describe('promClientRegistry — cardinality cap', () => {
       for (let i = 0; i < 2; i++) adapted.counter('bar', { path: `/p-${i}` }).inc();
     });
 
-    expect(tuplesSeen(registry, 'foo')).toHaveLength(3);   // 2 + overflow
+    expect(tuplesSeen(registry, 'foo')).toHaveLength(3); // 2 + overflow
     expect(tuplesSeen(registry, 'bar')).toHaveLength(2);
     expect(tuplesSeen(registry, 'bar')).not.toContain(JSON.stringify({ path: METRICS_OVERFLOW_LABEL_VALUE }));
   });
@@ -624,7 +630,8 @@ describe('MetricsExtension.enablePromClient', () => {
     try {
       const registry = makeFakeRegistry();
       const client = makeFakeClient(registry);
-      const bridge = system.extension(MetricsExtensionId)
+      const bridge = system
+        .extension(MetricsExtensionId)
         .enablePromClient({ client: client as never, registry, namePrefix: undefined });
       bridge.counter('hits_total').inc();
 
@@ -642,7 +649,8 @@ describe('MetricsExtension.enablePromClient', () => {
     try {
       const registry = makeFakeRegistry();
       const client = makeFakeClient(registry);
-      const bridge = system.extension(MetricsExtensionId)
+      const bridge = system
+        .extension(MetricsExtensionId)
         .enablePromClient({ client: client as never, registry, maxSeriesPerFamily: undefined });
       for (const path of ['/a', '/b', '/c']) bridge.counter('hits', { path }).inc();
 
@@ -675,7 +683,9 @@ describe('MetricsExtension.enablePromClient', () => {
       expect(metrics.isEnabled()).toBe(false);
 
       class Echo extends Actor<string> {
-        override onReceive(message: string): void { this.sender.forEach((sender) => sender.tell(`echo:${message}`)); }
+        override onReceive(message: string): void {
+          this.sender.forEach((sender) => sender.tell(`echo:${message}`));
+        }
       }
       const echo = system.spawn(Echo, 'echo');
       expect(await echo.ask<string>('hi', 1_000)).toBe('echo:hi');

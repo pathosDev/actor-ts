@@ -60,8 +60,7 @@ describe('ActorPath', () => {
   });
 
   test('elements walks from root to leaf', () => {
-    const path = new ActorPath('', null, 'sys')
-      .child('a').child('b').child('c');
+    const path = new ActorPath('', null, 'sys').child('a').child('b').child('c');
     expect(path.elements()).toEqual(['', 'a', 'b', 'c']);
   });
 
@@ -134,9 +133,19 @@ describe('ActorPath — name validation (#126, #134)', () => {
 
   test('ordinary names the framework and users rely on still work', () => {
     for (const name of [
-      'user', 'deadLetters', 'nobody', 'routee-1', 'ws-conn-7',
-      'singleton-proxy-Counter', 'shard-reply-region-42', 'my_actor',
-      'Order.Placed', 'entity#3', 'a b', 'ünïcode', '日本語',
+      'user',
+      'deadLetters',
+      'nobody',
+      'routee-1',
+      'ws-conn-7',
+      'singleton-proxy-Counter',
+      'shard-reply-region-42',
+      'my_actor',
+      'Order.Placed',
+      'entity#3',
+      'a b',
+      'ünïcode',
+      '日本語',
       // The form `spawnAnonymous` generates.  Still legal *as a path segment*
       // after #900 reserved the `$` prefix — that rule sits at the spawn call,
       // because paths are also rebuilt from cluster-wire strings and a rule

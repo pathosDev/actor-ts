@@ -211,7 +211,7 @@ export class ManagementRoutesOptionsValidator extends OptionsValidator<Managemen
     this.fail(
       field,
       'must be a single path segment without "/": a segment containing a slash matches '
-      + 'no URL and the probe endpoint silently disappears',
+        + 'no URL and the probe endpoint silently disappears',
       value,
     );
   }
@@ -233,9 +233,7 @@ export class ManagementRoutesOptionsValidator extends OptionsValidator<Managemen
  * watches this reader's answer, whatever the reader's source looks like
  * (#1425).
  */
-export function readManagementRoutesOptionsFromConfig(
-  config: Config,
-): Partial<ManagementRoutesOptionsType> {
+export function readManagementRoutesOptionsFromConfig(config: Config): Partial<ManagementRoutesOptionsType> {
   const keys = ConfigKeys.management;
   const out: { -readonly [K in keyof ManagementRoutesOptionsType]?: ManagementRoutesOptionsType[K] } = {};
   if (config.hasPath(keys.enableLeaveEndpoint)) {

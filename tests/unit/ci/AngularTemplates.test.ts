@@ -58,21 +58,17 @@ describe('Angular components keep their template in a file', () => {
   test('no component declares an inline template', () => {
     // Matches `template:` but not `templateUrl:`, so both the backtick form
     // and an empty `template: ''` are caught.
-    const offenders = decorated
-      .filter((file) => /^\s*template\s*:/m.test(file.source))
-      .map((file) => file.relativePath);
+    const offenders = decorated.filter((file) => /^\s*template\s*:/m.test(file.source)).map((file) => file.relativePath);
 
     expect(
       offenders,
       'inline templates found; move the markup to a sibling .html file and'
-      + " point `templateUrl` at it (AGENTS.md → Code style → Angular components)",
+        + ' point `templateUrl` at it (AGENTS.md → Code style → Angular components)',
     ).toEqual([]);
   });
 
   test('every component declares a templateUrl', () => {
-    const missing = decorated
-      .filter((file) => !/^\s*templateUrl\s*:/m.test(file.source))
-      .map((file) => file.relativePath);
+    const missing = decorated.filter((file) => !/^\s*templateUrl\s*:/m.test(file.source)).map((file) => file.relativePath);
 
     expect(missing, 'component with no templateUrl').toEqual([]);
   });
@@ -105,14 +101,16 @@ describe('Angular components keep their template in a file', () => {
   });
 
   test('no template file is orphaned', () => {
-    const referenced = new Set(decorated.map((file) =>
-      join(dirname(file.path), `${basename(file.path, '.ts')}.html`)));
+    const referenced = new Set(decorated.map((file) => join(dirname(file.path), `${basename(file.path, '.ts')}.html`)));
 
     const orphans: string[] = [];
     const walk = (directory: string): void => {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
         const path = join(directory, entry.name);
-        if (entry.isDirectory()) { walk(path); continue; }
+        if (entry.isDirectory()) {
+          walk(path);
+          continue;
+        }
         if (entry.name.endsWith('.html') && !referenced.has(path)) {
           orphans.push(relative(repositoryRoot, path).replaceAll('\\', '/'));
         }

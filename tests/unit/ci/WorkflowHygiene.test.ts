@@ -156,9 +156,7 @@ const coupledActions: readonly CoupledAction[] = (() => {
     const paths = byAction.get(action) ?? new Set<string>();
     byAction.set(action, paths.add(dependency));
   }
-  return [...byAction]
-    .map(([action, paths]) => ({ action, paths: [...paths].sort() }))
-    .filter(({ paths }) => paths.length > 1);
+  return [...byAction].map(([action, paths]) => ({ action, paths: [...paths].sort() })).filter(({ paths }) => paths.length > 1);
 })();
 
 /**
@@ -274,8 +272,9 @@ const MANIFEST_KINDS: readonly ManifestKind[] = [
 ];
 
 /** The entries that watch a manifest of some kind; `github-actions` watches workflows. */
-const manifestEntries: readonly DependabotEntry[] = dependabotEntries()
-  .filter(({ ecosystem }) => MANIFEST_KINDS.some((kind) => kind.ecosystems.includes(ecosystem)));
+const manifestEntries: readonly DependabotEntry[] = dependabotEntries().filter(({ ecosystem }) =>
+  MANIFEST_KINDS.some((kind) => kind.ecosystems.includes(ecosystem)),
+);
 
 type TrackedManifest = {
   readonly kind: ManifestKind['kind'];
@@ -304,7 +303,9 @@ function trackedManifests(): TrackedManifest[] {
   const listed = spawnSync(
     'git',
     [
-      'ls-files', '-z', '--',
+      'ls-files',
+      '-z',
+      '--',
       ...MANIFEST_KINDS.flatMap(({ pathspecs }) => pathspecs),
       ...LOCKFILE_NAMES.map((name) => `*${name}`),
     ],
@@ -346,8 +347,7 @@ function trackedManifests(): TrackedManifest[] {
 
 const manifests: readonly TrackedManifest[] = trackedManifests();
 
-const manifestsOfKind = (kind: ManifestKind['kind']): TrackedManifest[] =>
-  manifests.filter((manifest) => manifest.kind === kind);
+const manifestsOfKind = (kind: ManifestKind['kind']): TrackedManifest[] => manifests.filter((manifest) => manifest.kind === kind);
 
 /** The entries whose ecosystem may watch a manifest of this kind. */
 const entriesFor = ({ kind }: TrackedManifest): DependabotEntry[] => {
@@ -357,8 +357,7 @@ const entriesFor = ({ kind }: TrackedManifest): DependabotEntry[] => {
 
 /** The entries of this kind's ecosystems that name the manifest's directory. */
 const watching = (manifest: TrackedManifest): DependabotEntry[] =>
-  entriesFor(manifest).filter(({ directories }) =>
-    directories.some((pattern) => matchesDirectory(pattern, manifest.directory)));
+  entriesFor(manifest).filter(({ directories }) => directories.some((pattern) => matchesDirectory(pattern, manifest.directory)));
 
 /**
  * The updater that can write the lockfile CI installs from. `examples.yml`
@@ -413,21 +412,26 @@ type ImageReference = {
  */
 const baseImages: readonly ImageReference[] = manifestsOfKind('Dockerfile').flatMap(({ path }) => {
   const stages = new Set<string>();
-  return readFileSync(join(REPOSITORY_ROOT, path), 'utf8').split(/\r?\n/).flatMap((text, index) => {
-    const match = /^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?\s*$/i.exec(text);
-    if (!match) return [];
-    const image = match[1]!;
-    if (match[2]) stages.add(match[2]);
-    return stages.has(image) ? [] : [{ path, line: index + 1, image }];
-  });
+  return readFileSync(join(REPOSITORY_ROOT, path), 'utf8')
+    .split(/\r?\n/)
+    .flatMap((text, index) => {
+      const match = /^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?\s*$/i.exec(text);
+      if (!match) return [];
+      const image = match[1]!;
+      if (match[2]) stages.add(match[2]);
+      return stages.has(image) ? [] : [{ path, line: index + 1, image }];
+    });
 });
 
 /** Every `image:` of every tracked compose file. */
 const composeImages: readonly ImageReference[] = manifestsOfKind('compose file').flatMap(({ path }) =>
-  readFileSync(join(REPOSITORY_ROOT, path), 'utf8').split(/\r?\n/).flatMap((text, index) => {
-    const match = /^\s*image:\s*["']?([^"'#\s]+)["']?\s*(?:#.*)?$/.exec(text);
-    return match ? [{ path, line: index + 1, image: match[1]! }] : [];
-  }));
+  readFileSync(join(REPOSITORY_ROOT, path), 'utf8')
+    .split(/\r?\n/)
+    .flatMap((text, index) => {
+      const match = /^\s*image:\s*["']?([^"'#\s]+)["']?\s*(?:#.*)?$/.exec(text);
+      return match ? [{ path, line: index + 1, image: match[1]! }] : [];
+    }),
+);
 
 /** The tag of an image reference, or `undefined` when it has none. */
 const imageTag = (image: string): string | undefined => {
@@ -507,7 +511,11 @@ function workflowLevelScopes({ lines }: WorkflowFile): string[] {
   const inline = withoutComment(WORKFLOW_PERMISSIONS_KEY.exec(lines[start] ?? '')?.[1] ?? '');
   if (inline !== '') {
     const flow = FLOW_MAPPING.exec(inline);
-    if (flow) return (flow[1] ?? '').split(',').map((pair) => pair.trim()).filter((pair) => pair !== '');
+    if (flow)
+      return (flow[1] ?? '')
+        .split(',')
+        .map((pair) => pair.trim())
+        .filter((pair) => pair !== '');
     const shorthand = PERMISSIONS_SHORTHAND.exec(inline);
     return [shorthand ? `all-scopes: ${shorthand[2]}` : inline];
   }
@@ -658,7 +666,10 @@ function scriptLinesOf(lines: readonly string[]): ScriptLine[] {
  * yields the install.
  */
 const segmentsOf = (text: string): string[] =>
-  text.split(/\s*(?:&&|\|\||;|\|)\s*/).map((segment) => segment.trim()).filter((segment) => segment !== '');
+  text
+    .split(/\s*(?:&&|\|\||;|\|)\s*/)
+    .map((segment) => segment.trim())
+    .filter((segment) => segment !== '');
 
 const BUN_RUN = /^bun run ([^\s&|;]+)/;
 const BUN_INSTALL = /^bun install\b/;
@@ -768,8 +779,7 @@ type BunTestRun = {
 function bunTestRuns({ name, lines }: WorkflowFile): BunTestRun[] {
   const out: BunTestRun[] = [];
   lines.forEach((line, index) => {
-    const match = /^\s*(?:- )?run:\s*(bun test\b.*)$/.exec(line)
-      ?? /^\s*(bun test\b.*)$/.exec(line);
+    const match = /^\s*(?:- )?run:\s*(bun test\b.*)$/.exec(line) ?? /^\s*(bun test\b.*)$/.exec(line);
     if (!match) return;
     let command = (match[1] ?? '').trim();
     for (let next = index + 1; command.endsWith(BACKSLASH) && next < lines.length; next++) {
@@ -820,7 +830,6 @@ function runScriptsOf({ name, lines }: WorkflowFile): RunScript[] {
   });
   return out;
 }
-
 
 /** `${{ … }}` — a value GitHub substitutes into the script before bash sees it. */
 const GITHUB_EXPRESSION = /\$\{\{[^}]*\}\}/;
@@ -891,7 +900,8 @@ const installs = workflows.flatMap((file) => installSteps(file));
 
 /** `bun run` steps whose working directory is an expression, so no manifest can be read for them. */
 const unresolvableScriptSteps = workflows.flatMap((file) =>
-  scriptSteps(file).filter((step) => GITHUB_EXPRESSION.test(step.directory)));
+  scriptSteps(file).filter((step) => GITHUB_EXPRESSION.test(step.directory)),
+);
 
 /**
  * A path with a dot-prefixed segment in it. `.` and `..` are navigation, not
@@ -938,11 +948,11 @@ const isHiddenPath = (path: string): boolean =>
  */
 const INSTALL_COMMAND = new RegExp(
   '\\b(bun[ \\t]+(?:install|add|i|x)|bunx'
-  + '|npm[ \\t]+(?:ci|install|exec|add|i)|npx'
-  + '|pnpm[ \\t]+(?:install|add|dlx|i)'
-  + '|yarn[ \\t]+(?:install|add|dlx)'
-  + '|pip3?[ \\t]+install|pipx'
-  + '|uv[ \\t]+(?:pip[ \\t]+install|tool[ \\t]+(?:install|run)|add|sync)|uvx)\\b',
+    + '|npm[ \\t]+(?:ci|install|exec|add|i)|npx'
+    + '|pnpm[ \\t]+(?:install|add|dlx|i)'
+    + '|yarn[ \\t]+(?:install|add|dlx)'
+    + '|pip3?[ \\t]+install|pipx'
+    + '|uv[ \\t]+(?:pip[ \\t]+install|tool[ \\t]+(?:install|run)|add|sync)|uvx)\\b',
 );
 
 /**
@@ -963,8 +973,9 @@ function thirdPartyCodeRunBy(job: WorkflowJob, manifestIn: (directory: string) =
     .filter((step) => !GITHUB_EXPRESSION.test(step.directory))
     .flatMap((step) => {
       const manifest = manifestIn(step.directory);
-      return commandsRunBy(step.script, manifest.scripts)
-        .map(({ command, script }) => `${command} (${manifest.path}#scripts.${script})`);
+      return commandsRunBy(step.script, manifest.scripts).map(
+        ({ command, script }) => `${command} (${manifest.path}#scripts.${script})`,
+      );
     })
     .find((command) => INSTALL_COMMAND.test(command));
 }
@@ -1033,8 +1044,7 @@ const privilegedWriteScopesOf = (job: WorkflowJob): string[] =>
     if (WRITE_ALL_SHORTHAND.test(line)) return ['write-all'];
     const flow = FLOW_PERMISSIONS.exec(line);
     if (flow) {
-      return (flow[1] ?? '').split(',')
-        .flatMap((pair) => PRIVILEGED_WRITE_PAIR.exec(pair.trim())?.[1] ?? []);
+      return (flow[1] ?? '').split(',').flatMap((pair) => PRIVILEGED_WRITE_PAIR.exec(pair.trim())?.[1] ?? []);
     }
     return PRIVILEGED_WRITE_SCOPE.exec(line)?.[1] ?? [];
   });
@@ -1046,7 +1056,11 @@ const privilegedWriteScopesOf = (job: WorkflowJob): string[] =>
  * part of neither value.
  */
 function environmentOf(job: WorkflowJob): string | undefined {
-  const unquote = (value: string) => value.replace(/\s+#.*$/, '').trim().replace(/^(['"])(.*)\1$/, '$2');
+  const unquote = (value: string) =>
+    value
+      .replace(/\s+#.*$/, '')
+      .trim()
+      .replace(/^(['"])(.*)\1$/, '$2');
   for (let index = 0; index < job.lines.length; index++) {
     const match = /^(\s+)environment:\s*(.*)$/.exec(job.lines[index]!);
     if (match === null) continue;
@@ -1067,14 +1081,12 @@ function environmentOf(job: WorkflowJob): string | undefined {
  * scoped to it by name — a repo-wide version would match nothing in the other
  * ten workflows and would need a permanent exemption list to say so.
  */
-const badgeWorkflowLines: readonly string[] =
-  workflows.find((workflow) => workflow.name === 'test.yml')?.lines ?? [];
+const badgeWorkflowLines: readonly string[] = workflows.find((workflow) => workflow.name === 'test.yml')?.lines ?? [];
 
 /** Executable lines — the comments below quote the very shapes being banned. */
-const badgeStatements: readonly { readonly text: string; readonly line: number }[] =
-  badgeWorkflowLines
-    .map((line, index) => ({ text: line.trim(), line: index + 1 }))
-    .filter(({ text }) => text !== '' && !text.startsWith('#'));
+const badgeStatements: readonly { readonly text: string; readonly line: number }[] = badgeWorkflowLines
+  .map((line, index) => ({ text: line.trim(), line: index + 1 }))
+  .filter(({ text }) => text !== '' && !text.startsWith('#'));
 
 /** The counts and percentages the README badges are rendered from. */
 const BADGE_STATISTIC = 'PASS|TOTAL|FAIL|FAILURES|TESTS|SKIPPED|LINES|LINES_INT';
@@ -1147,9 +1159,9 @@ describe('workflow hygiene', () => {
       expect(
         inputs['include-hidden-files'],
         `The step uploads ${paths.filter(isHiddenPath).join(', ')}, whose leading dot makes it `
-        + 'invisible to upload-artifact\'s default glob (include-hidden-files is false since '
-        + 'v4.4). Set "include-hidden-files: true", or move the report directory to a '
-        + 'non-hidden path. Two nights of nightly-flakes uploaded zero files this way.',
+          + "invisible to upload-artifact's default glob (include-hidden-files is false since "
+          + 'v4.4). Set "include-hidden-files: true", or move the report directory to a '
+          + 'non-hidden path. Two nights of nightly-flakes uploaded zero files this way.',
       ).toBe('true');
     },
   );
@@ -1161,17 +1173,14 @@ describe('workflow hygiene', () => {
    * An upload that kept nothing has to be a red step — `publish.yml`'s SBOM
    * upload has always done it this way.
    */
-  test.each(uploads)(
-    '$workflow:$line fails rather than warns when it uploads nothing',
-    ({ inputs }) => {
-      expect(
-        inputs['if-no-files-found'],
-        'An upload-artifact step that matches no file must fail the step. With the default '
+  test.each(uploads)('$workflow:$line fails rather than warns when it uploads nothing', ({ inputs }) => {
+    expect(
+      inputs['if-no-files-found'],
+      'An upload-artifact step that matches no file must fail the step. With the default '
         + '("warn") an artifact that was never produced is a log line, and every statement '
         + 'that treats the artifact as evidence becomes false without anything going red.',
-      ).toBe('error');
-    },
-  );
+    ).toBe('error');
+  });
 
   /**
    * #1194 — the badge counts used to be scraped out of bun's console summary
@@ -1188,16 +1197,16 @@ describe('workflow hygiene', () => {
     expect(
       badgeWorkflowLines.join('\n'),
       'The README badge counts must come from a JUnit report '
-      + '(--reporter=junit --reporter-outfile=…), whose <testsuites tests/failures/'
-      + 'skipped> attributes are stable across bun releases.',
+        + '(--reporter=junit --reporter-outfile=…), whose <testsuites tests/failures/'
+        + 'skipped> attributes are stable across bun releases.',
     ).toContain('--reporter=junit');
 
     const scrapes = badgeStatements.filter(({ text }) => CONSOLE_SCRAPE.test(text));
     expect(
       scrapes,
       'A grep anchored on bun\'s " N pass" / " N fail" console summary is back in '
-      + 'test.yml. That output is presentation, not an interface — it already '
-      + 'disappeared once under GitHub Actions (#1194). Parse the JUnit report.',
+        + 'test.yml. That output is presentation, not an interface — it already '
+        + 'disappeared once under GitHub Actions (#1194). Parse the JUnit report.',
     ).toEqual([]);
   });
 
@@ -1219,10 +1228,10 @@ describe('workflow hygiene', () => {
     const piped = badgeStatements.filter(({ text }) => PIPED_TEST_RUN.test(text));
     expect(
       piped,
-      'bun test\'s output is being captured through a command substitution. '
-      + 'Under GitHub Actions that is an ~8700-line burst down a pipe, which is '
-      + 'how bun came to die with WriteFailed mid-run (#1194). Redirect it to a '
-      + 'file and cat the file instead.',
+      "bun test's output is being captured through a command substitution. "
+        + 'Under GitHub Actions that is an ~8700-line burst down a pipe, which is '
+        + 'how bun came to die with WriteFailed mid-run (#1194). Redirect it to a '
+        + 'file and cat the file instead.',
     ).toEqual([]);
   });
 
@@ -1237,14 +1246,12 @@ describe('workflow hygiene', () => {
    * and the README keeps figures that were true when they were measured.
    */
   test('test.yml never defaults an unreadable badge statistic to zero', () => {
-    const offenders = badgeStatements.filter(
-      ({ text }) => ZERO_DEFAULTS.some((pattern) => pattern.test(text)),
-    );
+    const offenders = badgeStatements.filter(({ text }) => ZERO_DEFAULTS.some((pattern) => pattern.test(text)));
     expect(
       offenders,
       'A badge statistic falls back to 0 when it cannot be parsed, which is how '
-      + '"0 of 0" reached README.md from a green run (#1194). Leave it empty and '
-      + 'let the badge job skip the update instead.',
+        + '"0 of 0" reached README.md from a green run (#1194). Leave it empty and '
+        + 'let the badge job skip the update instead.',
     ).toEqual([]);
   });
 
@@ -1272,8 +1279,7 @@ describe('workflow hygiene', () => {
     // capturing it is the same hazard under a different name.
     expect(PIPED_TEST_RUN.test('OUTPUT=$(bun scripts/coverage-gate.mjs)')).toBe(true);
     expect(PIPED_TEST_RUN.test('OUTPUT=$(bun run test:coverage:gate)')).toBe(true);
-    expect(PIPED_TEST_RUN.test('bun scripts/coverage-gate.mjs --log="$LOG_FILE" --lcov="$LCOV"'))
-      .toBe(false);
+    expect(PIPED_TEST_RUN.test('bun scripts/coverage-gate.mjs --log="$LOG_FILE" --lcov="$LCOV"')).toBe(false);
   });
 
   /**
@@ -1287,18 +1293,15 @@ describe('workflow hygiene', () => {
    * once). Resolve pins with `gh api repos/<owner>/<repo>/commits/<tag>` when
    * writing them; this asserts that nobody quietly goes back to a tag.
    */
-  test.each(references)(
-    '$workflow:$line pins $reference to a commit SHA',
-    ({ reference }) => {
-      const [action, gitReference] = reference.split('@');
-      expect(
-        gitReference,
-        `${action} is pinned to "${gitReference}", which is a mutable tag or branch. `
+  test.each(references)('$workflow:$line pins $reference to a commit SHA', ({ reference }) => {
+    const [action, gitReference] = reference.split('@');
+    expect(
+      gitReference,
+      `${action} is pinned to "${gitReference}", which is a mutable tag or branch. `
         + 'Pin it to the full 40-character commit SHA of the release instead '
         + '(gh api repos/<owner>/<repo>/commits/<tag> --jq .sha) — see .github/dependabot.yml.',
-      ).toMatch(/^[0-9a-f]{40}$/);
-    },
-  );
+    ).toMatch(/^[0-9a-f]{40}$/);
+  });
 
   /**
    * The trailing comment is load-bearing, not decoration: Dependabot reads it
@@ -1306,16 +1309,13 @@ describe('workflow hygiene', () => {
    * updated, which leaves the repository frozen on an eventually-vulnerable
    * action — a worse posture than the mutable tags the pins replaced.
    */
-  test.each(references)(
-    '$workflow:$line records the version $reference is pinned to',
-    ({ comment }) => {
-      expect(
-        comment,
-        'A SHA pin needs its release tag in a trailing "# vX.Y.Z" comment, or '
+  test.each(references)('$workflow:$line records the version $reference is pinned to', ({ comment }) => {
+    expect(
+      comment,
+      'A SHA pin needs its release tag in a trailing "# vX.Y.Z" comment, or '
         + 'Dependabot cannot tell what version it is and stops updating it.',
-      ).toMatch(/^# v\d+(\.\d+)*$/);
-    },
-  );
+    ).toMatch(/^# v\d+(\.\d+)*$/);
+  });
 
   /**
    * #1348 — the two assertions above pass for a pin that cannot be merged.
@@ -1334,20 +1334,15 @@ describe('workflow hygiene', () => {
    * this is a guard and not a comment: the next one gets added by someone with
    * no reason to have read `.github/dependabot.yml`.
    */
-  test.each([...coupledActions])(
-    '$action is grouped in dependabot.yml, so its sub-paths bump together',
-    ({ action, paths }) => {
-      expect(
-        actionGroupPatterns.filter(
-          (pattern) => paths.every((dependency) => matchesPattern(pattern, dependency)),
-        ),
-        `${action} is used through ${paths.length} sub-paths (${paths.join(', ')}), so `
+  test.each([...coupledActions])('$action is grouped in dependabot.yml, so its sub-paths bump together', ({ action, paths }) => {
+    expect(
+      actionGroupPatterns.filter((pattern) => paths.every((dependency) => matchesPattern(pattern, dependency))),
+      `${action} is used through ${paths.length} sub-paths (${paths.join(', ')}), so `
         + 'Dependabot opens one PR per path and each lands on a tree that is broken '
         + 'in between. Add a pattern covering all of them to the "github-actions" '
         + 'groups: block in .github/dependabot.yml.',
-      ).not.toEqual([]);
-    },
-  );
+    ).not.toEqual([]);
+  });
 
   /**
    * #621 — a workflow-level `permissions:` block is granted to every job in
@@ -1363,8 +1358,8 @@ describe('workflow hygiene', () => {
       expect(
         scope,
         `${file.name} grants "${scope}" to every job in the file, including the `
-        + 'ones that run third-party code. Move write scopes down to the job '
-        + 'that needs them and leave the workflow-level block read-only.',
+          + 'ones that run third-party code. Move write scopes down to the job '
+          + 'that needs them and leave the workflow-level block read-only.',
       ).toMatch(READ_ONLY_SCOPE);
     }
   });
@@ -1381,7 +1376,8 @@ describe('workflow hygiene', () => {
     // `declaresPermissions` is what checks: publish.yml splits `contents:
     // read` from `id-token: write`, docs.yml and test.yml likewise.
     expect(
-      workflows.filter((file) => workflowLevelScopes(file).length > 0)
+      workflows
+        .filter((file) => workflowLevelScopes(file).length > 0)
         .map((file) => file.name)
         .sort(),
     ).toEqual([
@@ -1395,6 +1391,7 @@ describe('workflow hygiene', () => {
       'graphify.yml',
       'integration-brokers.yml',
       'integration.yml',
+      'lint.yml',
       'multi-runtime.yml',
       'mutation.yml',
       'nightly-flakes.yml',
@@ -1422,8 +1419,7 @@ describe('workflow hygiene', () => {
 
     // A flow mapping is valid YAML for the same key, and `{}` is the most
     // restrictive thing that can be written there: no scope at all.
-    expect(scopes('permissions: { contents: read, id-token: write }'))
-      .toEqual(['contents: read', 'id-token: write']);
+    expect(scopes('permissions: { contents: read, id-token: write }')).toEqual(['contents: read', 'id-token: write']);
     expect(scopes('permissions: {}')).toEqual([]);
 
     // A scalar that is neither shorthand comes back as written. A typo has to
@@ -1464,8 +1460,7 @@ describe('workflow hygiene', () => {
     for (const scope of scopes) expect(scope).not.toMatch(READ_ONLY_SCOPE);
     // The same pattern the guard asserts with, so the two cannot drift: a
     // read-only floor still passes it, whichever form it is written in.
-    expect(workflowLevelScopes({ name: 'fixture.yml', lines: ['permissions: read-all'] })[0])
-      .toMatch(READ_ONLY_SCOPE);
+    expect(workflowLevelScopes({ name: 'fixture.yml', lines: ['permissions: read-all'] })[0]).toMatch(READ_ONLY_SCOPE);
   });
 
   /**
@@ -1478,8 +1473,8 @@ describe('workflow hygiene', () => {
     expect(
       declaresPermissions(file),
       `${file.name} declares no permissions, so its token scope is whatever the `
-      + 'repository default happens to be. Add a workflow-level '
-      + '"permissions: contents: read", or declare one on every job.',
+        + 'repository default happens to be. Add a workflow-level '
+        + '"permissions: contents: read", or declare one on every job.',
     ).toBe(true);
   });
 
@@ -1501,12 +1496,12 @@ describe('workflow hygiene', () => {
     expect(
       command,
       `"${command}"${via ? ` (${via})` : ''} resolves dependencies afresh instead `
-      + 'of installing what the lockfile records. Add --frozen-lockfile'
-      + (via
-        ? ' — by writing the install out in the workflow step with the flag, the way '
-          + 'the DevTools UI install is; a script a developer runs to regenerate the '
-          + 'lockfile stays unfrozen.'
-        : '.'),
+        + 'of installing what the lockfile records. Add --frozen-lockfile'
+        + (via
+          ? ' — by writing the install out in the workflow step with the flag, the way '
+            + 'the DevTools UI install is; a script a developer runs to regenerate the '
+            + 'lockfile stays unfrozen.'
+          : '.'),
     ).toContain('--frozen-lockfile');
   });
 
@@ -1516,8 +1511,8 @@ describe('workflow hygiene', () => {
     expect(
       installs.map((step) => `${step.workflow}:${step.line}`),
       'No `bun install` was found in .github/workflows/. Either CI stopped '
-      + 'installing anything or this scanner stopped reading it; both are worth '
-      + 'failing on.',
+        + 'installing anything or this scanner stopped reading it; both are worth '
+        + 'failing on.',
     ).not.toEqual([]);
   });
 
@@ -1527,13 +1522,7 @@ describe('workflow hygiene', () => {
     // in sight was in package.json.
     const file: WorkflowFile = {
       name: 'fixture.yml',
-      lines: [
-        'jobs:',
-        '  build:',
-        '    steps:',
-        '      - name: Install the toolchain',
-        '        run: bun run toolchain:install',
-      ],
+      lines: ['jobs:', '  build:', '    steps:', '      - name: Install the toolchain', '        run: bun run toolchain:install'],
     };
     const manifest: Manifest = {
       path: 'package.json',
@@ -1567,7 +1556,7 @@ describe('workflow hygiene', () => {
       path: 'package.json',
       scripts: {
         'ci:prepare': 'bun run clean && bun run toolchain:install && bunx tsc',
-        'clean': 'rm -rf dist',
+        clean: 'rm -rf dist',
         'toolchain:install': 'cd toolchain && bun install --frozen-lockfile',
       },
     };
@@ -1600,23 +1589,20 @@ describe('workflow hygiene', () => {
     };
 
     expect(installSteps(step(['      - run: bun run build']), manifestIn)).toEqual([]);
-    expect(installSteps(step([
-      '      - name: Build the site',
-      '        working-directory: docs',
-      '        run: bun run build',
-    ]), manifestIn)).toEqual([
-      { workflow: 'fixture.yml', line: 6, command: 'bun install', via: 'docs/package.json#scripts.build' },
-    ]);
+    expect(
+      installSteps(
+        step(['      - name: Build the site', '        working-directory: docs', '        run: bun run build']),
+        manifestIn,
+      ),
+    ).toEqual([{ workflow: 'fixture.yml', line: 6, command: 'bun install', via: 'docs/package.json#scripts.build' }]);
     // The key may follow `run:` and the command may sit inside a block scalar;
     // the step is the same step.
-    expect(installSteps(step([
-      '      - run: |',
-      '          bun run build',
-      '        working-directory: docs',
-      '      - run: bun run build',
-    ]), manifestIn)).toEqual([
-      { workflow: 'fixture.yml', line: 5, command: 'bun install', via: 'docs/package.json#scripts.build' },
-    ]);
+    expect(
+      installSteps(
+        step(['      - run: |', '          bun run build', '        working-directory: docs', '      - run: bun run build']),
+        manifestIn,
+      ),
+    ).toEqual([{ workflow: 'fixture.yml', line: 5, command: 'bun install', via: 'docs/package.json#scripts.build' }]);
   });
 
   test('a bun run under a matrix working directory is reported, not passed', () => {
@@ -1633,8 +1619,11 @@ describe('workflow hygiene', () => {
     expect(scriptSteps(file)).toEqual([
       { workflow: 'fixture.yml', line: 5, script: 'build', directory: '${{ matrix.directory }}' },
     ]);
-    expect(installSteps(file, () => { throw new Error('no manifest can be read for an expression'); }))
-      .toEqual([]);
+    expect(
+      installSteps(file, () => {
+        throw new Error('no manifest can be read for an expression');
+      }),
+    ).toEqual([]);
   });
 
   /**
@@ -1648,9 +1637,9 @@ describe('workflow hygiene', () => {
     expect(
       unresolvableScriptSteps.map((step) => `${step.workflow}:${step.line} bun run ${step.script} in ${step.directory}`),
       'A `bun run` under a working-directory that is a GitHub expression resolves '
-      + 'against a manifest this guard cannot read, so an install in that script '
-      + 'would never reach the frozen-install assertion. Write the command out in '
-      + 'the step (with --frozen-lockfile if it installs), or pin the directory.',
+        + 'against a manifest this guard cannot read, so an install in that script '
+        + 'would never reach the frozen-install assertion. Write the command out in '
+        + 'the step (with --frozen-lockfile if it installs), or pin the directory.',
     ).toEqual([]);
   });
 
@@ -1684,9 +1673,9 @@ describe('workflow hygiene', () => {
     expect(
       job.lines.some((line) => /^\s{4}timeout-minutes:\s*[0-9]+\s*$/.test(line)),
       `${job.workflow}#${job.name} declares no timeout-minutes, so it inherits `
-      + "GitHub's six-hour default. A job that stops making progress should fail "
-      + 'inside the hour instead — that is the failure mode the multi-node '
-      + 'quarantine was justified by (#538).',
+        + "GitHub's six-hour default. A job that stops making progress should fail "
+        + 'inside the hour instead — that is the failure mode the multi-node '
+        + 'quarantine was justified by (#538).',
     ).toBe(true);
   });
 
@@ -1696,8 +1685,8 @@ describe('workflow hygiene', () => {
     expect(
       bunTests.map((run) => `${run.workflow}:${run.line}`),
       'No `bun test` invocation was found in .github/workflows/. Either the '
-      + 'suite stopped running in CI or this scanner stopped reading it; both '
-      + 'are worth failing on.',
+        + 'suite stopped running in CI or this scanner stopped reading it; both '
+        + 'are worth failing on.',
     ).not.toEqual([]);
   });
 
@@ -1720,9 +1709,9 @@ describe('workflow hygiene', () => {
     expect(
       command,
       'A retried test is a flake whose evidence was thrown away: the check goes '
-      + 'green and the report says nothing. Treat the failure as a defect — '
-      + '`bun run test:stress` measures how often it happens, and '
-      + '`--rerun-each` makes it more visible rather than less.',
+        + 'green and the report says nothing. Treat the failure as a defect — '
+        + '`bun run test:stress` measures how often it happens, and '
+        + '`--rerun-each` makes it more visible rather than less.',
     ).not.toMatch(/--retry(?:=|\s|$)/);
   });
 
@@ -1741,9 +1730,9 @@ describe('workflow hygiene', () => {
     expect(
       command,
       'A run-wide --timeout grants every test the loosest cap any one of them '
-      + 'needs, which makes the per-test caps decorative and hides a test that '
-      + 'started taking longer. Raise the cap on the test that needs it, as the '
-      + 'third argument to test(...).',
+        + 'needs, which makes the per-test caps decorative and hides a test that '
+        + 'started taking longer. Raise the cap on the test that needs it, as the '
+        + 'third argument to test(...).',
     ).not.toMatch(/--timeout(?:=|\s|$)/);
   });
 
@@ -1766,9 +1755,9 @@ describe('workflow hygiene', () => {
       expect(
         run.command,
         `${workflow}:${run.line} runs the suite in declaration order, so a test `
-        + 'that depends on running after another one passes here and fails for '
-        + 'whoever runs them differently (#1422). Pass --seed, which implies '
-        + '--randomize, and echo the seed so a red run is reproducible.',
+          + 'that depends on running after another one passes here and fails for '
+          + 'whoever runs them differently (#1422). Pass --seed, which implies '
+          + '--randomize, and echo the seed so a red run is reproducible.',
       ).toMatch(/--seed(?:=|\s)|--randomize\b/);
     }
   });
@@ -1789,10 +1778,7 @@ describe('workflow hygiene', () => {
       ],
     };
     const scripts = runScriptsOf(file);
-    expect(scripts.map((script) => script.text)).toEqual([
-      '          echo one\n          echo two',
-      'echo three',
-    ]);
+    expect(scripts.map((script) => script.text)).toEqual(['          echo one\n          echo two', 'echo three']);
   });
 
   test('the scanner sees an expression a block scalar hides on a later line', () => {
@@ -1858,10 +1844,10 @@ describe('workflow hygiene', () => {
     expect(
       GITHUB_EXPRESSION.exec(text)?.[0],
       'A ${{ … }} is substituted into the script before bash parses it, so an '
-      + 'expression carrying attacker-controlled text (a branch name, a PR '
-      + 'title) is shell source on a fork pull request. Pass it through the '
-      + "step's env: block and read it as \"$VARIABLE\", which bash never "
-      + 're-parses.',
+        + 'expression carrying attacker-controlled text (a branch name, a PR '
+        + 'title) is shell source on a fork pull request. Pass it through the '
+        + 'step\'s env: block and read it as "$VARIABLE", which bash never '
+        + 're-parses.',
     ).toBeUndefined();
   });
 
@@ -1896,14 +1882,14 @@ describe('workflow hygiene', () => {
       expect(
         command,
         'The coverage run lost --parallel. It was deliberately absent while bun '
-        + '1.4.0 inflated the instrumented-line denominator under it (79.16% '
-        + 'against 93.82% on identical execution, #1332), and deliberately '
-        + 'present since the 1.4.2 pin, where 0 of 728 lcov records report a '
-        + 'larger denominator, the aggregate agrees to 0.05 points, and the run '
-        + 'drops from 352 s to 41 s (#1521). Dropping it is an eight-minute '
-        + 'regression per run that a green check would never show. If a future '
-        + 'bun re-inflates the denominator the coverage floor reports that — do '
-        + 'not answer it by lowering the floor.',
+          + '1.4.0 inflated the instrumented-line denominator under it (79.16% '
+          + 'against 93.82% on identical execution, #1332), and deliberately '
+          + 'present since the 1.4.2 pin, where 0 of 728 lcov records report a '
+          + 'larger denominator, the aggregate agrees to 0.05 points, and the run '
+          + 'drops from 352 s to 41 s (#1521). Dropping it is an eight-minute '
+          + 'regression per run that a green check would never show. If a future '
+          + 'bun re-inflates the denominator the coverage floor reports that — do '
+          + 'not answer it by lowering the floor.',
       ).toMatch(/--parallel\b/);
     },
   );
@@ -1911,9 +1897,7 @@ describe('workflow hygiene', () => {
   test('the coverage run this reasons about is still there', () => {
     // The assertion above is a `test.each` over a filter, and a filter that
     // matches nothing passes silently.
-    expect(
-      bunTests.filter((run) => run.command.includes('--coverage')).length,
-    ).toBeGreaterThan(0);
+    expect(bunTests.filter((run) => run.command.includes('--coverage')).length).toBeGreaterThan(0);
   });
 
   /**
@@ -1941,9 +1925,9 @@ describe('workflow hygiene', () => {
     expect(
       offender,
       `${job.workflow}#${job.name} grants ${granted.join(' + ')} and runs "${offender}". `
-      + 'A job holding a credential that can push to the repository — or mint an '
-      + 'npm publish token — must not execute third-party code: split the '
-      + 'privileged step into its own job that neither checks out nor installs.',
+        + 'A job holding a credential that can push to the repository — or mint an '
+        + 'npm publish token — must not execute third-party code: split the '
+        + 'privileged step into its own job that neither checks out nor installs.',
     ).toBeUndefined();
   });
 
@@ -1954,16 +1938,11 @@ describe('workflow hygiene', () => {
     // comment. Pinned by name so a job that loses its scope, or a new one that
     // gains it, is a decision rather than a silent drop in coverage.
     expect(
-      jobs.filter((job) => privilegedWriteScopesOf(job).length > 0)
+      jobs
+        .filter((job) => privilegedWriteScopesOf(job).length > 0)
         .map((job) => `${job.workflow}#${job.name}`)
         .sort(),
-    ).toEqual([
-      'docs.yml#deploy',
-      'graphify.yml#push',
-      'publish.yml#attach-sbom',
-      'publish.yml#publish',
-      'test.yml#badge',
-    ]);
+    ).toEqual(['docs.yml#deploy', 'graphify.yml#push', 'publish.yml#attach-sbom', 'publish.yml#publish', 'test.yml#badge']);
   });
 
   /**
@@ -1992,20 +1971,20 @@ describe('workflow hygiene', () => {
     expect(
       environmentOf(job),
       `${job.workflow}#${job.name} can mint an OIDC token but declares no environment, so no `
-      + 'ref policy or required reviewer stands between a pushed branch and the token (#704).',
+        + 'ref policy or required reviewer stands between a pushed branch and the token (#704).',
     ).toBeDefined();
   });
 
   test('every job that runs npm publish runs in the npm environment', () => {
-    const publishers = jobs.filter((job) => job.lines.some(
-      (line) => !line.trim().startsWith('#') && /\bnpm\s+publish\b/.test(line),
-    ));
+    const publishers = jobs.filter((job) =>
+      job.lines.some((line) => !line.trim().startsWith('#') && /\bnpm\s+publish\b/.test(line)),
+    );
     expect(publishers.map((job) => `${job.workflow}#${job.name}`)).toEqual(['publish.yml#publish']);
     for (const job of publishers) {
       expect(
         environmentOf(job),
         `${job.workflow}#${job.name} runs npm publish outside the \`npm\` environment the `
-        + 'Trusted Publisher is registered against (#704).',
+          + 'Trusted Publisher is registered against (#704).',
       ).toBe('npm');
     }
   });
@@ -2025,8 +2004,7 @@ describe('workflow hygiene', () => {
     // quoted forms are identical to YAML, and `write-all` grants id-token and
     // contents together — the one spelling that would silence the guard
     // entirely while reading as though it asks for more.
-    const grants = (line: string): string[] =>
-      privilegedWriteScopesOf({ workflow: 'fixture.yml', name: 'j', lines: [line] });
+    const grants = (line: string): string[] => privilegedWriteScopesOf({ workflow: 'fixture.yml', name: 'j', lines: [line] });
 
     expect(grants('      id-token: write')).toEqual(['id-token']);
     expect(grants('      id-token: write   # annotated, as publish.yml writes it')).toEqual(['id-token']);
@@ -2062,11 +2040,11 @@ describe('workflow hygiene', () => {
     // of privileged scopes. Adding a third scope to one and not the other is
     // the way this rots, so the lists are asserted equal rather than trusted
     // to stay so.
-    const grants = (line: string): string[] =>
-      privilegedWriteScopesOf({ workflow: 'fixture.yml', name: 'j', lines: [line] });
+    const grants = (line: string): string[] => privilegedWriteScopesOf({ workflow: 'fixture.yml', name: 'j', lines: [line] });
     for (const scope of ['contents', 'id-token', 'pages', 'packages', 'actions']) {
-      expect(grants(`      ${scope}: write`), `${scope}, written as a block entry`)
-        .toEqual(grants(`    permissions: { ${scope}: write }`));
+      expect(grants(`      ${scope}: write`), `${scope}, written as a block entry`).toEqual(
+        grants(`    permissions: { ${scope}: write }`),
+      );
     }
   });
 
@@ -2074,18 +2052,13 @@ describe('workflow hygiene', () => {
     const job: WorkflowJob = {
       workflow: 'fixture.yml',
       name: 'badge',
-      lines: [
-        '    permissions:',
-        '      contents: write',
-        '    steps:',
-        '      - run: bun run build',
-      ],
+      lines: ['    permissions:', '      contents: write', '    steps:', '      - run: bun run build'],
     };
-    const scripts = { 'build': 'bun run build:ui && bunx tsc', 'build:ui': 'bun scripts/build-devtools-ui.mjs' };
-    expect(thirdPartyCodeRunBy(job, () => ({ path: 'package.json', scripts })))
-      .toBe('bunx tsc (package.json#scripts.build)');
-    expect(thirdPartyCodeRunBy(job, () => ({ path: 'package.json', scripts: { build: 'bun scripts/build.mjs' } })))
-      .toBeUndefined();
+    const scripts = { build: 'bun run build:ui && bunx tsc', 'build:ui': 'bun scripts/build-devtools-ui.mjs' };
+    expect(thirdPartyCodeRunBy(job, () => ({ path: 'package.json', scripts }))).toBe('bunx tsc (package.json#scripts.build)');
+    expect(
+      thirdPartyCodeRunBy(job, () => ({ path: 'package.json', scripts: { build: 'bun scripts/build.mjs' } })),
+    ).toBeUndefined();
   });
 
   test('the install scanner reads the short spellings as well as the long', () => {
@@ -2093,35 +2066,57 @@ describe('workflow hygiene', () => {
     // root `package.json` — whose `build` reaches `bunx tsc`, which is the
     // script walk doing its job and would read here as a false positive.
     const runs = (command: string): string | undefined =>
-      thirdPartyCodeRunBy(
-        { workflow: 'fixture.yml', name: 'j', lines: [`      - run: ${command}`] },
-        () => ({ path: 'package.json', scripts: {} }),
-      );
+      thirdPartyCodeRunBy({ workflow: 'fixture.yml', name: 'j', lines: [`      - run: ${command}`] }, () => ({
+        path: 'package.json',
+        scripts: {},
+      }));
 
     // The long forms, which were all it knew.
     for (const command of [
-      'bun install --frozen-lockfile', 'bunx tsc', 'npm ci', 'npm install',
-      'npx attw --pack', 'pnpm install', 'yarn install',
-    ]) expect(runs(command), command).toBe(`- run: ${command}`);
+      'bun install --frozen-lockfile',
+      'bunx tsc',
+      'npm ci',
+      'npm install',
+      'npx attw --pack',
+      'pnpm install',
+      'yarn install',
+    ])
+      expect(runs(command), command).toBe(`- run: ${command}`);
 
     // The short ones. Every package manager accepts them and they are what a
     // person types; `bun i --frozen-lockfile` added to the credentialed
     // `publish` job passed the whole suite, which is the guarantee AGENTS.md
     // makes for this file failing quietly.
     for (const command of [
-      'bun i --frozen-lockfile', 'bun add left-pad', 'bun x tsc',
-      'npm i', 'npm add left-pad', 'npm exec attw',
-      'pnpm i', 'pnpm add left-pad', 'pnpm dlx attw', 'yarn add left-pad',
-    ]) expect(runs(command), command).toBe(`- run: ${command}`);
+      'bun i --frozen-lockfile',
+      'bun add left-pad',
+      'bun x tsc',
+      'npm i',
+      'npm add left-pad',
+      'npm exec attw',
+      'pnpm i',
+      'pnpm add left-pad',
+      'pnpm dlx attw',
+      'yarn add left-pad',
+    ])
+      expect(runs(command), command).toBe(`- run: ${command}`);
 
     // And what has to stay invisible, or the guard starts firing on the jobs
     // it exists to let through. `bun i` next to `bun init` and `npm i` next to
     // `npm init` are the pair that makes the word boundaries load-bearing.
     for (const command of [
-      'bun run build', 'bun test --parallel', 'bun init', 'bun run install-hooks',
-      'npm init -y', 'npm run lint', 'npm version patch',
-      'bun scripts/coverage-gate.mjs', 'pnpm build', 'yarn build',
-    ]) expect(runs(command), command).toBeUndefined();
+      'bun run build',
+      'bun test --parallel',
+      'bun init',
+      'bun run install-hooks',
+      'npm init -y',
+      'npm run lint',
+      'npm version patch',
+      'bun scripts/coverage-gate.mjs',
+      'pnpm build',
+      'yarn build',
+    ])
+      expect(runs(command), command).toBeUndefined();
   });
 
   /**
@@ -2144,16 +2139,18 @@ describe('workflow hygiene', () => {
     // claim. Without the `.` the search ran on into the next paragraph and
     // read `prepublishOnly (clean + build + …)` as the list of spellings —
     // one entry, and the vacuity check below was what caught it.
-    const claim = /fails on an install there[^().]*\(([^)]*)\)/
-      .exec(readFileSync(join(REPOSITORY_ROOT, 'AGENTS.md'), 'utf8'))?.[1];
+    const claim = /fails on an install there[^().]*\(([^)]*)\)/.exec(
+      readFileSync(join(REPOSITORY_ROOT, 'AGENTS.md'), 'utf8'),
+    )?.[1];
     expect(
       claim,
       'AGENTS.md no longer states which install spellings WorkflowHygiene reads, so '
-      + 'nothing holds its guarantee to the pattern. Keep the parenthesised list in '
-      + 'the publish paragraph, or drop the guarantee with it.',
+        + 'nothing holds its guarantee to the pattern. Keep the parenthesised list in '
+        + 'the publish paragraph, or drop the guarantee with it.',
     ).toBeDefined();
 
-    const claimed = (claim ?? '').split(',')
+    const claimed = (claim ?? '')
+      .split(',')
       .map((command) => command.trim().replace(/^`|`$/g, ''))
       .filter((command) => command !== '');
     // Pinned from below: a list that quietly shrank would pass this loop
@@ -2163,8 +2160,8 @@ describe('workflow hygiene', () => {
       expect(
         INSTALL_COMMAND.test(`- run: ${command} something`),
         `AGENTS.md's publish paragraph claims "${command}" is caught in the publish `
-        + 'job. INSTALL_COMMAND does not match it, so the guarantee is prose only — '
-        + 'add the spelling to the pattern or take it out of the sentence.',
+          + 'job. INSTALL_COMMAND does not match it, so the guarantee is prose only — '
+          + 'add the spelling to the pattern or take it out of the sentence.',
       ).toBe(true);
     }
 
@@ -2174,7 +2171,7 @@ describe('workflow hygiene', () => {
     expect(
       INSTALL_COMMAND.test('- run: yarn'),
       'A bare `yarn` is now matched, so AGENTS.md naming it as one that gets past '
-      + 'this guard is stale. Move the sentence with the pattern.',
+        + 'this guard is stale. Move the sentence with the pattern.',
     ).toBe(false);
   });
 
@@ -2245,7 +2242,10 @@ describe('workflow hygiene', () => {
         .filter((command) => /\bpip3?[ \t]+install\b/.test(command))
         .map((command) => ({ workflow: file.name, command }));
     });
-    expect(installs.map(({ workflow }) => workflow), 'the pip install this guards is still there').toContain('graphify.yml');
+    expect(
+      installs.map(({ workflow }) => workflow),
+      'the pip install this guards is still there',
+    ).toContain('graphify.yml');
     for (const { workflow, command } of installs) {
       expect(command, `${workflow}: pip install without --require-hashes`).toContain('--require-hashes');
       expect(command, `${workflow}: pip install without --only-binary`).toMatch(/--only-binary[ =]'?:all:'?/);
@@ -2262,10 +2262,12 @@ describe('workflow hygiene', () => {
       name: 'publish',
       lines: ['    permissions:', '      id-token: write', '    steps:', '      - run: bun run prepare:dist'],
     };
-    expect(thirdPartyCodeRunBy(job, () => ({
-      path: 'package.json',
-      scripts: { 'prepare:dist': 'bun i --frozen-lockfile && bun run build' },
-    }))).toBe('bun i --frozen-lockfile (package.json#scripts.prepare:dist)');
+    expect(
+      thirdPartyCodeRunBy(job, () => ({
+        path: 'package.json',
+        scripts: { 'prepare:dist': 'bun i --frozen-lockfile && bun run build' },
+      })),
+    ).toBe('bun i --frozen-lockfile (package.json#scripts.prepare:dist)');
   });
 
   /**
@@ -2286,14 +2288,13 @@ describe('workflow hygiene', () => {
    * the job it protects is `pack`.
    */
   test('the root manifest runs no install-time script from its closure', () => {
-    const manifest: { trustedDependencies?: unknown } =
-      JSON.parse(readFileSync(join(REPOSITORY_ROOT, 'package.json'), 'utf8'));
+    const manifest: { trustedDependencies?: unknown } = JSON.parse(readFileSync(join(REPOSITORY_ROOT, 'package.json'), 'utf8'));
     const reason =
       'publish.yml and both supply-chain pages state that the root closure runs no '
       + 'install-time script, and "trustedDependencies": [] in package.json is the '
       + 'only thing that makes that true — bun runs every postinstall the closure '
       + 'declares without it. Removing the key, or naming a package in it, is a '
-      + 'decision to run somebody else\'s code in the job that builds the published '
+      + "decision to run somebody else's code in the job that builds the published "
       + 'tarball; make it deliberately, and move the prose with it.';
     // The shape first, for the message: `toEqual([])` does reject both `{}`
     // and an absent key on bun 1.4.2 (measured, not assumed), but it reports
@@ -2322,8 +2323,9 @@ describe('dependabot manifest coverage', () => {
     // Both lockfile shapes are present, or the ecosystem rule below is never
     // exercised in one of its two directions.
     expect(manifests.some(({ lockfiles }) => lockfiles.includes('package-lock.json'))).toBe(true);
-    expect(manifests.some(({ lockfiles }) => lockfiles.includes('bun.lock')
-      && !lockfiles.includes('package-lock.json'))).toBe(true);
+    expect(manifests.some(({ lockfiles }) => lockfiles.includes('bun.lock') && !lockfiles.includes('package-lock.json'))).toBe(
+      true,
+    );
     // The entry parser needs no vacuity check of its own: an entry it fails to
     // read leaves its manifests unwatched, and the coverage tests below fail
     // loudly for those. The `test.each`es over derived lists are the ones
@@ -2347,15 +2349,16 @@ describe('dependabot manifest coverage', () => {
    */
   test.each([...manifests])('$path is watched by exactly one Dependabot entry', (manifest) => {
     const entries = watching(manifest);
-    const ecosystems = entriesFor(manifest).length > 0
-      ? [...new Set(entriesFor(manifest).map(({ ecosystem }) => ecosystem))]
-      : MANIFEST_KINDS.find(({ kind }) => kind === manifest.kind)?.ecosystems ?? [];
+    const ecosystems =
+      entriesFor(manifest).length > 0
+        ? [...new Set(entriesFor(manifest).map(({ ecosystem }) => ecosystem))]
+        : (MANIFEST_KINDS.find(({ kind }) => kind === manifest.kind)?.ecosystems ?? []);
     expect(
       entries.map(({ ecosystem, line }) => `${ecosystem} entry at dependabot.yml:${line}`),
       `${manifest.path} is named by ${entries.length} ${ecosystems.join('/')} entries in `
-      + '.github/dependabot.yml. Every tracked manifest needs exactly one — add a '
-      + `package-ecosystem entry for "${manifest.directory}" (or a line in an existing `
-      + 'directories: list).',
+        + '.github/dependabot.yml. Every tracked manifest needs exactly one — add a '
+        + `package-ecosystem entry for "${manifest.directory}" (or a line in an existing `
+        + 'directories: list).',
     ).toHaveLength(1);
   });
 
@@ -2372,15 +2375,16 @@ describe('dependabot manifest coverage', () => {
     const entry = watching(manifest)[0];
     if (!entry) return; // the test above already fails for this manifest
     const expected = expectedEcosystem(manifest);
-    const beside = manifest.kind === 'package.json'
-      ? `sits beside ${manifest.lockfiles.join(' and ') || 'no lockfile'}, so its`
-      : `is a ${manifest.kind}, so its`;
+    const beside =
+      manifest.kind === 'package.json'
+        ? `sits beside ${manifest.lockfiles.join(' and ') || 'no lockfile'}, so its`
+        : `is a ${manifest.kind}, so its`;
     expect(
       entry.ecosystem,
       `${manifest.path} ${beside} Dependabot entry has to be package-ecosystem: "${expected}" — `
-      + `the "${entry.ecosystem}" updater at dependabot.yml:${entry.line} cannot write the `
-      + 'lockfile CI installs from, and every PR it opens is red on the frozen install by '
-      + 'construction.',
+        + `the "${entry.ecosystem}" updater at dependabot.yml:${entry.line} cannot write the `
+        + 'lockfile CI installs from, and every PR it opens is red on the frozen install by '
+        + 'construction.',
     ).toBe(expected);
   });
 
@@ -2390,20 +2394,18 @@ describe('dependabot manifest coverage', () => {
    * invisible from the PR list, like the gap above, and easy to leave behind
    * when a directory moves.
    */
-  test.each(manifestEntries.flatMap(({ ecosystem, line, directories }) =>
-    directories.map((pattern) => ({ ecosystem, line, pattern }))))(
-    '$ecosystem entry at line $line names a tracked manifest with $pattern',
-    ({ ecosystem, pattern }) => {
-      const kinds = MANIFEST_KINDS.filter((kind) => kind.ecosystems.includes(ecosystem)).map(({ kind }) => kind);
-      expect(
-        manifests
-          .filter(({ kind, directory }) => kinds.includes(kind) && matchesDirectory(pattern, directory))
-          .map(({ path }) => path),
-        `No tracked ${kinds.join('/')} sits at "${pattern}" — the entry updates nothing. `
+  test.each(
+    manifestEntries.flatMap(({ ecosystem, line, directories }) => directories.map((pattern) => ({ ecosystem, line, pattern }))),
+  )('$ecosystem entry at line $line names a tracked manifest with $pattern', ({ ecosystem, pattern }) => {
+    const kinds = MANIFEST_KINDS.filter((kind) => kind.ecosystems.includes(ecosystem)).map(({ kind }) => kind);
+    expect(
+      manifests
+        .filter(({ kind, directory }) => kinds.includes(kind) && matchesDirectory(pattern, directory))
+        .map(({ path }) => path),
+      `No tracked ${kinds.join('/')} sits at "${pattern}" — the entry updates nothing. `
         + 'Point it at a manifest that exists or remove it.',
-      ).not.toEqual([]);
-    },
-  );
+    ).not.toEqual([]);
+  });
 
   /**
    * A `bun.lock` the updater cannot parse fails its entry on every run, and
@@ -2412,21 +2414,18 @@ describe('dependabot manifest coverage', () => {
    * 1.4.0 with a 2 (`65548aa9`) and is restamped; see the constant for why
    * the ceiling is where it is.
    */
-  test.each(watchedBunLockfiles)(
-    '$path carries a lockfileVersion the Dependabot bun updater can read',
-    ({ path }) => {
-      const version = lockfileVersion(path);
-      expect(version, `${path} has no "lockfileVersion" stamp`).toBeDefined();
-      expect(
-        version!,
-        `${path} is stamped lockfileVersion ${version}, and the Dependabot bun updater reads `
+  test.each(watchedBunLockfiles)('$path carries a lockfileVersion the Dependabot bun updater can read', ({ path }) => {
+    const version = lockfileVersion(path);
+    expect(version, `${path} has no "lockfileVersion" stamp`).toBeDefined();
+    expect(
+      version!,
+      `${path} is stamped lockfileVersion ${version}, and the Dependabot bun updater reads `
         + `${DEPENDABOT_BUN_LOCKFILE_VERSION_CEILING} at most — its entry fails on every run and `
         + 'opens nothing. Restamp the file (the content is identical across the two versions '
         + 'and Bun 1.4 preserves the lower stamp), or raise the ceiling once '
         + 'dependabot/dependabot-core#16071 has landed.',
-      ).toBeLessThanOrEqual(DEPENDABOT_BUN_LOCKFILE_VERSION_CEILING);
-    },
-  );
+    ).toBeLessThanOrEqual(DEPENDABOT_BUN_LOCKFILE_VERSION_CEILING);
+  });
 
   /**
    * #1597 — a runner image is pinned to a digest, so the tree says which
@@ -2440,8 +2439,8 @@ describe('dependabot manifest coverage', () => {
     expect(
       image,
       `"${image}" names a tag its publisher can move. Pin the digest too — `
-      + '<image>:<tag>@sha256:<64 hex> (the multi-arch index digest from the registry) — '
-      + 'and let the docker entry in .github/dependabot.yml move it.',
+        + '<image>:<tag>@sha256:<64 hex> (the multi-arch index digest from the registry) — '
+        + 'and let the docker entry in .github/dependabot.yml move it.',
     ).toMatch(/@sha256:[0-9a-f]{64}$/);
   });
 
@@ -2458,9 +2457,9 @@ describe('dependabot manifest coverage', () => {
     expect(
       tag!,
       `"${image}" floats: "${tag}" is a pointer the publisher moves. Pin the release it `
-      + 'resolves to today (the version tag sharing its digest) and let the docker-compose '
-      + 'entry in .github/dependabot.yml move it — see "Image pins" in '
-      + 'tests/integration/brokers/README.md.',
+        + 'resolves to today (the version tag sharing its digest) and let the docker-compose '
+        + 'entry in .github/dependabot.yml move it — see "Image pins" in '
+        + 'tests/integration/brokers/README.md.',
     ).not.toMatch(/^latest$|-latest$/);
   });
 });

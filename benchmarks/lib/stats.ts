@@ -21,17 +21,17 @@ function wrap(code: string, text: string): string {
 }
 
 export const ansi = {
-  bold:   (s: string): string => wrap('1', s),
-  dim:    (s: string): string => wrap('2', s),
-  red:    (s: string): string => wrap('31', s),
-  green:  (s: string): string => wrap('32', s),
+  bold: (s: string): string => wrap('1', s),
+  dim: (s: string): string => wrap('2', s),
+  red: (s: string): string => wrap('31', s),
+  green: (s: string): string => wrap('32', s),
   yellow: (s: string): string => wrap('33', s),
-  cyan:   (s: string): string => wrap('36', s),
+  cyan: (s: string): string => wrap('36', s),
   // Use an explicit 256-colour palette gray (244 ≈ medium gray) rather
   // than `\x1b[90m` "bright black" — the latter is an intensity-modified
   // colour and renders inconsistently on Windows Terminal (especially on
   // the first char of a line or right after a bold sequence).
-  gray:   (s: string): string => wrap('38;5;244', s),
+  gray: (s: string): string => wrap('38;5;244', s),
 } as const;
 
 /** Line-start sentinel — emits a full SGR reset so the terminal is in a

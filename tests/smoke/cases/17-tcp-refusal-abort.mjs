@@ -36,13 +36,16 @@ export async function run({ actorTs, loadEntry }) {
   const net = await import('node:net');
 
   class CollectingTarget extends Actor {
-    constructor() { super(); this.opened = 0; }
-    onReceive(message) { if (message.kind === 'connectionOpened') this.opened++; }
+    constructor() {
+      super();
+      this.opened = 0;
+    }
+    onReceive(message) {
+      if (message.kind === 'connectionOpened') this.opened++;
+    }
   }
 
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('smoke-tcp-refusal', systemOptions);
 
   const holder = { actor: null };
@@ -72,7 +75,7 @@ export async function run({ actorTs, loadEntry }) {
     const live = [...holder.actor.connections.values()][0];
     if (!live) throw new Error('the listener registered no connection to read the socket from');
     if (typeof live.socket.destroy !== 'function') {
-      throw new Error('this runtime\'s TcpSocketLike has no destroy() — the refusal path would half-close');
+      throw new Error("this runtime's TcpSocketLike has no destroy() — the refusal path would half-close");
     }
     live.socket.destroy();
     await until(() => admitted.settled(), 'destroy() tore the admitted connection down');
@@ -107,7 +110,9 @@ export async function run({ actorTs, loadEntry }) {
 function dial(net, port, clients) {
   const socket = net.createConnection({ host: '127.0.0.1', port, allowHalfOpen: true });
   let settled = false;
-  const done = () => { settled = true; };
+  const done = () => {
+    settled = true;
+  };
   socket.once('close', done);
   socket.once('end', done);
   socket.once('error', done); // an abort is the expected outcome, not a failure

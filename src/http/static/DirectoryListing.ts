@@ -45,11 +45,13 @@ export function renderDirectoryListing(input: ListingInput): string {
   }
 
   const title = `Index of ${escapeHtml(input.urlPath)}`;
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+  return (
+    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width, initial-scale=1">'
     + `<title>${title}</title>`
     + '<style>body{font-family:system-ui,sans-serif;margin:2rem}'
     + 'table{border-collapse:collapse;width:100%}'
     + 'td{padding:.25rem .75rem;border-bottom:1px solid #ddd;font-family:monospace}</style>'
-    + `</head><body><h1>${title}</h1><table><tbody>${rows.join('')}</tbody></table></body></html>`;
+    + `</head><body><h1>${title}</h1><table><tbody>${rows.join('')}</tbody></table></body></html>`
+  );
 }

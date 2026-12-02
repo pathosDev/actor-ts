@@ -62,15 +62,24 @@ describe('a committed stream failure reaches the system log (#979)', () => {
     const errors: Array<{ message: string; args: unknown[] }> = [];
     const recording: Logger = {
       level: LogLevel.Debug,
-      debug() {}, info() {}, warn() {},
-      error(message: string, ...args: unknown[]) { errors.push({ message, args }); },
-      withSource() { return recording; },
-      withFields() { return recording; },
+      debug() {},
+      info() {},
+      warn() {},
+      error(message: string, ...args: unknown[]) {
+        errors.push({ message, args });
+      },
+      withSource() {
+        return recording;
+      },
+      withFields() {
+        return recording;
+      },
     };
     const systemOptions = ActorSystemOptions.create().withLogger(recording).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create('http-stream-committed-failure', systemOptions);
     const encoder = new TextEncoder();
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(new ExpressBackend())
       .bind(get(() => ({ status: Status.OK, body: failingAfterFirstChunk(encoder.encode('first chunk;')) })));

@@ -38,13 +38,7 @@ const REPOSITORY_ROOT = join(import.meta.dir, '..', '..', '..');
 const PERSISTENCE_ROOT = join(REPOSITORY_ROOT, 'src', 'persistence');
 
 /** The flat directories that hold every store and backend implementation. */
-const STORE_DIRECTORIES = [
-  'journals',
-  'snapshot-stores',
-  'durable-state-stores',
-  'relational',
-  'object-storage',
-] as const;
+const STORE_DIRECTORIES = ['journals', 'snapshot-stores', 'durable-state-stores', 'relational', 'object-storage'] as const;
 
 /**
  * Bases that declare `storageLocality` for their whole family, so a subclass
@@ -158,18 +152,30 @@ describe('storageLocality declarations', () => {
 
     const sharedBackend: ObjectStorageBackend = {
       storageLocality: 'shared',
-      async put() { return { etag: 'fixture' }; },
-      async get() { return none; },
+      async put() {
+        return { etag: 'fixture' };
+      },
+      async get() {
+        return none;
+      },
       async delete() {},
-      async list() { return []; },
+      async list() {
+        return [];
+      },
     };
     expect(new ObjectStorageSnapshotStore({ backend: sharedBackend }).storageLocality).toBe('shared');
 
     const undeclaredBackend: ObjectStorageBackend = {
-      async put() { return { etag: 'fixture' }; },
-      async get() { return none; },
+      async put() {
+        return { etag: 'fixture' };
+      },
+      async get() {
+        return none;
+      },
       async delete() {},
-      async list() { return []; },
+      async list() {
+        return [];
+      },
     };
     expect(new ObjectStorageSnapshotStore({ backend: undeclaredBackend }).storageLocality).toBeUndefined();
   });
@@ -186,28 +192,26 @@ describe('storageLocality declarations', () => {
     expect(
       storeFiles.length,
       'The store scan found almost nothing under src/persistence. Either the '
-      + 'directories moved or the class declarations no longer match the '
-      + '`implements`/`extends` patterns — the declaration assertion below '
-      + 'would pass by having nothing to check.',
+        + 'directories moved or the class declarations no longer match the '
+        + '`implements`/`extends` patterns — the declaration assertion below '
+        + 'would pass by having nothing to check.',
     ).toBeGreaterThan(25);
     expect(
       storeFiles.filter((file) => !file.inheritsDeclaringBase).length,
       'No store class implements a contract directly any more — every file '
-      + 'matched as a subclass of a declaring base. That inverts the scan\'s '
-      + 'assumptions; re-derive DECLARING_BASES.',
+        + "matched as a subclass of a declaring base. That inverts the scan's "
+        + 'assumptions; re-derive DECLARING_BASES.',
     ).toBeGreaterThan(10);
 
-    const undeclared = storeFiles
-      .filter((file) => !file.declares && !file.inheritsDeclaringBase)
-      .map((file) => file.path);
+    const undeclared = storeFiles.filter((file) => !file.declares && !file.inheritsDeclaringBase).map((file) => file.path);
     expect(
       undeclared,
       'These store classes neither declare `storageLocality` nor extend a '
-      + 'base that declares it for the family. An undeclared store is '
-      + '"unknown" to the cluster storage advisory, which stays silent for it '
-      + '— fine for third-party code, silent rot for ours. Declare '
-      + '`\'node-local\'` or `\'shared\'` on the class (or its family base), '
-      + 'with the JSDoc saying why (#1356).',
+        + 'base that declares it for the family. An undeclared store is '
+        + '"unknown" to the cluster storage advisory, which stays silent for it '
+        + '— fine for third-party code, silent rot for ours. Declare '
+        + "`'node-local'` or `'shared'` on the class (or its family base), "
+        + 'with the JSDoc saying why (#1356).',
     ).toEqual([]);
 
     const withoutIdentity = storeFiles
@@ -216,10 +220,10 @@ describe('storageLocality declarations', () => {
     expect(
       withoutIdentity,
       'These store classes neither implement `storageIdentity()` nor extend a '
-      + 'base that implements it for the family. Without it, two nodes on two '
-      + 'different databases of this backend are indistinguishable to the '
-      + 'cluster (#1358) — mint an identity in the database on first contact, '
-      + 'or delegate to what the store wraps.',
+        + 'base that implements it for the family. Without it, two nodes on two '
+        + 'different databases of this backend are indistinguishable to the '
+        + 'cluster (#1358) — mint an identity in the database on first contact, '
+        + 'or delegate to what the store wraps.',
     ).toEqual([]);
   });
 });

@@ -62,17 +62,35 @@ class SealedBroker extends BrokerActor<SealedOptions, SealedCommand, string, str
   }
 
   /** `BrokerActor`'s own constructor is protected — a test needs a public one. */
-  constructor(options: Partial<SealedOptions> = {}) { super(options); }
+  constructor(options: Partial<SealedOptions> = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return 'actor-ts.io.broker.sealed'; }
-  protected builtInDefaultOptions(): Partial<SealedOptions> { return { endpoint: 'sealed:1' }; }
-  protected readOptionsFromConfig(_config: Config): Partial<SealedOptions> { return {}; }
-  protected requiredOptions(): ReadonlyArray<keyof SealedOptions> { return ['endpoint']; }
-  protected endpointLabel(): string { return this.options.endpoint ?? '<none>'; }
+  protected configKey(): string {
+    return 'actor-ts.io.broker.sealed';
+  }
+  protected builtInDefaultOptions(): Partial<SealedOptions> {
+    return { endpoint: 'sealed:1' };
+  }
+  protected readOptionsFromConfig(_config: Config): Partial<SealedOptions> {
+    return {};
+  }
+  protected requiredOptions(): ReadonlyArray<keyof SealedOptions> {
+    return ['endpoint'];
+  }
+  protected endpointLabel(): string {
+    return this.options.endpoint ?? '<none>';
+  }
 
-  protected async connectImplementation(): Promise<void> { SealedBroker.connects++; }
-  protected async disconnectImplementation(): Promise<void> { /* nothing to close */ }
-  protected async dispatchOutgoing(): Promise<void> { /* never sends */ }
+  protected async connectImplementation(): Promise<void> {
+    SealedBroker.connects++;
+  }
+  protected async disconnectImplementation(): Promise<void> {
+    /* nothing to close */
+  }
+  protected async dispatchOutgoing(): Promise<void> {
+    /* never sends */
+  }
 
   /* The published recipe, verbatim: the subclass's own union and nothing else. */
   protected override onCommand(command: SealedCommand): void {
@@ -91,8 +109,12 @@ class SealedBroker extends BrokerActor<SealedOptions, SealedCommand, string, str
     this.fanOutToTopic(command.topic, command.payload);
   }
 
-  publicSubscriberCount(topic: string): number { return this.subscriberCountForTopic(topic); }
-  publicConnectionState(): string { return this.connectionState; }
+  publicSubscriberCount(topic: string): number {
+    return this.subscriberCountForTopic(topic);
+  }
+  publicConnectionState(): string {
+    return this.connectionState;
+  }
 }
 
 /**
@@ -111,7 +133,9 @@ class HookBroker extends SealedBroker {
 
 class ProbeActor extends Actor<unknown> {
   received: unknown[] = [];
-  override onReceive(message: unknown): void { this.received.push(message); }
+  override onReceive(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
 const systems: ActorSystem[] = [];
@@ -124,7 +148,9 @@ function spawnBroker<B extends SealedBroker>(
   make: () => B,
 ): { ref: ActorRef<SealedCommand>; ready: Promise<B> } {
   let resolve!: (broker: B) => void;
-  const ready = new Promise<B>((r) => { resolve = r; });
+  const ready = new Promise<B>((r) => {
+    resolve = r;
+  });
   const ref = system.spawnAnonymous(() => {
     const broker = make();
     resolve(broker);

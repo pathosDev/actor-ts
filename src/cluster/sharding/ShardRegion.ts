@@ -1,5 +1,5 @@
 import type { ActorClassOrFactory } from '../../Actor.js';
-import type { ActorOptions, ActorOptionsType } from '../../ActorOptions.js';
+import type { ActorOptions } from '../../ActorOptions.js';
 import { match, P } from 'ts-pattern';
 import { Actor } from '../../Actor.js';
 import { ActorRef, AskResponseRef } from '../../ActorRef.js';
@@ -57,11 +57,7 @@ import { NodeAddress, type NodeAddressData } from '../NodeAddress.js';
 import { RemoteActorRef, remoteActorPath } from '../RemoteActorRef.js';
 import { SHARD_CORRELATION_ID_HEX_DIGITS } from '../Constants.js';
 import { randomId } from '../../util/RandomString.js';
-import {
-  sanitizeNodeAddressForLog,
-  sanitizeWireKindForLog,
-  sanitizeWireTextForLog,
-} from '../WireValidation.js';
+import { sanitizeNodeAddressForLog, sanitizeWireKindForLog, sanitizeWireTextForLog } from '../WireValidation.js';
 import { hashShardId } from './ShardAllocator.js';
 import { Passivate } from './Passivate.js';
 import {
@@ -73,7 +69,6 @@ import {
   type ShardMessage,
 } from './Shard.js';
 import type { ShardInfo } from './ShardInfo.js';
-import { ShardCoordinator } from './ShardCoordinator.js';
 import {
   AuthenticatedShardingMessage,
   isShardingMessage,
@@ -396,10 +391,7 @@ type PendingRemoteAsk = {
  * it was; {@link SHARD_CORRELATION_ID_HEX_DIGITS} says why that is enough.
  */
 function randomCorrelationId(taken: (correlationId: number) => boolean): number {
-  const digits = randomId(
-    SHARD_CORRELATION_ID_HEX_DIGITS,
-    (candidate) => taken(Number.parseInt(candidate, 16)),
-  );
+  const digits = randomId(SHARD_CORRELATION_ID_HEX_DIGITS, (candidate) => taken(Number.parseInt(candidate, 16)));
   return Number.parseInt(digits, 16);
 }
 
@@ -430,9 +422,7 @@ type ShardState = 'owned' | 'handing-off' | 'passivating' | 'backing-off' | 'rel
 type RoutableMessage<TMessage> = TMessage | EntityEnvelope;
 
 function isEntityEnvelope(message: unknown): message is EntityEnvelope {
-  return typeof message === 'object'
-    && message !== null
-    && (message as { kind?: unknown }).kind === 'sharding.EntityEnvelope';
+  return typeof message === 'object' && message !== null && (message as { kind?: unknown }).kind === 'sharding.EntityEnvelope';
 }
 
 /**
@@ -460,23 +450,22 @@ function isEntityEnvelope(message: unknown): message is EntityEnvelope {
  * from the shard's report, so the shard reads the request behind whatever the
  * region handed it first and stops only when that left it nothing to lose.
  */
-export class ShardRegion<TMessage = unknown>
-  extends Actor<
-    | TMessage
-    | ShardingMessage
-    | AuthenticatedShardingMessage
-    | Terminated
-    | Passivate
-    | EntityRecoveryTick
-    | PassivationSweepTick
-    | AsksSweepTick
-    | AskSettled
-    | ShardRespawnTick
-    | ClusterEventReceived
-    | RegisterRetryTick
-    | RegionHeartbeatTick
-    | ShardPassivationDeclined
-  > {
+export class ShardRegion<TMessage = unknown> extends Actor<
+  | TMessage
+  | ShardingMessage
+  | AuthenticatedShardingMessage
+  | Terminated
+  | Passivate
+  | EntityRecoveryTick
+  | PassivationSweepTick
+  | AsksSweepTick
+  | AskSettled
+  | ShardRespawnTick
+  | ClusterEventReceived
+  | RegisterRetryTick
+  | RegionHeartbeatTick
+  | ShardPassivationDeclined
+> {
   private readonly shardHomes = new Map<number, string>(); // shardId → region path
   private readonly shardHomeNodes = new Map<number, NodeAddress>();
   private readonly localShards = new Set<number>();
@@ -556,10 +545,7 @@ export class ShardRegion<TMessage = unknown>
   /** Entities we have already asked a shard to passivate — excluded from the LRU count. */
   private readonly passivating = new Set<string>();
   /** Messages buffered while their shard home is unknown or in transition. */
-  private readonly buffer = new Map<
-    number,
-    Array<{ message: RoutableMessage<TMessage>; sender: ActorRef | null }>
-  >();
+  private readonly buffer = new Map<number, Array<{ message: RoutableMessage<TMessage>; sender: ActorRef | null }>>();
   /**
    * How many messages {@link buffer} holds in total, across every shard —
    * the quantity `bufferSize` bounds (#849).
@@ -718,7 +704,9 @@ export class ShardRegion<TMessage = unknown>
    */
   private asksTtlMs = this.asksTtlFloorMs;
 
-  constructor(public readonly config: ShardRegionConfig<TMessage>) { super(); }
+  constructor(public readonly config: ShardRegionConfig<TMessage>) {
+    super();
+  }
 
   /**
    * A shard that fails is stopped, never restarted in place (#1437).
@@ -738,7 +726,9 @@ export class ShardRegion<TMessage = unknown>
    * failures inside its budget never get this far — the shard restarts those
    * itself, at once, on a budget its entities share.
    */
-  override supervisorStrategy(): SupervisorStrategy { return stoppingStrategy; }
+  override supervisorStrategy(): SupervisorStrategy {
+    return stoppingStrategy;
+  }
 
   static settingsToConfig<TMessage>(
     s: ShardingOptionsType<TMessage>,
@@ -786,8 +776,7 @@ export class ShardRegion<TMessage = unknown>
       entityRecoveryConstantRateFrequencyMs:
         s.entityRecoveryConstantRateFrequencyMs ?? DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_FREQUENCY_MS,
       entityRecoveryConstantRateNumberOfEntities:
-        s.entityRecoveryConstantRateNumberOfEntities
-        ?? DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_NUMBER_OF_ENTITIES,
+        s.entityRecoveryConstantRateNumberOfEntities ?? DEFAULT_ENTITY_RECOVERY_CONSTANT_RATE_NUMBER_OF_ENTITIES,
       // Off unless asked for: the beat is only useful to a coordinator that is
       // sweeping, the same switch decides both, and a default that beat would
       // add a frame per interval per sharded type to every deployment for a
@@ -799,19 +788,15 @@ export class ShardRegion<TMessage = unknown>
       // built any way but through `ClusterSharding.start` must not loop (#1437).
       shardFailureBackoffMinMs: s.shardFailureBackoffMinMs ?? DEFAULT_SHARD_FAILURE_BACKOFF_MIN_MS,
       shardFailureBackoffMaxMs: s.shardFailureBackoffMaxMs ?? DEFAULT_SHARD_FAILURE_BACKOFF_MAX_MS,
-      shardFailureBackoffRandomFactor:
-        s.shardFailureBackoffRandomFactor ?? DEFAULT_SHARD_FAILURE_BACKOFF_RANDOM_FACTOR,
-      shardFailureBackoffResetAfterMs:
-        s.shardFailureBackoffResetAfterMs ?? DEFAULT_SHARD_FAILURE_BACKOFF_RESET_AFTER_MS,
+      shardFailureBackoffRandomFactor: s.shardFailureBackoffRandomFactor ?? DEFAULT_SHARD_FAILURE_BACKOFF_RANDOM_FACTOR,
+      shardFailureBackoffResetAfterMs: s.shardFailureBackoffResetAfterMs ?? DEFAULT_SHARD_FAILURE_BACKOFF_RESET_AFTER_MS,
       // The entity half, defaulted here for the same reason and handed to every
       // shard whole by `shardConfigFor`: a value that stopped at the region would
       // leave each shard on its own defaults, configured or not (#1437).
       entityRestartBackoffMinMs: s.entityRestartBackoffMinMs ?? DEFAULT_ENTITY_RESTART_BACKOFF_MIN_MS,
       entityRestartBackoffMaxMs: s.entityRestartBackoffMaxMs ?? DEFAULT_ENTITY_RESTART_BACKOFF_MAX_MS,
-      entityRestartBackoffRandomFactor:
-        s.entityRestartBackoffRandomFactor ?? DEFAULT_ENTITY_RESTART_BACKOFF_RANDOM_FACTOR,
-      entityRestartBackoffResetAfterMs:
-        s.entityRestartBackoffResetAfterMs ?? DEFAULT_ENTITY_RESTART_BACKOFF_RESET_AFTER_MS,
+      entityRestartBackoffRandomFactor: s.entityRestartBackoffRandomFactor ?? DEFAULT_ENTITY_RESTART_BACKOFF_RANDOM_FACTOR,
+      entityRestartBackoffResetAfterMs: s.entityRestartBackoffResetAfterMs ?? DEFAULT_ENTITY_RESTART_BACKOFF_RESET_AFTER_MS,
       cluster,
       localResolver,
     };
@@ -824,11 +809,7 @@ export class ShardRegion<TMessage = unknown>
     // `shards()` / `shardRefFor()` query this type's query timeout.  Raising
     // either raises the lifetime; neither can lower it below the floor.
     // Resolved once, here, because both are fixed for the life of the system.
-    this.asksTtlMs = Math.max(
-      this.asksTtlFloorMs,
-      this.system._defaultAskTimeoutMs,
-      this.config.queryTimeoutMs ?? 0,
-    );
+    this.asksTtlMs = Math.max(this.asksTtlFloorMs, this.system._defaultAskTimeoutMs, this.config.queryTimeoutMs ?? 0);
 
     this.passivationStrategy = createPassivationStrategy({
       capacity: this.config.maxEntities,
@@ -856,9 +837,8 @@ export class ShardRegion<TMessage = unknown>
     // resolution would deliver the same frames — that is what happened until
     // #584 — but it calls `ref.tell(body)` with no sender at all, throwing away
     // the one field of an inbound frame the sender cannot choose.
-    this.envelopeUnsubscribe = this.config.cluster._registerEnvelopeHandler(
-      this.self.path.toString(),
-      (envelope, from) => this.onRemoteEnvelope(envelope, from),
+    this.envelopeUnsubscribe = this.config.cluster._registerEnvelopeHandler(this.self.path.toString(), (envelope, from) =>
+      this.onRemoteEnvelope(envelope, from),
     );
 
     this.ensureRegistered();
@@ -866,23 +846,28 @@ export class ShardRegion<TMessage = unknown>
     // One timer drives both sweeps.  The interval is the shorter of the
     // windows actually enabled — a sweep is only ever as punctual as its
     // tick, so the tighter window sets the pace for both.
-    const windows = [this.config.passivationIdleMs, this.config.shardPassivationIdleMs]
-      .filter((ms) => ms > 0);
+    const windows = [this.config.passivationIdleMs, this.config.shardPassivationIdleMs].filter((ms) => ms > 0);
     if (windows.length > 0) {
       const intervalMs = Math.min(...windows);
       this.passivationTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-        intervalMs, intervalMs,
+        intervalMs,
+        intervalMs,
         // Only ever *sends*: the sweeps decide on the region's turn, behind
         // whatever is already queued — see `PassivationSweepTick`.
-        () => { this.self.tell(PASSIVATION_SWEEP_TICK); },
+        () => {
+          this.self.tell(PASSIVATION_SWEEP_TICK);
+        },
       );
     }
 
     this.asksSweepTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.asksTtlMs, this.asksTtlMs,
+      this.asksTtlMs,
+      this.asksTtlMs,
       // Only ever *sends*: the sweep runs on the region's turn, behind any
       // answer already queued — see `AsksSweepTick`.
-      () => { this.self.tell(ASKS_SWEEP_TICK); },
+      () => {
+        this.self.tell(ASKS_SWEEP_TICK);
+      },
     );
 
     // A proxy beats too.  It registers, so it is in the coordinator's `regions`
@@ -891,9 +876,12 @@ export class ShardRegion<TMessage = unknown>
     if (this.config.staleRegionDetection) {
       const beatMs = this.config.regionHeartbeatIntervalMs;
       this.heartbeatTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-        beatMs, beatMs,
+        beatMs,
+        beatMs,
         // Only ever *sends* — see `RegionHeartbeatTick` (#1750).
-        () => { this.self.tell(REGION_HEARTBEAT_TICK); },
+        () => {
+          this.self.tell(REGION_HEARTBEAT_TICK);
+        },
       );
     }
   }
@@ -908,7 +896,9 @@ export class ShardRegion<TMessage = unknown>
   }
 
   /** The heartbeat timer fired; beat now, behind whatever was queued first (#1750). */
-  private onRegionHeartbeatTick(): void { this.sendRegionHeartbeat(); }
+  private onRegionHeartbeatTick(): void {
+    this.sendRegionHeartbeat();
+  }
 
   /**
    * The register retry fired (#1750).  Stale when an answer — or a newer
@@ -959,10 +949,7 @@ export class ShardRegion<TMessage = unknown>
       // A transport that is momentarily down must not take the timer with it:
       // the next beat is the retry, and `stale-after` is several intervals wide
       // precisely so a lost one is not a verdict.
-      this.log.debug(
-        `[sharding] could not beat to the coordinator for '${this.config.typeName}'`,
-        error,
-      );
+      this.log.debug(`[sharding] could not beat to the coordinator for '${this.config.typeName}'`, error);
     }
   }
 
@@ -1046,10 +1033,7 @@ export class ShardRegion<TMessage = unknown>
     } catch (error) {
       // A transport that is already down on the shutdown path must not turn
       // into a failed `postStop`; the `MemberRemoved` route still covers it.
-      this.log.debug(
-        `[sharding] could not tell the coordinator that region '${this.config.typeName}' stopped`,
-        error,
-      );
+      this.log.debug(`[sharding] could not tell the coordinator that region '${this.config.typeName}' stopped`, error);
     }
   }
 
@@ -1172,7 +1156,11 @@ export class ShardRegion<TMessage = unknown>
       this.deliverLocal(shardId, entityId, entityMessage, sender);
     } else {
       const node = this.shardHomeNodes.get(shardId);
-      if (!node) { this.bufferShard(shardId, forwardMessage, sender); this.askCoordinator(shardId); return; }
+      if (!node) {
+        this.bufferShard(shardId, forwardMessage, sender);
+        this.askCoordinator(shardId);
+        return;
+      }
       this.deliverRemote(node, ownerPath, forwardMessage, sender);
     }
   }
@@ -1259,7 +1247,7 @@ export class ShardRegion<TMessage = unknown>
     const victimShard = this.entityActivity.get(victim)?.shardId ?? shardId;
     this.log.debug(
       `[sharding] ${this.config.passivationReplacement} passivation: evicting '${victim}' to make room `
-      + `for '${entityId}' (cap ${this.config.maxEntities} reached)`,
+        + `for '${entityId}' (cap ${this.config.maxEntities} reached)`,
     );
     this.requestPassivation(victim, victimShard);
   }
@@ -1287,12 +1275,7 @@ export class ShardRegion<TMessage = unknown>
     shard.tell({ kind: 'sharding.PassivateEntity', entityId });
   }
 
-  private deliverRemote(
-    node: NodeAddress,
-    path: string,
-    message: RoutableMessage<TMessage>,
-    sender: ActorRef | null,
-  ): void {
+  private deliverRemote(node: NodeAddress, path: string, message: RoutableMessage<TMessage>, sender: ActorRef | null): void {
     if (sender === null) {
       // Nothing to reply to — skip the envelope wrapping.
       new RemoteActorRef<RoutableMessage<TMessage>>(node, path, this.config.cluster).tell(message);
@@ -1387,7 +1370,7 @@ export class ShardRegion<TMessage = unknown>
       this.pendingStatsAsks.delete(correlationId);
       this.log.debug(
         `[sharding] forgetting the unanswered shards() query ${correlationId} of '${this.config.typeName}': `
-        + `no answer within ${this.asksTtlMs} ms`,
+          + `no answer within ${this.asksTtlMs} ms`,
       );
     }
     for (const [shardId, waiting] of this.pendingLocationAsks) {
@@ -1398,7 +1381,7 @@ export class ShardRegion<TMessage = unknown>
       else this.pendingLocationAsks.set(shardId, live);
       this.log.debug(
         `[sharding] forgetting ${dropped} unanswered shardRefFor() caller(s) of shard ${shardId} `
-        + `of '${this.config.typeName}': no answer within ${this.asksTtlMs} ms`,
+          + `of '${this.config.typeName}': no answer within ${this.asksTtlMs} ms`,
       );
     }
   }
@@ -1417,10 +1400,7 @@ export class ShardRegion<TMessage = unknown>
     const existing = this.shards.get(shardId);
     if (existing) return existing;
     const shardConfig = shardConfigFor(this.config, shardId);
-    const ref = this.context.spawn<ShardInbox>(
-      () => new Shard(shardConfig),
-      `shard-${shardId}`,
-    );
+    const ref = this.context.spawn<ShardInbox>(() => new Shard(shardConfig), `shard-${shardId}`);
     this.context.watch(ref);
     this.shards.set(shardId, ref);
     // A fresh shard is an empty shard, so its idle clock starts now — that is
@@ -1433,7 +1413,10 @@ export class ShardRegion<TMessage = unknown>
 
   private ensureRegistered(): void {
     const leaderOption = this.config.cluster.leader();
-    if (leaderOption.isNone()) { this.scheduleRegisterRetry(); return; }
+    if (leaderOption.isNone()) {
+      this.scheduleRegisterRetry();
+      return;
+    }
     const leader = leaderOption.value;
     // Always re-target the coordinator on each leader change.
     //
@@ -1453,12 +1436,13 @@ export class ShardRegion<TMessage = unknown>
     this.coordinatorNode = leader.address;
     if (leader.address.equals(this.config.cluster.selfAddress)) {
       const local = this.config.localResolver(coordinatorLocation) as ActorRef<ShardingMessage> | null;
-      if (!local) { this.scheduleRegisterRetry(); return; }
+      if (!local) {
+        this.scheduleRegisterRetry();
+        return;
+      }
       this.coordinatorRef = local;
     } else {
-      this.coordinatorRef = new RemoteActorRef<ShardingMessage>(
-        leader.address, coordinatorLocation, this.config.cluster,
-      );
+      this.coordinatorRef = new RemoteActorRef<ShardingMessage>(leader.address, coordinatorLocation, this.config.cluster);
     }
     if (this.registerRefused) return;
     this.register();
@@ -1471,7 +1455,9 @@ export class ShardRegion<TMessage = unknown>
     this.registerTimer = this.system.scheduler.scheduleOnceFunction(
       this.config.registerRetryIntervalMs,
       // Only ever *sends* — see `RegisterRetryTick` (#1750).
-      () => { this.self.tell(tick); },
+      () => {
+        this.self.tell(tick);
+      },
     );
   }
 
@@ -1519,7 +1505,10 @@ export class ShardRegion<TMessage = unknown>
   }
 
   private tellCoordinator(message: ShardingMessage): void {
-    if (!this.coordinatorRef) { this.ensureRegistered(); return; }
+    if (!this.coordinatorRef) {
+      this.ensureRegistered();
+      return;
+    }
     this.tellCoordinatorRef(this.coordinatorRef, message);
   }
 
@@ -1543,8 +1532,9 @@ export class ShardRegion<TMessage = unknown>
       ref.tell(message);
       return;
     }
-    (ref as ActorRef<ShardingMessage | AuthenticatedShardingMessage>)
-      .tell(new AuthenticatedShardingMessage(this.config.cluster.selfAddress, message));
+    (ref as ActorRef<ShardingMessage | AuthenticatedShardingMessage>).tell(
+      new AuthenticatedShardingMessage(this.config.cluster.selfAddress, message),
+    );
   }
 
   /**
@@ -1623,7 +1613,9 @@ export class ShardRegion<TMessage = unknown>
    * reaches this arm — `tests/multi-node/ShardingUnhandledArms.test.ts` holds
    * the counter at zero across every kind of it.
    */
-  private onUnhandled(message: ShardingMessage): void { this.unhandled(message); }
+  private onUnhandled(message: ShardingMessage): void {
+    this.unhandled(message);
+  }
 
   /**
    * Whether a coordinator directive may be honoured.
@@ -1650,8 +1642,8 @@ export class ShardRegion<TMessage = unknown>
       // Escaped, though every caller today dispatches from a literal arm: the
       // helper is what keeps that true if one ever stops doing so (#1220).
       `[sharding] refusing '${sanitizeWireKindForLog(message.kind)}' for '${this.config.typeName}' from `
-      + `${peer === null ? 'an unauthenticated sender' : sanitizeNodeAddressForLog(peer)} — only the `
-      + `coordinator's node (${this.coordinatorNode ?? 'not yet known'}) may issue it`,
+        + `${peer === null ? 'an unauthenticated sender' : sanitizeNodeAddressForLog(peer)} — only the `
+        + `coordinator's node (${this.coordinatorNode ?? 'not yet known'}) may issue it`,
     );
     return false;
   }
@@ -1757,8 +1749,8 @@ export class ShardRegion<TMessage = unknown>
     if (!this.answeredBy(peer, entry.node)) {
       this.log.debug(
         `[sharding] ignoring a reply for '${this.config.typeName}' from `
-        + `${peer === null ? 'an unattributed sender' : sanitizeNodeAddressForLog(peer)} — `
-        + `the ask it names went to ${sanitizeNodeAddressForLog(entry.node)}`,
+          + `${peer === null ? 'an unattributed sender' : sanitizeNodeAddressForLog(peer)} — `
+          + `the ask it names went to ${sanitizeNodeAddressForLog(entry.node)}`,
       );
       return;
     }
@@ -1778,9 +1770,7 @@ export class ShardRegion<TMessage = unknown>
     // watcher collects every node's.
     if (this.registrationAnnounced) return;
     this.registrationAnnounced = true;
-    this.config.cluster._publishClusterEvent(
-      new ShardRegionRegistered(this.config.typeName, this.config.proxy),
-    );
+    this.config.cluster._publishClusterEvent(new ShardRegionRegistered(this.config.typeName, this.config.proxy));
   }
 
   /**
@@ -1850,30 +1840,27 @@ export class ShardRegion<TMessage = unknown>
     this.cancelRegisterRetry();
     this.log.error(
       `[sharding] the coordinator refused to register region '${this.config.typeName}': `
-      + `numShards must match across the cluster, but this node is configured with `
-      + `${sanitizeWireTextForLog(message.regionNumShards)} and the coordinator governs the type with `
-      + `${sanitizeWireTextForLog(message.numShards)}. `
-      + `No shard will be allocated here and messages for this type will keep buffering until the `
-      + `configuration agrees. Set the same numShards on every node that starts or proxies this type `
-      + `(explicitly, or via ${ConfigKeys.sharding.numberOfShards}).`,
+        + `numShards must match across the cluster, but this node is configured with `
+        + `${sanitizeWireTextForLog(message.regionNumShards)} and the coordinator governs the type with `
+        + `${sanitizeWireTextForLog(message.numShards)}. `
+        + `No shard will be allocated here and messages for this type will keep buffering until the `
+        + `configuration agrees. Set the same numShards on every node that starts or proxies this type `
+        + `(explicitly, or via ${ConfigKeys.sharding.numberOfShards}).`,
     );
     // The log line above was the *whole* of the operator-visible signal, and a
     // log line is not something an alert can be built on (#1300).  The counter
     // follows the label shape of `cluster_gossip_records_refused_total`, which
     // is the exact analogue one layer up; the event is what a supervisor or a
     // readiness probe can react to without scraping.
-    metricsOf(this.system).counter(
-      'cluster_sharding_registrations_refused_total',
-      { type: this.config.typeName, reason: 'num-shards-mismatch' },
-      { help: 'Cumulative count of shard-region registrations a coordinator refused.' },
-    ).inc();
+    metricsOf(this.system)
+      .counter(
+        'cluster_sharding_registrations_refused_total',
+        { type: this.config.typeName, reason: 'num-shards-mismatch' },
+        { help: 'Cumulative count of shard-region registrations a coordinator refused.' },
+      )
+      .inc();
     this.config.cluster._publishClusterEvent(
-      new ShardRegionRegistrationRefused(
-        this.config.typeName,
-        'num-shards-mismatch',
-        message.regionNumShards,
-        message.numShards,
-      ),
+      new ShardRegionRegistrationRefused(this.config.typeName, 'num-shards-mismatch', message.regionNumShards, message.numShards),
     );
     this.releaseShardsAfterRefusal();
   }
@@ -1902,8 +1889,8 @@ export class ShardRegion<TMessage = unknown>
     if (released === 0) return;
     this.log.warn(
       `[sharding] giving up the ${released} shard(s) of '${this.config.typeName}' this refused `
-      + `region was still hosting; their entities stop here and stay stopped until the configured `
-      + `numShards agrees with the coordinator's`,
+        + `region was still hosting; their entities stop here and stay stopped until the configured `
+        + `numShards agrees with the coordinator's`,
     );
   }
 
@@ -1961,10 +1948,10 @@ export class ShardRegion<TMessage = unknown>
     // `readShardingOptionsFromConfig` does.
     this.log.warn(
       `[sharding] the coordinator evicted this region of '${this.config.typeName}' after hearing `
-      + `nothing from it for ${sanitizeWireTextForLog(message.silentForMs)} ms and re-homed its shards; giving up the `
-      + `${released} shard(s) still hosted here and registering again. A node that is plainly `
-      + `healthy seeing this is beating every ${this.config.regionHeartbeatIntervalMs} ms into a `
-      + `stale-after that is too tight for it, or its beats are being lost on the way.`,
+        + `nothing from it for ${sanitizeWireTextForLog(message.silentForMs)} ms and re-homed its shards; giving up the `
+        + `${released} shard(s) still hosted here and registering again. A node that is plainly `
+        + `healthy seeing this is beating every ${this.config.regionHeartbeatIntervalMs} ms into a `
+        + `stale-after that is too tight for it, or its beats are being lost on the way.`,
     );
     // The region is unregistered as of now, so the next acknowledgment is a
     // real transition again rather than a silent one — same reason as the
@@ -2033,7 +2020,7 @@ export class ShardRegion<TMessage = unknown>
     if (this.isShardIdInRange(shardId)) return true;
     this.log.warn(
       `[sharding] ignoring shard id ${sanitizeWireTextForLog(shardId)} for '${this.config.typeName}' — `
-      + `outside 0..${this.config.numShards - 1}`,
+        + `outside 0..${this.config.numShards - 1}`,
     );
     return false;
   }
@@ -2060,7 +2047,7 @@ export class ShardRegion<TMessage = unknown>
     if (isShardToken(message.token)) return true;
     this.log.warn(
       `[sharding] refusing '${message.kind}' for shard ${sanitizeWireTextForLog(message.shardId)} of `
-      + `'${this.config.typeName}' — it carries no freshness token, so it cannot be told from a late one`,
+        + `'${this.config.typeName}' — it carries no freshness token, so it cannot be told from a late one`,
     );
     return false;
   }
@@ -2085,7 +2072,7 @@ export class ShardRegion<TMessage = unknown>
     if (last !== undefined && message.token <= last) {
       this.log.warn(
         `[sharding] refusing a late hand-off of shard ${message.shardId} of '${this.config.typeName}' — `
-        + `its token ${message.token} is not newer than ${last}, the last one seen for the shard`,
+          + `its token ${message.token} is not newer than ${last}, the last one seen for the shard`,
       );
       return false;
     }
@@ -2132,15 +2119,14 @@ export class ShardRegion<TMessage = unknown>
   private ownsShardToHandOff(shardId: number): boolean {
     if (this.handingOff.has(shardId)) {
       this.log.debug(
-        `[sharding] shard ${shardId} of '${this.config.typeName}' is already handing off; `
-        + `ignoring the duplicate directive`,
+        `[sharding] shard ${shardId} of '${this.config.typeName}' is already handing off; ` + `ignoring the duplicate directive`,
       );
       return false;
     }
     if (this.localShards.has(shardId)) return true;
     this.log.warn(
       `[sharding] refusing to hand off shard ${shardId} of '${this.config.typeName}' — `
-      + `this region does not own it, so there is nothing to give up`,
+        + `this region does not own it, so there is nothing to give up`,
     );
     return false;
   }
@@ -2171,7 +2157,7 @@ export class ShardRegion<TMessage = unknown>
     if (!this.isCurrentMember(node)) {
       this.log.debug(
         `[sharding] ignoring a home for shard ${message.shardId} of '${this.config.typeName}' on `
-        + `${sanitizeNodeAddressForLog(node)} — it is no member of the cluster any more`,
+          + `${sanitizeNodeAddressForLog(node)} — it is no member of the cluster any more`,
       );
       return;
     }
@@ -2290,8 +2276,8 @@ export class ShardRegion<TMessage = unknown>
     if (peer === null || !this.answeredBy(peer, pending.answerer)) {
       this.log.debug(
         `[sharding] ignoring a shards() answer for '${this.config.typeName}' from `
-        + `${peer === null ? 'an unattributed sender' : sanitizeNodeAddressForLog(peer)} — `
-        + `only the coordinator that was asked may answer it`,
+          + `${peer === null ? 'an unattributed sender' : sanitizeNodeAddressForLog(peer)} — `
+          + `only the coordinator that was asked may answer it`,
       );
       return;
     }
@@ -2314,16 +2300,24 @@ export class ShardRegion<TMessage = unknown>
     const asker = this.sender.toNullable();
     if (!asker) return;
     if (!this.isShardIdInRange(message.shardId)) {
-      asker.tell(new RangeError(
-        `[sharding] shard id ${message.shardId} cannot be a shard of '${this.config.typeName}', `
-        + `whose shard ids are the integers 0..${this.config.numShards - 1}`,
-      ) as never);
+      asker.tell(
+        new RangeError(
+          `[sharding] shard id ${message.shardId} cannot be a shard of '${this.config.typeName}', `
+            + `whose shard ids are the integers 0..${this.config.numShards - 1}`,
+        ) as never,
+      );
       return;
     }
     const ref = this.knownShardRef(message.shardId);
-    if (ref) { asker.tell(ref as never); return; }
+    if (ref) {
+      asker.tell(ref as never);
+      return;
+    }
     let waiting = this.pendingLocationAsks.get(message.shardId);
-    if (!waiting) { waiting = []; this.pendingLocationAsks.set(message.shardId, waiting); }
+    if (!waiting) {
+      waiting = [];
+      this.pendingLocationAsks.set(message.shardId, waiting);
+    }
     waiting.push({ asker, expireAt: this.system.clock.now() + this.asksTtlMs });
     this.askCoordinator(message.shardId);
   }
@@ -2347,12 +2341,9 @@ export class ShardRegion<TMessage = unknown>
    */
   private onShardMapUpdate(message: ShardMapUpdate, peer: NodeAddress | null): void {
     if (!this.fromCoordinator(message, peer)) return;
-    this.config.cluster._publishClusterEvent(new ShardMapChanged(
-      message.typeName,
-      new Map(message.shards),
-      message.version,
-      message.regions,
-    ));
+    this.config.cluster._publishClusterEvent(
+      new ShardMapChanged(message.typeName, new Map(message.shards), message.version, message.regions),
+    );
   }
 
   /** The coordinator's fan-out leg: what this node hosts, and how full. */
@@ -2437,8 +2428,7 @@ export class ShardRegion<TMessage = unknown>
   private replyToPath(path: string, nodeData: NodeAddressData, message: ShardingMessage): void {
     const node = NodeAddress.fromJSON(nodeData);
     if (node.equals(this.config.cluster.selfAddress)) {
-      const local = this.config.localResolver(path) as
-        ActorRef<ShardingMessage | AuthenticatedShardingMessage> | null;
+      const local = this.config.localResolver(path) as ActorRef<ShardingMessage | AuthenticatedShardingMessage> | null;
       local?.tell(new AuthenticatedShardingMessage(this.config.cluster.selfAddress, message));
       return;
     }
@@ -2458,7 +2448,10 @@ export class ShardRegion<TMessage = unknown>
     // index entry nothing here can ever clear, and relay nothing anyway.
     if (!this.localShards.has(message.shardId) && !this.shards.has(message.shardId)) return;
     let entityIds = this.shardEntities.get(message.shardId);
-    if (!entityIds) { entityIds = new Set(); this.shardEntities.set(message.shardId, entityIds); }
+    if (!entityIds) {
+      entityIds = new Set();
+      this.shardEntities.set(message.shardId, entityIds);
+    }
     entityIds.add(message.entityId);
     // No longer empty, so the shard sweep has nothing to measure.
     this.shardEmptySince.delete(message.shardId);
@@ -2487,9 +2480,7 @@ export class ShardRegion<TMessage = unknown>
    * announces nothing as stopped (#632).
    */
   private relaysEntityEventsOf(shardId: number): boolean {
-    return this.config.rememberEntities === true
-      && this.localShards.has(shardId)
-      && !this.releasingShards.has(shardId);
+    return this.config.rememberEntities === true && this.localShards.has(shardId) && !this.releasingShards.has(shardId);
   }
 
   /**
@@ -2515,7 +2506,7 @@ export class ShardRegion<TMessage = unknown>
     if (peer !== null) {
       this.log.warn(
         `[sharding] refusing '${message.kind}' for '${this.config.typeName}' from `
-        + `${sanitizeNodeAddressForLog(peer)} — only this region's own shards report their entities`,
+          + `${sanitizeNodeAddressForLog(peer)} — only this region's own shards report their entities`,
       );
       return false;
     }
@@ -2579,7 +2570,10 @@ export class ShardRegion<TMessage = unknown>
     this.forgetShardEntities(shardId);
 
     const shard = this.shards.get(shardId);
-    if (!shard) { this.completeHandOff(shardId); return; }
+    if (!shard) {
+      this.completeHandOff(shardId);
+      return;
+    }
     this.handingOff.add(shardId);
     shard.stop();
   }
@@ -2696,7 +2690,7 @@ export class ShardRegion<TMessage = unknown>
     if (!shard || this.releasingShards.has(shardId) || this.handingOff.has(shardId)) return;
     this.log.info(
       `[sharding] shard ${shardId} of '${this.config.typeName}' was homed on another region while it still `
-      + 'ran here; stopping it',
+        + 'ran here; stopping it',
     );
     this.passivatingShards.delete(shardId);
     this.registriesHeldThroughPassivation.delete(shardId);
@@ -2791,7 +2785,10 @@ export class ShardRegion<TMessage = unknown>
   /** Keep a passivating shard's registry for its return — see {@link registriesHeldThroughPassivation}. */
   private holdThroughPassivation(message: RememberedEntities): void {
     let held = this.registriesHeldThroughPassivation.get(message.shardId);
-    if (!held) { held = new Set(); this.registriesHeldThroughPassivation.set(message.shardId, held); }
+    if (!held) {
+      held = new Set();
+      this.registriesHeldThroughPassivation.set(message.shardId, held);
+    }
     for (const entityId of message.entityIds) held.add(entityId);
   }
 
@@ -2839,9 +2836,9 @@ export class ShardRegion<TMessage = unknown>
     if (queued === 0) return;
     this.log.debug(
       `[sharding] queued ${queued} remembered entities of shard ${message.shardId} `
-      + `in '${this.config.typeName}' for paced recovery `
-      + `(${this.config.entityRecoveryConstantRateNumberOfEntities} every `
-      + `${this.config.entityRecoveryConstantRateFrequencyMs}ms, region-wide)`,
+        + `in '${this.config.typeName}' for paced recovery `
+        + `(${this.config.entityRecoveryConstantRateNumberOfEntities} every `
+        + `${this.config.entityRecoveryConstantRateFrequencyMs}ms, region-wide)`,
     );
     // Run the first batch on this turn rather than one window from now.  The
     // key configures a *rate*, and idling for a window before the first entity
@@ -2866,7 +2863,9 @@ export class ShardRegion<TMessage = unknown>
       this.config.entityRecoveryConstantRateFrequencyMs,
       // Only ever *sends*: the drain reads and mutates the queue, so it has to
       // run on the region's turn and not in the scheduler's callback (#952).
-      () => { this.self.tell(ENTITY_RECOVERY_TICK); },
+      () => {
+        this.self.tell(ENTITY_RECOVERY_TICK);
+      },
     );
   }
 
@@ -2908,10 +2907,7 @@ export class ShardRegion<TMessage = unknown>
     // the queue, and must not come round again inside the same batch.
     const end = this.entityRecoveryQueue.length;
     let started = 0;
-    while (
-      started < this.config.entityRecoveryConstantRateNumberOfEntities
-      && this.entityRecoveryHead < end
-    ) {
+    while (started < this.config.entityRecoveryConstantRateNumberOfEntities && this.entityRecoveryHead < end) {
       const pending = this.entityRecoveryQueue[this.entityRecoveryHead++]!;
       // Not owed any more: the entity was started some other way since it was queued.
       if (!this.entityRecoveryQueued.has(pending.entityId)) continue;
@@ -2957,9 +2953,7 @@ export class ShardRegion<TMessage = unknown>
     const shardId = shardIdFromEntityPath(candidate.path.toString());
     const shard = shardId === null ? undefined : this.shards.get(shardId);
     if (!shard) {
-      this.log.warn(
-        `[sharding] Passivate for '${candidate.path}' reached the region but no local shard owns it`,
-      );
+      this.log.warn(`[sharding] Passivate for '${candidate.path}' reached the region but no local shard owns it`);
       return;
     }
     shard.tell(message as never, candidate);
@@ -2986,9 +2980,18 @@ export class ShardRegion<TMessage = unknown>
       // passivation already in flight, and it is the one that must win —
       // acknowledging a handoff or reclaiming ownership would both put this
       // region back in a position the coordinator has taken away from it.
-      if (this.releasingShards.has(shardId)) { this.completeShardRelease(shardId); return; }
-      if (this.handingOff.has(shardId)) { this.completeHandOff(shardId); return; }
-      if (this.passivatingShards.has(shardId)) { this.completeShardPassivation(shardId); return; }
+      if (this.releasingShards.has(shardId)) {
+        this.completeShardRelease(shardId);
+        return;
+      }
+      if (this.handingOff.has(shardId)) {
+        this.completeHandOff(shardId);
+        return;
+      }
+      if (this.passivatingShards.has(shardId)) {
+        this.completeShardPassivation(shardId);
+        return;
+      }
       this.shards.delete(shardId);
       this.forgetShardEntities(shardId);
       // Deliberately no `EntityStopped`: under `rememberEntities` those
@@ -3027,7 +3030,7 @@ export class ShardRegion<TMessage = unknown>
       this.dropShardFailure(shardId);
       this.log.warn(
         `[sharding] shard ${shardId} of '${this.config.typeName}' stopped unexpectedly; `
-        + `it is no longer this region's, so it is not re-created here`,
+          + `it is no longer this region's, so it is not re-created here`,
       );
       return;
     }
@@ -3050,11 +3053,13 @@ export class ShardRegion<TMessage = unknown>
       delayMs,
       // Only ever *sends*: the shard is re-created on the region's turn — see
       // `ShardRespawnTick`.
-      () => { this.self.tell(new ShardRespawnTick(shardId, armedFor)); },
+      () => {
+        this.self.tell(new ShardRespawnTick(shardId, armedFor));
+      },
     );
     this.log.warn(
       `[sharding] shard ${shardId} of '${this.config.typeName}' stopped unexpectedly `
-      + `(failure ${record.attempts} in a row); re-creating it in ${Math.round(delayMs)} ms`,
+        + `(failure ${record.attempts} in a row); re-creating it in ${Math.round(delayMs)} ms`,
     );
   }
 
@@ -3205,9 +3210,7 @@ export class ShardRegion<TMessage = unknown>
   private passivateShard(shardId: number): void {
     const shard = this.shards.get(shardId);
     if (!shard) return;
-    this.log.debug(
-      `[sharding] passivating empty shard ${shardId} of '${this.config.typeName}'`,
-    );
+    this.log.debug(`[sharding] passivating empty shard ${shardId} of '${this.config.typeName}'`);
     this.passivatingShards.add(shardId);
     this.shardState.set(shardId, 'passivating');
     shard.tell(new ShardPassivationRequest(shardId));
@@ -3242,9 +3245,7 @@ export class ShardRegion<TMessage = unknown>
     const shardId = message.shardId;
     // A release cleared the request while it was out; the release's own stop settles the shard.
     if (!this.passivatingShards.has(shardId) || this.handingOff.has(shardId)) return;
-    this.log.debug(
-      `[sharding] shard ${shardId} of '${this.config.typeName}' still had work, so it stays`,
-    );
+    this.log.debug(`[sharding] shard ${shardId} of '${this.config.typeName}' still had work, so it stays`);
     this.passivatingShards.delete(shardId);
     if (this.localShards.has(shardId)) this.shardState.set(shardId, 'owned');
     this.flushBuffer(shardId);
@@ -3283,7 +3284,10 @@ export class ShardRegion<TMessage = unknown>
       return;
     }
     let queue = this.buffer.get(shardId);
-    if (!queue) { queue = []; this.buffer.set(shardId, queue); }
+    if (!queue) {
+      queue = [];
+      this.buffer.set(shardId, queue);
+    }
     queue.push({ message, sender });
     this.bufferedCount++;
   }
@@ -3298,15 +3302,16 @@ export class ShardRegion<TMessage = unknown>
   private warnBufferFull(): void {
     if (this.warnedBufferFull) return;
     this.warnedBufferFull = true;
-    const situation = this.config.bufferSize === 0
-      ? 'buffering is off (`buffer-size = 0`)'
-      : `the routing buffer is full (${this.config.bufferSize} messages across every shard)`;
+    const situation =
+      this.config.bufferSize === 0
+        ? 'buffering is off (`buffer-size = 0`)'
+        : `the routing buffer is full (${this.config.bufferSize} messages across every shard)`;
     this.log.warn(
       `[sharding] region '${this.config.typeName}': ${situation} — dropping to dead letters `
-      + 'until a shard home arrives or a backing-off shard is back.  Raise the cap with '
-      + '`StartShardingOptions.withBufferSize(n)` or `actor-ts.sharding.buffer-size` if this is '
-      + 'a long rebalance, check why the coordinator is not placing shards, or look for a shard '
-      + 'this region keeps reporting as stopped unexpectedly.',
+        + 'until a shard home arrives or a backing-off shard is back.  Raise the cap with '
+        + '`StartShardingOptions.withBufferSize(n)` or `actor-ts.sharding.buffer-size` if this is '
+        + 'a long rebalance, check why the coordinator is not placing shards, or look for a shard '
+        + 'this region keeps reporting as stopped unexpectedly.',
     );
   }
 
@@ -3387,11 +3392,7 @@ export class ShardRegion<TMessage = unknown>
 
 export function coordinatorPath(systemName: string, typeName: string): string {
   // Resolvable both locally (via localResolver) and remotely by path.
-  return systemActorPath(
-    systemName,
-    SystemGroups.clusterSharding,
-    shardCoordinatorName(typeName),
-  );
+  return systemActorPath(systemName, SystemGroups.clusterSharding, shardCoordinatorName(typeName));
 }
 
 /** Child name of the shard actor for `shardId` under its region. */
@@ -3483,10 +3484,14 @@ export class RemoteShardRef extends ActorRef<ShardMessage> {
     return this.region._defaultAskTimeoutMs();
   }
 
-  override _virtualScheduler(): Scheduler | null { return this.region._virtualScheduler(); }
+  override _virtualScheduler(): Scheduler | null {
+    return this.region._virtualScheduler();
+  }
 
   /** The shard's path, not the region's — the region is only the delivery route. */
-  override toString(): string { return this.path.toString(); }
+  override toString(): string {
+    return this.path.toString();
+  }
 }
 
 /**
@@ -3519,9 +3524,13 @@ class RelayedShardRef extends ActorRef<ShardMessage> {
     this.region.tell({ kind: 'sharding.ToShard', shardId: this.shardId, message }, sender);
   }
 
-  override _defaultAskTimeoutMs(): number { return this.region._defaultAskTimeoutMs(); }
+  override _defaultAskTimeoutMs(): number {
+    return this.region._defaultAskTimeoutMs();
+  }
 
-  override _virtualScheduler(): Scheduler | null { return this.region._virtualScheduler(); }
+  override _virtualScheduler(): Scheduler | null {
+    return this.region._virtualScheduler();
+  }
 }
 
 /**
@@ -3541,11 +3550,7 @@ export class ShardSenderRef extends ActorRef<unknown> {
   ) {
     super();
     const lastSeg = originRegion.split('/').pop() ?? 'region';
-    this.path = new ActorPath(
-      `shard-reply-${lastSeg}-${correlationId}`,
-      null,
-      originNode.systemName,
-    );
+    this.path = new ActorPath(`shard-reply-${lastSeg}-${correlationId}`, null, originNode.systemName);
   }
 
   override tell(message: unknown): void {
@@ -3570,5 +3575,7 @@ export class ShardSenderRef extends ActorRef<unknown> {
     return this.cluster.system._defaultAskTimeoutMs;
   }
 
-  override _virtualScheduler(): Scheduler | null { return this.cluster.system._virtualScheduler; }
+  override _virtualScheduler(): Scheduler | null {
+    return this.cluster.system._virtualScheduler;
+  }
 }

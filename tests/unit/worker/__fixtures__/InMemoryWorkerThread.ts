@@ -23,18 +23,11 @@ import type {
 import type { ActorSystem } from '../../../../src/ActorSystem.js';
 import type { Cluster } from '../../../../src/cluster/Cluster.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
-import {
-  MessageChannelTransport,
-  type PortLike,
-} from '../../../../src/cluster/transports/MessageChannelTransport.js';
+import { MessageChannelTransport, type PortLike } from '../../../../src/cluster/transports/MessageChannelTransport.js';
 import type { WorkerInitMessage } from '../../../../src/worker/WorkerCluster.js';
 import type { WorkerScope } from '../../../../src/runtime/worker/WorkerScope.js';
 import { serveOffload, type OffloadModuleImporter } from '../../../../src/worker/OffloadWorkerBootstrap.js';
-import {
-  runWorkerMeshNode,
-  type ModuleImporter,
-  type WorkerMeshInitData,
-} from '../../../../src/worker/WorkerMeshBootstrap.js';
+import { runWorkerMeshNode, type ModuleImporter, type WorkerMeshInitData } from '../../../../src/worker/WorkerMeshBootstrap.js';
 import type { WorkerNodeContext } from '../../../../src/worker/WorkerNode.js';
 
 /* ------------------------------- FakeWorker ----------------------------- */
@@ -65,9 +58,13 @@ export class FakeWorker implements WorkerLike {
   /** Label for diagnostics. */
   readonly name: string;
 
-  constructor(name: string) { this.name = name; }
+  constructor(name: string) {
+    this.name = name;
+  }
 
-  postMessage(value: unknown, transfer?: unknown[]): void { this.posted.push(FakeWorker.crossing(value, transfer)); }
+  postMessage(value: unknown, transfer?: unknown[]): void {
+    this.posted.push(FakeWorker.crossing(value, transfer));
+  }
 
   /**
    * What the worker receives.  Without a transfer list the value itself, by
@@ -83,10 +80,7 @@ export class FakeWorker implements WorkerLike {
     return transfer === undefined ? value : structuredClone(value, { transfer: transfer as Transferable[] });
   }
 
-  addEventListener<K extends keyof WorkerEventMap>(
-    event: K,
-    handler: (ev: WorkerEventMap[K]) => void,
-  ): void {
+  addEventListener<K extends keyof WorkerEventMap>(event: K, handler: (ev: WorkerEventMap[K]) => void): void {
     if (event === 'message') {
       this.messageListeners.add(handler as (e: WorkerMessageEvent) => void);
     } else if (event === 'close') {
@@ -96,10 +90,7 @@ export class FakeWorker implements WorkerLike {
     }
   }
 
-  removeEventListener<K extends keyof WorkerEventMap>(
-    event: K,
-    handler: (ev: WorkerEventMap[K]) => void,
-  ): void {
+  removeEventListener<K extends keyof WorkerEventMap>(event: K, handler: (ev: WorkerEventMap[K]) => void): void {
     if (event === 'message') {
       this.messageListeners.delete(handler as (e: WorkerMessageEvent) => void);
     } else if (event === 'close') {
@@ -279,10 +270,17 @@ export class FakePort implements PortLike {
     this.posted.push(value);
   }
 
-  close(): void { this.closed = true; this.onmessage = null; }
-  start(): void { this.started = true; }
+  close(): void {
+    this.closed = true;
+    this.onmessage = null;
+  }
+  start(): void {
+    this.started = true;
+  }
 
-  inject(data: unknown): void { this.onmessage?.({ data }); }
+  inject(data: unknown): void {
+    this.onmessage?.({ data });
+  }
 }
 
 /* ------------------------- In-process mesh node --------------------------- */
@@ -346,9 +344,15 @@ export function hostMeshNode(
       postMessage(envelope: unknown): void {
         worker.deliverMessage({ kind: 'worker-transport', envelope });
       },
-      get onmessage() { return inbound; },
-      set onmessage(handler) { inbound = handler; },
-      close(): void { inbound = null; },
+      get onmessage() {
+        return inbound;
+      },
+      set onmessage(handler) {
+        inbound = handler;
+      },
+      close(): void {
+        inbound = null;
+      },
     };
     const self = NodeAddress.fromJSON(init.self);
     const context: WorkerNodeContext<WorkerMeshInitData> = {
@@ -357,9 +361,9 @@ export function hostMeshNode(
       transport: new MessageChannelTransport(self, port),
       initData: init.data as WorkerMeshInitData,
       ready(data?: unknown): void {
-        worker.deliverMessage(data === undefined
-          ? { kind: 'worker-ready', self: init.self }
-          : { kind: 'worker-ready', self: init.self, data });
+        worker.deliverMessage(
+          data === undefined ? { kind: 'worker-ready', self: init.self } : { kind: 'worker-ready', self: init.self, data },
+        );
       },
     };
     runWorkerMeshNode(context, importModule).then(resolveNode, rejectNode);
@@ -413,9 +417,15 @@ export function hostOffloadWorker(
   let stalled = false;
   let handled = 0;
   const scope: WorkerScope = {
-    post: (value) => { worker.deliverMessage(value); },
-    onMessage: (handler) => { handlers.add(handler); },
-    offMessage: (handler) => { handlers.delete(handler); },
+    post: (value) => {
+      worker.deliverMessage(value);
+    },
+    onMessage: (handler) => {
+      handlers.add(handler);
+    },
+    offMessage: (handler) => {
+      handlers.delete(handler);
+    },
   };
   worker.postMessage = (value: unknown, transfer?: unknown[]): void => {
     // Crossed before it is recorded: a refused transfer list throws here, out
@@ -429,9 +439,15 @@ export function hostOffloadWorker(
   // The service posts `offload-ready` synchronously, which reaches the pool's
   // listener only once it is attached; `spawn` attaches it right after
   // `spawn()` returns, so the ready frame is deferred a microtask.
-  queueMicrotask(() => { serveOffload(scope, importModule); });
+  queueMicrotask(() => {
+    serveOffload(scope, importModule);
+  });
   return {
-    stall: () => { stalled = true; },
-    get handled() { return handled; },
+    stall: () => {
+      stalled = true;
+    },
+    get handled() {
+      return handled;
+    },
   };
 }

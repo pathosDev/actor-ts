@@ -36,15 +36,22 @@ export type LogMessageMatcher = string | RegExp;
 export class RecordingLogger implements Logger {
   private readonly sink: RecordedLog[];
 
-  constructor(readonly level: LogLevel = LogLevel.Debug, root: RecordingLogger | null = null) {
+  constructor(
+    readonly level: LogLevel = LogLevel.Debug,
+    root: RecordingLogger | null = null,
+  ) {
     this.sink = root === null ? [] : root.sink;
   }
 
   /** Every record so far, oldest first — this logger's and its children's. */
-  get records(): readonly RecordedLog[] { return this.sink; }
+  get records(): readonly RecordedLog[] {
+    return this.sink;
+  }
 
   /** Forget everything recorded so far. */
-  clear(): void { this.sink.length = 0; }
+  clear(): void {
+    this.sink.length = 0;
+  }
 
   /** The records at `level` whose message matches `message` (all of that level when omitted). */
   find(level: RecordedLogLevel, message?: LogMessageMatcher): RecordedLog[] {
@@ -57,18 +64,14 @@ export class RecordingLogger implements Logger {
    * first such record.  The failure lists what was logged at that level, so
    * a near miss in the wording shows up in the message.
    */
-  async expectLogged(
-    level: RecordedLogLevel,
-    message: LogMessageMatcher,
-    during?: () => unknown,
-  ): Promise<RecordedLog> {
+  async expectLogged(level: RecordedLogLevel, message: LogMessageMatcher, during?: () => unknown): Promise<RecordedLog> {
     const window = await this.window(during);
     const found = window.find((record) => record.level === level && matches(record.message, message));
     if (found !== undefined) return found;
     const atLevel = window.filter((record) => record.level === level).map((record) => `  ${record.message}`);
     throw new Error(
       `RecordingLogger: expected a ${level} record matching ${describe(message)}${during ? ' during the block' : ''}, `
-      + (atLevel.length === 0 ? `but nothing was logged at ${level}` : `but ${level} had only:\n${atLevel.join('\n')}`),
+        + (atLevel.length === 0 ? `but nothing was logged at ${level}` : `but ${level} had only:\n${atLevel.join('\n')}`),
     );
   }
 
@@ -76,27 +79,35 @@ export class RecordingLogger implements Logger {
    * Assert that no record at `level` matching `message` (any message, when
    * omitted) was logged — while `during` ran, when given, otherwise so far.
    */
-  async expectNotLogged(
-    level: RecordedLogLevel,
-    message?: LogMessageMatcher,
-    during?: () => unknown,
-  ): Promise<void> {
+  async expectNotLogged(level: RecordedLogLevel, message?: LogMessageMatcher, during?: () => unknown): Promise<void> {
     const window = await this.window(during);
     const found = window.find((record) => record.level === level && matches(record.message, message));
     if (found === undefined) return;
     throw new Error(
       `RecordingLogger: expected no ${level} record${message === undefined ? '' : ` matching ${describe(message)}`}`
-      + `${during ? ' during the block' : ''}, but got: ${found.message}`,
+        + `${during ? ' during the block' : ''}, but got: ${found.message}`,
     );
   }
 
-  debug(message: string): void { this.record('debug', message); }
-  info(message: string): void { this.record('info', message); }
-  warn(message: string): void { this.record('warn', message); }
-  error(message: string): void { this.record('error', message); }
+  debug(message: string): void {
+    this.record('debug', message);
+  }
+  info(message: string): void {
+    this.record('info', message);
+  }
+  warn(message: string): void {
+    this.record('warn', message);
+  }
+  error(message: string): void {
+    this.record('error', message);
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this);
+  }
 
   private record(level: RecordedLogLevel, message: string): void {
     this.sink.push({ level, message });

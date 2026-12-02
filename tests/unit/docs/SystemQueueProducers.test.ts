@@ -60,17 +60,22 @@ const KINDS_WITH_NO_PRODUCER: ReadonlyMap<string, string> = new Map([]);
  * rather than the section, so the check reads the enumeration itself and not
  * the surrounding passage that legitimately talks about death watch.
  */
-const SYSTEM_QUEUE_PARAGRAPHS: ReadonlyMap<string, { readonly page: string; readonly lead: string }> =
-  new Map([
-    ['en', {
+const SYSTEM_QUEUE_PARAGRAPHS: ReadonlyMap<string, { readonly page: string; readonly lead: string }> = new Map([
+  [
+    'en',
+    {
       page: join(DOCUMENTATION_ROOT, 'fundamentals', 'mailboxes.mdx'),
       lead: '**A mailbox capacity bounds the user queue only.**',
-    }],
-    ['de', {
+    },
+  ],
+  [
+    'de',
+    {
       page: join(DOCUMENTATION_ROOT, 'de', 'fundamentals', 'mailboxes.mdx'),
       lead: '**Eine Mailbox-Kapazität begrenzt nur die User-Queue.**',
-    }],
-  ]);
+    },
+  ],
+]);
 
 /**
  * How each language spells the claim that a watched death fills this queue.
@@ -96,8 +101,7 @@ const typeScriptFilesUnder = (directory: string): string[] => {
   return found;
 };
 
-const matchesOf = (text: string, pattern: RegExp): string[] =>
-  [...text.matchAll(pattern)].map((match) => match[1]!);
+const matchesOf = (text: string, pattern: RegExp): string[] => [...text.matchAll(pattern)].map((match) => match[1]!);
 
 /** Every `kind` the `SystemCommand` union declares. */
 const declaredKinds = (): ReadonlySet<string> =>

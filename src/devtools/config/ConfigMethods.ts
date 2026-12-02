@@ -20,11 +20,7 @@ import {
   withUrlCredentialsMasked,
 } from '../../diagnostics/ConfigDump.js';
 import { toWireValue } from '../internal/WireSerializer.js';
-import {
-  CONFIG_REDACTED,
-  type ResolvedConfigEntry,
-  type ResolvedConfigResult,
-} from '../protocol/index.js';
+import { CONFIG_REDACTED, type ResolvedConfigEntry, type ResolvedConfigResult } from '../protocol/index.js';
 import type { DevToolsServer } from '../DevToolsServer.js';
 
 /**

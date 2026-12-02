@@ -34,9 +34,7 @@ const LEASE_MAJORITY = `
 _substituteLeaseBackendForTest((options, config) => new InMemoryLease(options, config));
 
 async function startNode(port: number, seeds: string[], hocon?: string): Promise<{ system: ActorSystem; cluster: Cluster }> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (hocon !== undefined) systemOptions.withConfig(Config.parseString(hocon));
   const system = ActorSystem.create(SYSTEM, systemOptions);
   const clusterOptions = ClusterOptions.create()
@@ -57,10 +55,10 @@ const b = await startNode(64_762, [`${SYSTEM}@h:64761`]);
 await awaitCondition(() => a.cluster.upMembers().length === 2, { timeoutMs: 4_000, label: 'both members up on a' });
 // b goes silent without leaving: an even split only the lease decides.
 await b.cluster.transport.shutdown();
-await awaitCondition(
-  () => inMemoryLeaseStore.peek(RECORD)?.owner.startsWith(`${SYSTEM}@h:64761`) === true,
-  { timeoutMs: 4_000, label: 'a won the arbitration' },
-);
+await awaitCondition(() => inMemoryLeaseStore.peek(RECORD)?.owner.startsWith(`${SYSTEM}@h:64761`) === true, {
+  timeoutMs: 4_000,
+  label: 'a won the arbitration',
+});
 // Printed so a parent can tell "never got this far" from "got here and was
 // held open" — the exit code alone cannot.
 console.log('won=true');

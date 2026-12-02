@@ -20,7 +20,8 @@
  * here without anyone editing a runtime list.
  */
 export const name = 'object-storage zstd cap';
-export const description = 'a zstd body over maxDecompressedBytes is refused before its output is allocated, and a runtime without zstd fails clearly';
+export const description =
+  'a zstd body over maxDecompressedBytes is refused before its output is allocated, and a runtime without zstd fails clearly';
 
 // Large enough that its JSON envelope cannot fit under the tiny cap below,
 // small enough to stay a cheap smoke case.  Highly compressible on purpose:
@@ -30,7 +31,12 @@ const STATE_TEXT = 'the quick brown fox jumps over the lazy dog '.repeat(2000);
 const TINY_CAP_BYTES = 1024;
 
 export async function run({ actorTs, loadEntry }) {
-  const { FilesystemObjectStorageBackend, FilesystemObjectStorageOptions, ObjectStorageDurableStateStore, ObjectStorageDurableStateStoreOptions } = await loadEntry('persistence');
+  const {
+    FilesystemObjectStorageBackend,
+    FilesystemObjectStorageOptions,
+    ObjectStorageDurableStateStore,
+    ObjectStorageDurableStateStoreOptions,
+  } = await loadEntry('persistence');
   const { mkdtemp, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -108,8 +114,8 @@ export async function run({ actorTs, loadEntry }) {
     }
 
     // Native zstd is available, so the cap is the thing under test.
-    const capped = await failureOf(
-      () => storeOver((options) => options.withMaxDecompressedBytes(TINY_CAP_BYTES)).load('cap-probe'),
+    const capped = await failureOf(() =>
+      storeOver((options) => options.withMaxDecompressedBytes(TINY_CAP_BYTES)).load('cap-probe'),
     );
     assert(capped !== undefined, 'a body far over maxDecompressedBytes decoded without complaint');
     const capText = messageChain(capped);
@@ -129,13 +135,14 @@ export async function run({ actorTs, loadEntry }) {
     // whole once the bound admits it.
     const loaded = await storeOver().load('cap-probe');
     assert(!loaded.isNone(), 'the stored zstd body did not read back');
-    assert(
-      loaded.value.state.note === STATE_TEXT,
-      'the zstd body read back with different content than was written',
-    );
+    assert(loaded.value.state.note === STATE_TEXT, 'the zstd body read back with different content than was written');
   } finally {
     for (const store of openStores) {
-      try { await store.close(); } catch { /* teardown is best-effort */ }
+      try {
+        await store.close();
+      } catch {
+        /* teardown is best-effort */
+      }
     }
     await rm(directory, { recursive: true, force: true });
   }

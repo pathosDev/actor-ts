@@ -20,10 +20,7 @@ async function openStream(
   collector: CollectorActor,
 ): Promise<GrpcStreamHandle> {
   client.tell({ kind: 'bidiStart', method: 'Bidi', target: collectorRef });
-  await waitFor('bidi handle received',
-    () => collector.inbound.some((m) => m.kind === 'stream-started'),
-    5_000,
-  );
+  await waitFor('bidi handle received', () => collector.inbound.some((m) => m.kind === 'stream-started'), 5_000);
   const started = collector.inbound.find((m) => m.kind === 'stream-started')!;
   if (started.kind !== 'stream-started') throw new Error('not a stream-started frame');
   return started.handle;
@@ -36,9 +33,7 @@ export const scenario: BrokerScenario<GrpcContext> = {
 
     const happyPath = spawnCollector(context);
     try {
-      const handle = await openStream(
-        client, happyPath.ref as ActorRef<unknown>, happyPath.collector,
-      );
+      const handle = await openStream(client, happyPath.ref as ActorRef<unknown>, happyPath.collector);
 
       const N = 4;
       for (let i = 0; i < N; i++) {
@@ -46,10 +41,7 @@ export const scenario: BrokerScenario<GrpcContext> = {
       }
       client.tell({ kind: 'bidiClose', handle });
 
-      await waitFor('bidi stream-end observed',
-        () => happyPath.collector.inbound.some((m) => m.kind === 'stream-end'),
-        5_000,
-      );
+      await waitFor('bidi stream-end observed', () => happyPath.collector.inbound.some((m) => m.kind === 'stream-end'), 5_000);
       // Every `stream-data` frame on this collector is an echoed chunk:
       // the handshake no longer rides in as one, so there is nothing to
       // filter out.
@@ -66,9 +58,7 @@ export const scenario: BrokerScenario<GrpcContext> = {
 
     const forged = spawnCollector(context);
     try {
-      const handle = await openStream(
-        client, forged.ref as ActorRef<unknown>, forged.collector,
-      );
+      const handle = await openStream(client, forged.ref as ActorRef<unknown>, forged.collector);
 
       client.tell({ kind: 'bidiSend', handle, chunk: { text: 'legitimate' } });
       // Right stream, wrong capability — must be dropped, not written.
@@ -79,7 +69,8 @@ export const scenario: BrokerScenario<GrpcContext> = {
       });
       client.tell({ kind: 'bidiClose', handle });
 
-      await waitFor('bidi stream-end after the forged send',
+      await waitFor(
+        'bidi stream-end after the forged send',
         () => forged.collector.inbound.some((m) => m.kind === 'stream-end'),
         5_000,
       );

@@ -77,7 +77,10 @@ describe('option builders — every withX sets its field', () => {
   });
 
   test('CspOptions', () => {
-    const builder = CspOptions.create().withDirectives({ defaultSrc: ["'self'"] }).withoutDefaults().withReportOnly();
+    const builder = CspOptions.create()
+      .withDirectives({ defaultSrc: ["'self'"] })
+      .withoutDefaults()
+      .withReportOnly();
     const fields = bag(builder);
     expect(fields.useDefaults).toBe(false);
     expect(fields.reportOnly).toBe(true);
@@ -121,9 +124,7 @@ describe('option builders — every withX sets its field', () => {
 
   test('TimeoutOptions', () => {
     const onTimeout = (): HttpResponse => ({ status: Status.ServiceUnavailable, body: 'x' });
-    const builder = TimeoutOptions.create()
-      .withDeadlineMs(1234)
-      .withOnTimeout(onTimeout);
+    const builder = TimeoutOptions.create().withDeadlineMs(1234).withOnTimeout(onTimeout);
     const fields = bag(builder);
     expect(fields).toEqual({ deadlineMs: 1234, onTimeout });
   });
@@ -172,15 +173,12 @@ describe('option builders — every withX sets its field', () => {
     // properties would still be stripped by mergeOptions — but one that
     // materialised them as a *number* would overwrite the backend's own
     // choice with a value nobody asked for.
-    expect(Object.keys(bag(HttpServerOptions.create().withHeaderTimeoutMs(1_000))))
-      .toEqual(['headerTimeoutMs']);
+    expect(Object.keys(bag(HttpServerOptions.create().withHeaderTimeoutMs(1_000)))).toEqual(['headerTimeoutMs']);
     // The two size caps ship no default either, and a set one refuses a
     // backend built with a cap of its own — so a builder that materialised
     // either of them unasked would refuse backends nobody configured.
-    expect(Object.keys(bag(HttpServerOptions.create().withMaxContentLength(16))))
-      .toEqual(['maxContentLength']);
-    expect(Object.keys(bag(HttpServerOptions.create().withMaxHeaderBytes(1_024))))
-      .toEqual(['maxHeaderBytes']);
+    expect(Object.keys(bag(HttpServerOptions.create().withMaxContentLength(16)))).toEqual(['maxContentLength']);
+    expect(Object.keys(bag(HttpServerOptions.create().withMaxHeaderBytes(1_024)))).toEqual(['maxHeaderBytes']);
   });
 
   test('StaticFilesOptions', () => {

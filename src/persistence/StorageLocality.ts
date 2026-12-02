@@ -35,8 +35,7 @@ export type StorageLocality = 'node-local' | 'shared';
  * combination only warns (#1356).  `'coordinator-state'` is the same case for
  * the coordinator's persisted allocation map (#1188).
  */
-export type StorageUseKind =
-  'journal' | 'snapshot-store' | 'durable-state-store' | 'remember-entities' | 'coordinator-state';
+export type StorageUseKind = 'journal' | 'snapshot-store' | 'durable-state-store' | 'remember-entities' | 'coordinator-state';
 
 /**
  * Refusal raised where the node-local combination is provably broken rather

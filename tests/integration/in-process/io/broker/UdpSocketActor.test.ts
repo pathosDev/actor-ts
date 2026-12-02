@@ -14,7 +14,9 @@ const SETTLE_MS = 20;
 
 class CollectActor extends Actor<UdpDatagram> {
   received: UdpDatagram[] = [];
-  override onReceive(m: UdpDatagram): void { this.received.push(m); }
+  override onReceive(m: UdpDatagram): void {
+    this.received.push(m);
+  }
 }
 
 /**
@@ -26,9 +28,14 @@ class CollectActor extends Actor<UdpDatagram> {
 function boundWatcher(sys: ActorSystem): { bound: boolean } {
   const state = { bound: false };
   sys.eventStream.subscribe(
-    sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-      override onReceive(_: unknown): void { state.bound = true; }
-    })()),
+    sys.spawnAnonymous(
+      () =>
+        new (class extends Actor<unknown> {
+          override onReceive(_: unknown): void {
+            state.bound = true;
+          }
+        })(),
+    ),
     BrokerConnected,
   );
   return state;
@@ -36,13 +43,15 @@ function boundWatcher(sys: ActorSystem): { bound: boolean } {
 
 function awaitBound(state: { bound: boolean }, what: string): Promise<void> {
   return awaitCondition(() => state.bound, {
-    timeoutMs: 4_000, label: `${what}: the UDP socket finished binding`,
+    timeoutMs: 4_000,
+    label: `${what}: the UDP socket finished binding`,
   });
 }
 
 function awaitDatagrams(collector: CollectActor, count: number, what: string): Promise<void> {
   return awaitCondition(() => collector.received.length >= count, {
-    timeoutMs: 4_000, label: `${what}: ${count} datagram(s) echoed back`,
+    timeoutMs: 4_000,
+    label: `${what}: ${count} datagram(s) echoed back`,
   });
 }
 
@@ -70,20 +79,21 @@ async function startUdpEcho(): Promise<UdpEcho> {
 }
 
 let echo: UdpEcho;
-beforeEach(async () => { echo = await startUdpEcho(); });
-afterEach(async () => { await echo.close(); });
+beforeEach(async () => {
+  echo = await startUdpEcho();
+});
+afterEach(async () => {
+  await echo.close();
+});
 
 describe('UdpSocketActor', () => {
   test('binds, sends datagram, receives echo', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('udp-1', sysOptions);
     const collector = new CollectActor();
     const target = sys.spawnAnonymous(() => collector);
 
-    const udpOptions = UdpSocketOptions.create()
-      .withTarget(target);
+    const udpOptions = UdpSocketOptions.create().withTarget(target);
     const bound = boundWatcher(sys);
     const ref = sys.spawnAnonymous(() => new UdpSocketActor(udpOptions));
     await awaitBound(bound, 'single datagram');
@@ -105,16 +115,13 @@ describe('UdpSocketActor', () => {
   });
 
   test('multiple datagrams to different destinations', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('udp-2', sysOptions);
     // Spin up a second echo that prefixes the response.
     const echo2 = await startUdpEcho();
     const collector = new CollectActor();
     const target = sys.spawnAnonymous(() => collector);
-    const udpOptions = UdpSocketOptions.create()
-      .withTarget(target);
+    const udpOptions = UdpSocketOptions.create().withTarget(target);
     const bound = boundWatcher(sys);
     const ref = sys.spawnAnonymous(() => new UdpSocketActor(udpOptions));
     await awaitBound(bound, 'two destinations');
@@ -133,14 +140,11 @@ describe('UdpSocketActor', () => {
   });
 
   test('Uint8Array payload is sent verbatim', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('udp-3', sysOptions);
     const collector = new CollectActor();
     const target = sys.spawnAnonymous(() => collector);
-    const udpOptions = UdpSocketOptions.create()
-      .withTarget(target);
+    const udpOptions = UdpSocketOptions.create().withTarget(target);
     const bound = boundWatcher(sys);
     const ref = sys.spawnAnonymous(() => new UdpSocketActor(udpOptions));
     await awaitBound(bound, 'verbatim bytes');

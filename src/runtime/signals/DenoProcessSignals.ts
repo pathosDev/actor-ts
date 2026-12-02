@@ -1,9 +1,5 @@
 import type { ProcessSignal } from '../../util/ProcessSignal.js';
-import {
-  UNCATCHABLE_SIGNALS,
-  WINDOWS_DELIVERABLE_SIGNALS,
-  type ProcessSignals,
-} from './ProcessSignals.js';
+import { UNCATCHABLE_SIGNALS, WINDOWS_DELIVERABLE_SIGNALS, type ProcessSignals } from './ProcessSignals.js';
 
 /** The slice of the `Deno` global this backend uses, typed structurally. */
 interface SignalCapableDeno {
@@ -21,12 +17,7 @@ interface SignalCapableDeno {
  * an unknown name by throwing, so they are filtered rather than forwarded;
  * anyone who genuinely wants one asks for the name Deno knows it by.
  */
-const DENO_UNKNOWN_SIGNALS: ReadonlySet<ProcessSignal> = new Set<ProcessSignal>([
-  'SIGIOT',
-  'SIGLOST',
-  'SIGPOLL',
-  'SIGUNUSED',
-]);
+const DENO_UNKNOWN_SIGNALS: ReadonlySet<ProcessSignal> = new Set<ProcessSignal>(['SIGIOT', 'SIGLOST', 'SIGPOLL', 'SIGUNUSED']);
 
 /**
  * Deno's signal delivery — `Deno.addSignalListener` / `removeSignalListener`.

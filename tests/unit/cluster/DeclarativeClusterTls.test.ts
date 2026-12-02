@@ -48,7 +48,11 @@ const TLS: TlsTransportOptionsType = {
 const systems: ActorSystem[] = [];
 afterEach(async () => {
   for (const system of systems.splice(0, systems.length)) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -85,8 +89,15 @@ describe('cluster TLS (#1854)', () => {
   test('two nodes over hand-built TLS transports both reach up', async () => {
     const name = 'tls-hand-built';
     const clusters: Cluster[] = [];
-    for (const [port, seed] of [[58451, null], [58452, 58451]] as const) {
-      const transport = new TcpTransport(new NodeAddress(name, HOST, port), new NoopLogger(), { tls: TLS, bindHost: HOST, bindPort: port });
+    for (const [port, seed] of [
+      [58451, null],
+      [58452, 58451],
+    ] as const) {
+      const transport = new TcpTransport(new NodeAddress(name, HOST, port), new NoopLogger(), {
+        tls: TLS,
+        bindHost: HOST,
+        bindPort: port,
+      });
       const options = nodeOptions(port, seed).withTransport(transport);
       clusters.push(await Cluster.join(newSystem(name), options));
     }
@@ -96,7 +107,10 @@ describe('cluster TLS (#1854)', () => {
   test('two nodes over the declarative option reach up, the transport carrying the TLS', async () => {
     const name = 'tls-declarative';
     const clusters: Cluster[] = [];
-    for (const [port, seed] of [[58453, null], [58454, 58453]] as const) {
+    for (const [port, seed] of [
+      [58453, null],
+      [58454, 58453],
+    ] as const) {
       const options = nodeOptions(port, seed).withTls(TLS);
       clusters.push(await Cluster.join(newSystem(name), options));
     }
@@ -132,7 +146,9 @@ describe('cluster TLS (#1854)', () => {
     const config = Config.parseString(`actor-ts.remote.tls { enabled = off, cert-file = ${JSON.stringify(CERT_FILE)} }`);
     const cluster = await Cluster.join(newSystem('tls-files-off', { log, config }), nodeOptions(58458, null));
     expect(transportTls(cluster)).toBeNull();
-    const warnings = log.records.filter((record) => record.level === 'warn' && record.message.includes(ConfigKeys.remote.tls.enabled));
+    const warnings = log.records.filter(
+      (record) => record.level === 'warn' && record.message.includes(ConfigKeys.remote.tls.enabled),
+    );
     expect(warnings).toHaveLength(1);
     expect(warnings[0]!.message).toContain('plaintext');
   });
@@ -178,7 +194,9 @@ describe('an injected transport (#1854)', () => {
 
   test('a deployment TLS block does not refuse an injected transport', async () => {
     const name = 'tls-file-and-injected';
-    const config = Config.parseString(`actor-ts.remote.tls { enabled = on, cert-file = ${JSON.stringify(CERT_FILE)}, key-file = ${JSON.stringify(KEY_FILE)} }`);
+    const config = Config.parseString(
+      `actor-ts.remote.tls { enabled = on, cert-file = ${JSON.stringify(CERT_FILE)}, key-file = ${JSON.stringify(KEY_FILE)} }`,
+    );
     const transport = new InMemoryTransport(new NodeAddress(name, HOST, 58464));
     await Cluster.join(newSystem(name, { config }), nodeOptions(58464, null).withTransport(transport));
   });

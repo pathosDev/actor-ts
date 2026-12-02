@@ -60,17 +60,17 @@ export type ChatMessage = {
 
 /* --------------------------- Client → Server --------------------------- */
 
-export type LoginMessage           = { readonly kind: 'login';              readonly username: string; readonly password: string };
-export type ResumeMessage          = { readonly kind: 'resume';             readonly token: string };
-export type LogoutMessage          = { readonly kind: 'logout' };
-export type SendMessage            = { readonly kind: 'send';               readonly room: RoomName;   readonly text: string };
-export type JoinMessage            = { readonly kind: 'join';               readonly room: RoomName };
-export type LeaveMessage           = { readonly kind: 'leave';              readonly room: RoomName };
+export type LoginMessage = { readonly kind: 'login'; readonly username: string; readonly password: string };
+export type ResumeMessage = { readonly kind: 'resume'; readonly token: string };
+export type LogoutMessage = { readonly kind: 'logout' };
+export type SendMessage = { readonly kind: 'send'; readonly room: RoomName; readonly text: string };
+export type JoinMessage = { readonly kind: 'join'; readonly room: RoomName };
+export type LeaveMessage = { readonly kind: 'leave'; readonly room: RoomName };
 export type SwitchActiveRoomMessage = { readonly kind: 'switch-active-room'; readonly room: RoomName };
-export type CreateRoomMessage      = { readonly kind: 'create-room';        readonly name: string };
-export type TypingMessage          = { readonly kind: 'typing';             readonly room: RoomName };
-export type ReadUpToMessage        = { readonly kind: 'read-up-to';         readonly room: RoomName; readonly ts: number };
-export type PingMessage            = { readonly kind: 'ping' };
+export type CreateRoomMessage = { readonly kind: 'create-room'; readonly name: string };
+export type TypingMessage = { readonly kind: 'typing'; readonly room: RoomName };
+export type ReadUpToMessage = { readonly kind: 'read-up-to'; readonly room: RoomName; readonly ts: number };
+export type PingMessage = { readonly kind: 'ping' };
 
 export type ClientMessage =
   | LoginMessage
@@ -87,17 +87,27 @@ export type ClientMessage =
 
 /* --------------------------- Server → Client --------------------------- */
 
-export type LoggedInMessage     = { readonly kind: 'logged-in';     readonly username: string; readonly token: string };
-export type LoginFailedMessage  = { readonly kind: 'login-failed';  readonly reason: string };
-export type RoomsMessage        = { readonly kind: 'rooms';         readonly rooms: ReadonlyArray<RoomName> };
-export type RoomAddedMessage    = { readonly kind: 'room-added';    readonly name: RoomName };
-export type RoomRemovedMessage  = { readonly kind: 'room-removed';  readonly name: RoomName };
-export type HistoryMessage      = { readonly kind: 'history';       readonly room: RoomName; readonly messages: ReadonlyArray<ChatMessage> };
-export type RoomMessage         = { readonly kind: 'message';       readonly room: RoomName; readonly from: string; readonly text: string; readonly ts: number };
-export type UsersMessage        = { readonly kind: 'users';         readonly room: RoomName; readonly users: ReadonlyArray<string> };
-export type UserTypingMessage   = { readonly kind: 'user-typing';   readonly room: RoomName; readonly username: string };
-export type ReadReceiptsMessage = { readonly kind: 'read-receipts'; readonly room: RoomName; readonly receipts: Readonly<Record<string, number>> };
-export type SystemMessage       = { readonly kind: 'system';        readonly text: string };
+export type LoggedInMessage = { readonly kind: 'logged-in'; readonly username: string; readonly token: string };
+export type LoginFailedMessage = { readonly kind: 'login-failed'; readonly reason: string };
+export type RoomsMessage = { readonly kind: 'rooms'; readonly rooms: ReadonlyArray<RoomName> };
+export type RoomAddedMessage = { readonly kind: 'room-added'; readonly name: RoomName };
+export type RoomRemovedMessage = { readonly kind: 'room-removed'; readonly name: RoomName };
+export type HistoryMessage = { readonly kind: 'history'; readonly room: RoomName; readonly messages: ReadonlyArray<ChatMessage> };
+export type RoomMessage = {
+  readonly kind: 'message';
+  readonly room: RoomName;
+  readonly from: string;
+  readonly text: string;
+  readonly ts: number;
+};
+export type UsersMessage = { readonly kind: 'users'; readonly room: RoomName; readonly users: ReadonlyArray<string> };
+export type UserTypingMessage = { readonly kind: 'user-typing'; readonly room: RoomName; readonly username: string };
+export type ReadReceiptsMessage = {
+  readonly kind: 'read-receipts';
+  readonly room: RoomName;
+  readonly receipts: Readonly<Record<string, number>>;
+};
+export type SystemMessage = { readonly kind: 'system'; readonly text: string };
 
 export type ServerMessage =
   | LoggedInMessage

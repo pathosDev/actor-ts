@@ -67,8 +67,9 @@ describe('encodeEvent / decodeEvent', () => {
   test('strict mode: adapter active + raw payload throws MigrationError', () => {
     const raw = { kind: 'deposited', amount: 100 };
     expect(() => decodeEvent(raw, v2Adapter)).toThrow(MigrationError);
-    try { decodeEvent(raw, v2Adapter); }
-    catch (e) {
+    try {
+      decodeEvent(raw, v2Adapter);
+    } catch (e) {
       expect((e as Error).message).toContain('expected envelope, got raw payload');
     }
   });
@@ -80,9 +81,7 @@ describe('encodeState / decodeState', () => {
   const stateAdapter: SnapshotAdapter<StateV2> = {
     manifest: () => 'BankAccount.State',
     toJournal: (s) => ({ manifest: 'BankAccount.State', version: 2, payload: s }),
-    fromJournal: (s) => s.version === 1
-      ? { ...(s.payload as StateV1), currency: 'USD' }
-      : (s.payload as StateV2),
+    fromJournal: (s) => (s.version === 1 ? { ...(s.payload as StateV1), currency: 'USD' } : (s.payload as StateV2)),
   };
 
   test('round-trips a state value', () => {

@@ -36,9 +36,7 @@ export class BunHonoRunner implements HonoServerRunner {
    * configurable — a test that wants to stand in an older `version` cannot
    * redefine it, so it hands one in here instead.
    */
-  constructor(
-    private readonly bunGlobal: BunServeGlobal | undefined = (globalThis as { Bun?: BunServeGlobal }).Bun,
-  ) {}
+  constructor(private readonly bunGlobal: BunServeGlobal | undefined = (globalThis as { Bun?: BunServeGlobal }).Bun) {}
 
   async serve(options: HonoServeOptions): Promise<HonoServerHandle> {
     const bun = this.bunGlobal;
@@ -86,7 +84,9 @@ export class BunHonoRunner implements HonoServerRunner {
         ...(idle.heldAtCeilingMs !== undefined ? { idleTimeoutHeldAtCeilingMs: idle.heldAtCeilingMs } : {}),
         ...(idle.earliestCutMs !== undefined ? { idleTimeoutEarliestCutMs: idle.earliestCutMs } : {}),
       },
-      async stop(graceful: boolean): Promise<void> { await server.stop(!graceful); },
+      async stop(graceful: boolean): Promise<void> {
+        await server.stop(!graceful);
+      },
     };
   }
 
@@ -242,7 +242,7 @@ export function bunIdleTimeoutOf(options: Pick<HonoServeOptions, 'idleTimeoutMs'
   if (idleTimeoutMs !== undefined) {
     if (idleTimeoutMs === 0) {
       throw new RangeError(
-        'idleTimeoutMs = 0 would be Bun.serve\'s idleTimeout 0, which never closes a connection, and it is the only bound '
+        "idleTimeoutMs = 0 would be Bun.serve's idleTimeout 0, which never closes a connection, and it is the only bound "
           + 'Bun.serve has on a request whose body stops arriving and on a connection left idle — set a positive value.',
       );
     }
@@ -315,12 +315,30 @@ interface BunServer {
  */
 const BUN_LISTENER_SHAPE_KEYS: ReadonlySet<string> = new Set([
   'tls',
-  'cert', 'key', 'ca', 'passphrase', 'dhParamsFile', 'serverName', 'lowMemoryMode', 'secureOptions',
-  'requestCert', 'rejectUnauthorized', 'ALPNProtocols', 'ciphers', 'clientRenegotiationLimit',
-  'clientRenegotiationWindow', 'certFile', 'keyFile', 'caFile',
-  'http1', 'http2', 'http3',
+  'cert',
+  'key',
+  'ca',
+  'passphrase',
+  'dhParamsFile',
+  'serverName',
+  'lowMemoryMode',
+  'secureOptions',
+  'requestCert',
+  'rejectUnauthorized',
+  'ALPNProtocols',
+  'ciphers',
+  'clientRenegotiationLimit',
+  'clientRenegotiationWindow',
+  'certFile',
+  'keyFile',
+  'caFile',
+  'http1',
+  'http2',
+  'http3',
   'idleTimeout',
-  'routes', 'static', 'unix',
+  'routes',
+  'static',
+  'unix',
 ]);
 
 /** A caller's `serveOptions` without the members {@link BUN_LISTENER_SHAPE_KEYS} reserves. */

@@ -59,22 +59,24 @@ const CHILD_EXIT_TIMEOUT_MS = 20_000;
 const EXPECTED_ORDER = 'service-unbind,service-stop,cluster-leave,before-actor-system-terminate';
 
 export async function run({ runtime }) {
-  const onWindows = globalThis.Deno !== undefined
-    ? globalThis.Deno.build.os === 'windows'
-    : globalThis.process.platform === 'win32';
+  const onWindows =
+    globalThis.Deno !== undefined ? globalThis.Deno.build.os === 'windows' : globalThis.process.platform === 'win32';
   const mode = onWindows ? 'self' : 'signal';
 
-  const child = spawn(
-    ...childCommand(runtime, readEnvironment('ACTOR_TS_SMOKE_USE_DIST') === '1', mode),
-    { stdio: ['ignore', 'pipe', 'pipe'] },
-  );
+  const child = spawn(...childCommand(runtime, readEnvironment('ACTOR_TS_SMOKE_USE_DIST') === '1', mode), {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 
   let stdout = '';
   let stderr = '';
   child.stdout.setEncoding('utf8');
   child.stderr.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => { stdout += chunk; });
-  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  child.stdout.on('data', (chunk) => {
+    stdout += chunk;
+  });
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk;
+  });
 
   const exited = new Promise((resolve) => {
     child.on('exit', (code, signal) => resolve({ code, signal }));
@@ -84,8 +86,7 @@ export async function run({ runtime }) {
     await waitUntil(
       () => stdout.includes('READY'),
       CHILD_READY_TIMEOUT_MS,
-      () => 'child never became ready — '
-        + `stdout=${JSON.stringify(stdout)} stderr=${JSON.stringify(stderr)}`,
+      () => 'child never became ready — ' + `stdout=${JSON.stringify(stdout)} stderr=${JSON.stringify(stderr)}`,
     );
 
     if (mode === 'signal') signalChild(child);
@@ -93,20 +94,20 @@ export async function run({ runtime }) {
     const outcome = await withDeadline(
       exited,
       CHILD_EXIT_TIMEOUT_MS,
-      () => 'child did not exit on its own — a signal handler is still armed and holding the '
+      () =>
+        'child did not exit on its own — a signal handler is still armed and holding the '
         + `event loop open. stdout=${JSON.stringify(stdout)}`,
     );
 
     if (outcome.code !== 0) {
       throw new Error(
         `child exited with code=${outcome.code} signal=${outcome.signal}; `
-        + `stdout=${JSON.stringify(stdout)} stderr=${JSON.stringify(stderr)}`,
+          + `stdout=${JSON.stringify(stdout)} stderr=${JSON.stringify(stderr)}`,
       );
     }
     if (!stdout.includes(`ORDER ${EXPECTED_ORDER}`)) {
       throw new Error(
-        `shutdown phases did not run in order — expected "ORDER ${EXPECTED_ORDER}", `
-        + `got ${JSON.stringify(stdout)}`,
+        `shutdown phases did not run in order — expected "ORDER ${EXPECTED_ORDER}", ` + `got ${JSON.stringify(stdout)}`,
       );
     }
   } finally {
@@ -158,10 +159,7 @@ function signalChild(child) {
  * spelled out, because a child inherits none of the parent's grants.
  */
 function childCommand(runtime, importFromBuild, mode) {
-  const entryUrl = new URL(
-    importFromBuild ? '../../../dist/index.js' : '../../../src/index.ts',
-    import.meta.url,
-  ).href;
+  const entryUrl = new URL(importFromBuild ? '../../../dist/index.js' : '../../../src/index.ts', import.meta.url).href;
   const childPath = urlToPath(new URL('../fixtures/graceful-shutdown-child.mjs', import.meta.url));
   const childArguments = [childPath, entryUrl, mode];
 

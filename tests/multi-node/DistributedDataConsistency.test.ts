@@ -16,12 +16,7 @@
  *     fixed count.
  */
 import { describe, expect, test } from 'bun:test';
-import {
-  DistributedDataId,
-  DistributedDataOptions,
-  GCounter,
-  ORSet,
-} from '../../src/crdt/index.js';
+import { DistributedDataId, DistributedDataOptions, GCounter, ORSet } from '../../src/crdt/index.js';
 import { MultiNodeSpec } from '../../src/testkit/MultiNodeSpec.js';
 import { MultiNodeTransport } from '../../src/testkit/internal/MultiNodeTransport.js';
 import { awaitCondition } from '../util/AwaitCondition.js';
@@ -32,10 +27,7 @@ const TIGHT_FD = {
   downAfterMs: 400,
 } as const;
 
-async function withSpec(
-  roles: ReadonlyArray<string>,
-  body: (spec: MultiNodeSpec) => Promise<void>,
-): Promise<void> {
+async function withSpec(roles: ReadonlyArray<string>, body: (spec: MultiNodeSpec) => Promise<void>): Promise<void> {
   const spec = new MultiNodeSpec({
     roles,
     failureDetector: TIGHT_FD,
@@ -67,44 +59,38 @@ const UNREACHABLE_GOSSIP_INTERVAL_MS = 60 * 60 * 1_000;
 describe('DistributedData — WriteConsistency / ReadConsistency', () => {
   test('WriteMajority on 3-node cluster resolves after 2/3 replicas ack', async () => {
     await withSpec(['a', 'b', 'c'], async (spec) => {
-      const ddOptions = DistributedDataOptions.create()
-        .withGossipInterval(80);
-      const ddA = spec.systemFor('a').extension(DistributedDataId)
-        .start(spec.clusterFor('a'), ddOptions);
-      const ddB = spec.systemFor('b').extension(DistributedDataId)
-        .start(spec.clusterFor('b'), ddOptions);
-      const ddC = spec.systemFor('c').extension(DistributedDataId)
-        .start(spec.clusterFor('c'), ddOptions);
+      const ddOptions = DistributedDataOptions.create().withGossipInterval(80);
+      const ddA = spec.systemFor('a').extension(DistributedDataId).start(spec.clusterFor('a'), ddOptions);
+      const ddB = spec.systemFor('b').extension(DistributedDataId).start(spec.clusterFor('b'), ddOptions);
+      const ddC = spec.systemFor('c').extension(DistributedDataId).start(spec.clusterFor('c'), ddOptions);
 
-      await ddA.updateAsync<GCounter>('hits', GCounter.empty,
-        (valueC) => valueC.increment(ddA.selfReplicaId(), 10),
-        { consistency: 'majority' });
+      await ddA.updateAsync<GCounter>('hits', GCounter.empty, (valueC) => valueC.increment(ddA.selfReplicaId(), 10), {
+        consistency: 'majority',
+      });
 
       // Once the promise resolves, at least 2/3 replicas (incl. self)
       // must have the value.  Self always counts — so we expect ddA
       // plus at least one of {ddB, ddC} to be present.
       expect(ddA.get<GCounter>('hits')?.value()).toBe(10);
       const remoteSeen =
-        (ddB.get<GCounter>('hits')?.value() === 10 ? 1 : 0) +
-        (ddC.get<GCounter>('hits')?.value() === 10 ? 1 : 0);
+        (ddB.get<GCounter>('hits')?.value() === 10 ? 1 : 0) + (ddC.get<GCounter>('hits')?.value() === 10 ? 1 : 0);
       expect(remoteSeen).toBeGreaterThanOrEqual(1);
     });
   }, 15_000);
 
   test('WriteAll blocks until every up-member acks', async () => {
     await withSpec(['a', 'b', 'c'], async (spec) => {
-      const ddOptions = DistributedDataOptions.create()
-        .withGossipInterval(80);
-      const ddA = spec.systemFor('a').extension(DistributedDataId)
-        .start(spec.clusterFor('a'), ddOptions);
-      const ddB = spec.systemFor('b').extension(DistributedDataId)
-        .start(spec.clusterFor('b'), ddOptions);
-      const ddC = spec.systemFor('c').extension(DistributedDataId)
-        .start(spec.clusterFor('c'), ddOptions);
+      const ddOptions = DistributedDataOptions.create().withGossipInterval(80);
+      const ddA = spec.systemFor('a').extension(DistributedDataId).start(spec.clusterFor('a'), ddOptions);
+      const ddB = spec.systemFor('b').extension(DistributedDataId).start(spec.clusterFor('b'), ddOptions);
+      const ddC = spec.systemFor('c').extension(DistributedDataId).start(spec.clusterFor('c'), ddOptions);
 
-      await ddA.updateAsync<ORSet<string>>('cart', () => ORSet.empty<string>(),
+      await ddA.updateAsync<ORSet<string>>(
+        'cart',
+        () => ORSet.empty<string>(),
         (s) => s.add(ddA.selfReplicaId(), 'apple'),
-        { consistency: 'all' });
+        { consistency: 'all' },
+      );
 
       // After WriteAll resolves all three replicas must show the value
       // synchronously — no need to wait for gossip.
@@ -116,14 +102,10 @@ describe('DistributedData — WriteConsistency / ReadConsistency', () => {
 
   test('WriteAll times out when one peer is partitioned', async () => {
     await withSpec(['a', 'b', 'c'], async (spec) => {
-      const ddOptions = DistributedDataOptions.create()
-        .withGossipInterval(80);
-      const ddA = spec.systemFor('a').extension(DistributedDataId)
-        .start(spec.clusterFor('a'), ddOptions);
-      spec.systemFor('b').extension(DistributedDataId)
-        .start(spec.clusterFor('b'), ddOptions);
-      spec.systemFor('c').extension(DistributedDataId)
-        .start(spec.clusterFor('c'), ddOptions);
+      const ddOptions = DistributedDataOptions.create().withGossipInterval(80);
+      const ddA = spec.systemFor('a').extension(DistributedDataId).start(spec.clusterFor('a'), ddOptions);
+      spec.systemFor('b').extension(DistributedDataId).start(spec.clusterFor('b'), ddOptions);
+      spec.systemFor('c').extension(DistributedDataId).start(spec.clusterFor('c'), ddOptions);
 
       // Partition A from C so the write-request never reaches C and
       // C's ack never gets back.  A still has B reachable, so
@@ -132,9 +114,10 @@ describe('DistributedData — WriteConsistency / ReadConsistency', () => {
 
       let rejected = false;
       try {
-        await ddA.updateAsync<GCounter>('partitioned', GCounter.empty,
-          (valueC) => valueC.increment(ddA.selfReplicaId(), 1),
-          { consistency: 'all', timeoutMs: 500 });
+        await ddA.updateAsync<GCounter>('partitioned', GCounter.empty, (valueC) => valueC.increment(ddA.selfReplicaId(), 1), {
+          consistency: 'all',
+          timeoutMs: 500,
+        });
       } catch (err) {
         rejected = true;
         expect((err as Error).message).toContain('quorum write');
@@ -151,29 +134,21 @@ describe('DistributedData — WriteConsistency / ReadConsistency', () => {
 
   test('ReadMajority merges responses from peers', async () => {
     await withSpec(['a', 'b', 'c'], async (spec) => {
-      const ddOptions = DistributedDataOptions.create()
-        .withGossipInterval(5_000);
-      const ddA = spec.systemFor('a').extension(DistributedDataId)
-        .start(spec.clusterFor('a'), ddOptions);
-      const ddB = spec.systemFor('b').extension(DistributedDataId)
-        .start(spec.clusterFor('b'), ddOptions);
-      const ddC = spec.systemFor('c').extension(DistributedDataId)
-        .start(spec.clusterFor('c'), ddOptions);
+      const ddOptions = DistributedDataOptions.create().withGossipInterval(5_000);
+      const ddA = spec.systemFor('a').extension(DistributedDataId).start(spec.clusterFor('a'), ddOptions);
+      const ddB = spec.systemFor('b').extension(DistributedDataId).start(spec.clusterFor('b'), ddOptions);
+      const ddC = spec.systemFor('c').extension(DistributedDataId).start(spec.clusterFor('c'), ddOptions);
 
       // Tall gossip interval — local writes won't have flowed via
       // gossip yet when we issue the read.  Each replica writes a
       // different increment.
-      ddA.update<GCounter>('total', GCounter.empty,
-        (valueC) => valueC.increment(ddA.selfReplicaId(), 3));
-      ddB.update<GCounter>('total', GCounter.empty,
-        (valueC) => valueC.increment(ddB.selfReplicaId(), 5));
-      ddC.update<GCounter>('total', GCounter.empty,
-        (valueC) => valueC.increment(ddC.selfReplicaId(), 7));
+      ddA.update<GCounter>('total', GCounter.empty, (valueC) => valueC.increment(ddA.selfReplicaId(), 3));
+      ddB.update<GCounter>('total', GCounter.empty, (valueC) => valueC.increment(ddB.selfReplicaId(), 5));
+      ddC.update<GCounter>('total', GCounter.empty, (valueC) => valueC.increment(ddC.selfReplicaId(), 7));
 
       // ReadMajority from A — pulls B (or C) plus self.  Should see
       // at least one peer's contribution merged in.
-      const merged = await ddA.getAsync<GCounter>('total',
-        { consistency: 'majority' });
+      const merged = await ddA.getAsync<GCounter>('total', { consistency: 'majority' });
       const mergedValue = merged?.value() ?? 0;
       // self=3, plus at least one peer (5 or 7) → 8 or 10 at minimum.
       expect(mergedValue).toBeGreaterThanOrEqual(8);
@@ -197,19 +172,16 @@ describe('DistributedData — WriteConsistency / ReadConsistency', () => {
       // An implementation that waited for a gossip round instead would hang here
       // and be reported by the per-test cap — where the `elapsed < 250` this
       // replaces would have failed for a slow machine just as readily.
-      const ddOptions = DistributedDataOptions.create()
-        .withGossipInterval(UNREACHABLE_GOSSIP_INTERVAL_MS);
-      const dd = spec.systemFor('solo').extension(DistributedDataId)
-        .start(spec.clusterFor('solo'), ddOptions);
+      const ddOptions = DistributedDataOptions.create().withGossipInterval(UNREACHABLE_GOSSIP_INTERVAL_MS);
+      const dd = spec.systemFor('solo').extension(DistributedDataId).start(spec.clusterFor('solo'), ddOptions);
 
-      await dd.updateAsync<GCounter>('k', GCounter.empty,
-        (valueC) => valueC.increment(dd.selfReplicaId(), 1),
-        { consistency: 'all' });
-      await dd.updateAsync<GCounter>('k', GCounter.empty,
-        (valueC) => valueC.increment(dd.selfReplicaId(), 1),
-        { consistency: 'majority' });
-      const value = await dd.getAsync<GCounter>('k',
-        { consistency: 'all' });
+      await dd.updateAsync<GCounter>('k', GCounter.empty, (valueC) => valueC.increment(dd.selfReplicaId(), 1), {
+        consistency: 'all',
+      });
+      await dd.updateAsync<GCounter>('k', GCounter.empty, (valueC) => valueC.increment(dd.selfReplicaId(), 1), {
+        consistency: 'majority',
+      });
+      const value = await dd.getAsync<GCounter>('k', { consistency: 'all' });
 
       expect(value?.value()).toBe(2);
     });
@@ -217,34 +189,30 @@ describe('DistributedData — WriteConsistency / ReadConsistency', () => {
 
   test('{ from: K } clamps to [1, N] and matches fixed count semantics', async () => {
     await withSpec(['a', 'b', 'c'], async (spec) => {
-      const ddOptions = DistributedDataOptions.create()
-        .withGossipInterval(80);
-      const ddA = spec.systemFor('a').extension(DistributedDataId)
-        .start(spec.clusterFor('a'), ddOptions);
-      spec.systemFor('b').extension(DistributedDataId)
-        .start(spec.clusterFor('b'), ddOptions);
-      spec.systemFor('c').extension(DistributedDataId)
-        .start(spec.clusterFor('c'), ddOptions);
+      const ddOptions = DistributedDataOptions.create().withGossipInterval(80);
+      const ddA = spec.systemFor('a').extension(DistributedDataId).start(spec.clusterFor('a'), ddOptions);
+      spec.systemFor('b').extension(DistributedDataId).start(spec.clusterFor('b'), ddOptions);
+      spec.systemFor('c').extension(DistributedDataId).start(spec.clusterFor('c'), ddOptions);
 
       // K=1 always satisfied by self.
-      await ddA.updateAsync<GCounter>('k1', GCounter.empty,
-        (valueC) => valueC.increment(ddA.selfReplicaId(), 1),
-        { consistency: { from: 1 } });
+      await ddA.updateAsync<GCounter>('k1', GCounter.empty, (valueC) => valueC.increment(ddA.selfReplicaId(), 1), {
+        consistency: { from: 1 },
+      });
 
       // K=2 = majority on 3-node cluster — resolves once one peer acks.
-      await ddA.updateAsync<GCounter>('k2', GCounter.empty,
-        (valueC) => valueC.increment(ddA.selfReplicaId(), 1),
-        { consistency: { from: 2 } });
+      await ddA.updateAsync<GCounter>('k2', GCounter.empty, (valueC) => valueC.increment(ddA.selfReplicaId(), 1), {
+        consistency: { from: 2 },
+      });
 
       // K=999 clamps to N=3 = 'all'.
-      await ddA.updateAsync<GCounter>('k3', GCounter.empty,
-        (valueC) => valueC.increment(ddA.selfReplicaId(), 1),
-        { consistency: { from: 999 } });
+      await ddA.updateAsync<GCounter>('k3', GCounter.empty, (valueC) => valueC.increment(ddA.selfReplicaId(), 1), {
+        consistency: { from: 999 },
+      });
 
       // K=0 clamps to 1 — self-only.
-      await ddA.updateAsync<GCounter>('k4', GCounter.empty,
-        (valueC) => valueC.increment(ddA.selfReplicaId(), 1),
-        { consistency: { from: 0 } });
+      await ddA.updateAsync<GCounter>('k4', GCounter.empty, (valueC) => valueC.increment(ddA.selfReplicaId(), 1), {
+        consistency: { from: 0 },
+      });
 
       expect(ddA.get<GCounter>('k1')?.value()).toBe(1);
       expect(ddA.get<GCounter>('k2')?.value()).toBe(1);
@@ -255,12 +223,9 @@ describe('DistributedData — WriteConsistency / ReadConsistency', () => {
 
   test('local consistency — fire-and-forget, no waiting', async () => {
     await withSpec(['a', 'b'], async (spec) => {
-      const ddOptions = DistributedDataOptions.create()
-        .withGossipInterval(UNREACHABLE_GOSSIP_INTERVAL_MS);
-      const ddA = spec.systemFor('a').extension(DistributedDataId)
-        .start(spec.clusterFor('a'), ddOptions);
-      spec.systemFor('b').extension(DistributedDataId)
-        .start(spec.clusterFor('b'), ddOptions);
+      const ddOptions = DistributedDataOptions.create().withGossipInterval(UNREACHABLE_GOSSIP_INTERVAL_MS);
+      const ddA = spec.systemFor('a').extension(DistributedDataId).start(spec.clusterFor('a'), ddOptions);
+      spec.systemFor('b').extension(DistributedDataId).start(spec.clusterFor('b'), ddOptions);
 
       // The peer is made unreachable, which is what "no peer round-trip" means
       // when it is a fact rather than a duration: a `local` write that needed
@@ -268,31 +233,27 @@ describe('DistributedData — WriteConsistency / ReadConsistency', () => {
       // instead of merely taking longer than a bound somebody guessed.
       spec.partition('a', 'b');
 
-      await ddA.updateAsync<GCounter>('local-k', GCounter.empty,
-        (valueC) => valueC.increment(ddA.selfReplicaId(), 42),
-        { consistency: 'local' });
+      await ddA.updateAsync<GCounter>('local-k', GCounter.empty, (valueC) => valueC.increment(ddA.selfReplicaId(), 42), {
+        consistency: 'local',
+      });
       expect(ddA.get<GCounter>('local-k')?.value()).toBe(42);
     });
   }, 15_000);
 
   test('concurrent WriteMajority on same key — both resolve, final state is merged', async () => {
     await withSpec(['a', 'b', 'c'], async (spec) => {
-      const ddOptions = DistributedDataOptions.create()
-        .withGossipInterval(80);
-      const ddA = spec.systemFor('a').extension(DistributedDataId)
-        .start(spec.clusterFor('a'), ddOptions);
-      const ddB = spec.systemFor('b').extension(DistributedDataId)
-        .start(spec.clusterFor('b'), ddOptions);
-      const ddC = spec.systemFor('c').extension(DistributedDataId)
-        .start(spec.clusterFor('c'), ddOptions);
+      const ddOptions = DistributedDataOptions.create().withGossipInterval(80);
+      const ddA = spec.systemFor('a').extension(DistributedDataId).start(spec.clusterFor('a'), ddOptions);
+      const ddB = spec.systemFor('b').extension(DistributedDataId).start(spec.clusterFor('b'), ddOptions);
+      const ddC = spec.systemFor('c').extension(DistributedDataId).start(spec.clusterFor('c'), ddOptions);
 
       const writes = await Promise.all([
-        ddA.updateAsync<GCounter>('race', GCounter.empty,
-          (valueC) => valueC.increment(ddA.selfReplicaId(), 10),
-          { consistency: 'majority' }),
-        ddB.updateAsync<GCounter>('race', GCounter.empty,
-          (valueC) => valueC.increment(ddB.selfReplicaId(), 20),
-          { consistency: 'majority' }),
+        ddA.updateAsync<GCounter>('race', GCounter.empty, (valueC) => valueC.increment(ddA.selfReplicaId(), 10), {
+          consistency: 'majority',
+        }),
+        ddB.updateAsync<GCounter>('race', GCounter.empty, (valueC) => valueC.increment(ddB.selfReplicaId(), 20), {
+          consistency: 'majority',
+        }),
       ]);
       void writes;
 
@@ -305,8 +266,7 @@ describe('DistributedData — WriteConsistency / ReadConsistency', () => {
       // `=== 30` is safe to poll on even though it is an exact value: a
       // GCounter only grows and both writes are bounded, so 30 is the
       // terminal state, not a value a later arrival could exceed.
-      const replicaValues = (): readonly number[] =>
-        [ddA, ddB, ddC].map((dd) => dd.get<GCounter>('race')?.value() ?? 0);
+      const replicaValues = (): readonly number[] => [ddA, ddB, ddC].map((dd) => dd.get<GCounter>('race')?.value() ?? 0);
       await awaitCondition(() => replicaValues().every((value) => value === 30), {
         timeoutMs: 4_000,
         intervalMs: 50,

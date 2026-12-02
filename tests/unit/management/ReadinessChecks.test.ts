@@ -25,18 +25,11 @@ import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import type { WireMessage } from '../../../src/cluster/Protocol.js';
 import { ClusterSharding } from '../../../src/cluster/sharding/ClusterSharding.js';
-import {
-  AuthenticatedShardingMessage,
-  type ShardingMessage,
-} from '../../../src/cluster/sharding/ShardingProtocol.js';
+import { AuthenticatedShardingMessage, type ShardingMessage } from '../../../src/cluster/sharding/ShardingProtocol.js';
 import { StartShardingOptions } from '../../../src/cluster/sharding/StartShardingOptions.js';
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
-import {
-  healthChecksOf,
-  shardRegionCheckName,
-  shardRegionRegistered,
-} from '../../../src/management/index.js';
+import { healthChecksOf, shardRegionCheckName, shardRegionRegistered } from '../../../src/management/index.js';
 import type { HealthCheckResult } from '../../../src/management/index.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
 import { coordinatorSegments, regionSegments } from '../../util/SystemPaths.js';
@@ -55,7 +48,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { /* the entity's existence is all a case needs */ }
+  private onWork(): void {
+    /* the entity's existence is all a case needs */
+  }
 }
 
 /**
@@ -107,15 +102,17 @@ const running: Node[] = [];
 
 afterEach(async () => {
   for (const node of running.splice(0)) {
-    await node.cluster.leave().catch(() => { /* best-effort */ });
-    await node.system.terminate().catch(() => { /* best-effort */ });
+    await node.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await node.system.terminate().catch(() => {
+      /* best-effort */
+    });
   }
 });
 
 async function joinNode(systemName: string, port: number, fixture: NodeFixture = {}): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const transport = new FaultInjectingTransport(new NodeAddress(systemName, 'h', port));
   const clusterOptions = ClusterOptions.create()
@@ -141,16 +138,18 @@ function shardingOptionsFor(staleRegionDetection: boolean): StartShardingOptions
     // A passivation sweep firing mid-case would move state for its own reasons.
     .withPassivationIdleMs(0);
   if (!staleRegionDetection) return shardingOptions;
-  return shardingOptions
-    // Compressed hard: the case watches a threshold expire.  The ordering is
-    // the shipped one — the beat well inside the window, the window several
-    // beats wide — not the magnitudes.
-    .withStaleRegionDetection(true)
-    .withRegionHeartbeatIntervalMs(100)
-    .withRegionStaleAfterMs(500)
-    .withRebalanceIntervalMs(100)
-    // So the region re-registers promptly once its frames flow again.
-    .withRegisterRetryIntervalMs(50);
+  return (
+    shardingOptions
+      // Compressed hard: the case watches a threshold expire.  The ordering is
+      // the shipped one — the beat well inside the window, the window several
+      // beats wide — not the magnitudes.
+      .withStaleRegionDetection(true)
+      .withRegionHeartbeatIntervalMs(100)
+      .withRegionStaleAfterMs(500)
+      .withRebalanceIntervalMs(100)
+      // So the region re-registers promptly once its frames flow again.
+      .withRegisterRetryIntervalMs(50)
+  );
 }
 
 /** The check under test, read synchronously — it is a set read, not a query. */
@@ -168,8 +167,9 @@ async function registeredResult(node: Node, name: string): Promise<HealthCheckRe
 function tellAsCoordinator(node: Node, message: ShardingMessage): void {
   const resolved = node.system._resolvePath(regionSegments(node.system.name, TYPE_NAME));
   if (resolved.isNone()) throw new Error('region actor not found');
-  (resolved.value as unknown as { tell(message: unknown): void })
-    .tell(new AuthenticatedShardingMessage(node.cluster.selfAddress, message));
+  (resolved.value as unknown as { tell(message: unknown): void }).tell(
+    new AuthenticatedShardingMessage(node.cluster.selfAddress, message),
+  );
 }
 
 /** What the coordinator records about one region — only the fields read here. */
@@ -277,8 +277,10 @@ describe('shardRegionRegistered — following the registration', () => {
     });
     expect(node.cluster.sharding.isRegistered(TYPE_NAME)).toBe(true);
     expect(readCheck(check)).toEqual({ name: shardRegionCheckName(TYPE_NAME), status: true });
-    expect(await registeredResult(node, shardRegionCheckName(TYPE_NAME)))
-      .toEqual({ name: shardRegionCheckName(TYPE_NAME), status: true });
+    expect(await registeredResult(node, shardRegionCheckName(TYPE_NAME))).toEqual({
+      name: shardRegionCheckName(TYPE_NAME),
+      status: true,
+    });
   }, 20_000);
 
   test('a refusal turns it red with both shard counts, and it stays registered', async () => {
@@ -347,10 +349,10 @@ describe('shardRegionRegistered — following the registration', () => {
     });
     // With no beat recorded the region is not a sweep candidate at all, so
     // muting it before one lands would prove nothing about the eviction.
-    await awaitCondition(
-      () => coordinatorEntryFor(seed, other.cluster.selfAddress)?.lastHeartbeatAtMs != null,
-      { timeoutMs: 4_000, label: "the region's beat reached the coordinator" },
-    );
+    await awaitCondition(() => coordinatorEntryFor(seed, other.cluster.selfAddress)?.lastHeartbeatAtMs != null, {
+      timeoutMs: 4_000,
+      label: "the region's beat reached the coordinator",
+    });
 
     other.transport.dropBeats = true;
     other.transport.dropRegisters = true;
@@ -405,12 +407,19 @@ describe('shardRegionRegistered — following the registration', () => {
 
     nodeC.transport.dropRegisters = true;
     await nodeA.cluster.leave();
-    const leaderSeenByC = (): string => nodeC.cluster.leader().fold(() => '', (member) => member.address.toString());
+    const leaderSeenByC = (): string =>
+      nodeC.cluster.leader().fold(
+        () => '',
+        (member) => member.address.toString(),
+      );
     const sampled: boolean[] = [];
-    await awaitCondition(() => {
-      sampled.push(readCheck(check).status);
-      return leaderSeenByC() === nodeB.cluster.selfAddress.toString() && nodeC.transport.droppedRegisters > 0;
-    }, { timeoutMs: 4_000, label: "C's region asked the new leader's coordinator to register, unheard" });
+    await awaitCondition(
+      () => {
+        sampled.push(readCheck(check).status);
+        return leaderSeenByC() === nodeB.cluster.selfAddress.toString() && nodeC.transport.droppedRegisters > 0;
+      },
+      { timeoutMs: 4_000, label: "C's region asked the new leader's coordinator to register, unheard" },
+    );
     sampled.push(readCheck(check).status);
 
     expect(sampled.filter((status) => !status)).toEqual([]);
@@ -429,10 +438,10 @@ describe('shardRegionRegistered — following the registration', () => {
     });
 
     node.system.stop(region);
-    await awaitCondition(
-      () => node.system._resolvePath(regionSegments(node.system.name, TYPE_NAME)).isNone(),
-      { timeoutMs: 4_000, label: 'the region actor is gone' },
-    );
+    await awaitCondition(() => node.system._resolvePath(regionSegments(node.system.name, TYPE_NAME)).isNone(), {
+      timeoutMs: 4_000,
+      label: 'the region actor is gone',
+    });
     const result = readCheck(check);
     expect(result.status).toBe(false);
     expect(result.detail).toContain(`no shard region for '${TYPE_NAME}' is running on this node`);
@@ -463,10 +472,10 @@ describe('shardRegionRegistered — following the registration', () => {
     });
 
     node.system.stop(region);
-    await awaitCondition(
-      () => node.system._resolvePath(regionSegments(node.system.name, TYPE_NAME)).isNone(),
-      { timeoutMs: 4_000, label: 'the region actor is gone' },
-    );
+    await awaitCondition(() => node.system._resolvePath(regionSegments(node.system.name, TYPE_NAME)).isNone(), {
+      timeoutMs: 4_000,
+      label: 'the region actor is gone',
+    });
     expect(node.cluster.sharding.registrationRefusal(TYPE_NAME)).not.toBeNull();
     const result = readCheck(check);
     expect(result.status).toBe(false);

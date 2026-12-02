@@ -189,9 +189,13 @@ function isSchemeStart(code: number): boolean {
 
 /** `ALPHA / DIGIT / "+" / "-" / "."` — the rest of a scheme (RFC 3986 §3.1). */
 function isSchemeCharacter(code: number): boolean {
-  return isSchemeStart(code)
+  return (
+    isSchemeStart(code)
     || (code >= 0x30 && code <= 0x39) // 0-9
-    || code === 0x2b || code === 0x2d || code === 0x2e; // + - .
+    || code === 0x2b
+    || code === 0x2d
+    || code === 0x2e
+  ); // + - .
 }
 
 /**
@@ -367,8 +371,9 @@ export function redactParsedUrlCredentials(url: URL): string {
   const hostStart = userinfo === '' ? authorityStart : authorityStart + userinfo.length + 1;
   const hostEnd = hostStart + url.host.length;
   const credential = userinfo === '' ? '' : `${USERINFO_MASK}@`;
-  return `${href.slice(0, authorityStart)}${credential}${href.slice(hostStart, hostEnd)}`
-    + redactUrlCredentials(href.slice(hostEnd));
+  return (
+    `${href.slice(0, authorityStart)}${credential}${href.slice(hostStart, hostEnd)}` + redactUrlCredentials(href.slice(hostEnd))
+  );
 }
 
 /**
@@ -696,7 +701,7 @@ export function redactErrorCredentials<E extends Error>(error: E, seen: Set<unkn
   // property.)
   const carried: Array<readonly [string, PropertyDescriptor]> = [];
   for (const key of Object.getOwnPropertyNames(error)) {
-    if (key === 'message') continue;                       // already redacted, above
+    if (key === 'message') continue; // already redacted, above
     const descriptor = Object.getOwnPropertyDescriptor(error, key);
     // Accessor descriptors are skipped rather than invoked: a getter can
     // recompute the secret, so carrying one across would hand back a copy the
@@ -718,9 +723,10 @@ export function redactErrorCredentials<E extends Error>(error: E, seen: Set<unkn
  * `DOMException` when `error` is one, so that its slot-backed getters answer.
  */
 function copyOfError(error: Error, message: string): Error {
-  const copy = typeof DOMException === 'function' && error instanceof DOMException
-    ? new DOMException(message, error.name)
-    : new Error(message);
+  const copy =
+    typeof DOMException === 'function' && error instanceof DOMException
+      ? new DOMException(message, error.name)
+      : new Error(message);
   Object.setPrototypeOf(copy, Object.getPrototypeOf(error) as object);
   return copy;
 }

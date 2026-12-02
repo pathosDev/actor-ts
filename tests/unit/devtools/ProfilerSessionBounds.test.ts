@@ -17,10 +17,7 @@ import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { MAXIMUM_DURATION_MS, MAXIMUM_PROFILER_BUCKETS } from '../../../src/devtools/Constants.js';
-import {
-  DevToolsServer,
-  type DevToolsRequestHandler,
-} from '../../../src/devtools/DevToolsServer.js';
+import { DevToolsServer, type DevToolsRequestHandler } from '../../../src/devtools/DevToolsServer.js';
 import {
   DevToolsHubActor,
   type DevToolsHubCommand,
@@ -84,7 +81,9 @@ function fakeServer(): {
       if (handler === undefined) throw new Error(`not registered: ${method}`);
       return handler(parameters, connectionId) as Promise<T>;
     },
-    closeConnection: (connectionId) => { for (const listener of closeListeners) listener(connectionId); },
+    closeConnection: (connectionId) => {
+      for (const listener of closeListeners) listener(connectionId);
+    },
   };
 }
 
@@ -331,14 +330,17 @@ class RecordingHub implements DevToolsHubContext {
 describe('DevToolsHubActor — tells the server which connection asked and which one left (#973)', () => {
   test('a request carries its connection id, and a disconnect is reported by id', async () => {
     const context = new RecordingHub();
-    const hub: HubRef = newSystem('prof-bound-hub')
-      .spawn(() => new DevToolsHubActor(context), 'devtools-hub');
+    const hub: HubRef = newSystem('prof-bound-hub').spawn(() => new DevToolsHubActor(context), 'devtools-hub');
     const connection = new FakeConnection('ws-9');
     hub.tell(websocketConnectedSignal(connection));
     hub.tell(websocketDataSignal(connection, helloFrame('ws-9')));
-    hub.tell(websocketDataSignal(connection, {
-      kind: 'request', requestId: 1, method: 'profiler.capabilities' satisfies DevToolsRequestMethod,
-    }));
+    hub.tell(
+      websocketDataSignal(connection, {
+        kind: 'request',
+        requestId: 1,
+        method: 'profiler.capabilities' satisfies DevToolsRequestMethod,
+      }),
+    );
     await awaitCondition(() => context.invokedBy.length === 1, { label: 'the hub dispatched the request' });
 
     connection.close();

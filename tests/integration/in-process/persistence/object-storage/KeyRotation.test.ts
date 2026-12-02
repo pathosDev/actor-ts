@@ -27,8 +27,16 @@ import { ObjectStorageSnapshotStoreOptions } from '../../../../../src/persistenc
 import type { EncryptionConfig } from '../../../../../src/persistence/PersistenceOptions.js';
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'actor-ts-keyring-')); });
-afterEach(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* */ } });
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'actor-ts-keyring-'));
+});
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* */
+  }
+});
 
 const v0 = new Uint8Array(32).fill(0xa0);
 const v1 = new Uint8Array(32).fill(0xa1);
@@ -37,8 +45,7 @@ const info = 'acme/test/snapshot/v1';
 
 describe('SnapshotStore — master-key rotation', () => {
   test('snapshot written with v0 active is still readable when v1 is now active and v0 retired', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
 
     // Phase 1: v0 is active.
@@ -47,9 +54,7 @@ describe('SnapshotStore — master-key rotation', () => {
       masterKeys: { active: { version: 0, key: v0 } },
       info,
     };
-    const phase1StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(phase1);
+    const phase1StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(phase1);
     const phase1Store = new ObjectStorageSnapshotStore(phase1StoreOptions);
     await phase1Store.save('user-1', 1, { name: 'alice', balance: 100 });
 
@@ -62,9 +67,7 @@ describe('SnapshotStore — master-key rotation', () => {
       },
       info,
     };
-    const phase2StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(phase2);
+    const phase2StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(phase2);
     const phase2Store = new ObjectStorageSnapshotStore(phase2StoreOptions);
     const loaded = await phase2Store.loadLatest<{ name: string; balance: number }>('user-1');
     expect(loaded.toNullable()?.state).toEqual({ name: 'alice', balance: 100 });
@@ -76,17 +79,16 @@ describe('SnapshotStore — master-key rotation', () => {
   });
 
   test('legacy single-masterKey body can be read by the keyring shape', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
 
     // Write with the legacy single-key shape (#8 backwards-compat path).
     const legacyConfig: EncryptionConfig = {
-      mode: 'client-aes256-gcm', masterKey: v0, info,
+      mode: 'client-aes256-gcm',
+      masterKey: v0,
+      info,
     };
-    const legacyStoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(legacyConfig);
+    const legacyStoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(legacyConfig);
     const legacyStore = new ObjectStorageSnapshotStore(legacyStoreOptions);
     await legacyStore.save('legacy-1', 1, { message: 'old data' });
 
@@ -100,8 +102,7 @@ describe('SnapshotStore — master-key rotation', () => {
   });
 
   test('reading a body whose version is not in the keyring throws with operator-friendly hint', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
 
     const v2Config: EncryptionConfig = {
@@ -109,9 +110,7 @@ describe('SnapshotStore — master-key rotation', () => {
       masterKeys: { active: { version: 2, key: v2 } },
       info,
     };
-    const writeStoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(v2Config);
+    const writeStoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(v2Config);
     const writeStore = new ObjectStorageSnapshotStore(writeStoreOptions);
     await writeStore.save('user-x', 1, { x: 1 });
 
@@ -124,15 +123,13 @@ describe('SnapshotStore — master-key rotation', () => {
         info,
       });
     const readStore = new ObjectStorageSnapshotStore(readStoreOptions);
-    await expect(readStore.loadLatest<{ x: number }>('user-x'))
-      .rejects.toThrow(/no master key registered for version 2/);
+    await expect(readStore.loadLatest<{ x: number }>('user-x')).rejects.toThrow(/no master key registered for version 2/);
   });
 });
 
 describe('DurableStateStore — master-key rotation', () => {
   test('upsert under v0 then v1 — both revisions readable post-rotation', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
 
     const v0Cfg: EncryptionConfig = {
@@ -140,9 +137,7 @@ describe('DurableStateStore — master-key rotation', () => {
       masterKeys: { active: { version: 0, key: v0 } },
       info,
     };
-    const phase1Options = ObjectStorageDurableStateStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(v0Cfg);
+    const phase1Options = ObjectStorageDurableStateStoreOptions.create().withBackend(backend).withEncryption(v0Cfg);
     const phase1 = new ObjectStorageDurableStateStore(phase1Options);
     await phase1.upsert('account-1', 0, { balance: 50 });
 
@@ -154,9 +149,7 @@ describe('DurableStateStore — master-key rotation', () => {
       },
       info,
     };
-    const phase2Options = ObjectStorageDurableStateStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(v1Cfg);
+    const phase2Options = ObjectStorageDurableStateStoreOptions.create().withBackend(backend).withEncryption(v1Cfg);
     const phase2 = new ObjectStorageDurableStateStore(phase2Options);
     const loaded = await phase2.load<{ balance: number }>('account-1');
     expect(loaded.toNullable()?.state.balance).toBe(50);

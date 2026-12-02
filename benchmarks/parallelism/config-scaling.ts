@@ -166,8 +166,8 @@ async function main(): Promise<void> {
   const values = smokeMode ? ([0, 1] as const) : WORKER_VALUES;
   console.log(
     `\n  Config scaling — ${ACTOR_COUNT} actors, ${roundsPerUs.toFixed(0)} crunch rounds ≈ 1 µs on this machine,\n`
-    + `  available parallelism ${parallelism} (os.availableParallelism() where the runtime has it, `
-    + 'navigator.hardwareConcurrency otherwise)\n',
+      + `  available parallelism ${parallelism} (os.availableParallelism() where the runtime has it, `
+      + 'navigator.hardwareConcurrency otherwise)\n',
   );
 
   const table = new Map<string, Map<string, number>>();
@@ -181,7 +181,10 @@ async function main(): Promise<void> {
       for (const result of results) {
         const shape = result.name.slice(0, result.name.lastIndexOf(' · '));
         let row = table.get(shape);
-        if (row === undefined) { row = new Map(); table.set(shape, row); }
+        if (row === undefined) {
+          row = new Map();
+          table.set(shape, row);
+        }
         row.set(label, result.perOpNs);
       }
     } finally {

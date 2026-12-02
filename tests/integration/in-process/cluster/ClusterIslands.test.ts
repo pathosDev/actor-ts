@@ -25,13 +25,22 @@ import { LogLevel } from '../../../../src/Logger.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
 import { RecordingLogger } from '../../../util/RecordingLogger.js';
 
-type Node = { readonly system: ActorSystem; readonly cluster: Cluster; readonly log: RecordingLogger; readonly events: ClusterEvent[] };
+type Node = {
+  readonly system: ActorSystem;
+  readonly cluster: Cluster;
+  readonly log: RecordingLogger;
+  readonly events: ClusterEvent[];
+};
 
 let nodes: Node[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -66,7 +75,8 @@ async function formIslands(base: number, downSmallerIsland: boolean): Promise<{ 
   const a1 = await startNode(base, [], downSmallerIsland);
   const a2 = await startNode(base + 1, [base, base + 10], downSmallerIsland);
   await awaitCondition(() => a1.cluster.upMembers().length === 2 && a2.cluster.upMembers().length === 2, {
-    timeoutMs: 4_000, label: 'island A formed',
+    timeoutMs: 4_000,
+    label: 'island A formed',
   });
   const b = await startNode(base + 10, [], downSmallerIsland);
   await awaitCondition(() => b.cluster.selfMember()?.status === 'up', { timeoutMs: 4_000, label: 'island B founded itself' });
@@ -81,7 +91,8 @@ describe('two same-name clusters from a startup partition meet, and are not merg
     const { a1, a2, b } = await formIslands(46_100, false);
 
     await awaitCondition(() => reportedIsland(b) && reportedIsland(a2), {
-      timeoutMs: 4_000, label: 'both islands reported the other',
+      timeoutMs: 4_000,
+      label: 'both islands reported the other',
     });
     expect(a1.cluster.upMembers()).toHaveLength(2);
     expect(a2.cluster.upMembers()).toHaveLength(2);
@@ -97,7 +108,8 @@ describe('two same-name clusters from a startup partition meet, and are not merg
 
     await awaitCondition(() => reportedIsland(a2), { timeoutMs: 4_000, label: 'the dialling island learned of the other' });
     await awaitCondition(() => b.events.some((event) => event instanceof SelfRemoved), {
-      timeoutMs: 4_000, label: 'the island that dials nobody still learned it is the smaller one',
+      timeoutMs: 4_000,
+      label: 'the island that dials nobody still learned it is the smaller one',
     });
   }, 15_000);
 
@@ -105,7 +117,8 @@ describe('two same-name clusters from a startup partition meet, and are not merg
     const { a1, a2, b } = await formIslands(46_200, true);
 
     await awaitCondition(() => b.events.some((event) => event instanceof SelfRemoved), {
-      timeoutMs: 4_000, label: 'the smaller island downed itself',
+      timeoutMs: 4_000,
+      label: 'the smaller island downed itself',
     });
     expect(a1.cluster.upMembers()).toHaveLength(2);
     expect(a2.cluster.selfMember()?.status).toBe('up');
@@ -120,7 +133,11 @@ describe('a probe from a member of this cluster is not a foreign island (#1176)'
     const members = [{ address: sender.toJSON(), status: 'up', version: Date.now(), roles: [] }];
     if (listsReceiver) members.push(node.cluster.selfMember()!.toData() as never);
     (node.cluster as unknown as WireEntry).handleWire(sender, {
-      kind: 'gossip', from: sender.toJSON(), sequence, members, islandProbe: true,
+      kind: 'gossip',
+      from: sender.toJSON(),
+      sequence,
+      members,
+      islandProbe: true,
     });
   };
 

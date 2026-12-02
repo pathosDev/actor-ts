@@ -76,11 +76,7 @@ export abstract class D1OptionsValidatorBase<T extends D1OptionsBaseType> extend
     // first use with a message about all three.
     const supplied = [s.accountId, s.databaseId, s.apiToken].filter((value) => value !== undefined).length;
     if (s.client === undefined && supplied > 0 && supplied < 3) {
-      this.fail(
-        'accountId/databaseId/apiToken',
-        'must all be set together (or pass a pre-built client)',
-        supplied,
-      );
+      this.fail('accountId/databaseId/apiToken', 'must all be set together (or pass a pre-built client)', supplied);
     }
   }
 }

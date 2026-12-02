@@ -15,11 +15,13 @@ runHttpBackendSuite({
   makeBackendWithBodyCap: (bytes) => new HonoBackend(HonoBackendOptions.create().withMaxBodyBytes(bytes)),
   deviations: underBun
     ? {
-      streamedBodyIsChunked: { reason: 'Bun.serve drops a handler-set content-length on a stream body and re-frames it as chunked.' },
-      idleTimeoutOnFourSecondSweep: { reason: 'Bun.serve counts idleTimeout in whole seconds and checks it on a 4 s sweep.' },
-      noHeaderDeadline: bunServe('header deadline'),
-      noRequestTimeout: bunServe('request timeout'),
-      noConnectionCap: bunServe('connection cap'),
-    }
+        streamedBodyIsChunked: {
+          reason: 'Bun.serve drops a handler-set content-length on a stream body and re-frames it as chunked.',
+        },
+        idleTimeoutOnFourSecondSweep: { reason: 'Bun.serve counts idleTimeout in whole seconds and checks it on a 4 s sweep.' },
+        noHeaderDeadline: bunServe('header deadline'),
+        noRequestTimeout: bunServe('request timeout'),
+        noConnectionCap: bunServe('connection cap'),
+      }
     : {},
 });

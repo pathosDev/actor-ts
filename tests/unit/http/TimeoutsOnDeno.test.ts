@@ -62,22 +62,31 @@ afterEach(async () => {
 
 async function listening(server: Server): Promise<NodeHttpServerLike> {
   servers.push(server);
-  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
   return server as unknown as NodeHttpServerLike;
 }
 
 /** Bind `backend` under `serverOptions` and hand back the binding and the warnings `bind()` logged. */
-async function bound(backend: HttpServerBackend, serverOptions: HttpServerOptions): Promise<{ binding: ServerBinding; warnings: string[] }> {
+async function bound(
+  backend: HttpServerBackend,
+  serverOptions: HttpServerOptions,
+): Promise<{ binding: ServerBinding; warnings: string[] }> {
   const logger = new RecordingLogger(LogLevel.Info);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Info);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Info);
   const system = ActorSystem.create('http-timeouts-on-deno', systemOptions);
-  const binding = await system.extension(HttpExtensionId)
+  const binding = await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .useBackend(backend)
     .withServerOptions(serverOptions)
-    .bind(path('', get(() => completeText(200, 'ok'))));
+    .bind(
+      path(
+        '',
+        get(() => completeText(200, 'ok')),
+      ),
+    );
   running.push({ system, binding });
   const warnings = logger.records.filter((record) => record.level === 'warn').map((record) => record.message);
   return { binding, warnings };
@@ -93,7 +102,8 @@ describe('which Deno applies keepAliveTimeout and requestTimeout (#1793)', () =>
     // deno 2.6.8 … 2.7.12 held an idle connection past 4 s; 2.7.13 … 2.9.8 closed it at 1.6 s.
     expect(DENO_NODE_HTTP_TIMEOUTS_SINCE).toBe('2.7.13');
     for (const version of ['2.6.8', '2.7.0', '2.7.12']) expect(nodeHttpTimeoutsApply('deno', version)).toBe(false);
-    for (const version of ['2.7.13', '2.7.14', '2.8.0', '2.9.8', '3.0.0']) expect(nodeHttpTimeoutsApply('deno', version)).toBe(true);
+    for (const version of ['2.7.13', '2.7.14', '2.8.0', '2.9.8', '3.0.0'])
+      expect(nodeHttpTimeoutsApply('deno', version)).toBe(true);
   });
 
   test('Node and Bun apply both, whatever their version says', () => {
@@ -128,9 +138,7 @@ describe('idle-timeout and request-timeout on a Deno before 2.7.13 report themse
   for (const [name, backendOf] of backends) {
     test(`bind() names both when they are set for ${name} on Deno`, async () => {
       setRuntimeOverride('deno');
-      const serverOptions = HttpServerOptions.create()
-        .withIdleTimeoutMs(600)
-        .withRequestTimeoutMs(2_000);
+      const serverOptions = HttpServerOptions.create().withIdleTimeoutMs(600).withRequestTimeoutMs(2_000);
       const { binding, warnings } = await bound(backendOf(), serverOptions);
 
       expect(binding.serverOptionsReport?.idleTimeoutMs).toBe(false);
@@ -142,14 +150,14 @@ describe('idle-timeout and request-timeout on a Deno before 2.7.13 report themse
     });
 
     test(`off Deno the same bind on ${name} reports both held and warns about neither`, async () => {
-      const serverOptions = HttpServerOptions.create()
-        .withIdleTimeoutMs(600)
-        .withRequestTimeoutMs(2_000);
+      const serverOptions = HttpServerOptions.create().withIdleTimeoutMs(600).withRequestTimeoutMs(2_000);
       const { binding, warnings } = await bound(backendOf(), serverOptions);
 
       expect(binding.serverOptionsReport?.idleTimeoutMs).toBe(true);
       expect(binding.serverOptionsReport?.requestTimeoutMs).toBe(true);
-      expect(warnings.filter((warning) => warning.includes(IDLE_TIMEOUT_LEAF) || warning.includes(REQUEST_TIMEOUT_LEAF))).toEqual([]);
+      expect(warnings.filter((warning) => warning.includes(IDLE_TIMEOUT_LEAF) || warning.includes(REQUEST_TIMEOUT_LEAF))).toEqual(
+        [],
+      );
     });
   }
 });

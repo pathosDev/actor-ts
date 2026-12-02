@@ -100,8 +100,7 @@ export type ProtobufSerializerOptionsType<T = unknown> = {
  *       .withId(101);
  *     const serializer = new ProtobufSerializer(protobufOptions);
  */
-export class ProtobufSerializerOptionsBuilder<T = unknown>
-  extends OptionsBuilder<ProtobufSerializerOptionsType<T>> {
+export class ProtobufSerializerOptionsBuilder<T = unknown> extends OptionsBuilder<ProtobufSerializerOptionsType<T>> {
   /** Start a fresh builder. */
   static create<T = unknown>(): ProtobufSerializerOptionsBuilder<T> {
     return new ProtobufSerializerOptionsBuilder<T>();
@@ -138,8 +137,7 @@ export class ProtobufSerializerOptionsBuilder<T = unknown>
  * reasoning as the Avro validator: `id` is a wire contract that outlives
  * the process, so it is rejected at construction rather than on replay.
  */
-export class ProtobufSerializerOptionsValidator<T = unknown>
-  extends OptionsValidator<ProtobufSerializerOptionsType<T>> {
+export class ProtobufSerializerOptionsValidator<T = unknown> extends OptionsValidator<ProtobufSerializerOptionsType<T>> {
   constructor() {
     super('ProtobufSerializerOptions');
   }
@@ -161,6 +159,7 @@ export class ProtobufSerializerOptionsValidator<T = unknown>
  * {@link ProtobufSerializerOptionsType} object.
  */
 export type ProtobufSerializerOptions<T = unknown> =
-  ProtobufSerializerOptionsBuilder<T> | Partial<ProtobufSerializerOptionsType<T>>;
+  | ProtobufSerializerOptionsBuilder<T>
+  | Partial<ProtobufSerializerOptionsType<T>>;
 /** Value alias so `ProtobufSerializerOptions.create()` resolves to the builder. */
 export const ProtobufSerializerOptions = ProtobufSerializerOptionsBuilder;

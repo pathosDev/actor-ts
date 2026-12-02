@@ -49,11 +49,7 @@ describe('MultiNodeSpec — bootstrap', () => {
     try {
       await spec.start();
       // Each node converges its own member list independently.
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       // Leader is deterministic — first up-member by address ordering.
       // We don't assert which one specifically, only that all three roles
@@ -104,20 +100,13 @@ describe('MultiNodeSpec — failure simulation', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       // Yank the transport out from under 'c' — others should detect via
       // missed heartbeats and downing.  We only assert on the survivors.
       await spec.crash('c');
 
-      await Promise.all([
-        spec.awaitMembers('a', 2, 5_000),
-        spec.awaitMembers('b', 2, 5_000),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 2, 5_000), spec.awaitMembers('b', 2, 5_000)]);
     } finally {
       await spec.stop();
       MultiNodeTransport._resetRegistryForTest();
@@ -156,11 +145,7 @@ describe('MultiNodeSpec — failure simulation', () => {
       // otherwise we may cut the wire before B itself has been promoted
       // to `up`, leaving B stuck on `joining` since the leader can no
       // longer reach it.
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       // Cut a from b only — c should still see both.
       spec.partition('a', 'b');
@@ -197,12 +182,16 @@ describe('MultiNodeSpec — a refused join', () => {
   // Observed through the scheduler the spec hands every role: a system that
   // borrows one installs its error sink there while it runs and takes it back
   // when it terminates.
-  test('ends the refused role\'s system before rethrowing', async () => {
+  test("ends the refused role's system before rethrowing", async () => {
     const scheduler = new ManualScheduler();
     const spec = new MultiNodeSpec({ roles: ['a'], gossipIntervalMs: 0, scheduler });
     try {
       let caught: unknown;
-      try { await spec.start(); } catch (error) { caught = error; }
+      try {
+        await spec.start();
+      } catch (error) {
+        caught = error;
+      }
 
       expect(caught).toBeInstanceOf(OptionsError);
       expect((caught as OptionsError).field).toBe('gossipIntervalMs');
@@ -213,7 +202,7 @@ describe('MultiNodeSpec — a refused join', () => {
     }
   }, 10_000);
 
-  test('the control: a role that joined holds the borrowed scheduler\'s sink until it stops', async () => {
+  test("the control: a role that joined holds the borrowed scheduler's sink until it stops", async () => {
     // Without it the case above would pass for a scheduler no system ever
     // installed a sink on.
     const scheduler = new ManualScheduler();
@@ -234,8 +223,7 @@ describe('MultiNodeSpec — await timeouts', () => {
     const spec = new MultiNodeSpec({ roles: ['solo'], failureDetector: TIGHT_FD });
     try {
       await spec.start();
-      await expect(spec.awaitMembers('solo', 5, 200))
-        .rejects.toThrow(/timeout after 200 ms/);
+      await expect(spec.awaitMembers('solo', 5, 200)).rejects.toThrow(/timeout after 200 ms/);
     } finally {
       await spec.stop();
       MultiNodeTransport._resetRegistryForTest();
@@ -250,8 +238,7 @@ describe('MultiNodeSpec — await timeouts', () => {
 
       // We never crash 'b', so 'b -> down' will never happen — assert
       // the error carries the snapshot we use for debugging.
-      await expect(spec.awaitMemberStatus('a', 'b', 'down', 200))
-        .rejects.toThrow(/b=up/);
+      await expect(spec.awaitMemberStatus('a', 'b', 'down', 200)).rejects.toThrow(/b=up/);
     } finally {
       await spec.stop();
       MultiNodeTransport._resetRegistryForTest();
@@ -287,15 +274,17 @@ describe('MultiNodeSpec — failureDetectorAutoDown reaches every node (#1426)',
   };
 
   const statusSeenBy = (spec: MultiNodeSpec, role: string, target: string): string | undefined =>
-    spec.clusterFor(role).getMembers()
+    spec
+      .clusterFor(role)
+      .getMembers()
       .find((member) => member.address.equals(spec.addressFor(target)))?.status;
 
   const convergeThenCrash = async (spec: MultiNodeSpec, victim: string): Promise<void> => {
     await spec.start();
-    await spec.advanceUntil(
-      () => ['a', 'b', 'c'].every((role) => spec.clusterFor(role).upMembers().length === 3),
-      { budgetMs: 10_000, description: 'three members up in every view' },
-    );
+    await spec.advanceUntil(() => ['a', 'b', 'c'].every((role) => spec.clusterFor(role).upMembers().length === 3), {
+      budgetMs: 10_000,
+      description: 'three members up in every view',
+    });
     await spec.crash(victim);
   };
 
@@ -332,17 +321,17 @@ describe('MultiNodeSpec — failureDetectorAutoDown reaches every node (#1426)',
       const removedByA = removalsSeenBy(spec, 'a');
       const removedByB = removalsSeenBy(spec, 'b');
 
-      await spec.advanceUntil(
-        () => removedByA.includes('c') && removedByB.includes('c'),
-        { budgetMs: 10_000, description: 'both survivors removed the crashed role' },
-      );
+      await spec.advanceUntil(() => removedByA.includes('c') && removedByB.includes('c'), {
+        budgetMs: 10_000,
+        description: 'both survivors removed the crashed role',
+      });
     } finally {
       await spec.stop();
       MultiNodeTransport._resetRegistryForTest();
     }
   }, 30_000);
 
-  test('true beside a role\'s provider: every role starts — a provider is never refused because of auto-down', async () => {
+  test("true beside a role's provider: every role starts — a provider is never refused because of auto-down", async () => {
     // The pair `Cluster.join` used to refuse.  A provider decides every
     // removal and the switch governs only the no-provider case, so the two
     // stand side by side on one role and every role joins.

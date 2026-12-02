@@ -58,11 +58,8 @@ export type D1PluginHandles = {
  * transport no store owns it, so none closes it — though for D1 that costs
  * nothing either way, since `fetch` holds no handle to release.
  */
-export function registerD1Plugins(
-  ext: PersistenceExtension,
-  options: RegisterD1PluginsOptions = {},
-): D1PluginHandles {
-  const resolvedOptions = (options as RegisterD1PluginsOptionsType);
+export function registerD1Plugins(ext: PersistenceExtension, options: RegisterD1PluginsOptions = {}): D1PluginHandles {
+  const resolvedOptions = options as RegisterD1PluginsOptionsType;
   const { client, accountId, databaseId, apiToken, baseUrl, serializer } = resolvedOptions;
   // A shared transport overrides a leaf's own; shared credentials and the
   // serializer only fill in where the leaf is silent.
@@ -71,31 +68,48 @@ export function registerD1Plugins(
 
   const journal = mergeLeafOptions<Partial<D1JournalOptionsType>>(resolvedOptions.journal, shared, connection);
   const snapshotStore = mergeLeafOptions<Partial<D1SnapshotStoreOptionsType>>(resolvedOptions.snapshotStore, shared, connection);
-  const durableState = mergeLeafOptions<Partial<D1DurableStateStoreOptionsType>>(resolvedOptions.durableStateStore, shared, connection);
+  const durableState = mergeLeafOptions<Partial<D1DurableStateStoreOptionsType>>(
+    resolvedOptions.durableStateStore,
+    shared,
+    connection,
+  );
 
   ext.registerJournal(
     D1_JOURNAL_PLUGIN_ID,
-    (system: ActorSystem) => new D1Journal(mergeOptions<D1JournalOptionsType>(
-      ext.storeSerializerDefaults(),
-      readD1JournalOptionsFromConfig(system.config, D1_JOURNAL_PLUGIN_ID),
-      journal,
-    )),
+    (system: ActorSystem) =>
+      new D1Journal(
+        mergeOptions<D1JournalOptionsType>(
+          ext.storeSerializerDefaults(),
+          readD1JournalOptionsFromConfig(system.config, D1_JOURNAL_PLUGIN_ID),
+          journal,
+        ),
+      ),
   );
   ext.registerSnapshotStore(
     D1_SNAPSHOT_PLUGIN_ID,
-    (system: ActorSystem) => new D1SnapshotStore(mergeOptions<D1SnapshotStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readD1SnapshotStoreOptionsFromConfig(system.config, D1_SNAPSHOT_PLUGIN_ID),
-      snapshotStore,
-    )),
+    (system: ActorSystem) =>
+      new D1SnapshotStore(
+        mergeOptions<D1SnapshotStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readD1SnapshotStoreOptionsFromConfig(system.config, D1_SNAPSHOT_PLUGIN_ID),
+          snapshotStore,
+        ),
+      ),
   );
-  const durableStateStoreLazy = Lazy.of(() => new D1DurableStateStore(
-    mergeOptions<D1DurableStateStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readD1DurableStateStoreOptionsFromConfig(ext.config, D1_DURABLE_STATE_PLUGIN_ID),
-      durableState,
-    ),
-  ));
+  const durableStateStoreLazy = Lazy.of(
+    () =>
+      new D1DurableStateStore(
+        mergeOptions<D1DurableStateStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readD1DurableStateStoreOptionsFromConfig(ext.config, D1_DURABLE_STATE_PLUGIN_ID),
+          durableState,
+        ),
+      ),
+  );
   ext.registerDurableStateStore(D1_DURABLE_STATE_PLUGIN_ID, () => durableStateStoreLazy.get());
-  return { get durableStateStore(): D1DurableStateStore { return durableStateStoreLazy.get(); } };
+  return {
+    get durableStateStore(): D1DurableStateStore {
+      return durableStateStoreLazy.get();
+    },
+  };
 }

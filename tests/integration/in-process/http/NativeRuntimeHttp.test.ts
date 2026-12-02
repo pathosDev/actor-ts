@@ -1,5 +1,8 @@
 import { NativeHttpBackend } from '../../../../src/http/backend/NativeHttpBackend.js';
-import { NativeHttpBackendOptions, type NativeHttpBackendOptionsBuilder } from '../../../../src/http/backend/NativeHttpBackendOptions.js';
+import {
+  NativeHttpBackendOptions,
+  type NativeHttpBackendOptionsBuilder,
+} from '../../../../src/http/backend/NativeHttpBackendOptions.js';
 import { detectRuntime } from '../../../../src/runtime/Detect.js';
 import { runHttpBackendSuite } from './HttpBackendSuite.js';
 
@@ -22,11 +25,13 @@ runHttpBackendSuite({
   makeBackendWithBodyCap: (bytes) => new NativeHttpBackend(runtimeListener().withMaxBodyBytes(bytes)),
   deviations: underBun
     ? {
-      streamedBodyIsChunked: { reason: 'Bun.serve drops a handler-set content-length on a stream body and re-frames it as chunked.' },
-      idleTimeoutOnFourSecondSweep: { reason: 'Bun.serve counts idleTimeout in whole seconds and checks it on a 4 s sweep.' },
-      noHeaderDeadline: bunServe('header deadline'),
-      noRequestTimeout: bunServe('request timeout'),
-      noConnectionCap: bunServe('connection cap'),
-    }
+        streamedBodyIsChunked: {
+          reason: 'Bun.serve drops a handler-set content-length on a stream body and re-frames it as chunked.',
+        },
+        idleTimeoutOnFourSecondSweep: { reason: 'Bun.serve counts idleTimeout in whole seconds and checks it on a 4 s sweep.' },
+        noHeaderDeadline: bunServe('header deadline'),
+        noRequestTimeout: bunServe('request timeout'),
+        noConnectionCap: bunServe('connection cap'),
+      }
     : {},
 });

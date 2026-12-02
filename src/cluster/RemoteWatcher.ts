@@ -240,10 +240,7 @@ export class RemoteWatcher {
     // same `{ member }` shape, so two `P.instanceOf` arms in a row would narrow
     // the second to the *rest* of the union rather than to `MemberDown`.
     match(event)
-      .with(
-        P.union(P.instanceOf(MemberRemoved), P.instanceOf(MemberDown)),
-        (e) => this.onMemberDownOrRemoved(e),
-      )
+      .with(P.union(P.instanceOf(MemberRemoved), P.instanceOf(MemberDown)), (e) => this.onMemberDownOrRemoved(e))
       .otherwise(() => this.onUnrelatedEvent());
   }
 

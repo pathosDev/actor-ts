@@ -44,7 +44,9 @@ afterEach(async () => {
 
 /** Records the context every delivery arrived under. */
 class Recorder extends Actor<string> {
-  constructor(private readonly observed: Array<Record<string, unknown>>) { super(); }
+  constructor(private readonly observed: Array<Record<string, unknown>>) {
+    super();
+  }
 
   override onReceive(_message: string): void {
     this.observed.push({ ...LogContext.get() });
@@ -54,9 +56,7 @@ class Recorder extends Actor<string> {
 const address = (name: string, port: number): NodeAddress => new NodeAddress(name, 'h', port);
 
 async function startNode(name: string, port: number): Promise<Cluster> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   const clusterOptions = ClusterOptions.create()

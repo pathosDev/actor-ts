@@ -1,8 +1,4 @@
-import {
-  CborSerializer,
-  JsonSerializer,
-  type Serializer,
-} from '../serialization/index.js';
+import { CborSerializer, JsonSerializer, type Serializer } from '../serialization/index.js';
 import type { JsonTreeTagOptions } from '../serialization/JsonTree.js';
 import { EntityOptionsValidator, type EntityOptions, type EntityOptionsType } from './EntityOptions.js';
 import { FormUrlEncodedSerializer } from './FormUrlEncodedSerializer.js';
@@ -103,10 +99,7 @@ const PLAIN_JSON: JsonTreeTagOptions = { tags: [] };
  * data (`{ tags: [] }`): a request body is bytes a stranger wrote, so no tag in
  * it picks a value's runtime class unless the route asked for that tag (#967).
  */
-export function pickRequestSerializer(
-  request: HttpRequest,
-  tagOptions: JsonTreeTagOptions = PLAIN_JSON,
-): Serializer {
+export function pickRequestSerializer(request: HttpRequest, tagOptions: JsonTreeTagOptions = PLAIN_JSON): Serializer {
   return serializerOrRefusal(request, tagOptions, ACCEPTED_REQUEST_MEDIA_TYPES);
 }
 
@@ -208,10 +201,7 @@ function decodeEntity(request: HttpRequest, options: EntityOptions): unknown {
 }
 
 /** Encode a value into `{body, contentType}` suitable for an HttpResponse. */
-export function marshal(
-  request: HttpRequest,
-  value: unknown,
-): { body: Uint8Array; contentType: string } {
+export function marshal(request: HttpRequest, value: unknown): { body: Uint8Array; contentType: string } {
   const { serializer, contentType } = pickResponseSerializer(request);
   return { body: serializer.toBinary(value), contentType };
 }

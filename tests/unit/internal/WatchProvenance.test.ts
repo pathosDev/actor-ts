@@ -24,15 +24,15 @@ import { DeadLetter, Terminated } from '../../../src/SystemMessages.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
 
 const newSystem = (name: string): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
 /** The watched actor: stops itself on demand, and nothing else. */
 class Subject extends Actor<'die'> {
-  override onReceive(_: 'die'): void { this.self.stop(); }
+  override onReceive(_: 'die'): void {
+    this.self.stop();
+  }
 }
 
 /**
@@ -54,7 +54,9 @@ class Watcher extends Actor<WatcherInbox> {
     private readonly handled: string[],
     private readonly spawned: { subject: ActorRef<'die'> | null },
     private readonly lostMessage: string | null,
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override onReceive(message: WatcherInbox): void {
     if (message === 'go') {
@@ -87,9 +89,7 @@ describe('Terminated provenance', () => {
     const spawned: { subject: ActorRef<'die'> | null } = { subject: null };
     const sys = newSystem('watch-provenance-forged');
     try {
-      const watcher = sys.spawn(
-        () => new Watcher(handled, spawned, null), 'watcher',
-      ) as ActorRef<WatcherInbox>;
+      const watcher = sys.spawn(() => new Watcher(handled, spawned, null), 'watcher') as ActorRef<WatcherInbox>;
       watcher.tell('go');
       await awaitCondition(() => spawned.subject !== null, {
         timeoutMs: 4_000,
@@ -133,7 +133,9 @@ describe('Terminated provenance', () => {
         this.system.eventStream.subscribe(this.self, DeadLetter);
         subscribed.value = true;
       }
-      override onReceive(letter: DeadLetter): void { letters.push(letter); }
+      override onReceive(letter: DeadLetter): void {
+        letters.push(letter);
+      }
     }
 
     const sys = newSystem('watch-provenance-deadletter');
@@ -143,9 +145,7 @@ describe('Terminated provenance', () => {
         timeoutMs: 4_000,
         label: 'the listener subscribed to the event stream',
       });
-      const watcher = sys.spawn(
-        () => new Watcher(handled, spawned, null), 'watcher',
-      ) as ActorRef<WatcherInbox>;
+      const watcher = sys.spawn(() => new Watcher(handled, spawned, null), 'watcher') as ActorRef<WatcherInbox>;
       watcher.tell('go');
       await awaitCondition(() => spawned.subject !== null, {
         timeoutMs: 4_000,
@@ -155,10 +155,10 @@ describe('Terminated provenance', () => {
       const forger = sys.spawn(Bystander, 'forger');
 
       (watcher as ActorRef<unknown>).tell(new Terminated(subject), forger);
-      await awaitCondition(
-        () => letters.some((letter) => letter.message instanceof Terminated),
-        { timeoutMs: 4_000, label: 'the refused Terminated reached dead letters' },
-      );
+      await awaitCondition(() => letters.some((letter) => letter.message instanceof Terminated), {
+        timeoutMs: 4_000,
+        label: 'the refused Terminated reached dead letters',
+      });
 
       const letter = letters.find((l) => l.message instanceof Terminated) as DeadLetter;
       expect((letter.message as Terminated).actor.equals(subject)).toBe(true);
@@ -177,9 +177,7 @@ describe('Terminated provenance', () => {
     const spawned: { subject: ActorRef<'die'> | null } = { subject: null };
     const sys = newSystem('watch-provenance-watchwith');
     try {
-      const watcher = sys.spawn(
-        () => new Watcher(handled, spawned, 'lost:subject'), 'watcher',
-      ) as ActorRef<WatcherInbox>;
+      const watcher = sys.spawn(() => new Watcher(handled, spawned, 'lost:subject'), 'watcher') as ActorRef<WatcherInbox>;
       watcher.tell('go');
       await awaitCondition(() => spawned.subject !== null, {
         timeoutMs: 4_000,

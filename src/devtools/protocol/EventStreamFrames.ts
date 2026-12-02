@@ -73,10 +73,6 @@ export const BUS_EVENT_BUFFER_DEFAULT = 500;
 export const BUS_EVENT_TAIL_ROWS = 500;
 
 /** @internal */
-export function busEventBatchPayload(
-  atMs: number,
-  events: ReadonlyArray<BusEvent>,
-  dropped: number,
-): BusEventBatchPayload {
+export function busEventBatchPayload(atMs: number, events: ReadonlyArray<BusEvent>, dropped: number): BusEventBatchPayload {
   return { kind: 'bus-event-batch', atMs, events, dropped };
 }

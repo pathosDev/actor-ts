@@ -10,7 +10,9 @@ import { markFrameworkMessage } from './util/FrameworkMessage.js';
 export class PoisonPill {
   static readonly instance = new PoisonPill();
   private constructor() {}
-  toString(): string { return 'PoisonPill'; }
+  toString(): string {
+    return 'PoisonPill';
+  }
 }
 
 /**
@@ -19,7 +21,9 @@ export class PoisonPill {
 export class Kill {
   static readonly instance = new Kill();
   private constructor() {}
-  toString(): string { return 'Kill'; }
+  toString(): string {
+    return 'Kill';
+  }
 }
 
 /**
@@ -37,7 +41,9 @@ export class Terminated {
     public readonly existenceConfirmed: boolean = true,
     public readonly addressTerminated: boolean = false,
   ) {}
-  toString(): string { return `Terminated(${this.actor})`; }
+  toString(): string {
+    return `Terminated(${this.actor})`;
+  }
 }
 
 /**
@@ -74,11 +80,7 @@ const FRAMEWORK_TERMINATIONS = new WeakSet<Terminated>();
  * equivalent to "the subject really is gone".
  */
 export function frameworkTerminated(actor: ActorRef, flags?: TerminatedFlags): Terminated {
-  const terminated = new Terminated(
-    actor,
-    flags?.existenceConfirmed ?? true,
-    flags?.addressTerminated ?? false,
-  );
+  const terminated = new Terminated(actor, flags?.existenceConfirmed ?? true, flags?.addressTerminated ?? false);
   FRAMEWORK_TERMINATIONS.add(terminated);
   return terminated;
 }
@@ -112,7 +114,9 @@ export function isFrameworkTerminated(message: Terminated): boolean {
 export class ReceiveTimeout {
   static readonly instance = new ReceiveTimeout();
   private constructor() {}
-  toString(): string { return 'ReceiveTimeout'; }
+  toString(): string {
+    return 'ReceiveTimeout';
+  }
 }
 
 /**
@@ -232,13 +236,19 @@ export class ActorStarted extends ActorLifecycleEvent {
   ) {
     super(actor);
   }
-  toString(): string { return `ActorStarted(${this.actor.path}, ${this.className})`; }
+  toString(): string {
+    return `ActorStarted(${this.actor.path}, ${this.className})`;
+  }
 }
 
 /** An actor terminated.  Its children are already gone when this fires. */
 export class ActorStopped extends ActorLifecycleEvent {
-  constructor(actor: ActorRef) { super(actor); }
-  toString(): string { return `ActorStopped(${this.actor.path})`; }
+  constructor(actor: ActorRef) {
+    super(actor);
+  }
+  toString(): string {
+    return `ActorStopped(${this.actor.path})`;
+  }
 }
 
 /** A supervisor restarted an actor; the path stays, the instance does not. */
@@ -250,7 +260,9 @@ export class ActorRestarted extends ActorLifecycleEvent {
   ) {
     super(actor);
   }
-  toString(): string { return `ActorRestarted(${this.actor.path}, ${this.cause.message})`; }
+  toString(): string {
+    return `ActorRestarted(${this.actor.path}, ${this.cause.message})`;
+  }
 }
 
 /**
@@ -312,7 +324,9 @@ export class SchedulerError {
     /** The failure, normalised to an `Error` even when a non-Error was thrown. */
     public readonly cause: Error,
   ) {}
-  toString(): string { return `SchedulerError(${this.cause.message})`; }
+  toString(): string {
+    return `SchedulerError(${this.cause.message})`;
+  }
 }
 
 /** Thrown when an actor handles a Kill system message. */
@@ -333,4 +347,15 @@ export class AskTimeoutError extends Error {
 
 // The framework's own messages, exempt from the message-boundary check
 // (#1386): each crosses the boundaries it needs to by its own mechanism.
-markFrameworkMessage(PoisonPill, Kill, Terminated, ReceiveTimeout, DeadLetter, ActorStarted, ActorStopped, ActorRestarted, DispatcherError, SchedulerError);
+markFrameworkMessage(
+  PoisonPill,
+  Kill,
+  Terminated,
+  ReceiveTimeout,
+  DeadLetter,
+  ActorStarted,
+  ActorStopped,
+  ActorRestarted,
+  DispatcherError,
+  SchedulerError,
+);

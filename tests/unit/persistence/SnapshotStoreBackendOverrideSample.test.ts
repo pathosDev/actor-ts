@@ -38,12 +38,20 @@ type BalanceState = { readonly balance: number };
 /** The twin.  Everything between the two marker comments is the fence's body. */
 class Account extends PersistentActor<NoopCommand, NoopEvent, BalanceState> {
   readonly persistenceId = 'override-sample';
-  initialState(): BalanceState { return { balance: 0 }; }
-  onEvent(state: BalanceState): BalanceState { return state; }
-  async onCommand(): Promise<void> { /* the sample overrides nothing else */ }
+  initialState(): BalanceState {
+    return { balance: 0 };
+  }
+  onEvent(state: BalanceState): BalanceState {
+    return state;
+  }
+  async onCommand(): Promise<void> {
+    /* the sample overrides nothing else */
+  }
 
   // sample-body-start
-  override compression() { return { algorithm: 'zstd' as const }; }
+  override compression() {
+    return { algorithm: 'zstd' as const };
+  }
   override encryption() {
     return {
       mode: 'client-aes256-gcm' as const,
@@ -98,11 +106,11 @@ const PAGES = [
 ] as const;
 
 describe('the snapshot-store backend override sample is the compiled twin (#1430)', () => {
-  test.each(PAGES)('%s page: the fence body is the twin\'s, line for line', (_language, path, heading) => {
+  test.each(PAGES)("%s page: the fence body is the twin's, line for line", (_language, path, heading) => {
     expect(
       fenceBody(path, heading),
       `${path}: the per-actor override sample drifted from the twin in this file, which is the copy `
-      + '`typecheck:dev` compiles. Change both together — the twin first, so the compiler sees it.',
+        + '`typecheck:dev` compiles. Change both together — the twin first, so the compiler sees it.',
     ).toEqual(twinBody());
   });
 

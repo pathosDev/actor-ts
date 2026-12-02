@@ -18,7 +18,7 @@ import {
  */
 export class D1DurableStateStore extends RelationalDurableStateStore {
   constructor(options: D1DurableStateStoreOptions = {}) {
-    const resolvedOptions = (options as D1DurableStateStoreOptionsType);
+    const resolvedOptions = options as D1DurableStateStoreOptionsType;
     new D1DurableStateStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'D1DurableStateStore',

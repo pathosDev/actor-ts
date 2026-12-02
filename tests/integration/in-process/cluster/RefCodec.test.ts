@@ -9,18 +9,15 @@ import { ClusterOptions } from '../../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import { InMemoryTransport } from '../../../../src/cluster/Transport.js';
 import { RemoteActorRef } from '../../../../src/cluster/RemoteActorRef.js';
-import {
-  encodeRefs,
-  decodeRefs,
-  isWireActorRef,
-  type WireActorRef,
-} from '../../../../src/cluster/RefCodec.js';
+import { encodeRefs, decodeRefs, isWireActorRef, type WireActorRef } from '../../../../src/cluster/RefCodec.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import { BidirectionalMap } from '../../../../src/util/BidirectionalMap.js';
 import { BidirectionalMultiMap } from '../../../../src/util/BidirectionalMultiMap.js';
 import { awaitCondition, sleep } from '../../../util/AwaitCondition.js';
 
-class Noop extends Actor<unknown> { override onReceive(): void {} }
+class Noop extends Actor<unknown> {
+  override onReceive(): void {}
+}
 
 /** The per-path envelope-handler map `Cluster._registerEnvelopeHandler` writes to. */
 type ClusterInternals = { readonly _envelopeHandlersByPath: Map<string, unknown> };
@@ -36,10 +33,7 @@ type ClusterInternals = { readonly _envelopeHandlersByPath: Map<string, unknown>
 const envelopeHandlersOf = (cluster: Cluster): Map<string, unknown> =>
   (cluster as unknown as ClusterInternals)._envelopeHandlersByPath;
 
-async function buildCluster(
-  sysName: string,
-  port: number,
-): Promise<{ system: ActorSystem; cluster: Cluster }> {
+async function buildCluster(sysName: string, port: number): Promise<{ system: ActorSystem; cluster: Cluster }> {
   const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(sysName, sysOptions);
   const clusterOptions = ClusterOptions.create()
@@ -173,7 +167,7 @@ describe('RefCodec — encodeRefs', () => {
     const encoded = encodeRefs(refA, cluster) as Record<string, unknown>;
     expect(encoded.name).toBe('a');
     // the back-edge to an ancestor still on the current path becomes null
-    expect(((encoded.other as Record<string, unknown>).other as unknown)).toBeNull();
+    expect((encoded.other as Record<string, unknown>).other as unknown).toBeNull();
   });
 
   // #517 — an ask-response ref is not an actor, so unless encoding registers
@@ -207,7 +201,9 @@ describe('RefCodec — encodeRefs', () => {
       // The catch-all only sees what no per-path registration claimed, which
       // makes it a direct read on whether the ask ref is still registered.
       const unrouted: unknown[] = [];
-      cluster._setEnvelopeHandler((envelope) => { unrouted.push(envelope.body); });
+      cluster._setEnvelopeHandler((envelope) => {
+        unrouted.push(envelope.body);
+      });
       const loopback = new RemoteActorRef<string>(cluster.selfAddress, wire.path, cluster);
 
       loopback.tell('pong');
@@ -248,7 +244,11 @@ describe('RefCodec — encodeRefs', () => {
         expect(handlers.has(path)).toBe(true);
 
         let caught: unknown = null;
-        try { await ref.promise; } catch (e) { caught = e; }
+        try {
+          await ref.promise;
+        } catch (e) {
+          caught = e;
+        }
         expect(caught).toBeInstanceOf(AskTimeoutError);
         expect(handlers.has(path)).toBe(false);
       });
@@ -343,7 +343,11 @@ describe('RefCodec — decodeRefs', () => {
     const local = system.spawn(Noop, 'nested-target');
     const self = cluster.selfAddress;
     const mkWire = (path: string): WireActorRef => ({
-      $ref: 'actor', path, host: self.host, port: self.port, system: self.systemName,
+      $ref: 'actor',
+      path,
+      host: self.host,
+      port: self.port,
+      system: self.systemName,
     });
     const wireMessage = {
       kind: 'introduce',
@@ -440,7 +444,10 @@ describe('RefCodec — round-trip through JSON.stringify', () => {
       const local = system.spawn(Noop, 'rt-proto-actor');
       const message: Record<string, unknown> = { kind: 'ping' };
       Object.defineProperty(message, '__proto__', {
-        value: { note: 'data', replyTo: local }, enumerable: true, writable: true, configurable: true,
+        value: { note: 'data', replyTo: local },
+        enumerable: true,
+        writable: true,
+        configurable: true,
       });
       message.after = 1;
 
@@ -504,11 +511,17 @@ describe('RefCodec — shared sub-objects are not cycles (#946)', () => {
 
   test('encode keeps a shared object as two Map values and as a member of two Sets', () => {
     const value = shared();
-    const encoded = encodeRefs({
-      map: new Map([['p', value], ['q', value]]),
-      first: new Set([value]),
-      second: new Set([value]),
-    }, cluster) as { map: Map<string, unknown>; first: Set<unknown>; second: Set<unknown> };
+    const encoded = encodeRefs(
+      {
+        map: new Map([
+          ['p', value],
+          ['q', value],
+        ]),
+        first: new Set([value]),
+        second: new Set([value]),
+      },
+      cluster,
+    ) as { map: Map<string, unknown>; first: Set<unknown>; second: Set<unknown> };
     expect(encoded.map.get('p')).toEqual(value);
     expect(encoded.map.get('q')).toEqual(value);
     expect([...encoded.first]).toEqual([value]);
@@ -529,9 +542,18 @@ describe('RefCodec — shared sub-objects are not cycles (#946)', () => {
 
   test('decode keeps a shared object in two fields, twice in an array and as two Map values', () => {
     const value = shared();
-    const decoded = decodeRefs({
-      a: value, b: value, list: [value, value], map: new Map([['p', value], ['q', value]]),
-    }, cluster) as { a: unknown; b: unknown; list: unknown[]; map: Map<string, unknown> };
+    const decoded = decodeRefs(
+      {
+        a: value,
+        b: value,
+        list: [value, value],
+        map: new Map([
+          ['p', value],
+          ['q', value],
+        ]),
+      },
+      cluster,
+    ) as { a: unknown; b: unknown; list: unknown[]; map: Map<string, unknown> };
     expect(decoded.a).toEqual(value);
     expect(decoded.b).toEqual(value);
     expect(decoded.list).toEqual([value, value]);

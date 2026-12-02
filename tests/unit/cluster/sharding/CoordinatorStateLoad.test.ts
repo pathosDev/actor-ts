@@ -46,12 +46,18 @@ class HeldStore implements CoordinatorStateStore {
 
   load(): Promise<CoordinatorStateData | null> {
     this.loads += 1;
-    return new Promise((resolve) => { this.release = resolve; });
+    return new Promise((resolve) => {
+      this.release = resolve;
+    });
   }
 
-  async save(): Promise<void> { /* nothing to keep */ }
+  async save(): Promise<void> {
+    /* nothing to keep */
+  }
 
-  answer(data: CoordinatorStateData | null): void { this.release?.(data); }
+  answer(data: CoordinatorStateData | null): void {
+    this.release?.(data);
+  }
 }
 
 interface CoordinatorInternals {
@@ -76,8 +82,12 @@ let nextPort = 48_950;
 
 afterEach(async () => {
   for (const harness of started.splice(0)) {
-    await harness.cluster.leave().catch(() => { /* best-effort */ });
-    await harness.system.terminate().catch(() => { /* best-effort */ });
+    await harness.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await harness.system.terminate().catch(() => {
+      /* best-effort */
+    });
   }
 });
 
@@ -111,10 +121,13 @@ async function startHarness(systemName: string, store: CoordinatorStateStore, lo
     const cell = (resolved.value as unknown as { getCell?: () => { actor?: unknown } }).getCell?.();
     return (cell?.actor as CoordinatorInternals | undefined) ?? null;
   };
-  await awaitCondition(() => {
-    const coordinator = reach();
-    return coordinator !== null && coordinator.regions.size > 0;
-  }, { timeoutMs: 4_000, label: 'the coordinator is live and the local region registered' });
+  await awaitCondition(
+    () => {
+      const coordinator = reach();
+      return coordinator !== null && coordinator.regions.size > 0;
+    },
+    { timeoutMs: 4_000, label: 'the coordinator is live and the local region registered' },
+  );
   const harness = { system, cluster, systemName, coordinator: reach()! };
   started.push(harness);
   return harness;
@@ -174,7 +187,8 @@ describe('placement waits for the coordinator-state load (#1188)', () => {
     askLocally(harness);
 
     await awaitCondition(() => harness.coordinator.shardHome.has(SHARD), {
-      timeoutMs: 2_000, label: 'the shard was placed once the load timed out',
+      timeoutMs: 2_000,
+      label: 'the shard was placed once the load timed out',
     });
   });
 });

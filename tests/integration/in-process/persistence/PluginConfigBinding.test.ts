@@ -158,10 +158,11 @@ function axis(selectorKey: string, pluginId: string, body: string): string {
 /** The five relational backends share one leaf vocabulary; so does their HOCON. */
 function relationalHocon(journalId: string, snapshotId: string, durableStateId: string): string {
   return [
-    axis(JOURNAL_PLUGIN_KEY, journalId, [
-      `events-table = "${HOCON_EVENTS}"`,
-      `tags-table = "${HOCON_JOURNAL_SIBLING}"`,
-    ].join('\n')),
+    axis(
+      JOURNAL_PLUGIN_KEY,
+      journalId,
+      [`events-table = "${HOCON_EVENTS}"`, `tags-table = "${HOCON_JOURNAL_SIBLING}"`].join('\n'),
+    ),
     axis(SNAPSHOT_PLUGIN_KEY, snapshotId, `snapshots-table = "${HOCON_SNAPSHOTS}"`),
     axis(DURABLE_STATE_PLUGIN_KEY, durableStateId, `table = "${HOCON_STATE}"`),
   ].join('\n');
@@ -193,7 +194,11 @@ afterAll(() => {
   // Best-effort, for the reason `SqlitePlugin.test.ts` gives: Windows refuses
   // to unlink a file another handle still has open.
   for (const directory of temporaryRoots) {
-    try { rmSync(directory, { recursive: true, force: true }); } catch { /* still locked */ }
+    try {
+      rmSync(directory, { recursive: true, force: true });
+    } catch {
+      /* still locked */
+    }
   }
 });
 
@@ -219,13 +224,12 @@ const BACKENDS: readonly PluginBindingCase[] = [
     arm: () => {
       const pool = new FakePgPool();
       return {
-        hocon: relationalHocon(
-          POSTGRES_JOURNAL_PLUGIN_ID, POSTGRES_SNAPSHOT_PLUGIN_ID, POSTGRES_DURABLE_STATE_PLUGIN_ID,
-        ),
-        register: (persistence, eventsInCode) => registerPostgresPlugins(persistence, {
-          pool,
-          journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
-        }),
+        hocon: relationalHocon(POSTGRES_JOURNAL_PLUGIN_ID, POSTGRES_SNAPSHOT_PLUGIN_ID, POSTGRES_DURABLE_STATE_PLUGIN_ID),
+        register: (persistence, eventsInCode) =>
+          registerPostgresPlugins(persistence, {
+            pool,
+            journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
+          }),
         transcript: async () => pool.log,
       };
     },
@@ -238,13 +242,12 @@ const BACKENDS: readonly PluginBindingCase[] = [
     arm: () => {
       const pool = new FakeMariaDbPool();
       return {
-        hocon: relationalHocon(
-          MARIADB_JOURNAL_PLUGIN_ID, MARIADB_SNAPSHOT_PLUGIN_ID, MARIADB_DURABLE_STATE_PLUGIN_ID,
-        ),
-        register: (persistence, eventsInCode) => registerMariaDbPlugins(persistence, {
-          pool,
-          journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
-        }),
+        hocon: relationalHocon(MARIADB_JOURNAL_PLUGIN_ID, MARIADB_SNAPSHOT_PLUGIN_ID, MARIADB_DURABLE_STATE_PLUGIN_ID),
+        register: (persistence, eventsInCode) =>
+          registerMariaDbPlugins(persistence, {
+            pool,
+            journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
+          }),
         transcript: async () => pool.log,
       };
     },
@@ -257,13 +260,12 @@ const BACKENDS: readonly PluginBindingCase[] = [
     arm: () => {
       const pool = new FakeMsSqlPool();
       return {
-        hocon: relationalHocon(
-          MSSQL_JOURNAL_PLUGIN_ID, MSSQL_SNAPSHOT_PLUGIN_ID, MSSQL_DURABLE_STATE_PLUGIN_ID,
-        ),
-        register: (persistence, eventsInCode) => registerMsSqlPlugins(persistence, {
-          pool,
-          journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
-        }),
+        hocon: relationalHocon(MSSQL_JOURNAL_PLUGIN_ID, MSSQL_SNAPSHOT_PLUGIN_ID, MSSQL_DURABLE_STATE_PLUGIN_ID),
+        register: (persistence, eventsInCode) =>
+          registerMsSqlPlugins(persistence, {
+            pool,
+            journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
+          }),
         transcript: async () => pool.log,
       };
     },
@@ -276,13 +278,12 @@ const BACKENDS: readonly PluginBindingCase[] = [
     arm: () => {
       const client = new FakeLibSqlClient();
       return {
-        hocon: relationalHocon(
-          LIBSQL_JOURNAL_PLUGIN_ID, LIBSQL_SNAPSHOT_PLUGIN_ID, LIBSQL_DURABLE_STATE_PLUGIN_ID,
-        ),
-        register: (persistence, eventsInCode) => registerLibSqlPlugins(persistence, {
-          client,
-          journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
-        }),
+        hocon: relationalHocon(LIBSQL_JOURNAL_PLUGIN_ID, LIBSQL_SNAPSHOT_PLUGIN_ID, LIBSQL_DURABLE_STATE_PLUGIN_ID),
+        register: (persistence, eventsInCode) =>
+          registerLibSqlPlugins(persistence, {
+            client,
+            journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
+          }),
         transcript: async () => client.log,
       };
     },
@@ -295,13 +296,12 @@ const BACKENDS: readonly PluginBindingCase[] = [
     arm: () => {
       const client = new FakeD1Client();
       return {
-        hocon: relationalHocon(
-          D1_JOURNAL_PLUGIN_ID, D1_SNAPSHOT_PLUGIN_ID, D1_DURABLE_STATE_PLUGIN_ID,
-        ),
-        register: (persistence, eventsInCode) => registerD1Plugins(persistence, {
-          client,
-          journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
-        }),
+        hocon: relationalHocon(D1_JOURNAL_PLUGIN_ID, D1_SNAPSHOT_PLUGIN_ID, D1_DURABLE_STATE_PLUGIN_ID),
+        register: (persistence, eventsInCode) =>
+          registerD1Plugins(persistence, {
+            client,
+            journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
+          }),
         transcript: async () => client.log,
       };
     },
@@ -317,17 +317,19 @@ const BACKENDS: readonly PluginBindingCase[] = [
       const client = new FakeMongoClient();
       return {
         hocon: [
-          axis(JOURNAL_PLUGIN_KEY, MONGO_JOURNAL_PLUGIN_ID, [
-            `events-collection = "${HOCON_EVENTS}"`,
-            `database-name = "${HOCON_JOURNAL_SIBLING}"`,
-          ].join('\n')),
+          axis(
+            JOURNAL_PLUGIN_KEY,
+            MONGO_JOURNAL_PLUGIN_ID,
+            [`events-collection = "${HOCON_EVENTS}"`, `database-name = "${HOCON_JOURNAL_SIBLING}"`].join('\n'),
+          ),
           axis(SNAPSHOT_PLUGIN_KEY, MONGO_SNAPSHOT_PLUGIN_ID, `snapshots-collection = "${HOCON_SNAPSHOTS}"`),
           axis(DURABLE_STATE_PLUGIN_KEY, MONGO_DURABLE_STATE_PLUGIN_ID, `collection = "${HOCON_STATE}"`),
         ].join('\n'),
-        register: (persistence, eventsInCode) => registerMongoPlugins(persistence, {
-          client,
-          journal: eventsInCode === undefined ? undefined : { eventsCollection: eventsInCode },
-        }),
+        register: (persistence, eventsInCode) =>
+          registerMongoPlugins(persistence, {
+            client,
+            journal: eventsInCode === undefined ? undefined : { eventsCollection: eventsInCode },
+          }),
         transcript: async () => client.log,
       };
     },
@@ -347,10 +349,11 @@ const BACKENDS: readonly PluginBindingCase[] = [
           axis(SNAPSHOT_PLUGIN_KEY, DYNAMODB_SNAPSHOT_PLUGIN_ID, `snapshots-table = "${HOCON_SNAPSHOTS}"`),
           axis(DURABLE_STATE_PLUGIN_KEY, DYNAMODB_DURABLE_STATE_PLUGIN_ID, `table = "${HOCON_STATE}"`),
         ].join('\n'),
-        register: (persistence, eventsInCode) => registerDynamoDbPlugins(persistence, {
-          operations,
-          journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
-        }),
+        register: (persistence, eventsInCode) =>
+          registerDynamoDbPlugins(persistence, {
+            operations,
+            journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
+          }),
         transcript: async () => operations.log,
       };
     },
@@ -369,20 +372,18 @@ const BACKENDS: readonly PluginBindingCase[] = [
       const reach = ['contact-points = ["fake"]', 'keyspace = "hocon_keyspace"'].join('\n');
       return {
         hocon: [
-          axis(JOURNAL_PLUGIN_KEY, CASSANDRA_JOURNAL_PLUGIN_ID, [
-            reach,
-            `events-table = "${HOCON_EVENTS}"`,
-            `metadata-table = "${HOCON_JOURNAL_SIBLING}"`,
-          ].join('\n')),
-          axis(SNAPSHOT_PLUGIN_KEY, CASSANDRA_SNAPSHOT_PLUGIN_ID, [
-            reach,
-            `snapshots-table = "${HOCON_SNAPSHOTS}"`,
-          ].join('\n')),
+          axis(
+            JOURNAL_PLUGIN_KEY,
+            CASSANDRA_JOURNAL_PLUGIN_ID,
+            [reach, `events-table = "${HOCON_EVENTS}"`, `metadata-table = "${HOCON_JOURNAL_SIBLING}"`].join('\n'),
+          ),
+          axis(SNAPSHOT_PLUGIN_KEY, CASSANDRA_SNAPSHOT_PLUGIN_ID, [reach, `snapshots-table = "${HOCON_SNAPSHOTS}"`].join('\n')),
         ].join('\n'),
-        register: (persistence, eventsInCode) => registerCassandraPlugins(persistence, {
-          client,
-          journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
-        }),
+        register: (persistence, eventsInCode) =>
+          registerCassandraPlugins(persistence, {
+            client,
+            journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
+          }),
         transcript: async () => client.log,
       };
     },
@@ -407,9 +408,10 @@ const BACKENDS: readonly PluginBindingCase[] = [
           axis(SNAPSHOT_PLUGIN_KEY, SQLITE_SNAPSHOT_PLUGIN_ID, at(`snapshots-table = "${HOCON_SNAPSHOTS}"`)),
           axis(DURABLE_STATE_PLUGIN_KEY, SQLITE_DURABLE_STATE_PLUGIN_ID, at(`table = "${HOCON_STATE}"`)),
         ].join('\n'),
-        register: (persistence, eventsInCode) => registerSqlitePlugins(persistence, {
-          journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
-        }),
+        register: (persistence, eventsInCode) =>
+          registerSqlitePlugins(persistence, {
+            journal: eventsInCode === undefined ? undefined : { eventsTable: eventsInCode },
+          }),
         transcript: () => tablesOf(file),
       };
     },
@@ -505,13 +507,17 @@ function messagesOf(error: unknown): string {
  */
 async function appendThroughTheD1Transport(blockLeaves: readonly string[]): Promise<D1TransportRun> {
   const database = new FakeD1Client();
-  const hocon = axis(JOURNAL_PLUGIN_KEY, D1_JOURNAL_PLUGIN_ID, [
-    'account-id = "acct"',
-    'database-id = "db-uuid"',
-    'api-token = "token"',
-    `events-table = "${HOCON_EVENTS}"`,
-    ...blockLeaves,
-  ].join('\n'));
+  const hocon = axis(
+    JOURNAL_PLUGIN_KEY,
+    D1_JOURNAL_PLUGIN_ID,
+    [
+      'account-id = "acct"',
+      'database-id = "db-uuid"',
+      'api-token = "token"',
+      `events-table = "${HOCON_EVENTS}"`,
+      ...blockLeaves,
+    ].join('\n'),
+  );
   const system = systemWith('cloudflare-d1-transport', hocon, (persistence) => registerD1Plugins(persistence));
   const persistence = system.extension(PersistenceExtensionId);
   const realFetch = globalThis.fetch;
@@ -602,7 +608,9 @@ describe('dynamodb — the provisioning in the block reaches CreateTable (#1490)
       axis(SNAPSHOT_PLUGIN_KEY, DYNAMODB_SNAPSHOT_PLUGIN_ID, `snapshots-table = "${HOCON_SNAPSHOTS}"\n${provisioning}`),
       axis(DURABLE_STATE_PLUGIN_KEY, DYNAMODB_DURABLE_STATE_PLUGIN_ID, `table = "${HOCON_STATE}"\n${provisioning}`),
     ].join('\n');
-    const system = systemWith('dynamodb-provisioning', hocon, (persistence) => registerDynamoDbPlugins(persistence, { operations }));
+    const system = systemWith('dynamodb-provisioning', hocon, (persistence) =>
+      registerDynamoDbPlugins(persistence, { operations }),
+    );
     await exercise(system.extension(PersistenceExtensionId), true);
     await system.terminate();
 
@@ -630,25 +638,29 @@ describe('dynamodb — the provisioning in the block reaches CreateTable (#1490)
 describe('cassandra — the replication in the block reaches CREATE KEYSPACE (#1490)', () => {
   test('a configured network topology is the strategy the keyspace is created with', async () => {
     const client = new FakeCassandraClient();
-    const hocon = axis(JOURNAL_PLUGIN_KEY, CASSANDRA_JOURNAL_PLUGIN_ID, [
-      'contact-points = ["fake"]',
-      'keyspace = "hocon_keyspace"',
-      'auto-create-keyspace = on',
-      'replication {',
-      '  class = network-topology-strategy',
-      '  data-centers = [',
-      '    { name = "eu-west-1", replication-factor = 3 }',
-      '    { name = "us-east-1", replication-factor = 2 }',
-      '  ]',
-      '}',
-    ].join('\n'));
+    const hocon = axis(
+      JOURNAL_PLUGIN_KEY,
+      CASSANDRA_JOURNAL_PLUGIN_ID,
+      [
+        'contact-points = ["fake"]',
+        'keyspace = "hocon_keyspace"',
+        'auto-create-keyspace = on',
+        'replication {',
+        '  class = network-topology-strategy',
+        '  data-centers = [',
+        '    { name = "eu-west-1", replication-factor = 3 }',
+        '    { name = "us-east-1", replication-factor = 2 }',
+        '  ]',
+        '}',
+      ].join('\n'),
+    );
     const system = systemWith('cassandra-replication', hocon, (persistence) => registerCassandraPlugins(persistence, { client }));
     await system.extension(PersistenceExtensionId).journal.append('binding-1', [{ event: { n: 1 } }], 0);
     await system.terminate();
 
     expect(client.log.filter((statement) => statement.startsWith('CREATE KEYSPACE'))).toEqual([
       'CREATE KEYSPACE IF NOT EXISTS hocon_keyspace WITH replication = '
-      + "{ 'class': 'NetworkTopologyStrategy', 'eu-west-1': 3, 'us-east-1': 2 }",
+        + "{ 'class': 'NetworkTopologyStrategy', 'eu-west-1': 3, 'us-east-1': 2 }",
     ]);
   });
 });

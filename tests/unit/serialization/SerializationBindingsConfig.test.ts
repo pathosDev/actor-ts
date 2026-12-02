@@ -63,7 +63,7 @@ describe('readSerializationBindingsOptionsFromConfig', () => {
     expectExactOptions(readSerializationBindingsOptionsFromConfig(Config.parseString(REFERENCE_CONF)), {});
   });
 
-  test('the class names under bindings are the application\'s own, so start does not report them as unknown keys', () => {
+  test("the class names under bindings are the application's own, so start does not report them as unknown keys", () => {
     const configured = Config.parseString(`
       actor-ts.serialization { bindings { order-placed = cbor, "billing.Invoice" = 100 }, default-serializer = cbor }
     `).toJSON();

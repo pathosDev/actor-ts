@@ -27,13 +27,10 @@ type PubSubSnapshot = {
   readonly lastText: string | null;
 };
 
-async function publish(
-  host: string, controlPort: number,
-  topic: string, seq: number, text: string,
-): Promise<void> {
+async function publish(host: string, controlPort: number, topic: string, seq: number, text: string): Promise<void> {
   const response = await fetch(
     `http://${host}:${controlPort}/test/pubsub/publish?topic=${encodeURIComponent(topic)}`
-    + `&seq=${seq}&text=${encodeURIComponent(text)}`,
+      + `&seq=${seq}&text=${encodeURIComponent(text)}`,
     { method: 'POST' },
   );
   if (!response.ok) throw new Error(`/test/pubsub/publish on ${host} → ${response.status}: ${await response.text()}`);
@@ -42,7 +39,7 @@ async function publish(
 async function received(host: string, controlPort: number): Promise<PubSubSnapshot> {
   const response = await fetch(`http://${host}:${controlPort}/test/pubsub/received`);
   if (!response.ok) throw new Error(`/test/pubsub/received on ${host} → ${response.status}: ${await response.text()}`);
-  return await response.json() as PubSubSnapshot;
+  return (await response.json()) as PubSubSnapshot;
 }
 
 export const scenario: Scenario = {
@@ -68,15 +65,17 @@ export const scenario: Scenario = {
     }
 
     // Wait for every subscriber to observe baseline + burst1.
-    await Promise.all(live.map(async (host) => {
-      const base = baseline.get(host)!;
-      await waitFor(
-        `${host} received +${burst1}`,
-        async () => (await received(host, context.controlPort)).received >= base + burst1,
-        15_000,
-        300,
-      );
-    }));
+    await Promise.all(
+      live.map(async (host) => {
+        const base = baseline.get(host)!;
+        await waitFor(
+          `${host} received +${burst1}`,
+          async () => (await received(host, context.controlPort)).received >= base + burst1,
+          15_000,
+          300,
+        );
+      }),
+    );
     console.log(`[12] all ${live.length} subscribers received +${burst1}`);
 
     // 3. 5 publishes from a different node.
@@ -89,15 +88,17 @@ export const scenario: Scenario = {
     }
 
     const expectedTotal = burst1 + burst2;
-    await Promise.all(live.map(async (host) => {
-      const base = baseline.get(host)!;
-      await waitFor(
-        `${host} received +${expectedTotal}`,
-        async () => (await received(host, context.controlPort)).received >= base + expectedTotal,
-        15_000,
-        300,
-      );
-    }));
+    await Promise.all(
+      live.map(async (host) => {
+        const base = baseline.get(host)!;
+        await waitFor(
+          `${host} received +${expectedTotal}`,
+          async () => (await received(host, context.controlPort)).received >= base + expectedTotal,
+          15_000,
+          300,
+        );
+      }),
+    );
     console.log(`[12] all ${live.length} subscribers received the full ${expectedTotal} events`);
 
     // 4. Sanity: each node's last-seen seq is one of the published
@@ -111,6 +112,6 @@ export const scenario: Scenario = {
         throw new Error(`[12] ${host} lastSeq=${delivery.lastSeq} not in [1,${expectedTotal}]`);
       }
     }
-    console.log('[12] every subscriber\'s last-seen seq is within the published range');
+    console.log("[12] every subscriber's last-seen seq is within the published range");
   },
 };

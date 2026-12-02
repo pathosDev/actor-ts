@@ -26,9 +26,12 @@ export type WireActorRef = {
 const WIRE_REF_TAG = 'actor' as const;
 
 export function isWireActorRef(v: unknown): v is WireActorRef {
-  return typeof v === 'object' && v !== null
+  return (
+    typeof v === 'object'
+    && v !== null
     && (v as { $ref?: unknown }).$ref === WIRE_REF_TAG
-    && typeof (v as { path?: unknown }).path === 'string';
+    && typeof (v as { path?: unknown }).path === 'string'
+  );
 }
 
 /**
@@ -122,10 +125,7 @@ function encodeSingleRef(ref: ActorRef, cluster: Cluster): WireActorRef {
  */
 function registerAskResponseRef(ref: AskResponseRef, cluster: Cluster): void {
   const path = ref.path.toString();
-  const unregisterHandler = cluster._registerEnvelopeHandler(
-    path,
-    (envelope) => ref.tell(envelope.body),
-  );
+  const unregisterHandler = cluster._registerEnvelopeHandler(path, (envelope) => ref.tell(envelope.body));
   // The other road back: a marker in a body that returns to this node —
   // a loopback `RemoteActorRef` — is decoded, not dispatched (#1582).
   const unregisterRef = cluster._registerOutboundAskRef(path, ref);
@@ -238,12 +238,14 @@ type RefEncoder = (ref: ActorRef) => WireActorRef;
  * because a ref inside one of those is entirely ordinary.
  */
 function carriesNoRef(value: object): boolean {
-  return value instanceof Date
+  return (
+    value instanceof Date
     || value instanceof RegExp
     || value instanceof URL
     || value instanceof Error
     || value instanceof ArrayBuffer
-    || ArrayBuffer.isView(value);
+    || ArrayBuffer.isView(value)
+  );
 }
 
 /**
@@ -268,7 +270,7 @@ function withAncestor<TValue extends object>(
   ancestors: WeakSet<object>,
   walkContainer: (container: TValue) => unknown,
 ): unknown {
-  if (ancestors.has(value)) return null;  // a genuine cycle: cut the back-edge
+  if (ancestors.has(value)) return null; // a genuine cycle: cut the back-edge
   ancestors.add(value);
   const out = walkContainer(value);
   ancestors.delete(value);
@@ -319,7 +321,10 @@ function walkContainer(value: object, encodeRef: RefEncoder, ancestors: WeakSet<
     // field's members instead.  Defined, it is a field like any other.
     if (k === '__proto__') {
       Object.defineProperty(out, k, {
-        value: walk(v, encodeRef, ancestors), enumerable: true, writable: true, configurable: true,
+        value: walk(v, encodeRef, ancestors),
+        enumerable: true,
+        writable: true,
+        configurable: true,
       });
     } else {
       out[k] = walk(v, encodeRef, ancestors);
@@ -374,7 +379,10 @@ function walkDecodeContainer(value: object, context: DecodeContext, ancestors: W
     // decoded object's prototype (security audit #9).
     if (k === '__proto__') {
       Object.defineProperty(out, k, {
-        value: walkDecode(v, context, ancestors), enumerable: true, writable: true, configurable: true,
+        value: walkDecode(v, context, ancestors),
+        enumerable: true,
+        writable: true,
+        configurable: true,
       });
     } else {
       out[k] = walkDecode(v, context, ancestors);

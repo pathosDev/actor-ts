@@ -8,16 +8,22 @@
  */
 import { Actor, ActorSystem } from '../../src/index.js';
 
-type Job = { readonly kind: string; readonly payload: unknown; };
+type Job = { readonly kind: string; readonly payload: unknown };
 
 class ImageWorker extends Actor<Job> {
-  override onReceive(job: Job): void { console.log(`[images] job kind=${job.kind}`, job.payload); }
+  override onReceive(job: Job): void {
+    console.log(`[images] job kind=${job.kind}`, job.payload);
+  }
 }
 class EmailWorker extends Actor<Job> {
-  override onReceive(job: Job): void { console.log(`[email] job kind=${job.kind}`, job.payload); }
+  override onReceive(job: Job): void {
+    console.log(`[email] job kind=${job.kind}`, job.payload);
+  }
 }
 class AuditWorker extends Actor<Job> {
-  override onReceive(job: Job): void { console.log(`[audit] job kind=${job.kind}`, job.payload); }
+  override onReceive(job: Job): void {
+    console.log(`[audit] job kind=${job.kind}`, job.payload);
+  }
 }
 
 // Route-table style configuration: { kind -> actor-path }.
@@ -30,7 +36,10 @@ const ROUTES: Record<string, string> = {
 class Dispatcher extends Actor<Job> {
   override onReceive(job: Job): void {
     const path = ROUTES[job.kind];
-    if (!path) { console.warn(`no worker registered for kind=${job.kind}`); return; }
+    if (!path) {
+      console.warn(`no worker registered for kind=${job.kind}`);
+      return;
+    }
     this.context.actorSelection(path).tell(job);
   }
 }

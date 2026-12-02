@@ -27,7 +27,8 @@ export const scenario: BrokerScenario<MqttContext> = {
         });
       }
 
-      await waitFor(`received exactly ${N} messages on ${tag}`,
+      await waitFor(
+        `received exactly ${N} messages on ${tag}`,
         () => inbox.received.filter((m) => m.topic === tag).length >= N,
         5_000,
       );

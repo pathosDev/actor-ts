@@ -144,8 +144,6 @@ export class JetStreamKeyValueOptionsValidator extends BrokerOptionsValidator<Je
  * {@link JetStreamKeyValueOptionsBuilder} OR a plain
  * {@link JetStreamKeyValueOptionsType} object.
  */
-export type JetStreamKeyValueOptions =
-  | JetStreamKeyValueOptionsBuilder
-  | Partial<JetStreamKeyValueOptionsType>;
+export type JetStreamKeyValueOptions = JetStreamKeyValueOptionsBuilder | Partial<JetStreamKeyValueOptionsType>;
 /** Value alias so `JetStreamKeyValueOptions.create()` resolves to the builder. */
 export const JetStreamKeyValueOptions = JetStreamKeyValueOptionsBuilder;

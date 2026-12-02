@@ -39,21 +39,26 @@ const BACKSLASH = String.fromCharCode(92);
  * route by which it does reach the code.
  */
 const REACHES_THE_PROJECT_ANOTHER_WAY: Readonly<Record<string, string>> = {
-  'tests/unit/runtime/NodeHonoRunnerTlsBag.test.ts':
-    'runs its case in a child Node process that imports the runner',
+  'tests/unit/runtime/NodeHonoRunnerTlsBag.test.ts': 'runs its case in a child Node process that imports the runner',
 };
 
 function filesUnder(directory: string, found: string[] = []): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) { if (entry.name !== 'node_modules') filesUnder(path, found); continue; }
+    if (entry.isDirectory()) {
+      if (entry.name !== 'node_modules') filesUnder(path, found);
+      continue;
+    }
     found.push(path);
   }
   return found;
 }
 
 const relativeToRoot = (absolutePath: string): string =>
-  absolutePath.split(BACKSLASH).join('/').slice(REPOSITORY_ROOT.split(BACKSLASH).join('/').length + 1);
+  absolutePath
+    .split(BACKSLASH)
+    .join('/')
+    .slice(REPOSITORY_ROOT.split(BACKSLASH).join('/').length + 1);
 
 /** Every class `src/` exports, by name. */
 function exportedClassNames(): ReadonlySet<string> {
@@ -93,7 +98,7 @@ describe('a test that names a component imports from the project (#1017)', () =>
   test('the scan sees the shape the replay fuzzer had', () => {
     const shape = [
       '/**',
-      ' * Exercises the persistence recovery fold.  PersistentActor\'s replay is a fold.',
+      " * Exercises the persistence recovery fold.  PersistentActor's replay is a fold.",
       ' */',
       "import { describe, expect, test } from 'bun:test';",
       "import * as fc from 'fast-check';",
@@ -118,8 +123,8 @@ describe('a test that names a component imports from the project (#1017)', () =>
     expect(
       offenders,
       'A test that names a framework component and imports nothing of ours executes none of it — '
-      + 'it proves something else under the component\'s name (#1017). Import what it tests, or, if it '
-      + 'reaches the code another way (a child process, a source scan), list it with how.',
+        + "it proves something else under the component's name (#1017). Import what it tests, or, if it "
+        + 'reaches the code another way (a child process, a source scan), list it with how.',
     ).toEqual([]);
   });
 

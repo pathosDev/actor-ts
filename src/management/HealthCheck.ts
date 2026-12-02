@@ -165,11 +165,15 @@ export class HealthCheckRegistry {
   private async runWithDeadline(check: HealthCheckFunction): Promise<HealthCheckResult> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<HealthCheckResult>((resolve) => {
-      timer = setTimeout(() => resolve({
-        name: 'unknown',
-        status: false,
-        detail: `health check did not answer within ${this.checkTimeoutMs}ms`,
-      }), this.checkTimeoutMs);
+      timer = setTimeout(
+        () =>
+          resolve({
+            name: 'unknown',
+            status: false,
+            detail: `health check did not answer within ${this.checkTimeoutMs}ms`,
+          }),
+        this.checkTimeoutMs,
+      );
     });
     try {
       return await Promise.race([runCheck(check), deadline]);
@@ -184,6 +188,9 @@ export class HealthCheckRegistry {
  * synchronously before a promise ever exists.
  */
 async function runCheck(check: HealthCheckFunction): Promise<HealthCheckResult> {
-  try { return await check(); }
-  catch (err) { return { name: 'unknown', status: false, detail: String(err) }; }
+  try {
+    return await check();
+  } catch (err) {
+    return { name: 'unknown', status: false, detail: String(err) };
+  }
 }

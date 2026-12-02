@@ -60,7 +60,10 @@ import {
   ClusterClientReceptionistOptionsValidator,
   withClusterClientReceptionistConfigDefaults,
 } from './ClusterClientReceptionistOptions.js';
-import type { ClusterClientReceptionistOptions, ClusterClientReceptionistOptionsType } from './ClusterClientReceptionistOptions.js';
+import type {
+  ClusterClientReceptionistOptions,
+  ClusterClientReceptionistOptionsType,
+} from './ClusterClientReceptionistOptions.js';
 
 /* ============================ wire shapes =========================== */
 
@@ -106,10 +109,7 @@ export class ClusterClientReceptionist implements Extension {
 
   constructor(private readonly system: ActorSystem) {}
 
-  start(
-    cluster: Cluster,
-    options: ClusterClientReceptionistOptions = {},
-  ): void {
+  start(cluster: Cluster, options: ClusterClientReceptionistOptions = {}): void {
     if (this._started && this._cluster === cluster) return;
     if (this._started) {
       throw new Error('ClusterClientReceptionist is already bound to a different cluster');
@@ -157,9 +157,8 @@ export class ClusterClientReceptionist implements Extension {
       // rather than `actorSelection().resolveOne()` because the client
       // expects a deterministic immediate reply if the path is unknown —
       // there's no point waiting for it to maybe spawn.
-      const refOpt = segments && refusal === null
-        ? this.system._resolvePath(segments)
-        : { isSome: () => false } as { isSome: () => false };
+      const refOpt =
+        segments && refusal === null ? this.system._resolvePath(segments) : ({ isSome: () => false } as { isSome: () => false });
 
       if (!refOpt.isSome()) {
         // Unknown path — for asks, return an error reply; for tells, drop.
@@ -185,7 +184,9 @@ export class ClusterClientReceptionist implements Extension {
       const target = refOpt.value as ActorRef<unknown>;
       if (env.askId === undefined) {
         // Fire-and-forget tell.
-        try { target.tell(env.body); } catch (e) {
+        try {
+          target.tell(env.body);
+        } catch (e) {
           log.warn(`cluster-client tell to ${env.to} threw`, e as Error);
         }
         return;
@@ -266,16 +267,16 @@ export class ClusterClientReceptionist implements Extension {
     // connection's address and counts.
     if (isNodeAddressData(claimed) && NodeAddress.fromJSON(claimed).equals(peer)) return;
 
-    log.debug(
-      `cluster-client envelope on the connection from ${peer} names a different sender — ignored`,
-    );
-    metricsOf(this.system).counter(
-      'cluster_envelope_from_mismatch_total', { frame: 'cluster-client-envelope' },
-      {
-        help: 'Cumulative count of envelopes whose payload named a sender other than '
-          + 'the connection they arrived on.',
-      },
-    ).inc();
+    log.debug(`cluster-client envelope on the connection from ${peer} names a different sender — ignored`);
+    metricsOf(this.system)
+      .counter(
+        'cluster_envelope_from_mismatch_total',
+        { frame: 'cluster-client-envelope' },
+        {
+          help: 'Cumulative count of envelopes whose payload named a sender other than ' + 'the connection they arrived on.',
+        },
+      )
+      .inc();
   }
 
   /**
@@ -303,41 +304,33 @@ export class ClusterClientReceptionist implements Extension {
    * chose: an id the node did not author is neither unique across clients
    * nor safe to concatenate into a log line unchecked.
    */
-  private onAskFailure(
-    cluster: Cluster,
-    from: NodeAddress,
-    askId: string,
-    err: unknown,
-    log: Logger,
-  ): void {
+  private onAskFailure(cluster: Cluster, from: NodeAddress, askId: string, err: unknown, log: Logger): void {
     const correlationId = randomUuid();
     log.warn(`cluster-client ask failed (correlationId=${correlationId})`, err);
     this.sendReply(
-      cluster, from, askId, false,
-      `ask failed on the cluster node (correlationId=${correlationId}) — `
-      + "the reason is in that node's log",
+      cluster,
+      from,
+      askId,
+      false,
+      `ask failed on the cluster node (correlationId=${correlationId}) — ` + "the reason is in that node's log",
     );
   }
 
-  private sendReply(
-    cluster: Cluster,
-    to: NodeAddress,
-    askId: string,
-    ok: boolean,
-    body: unknown,
-  ): void {
+  private sendReply(cluster: Cluster, to: NodeAddress, askId: string, ok: boolean, body: unknown): void {
     const reply: ClusterClientReplyMessage = {
-      kind: 'cluster-client-reply', askId, ok, body,
+      kind: 'cluster-client-reply',
+      askId,
+      ok,
+      body,
     };
     cluster.transport.send(to, reply as unknown as WireMessage);
   }
 }
 
-export const ClusterClientReceptionistId: ExtensionId<ClusterClientReceptionist> =
-  extensionId<ClusterClientReceptionist>(
-    'actor-ts/cluster/cluster-client-receptionist',
-    (system) => new ClusterClientReceptionist(system),
-  );
+export const ClusterClientReceptionistId: ExtensionId<ClusterClientReceptionist> = extensionId<ClusterClientReceptionist>(
+  'actor-ts/cluster/cluster-client-receptionist',
+  (system) => new ClusterClientReceptionist(system),
+);
 
 /* ----------------------- path-segment parser ---------------------- */
 
@@ -380,9 +373,7 @@ function parsePathSegments(path: string): string[] | null {
   // recognised as a guardian too, or a framework actor would be unreachable
   // by name — `'system/cluster/receptionist'` would resolve as a *user* actor
   // literally called `system`.
-  const isAbsolute = GUARDIAN_SEGMENTS.some(
-    (guardian) => remaining === guardian || remaining.startsWith(`${guardian}/`),
-  );
+  const isAbsolute = GUARDIAN_SEGMENTS.some((guardian) => remaining === guardian || remaining.startsWith(`${guardian}/`));
   if (!isAbsolute) {
     remaining = remaining === '' ? 'user' : `user/${remaining}`;
   }

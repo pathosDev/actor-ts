@@ -160,12 +160,7 @@ export class ShardPassivationDeclined {
  * Everything a shard can find in its mailbox, including system traffic.  An
  * entity's `Terminated` is not here: it goes to `onTerminated` (#662).
  */
-export type ShardInbox =
-  | ShardMessage
-  | Passivate
-  | EntityStopTimeout
-  | EntityRestartTick
-  | ShardPassivationRequest;
+export type ShardInbox = ShardMessage | Passivate | EntityStopTimeout | EntityRestartTick | ShardPassivationRequest;
 
 /**
  * One message held for a passivating entity, with the sender it arrived with.
@@ -359,14 +354,18 @@ export class Shard extends Actor<ShardInbox> {
   }
 
   /** Number of live entities — the region mirrors this for its stats replies. */
-  get entityCount(): number { return this.entities.size; }
+  get entityCount(): number {
+    return this.entities.size;
+  }
 
   /**
    * @internal How many entities this shard keeps a restart record for —
    * what the bound on that bookkeeping is pinned by.  Nothing in the
    * framework reads it.
    */
-  get _restartRecordCount(): number { return this.restarts.size; }
+  get _restartRecordCount(): number {
+    return this.restarts.size;
+  }
 
   /* ------------------------------ Handlers ------------------------------- */
 
@@ -553,8 +552,8 @@ export class Shard extends Actor<ShardInbox> {
     state.stopTimer = null;
     this.log.warn(
       `[sharding] entity '${message.entityId}' in shard ${this.config.shardId} of `
-      + `'${this.config.typeName}' did not stop within ${this.stopTimeoutMs}ms `
-      + 'of its passivation stop-message; stopping it',
+        + `'${this.config.typeName}' did not stop within ${this.stopTimeoutMs}ms `
+        + 'of its passivation stop-message; stopping it',
     );
     state.ref.stop();
   }
@@ -614,7 +613,9 @@ export class Shard extends Actor<ShardInbox> {
    * a cluster through every kind of it and holds the counter at zero — so a
    * routine message pays nothing for the visibility.
    */
-  private onUnhandled(message: unknown): void { this.unhandled(message); }
+  private onUnhandled(message: unknown): void {
+    this.unhandled(message);
+  }
 
   /* ------------------------------ Internals ------------------------------ */
 
@@ -634,15 +635,17 @@ export class Shard extends Actor<ShardInbox> {
   private armStopTimeout(entityId: string, state: EntityState): void {
     const timeoutMs = this.stopTimeoutMs;
     if (timeoutMs <= 0 || state.stopTimer !== null) return;
-    state.stopTimer = this.system.scheduler.scheduleOnceFunction(
-      timeoutMs,
-      () => { this.self.tell(new EntityStopTimeout(entityId)); },
-    );
+    state.stopTimer = this.system.scheduler.scheduleOnceFunction(timeoutMs, () => {
+      this.self.tell(new EntityStopTimeout(entityId));
+    });
   }
 
   private deliver(entityId: string, message: unknown, sender: ActorRef | null): void {
     const existing = this.entities.get(entityId);
-    if (existing?.passivating) { existing.passivating.push({ message, sender }); return; }
+    if (existing?.passivating) {
+      existing.passivating.push({ message, sender });
+      return;
+    }
     if (existing === undefined) {
       const record = this.restarts.get(entityId);
       if (record !== undefined && this.isHeldDown(record)) {
@@ -707,10 +710,9 @@ export class Shard extends Actor<ShardInbox> {
    */
   private armRestart(entityId: string, record: EntityRestartRecord): void {
     if (record.timer !== null) return;
-    record.timer = this.system.scheduler.scheduleOnceFunction(
-      Math.max(0, record.blockedUntil - this.system.clock.now()),
-      () => { this.self.tell(new EntityRestartTick(entityId)); },
-    );
+    record.timer = this.system.scheduler.scheduleOnceFunction(Math.max(0, record.blockedUntil - this.system.clock.now()), () => {
+      this.self.tell(new EntityRestartTick(entityId));
+    });
   }
 
   /**
@@ -742,8 +744,8 @@ export class Shard extends Actor<ShardInbox> {
     this.pruneRestartRecords();
     this.log.debug(
       `[sharding] entity '${entityId}' in shard ${this.config.shardId} of '${this.config.typeName}' stopped `
-      + `without being passivated (stop ${record.attempts} in a row); re-creating it no sooner than `
-      + `${Math.round(delayMs)} ms from now`,
+        + `without being passivated (stop ${record.attempts} in a row); re-creating it no sooner than `
+        + `${Math.round(delayMs)} ms from now`,
     );
     return record;
   }
@@ -787,14 +789,15 @@ export class Shard extends Actor<ShardInbox> {
   private warnHoldFull(): void {
     if (this.warnedHoldFull) return;
     this.warnedHoldFull = true;
-    const situation = this.holdLimit === 0
-      ? 'holding is off (`buffer-size = 0`)'
-      : `it already holds ${this.holdLimit} messages (\`buffer-size\`, counted per shard here)`;
+    const situation =
+      this.holdLimit === 0
+        ? 'holding is off (`buffer-size = 0`)'
+        : `it already holds ${this.holdLimit} messages (\`buffer-size\`, counted per shard here)`;
     this.log.warn(
       `[sharding] shard ${this.config.shardId} of '${this.config.typeName}' cannot hold more messages for `
-      + `entities backing off after a stop nobody asked for: ${situation} — dropping the newest to dead `
-      + 'letters until one of them is back.  Look for the entity that keeps stopping, or raise the cap with '
-      + '`StartShardingOptions.withBufferSize(n)` or `actor-ts.sharding.buffer-size`.',
+        + `entities backing off after a stop nobody asked for: ${situation} — dropping the newest to dead `
+        + 'letters until one of them is back.  Look for the entity that keeps stopping, or raise the cap with '
+        + '`StartShardingOptions.withBufferSize(n)` or `actor-ts.sharding.buffer-size`.',
     );
   }
 
@@ -808,9 +811,7 @@ export class Shard extends Actor<ShardInbox> {
     }
     // From here the incarnation's own stop is what reports the entity stopped.
     if (record !== undefined) record.messageSinceStop = false;
-    this.log.debug(
-      `[sharding] spawning entity '${entityId}' in shard ${this.config.shardId} of '${this.config.typeName}'`,
-    );
+    this.log.debug(`[sharding] spawning entity '${entityId}' in shard ${this.config.shardId} of '${this.config.typeName}'`);
     // The child name is a lossy rendering of the id (see `entityName`), so
     // the identity travels in the spawn options instead — that is the only
     // copy the entity can read back verbatim.  A fresh object per entity, and
@@ -862,10 +863,12 @@ function isReplyRef(value: unknown): value is ActorRef {
   if (value === null || value === undefined) return false;
   if (typeof value !== 'object' && typeof value !== 'function') return false;
   const candidate = value as { tell?: unknown; equals?: unknown; path?: unknown };
-  return typeof candidate.tell === 'function'
+  return (
+    typeof candidate.tell === 'function'
     && typeof candidate.equals === 'function'
     && candidate.path !== null
-    && candidate.path !== undefined;
+    && candidate.path !== undefined
+  );
 }
 
 /**
@@ -907,9 +910,7 @@ export function entityName(entityId: string): string {
   let escaped = '';
   for (let i = 0; i < entityId.length; i++) {
     const char = entityId[i]!;
-    escaped += NAME_LITERAL.test(char)
-      ? char
-      : `~${entityId.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0')}`;
+    escaped += NAME_LITERAL.test(char) ? char : `~${entityId.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0')}`;
   }
   return `entity-${escaped}`;
 }

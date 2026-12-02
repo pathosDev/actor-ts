@@ -57,9 +57,9 @@ const UNRESTORED_MODULE_MOCKS: ReadonlyMap<string, string> = new Map([
   [
     'tests/unit/persistence/object-storage/S3ObjectStorageBackend.test.ts',
     '`@aws-sdk/client-s3` is an optional peer that no other suite imports — the '
-    + 'mock IS this file\'s premise, installed before the backend is imported so '
-    + 'its lazy `import()` resolves to the fake. Restoring it would restore a '
-    + 'module nothing else asks for.',
+      + "mock IS this file's premise, installed before the backend is imported so "
+      + 'its lazy `import()` resolves to the fake. Restoring it would restore a '
+      + 'module nothing else asks for.',
   ],
 ]);
 
@@ -91,7 +91,10 @@ function blankNonCode(source: string): string {
   while (index < source.length) {
     const character = source[index];
     if (character === '/' && source[index + 1] === '/') {
-      while (index < source.length && source[index] !== '\n') { out[index] = ' '; index++; }
+      while (index < source.length && source[index] !== '\n') {
+        out[index] = ' ';
+        index++;
+      }
       continue;
     }
     if (character === '/' && source[index + 1] === '*') {
@@ -99,7 +102,11 @@ function blankNonCode(source: string): string {
         if (source[index] !== '\n') out[index] = ' ';
         index++;
       }
-      if (index < source.length) { out[index] = ' '; out[index + 1] = ' '; index += 2; }
+      if (index < source.length) {
+        out[index] = ' ';
+        out[index + 1] = ' ';
+        index += 2;
+      }
       continue;
     }
     if (character === "'" || character === '"' || character === '`') {
@@ -168,13 +175,13 @@ export function installsWithoutRestoring(source: string): boolean {
   const offsets = moduleMockOffsets(code);
   if (offsets.length === 0) return false;
   const spans = teardownSpans(code);
-  return !offsets.some(
-    (offset) => spans.some(([start, end]) => offset > start && offset < end),
-  );
+  return !offsets.some((offset) => spans.some(([start, end]) => offset > start && offset < end));
 }
 
 const relativeToRoot = (absolutePath: string): string =>
-  absolutePath.split(BACKSLASH).join('/')
+  absolutePath
+    .split(BACKSLASH)
+    .join('/')
     .slice(REPOSITORY_ROOT.split(BACKSLASH).join('/').length + 1);
 
 const scanned = testSources(TESTS_DIRECTORY).map((file) => ({
@@ -183,8 +190,8 @@ const scanned = testSources(TESTS_DIRECTORY).map((file) => ({
 }));
 
 const installers = scanned.filter(
-  (entry) => entry.file !== 'tests/unit/ci/ModuleMockDiscipline.test.ts'
-    && moduleMockOffsets(blankNonCode(entry.source)).length > 0,
+  (entry) =>
+    entry.file !== 'tests/unit/ci/ModuleMockDiscipline.test.ts' && moduleMockOffsets(blankNonCode(entry.source)).length > 0,
 );
 
 describe('a module mock is put back', () => {
@@ -200,26 +207,23 @@ describe('a module mock is put back', () => {
     expect(
       installsWithoutRestoring(source),
       `${file} calls mock.module and never calls one in an afterEach/afterAll. `
-      + 'A module mock is process-wide and permanent — mock.restore() does NOT '
-      + 'undo it — so it changes the world for every suite that runs after this '
-      + 'file. Snapshot the real module before mocking and re-install it in '
-      + 'teardown, or add an entry to UNRESTORED_MODULE_MOCKS saying why nothing '
-      + 'else imports the specifier (#1422).',
+        + 'A module mock is process-wide and permanent — mock.restore() does NOT '
+        + 'undo it — so it changes the world for every suite that runs after this '
+        + 'file. Snapshot the real module before mocking and re-install it in '
+        + 'teardown, or add an entry to UNRESTORED_MODULE_MOCKS saying why nothing '
+        + 'else imports the specifier (#1422).',
     ).toBe(false);
   });
 
-  test.each([...UNRESTORED_MODULE_MOCKS.keys()])(
-    '%s still installs a module mock, so its exemption is not stale',
-    (file) => {
-      const entry = scanned.find((candidate) => candidate.file === file);
-      expect(entry, `${file} is exempt but no longer exists`).toBeDefined();
-      expect(
-        moduleMockOffsets(blankNonCode(entry?.source ?? '')).length,
-        `${file} no longer calls mock.module, so its exemption should go — an `
+  test.each([...UNRESTORED_MODULE_MOCKS.keys()])('%s still installs a module mock, so its exemption is not stale', (file) => {
+    const entry = scanned.find((candidate) => candidate.file === file);
+    expect(entry, `${file} is exempt but no longer exists`).toBeDefined();
+    expect(
+      moduleMockOffsets(blankNonCode(entry?.source ?? '')).length,
+      `${file} no longer calls mock.module, so its exemption should go — an `
         + 'exemption nobody uses is an exemption nobody re-reads.',
-      ).toBeGreaterThan(0);
-    },
-  );
+    ).toBeGreaterThan(0);
+  });
 });
 
 describe('the guards on the guard', () => {
@@ -237,15 +241,11 @@ describe('the guards on the guard', () => {
   test('a teardown that only calls mock.restore() does not count', () => {
     // The exact shape that shipped: a teardown that looks like a restore and
     // is not one, because `mock.restore()` does not undo `mock.module()`.
-    expect(
-      installsWithoutRestoring(`${mocked}\nafterEach(() => { mock.restore(); });`),
-    ).toBe(true);
+    expect(installsWithoutRestoring(`${mocked}\nafterEach(() => { mock.restore(); });`)).toBe(true);
   });
 
   test('afterAll counts as well as afterEach', () => {
-    expect(
-      installsWithoutRestoring(`${mocked}\nafterAll(() => { mock.module('node:zlib', () => REAL); });`),
-    ).toBe(false);
+    expect(installsWithoutRestoring(`${mocked}\nafterAll(() => { mock.module('node:zlib', () => REAL); });`)).toBe(false);
   });
 
   test('a file that mocks nothing is not an offender', () => {
@@ -256,7 +256,7 @@ describe('the guards on the guard', () => {
     // Three files in this tree discuss `mock.module(...)` without calling it,
     // including the two optional-peer guards and this one.
     expect(installsWithoutRestoring("// mock.module('node:zlib', …) is permanent")).toBe(false);
-    expect(installsWithoutRestoring("const note = \"mock.module('node:zlib', f)\";")).toBe(false);
+    expect(installsWithoutRestoring('const note = "mock.module(\'node:zlib\', f)";')).toBe(false);
   });
 
   test('the paren matcher spans a teardown containing nested calls', () => {

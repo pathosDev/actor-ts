@@ -44,8 +44,7 @@ describe('CborSerializer', () => {
 
   test('CBOR is smaller than JSON for byte payloads (no base64 overhead)', () => {
     const bytes = new Uint8Array(256).map((_, i) => i & 0xff);
-    expect(cbor.toBinary({ blob: bytes }).byteLength)
-      .toBeLessThan(json.toBinary({ blob: bytes }).byteLength);
+    expect(cbor.toBinary({ blob: bytes }).byteLength).toBeLessThan(json.toBinary({ blob: bytes }).byteLength);
   });
 
   test('manifest returns empty string', () => {
@@ -56,14 +55,22 @@ describe('CborSerializer', () => {
 describe('CborSerializer — its failures are SerializationErrors (#1766)', () => {
   test('a document that does not decode is a CborDecodeError and a SerializationError', () => {
     let caught: unknown = null;
-    try { new CborSerializer().fromBinary(new Uint8Array([0x82, 0x01]), ''); } catch (e) { caught = e; }
+    try {
+      new CborSerializer().fromBinary(new Uint8Array([0x82, 0x01]), '');
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(CborDecodeError);
     expect(caught).toBeInstanceOf(SerializationError);
   });
 
   test('a value that does not encode is a CborEncodeError and a SerializationError', () => {
     let caught: unknown = null;
-    try { new CborSerializer().toBinary({ f: () => 1 }); } catch (e) { caught = e; }
+    try {
+      new CborSerializer().toBinary({ f: () => 1 });
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(CborEncodeError);
     expect(caught).toBeInstanceOf(SerializationError);
   });

@@ -144,9 +144,9 @@ async function readChunkAttribution(outputDirectory) {
   if (!existsSync(statsPath)) {
     throw new Error(
       `${relative(repositoryRoot, statsPath)} is missing — the build cannot attribute `
-      + 'chunks to size budgets without it. `statsJson` must stay enabled in angular.json, '
-      + 'and a toolchain older than @angular/build 22.2 names the file differently — run '
-      + '`bun run ui:install` if devtools-ui/node_modules predates the lockfile.',
+        + 'chunks to size budgets without it. `statsJson` must stay enabled in angular.json, '
+        + 'and a toolchain older than @angular/build 22.2 names the file differently — run '
+        + '`bun run ui:install` if devtools-ui/node_modules predates the lockfile.',
     );
   }
   const stats = JSON.parse(await readFile(statsPath, 'utf8'));
@@ -271,8 +271,8 @@ function assertServableUnderAnyPrefix(files) {
   if (base !== undefined && base.startsWith('/')) {
     throw new Error(
       `index.html carries <base href="${base}">, which pins every asset to the server root `
-      + "and breaks DevTools.mount('/devtools'). Set `baseHref` to './' in "
-      + 'devtools-ui/angular.json.',
+        + "and breaks DevTools.mount('/devtools'). Set `baseHref` to './' in "
+        + 'devtools-ui/angular.json.',
     );
   }
 
@@ -282,7 +282,7 @@ function assertServableUnderAnyPrefix(files) {
   if (rooted.length > 0) {
     throw new Error(
       `index.html references ${rooted.join(', ')} from the server root, which breaks `
-      + "DevTools.mount('/devtools'). Asset references must be relative.",
+        + "DevTools.mount('/devtools'). Asset references must be relative.",
     );
   }
 }
@@ -304,8 +304,8 @@ function assertNoCarriageReturns(files) {
   if (offenders.length > 0) {
     throw new Error(
       `CRLF line endings in built assets: ${offenders.map((file) => file.path).join(', ')}. `
-      + 'The embedded bundle would then differ between Windows and Linux for the same commit. '
-      + 'Check .gitattributes for the sources these were built from.',
+        + 'The embedded bundle would then differ between Windows and Linux for the same commit. '
+        + 'Check .gitattributes for the sources these were built from.',
     );
   }
 }
@@ -330,23 +330,19 @@ function assertNoCarriageReturns(files) {
  */
 async function checkFreshness() {
   const expected = await sourceHash();
-  const source = existsSync(generatedModule)
-    ? await readFile(generatedModule, 'utf8')
-    : null;
-  const committed = source === null
-    ? null
-    : /^ \* source-hash: ([0-9a-f]+)$/m.exec(source)?.[1] ?? null;
+  const source = existsSync(generatedModule) ? await readFile(generatedModule, 'utf8') : null;
+  const committed = source === null ? null : (/^ \* source-hash: ([0-9a-f]+)$/m.exec(source)?.[1] ?? null);
 
   if (committed === expected) {
     console.log(`embedded DevTools UI bundle is current (source-hash ${expected})`);
     return;
   }
 
-  const detail = committed === null
-    ? `${relative(repositoryRoot, generatedModule)} is missing or carries no source-hash`
-    : `it was generated from ${committed}, the sources hash to ${expected}`;
-  const message = `Committed DevTools UI bundle is stale — ${detail}. `
-    + "Run 'bun run build:ui' and commit the result.";
+  const detail =
+    committed === null
+      ? `${relative(repositoryRoot, generatedModule)} is missing or carries no source-hash`
+      : `it was generated from ${committed}, the sources hash to ${expected}`;
+  const message = `Committed DevTools UI bundle is stale — ${detail}. ` + "Run 'bun run build:ui' and commit the result.";
   if (process.env.GITHUB_ACTIONS === 'true') {
     console.error(`::error file=${posixPath(generatedModule)}::${message}`);
   }
@@ -399,7 +395,7 @@ async function filesUnder(directory) {
   const found = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) found.push(...await filesUnder(path));
+    if (entry.isDirectory()) found.push(...(await filesUnder(path)));
     else found.push(path);
   }
   return found;
@@ -455,13 +451,8 @@ function rehashChunkNames(files) {
   /** Substitute in ONE pass, so a rename can never be applied twice. */
   const rewrite = (file) => {
     if (!textual(file.path) || renamed.size === 0) return file.bytes;
-    const substitutions = new Map(
-      [...renamed].map(([from, to]) => [baseNameOf(from), baseNameOf(to)]),
-    );
-    const pattern = new RegExp(
-      [...substitutions.keys()].map((name) => name.replaceAll('.', '\\.')).join('|'),
-      'g',
-    );
+    const substitutions = new Map([...renamed].map(([from, to]) => [baseNameOf(from), baseNameOf(to)]));
+    const pattern = new RegExp([...substitutions.keys()].map((name) => name.replaceAll('.', '\\.')).join('|'), 'g');
     const text = decoder.decode(file.bytes).replace(pattern, (name) => substitutions.get(name));
     return encoder.encode(text);
   };
@@ -469,8 +460,7 @@ function rehashChunkNames(files) {
   const hashedChunksReferencedBy = (file) => {
     if (!textual(file.path)) return [];
     const text = decoder.decode(file.bytes);
-    return [...nameParts.keys()]
-      .filter((path) => path !== file.path && text.includes(baseNameOf(path)));
+    return [...nameParts.keys()].filter((path) => path !== file.path && text.includes(baseNameOf(path)));
   };
 
   // A chunk can be named as soon as every hashed chunk it imports has
@@ -478,7 +468,8 @@ function rehashChunkNames(files) {
   const pending = [...nameParts.keys()];
   while (pending.length > 0) {
     const ready = pending.filter((path) =>
-      hashedChunksReferencedBy(byPath.get(path)).every((dependency) => renamed.has(dependency)));
+      hashedChunksReferencedBy(byPath.get(path)).every((dependency) => renamed.has(dependency)),
+    );
     if (ready.length === 0) {
       throw new Error('DevTools UI chunk graph is cyclic — cannot derive stable chunk names');
     }
@@ -568,13 +559,17 @@ function kilobytes(bytes) {
 }
 
 async function emitModule(assets, hash) {
-  const entries = assets.map((asset) => `  {
+  const entries = assets
+    .map(
+      (asset) => `  {
     path: ${JSON.stringify(asset.path)},
     contentType: ${JSON.stringify(asset.contentType)},
     size: ${asset.size},
     etag: ${JSON.stringify(asset.etag)},
     gzipBase64: ${JSON.stringify(asset.gzipBase64)},
-  },`).join('\n');
+  },`,
+    )
+    .join('\n');
 
   const source = `/* eslint-disable */
 /**

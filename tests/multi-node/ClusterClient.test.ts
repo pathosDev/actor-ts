@@ -36,7 +36,9 @@ class EchoActor extends Actor<Command> {
   override onReceive(message: Command): void {
     if (message.kind === 'echo') {
       this.context.sender.fold(
-        () => { /* no sender, drop */ },
+        () => {
+          /* no sender, drop */
+        },
         (s) => s.tell(message.payload),
       );
     } else {
@@ -57,12 +59,12 @@ type NodeHandle = {
 // Per-test-file jitter to avoid clashing with concurrent CI runs.
 const PORT_BASE = 41_000 + Math.floor(Math.random() * 8_000);
 let nextPort = PORT_BASE;
-function pickPort(): number { return nextPort++; }
+function pickPort(): number {
+  return nextPort++;
+}
 
 async function startNode(systemName: string, port: number, seeds: string[] = []): Promise<NodeHandle> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, sysOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('127.0.0.1')
@@ -72,9 +74,7 @@ async function startNode(systemName: string, port: number, seeds: string[] = [])
     .withGossipIntervalMs(200);
   const cluster = await Cluster.join(system, clusterOptions);
   const echoImplementation = new EchoActor();
-  const echo = system.spawn(
-    () => echoImplementation, 'echo',
-  ) as unknown as NodeHandle['echo'];
+  const echo = system.spawn(() => echoImplementation, 'echo') as unknown as NodeHandle['echo'];
   echo.actorImplementation = echoImplementation;
   // Start the receptionist — the cluster-side endpoint for outside-in.
   system.extension(ClusterClientReceptionistId).start(cluster);
@@ -82,7 +82,11 @@ async function startNode(systemName: string, port: number, seeds: string[] = [])
 }
 
 async function stopNode(node: NodeHandle): Promise<void> {
-  try { node.system.extension(ClusterClientReceptionistId).stop(); } catch { /* */ }
+  try {
+    node.system.extension(ClusterClientReceptionistId).stop();
+  } catch {
+    /* */
+  }
   await node.cluster.leave();
   await node.system.terminate();
 }
@@ -90,17 +94,23 @@ async function stopNode(node: NodeHandle): Promise<void> {
 let node: NodeHandle | null = null;
 let client: ClusterClient | null = null;
 
-beforeEach(() => { node = null; client = null; });
+beforeEach(() => {
+  node = null;
+  client = null;
+});
 afterEach(async () => {
-  try { await client?.close(); } catch { /* */ }
+  try {
+    await client?.close();
+  } catch {
+    /* */
+  }
   if (node) await stopNode(node);
 });
 
 describe('ClusterClient — outside-in connectivity', () => {
   test('ask returns the actor reply', async () => {
     node = await startNode('cc-test', pickPort());
-    const clientOptions = ClusterClientOptions.create()
-      .withContactPoints([node.contactPoint]);
+    const clientOptions = ClusterClientOptions.create().withContactPoints([node.contactPoint]);
     client = new ClusterClient(clientOptions);
     const reply = await client.ask<{ x: number }>('echo', { kind: 'echo', payload: { x: 42 } });
     expect(reply).toEqual({ x: 42 });
@@ -108,18 +118,18 @@ describe('ClusterClient — outside-in connectivity', () => {
 
   test('send delivers a fire-and-forget message', async () => {
     node = await startNode('cc-test', pickPort());
-    const clientOptions = ClusterClientOptions.create()
-      .withContactPoints([node.contactPoint]);
+    const clientOptions = ClusterClientOptions.create().withContactPoints([node.contactPoint]);
     client = new ClusterClient(clientOptions);
     await client.send('echo', { kind: 'ring' });
     // No reply path, so the actor's own counter is the only observable there
     // is — wait on it rather than on a beat.  The budget bounds a message
     // that never arrives; a delivered one returns on the first poll.
     const echoActor = node.echo.actorImplementation;
-    await awaitCondition(
-      () => echoActor.rings === 1,
-      { timeoutMs: 5_000, intervalMs: 10, label: 'the fire-and-forget send reached the actor' },
-    );
+    await awaitCondition(() => echoActor.rings === 1, {
+      timeoutMs: 5_000,
+      intervalMs: 10,
+      label: 'the fire-and-forget send reached the actor',
+    });
     expect(echoActor.rings).toBe(1);
   }, 10_000);
 
@@ -142,8 +152,7 @@ describe('ClusterClient — outside-in connectivity', () => {
     // namespace instead of a refusal.
     node = await startNode('cc-test', pickPort());
     node.system._spawnSystemActor(EchoActor, SystemGroups.cluster, 'echo-probe');
-    const clientOptions = ClusterClientOptions.create()
-      .withContactPoints([node.contactPoint]);
+    const clientOptions = ClusterClientOptions.create().withContactPoints([node.contactPoint]);
     client = new ClusterClient(clientOptions);
 
     let rejected = false;
@@ -161,8 +170,7 @@ describe('ClusterClient — outside-in connectivity', () => {
 
   test('ask to unknown path rejects with a clear error', async () => {
     node = await startNode('cc-test', pickPort());
-    const clientOptions = ClusterClientOptions.create()
-      .withContactPoints([node.contactPoint]);
+    const clientOptions = ClusterClientOptions.create().withContactPoints([node.contactPoint]);
     client = new ClusterClient(clientOptions);
     let rejected = false;
     try {
@@ -180,22 +188,20 @@ describe('ClusterClient — outside-in connectivity', () => {
     const realPort = pickPort();
     const deadPort = pickPort();
     node = await startNode('cc-test', realPort);
-    const clientOptions = ClusterClientOptions.create()
-      .withContactPoints([
-        `cc-test@127.0.0.1:${deadPort}`,   // nobody listening here
-        `cc-test@127.0.0.1:${realPort}`,
-      ]);
+    const clientOptions = ClusterClientOptions.create().withContactPoints([
+      `cc-test@127.0.0.1:${deadPort}`, // nobody listening here
+      `cc-test@127.0.0.1:${realPort}`,
+    ]);
     client = new ClusterClient(clientOptions);
     const reply = await client.ask<{ y: number }>('echo', { kind: 'echo', payload: { y: 7 } });
     expect(reply).toEqual({ y: 7 });
   }, 15_000);
 
   test('all contact-points unreachable → connect rejects', async () => {
-    const clientOptions = ClusterClientOptions.create()
-      .withContactPoints([
-        `whatever@127.0.0.1:${pickPort()}`,
-        `whatever@127.0.0.1:${pickPort()}`,
-      ]);
+    const clientOptions = ClusterClientOptions.create().withContactPoints([
+      `whatever@127.0.0.1:${pickPort()}`,
+      `whatever@127.0.0.1:${pickPort()}`,
+    ]);
     client = new ClusterClient(clientOptions);
     let rejected = false;
     try {

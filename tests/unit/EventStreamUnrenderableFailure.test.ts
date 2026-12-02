@@ -33,11 +33,15 @@ import { awaitCondition } from '../util/AwaitCondition.js';
  * throws exactly where `JsonLogger` used to.
  */
 
-class EventA { constructor(public readonly payload: string) {} }
+class EventA {
+  constructor(public readonly payload: string) {}
+}
 
 /** An error whose `message` cannot be read — so its `toString` throws, and so does a fragile logger. */
 class UnrenderableError extends Error {
-  override get message(): string { throw new Error('the message of this error cannot be read'); }
+  override get message(): string {
+    throw new Error('the message of this error cannot be read');
+  }
 }
 
 /** A revoked proxy: every operation on it throws, `toString` and `instanceof` included. */
@@ -60,13 +64,24 @@ class RecordingRef extends ActorRef<unknown> {
     super();
     this.path = new ActorPath('', null, 'test-sys').child(pathName);
   }
-  tell(message: unknown): void { this.received.push(message); }
+  tell(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
 /** The stock JSON logger, writing into memory instead of stdout. */
 function jsonLogger(): { readonly logger: JsonLogger; readonly messages: () => string[] } {
   const lines: string[] = [];
-  const logger = new JsonLogger(LogLevel.Warn, '', {}, { write: (line) => { lines.push(line); } });
+  const logger = new JsonLogger(
+    LogLevel.Warn,
+    '',
+    {},
+    {
+      write: (line) => {
+        lines.push(line);
+      },
+    },
+  );
   return { logger, messages: () => lines.map((line) => (JSON.parse(line) as { msg: string }).msg) };
 }
 
@@ -75,7 +90,10 @@ function jsonLogger(): { readonly logger: JsonLogger; readonly messages: () => s
  * throws on both fixture values — the shape the stock `JsonLogger` had before
  * #1749.  A line it can render is recorded.
  */
-function fragileLogger(): { readonly logger: { warn(message: string, ...args: unknown[]): void }; readonly messages: () => string[] } {
+function fragileLogger(): {
+  readonly logger: { warn(message: string, ...args: unknown[]): void };
+  readonly messages: () => string[];
+} {
   const lines: string[] = [];
   const logger = {
     warn(message: string, ...args: unknown[]): void {
@@ -102,9 +120,13 @@ describe('EventStream reports a failure the logger cannot render, and contains i
 
   test.each(unrenderableValues)('a callback that throws %s', (_label, value) => {
     const { bus, messages } = busWithFragileLogger();
-    bus.subscribeFunction(EventA, () => { throw value(); });
+    bus.subscribeFunction(EventA, () => {
+      throw value();
+    });
     const seen: string[] = [];
-    bus.subscribeFunction(EventA, (event) => { seen.push(event.payload); });
+    bus.subscribeFunction(EventA, (event) => {
+      seen.push(event.payload);
+    });
 
     expect(() => bus.publish(new EventA('x'))).not.toThrow();
     expect(seen).toEqual(['x']);
@@ -115,10 +137,16 @@ describe('EventStream reports a failure the logger cannot render, and contains i
 
   test.each(unrenderableValues)('a channel whose instanceof throws %s', (_label, value) => {
     const { bus, messages } = busWithFragileLogger();
-    const throwingChannel = { [Symbol.hasInstance](): boolean { throw value(); } };
+    const throwingChannel = {
+      [Symbol.hasInstance](): boolean {
+        throw value();
+      },
+    };
     bus.subscribeFunction(throwingChannel as never, () => {});
     const seen: string[] = [];
-    bus.subscribeFunction(EventA, (event) => { seen.push(event.payload); });
+    bus.subscribeFunction(EventA, (event) => {
+      seen.push(event.payload);
+    });
 
     expect(() => bus.publish(new EventA('x'))).not.toThrow();
     expect(seen).toEqual(['x']);
@@ -129,7 +157,9 @@ describe('EventStream reports a failure the logger cannot render, and contains i
   test.each(unrenderableValues)('an actor subscriber whose tell throws %s', (_label, value) => {
     const { bus, messages } = busWithFragileLogger();
     const exploding = new RecordingRef('exploding');
-    exploding.tell = () => { throw value(); };
+    exploding.tell = () => {
+      throw value();
+    };
     bus.subscribe(exploding, EventA);
     const healthy = new RecordingRef('healthy');
     bus.subscribe(healthy, EventA);
@@ -142,7 +172,9 @@ describe('EventStream reports a failure the logger cannot render, and contains i
 
   test.each(unrenderableValues)('a predicate that throws %s', (_label, value) => {
     const { bus, messages } = busWithFragileLogger();
-    bus.subscribe(new RecordingRef('filtered'), EventA, () => { throw value(); });
+    bus.subscribe(new RecordingRef('filtered'), EventA, () => {
+      throw value();
+    });
     const healthy = new RecordingRef('healthy');
     bus.subscribe(healthy, EventA);
 
@@ -159,7 +191,9 @@ describe('EventStream reports a failure the logger cannot render, and contains i
     const hostile = {
       path: new ActorPath('', null, 'test-sys').child('hostile'),
       tell: () => {},
-      equals: () => { throw value(); },
+      equals: () => {
+        throw value();
+      },
     } as unknown as ActorRef;
     bus.subscribe(hostile, EventA);
     const healthy = new RecordingRef('healthy');
@@ -168,19 +202,22 @@ describe('EventStream reports a failure the logger cannot render, and contains i
     expect(() => bus.unsubscribe(healthy)).not.toThrow();
     // One comparison on the subscribe's dedup check, one on the unsubscribe.
     expect(messages()).toHaveLength(2);
-    expect(messages().every((message) => message.includes('comparing against a subscriber of EventA threw')))
-      .toBe(true);
+    expect(messages().every((message) => message.includes('comparing against a subscriber of EventA threw'))).toBe(true);
     expect(messages().every((message) => message.includes(NOT_RENDERED))).toBe(true);
   });
 
   test.each(unrenderableValues)('a callback whose promise rejects with %s', async (_label, value) => {
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
     process.on('unhandledRejection', onUnhandled);
     try {
       const { bus, messages } = busWithFragileLogger();
       const rejected = value();
-      bus.subscribeFunction(EventA, async () => { throw rejected; });
+      bus.subscribeFunction(EventA, async () => {
+        throw rejected;
+      });
 
       expect(() => bus.publish(new EventA('x'))).not.toThrow();
       await awaitCondition(() => messages().length === 1, {
@@ -189,7 +226,9 @@ describe('EventStream reports a failure the logger cannot render, and contains i
       });
       // One macrotask turn, because the rejection tracker reports once the
       // microtask queue has drained — not a wait for anything to happen.
-      await new Promise<void>((resolve) => { setImmediate(resolve); });
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
       expect(messages()[0]).toContain('returned a promise that rejected');
       expect(messages()[0]).toContain(NOT_RENDERED);
     } finally {
@@ -202,10 +241,18 @@ describe('EventStream reports a failure the logger cannot render, and contains i
     // Nothing is left to report with, so nothing is reported — but the guard
     // still holds: everyone else receives the event.
     const bus = new EventStream();
-    bus.log = { warn: () => { throw new Error('logger boom'); } };
-    bus.subscribeFunction(EventA, () => { throw new Error('callback boom'); });
+    bus.log = {
+      warn: () => {
+        throw new Error('logger boom');
+      },
+    };
+    bus.subscribeFunction(EventA, () => {
+      throw new Error('callback boom');
+    });
     const seen: string[] = [];
-    bus.subscribeFunction(EventA, (event) => { seen.push(event.payload); });
+    bus.subscribeFunction(EventA, (event) => {
+      seen.push(event.payload);
+    });
 
     expect(() => bus.publish(new EventA('x'))).not.toThrow();
     expect(seen).toEqual(['x']);
@@ -215,7 +262,11 @@ describe('EventStream reports a failure the logger cannot render, and contains i
     // The bound's warning is reached inside a callback's own `publish`, so a
     // throw from it would surface there, in the callback that published.
     const bus = new EventStream();
-    bus.log = { warn: () => { throw new Error('logger boom'); } };
+    bus.log = {
+      warn: () => {
+        throw new Error('logger boom');
+      },
+    };
     let calls = 0;
     let publishThrew = 0;
     bus.subscribeFunction(EventA, (event) => {
@@ -240,9 +291,13 @@ describe('EventStream on a running system, with the stock JSON logger', () => {
     // its throw used to fail them, which took the whole system down.
     const { logger, messages } = jsonLogger();
     const system = ActorSystem.create('es-unrenderable-start', ActorSystemOptions.create().withLogger(logger));
-    system.eventStream.subscribeFunction(ActorStarted, () => { throw new UnrenderableError(); });
+    system.eventStream.subscribeFunction(ActorStarted, () => {
+      throw new UnrenderableError();
+    });
     const started: ActorStarted[] = [];
-    system.eventStream.subscribeFunction(ActorStarted, (event) => { started.push(event); });
+    system.eventStream.subscribeFunction(ActorStarted, (event) => {
+      started.push(event);
+    });
 
     class Quiet extends Actor<string> {
       override onReceive(): void {}

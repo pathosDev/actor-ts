@@ -113,11 +113,7 @@ export class ClusterReadyTimeoutError extends Error {
  * call that is supposed to come first.  `/ready` stays the external view;
  * this is the in-process one.
  */
-export function clusterIsReady(
-  members: ReadonlyArray<Member>,
-  self: NodeAddress,
-  minimumMembers: number,
-): boolean {
+export function clusterIsReady(members: ReadonlyArray<Member>, self: NodeAddress, minimumMembers: number): boolean {
   if (!selfIsFullMember(members, self)) return false;
   let upCount = 0;
   for (const member of members) {
@@ -133,11 +129,7 @@ export function clusterIsReady(
  */
 export function isClusterReadyNow(cluster: Cluster, options?: ClusterReadinessOptions): boolean {
   new ClusterReadinessOptionsValidator().validate(options ?? {});
-  return clusterIsReady(
-    cluster.getMembers(),
-    cluster.selfAddress,
-    resolveMinimumMembers(cluster, options),
-  );
+  return clusterIsReady(cluster.getMembers(), cluster.selfAddress, resolveMinimumMembers(cluster, options));
 }
 
 /**
@@ -151,15 +143,11 @@ export function isClusterReadyNow(cluster: Cluster, options?: ClusterReadinessOp
  * `statusEventsOf` as live emission, which is what makes this race-free
  * without a poll loop.
  */
-export function awaitClusterReady(
-  cluster: Cluster,
-  options?: ClusterReadinessOptions,
-): Promise<void> {
+export function awaitClusterReady(cluster: Cluster, options?: ClusterReadinessOptions): Promise<void> {
   new ClusterReadinessOptionsValidator().validate(options ?? {});
   const minimumMembers = resolveMinimumMembers(cluster, options);
   const timeoutMs = options?.timeoutMs;
-  const ready = (): boolean =>
-    clusterIsReady(cluster.getMembers(), cluster.selfAddress, minimumMembers);
+  const ready = (): boolean => clusterIsReady(cluster.getMembers(), cluster.selfAddress, minimumMembers);
   if (ready()) return Promise.resolve();
 
   return new Promise<void>((resolve, reject) => {
@@ -175,9 +163,16 @@ export function awaitClusterReady(
       if (done) return;
       done = true;
       if (timer !== null) clearTimeout(timer);
-      if (unsubscribe) { unsubscribe(); unsubscribe = null; }
-      if (stopHearingGiveUp) { stopHearingGiveUp(); stopHearingGiveUp = null; }
-      if (err) reject(err); else resolve();
+      if (unsubscribe) {
+        unsubscribe();
+        unsubscribe = null;
+      }
+      if (stopHearingGiveUp) {
+        stopHearingGiveUp();
+        stopHearingGiveUp = null;
+      }
+      if (err) reject(err);
+      else resolve();
     };
     // First, so a node that has already given its join up rejects here and
     // arms nothing.  It is never going to be ready, and a wait that went on to
@@ -187,23 +182,28 @@ export function awaitClusterReady(
       settle(joinGivenUpError(notice, cluster.upMembers().length, minimumMembers));
     });
     if (done) {
-      if (stopHearingGiveUp) { (stopHearingGiveUp as () => void)(); stopHearingGiveUp = null; }
+      if (stopHearingGiveUp) {
+        (stopHearingGiveUp as () => void)();
+        stopHearingGiveUp = null;
+      }
       return;
     }
     if (timeoutMs !== undefined) {
       timer = setTimeout(() => {
         const selfStatus = cluster.selfMember()?.status;
         const upMemberCount = cluster.upMembers().length;
-        settle(new ClusterReadyTimeoutError(
-          `cluster readiness: this node is ${selfStatus === undefined ? 'not a member yet' : `'${selfStatus}'`} `
-          + `with ${upMemberCount} of ${minimumMembers} required up member(s) after ${timeoutMs} ms — `
-          + `check that the seeds are reachable and, behind stable observation, that the budget `
-          + `covers the self-election grace.`,
-          selfStatus,
-          upMemberCount,
-          minimumMembers,
-          timeoutMs,
-        ));
+        settle(
+          new ClusterReadyTimeoutError(
+            `cluster readiness: this node is ${selfStatus === undefined ? 'not a member yet' : `'${selfStatus}'`} `
+              + `with ${upMemberCount} of ${minimumMembers} required up member(s) after ${timeoutMs} ms — `
+              + `check that the seeds are reachable and, behind stable observation, that the budget `
+              + `covers the self-election grace.`,
+            selfStatus,
+            upMemberCount,
+            minimumMembers,
+            timeoutMs,
+          ),
+        );
       }, timeoutMs);
       // A pending readiness wait must not hold the process open on its own.
       if (typeof (timer as { unref?: () => void }).unref === 'function') {
@@ -215,7 +215,10 @@ export function awaitClusterReady(
     });
     // If replay already satisfied the predicate synchronously, settle() ran
     // with `unsubscribe === null` — clean up the listener now.
-    if (done && unsubscribe) { (unsubscribe as () => void)(); unsubscribe = null; }
+    if (done && unsubscribe) {
+      (unsubscribe as () => void)();
+      unsubscribe = null;
+    }
   });
 }
 
@@ -224,15 +227,11 @@ export function awaitClusterReady(
  * an operator reading a failed start finds the setting that ended it rather
  * than a budget nobody configured.
  */
-function joinGivenUpError(
-  notice: JoinGiveUpNotice,
-  upMemberCount: number,
-  minimumMembers: number,
-): ClusterReadyTimeoutError {
+function joinGivenUpError(notice: JoinGiveUpNotice, upMemberCount: number, minimumMembers: number): ClusterReadyTimeoutError {
   return new ClusterReadyTimeoutError(
     `cluster readiness: this node gave its join up — ${ConfigKeys.cluster.shutdownAfterUnsuccessfulJoin} `
-    + `(${notice.deadlineMs} ms) passed with it '${notice.selfStatus}' and nothing able to promote it, so it `
-    + 'left and is running the coordinated-shutdown pipeline; it will not become ready.',
+      + `(${notice.deadlineMs} ms) passed with it '${notice.selfStatus}' and nothing able to promote it, so it `
+      + 'left and is running the coordinated-shutdown pipeline; it will not become ready.',
     notice.selfStatus,
     upMemberCount,
     minimumMembers,

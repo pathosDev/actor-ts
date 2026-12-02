@@ -61,7 +61,10 @@ let shardRef: ActorRef<ShardInbox> | null = null;
 let running: ActorSystem | null = null;
 
 afterEach(async () => {
-  if (running) await running.terminate().catch(() => { /* teardown is best-effort */ });
+  if (running)
+    await running.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
   running = null;
   started = [];
   reports = [];
@@ -70,7 +73,9 @@ afterEach(async () => {
 });
 
 class Entity extends Actor<Command> {
-  override preStart(): void { started.push(this.entityId); }
+  override preStart(): void {
+    started.push(this.entityId);
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -82,32 +87,46 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onFail(): void { throw new Error(`entity ${this.entityId} failed on purpose`); }
+  private onFail(): void {
+    throw new Error(`entity ${this.entityId} failed on purpose`);
+  }
 
-  private onStop(): void { this.context.stopSelf(); }
+  private onStop(): void {
+    this.context.stopSelf();
+  }
 
   private onCheckout(): void {
     const stopMessage: PassivateStopCommand = { kind: 'passivate-stop' };
     this.context.parent.forEach((parent) => parent.tell(new Passivate(stopMessage, this.self) as never, this.self));
   }
 
-  private onPassivateStop(): void { this.context.stopSelf(); }
+  private onPassivateStop(): void {
+    this.context.stopSelf();
+  }
 
-  private onPing(): void { /* only creates the entity */ }
+  private onPing(): void {
+    /* only creates the entity */
+  }
 }
 
 class StatsCollector extends Actor<ShardStats> {
-  override onReceive(stats: ShardStats): void { statsReplies.push(stats); }
+  override onReceive(stats: ShardStats): void {
+    statsReplies.push(stats);
+  }
 }
 
 class RegionStandIn extends Actor<EntityStarted | EntityStopped> {
-  constructor(private readonly shardConfig: ShardConfig) { super(); }
+  constructor(private readonly shardConfig: ShardConfig) {
+    super();
+  }
 
   override preStart(): void {
     shardRef = this.context.spawn<ShardInbox>(() => new Shard(this.shardConfig), 'shard-0');
   }
 
-  override onReceive(report: EntityStarted | EntityStopped): void { reports.push(report); }
+  override onReceive(report: EntityStarted | EntityStopped): void {
+    reports.push(report);
+  }
 }
 
 type Harness = {
@@ -215,7 +234,7 @@ describe('Shard — the reason a stop is reported with (#954)', () => {
     expect(stopReasons('e-1')).toEqual(['passivated']);
   });
 
-  test('a passivation that releases a backing-off entity\'s slot is reported as passivated', async () => {
+  test("a passivation that releases a backing-off entity's slot is reported as passivated", async () => {
     // The entity failed, then a message arrived inside its wait — the region
     // counts it resident again — and the region passivated it.  The answer is
     // the region's own decision to drop it, so it is the forgetting kind.

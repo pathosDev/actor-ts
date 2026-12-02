@@ -5,10 +5,7 @@ import { ConsumerController } from './ConsumerController.js';
 import { readConsumerControllerOptionsFromConfig } from './ConsumerControllerOptions.js';
 import type { ConsumerControllerOptionsType } from './ConsumerControllerOptions.js';
 import type { ConfirmationCallback, Delivery } from './Messages.js';
-import {
-  ProducerController,
-  type ProducerSend,
-} from './ProducerController.js';
+import { ProducerController, type ProducerSend } from './ProducerController.js';
 import { readProducerControllerOptionsFromConfig } from './ProducerControllerOptions.js';
 import type { ProducerControllerOptions, ProducerControllerOptionsType } from './ProducerControllerOptions.js';
 import { mergeOptions } from '../util/OptionsMerge.js';
@@ -54,11 +51,7 @@ export interface ConsumerHandle {
  */
 export class ReliableDelivery {
   /** Spawn a ConsumerController — pass the returned ref to a ProducerController. */
-  static consumer<T>(
-    system: ActorSystem,
-    options: ConsumerControllerOptionsType<T>,
-    name?: string,
-  ): ConsumerHandle {
+  static consumer<T>(system: ActorSystem, options: ConsumerControllerOptionsType<T>, name?: string): ConsumerHandle {
     const resolvedOptions = mergeOptions<ConsumerControllerOptionsType<T>>(
       {},
       readConsumerControllerOptionsFromConfig(system.config),
@@ -69,15 +62,16 @@ export class ReliableDelivery {
       SystemGroups.delivery,
       name ?? generatedName('consumer', ++counter),
     );
-    return { ref, stop(): void { ref.stop(); } };
+    return {
+      ref,
+      stop(): void {
+        ref.stop();
+      },
+    };
   }
 
   /** Spawn a ProducerController aimed at `options.consumer`. */
-  static producer<T>(
-    system: ActorSystem,
-    options: ProducerControllerOptions<T>,
-    name?: string,
-  ): ProducerHandle<T> {
+  static producer<T>(system: ActorSystem, options: ProducerControllerOptions<T>, name?: string): ProducerHandle<T> {
     const resolvedOptions = mergeOptions<ProducerControllerOptionsType<T>>(
       {},
       readProducerControllerOptionsFromConfig(system.config),
@@ -93,7 +87,9 @@ export class ReliableDelivery {
       tell(body: T, confirm?: ConfirmationCallback): void {
         ref.tell({ kind: 'reliable-delivery.send', body, confirm });
       },
-      stop(): void { ref.stop(); },
+      stop(): void {
+        ref.stop();
+      },
     };
   }
 }
@@ -111,7 +107,6 @@ export class ReliableDelivery {
  * The counter is kept ahead of the random half, as anonymous actor names do
  * (#895), so spawn order stays legible in a log line and in the actor tree.
  */
-const generatedName = (role: string, ordinal: number): string =>
-  `${role}-${ordinal}-${randomId(12)}`;
+const generatedName = (role: string, ordinal: number): string => `${role}-${ordinal}-${randomId(12)}`;
 
 let counter = 0;

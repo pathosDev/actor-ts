@@ -45,14 +45,9 @@ const [entryUrl, mode] = args;
 /** What the catching modes exit with: distinct from the 1 an uncaught error gives. */
 const CAUGHT_EXIT_CODE = 3;
 
-const {
-  ActorSystem,
-  ActorSystemOptions,
-  CoordinatedStartupOptions,
-  LogLevel,
-  NoopLogger,
-  StartupPhases,
-} = await import(entryUrl);
+const { ActorSystem, ActorSystemOptions, CoordinatedStartupOptions, LogLevel, NoopLogger, StartupPhases } = await import(
+  entryUrl
+);
 
 const systemOptions = mode === 'persistence' ? await unopenableJournalOptions() : failingTaskOptions();
 const system = ActorSystem.create('smoke-startup-failure', systemOptions);
@@ -72,9 +67,7 @@ if (mode === 'uncaught') {
 }
 
 function quietOptions() {
-  return ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  return ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 }
 
 /** The `uncaught` and `caught` modes: a startup task of the application's that fails. */
@@ -83,7 +76,9 @@ function failingTaskOptions() {
     {
       phase: StartupPhases.PersistenceStart,
       name: 'smoke-open-journal',
-      task: async () => { throw new Error('the journal refused the connection'); },
+      task: async () => {
+        throw new Error('the journal refused the connection');
+      },
     },
   ]);
   return quietOptions().withCoordinatedStartup(startupOptions);
@@ -96,16 +91,10 @@ function failingTaskOptions() {
  * runtime and operating system, and creates nothing on disk.
  */
 async function unopenableJournalOptions() {
-  const persistenceEntry = new URL(
-    entryUrl.endsWith('.ts') ? './persistence/index.ts' : './persistence/index.js',
-    entryUrl,
-  ).href;
-  const {
-    RegisterSqlitePluginsOptions,
-    SQLITE_JOURNAL_PLUGIN_ID,
-    SqliteJournalOptions,
-    registerSqlitePlugins,
-  } = await import(persistenceEntry);
+  const persistenceEntry = new URL(entryUrl.endsWith('.ts') ? './persistence/index.ts' : './persistence/index.js', entryUrl).href;
+  const { RegisterSqlitePluginsOptions, SQLITE_JOURNAL_PLUGIN_ID, SqliteJournalOptions, registerSqlitePlugins } = await import(
+    persistenceEntry
+  );
   const journalOptions = SqliteJournalOptions.create().withPath(`${ownPath()}/journal.db`);
   const sqliteOptions = RegisterSqlitePluginsOptions.create().withJournal(journalOptions);
   return quietOptions()

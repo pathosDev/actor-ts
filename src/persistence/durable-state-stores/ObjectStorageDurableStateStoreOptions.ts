@@ -190,8 +190,9 @@ export class ObjectStorageDurableStateStoreOptionsValidator extends OptionsValid
   protected rules(s: Partial<ObjectStorageDurableStateStoreOptionsType>): void {
     const { maxDecompressedBytes } = s;
     if (
-      maxDecompressedBytes !== undefined && maxDecompressedBytes !== Infinity &&
-      (typeof maxDecompressedBytes !== 'number' || !Number.isInteger(maxDecompressedBytes) || maxDecompressedBytes < 1)
+      maxDecompressedBytes !== undefined
+      && maxDecompressedBytes !== Infinity
+      && (typeof maxDecompressedBytes !== 'number' || !Number.isInteger(maxDecompressedBytes) || maxDecompressedBytes < 1)
     ) {
       this.fail('maxDecompressedBytes', 'must be a positive integer or Infinity', maxDecompressedBytes);
     }
@@ -202,6 +203,8 @@ export class ObjectStorageDurableStateStoreOptionsValidator extends OptionsValid
  * Accepted input for the object-storage durable-state-store constructor: the fluent
  * {@link ObjectStorageDurableStateStoreOptionsBuilder} OR a plain {@link ObjectStorageDurableStateStoreOptionsType} object.
  */
-export type ObjectStorageDurableStateStoreOptions = ObjectStorageDurableStateStoreOptionsBuilder | Partial<ObjectStorageDurableStateStoreOptionsType>;
+export type ObjectStorageDurableStateStoreOptions =
+  | ObjectStorageDurableStateStoreOptionsBuilder
+  | Partial<ObjectStorageDurableStateStoreOptionsType>;
 /** Value alias so `ObjectStorageDurableStateStoreOptions.create()` / `new ObjectStorageDurableStateStoreOptions()` resolve to the builder. */
 export const ObjectStorageDurableStateStoreOptions = ObjectStorageDurableStateStoreOptionsBuilder;

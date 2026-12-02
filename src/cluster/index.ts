@@ -124,7 +124,11 @@ export {
   createFailureDetector,
   defaultFailureDetectorOptions,
 } from './FailureDetector.js';
-export { FailureDetectorOptions, FailureDetectorOptionsBuilder, FailureDetectorOptionsValidator } from './FailureDetectorOptions.js';
+export {
+  FailureDetectorOptions,
+  FailureDetectorOptionsBuilder,
+  FailureDetectorOptionsValidator,
+} from './FailureDetectorOptions.js';
 export type { FailureDetectorOptionsType } from './FailureDetectorOptions.js';
 export type {
   FailureDecision,
@@ -241,12 +245,20 @@ export type { ClusterEventDecoder } from './eventstream/index.js';
 
 // Sharding.
 export { ClusterSharding } from './sharding/ClusterSharding.js';
-export { StartShardingOptions, StartShardingOptionsBuilder, StartShardingOptionsValidator } from './sharding/StartShardingOptions.js';
+export {
+  StartShardingOptions,
+  StartShardingOptionsBuilder,
+  StartShardingOptionsValidator,
+} from './sharding/StartShardingOptions.js';
 export type { StartShardingOptionsType } from './sharding/StartShardingOptions.js';
 export { ShardKey, shardKeyOf } from './sharding/ShardKey.js';
 export type { ShardEntityClass, ShardKeyedClass, ShardReference } from './sharding/ShardKey.js';
 export { ShardedDaemonProcess } from './sharding/ShardedDaemonProcess.js';
-export { ShardedDaemonProcessOptions, ShardedDaemonProcessOptionsBuilder, ShardedDaemonProcessOptionsValidator } from './sharding/ShardedDaemonProcessOptions.js';
+export {
+  ShardedDaemonProcessOptions,
+  ShardedDaemonProcessOptionsBuilder,
+  ShardedDaemonProcessOptionsValidator,
+} from './sharding/ShardedDaemonProcessOptions.js';
 export type { ShardedDaemonProcessOptionsType } from './sharding/ShardedDaemonProcessOptions.js';
 export type { ShardedDaemonProcessHandle } from './sharding/ShardedDaemonProcess.js';
 export { ShardRegion } from './sharding/ShardRegion.js';
@@ -278,9 +290,7 @@ export { ShardCoordinator } from './sharding/ShardCoordinator.js';
 export { ShardCoordinatorOptions, ShardCoordinatorOptionsBuilder } from './sharding/ShardCoordinatorOptions.js';
 export type { ShardCoordinatorOptionsType } from './sharding/ShardCoordinatorOptions.js';
 export { Passivate } from './sharding/Passivate.js';
-export {
-  JournalRememberEntitiesStore,
-} from './sharding/RememberEntitiesStore.js';
+export { JournalRememberEntitiesStore } from './sharding/RememberEntitiesStore.js';
 export type {
   RememberEntitiesStore,
   RememberEvent,
@@ -309,10 +319,11 @@ export {
   CassandraRememberEntitiesStore,
   rememberEntitiesDdl,
 } from './sharding/CassandraRememberEntitiesStore.js';
-export { CassandraRememberEntitiesStoreOptions, CassandraRememberEntitiesStoreOptionsBuilder } from './sharding/CassandraRememberEntitiesStoreOptions.js';
-export type {
-  CassandraRememberEntitiesStoreOptionsType,
+export {
+  CassandraRememberEntitiesStoreOptions,
+  CassandraRememberEntitiesStoreOptionsBuilder,
 } from './sharding/CassandraRememberEntitiesStoreOptions.js';
+export type { CassandraRememberEntitiesStoreOptionsType } from './sharding/CassandraRememberEntitiesStoreOptions.js';
 export {
   HashAllocationStrategy,
   LeastShardAllocationStrategy,
@@ -351,7 +362,11 @@ export {
   ClusterClientReceptionist,
   ClusterClientReceptionistId,
 } from './ClusterClientReceptionist.js';
-export { ClusterClientReceptionistOptions, ClusterClientReceptionistOptionsBuilder, ClusterClientReceptionistOptionsValidator } from './ClusterClientReceptionistOptions.js';
+export {
+  ClusterClientReceptionistOptions,
+  ClusterClientReceptionistOptionsBuilder,
+  ClusterClientReceptionistOptionsValidator,
+} from './ClusterClientReceptionistOptions.js';
 export type { ClusterClientReceptionistOptionsType } from './ClusterClientReceptionistOptions.js';
 export type {
   ClusterClientEnvelopeMessage,

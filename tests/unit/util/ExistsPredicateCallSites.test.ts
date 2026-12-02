@@ -115,9 +115,7 @@ describe('ClusterClient.nextAskId draws against the pending map', () => {
   });
 
   test('the bare handle still draws, for the #120 regression tests', () => {
-    expect(_nextAskIdForTest()).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-    );
+    expect(_nextAskIdForTest()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 });
 

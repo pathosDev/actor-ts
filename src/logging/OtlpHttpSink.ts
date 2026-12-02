@@ -30,11 +30,7 @@ const SEVERITY_NUMBER: Record<LogLevel, number> = {
 };
 
 /** An OTLP `AnyValue`, in the proto3 JSON shape. */
-type OtlpAnyValue =
-  | { stringValue: string }
-  | { boolValue: boolean }
-  | { intValue: string }
-  | { doubleValue: number };
+type OtlpAnyValue = { stringValue: string } | { boolValue: boolean } | { intValue: string } | { doubleValue: number };
 
 type OtlpKeyValue = { key: string; value: OtlpAnyValue };
 
@@ -106,15 +102,19 @@ export class OtlpHttpSink extends BatchingSink {
   /** The `ExportLogsServiceRequest` body, in proto3 JSON. */
   private exportRequestFor(records: readonly LogRecord[]): unknown {
     return {
-      resourceLogs: [{
-        resource: {
-          attributes: [{ key: 'service.name', value: { stringValue: this.serviceName } }],
+      resourceLogs: [
+        {
+          resource: {
+            attributes: [{ key: 'service.name', value: { stringValue: this.serviceName } }],
+          },
+          scopeLogs: [
+            {
+              scope: { name: this.scopeName },
+              logRecords: records.map((record) => this.logRecordFor(record)),
+            },
+          ],
         },
-        scopeLogs: [{
-          scope: { name: this.scopeName },
-          logRecords: records.map((record) => this.logRecordFor(record)),
-        }],
-      }],
+      ],
     };
   }
 

@@ -73,7 +73,10 @@ describe('Cluster event classes', () => {
   });
 
   test('ShardMapChanged captures type, shards, version', () => {
-    const shards = new Map<number, string>([[0, 'a'], [1, 'b']]);
+    const shards = new Map<number, string>([
+      [0, 'a'],
+      [1, 'b'],
+    ]);
     const event = new ShardMapChanged('counter', shards, 7);
     expect(event.type).toBe('counter');
     expect(event.shards).toBe(shards);
@@ -93,8 +96,7 @@ describe('Cluster event classes', () => {
     expect(event.unreachable).toBe(1);
     expect(event.leader.getOrElse(null as Member | null)).toBe(member);
     expect(event.selfAddress).toBe(addr);
-    expect(event.toString())
-      .toBe(`ClusterStatsPublished(${addr}, members=3, up=2, unreachable=1)`);
+    expect(event.toString()).toBe(`ClusterStatsPublished(${addr}, members=3, up=2, unreachable=1)`);
   });
 
   test('ClusterStatsPublished states "no leader" as an empty Option (#842)', () => {
@@ -104,9 +106,7 @@ describe('Cluster event classes', () => {
 
   test('ShardMapChanged carries the region table when the producer has it', () => {
     const regionPath = '/system/cluster/sharding/region-counter';
-    const regions = [
-      { key: `a@h:1|${regionPath}`, address: 'a@h:1', path: regionPath, proxy: false, shardCount: 2 },
-    ];
+    const regions = [{ key: `a@h:1|${regionPath}`, address: 'a@h:1', path: regionPath, proxy: false, shardCount: 2 }];
     const event = new ShardMapChanged('counter', new Map([[0, `a@h:1|${regionPath}`]]), 8, regions);
     expect(event.regions).toBe(regions);
   });

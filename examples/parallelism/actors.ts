@@ -25,7 +25,7 @@ export class Hasher extends Actor<HashCommand> {
   override onReceive(command: HashCommand): void {
     let value = command.seed | 0;
     for (let i = 0; i < command.rounds; i++) {
-      value = (value + (i * 2654435761)) | 0;
+      value = (value + i * 2654435761) | 0;
       value = ((value << 5) | (value >>> 27)) ^ i;
     }
     const where = this.system.cluster.map((cluster) => cluster.selfAddress.toString()).getOrElse('main thread');

@@ -22,11 +22,7 @@ export function assertEqual<T>(actual: T, expected: T, message: string): void {
  * runners, where a store may have been loaded through a different module
  * instance than the error class the assertion imports.
  */
-export async function expectThrows(
-  operation: () => Promise<unknown>,
-  name: string,
-  what: string,
-): Promise<Error> {
+export async function expectThrows(operation: () => Promise<unknown>, name: string, what: string): Promise<Error> {
   try {
     await operation();
   } catch (e) {

@@ -3,17 +3,10 @@ import { ActorSystem } from '../../../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../../../src/ActorSystemOptions.js';
 import type { ConfigObject } from '../../../../../src/config/HoconParser.js';
 import { LogLevel, NoopLogger } from '../../../../../src/Logger.js';
-import {
-  MqttOptions,
-  MqttOptionsValidator,
-  type MqttOptionsType,
-} from '../../../../../src/io/broker/MqttOptions.js';
+import { MqttOptions, MqttOptionsValidator, type MqttOptionsType } from '../../../../../src/io/broker/MqttOptions.js';
 import { OptionsError } from '../../../../../src/util/OptionsValidator.js';
 import { mqttJsonCodec } from '../../../../../src/io/broker/MqttCodec.js';
-import {
-  MqttActor,
-  type MqttModuleLike,
-} from '../../../../../src/io/broker/MqttActor.js';
+import { MqttActor, type MqttModuleLike } from '../../../../../src/io/broker/MqttActor.js';
 import type { MqttMessage } from '../../../../../src/io/broker/MqttMessages.js';
 import { awaitCondition } from '../../../../util/AwaitCondition.js';
 import { expectExactOptions } from '../../../../util/ExactOptions.js';
@@ -79,7 +72,9 @@ class ProbeActor extends MqttActor {
    * of polling on.  `null` is therefore the observable "not resolved yet".
    */
   resolved: MqttOptionsType | null = null;
-  constructor(options: MqttOptions) { super(options); }
+  constructor(options: MqttOptions) {
+    super(options);
+  }
   override async preStart(): Promise<void> {
     await super.preStart();
     this.resolved = this.options;
@@ -87,8 +82,17 @@ class ProbeActor extends MqttActor {
   protected override mqttModule(): Promise<MqttModuleLike> {
     // Minimal fake module that connects immediately.
     const client = {
-      on() {}, once(ev: string, listener: () => void) { if (ev === 'connect') setTimeout(listener, 0); },
-      removeAllListeners() {}, publish() {}, subscribe() {}, unsubscribe() {}, end(_f?: unknown, _o?: unknown, callback?: () => void) { callback?.(); },
+      on() {},
+      once(ev: string, listener: () => void) {
+        if (ev === 'connect') setTimeout(listener, 0);
+      },
+      removeAllListeners() {},
+      publish() {},
+      subscribe() {},
+      unsubscribe() {},
+      end(_f?: unknown, _o?: unknown, callback?: () => void) {
+        callback?.();
+      },
     };
     return Promise.resolve({ connect: () => client } as unknown as MqttModuleLike);
   }
@@ -102,30 +106,33 @@ describe('MqttOptions HOCON merge precedence', () => {
       .withLogLevel(LogLevel.Off)
       .withConfig({
         'actor-ts': {
-          io: { broker: { mqtt: {
-            'broker-url': 'mqtt://from-hocon:1883',
-            'client-id': 'hocon-client',
-            // A duration in whole seconds: MQTT's keep-alive unit.
-            'keep-alive': '30s',
-          } } },
+          io: {
+            broker: {
+              mqtt: {
+                'broker-url': 'mqtt://from-hocon:1883',
+                'client-id': 'hocon-client',
+                // A duration in whole seconds: MQTT's keep-alive unit.
+                'keep-alive': '30s',
+              },
+            },
+          },
         },
       });
     const sys = ActorSystem.create('mqtt-opts-merge', sysOptions);
     try {
       // Builder overrides clientId; HOCON supplies brokerUrl + keepAlive;
       // cleanSession falls through to the built-in default (true).
-      const mqttOptions = MqttOptions.create()
-        .withClientId('ctor-client');
+      const mqttOptions = MqttOptions.create().withClientId('ctor-client');
       const actor = new ProbeActor(mqttOptions);
       sys.spawn(() => actor, 'probe');
       await awaitCondition(() => actor.resolved !== null, {
         label: 'the probe resolved its options in preStart',
       });
       const resolved = actor.resolved!;
-      expect(resolved.clientId).toBe('ctor-client');            // builder wins
+      expect(resolved.clientId).toBe('ctor-client'); // builder wins
       expect(resolved.brokerUrl).toBe('mqtt://from-hocon:1883'); // HOCON supplies
-      expect(resolved.keepAlive).toBe(30);                       // HOCON supplies
-      expect(resolved.cleanSession).toBe(true);                  // built-in default
+      expect(resolved.keepAlive).toBe(30); // HOCON supplies
+      expect(resolved.cleanSession).toBe(true); // built-in default
     } finally {
       await sys.terminate();
     }
@@ -140,10 +147,14 @@ describe('MqttOptions HOCON merge precedence', () => {
         // key stays literal in the tree, so `hasPath` would answer from
         // reference.conf and the assertion would prove nothing.
         'actor-ts': {
-          io: { broker: { mqtt: {
-            'broker-url': 'mqtt://from-hocon:1883',
-            will: { topic: 'devices/42/status', payload: 'offline', qos: 1, retain: true },
-          } } },
+          io: {
+            broker: {
+              mqtt: {
+                'broker-url': 'mqtt://from-hocon:1883',
+                will: { topic: 'devices/42/status', payload: 'offline', qos: 1, retain: true },
+              },
+            },
+          },
         },
       });
     const sys = ActorSystem.create('mqtt-will-hocon', sysOptions);
@@ -154,7 +165,10 @@ describe('MqttOptions HOCON merge precedence', () => {
         label: 'the probe resolved its options in preStart',
       });
       expect(actor.resolved!.will).toEqual({
-        topic: 'devices/42/status', payload: 'offline', qos: 1, retain: true,
+        topic: 'devices/42/status',
+        payload: 'offline',
+        qos: 1,
+        retain: true,
       });
     } finally {
       await sys.terminate();
@@ -167,10 +181,14 @@ describe('MqttOptions HOCON merge precedence', () => {
       .withLogLevel(LogLevel.Off)
       .withConfig({
         'actor-ts': {
-          io: { broker: { mqtt: {
-            'broker-url': 'mqtt://from-hocon:1883',
-            will: { topic: 'devices/42/status' },
-          } } },
+          io: {
+            broker: {
+              mqtt: {
+                'broker-url': 'mqtt://from-hocon:1883',
+                will: { topic: 'devices/42/status' },
+              },
+            },
+          },
         },
       });
     const sys = ActorSystem.create('mqtt-will-empty-payload', sysOptions);
@@ -229,14 +247,12 @@ describe('MqttOptionsValidator (direct)', () => {
   });
 
   test('rejects an out-of-range will qos (#871)', () => {
-    expect(() => validate({ will: { topic: 't', payload: '', qos: 7 as unknown as 0 } }))
-      .toThrow(/will\.qos/);
+    expect(() => validate({ will: { topic: 't', payload: '', qos: 7 as unknown as 0 } })).toThrow(/will\.qos/);
   });
 
   test('accepts a will with an empty payload (#871)', () => {
     // Zero-length is a legal MQTT will payload, so it is not a rule.
-    expect(() => validate({ brokerUrl: 'mqtt://h:1883', will: { topic: 't', payload: '' } }))
-      .not.toThrow();
+    expect(() => validate({ brokerUrl: 'mqtt://h:1883', will: { topic: 't', payload: '' } })).not.toThrow();
   });
 
   test('an unset field passes', () => {
@@ -264,8 +280,11 @@ describe('MqttOptions validation fires at actor start (all input paths)', () => 
       const actor = new ProbeActor(settings);
       const orig = actor.preStart.bind(actor);
       actor.preStart = async (): Promise<void> => {
-        try { await orig(); }
-        catch (e) { captured = e as Error; }
+        try {
+          await orig();
+        } catch (e) {
+          captured = e as Error;
+        }
         settled = true;
       };
       sys.spawn(() => actor, 'probe');
@@ -283,29 +302,27 @@ describe('MqttOptions validation fires at actor start (all input paths)', () => 
   });
 
   test('builder path: negative keepAlive throws OptionsError', async () => {
-    const mqttOptions = MqttOptions.create()
-      .withBrokerUrl('mqtt://h:1883')
-      .withKeepAlive(-1);
+    const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://h:1883').withKeepAlive(-1);
     const err = await captureStart(mqttOptions);
     expect(err).toBeInstanceOf(OptionsError);
     expect((err as OptionsError).field).toBe('keepAlive');
   });
 
   test('HOCON path: invalid protocolVersion throws OptionsError', async () => {
-    const err = await captureStart({}, {
-      'actor-ts': {
-        io: { broker: { mqtt: { 'broker-url': 'mqtt://h:1883', 'protocol-version': 6 } } },
+    const err = await captureStart(
+      {},
+      {
+        'actor-ts': {
+          io: { broker: { mqtt: { 'broker-url': 'mqtt://h:1883', 'protocol-version': 6 } } },
+        },
       },
-    });
+    );
     expect(err).toBeInstanceOf(OptionsError);
     expect((err as OptionsError).field).toBe('protocolVersion');
   });
 
   test('a valid configuration starts without error', async () => {
-    const mqttOptions = MqttOptions.create()
-      .withBrokerUrl('mqtt://h:1883')
-      .withQos(1)
-      .withProtocolVersion(5);
+    const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://h:1883').withQos(1).withProtocolVersion(5);
     const err = await captureStart(mqttOptions);
     expect(err).toBeNull();
   });

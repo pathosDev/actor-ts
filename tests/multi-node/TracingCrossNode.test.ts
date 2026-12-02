@@ -11,7 +11,6 @@ import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../src/Actor.js';
 import { ActorSystem } from '../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../src/ActorSystemOptions.js';
-import type { ActorRef } from '../../src/ActorRef.js';
 import { Cluster } from '../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../src/cluster/NodeAddress.js';
@@ -29,9 +28,7 @@ type Node = {
 };
 
 async function startNode(systemName: string, port: number, seeds: string[]): Promise<Node> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(systemName, sysOptions);
   const tracer = new RecordingTracer();
   sys.extension(TracingExtensionId).enable(tracer);
@@ -46,7 +43,11 @@ async function startNode(systemName: string, port: number, seeds: string[]): Pro
 }
 
 async function stop(n: Node): Promise<void> {
-  try { await n.cluster.leave(); } catch { /* */ }
+  try {
+    await n.cluster.leave();
+  } catch {
+    /* */
+  }
   await n.sys.terminate();
 }
 
@@ -56,20 +57,19 @@ describe('Distributed tracing — cross-node propagation', () => {
     const nodeA = await startNode(sysName, 65_001, []);
     const nodeB = await startNode(sysName, 65_002, [`${sysName}@h:65001`]);
     try {
-      await awaitCondition(
-        () => nodeA.cluster.upMembers().length === 2,
-        { timeoutMs: 5_000, intervalMs: 25, label: 'both nodes are up in A\'s view' },
-      );
+      await awaitCondition(() => nodeA.cluster.upMembers().length === 2, {
+        timeoutMs: 5_000,
+        intervalMs: 25,
+        label: "both nodes are up in A's view",
+      });
 
       class Echo extends Actor<string> {
-        override onReceive(_m: string): void { /* span recorded automatically */ }
+        override onReceive(_m: string): void {
+          /* span recorded automatically */
+        }
       }
       nodeB.sys.spawn(Echo, 'echo');
-      const echoOnB = new RemoteActorRef<string>(
-        nodeB.cluster.selfAddress,
-        `actor-ts://${sysName}/user/echo`,
-        nodeA.cluster,
-      );
+      const echoOnB = new RemoteActorRef<string>(nodeB.cluster.selfAddress, `actor-ts://${sysName}/user/echo`, nodeA.cluster);
 
       const client = nodeA.tracer.startSpan('client.work');
       nodeA.tracer.withActiveSpan(client, () => echoOnB.tell('hello'));
@@ -126,9 +126,7 @@ describe('Distributed tracing — cross-node propagation', () => {
     const sysName = 'tr-xnode-noop';
     const nodeA = await startNode(sysName, 65_011, []);
     // Node B intentionally has the noop tracer (default).
-    const sysBOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysBOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sysB = ActorSystem.create(sysName, sysBOptions);
     const clusterBOptions = ClusterOptions.create()
       .withHost('h')
@@ -138,20 +136,19 @@ describe('Distributed tracing — cross-node propagation', () => {
       .withGossipIntervalMs(30);
     const clusterB = await Cluster.join(sysB, clusterBOptions);
     try {
-      await awaitCondition(
-        () => nodeA.cluster.upMembers().length === 2,
-        { timeoutMs: 5_000, intervalMs: 25, label: 'both nodes are up in A\'s view' },
-      );
+      await awaitCondition(() => nodeA.cluster.upMembers().length === 2, {
+        timeoutMs: 5_000,
+        intervalMs: 25,
+        label: "both nodes are up in A's view",
+      });
 
       class Echo extends Actor<string> {
-        override onReceive(_m: string): void { /* */ }
+        override onReceive(_m: string): void {
+          /* */
+        }
       }
       sysB.spawn(Echo, 'echo');
-      const echoOnB = new RemoteActorRef<string>(
-        clusterB.selfAddress,
-        `actor-ts://${sysName}/user/echo`,
-        nodeA.cluster,
-      );
+      const echoOnB = new RemoteActorRef<string>(clusterB.selfAddress, `actor-ts://${sysName}/user/echo`, nodeA.cluster);
 
       const client = nodeA.tracer.startSpan('client');
       nodeA.tracer.withActiveSpan(client, () => echoOnB.tell('x'));

@@ -17,12 +17,7 @@
  * two events reports a wrong answer as a passing test.
  */
 import { describe, expect, test } from 'bun:test';
-import {
-  isTagJoinQuery,
-  runTagJoinQuery,
-  type JoinedEventRow,
-  type TagIndexRow,
-} from './TagJoinQuery.js';
+import { isTagJoinQuery, runTagJoinQuery, type JoinedEventRow, type TagIndexRow } from './TagJoinQuery.js';
 
 /** The statement shape `RelationalQuery` emits for a single-tag query. */
 const singleTagJoin = (distinct: boolean): string =>
@@ -38,8 +33,12 @@ const multiTagJoin = (distinct: boolean): string =>
   + 'ON t.persistence_id = e.persistence_id AND t.sequence_nr = e.sequence_nr '
   + 'WHERE t.tag IN (?, ?) AND t.timestamp >= ?';
 
-const tagRow = (persistenceId: string, sequenceNr: number, tag: string): TagIndexRow =>
-  ({ persistence_id: persistenceId, sequence_nr: sequenceNr, tag, timestamp: 1_000 });
+const tagRow = (persistenceId: string, sequenceNr: number, tag: string): TagIndexRow => ({
+  persistence_id: persistenceId,
+  sequence_nr: sequenceNr,
+  tag,
+  timestamp: 1_000,
+});
 
 const eventRow = (persistenceId: string, sequenceNr: number): JoinedEventRow => ({
   persistence_id: persistenceId,
@@ -61,7 +60,13 @@ const run = (
   parameters: ReadonlyArray<unknown>,
   tagRows: ReadonlyArray<TagIndexRow>,
   eventRows: ReadonlyArray<JoinedEventRow>,
-): JoinedEventRow[] => runTagJoinQuery(sql, parameters, () => tagRows, () => eventRows);
+): JoinedEventRow[] =>
+  runTagJoinQuery(
+    sql,
+    parameters,
+    () => tagRows,
+    () => eventRows,
+  );
 
 describe('runTagJoinQuery — the DISTINCT key separates the two key columns', () => {
   test('two events whose concatenation collides both survive DISTINCT', () => {
@@ -71,8 +76,7 @@ describe('runTagJoinQuery — the DISTINCT key separates the two key columns', (
     const tagRows = [tagRow('a1', 2, 'ledger'), tagRow('a', 12, 'ledger')];
     const rows = run(singleTagJoin(true), ['ledger', 0], tagRows, collidingEvents);
 
-    expect(rows.map((row) => `${row.persistence_id}#${row.sequence_nr}`))
-      .toEqual(['a#12', 'a1#2']);
+    expect(rows.map((row) => `${row.persistence_id}#${row.sequence_nr}`)).toEqual(['a#12', 'a1#2']);
   });
 
   test('DISTINCT still collapses one event reached through two tags', () => {
@@ -104,7 +108,6 @@ describe('runTagJoinQuery — the DISTINCT key separates the two key columns', (
       expect(isTagJoinQuery(singleTagJoin(distinct))).toBe(true);
       expect(isTagJoinQuery(multiTagJoin(distinct))).toBe(true);
     }
-    expect(isTagJoinQuery('SELECT persistence_id, sequence_nr, payload, tags, timestamp FROM events'))
-      .toBe(false);
+    expect(isTagJoinQuery('SELECT persistence_id, sequence_nr, payload, tags, timestamp FROM events')).toBe(false);
   });
 });

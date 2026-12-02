@@ -5,10 +5,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { Config, ConfigError } from '../../../src/config/Config.js';
 import { REFERENCE_CONF } from '../../../src/config/Reference.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
-import {
-  readLeaseOptionsFromConfig,
-  withLeaseConfigDefaults,
-} from '../../../src/coordination/LeaseOptions.js';
+import { readLeaseOptionsFromConfig, withLeaseConfigDefaults } from '../../../src/coordination/LeaseOptions.js';
 import {
   DEFAULT_K8S_OPERATION_TIMEOUT_MS,
   DEFAULT_LEASE_NAME_MAX_LENGTH,
@@ -67,18 +64,17 @@ const releasable: Array<{ release(): Promise<void> }> = [];
  */
 const temporaryMounts: string[] = [];
 afterEach(async () => {
-  for (const lease of releasable.splice(0)) await lease.release().catch(() => { /* cleanup */ });
+  for (const lease of releasable.splice(0))
+    await lease.release().catch(() => {
+      /* cleanup */
+    });
   for (const directory of temporaryMounts.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
 });
 
 /** Write a ServiceAccount mount into a fresh temporary directory and name its three files. */
-function serviceAccountMount(contents: {
-  namespace: string;
-  token: string;
-  caCert: string;
-}): ServiceAccountPaths {
+function serviceAccountMount(contents: { namespace: string; token: string; caCert: string }): ServiceAccountPaths {
   const directory = mkdtempSync(join(tmpdir(), 'actor-ts-sa-mount-'));
   temporaryMounts.push(directory);
   const paths: ServiceAccountPaths = {
@@ -111,9 +107,7 @@ function recordingClient(recorded: RecordedRequest[]): K8sFetchClient {
         authToken: credentials.authToken,
         caCert: credentials.caCert,
       });
-      return options.method === 'GET'
-        ? { status: 404, body: { code: 404 } }
-        : { status: 409, body: { code: 409 } };
+      return options.method === 'GET' ? { status: 404, body: { code: 404 } } : { status: 409, body: { code: 409 } };
     },
   };
 }
@@ -149,18 +143,25 @@ describe('readLeaseOptionsFromConfig', () => {
 
   test('explicit options outrank the config block', () => {
     const config = Config.parseString('actor-ts.coordination.lease { ttl = 30s, renewal-interval = 10s }');
-    expect(withLeaseConfigDefaults(
-      { name: 'x', owner: 'o', ttlMs: 9_000 },
-      config,
-    )).toEqual({ name: 'x', owner: 'o', ttlMs: 9_000, renewalIntervalMs: 10_000 });
+    expect(withLeaseConfigDefaults({ name: 'x', owner: 'o', ttlMs: 9_000 }, config)).toEqual({
+      name: 'x',
+      owner: 'o',
+      ttlMs: 9_000,
+      renewalIntervalMs: 10_000,
+    });
   });
 
-  test('the backend selector is not one of its fields — it belongs to the framework\'s own builder', () => {
+  test("the backend selector is not one of its fields — it belongs to the framework's own builder", () => {
     // `backend` names what the framework builds; a lease built in code has
     // already chosen its class, so the block's reader for it leaves it out.
-    expectExactOptions(readLeaseOptionsFromConfig(Config.parseString(`
+    expectExactOptions(
+      readLeaseOptionsFromConfig(
+        Config.parseString(`
       actor-ts.coordination.lease { backend = kubernetes, ttl = 30s }
-    `)), { ttlMs: 30_000 });
+    `),
+      ),
+      { ttlMs: 30_000 },
+    );
   });
 
   test.each([
@@ -175,16 +176,19 @@ describe('readLeaseOptionsFromConfig', () => {
     // believing it is in force.
     const config = Config.parseString(`actor-ts.coordination.lease.${leaf} = ${value}`);
     expect(() => readLeaseOptionsFromConfig(config)).toThrow(ConfigError);
-    expect(() => readLeaseOptionsFromConfig(config))
-      .toThrow(new RegExp(`^actor-ts\\.coordination\\.lease\\.${leaf} is read by nothing`));
+    expect(() => readLeaseOptionsFromConfig(config)).toThrow(
+      new RegExp(`^actor-ts\\.coordination\\.lease\\.${leaf} is read by nothing`),
+    );
     expect(() => readLeaseOptionsFromConfig(config)).toThrow(route);
   });
 
   test('a lease built in code refuses them too, from its application.conf', () => {
-    expect(() => withApplicationConf(
-      'actor-ts.coordination.lease { ttl = 30s, owner = "pod-1" }',
-      () => new InMemoryLease({ name: 'refusing-lease', owner: 'pod-2' }),
-    )).toThrow(/actor-ts\.coordination\.lease\.owner is read by nothing/);
+    expect(() =>
+      withApplicationConf(
+        'actor-ts.coordination.lease { ttl = 30s, owner = "pod-1" }',
+        () => new InMemoryLease({ name: 'refusing-lease', owner: 'pod-2' }),
+      ),
+    ).toThrow(/actor-ts\.coordination\.lease\.owner is read by nothing/);
   });
 });
 
@@ -256,10 +260,7 @@ describe('readKubernetesLeaseOptionsFromConfig', () => {
     const config = Config.parseString(`
       actor-ts.coordination.lease.kubernetes { namespace = "from-config", operation-timeout = 4s }
     `);
-    const resolved = withKubernetesLeaseConfigDefaults(
-      { name: 'x', owner: 'o', ttlMs: 5_000, namespace: 'from-code' },
-      config,
-    );
+    const resolved = withKubernetesLeaseConfigDefaults({ name: 'x', owner: 'o', ttlMs: 5_000, namespace: 'from-code' }, config);
     expect(resolved.namespace).toBe('from-code');
     expect(resolved.operationTimeoutMs).toBe(4_000);
   });
@@ -278,10 +279,12 @@ describe('the lease constructors actually read the block (#859)', () => {
   });
 
   test('a bad value in a config file is rejected exactly like a bad one in code', () => {
-    expect(() => withApplicationConf(
-      'actor-ts.coordination.lease { ttl = 30s, renewal-interval = -1s }',
-      () => new InMemoryLease({ name: 'rejected-lease', owner: 'pod-1' }),
-    )).toThrow(/renewalIntervalMs/);
+    expect(() =>
+      withApplicationConf(
+        'actor-ts.coordination.lease { ttl = 30s, renewal-interval = -1s }',
+        () => new InMemoryLease({ name: 'rejected-lease', owner: 'pod-1' }),
+      ),
+    ).toThrow(/renewalIntervalMs/);
   });
 
   test('KubernetesLease takes its namespace and bounds from application.conf', async () => {
@@ -291,24 +294,25 @@ describe('the lease constructors actually read the block (#859)', () => {
          namespace             = "from-config"
          lease-name-max-length = 32
        }`,
-      () => new KubernetesLease(KubernetesLeaseOptions.create()
-        .withName(`singleton-${'y'.repeat(200)}`)
-        .withOwner('pod-1')
-        .withTtlMs(5_000)
-        .withApiServerUrl('https://kubernetes.test')
-        .withAuthToken('test-token')
-        .withCaCert('<<test-ca-cert>>')
-        .withAcquireRetries(1)
-        .withClient({
-          async request(_credentials, options) {
-            requested.push(options.path);
-            // 404 to the GET, 409 to the CREATE — the shortest path through
-            // one acquire pass that touches both without modelling any state.
-            return options.method === 'GET'
-              ? { status: 404, body: { code: 404 } }
-              : { status: 409, body: { code: 409 } };
-          },
-        })),
+      () =>
+        new KubernetesLease(
+          KubernetesLeaseOptions.create()
+            .withName(`singleton-${'y'.repeat(200)}`)
+            .withOwner('pod-1')
+            .withTtlMs(5_000)
+            .withApiServerUrl('https://kubernetes.test')
+            .withAuthToken('test-token')
+            .withCaCert('<<test-ca-cert>>')
+            .withAcquireRetries(1)
+            .withClient({
+              async request(_credentials, options) {
+                requested.push(options.path);
+                // 404 to the GET, 409 to the CREATE — the shortest path through
+                // one acquire pass that touches both without modelling any state.
+                return options.method === 'GET' ? { status: 404, body: { code: 404 } } : { status: 409, body: { code: 409 } };
+              },
+            }),
+        ),
     );
     await lease.acquire();
 
@@ -427,17 +431,22 @@ describe('mount paths and an explicit API server are still all-or-nothing (#599,
   });
 
   test('a redirected path from a config file is refused just the same', () => {
-    expect(() => withApplicationConf(
-      'actor-ts.coordination.lease.kubernetes.token-path = "/etc/sa/token"',
-      () => new KubernetesLease(KubernetesLeaseOptions.create()
-        .withName('lease')
-        .withNamespace('actors')
-        .withOwner('pod-1')
-        .withTtlMs(5_000)
-        .withApiServerUrl('https://k8s.example.internal')
-        .withAuthToken('token')
-        .withCaCert('<<ca>>')),
-    )).toThrow(/tokenPath/);
+    expect(() =>
+      withApplicationConf(
+        'actor-ts.coordination.lease.kubernetes.token-path = "/etc/sa/token"',
+        () =>
+          new KubernetesLease(
+            KubernetesLeaseOptions.create()
+              .withName('lease')
+              .withNamespace('actors')
+              .withOwner('pod-1')
+              .withTtlMs(5_000)
+              .withApiServerUrl('https://k8s.example.internal')
+              .withAuthToken('token')
+              .withCaCert('<<ca>>'),
+          ),
+      ),
+    ).toThrow(/tokenPath/);
   });
 });
 
@@ -458,14 +467,13 @@ describe('a lease reads the Config it is handed, and nothing else (#1454)', () =
   const expiryOf = (scheduler: ManualScheduler): number | undefined =>
     inMemoryLeaseStore.peek(leaseName, scheduler.now())?.expiresAt;
 
-  afterEach(() => { inMemoryLeaseStore._clear(); });
+  afterEach(() => {
+    inMemoryLeaseStore._clear();
+  });
 
   test('InMemoryLease takes its ttl from the handed Config', async () => {
     const scheduler = new ManualScheduler();
-    const leaseOptions = LeaseOptions.create()
-      .withName(leaseName)
-      .withOwner('pod-1')
-      .withScheduler(scheduler);
+    const leaseOptions = LeaseOptions.create().withName(leaseName).withOwner('pod-1').withScheduler(scheduler);
     // No ttlMs in code and no ACTOR_TS_CONFIG: unread, this throws `ttlMs is required`.
     const lease = new InMemoryLease(leaseOptions, Config.parseString('actor-ts.coordination.lease.ttl = 30s'));
     releasable.push(lease);
@@ -476,10 +484,7 @@ describe('a lease reads the Config it is handed, and nothing else (#1454)', () =
 
   test('InMemoryLease lets nothing from application.conf in beneath the handed Config', async () => {
     const scheduler = new ManualScheduler();
-    const leaseOptions = LeaseOptions.create()
-      .withName(leaseName)
-      .withOwner('pod-1')
-      .withScheduler(scheduler);
+    const leaseOptions = LeaseOptions.create().withName(leaseName).withOwner('pod-1').withScheduler(scheduler);
     const lease = withApplicationConf(
       'actor-ts.coordination.lease { ttl = 5s, renewal-interval = 1s }',
       () => new InMemoryLease(leaseOptions, Config.parseString('actor-ts.coordination.lease.ttl = 30s')),
@@ -510,9 +515,7 @@ describe('a lease reads the Config it is handed, and nothing else (#1454)', () =
       .withClient({
         async request(_credentials, options) {
           requested.push(options.path);
-          return options.method === 'GET'
-            ? { status: 404, body: { code: 404 } }
-            : { status: 409, body: { code: 409 } };
+          return options.method === 'GET' ? { status: 404, body: { code: 404 } } : { status: 409, body: { code: 409 } };
         },
       });
     const handed = Config.parseString(`actor-ts.coordination.lease {

@@ -37,8 +37,10 @@ class ClusterProbeActor extends Actor<Command> {
   private addressSeenInPreStart: string | null = null;
 
   override preStart(): void {
-    this.addressSeenInPreStart = this.context.cluster
-      .fold(() => null, (cluster) => cluster.selfAddress.toString());
+    this.addressSeenInPreStart = this.context.cluster.fold(
+      () => null,
+      (cluster) => cluster.selfAddress.toString(),
+    );
   }
 
   override onReceive(message: Command): void {
@@ -62,7 +64,10 @@ class ClusterProbeActor extends Actor<Command> {
     }
     return {
       hasCluster: optional.isSome(),
-      optionalAddress: optional.fold(() => null, (cluster) => cluster.selfAddress.toString()),
+      optionalAddress: optional.fold(
+        () => null,
+        (cluster) => cluster.selfAddress.toString(),
+      ),
       unwrappedAddress,
       error,
       addressSeenInPreStart: this.addressSeenInPreStart,
@@ -71,9 +76,7 @@ class ClusterProbeActor extends Actor<Command> {
 }
 
 function quietSystem(name: string): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, options);
 }
 
@@ -88,8 +91,12 @@ function clusterOptions(systemName: string, host: string, port: number): Cluster
 describe('a system that never joined a cluster', () => {
   let system: ActorSystem;
 
-  beforeAll(() => { system = quietSystem('no-cluster'); });
-  afterAll(async () => { await system.terminate(); });
+  beforeAll(() => {
+    system = quietSystem('no-cluster');
+  });
+  afterAll(async () => {
+    await system.terminate();
+  });
 
   test('reports no cluster rather than creating one', () => {
     expect(system.cluster.isSome()).toBe(false);

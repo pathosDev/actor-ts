@@ -70,7 +70,9 @@ class RuntimeSocket {
   }
 
   send(_data: string | Uint8Array): void {}
-  close(code?: number, reason?: string): void { this.closeCalls.push({ code, reason }); }
+  close(code?: number, reason?: string): void {
+    this.closeCalls.push({ code, reason });
+  }
 
   fire(event: string, payload?: unknown): void {
     for (const listener of [...(this.listeners.get(event) ?? [])]) listener(payload);
@@ -89,7 +91,9 @@ class RuntimeSocket {
     this.fire('message', { data: this.binaryType === 'arraybuffer' ? buffer : new Blob([buffer]) });
   }
 
-  get isOpen(): boolean { return (this.listeners.get('message') ?? []).length > 0; }
+  get isOpen(): boolean {
+    return (this.listeners.get('message') ?? []).length > 0;
+  }
 }
 
 const CAP_BYTES = 8;
@@ -110,7 +114,9 @@ class BinaryProbeClient extends WebsocketClientActor<WebsocketFrame, WebsocketFr
     super(clientOptions);
   }
 
-  onMessage(frame: WebsocketFrame): void { BinaryProbeClient.frames.push(frame); }
+  onMessage(frame: WebsocketFrame): void {
+    BinaryProbeClient.frames.push(frame);
+  }
   protected override onDisconnected(cause?: Error): void {
     BinaryProbeClient.disconnects.push(cause?.message);
   }
@@ -140,9 +146,7 @@ describe('WebsocketClientActor — binary inbound frames (#750 follow-up)', () =
     websocketClientConstructor.setOverride(Promise.resolve(constructor));
 
     const log = new RecordingLogger();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create(name, systemOptions);
     systems.push(system);
     system.spawn(BinaryProbeClient, 'client');
@@ -213,10 +217,10 @@ describe('WebsocketClientActor — binary inbound frames (#750 follow-up)', () =
     const { socket, log } = await connectedClient('ws-binary-unrecognised');
     for (let i = 0; i < 5; i++) socket.fire('message', { data: 42 });
 
-    await awaitCondition(
-      () => log.records.some((record) => record.message.includes('unrecognised inbound frame')),
-      { timeoutMs: 4_000, label: 'the unrecognised-frame warning was logged' },
-    );
+    await awaitCondition(() => log.records.some((record) => record.message.includes('unrecognised inbound frame')), {
+      timeoutMs: 4_000,
+      label: 'the unrecognised-frame warning was logged',
+    });
     // The channel this bug was hiding in.  A shape we cannot decode is still a
     // peer choosing how often we write a line about it, which is the same
     // unbounded log #750 closed for the oversize path — and five silent drops

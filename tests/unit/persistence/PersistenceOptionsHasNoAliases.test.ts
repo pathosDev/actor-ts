@@ -97,9 +97,7 @@ type ExportSpecifier = { readonly local: string; readonly exported: string; read
 function exportSpecifiers(source: string): ExportSpecifier[] {
   const code = withoutComments(source);
   const found: ExportSpecifier[] = [];
-  for (const [, list = '', from] of code.matchAll(
-    /\bexport\s+(?:type\s+)?\{([^}]*)\}\s*(?:from\s*['"]([^'"]+)['"])?/g,
-  )) {
+  for (const [, list = '', from] of code.matchAll(/\bexport\s+(?:type\s+)?\{([^}]*)\}\s*(?:from\s*['"]([^'"]+)['"])?/g)) {
     for (const item of list.split(',')) {
       const specifier = item.trim().replace(/^type\s+/, '');
       if (specifier === '') continue;
@@ -131,8 +129,8 @@ describe('the persistence option types carry one name each (found while #1430)',
     expect(
       published.includes('*') ? [] : declared.filter((name) => !published.includes(name)),
       `${OPTIONS_MODULE} exports types the persistence barrel does not publish. The package's \`exports\` `
-      + 'map publishes barrels only, so no consumer can import such a name: it is dead, and one that '
-      + 'repeats another name is the compatibility alias a pre-1.0 hard cut does not keep.',
+        + 'map publishes barrels only, so no consumer can import such a name: it is dead, and one that '
+        + 'repeats another name is the compatibility alias a pre-1.0 hard cut does not keep.',
     ).toEqual([]);
   });
 
@@ -143,7 +141,7 @@ describe('the persistence option types carry one name each (found while #1430)',
     expect(
       aliases,
       `${OPTIONS_MODULE} declares a type that only repeats another under a new name. An old name is `
-      + 'removed, not aliased: callers are updated in the same change, and nothing is deprecated first.',
+        + 'removed, not aliased: callers are updated in the same change, and nothing is deprecated first.',
     ).toEqual([]);
   });
 
@@ -153,9 +151,12 @@ describe('the persistence option types carry one name each (found while #1430)',
     const renames = [PERSISTENCE_BARREL, PLUGIN_CONFIG, OPTIONS_MODULE].flatMap((path) =>
       exportSpecifiers(read(path))
         .filter(({ local, exported }) => local !== exported)
-        .filter(({ local, from }) => from?.endsWith('/PersistenceOptions.js') === true
-          || KNOWN_OPTION_TYPES.some((name) => name === local))
-        .map(({ local, exported }) => `${path}: ${local} as ${exported}`));
+        .filter(
+          ({ local, from }) =>
+            from?.endsWith('/PersistenceOptions.js') === true || KNOWN_OPTION_TYPES.some((name) => name === local),
+        )
+        .map(({ local, exported }) => `${path}: ${local} as ${exported}`),
+    );
     expect(renames).toEqual([]);
   });
 
@@ -171,10 +172,9 @@ describe('the persistence option types carry one name each (found while #1430)',
       named.filter((path) => !existsSync(join(REPOSITORY_ROOT, dirname(PLUGIN_CONFIG), path.replace(/\.js$/, '.ts')))),
       `${PLUGIN_CONFIG} tells its reader about a module that does not exist.`,
     ).toEqual([]);
-    expect(
-      named,
-      `${PLUGIN_CONFIG}'s comment no longer names the module the option types are re-exported from.`,
-    ).toContain('../PersistenceOptions.js');
+    expect(named, `${PLUGIN_CONFIG}'s comment no longer names the module the option types are re-exported from.`).toContain(
+      '../PersistenceOptions.js',
+    );
   });
 });
 
@@ -191,7 +191,7 @@ describe('the alias readers — what they see', () => {
       '  Kept ;',
       'export interface Hollow extends Kept {}',
       'export interface Shaped extends Kept { readonly c: boolean }',
-      'export type Union = | { readonly mode: \'none\' } | Kept;',
+      "export type Union = | { readonly mode: 'none' } | Kept;",
     ].join('\n');
     expect(declaredTypes(fixture)).toEqual([
       { name: 'Kept', repeats: undefined },
@@ -227,7 +227,10 @@ describe('the alias readers — what they see', () => {
       'export type Alias =',
       '  Kept;',
     ].join('\n');
-    const expected = [{ name: 'Kept', repeats: undefined }, { name: 'Alias', repeats: 'Kept' }];
+    const expected = [
+      { name: 'Kept', repeats: undefined },
+      { name: 'Alias', repeats: 'Kept' },
+    ];
     expect(declaredTypes(lineFeed)).toEqual(expected);
     expect(declaredTypes(lineFeed.replaceAll('\n', '\r\n'))).toEqual(expected);
   });

@@ -35,7 +35,6 @@ import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../src/Actor.js';
 import { KeepMajority } from '../../src/cluster/downing/index.js';
 import type { NodeAddress } from '../../src/cluster/NodeAddress.js';
-import { ClusterSharding } from '../../src/cluster/sharding/ClusterSharding.js';
 import { hashShardId } from '../../src/cluster/sharding/ShardAllocator.js';
 import { StartShardingOptions } from '../../src/cluster/sharding/StartShardingOptions.js';
 import { ShardedDaemonProcess } from '../../src/cluster/sharding/ShardedDaemonProcess.js';
@@ -94,7 +93,7 @@ function cachesShardHomeOn(region: ActorRef<Command>, node: string): boolean {
     getCell?: () => { actor?: { shardHomeNodes: Map<number, { toString(): string }> } };
   };
   const homes = internal.getCell?.().actor?.shardHomeNodes;
-  if (!homes) return true;                    // not materialised yet — not ready
+  if (!homes) return true; // not materialised yet — not ready
   return [...homes.values()].some((address) => address.toString() === node);
 }
 
@@ -117,8 +116,12 @@ function registeredRegionCount(spec: MultiNodeSpec, role: string, typeName: stri
 
 /** The status `observer`'s view holds for the member at `address`, or `absent` once it is gone. */
 function statusOn(spec: MultiNodeSpec, observer: string, address: NodeAddress): string {
-  return spec.clusterFor(observer).getMembers()
-    .find((member) => member.address.equals(address))?.status ?? 'absent';
+  return (
+    spec
+      .clusterFor(observer)
+      .getMembers()
+      .find((member) => member.address.equals(address))?.status ?? 'absent'
+  );
 }
 
 /**
@@ -148,9 +151,7 @@ function shardHomeNodes(spec: MultiNodeSpec, role: string, typeName: string): Ma
   return homes;
 }
 
-function startRegion(
-  spec: MultiNodeSpec, role: string,
-): ActorRef<Command> {
+function startRegion(spec: MultiNodeSpec, role: string): ActorRef<Command> {
   const shardingOptions = StartShardingOptions.create<Command>()
     .withTypeName('entity')
     .withEntityActor(Entity)
@@ -171,11 +172,7 @@ describe('multi-node sharding failover', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const regions: Record<'a' | 'b' | 'c', ActorRef<Command>> = {
         a: startRegion(spec, 'a'),
@@ -199,10 +196,7 @@ describe('multi-node sharding failover', () => {
       const crashedAddress = spec.addressFor('a').toString();
       await spec.crash('a');
 
-      await Promise.all([
-        spec.awaitMembers('b', 2, 5_000),
-        spec.awaitMembers('c', 2, 5_000),
-      ]);
+      await Promise.all([spec.awaitMembers('b', 2, 5_000), spec.awaitMembers('c', 2, 5_000)]);
       // Wait for the querying region to have dropped the homes it cached on
       // the dead leader — the state the round below actually needs, and the
       // one the 500 ms sleep was standing in for.  Measured at ~230 ms on an
@@ -210,14 +204,11 @@ describe('multi-node sharding failover', () => {
       // it fell short the first `post-` ask timed out at 5 s while the other
       // fifteen answered in under a millisecond, which reads as a
       // re-allocation bug rather than as a test that resumed too early.
-      await awaitCondition(
-        () => !cachesShardHomeOn(regions.b, crashedAddress),
-        {
-          timeoutMs: 15_000,
-          intervalMs: 10,
-          label: 'the querying region dropped every shard home on the crashed leader',
-        },
-      );
+      await awaitCondition(() => !cachesShardHomeOn(regions.b, crashedAddress), {
+        timeoutMs: 15_000,
+        intervalMs: 10,
+        label: 'the querying region dropped every shard home on the crashed leader',
+      });
 
       // Asks on the survivors must continue to succeed.  Some shards
       // may have been homed on the dead leader and need re-allocation —
@@ -241,11 +232,7 @@ describe('multi-node sharding failover', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const regions = {
         a: startRegion(spec, 'a'),
@@ -260,9 +247,7 @@ describe('multi-node sharding failover', () => {
 
       // Start a batch of 32 asks against region 'a', then crash 'c' during
       // the batch.  Expectation: every ask eventually returns 'pong'.
-      const inflight = Array.from({ length: 32 }, (_, i) =>
-        regions.a.ask<string>({ id: `mid-${i}`, kind: 'ping' }, 8_000),
-      );
+      const inflight = Array.from({ length: 32 }, (_, i) => regions.a.ask<string>({ id: `mid-${i}`, kind: 'ping' }, 8_000));
 
       // Crash 'c' shortly after issuing — some asks land on shards that
       // were homed on c, and must be re-routed by the survivors.  The delay
@@ -301,11 +286,7 @@ describe('multi-node sharding failover', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const regions = {
         a: startRegion(spec, 'a'),
@@ -332,14 +313,11 @@ describe('multi-node sharding failover', () => {
       // whose node is not up is never handed a shard, so none of these can be
       // homed on the node just cut off (#1467).
       const cutOff = spec.addressFor('c');
-      await awaitCondition(
-        () => statusOn(spec, 'a', cutOff) !== 'up' && statusOn(spec, 'b', cutOff) !== 'up',
-        {
-          timeoutMs: 5_000,
-          intervalMs: 10,
-          label: 'neither survivor sees the partitioned node as up',
-        },
-      );
+      await awaitCondition(() => statusOn(spec, 'a', cutOff) !== 'up' && statusOn(spec, 'b', cutOff) !== 'up', {
+        timeoutMs: 5_000,
+        intervalMs: 10,
+        label: 'neither survivor sees the partitioned node as up',
+      });
 
       // Survivors continue to serve.
       for (let i = 0; i < 8; i++) {
@@ -355,14 +333,11 @@ describe('multi-node sharding failover', () => {
       // `awaitMembers` counts `up` members and is satisfied by an unreachable
       // one already.  We still call heal to verify the harness doesn't throw,
       // and that the survivors stay healthy.
-      await awaitCondition(
-        () => statusOn(spec, 'a', cutOff) === 'absent' && statusOn(spec, 'b', cutOff) === 'absent',
-        {
-          timeoutMs: 5_000,
-          intervalMs: 10,
-          label: 'both survivors removed the partitioned node',
-        },
-      );
+      await awaitCondition(() => statusOn(spec, 'a', cutOff) === 'absent' && statusOn(spec, 'b', cutOff) === 'absent', {
+        timeoutMs: 5_000,
+        intervalMs: 10,
+        label: 'both survivors removed the partitioned node',
+      });
       spec.heal('a', 'c');
       spec.heal('b', 'c');
       // A fixed sleep is the right tool here: the assertion is that healing
@@ -384,11 +359,7 @@ describe('multi-node sharding failover', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const regions = {
         a: startRegion(spec, 'a'),
@@ -416,7 +387,9 @@ describe('multi-node sharding failover', () => {
           try {
             await regions.a.ask<string>({ id: `churn-${i % 16}`, kind: 'ping' }, 4_000);
             replies++;
-          } catch { failures++; }
+          } catch {
+            failures++;
+          }
           issued++;
           // Pacing, not a wait on an outcome: it spreads the 60 asks over the
           // churn window instead of firing them in one event-loop burst.  The
@@ -435,7 +408,7 @@ describe('multi-node sharding failover', () => {
         timeoutMs: 5_000,
         label: 'burst driver issued 8 asks before the graceful leave',
       });
-      await spec.leave('c');                                 // graceful
+      await spec.leave('c'); // graceful
       await spec.awaitMembers('a', 2, 4_000);
       await driver;
 
@@ -468,11 +441,7 @@ describe('multi-node sharding failover', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       // Track every preStart by daemon index — so we can see
       // "daemon 4 was hosted on B, then re-spawned somewhere else after
@@ -485,9 +454,18 @@ describe('multi-node sharding failover', () => {
       };
 
       class Daemon extends Actor<{ kind: 'noop' }> {
-        constructor(private readonly index: number, private readonly where: string) { super(); }
-        override preStart(): void { recordStart(this.index, this.where); }
-        override onReceive(): void { /* daemons just need to exist */ }
+        constructor(
+          private readonly index: number,
+          private readonly where: string,
+        ) {
+          super();
+        }
+        override preStart(): void {
+          recordStart(this.index, this.where);
+        }
+        override onReceive(): void {
+          /* daemons just need to exist */
+        }
       }
 
       // 6 daemons across 3 nodes — at least 2 per node by LeastShard.
@@ -496,10 +474,7 @@ describe('multi-node sharding failover', () => {
           .withName('workers')
           .withNumDaemons(6)
           .withActorFor((i) => () => new Daemon(i, role));
-        ShardedDaemonProcess.init(
-          spec.systemFor(role), spec.clusterFor(role),
-          daemonOptions,
-        );
+        ShardedDaemonProcess.init(spec.systemFor(role), spec.clusterFor(role), daemonOptions);
       }
 
       const latestHostOf = (index: number): string | undefined => {
@@ -526,28 +501,23 @@ describe('multi-node sharding failover', () => {
       // registered first, and `rebalance-interval` then moves them out.  This
       // case needs 'c' to actually host something before it crashes 'c', so it
       // has to wait for the converged distribution rather than assume it.
-      await awaitCondition(
-        () => startsByIndex.size === 6 && hostsInUse().size === 3,
-        {
-          timeoutMs: 20_000,
-          intervalMs: 25,
-          label: 'all six daemons started and spread over all three nodes',
-        },
-      );
+      await awaitCondition(() => startsByIndex.size === 6 && hostsInUse().size === 3, {
+        timeoutMs: 20_000,
+        intervalMs: 25,
+        label: 'all six daemons started and spread over all three nodes',
+      });
       expect(startsByIndex.size).toBe(6);
 
       // Snapshot which indices are hosted where, then crash 'c'.
       const initialHosts = new Map<number, string>();
       for (const [index, list] of startsByIndex) initialHosts.set(index, list[list.length - 1]!);
       const onC = Array.from(initialHosts.entries())
-        .filter(([_, where]) => where === 'c').map(([index]) => index);
-      expect(onC.length).toBeGreaterThan(0);  // c had at least one daemon
+        .filter(([_, where]) => where === 'c')
+        .map(([index]) => index);
+      expect(onC.length).toBeGreaterThan(0); // c had at least one daemon
 
       await spec.crash('c');
-      await Promise.all([
-        spec.awaitMembers('a', 2, 5_000),
-        spec.awaitMembers('b', 2, 5_000),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 2, 5_000), spec.awaitMembers('b', 2, 5_000)]);
 
       // The daemons that lived on 'c' must reappear on a survivor.
       // The budget covers the rebalance + handoff window; a healthy run
@@ -557,14 +527,11 @@ describe('multi-node sharding failover', () => {
         // hosts[0] was the original; we want a later entry on a or b.
         return hosts.slice(1).some((h) => h === 'a' || h === 'b');
       };
-      await awaitCondition(
-        () => onC.every((index) => respawnedOnSurvivor(index)),
-        {
-          timeoutMs: 8_000,
-          intervalMs: 50,
-          label: 'every daemon hosted on the crashed node respawned on a survivor',
-        },
-      );
+      await awaitCondition(() => onC.every((index) => respawnedOnSurvivor(index)), {
+        timeoutMs: 8_000,
+        intervalMs: 50,
+        label: 'every daemon hosted on the crashed node respawned on a survivor',
+      });
 
       for (const index of onC) {
         expect(respawnedOnSurvivor(index)).toBe(true);
@@ -589,11 +556,7 @@ describe('multi-node sharding failover', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const regions = {
         a: startRegion(spec, 'a'),
@@ -616,14 +579,11 @@ describe('multi-node sharding failover', () => {
       const cutOff = spec.addressFor('c');
       spec.partition('a', 'c');
       spec.partition('b', 'c');
-      await awaitCondition(
-        () => statusOn(spec, 'a', cutOff) === 'unreachable' && statusOn(spec, 'b', cutOff) === 'unreachable',
-        {
-          timeoutMs: 5_000,
-          intervalMs: 10,
-          label: 'both survivors see the partitioned node as unreachable',
-        },
-      );
+      await awaitCondition(() => statusOn(spec, 'a', cutOff) === 'unreachable' && statusOn(spec, 'b', cutOff) === 'unreachable', {
+        timeoutMs: 5_000,
+        intervalMs: 10,
+        label: 'both survivors see the partitioned node as unreachable',
+      });
 
       // Twelve entities nobody has asked for yet, at once, through a's region.
       // Under the default strategy over all three nodes a shard goes to the
@@ -632,16 +592,12 @@ describe('multi-node sharding failover', () => {
       // for a shard the old candidate set would have homed there.
       const ids = Array.from({ length: 12 }, (_, i) => `parked-${i}`);
       expect(ids.some((id) => hashShardId(id, 16) % 3 === 2)).toBe(true);
-      const replies = await Promise.allSettled(
-        ids.map((id) => regions.a.ask<string>({ id, kind: 'ping' }, 4_000)),
-      );
+      const replies = await Promise.allSettled(ids.map((id) => regions.a.ask<string>({ id, kind: 'ping' }, 4_000)));
 
       const unanswered = ids.filter((_, index) => replies[index]!.status !== 'fulfilled');
       expect(unanswered).toEqual([]);
       const homes = shardHomeNodes(spec, 'a', 'entity');
-      const homedOnCutOff = ids
-        .map((id) => hashShardId(id, 16))
-        .filter((shardId) => homes.get(shardId) === cutOff.toString());
+      const homedOnCutOff = ids.map((id) => hashShardId(id, 16)).filter((shardId) => homes.get(shardId) === cutOff.toString());
       expect(homedOnCutOff).toEqual([]);
       // Still parked at the end: the case is the undecided node, not a removal.
       expect(statusOn(spec, 'a', cutOff)).toBe('unreachable');

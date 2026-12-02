@@ -464,10 +464,7 @@ export const OBJECT_STORAGE_DURABLE_STATE_NAMESPACE = 'state/';
  * single namespace, and this is the list it strips to recover the same
  * `persistenceId` either way.
  */
-export const OBJECT_STORAGE_KEY_NAMESPACES = [
-  OBJECT_STORAGE_SNAPSHOT_NAMESPACE,
-  OBJECT_STORAGE_DURABLE_STATE_NAMESPACE,
-] as const;
+export const OBJECT_STORAGE_KEY_NAMESPACES = [OBJECT_STORAGE_SNAPSHOT_NAMESPACE, OBJECT_STORAGE_DURABLE_STATE_NAMESPACE] as const;
 
 /**
  * Leaf name of a durable-state object — the single key each `persistenceId`
@@ -527,8 +524,7 @@ export const MAX_REPLICA_ID_LENGTH = 255;
  * fixed number small enough to be a useful bound would reject honest peers
  * whose replica id sits near {@link MAX_REPLICA_ID_LENGTH}.
  */
-export const MAX_REPLICATED_EVENT_ID_LENGTH =
-  MAX_REPLICA_ID_LENGTH + 1 + REPLICATED_EVENT_ID_ENTROPY_CHARACTERS;
+export const MAX_REPLICATED_EVENT_ID_LENGTH = MAX_REPLICA_ID_LENGTH + 1 + REPLICATED_EVENT_ID_ENTROPY_CHARACTERS;
 
 /**
  * Most vector-clock entries a peer-supplied replicated envelope may carry.

@@ -34,19 +34,8 @@
  * mechanism (DNS SRV / K8s API); this example uses InMemoryTransport
  * because it's standalone.
  */
-import {
-  Actor,
-  ActorSystem,
-  CoordinatedShutdownId,
-  Phases,
-} from '../../src/index.js';
-import {
-  Cluster,
-  ClusterOptions,
-  InMemoryTransport,
-  NodeAddress,
-  StartSingletonOptions,
-} from '../../src/cluster/index.js';
+import { Actor, ActorSystem, CoordinatedShutdownId, Phases } from '../../src/index.js';
+import { Cluster, ClusterOptions, InMemoryTransport, NodeAddress, StartSingletonOptions } from '../../src/cluster/index.js';
 import { KubernetesLease } from '../../src/coordination/leases/KubernetesLease.js';
 import { KubernetesLeaseOptions } from '../../src/coordination/leases/KubernetesLeaseOptions.js';
 import { attachDevTools } from '../devtools.js';
@@ -102,10 +91,7 @@ async function main(): Promise<void> {
     if (!K8S_API_URL || !K8S_TOKEN || !K8S_CA_CERT) {
       throw new Error('out-of-cluster mode needs K8S_API_URL + K8S_TOKEN + K8S_CA_CERT together');
     }
-    leaseOptions
-      .withApiServerUrl(K8S_API_URL)
-      .withAuthToken(K8S_TOKEN)
-      .withCaCert(K8S_CA_CERT);
+    leaseOptions.withApiServerUrl(K8S_API_URL).withAuthToken(K8S_TOKEN).withCaCert(K8S_CA_CERT);
   }
   const lease = new KubernetesLease(leaseOptions);
 
@@ -126,14 +112,10 @@ async function main(): Promise<void> {
   // acquire it immediately instead of waiting out the lease TTL.  Stating
   // that as a phase task is what guarantees the order — `cluster-leave` runs
   // after `before-cluster-shutdown`, always.
-  system.extension(CoordinatedShutdownId).addTask(
-    Phases.BeforeClusterShutdown,
-    'release-cron-lease',
-    () => {
-      console.log(`\n[${POD_NAME}] releasing the lease`);
-      cluster.singleton.stop('cron');   // releases the lease + stops the manager
-    },
-  );
+  system.extension(CoordinatedShutdownId).addTask(Phases.BeforeClusterShutdown, 'release-cron-lease', () => {
+    console.log(`\n[${POD_NAME}] releasing the lease`);
+    cluster.singleton.stop('cron'); // releases the lease + stops the manager
+  });
 
   await system.runUntilTerminated();
 }

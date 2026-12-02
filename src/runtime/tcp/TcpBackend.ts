@@ -143,21 +143,20 @@ export function toPeerCertificate(raw: unknown): PeerCertificate | undefined {
   if (Object.keys(certificate).length === 0) return undefined;
 
   const commonName = typeof certificate.subject?.CN === 'string' ? certificate.subject.CN : undefined;
-  const subjectAlternativeNames = typeof certificate.subjectaltname === 'string'
-    ? certificate.subjectaltname
-      .split(',')
-      .map((entry) => entry.trim())
-      .filter((entry) => entry.length > 0)
-      .map((entry) => {
-        const separator = entry.indexOf(':');
-        return separator < 0 ? entry : entry.slice(separator + 1).trim();
-      })
-    : [];
+  const subjectAlternativeNames =
+    typeof certificate.subjectaltname === 'string'
+      ? certificate.subjectaltname
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter((entry) => entry.length > 0)
+          .map((entry) => {
+            const separator = entry.indexOf(':');
+            return separator < 0 ? entry : entry.slice(separator + 1).trim();
+          })
+      : [];
 
   if (commonName === undefined && subjectAlternativeNames.length === 0) return undefined;
-  return commonName === undefined
-    ? { subjectAlternativeNames }
-    : { commonName, subjectAlternativeNames };
+  return commonName === undefined ? { subjectAlternativeNames } : { commonName, subjectAlternativeNames };
 }
 
 export interface TcpSocketHandlers {
@@ -296,52 +295,49 @@ export function holdsCertificate(ca: unknown): boolean {
  * works: without a certificate there is nothing to present, so there is no
  * handshake to have.
  */
-export function assertListenerTlsIsCoherent(
-  tls: TlsTransportOptionsType,
-  runtime: 'Node.js' | 'Bun' | 'Deno',
-): void {
+export function assertListenerTlsIsCoherent(tls: TlsTransportOptionsType, runtime: 'Node.js' | 'Bun' | 'Deno'): void {
   const hasCertificate = carriesMaterial(tls.cert);
   const hasKey = carriesMaterial(tls.key);
   if (hasCertificate !== hasKey) {
     const present = hasCertificate ? 'cert' : 'key';
     const absent = hasCertificate ? 'key' : 'cert';
     throw new Error(
-      `TLS transport: \`${present}\` is set on this listener but \`${absent}\` is not, so there ` +
-      'is no usable server credential and the listener would bind in PLAINTEXT while the same ' +
-      'configuration still dials out over TLS. Supply both halves, or omit `tls` entirely for a ' +
-      'deliberately plaintext listener. Both fields take the certificate material itself — PEM ' +
-      'contents or DER bytes — not a path to a file.',
+      `TLS transport: \`${present}\` is set on this listener but \`${absent}\` is not, so there `
+        + 'is no usable server credential and the listener would bind in PLAINTEXT while the same '
+        + 'configuration still dials out over TLS. Supply both halves, or omit `tls` entirely for a '
+        + 'deliberately plaintext listener. Both fields take the certificate material itself — PEM '
+        + 'contents or DER bytes — not a path to a file.',
     );
   }
   if (!hasCertificate) {
     throw new Error(
-      'TLS transport: a `tls` option was supplied to this listener but it carries no `cert` and ' +
-      'no `key`, so the listener has nothing to present and would bind in PLAINTEXT. A `ca` ' +
-      'authenticates the peers this node dials; it cannot serve inbound connections. Supply the ' +
-      'server certificate and its key, or omit `tls` entirely for a plaintext listener.',
+      'TLS transport: a `tls` option was supplied to this listener but it carries no `cert` and '
+        + 'no `key`, so the listener has nothing to present and would bind in PLAINTEXT. A `ca` '
+        + 'authenticates the peers this node dials; it cannot serve inbound connections. Supply the '
+        + 'server certificate and its key, or omit `tls` entirely for a plaintext listener.',
     );
   }
   if (tls.ca !== undefined && !holdsCertificate(tls.ca)) {
     throw new Error(
-      'TLS transport: `ca` is set on this listener but holds no certificate — it is empty, blank or null, ' +
-      'which is what an empty secret or an unset variable reads as. Supply the CA bundle that signs your ' +
-      'peers\' certificates, or leave `ca` unset for one-way TLS.',
+      'TLS transport: `ca` is set on this listener but holds no certificate — it is empty, blank or null, '
+        + 'which is what an empty secret or an unset variable reads as. Supply the CA bundle that signs your '
+        + "peers' certificates, or leave `ca` unset for one-way TLS.",
     );
   }
   if (tls.requestClientCert === true && tls.ca === undefined) {
     throw new Error(
-      'TLS transport: requestClientCert is true but no `ca` was supplied, so there is ' +
-      'nothing to validate peer certificates against. Provide the CA bundle that signs ' +
-      'your cluster\'s peer certificates, or set requestClientCert: false for one-way TLS.',
+      'TLS transport: requestClientCert is true but no `ca` was supplied, so there is '
+        + 'nothing to validate peer certificates against. Provide the CA bundle that signs '
+        + "your cluster's peer certificates, or set requestClientCert: false for one-way TLS.",
     );
   }
   if (runtime === 'Deno' && requiresClientCertificate(tls)) {
     throw new Error(
-      'TLS transport: this node cannot HOST an mTLS listener on Deno — `Deno.listenTls` takes ' +
-      'only a cert and key, with no way to request or verify a client certificate, so the ' +
-      'listener would authenticate nobody. A Deno node can still JOIN an mTLS cluster: it ' +
-      'presents its own `cert`/`key` when dialling. Host the listener on Node.js or Bun, or ' +
-      'set requestClientCert: false to accept one-way TLS with no peer authentication.',
+      'TLS transport: this node cannot HOST an mTLS listener on Deno — `Deno.listenTls` takes '
+        + 'only a cert and key, with no way to request or verify a client certificate, so the '
+        + 'listener would authenticate nobody. A Deno node can still JOIN an mTLS cluster: it '
+        + 'presents its own `cert`/`key` when dialling. Host the listener on Node.js or Bun, or '
+        + 'set requestClientCert: false to accept one-way TLS with no peer authentication.',
     );
   }
 }
@@ -372,8 +368,8 @@ export function assertDialCredentialIsWhole(tls: TlsTransportOptionsType): void 
   const absent = presentsCertificate ? 'key' : 'cert';
   throw new Error(
     `TLS transport: \`${present}\` is set on this dial but \`${absent}\` is not — half a client credential `
-    + 'is no credential, and the dial would silently fall back to one-way TLS. Supply both, or neither '
-    + 'for one-way TLS (`ca` alone authenticates the server).',
+      + 'is no credential, and the dial would silently fall back to one-way TLS. Supply both, or neither '
+      + 'for one-way TLS (`ca` alone authenticates the server).',
   );
 }
 

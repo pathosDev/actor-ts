@@ -38,18 +38,26 @@ export class ScriptedLease implements Lease {
     this.releases++;
   }
 
-  checkAlive(): boolean { return this.held; }
+  checkAlive(): boolean {
+    return this.held;
+  }
 
   onLost(handler: (reason: string) => void): () => void {
     this.lostHandlers.add(handler);
-    return () => { this.lostHandlers.delete(handler); };
+    return () => {
+      this.lostHandlers.delete(handler);
+    };
   }
 
   /** How many `acquire()` calls are waiting to be settled. */
-  get pendingAcquires(): number { return this.pending.length; }
+  get pendingAcquires(): number {
+    return this.pending.length;
+  }
 
   /** How many `onLost` handlers are subscribed. */
-  get lostListeners(): number { return this.lostHandlers.size; }
+  get lostListeners(): number {
+    return this.lostHandlers.size;
+  }
 
   /** Let the oldest waiting `acquire()` succeed. */
   grant(): void {

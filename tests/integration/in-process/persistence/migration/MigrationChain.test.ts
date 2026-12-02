@@ -8,19 +8,27 @@ type DepositedV3 = { kind: 'deposited'; cents: number; currency: 'USD' | 'EUR' }
 
 describe('MigrationChain — happy path', () => {
   test('single step v1 → v2 (additive)', () => {
-    const chain = MigrationChain.for<DepositedV2>('BankAccount.Deposited', 2)
-      .add({ fromVersion: 1, toVersion: 2,
-             upcast: (version: DepositedV1): DepositedV2 => ({ ...version, currency: 'USD' }) });
+    const chain = MigrationChain.for<DepositedV2>('BankAccount.Deposited', 2).add({
+      fromVersion: 1,
+      toVersion: 2,
+      upcast: (version: DepositedV1): DepositedV2 => ({ ...version, currency: 'USD' }),
+    });
     const out = chain.upcast({ manifest: 'BankAccount.Deposited', version: 1, payload: { kind: 'deposited', amount: 100 } });
     expect(out).toEqual({ kind: 'deposited', amount: 100, currency: 'USD' });
   });
 
   test('two-step v1 → v2 → v3 (additive then rename)', () => {
     const chain = MigrationChain.for<DepositedV3>('BankAccount.Deposited', 3)
-      .add({ fromVersion: 1, toVersion: 2,
-             upcast: (version: DepositedV1): DepositedV2 => ({ ...version, currency: 'USD' }) })
-      .add({ fromVersion: 2, toVersion: 3,
-             upcast: (version: DepositedV2): DepositedV3 => ({ kind: version.kind, cents: version.amount * 100, currency: version.currency }) });
+      .add({ fromVersion: 1, toVersion: 2, upcast: (version: DepositedV1): DepositedV2 => ({ ...version, currency: 'USD' }) })
+      .add({
+        fromVersion: 2,
+        toVersion: 3,
+        upcast: (version: DepositedV2): DepositedV3 => ({
+          kind: version.kind,
+          cents: version.amount * 100,
+          currency: version.currency,
+        }),
+      });
     const out = chain.upcast({ manifest: 'BankAccount.Deposited', version: 1, payload: { kind: 'deposited', amount: 5 } });
     expect(out).toEqual({ kind: 'deposited', cents: 500, currency: 'USD' });
   });
@@ -33,9 +41,11 @@ describe('MigrationChain — happy path', () => {
   });
 
   test('skip-step (v1 → v3 in one jump) is allowed if registered', () => {
-    const chain = MigrationChain.for<DepositedV3>('BankAccount.Deposited', 3)
-      .add({ fromVersion: 1, toVersion: 3,
-             upcast: (version: DepositedV1): DepositedV3 => ({ kind: version.kind, cents: version.amount * 100, currency: 'USD' }) });
+    const chain = MigrationChain.for<DepositedV3>('BankAccount.Deposited', 3).add({
+      fromVersion: 1,
+      toVersion: 3,
+      upcast: (version: DepositedV1): DepositedV3 => ({ kind: version.kind, cents: version.amount * 100, currency: 'USD' }),
+    });
     const out = chain.upcast({ manifest: 'BankAccount.Deposited', version: 1, payload: { kind: 'deposited', amount: 7 } });
     expect(out).toEqual({ kind: 'deposited', cents: 700, currency: 'USD' });
   });
@@ -43,8 +53,11 @@ describe('MigrationChain — happy path', () => {
 
 describe('MigrationChain — error paths', () => {
   test('manifest mismatch throws MigrationError', () => {
-    const chain = MigrationChain.for<DepositedV2>('BankAccount.Deposited', 2)
-      .add({ fromVersion: 1, toVersion: 2, upcast: (version: DepositedV1) => ({ ...version, currency: 'USD' as const }) });
+    const chain = MigrationChain.for<DepositedV2>('BankAccount.Deposited', 2).add({
+      fromVersion: 1,
+      toVersion: 2,
+      upcast: (version: DepositedV1) => ({ ...version, currency: 'USD' as const }),
+    });
     expect(() => chain.upcast({ manifest: 'WrongType', version: 1, payload: {} })).toThrow(MigrationError);
   });
 
@@ -57,9 +70,15 @@ describe('MigrationChain — error paths', () => {
 
   test('chain gap throws with the missing version printed', () => {
     // currentVersion = 3, registered only v2 → v3.  Stored is v1 — no step starts at v1.
-    const chain = MigrationChain.for<DepositedV3>('BankAccount.Deposited', 3)
-      .add({ fromVersion: 2, toVersion: 3,
-             upcast: (version: DepositedV2): DepositedV3 => ({ kind: version.kind, cents: version.amount * 100, currency: version.currency }) });
+    const chain = MigrationChain.for<DepositedV3>('BankAccount.Deposited', 3).add({
+      fromVersion: 2,
+      toVersion: 3,
+      upcast: (version: DepositedV2): DepositedV3 => ({
+        kind: version.kind,
+        cents: version.amount * 100,
+        currency: version.currency,
+      }),
+    });
     const err = catchThrows(() => chain.upcast({ manifest: 'BankAccount.Deposited', version: 1, payload: {} }));
     expect(err).toBeInstanceOf(MigrationError);
     expect((err as Error).message).toContain('starting at v1');
@@ -85,14 +104,18 @@ describe('MigrationChain — construction guards', () => {
   });
 
   test('rejects two steps starting at the same fromVersion', () => {
-    const chain = MigrationChain.for<DepositedV3>('X', 3)
-      .add({ fromVersion: 1, toVersion: 2, upcast: (x: any) => x });
+    const chain = MigrationChain.for<DepositedV3>('X', 3).add({ fromVersion: 1, toVersion: 2, upcast: (x: any) => x });
     expect(() => chain.add({ fromVersion: 1, toVersion: 3, upcast: (x: any) => x })).toThrow();
   });
 });
 
 function catchThrows(operation: () => unknown): unknown {
-  try { operation(); return null; } catch (e) { return e; }
+  try {
+    operation();
+    return null;
+  } catch (e) {
+    return e;
+  }
 }
 
 /* =================== #7 — rolling-deploy downcasters =================== */
@@ -100,14 +123,16 @@ function catchThrows(operation: () => unknown): unknown {
 describe('MigrationChain — downcasters (#7)', () => {
   const buildChain = (): MigrationChain<DepositedV2> =>
     MigrationChain.for<DepositedV2>('BankAccount.Deposited', 2)
-      .add({ fromVersion: 1, toVersion: 2,
-             upcast: (version: DepositedV1): DepositedV2 => ({ ...version, currency: 'USD' }) })
-      .addDown({ fromVersion: 2, toVersion: 1,
-                 downcast: (version: DepositedV2): DepositedV1 => {
-                   const { currency: _c, ...rest } = version;
-                   void _c;
-                   return rest as DepositedV1;
-                 } });
+      .add({ fromVersion: 1, toVersion: 2, upcast: (version: DepositedV1): DepositedV2 => ({ ...version, currency: 'USD' }) })
+      .addDown({
+        fromVersion: 2,
+        toVersion: 1,
+        downcast: (version: DepositedV2): DepositedV1 => {
+          const { currency: _c, ...rest } = version;
+          void _c;
+          return rest as DepositedV1;
+        },
+      });
 
   test('downcast: v2 → v1 strips fields the older version did not have', () => {
     const chain = buildChain();
@@ -129,11 +154,25 @@ describe('MigrationChain — downcasters (#7)', () => {
 
   test('downcast with chain gap throws with the missing step printed', () => {
     const chain = MigrationChain.for<DepositedV3>('BankAccount.Deposited', 3)
-      .add({ fromVersion: 2, toVersion: 3,
-             upcast: (version: DepositedV2): DepositedV3 => ({ kind: version.kind, cents: version.amount * 100, currency: version.currency }) })
+      .add({
+        fromVersion: 2,
+        toVersion: 3,
+        upcast: (version: DepositedV2): DepositedV3 => ({
+          kind: version.kind,
+          cents: version.amount * 100,
+          currency: version.currency,
+        }),
+      })
       // Only v3 → v2 registered; missing v2 → v1.
-      .addDown({ fromVersion: 3, toVersion: 2,
-                 downcast: (version: DepositedV3): DepositedV2 => ({ kind: version.kind, amount: version.cents / 100, currency: version.currency }) });
+      .addDown({
+        fromVersion: 3,
+        toVersion: 2,
+        downcast: (version: DepositedV3): DepositedV2 => ({
+          kind: version.kind,
+          amount: version.cents / 100,
+          currency: version.currency,
+        }),
+      });
     const version: DepositedV3 = { kind: 'deposited', cents: 500, currency: 'USD' };
     expect(() => chain.downcast(version, 1)).toThrow(/starting at v2/);
   });
@@ -155,7 +194,7 @@ describe('MigrationChain — downcasters (#7)', () => {
     expect(frame.payload).toEqual({ kind: 'deposited', amount: 50, currency: 'EUR' });
   });
 
-  test('addDown rejects backward steps that don\'t move backward', () => {
+  test("addDown rejects backward steps that don't move backward", () => {
     const chain = MigrationChain.for<DepositedV2>('X', 2);
     expect(() => chain.addDown({ fromVersion: 1, toVersion: 1, downcast: (x) => x })).toThrow();
     expect(() => chain.addDown({ fromVersion: 1, toVersion: 2, downcast: (x) => x })).toThrow();

@@ -9,12 +9,7 @@ import {
   MAX_STORAGE_IDENTITY_LENGTH,
   MEMBER_STATUSES,
 } from './Protocol.js';
-import type {
-  ConfigurationFactsData,
-  MemberData,
-  MemberStatus,
-  StorageIdentitiesData,
-} from './Protocol.js';
+import type { ConfigurationFactsData, MemberData, MemberStatus, StorageIdentitiesData } from './Protocol.js';
 
 /**
  * Immutable description of a cluster member at a point in time.  Member
@@ -51,13 +46,12 @@ export class Member {
     this.roles = new Set(roles);
   }
 
-  hasRole(role: string): boolean { return this.roles.has(role); }
+  hasRole(role: string): boolean {
+    return this.roles.has(role);
+  }
 
   isReachable(): boolean {
-    return this.status === 'up'
-      || this.status === 'weakly-up'
-      || this.status === 'joining'
-      || this.status === 'leaving';
+    return this.status === 'up' || this.status === 'weakly-up' || this.status === 'joining' || this.status === 'leaving';
   }
 
   toData(): MemberData {
@@ -71,18 +65,14 @@ export class Member {
     // keep gossip bytes proportional to status, not member count.
     // `storageIdentities`, `configurationFacts` and `appVersion` follow the
     // same omit-when-absent rule.
-    const withTombstoneAge = this.removedAt !== undefined
-      ? { ...data, removedAt: this.removedAt }
-      : data;
-    const withIdentities = this.storageIdentities !== undefined
-      ? { ...withTombstoneAge, storageIdentities: this.storageIdentities }
-      : withTombstoneAge;
-    const withFacts = this.configurationFacts !== undefined
-      ? { ...withIdentities, configurationFacts: this.configurationFacts }
-      : withIdentities;
-    return this.appVersion !== undefined
-      ? { ...withFacts, appVersion: this.appVersion }
-      : withFacts;
+    const withTombstoneAge = this.removedAt !== undefined ? { ...data, removedAt: this.removedAt } : data;
+    const withIdentities =
+      this.storageIdentities !== undefined
+        ? { ...withTombstoneAge, storageIdentities: this.storageIdentities }
+        : withTombstoneAge;
+    const withFacts =
+      this.configurationFacts !== undefined ? { ...withIdentities, configurationFacts: this.configurationFacts } : withIdentities;
+    return this.appVersion !== undefined ? { ...withFacts, appVersion: this.appVersion } : withFacts;
   }
 
   /**
@@ -100,7 +90,7 @@ export class Member {
     if (!isMemberStatus(data.status)) {
       throw new Error(
         `Invalid member status "${String(data.status)}" for ${JSON.stringify(data.address)} `
-        + `— expected one of ${MEMBER_STATUSES.join(', ')}`,
+          + `— expected one of ${MEMBER_STATUSES.join(', ')}`,
       );
     }
     return new Member(
@@ -122,8 +112,14 @@ export class Member {
 
   withStatus(status: MemberStatus): Member {
     return new Member(
-      this.address, status, this.version + 1, this.roles, this.removedAt,
-      this.storageIdentities, this.configurationFacts, this.appVersion,
+      this.address,
+      status,
+      this.version + 1,
+      this.roles,
+      this.removedAt,
+      this.storageIdentities,
+      this.configurationFacts,
+      this.appVersion,
     );
   }
 
@@ -137,8 +133,14 @@ export class Member {
    */
   withStorageIdentities(storageIdentities: StorageIdentitiesData): Member {
     return new Member(
-      this.address, this.status, this.version, this.roles, this.removedAt, storageIdentities,
-      this.configurationFacts, this.appVersion,
+      this.address,
+      this.status,
+      this.version,
+      this.roles,
+      this.removedAt,
+      storageIdentities,
+      this.configurationFacts,
+      this.appVersion,
     );
   }
 
@@ -159,8 +161,14 @@ export class Member {
    */
   withConfigurationFacts(configurationFacts: ConfigurationFactsData): Member {
     return new Member(
-      this.address, this.status, this.version, this.roles, this.removedAt,
-      this.storageIdentities, configurationFacts, this.appVersion,
+      this.address,
+      this.status,
+      this.version,
+      this.roles,
+      this.removedAt,
+      this.storageIdentities,
+      configurationFacts,
+      this.appVersion,
     );
   }
 
@@ -174,8 +182,14 @@ export class Member {
    */
   withAppVersion(appVersion: string | undefined): Member {
     return new Member(
-      this.address, this.status, this.version, this.roles, this.removedAt,
-      this.storageIdentities, this.configurationFacts, appVersion,
+      this.address,
+      this.status,
+      this.version,
+      this.roles,
+      this.removedAt,
+      this.storageIdentities,
+      this.configurationFacts,
+      appVersion,
     );
   }
 
@@ -189,8 +203,14 @@ export class Member {
    */
   withRemoved(removedAt: number): Member {
     return new Member(
-      this.address, 'removed', this.version + 1, this.roles, removedAt,
-      this.storageIdentities, this.configurationFacts, this.appVersion,
+      this.address,
+      'removed',
+      this.version + 1,
+      this.roles,
+      removedAt,
+      this.storageIdentities,
+      this.configurationFacts,
+      this.appVersion,
     );
   }
 
@@ -273,7 +293,10 @@ function sanitizeConfigurationFacts(data: unknown): ConfigurationFactsData | und
     if (typeof value !== 'string') continue;
     if (value.length === 0 || value.length > MAX_CONFIGURATION_FACT_VALUE_LENGTH) continue;
     Object.defineProperty(sanitized, name, {
-      value, enumerable: true, writable: true, configurable: true,
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
     });
     kept++;
   }

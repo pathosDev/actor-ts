@@ -83,14 +83,10 @@ async function report(name: string, store: { start(): Promise<void>; close(): Pr
   console.log(`${name}.statements=${JSON.stringify(executed[before])}`);
 }
 
-const journalOptions = CassandraJournalOptions.create()
-  .withContactPoints(['127.0.0.1'])
-  .withKeyspace('app');
+const journalOptions = CassandraJournalOptions.create().withContactPoints(['127.0.0.1']).withKeyspace('app');
 await report('journal', new CassandraJournal(journalOptions));
 
-const snapshotStoreOptions = CassandraSnapshotStoreOptions.create()
-  .withContactPoints(['127.0.0.1'])
-  .withKeyspace('app');
+const snapshotStoreOptions = CassandraSnapshotStoreOptions.create().withContactPoints(['127.0.0.1']).withKeyspace('app');
 await report('snapshot-store', new CassandraSnapshotStore(snapshotStoreOptions));
 
 const rememberEntitiesOptions = CassandraRememberEntitiesStoreOptions.create()

@@ -31,7 +31,9 @@ import { awaitCondition, sleep } from '../util/AwaitCondition.js';
 
 /** Stand-in for a registered service — it only has to exist and have a path. */
 class ProbeActor extends Actor {
-  override onReceive(): void { /* never receives anything in these tests */ }
+  override onReceive(): void {
+    /* never receives anything in these tests */
+  }
 }
 
 type NodeHandle = {
@@ -47,9 +49,7 @@ async function startNode(
   failureDetectorAutoDown = false,
   tombstoneTtlMs?: number,
 ): Promise<NodeHandle> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, sysOptions);
   const address = new NodeAddress(systemName, 'h', port, 'test-run');
   const clusterOptions = ClusterOptions.create()
@@ -69,8 +69,16 @@ async function startNode(
 }
 
 async function stopNode(node: NodeHandle): Promise<void> {
-  try { await node.cluster.leave(); } catch { /* */ }
-  try { await node.system.terminate(); } catch { /* */ }
+  try {
+    await node.cluster.leave();
+  } catch {
+    /* */
+  }
+  try {
+    await node.system.terminate();
+  } catch {
+    /* */
+  }
 }
 
 /**
@@ -113,9 +121,7 @@ let injectedGossipSequence = 0;
 const INJECTED_SEQUENCE_MARGIN_MS = 60_000;
 
 function nextGossipSequence(): number {
-  injectedGossipSequence = Math.max(
-    injectedGossipSequence + 1, Date.now() + INJECTED_SEQUENCE_MARGIN_MS,
-  );
+  injectedGossipSequence = Math.max(injectedGossipSequence + 1, Date.now() + INJECTED_SEQUENCE_MARGIN_MS);
   return injectedGossipSequence;
 }
 
@@ -164,10 +170,10 @@ describe('Cluster — gossip exploit defenses', () => {
 
     // Wait until A sees B as 'up'.
     await waitFor(() => {
-      const member = nodeA.cluster.getMembers().find(x => x.address.equals(nodeB.address));
+      const member = nodeA.cluster.getMembers().find((x) => x.address.equals(nodeB.address));
       return !!member && member.status === 'up';
     });
-    const beforeB = nodeA.cluster.getMembers().find(x => x.address.equals(nodeB.address));
+    const beforeB = nodeA.cluster.getMembers().find((x) => x.address.equals(nodeB.address));
     expect(beforeB?.status).toBe('up');
 
     // Forge a malicious gossip from an "attacker" address (no real
@@ -176,16 +182,18 @@ describe('Cluster — gossip exploit defenses', () => {
     const evil: InjectableGossip = {
       kind: 'gossip',
       from: attacker.toJSON(),
-      members: [{
-        address: nodeB.address.toJSON(),
-        status: 'down',
-        version: Number.MAX_SAFE_INTEGER,
-      }],
+      members: [
+        {
+          address: nodeB.address.toJSON(),
+          status: 'down',
+          version: Number.MAX_SAFE_INTEGER,
+        },
+      ],
     };
     inject(nodeA.cluster, attacker, evil);
 
     // Defense: B's status is unchanged (still up).
-    const afterB = nodeA.cluster.getMembers().find(x => x.address.equals(nodeB.address));
+    const afterB = nodeA.cluster.getMembers().find((x) => x.address.equals(nodeB.address));
     expect(afterB?.status).toBe('up');
     expect(afterB?.version).toBeLessThan(Number.MAX_SAFE_INTEGER);
   }, 10_000);
@@ -198,7 +206,7 @@ describe('Cluster — gossip exploit defenses', () => {
     nodes = [nodeA, nodeB];
 
     await waitFor(() => {
-      const member = nodeA.cluster.getMembers().find(x => x.address.equals(nodeB.address));
+      const member = nodeA.cluster.getMembers().find((x) => x.address.equals(nodeB.address));
       return !!member && member.status === 'up';
     });
 
@@ -206,15 +214,17 @@ describe('Cluster — gossip exploit defenses', () => {
     const evil: InjectableGossip = {
       kind: 'gossip',
       from: attacker.toJSON(),
-      members: [{
-        address: nodeB.address.toJSON(),
-        status: 'down',
-        version: Number.POSITIVE_INFINITY,
-      }],
+      members: [
+        {
+          address: nodeB.address.toJSON(),
+          status: 'down',
+          version: Number.POSITIVE_INFINITY,
+        },
+      ],
     };
     inject(nodeA.cluster, attacker, evil);
 
-    const afterB = nodeA.cluster.getMembers().find(x => x.address.equals(nodeB.address));
+    const afterB = nodeA.cluster.getMembers().find((x) => x.address.equals(nodeB.address));
     expect(afterB?.status).toBe('up');
   }, 10_000);
 
@@ -229,16 +239,18 @@ describe('Cluster — gossip exploit defenses', () => {
     const evil: InjectableGossip = {
       kind: 'gossip',
       from: attacker.toJSON(),
-      members: [{
-        address: ghost.toJSON(),
-        status: 'up',
-        version: Number.NaN,
-      }],
+      members: [
+        {
+          address: ghost.toJSON(),
+          status: 'up',
+          version: Number.NaN,
+        },
+      ],
     };
     inject(nodeA.cluster, attacker, evil);
 
     // The ghost should NOT have been registered.
-    const sawGhost = nodeA.cluster.getMembers().some(x => x.address.equals(ghost));
+    const sawGhost = nodeA.cluster.getMembers().some((x) => x.address.equals(ghost));
     expect(sawGhost).toBe(false);
   }, 10_000);
 
@@ -253,7 +265,7 @@ describe('Cluster — gossip exploit defenses', () => {
     nodes = [nodeA, nodeB];
 
     await waitFor(() => {
-      const member = nodeA.cluster.getMembers().find(x => x.address.equals(nodeB.address));
+      const member = nodeA.cluster.getMembers().find((x) => x.address.equals(nodeB.address));
       return !!member && member.status === 'up';
     });
 
@@ -264,16 +276,18 @@ describe('Cluster — gossip exploit defenses', () => {
     const evil: InjectableGossip = {
       kind: 'gossip',
       from: nodeB.address.toJSON(),
-      members: [{
-        address: nodeB.address.toJSON(),
-        status: 'up',
-        version: futureVersion,
-      }],
+      members: [
+        {
+          address: nodeB.address.toJSON(),
+          status: 'up',
+          version: futureVersion,
+        },
+      ],
     };
     inject(nodeA.cluster, nodeB.address, evil);
 
     // The version did update (defense isn't over-strict).
-    const updated = nodeA.cluster.getMembers().find(x => x.address.equals(nodeB.address));
+    const updated = nodeA.cluster.getMembers().find((x) => x.address.equals(nodeB.address));
     expect(updated?.version).toBe(futureVersion);
   }, 10_000);
 
@@ -286,13 +300,15 @@ describe('Cluster — gossip exploit defenses', () => {
     nodes = [nodeA, nodeB, nodeC];
 
     await waitFor(() => {
-      return nodeA.cluster.getMembers().length === 3
+      return (
+        nodeA.cluster.getMembers().length === 3
         && nodeB.cluster.getMembers().length === 3
-        && nodeC.cluster.getMembers().length === 3;
+        && nodeC.cluster.getMembers().length === 3
+      );
     });
 
-    const allUp = [nodeA, nodeB, nodeC].every((node) =>
-      node.cluster.getMembers().filter((member) => member.status === 'up').length === 3,
+    const allUp = [nodeA, nodeB, nodeC].every(
+      (node) => node.cluster.getMembers().filter((member) => member.status === 'up').length === 3,
     );
     expect(allUp).toBe(true);
   }, 10_000);
@@ -354,9 +370,14 @@ describe('Transport — hello-handshake hijack defense', () => {
       end(): void;
     }
     const mkSock = (): MockSock => ({
-      ended: false, writes: [],
-      write(d) { this.writes.push(d); },
-      end() { this.ended = true; },
+      ended: false,
+      writes: [],
+      write(d) {
+        this.writes.push(d);
+      },
+      end() {
+        this.ended = true;
+      },
     });
     const sock1 = mkSock();
     const sock2 = mkSock();
@@ -374,7 +395,12 @@ describe('Transport — hello-handshake hijack defense', () => {
 
     // First hello on conn1 — legitimate, accepted.
     const helloFrame = (): Uint8Array => {
-      const message = JSON.stringify({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: claimedPeer.toJSON() });
+      const message = JSON.stringify({
+        kind: 'hello',
+        wireVersion: CLUSTER_WIRE_VERSION,
+        minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+        self: claimedPeer.toJSON(),
+      });
       const payload = new TextEncoder().encode(message);
       const frame = new Uint8Array(4 + payload.byteLength);
       new DataView(frame.buffer).setUint32(0, payload.byteLength, false);
@@ -388,8 +414,8 @@ describe('Transport — hello-handshake hijack defense', () => {
     // overwrite byPeer to point at sock2 (the attacker).  Post-fix
     // rejects: sock2 is ended, byPeer still points at sock1.
     rawTransport.onData(sock2, helloFrame());
-    expect(sock2.ended).toBe(true);    // attacker's socket closed
-    expect(sock1.ended).toBe(false);   // legitimate socket untouched
+    expect(sock2.ended).toBe(true); // attacker's socket closed
+    expect(sock1.ended).toBe(false); // legitimate socket untouched
     expect(rawTransport.byPeer.get(claimedPeer.toString())?.socket).toBe(sock1);
   });
 
@@ -400,11 +426,21 @@ describe('Transport — hello-handshake hijack defense', () => {
     const self = new NodeAddress('hijack', '127.0.0.1', 1, 'test-run');
     const transport = new TcpTransport(self, new NoopLogger());
 
-    interface MockSock { writes: Uint8Array[]; write(d: Uint8Array): void; end(): void; ended: boolean }
+    interface MockSock {
+      writes: Uint8Array[];
+      write(d: Uint8Array): void;
+      end(): void;
+      ended: boolean;
+    }
     const mkSock = (): MockSock => ({
-      writes: [], ended: false,
-      write(d) { this.writes.push(d); },
-      end() { this.ended = true; },
+      writes: [],
+      ended: false,
+      write(d) {
+        this.writes.push(d);
+      },
+      end() {
+        this.ended = true;
+      },
     });
     const sock1 = mkSock();
     const rawTransport = transport as unknown as {
@@ -417,7 +453,12 @@ describe('Transport — hello-handshake hijack defense', () => {
 
     const peer = new NodeAddress('hijack', '10.0.0.99', 5001, 'test-run');
     const helloFrame = (): Uint8Array => {
-      const message = JSON.stringify({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: peer.toJSON() });
+      const message = JSON.stringify({
+        kind: 'hello',
+        wireVersion: CLUSTER_WIRE_VERSION,
+        minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+        self: peer.toJSON(),
+      });
       const payload = new TextEncoder().encode(message);
       const frame = new Uint8Array(4 + payload.byteLength);
       new DataView(frame.buffer).setUint32(0, payload.byteLength, false);
@@ -476,9 +517,14 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
   }
 
   const mkSock = (): MockSock => ({
-    ended: false, writes: [],
-    write(d) { this.writes.push(d); },
-    end() { this.ended = true; },
+    ended: false,
+    writes: [],
+    write(d) {
+      this.writes.push(d);
+    },
+    end() {
+      this.ended = true;
+    },
   });
 
   const frameOf = (message: unknown): Uint8Array => {
@@ -538,14 +584,24 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
   // The tie-break is "the dial from the lexicographically smaller address
   // wins", and these two addresses differ only in that octet — so A's dial
   // is the one that must survive, on both sides.
-  const helloFromA = frameOf({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: nodeA.toJSON() });
-  const helloFromB = frameOf({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: nodeB.toJSON() });
+  const helloFromA = frameOf({
+    kind: 'hello',
+    wireVersion: CLUSTER_WIRE_VERSION,
+    minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+    self: nodeA.toJSON(),
+  });
+  const helloFromB = frameOf({
+    kind: 'hello',
+    wireVersion: CLUSTER_WIRE_VERSION,
+    minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+    self: nodeB.toJSON(),
+  });
 
   test('exploit: two nodes dialling each other at once still converge', async () => {
     // --- node A dials B, and B's hello arrives before A's ack ---
     const a = transportWithFakeDialer(nodeA);
     a.raw.openOutbound(nodeB);
-    await Promise.resolve();                       // let the dial install its socket
+    await Promise.resolve(); // let the dial install its socket
     const aOutbound = a.dialled[0]!;
 
     const bInboundAtA = mkSock();
@@ -573,7 +629,7 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
     expect(aInboundAtB.ended).toBe(false);
     expect(bOutbound.ended).toBe(true);
     expect(b.raw.byPeer.get(nodeA.toString())?.socket).toBe(aInboundAtB);
-    expect(aInboundAtB.writes.length).toBe(1);     // hello-ack went back to A
+    expect(aInboundAtB.writes.length).toBe(1); // hello-ack went back to A
 
     // B's retired dial must not leave its slot behind when the socket's
     // close event lands afterwards — the surviving connection stays.
@@ -658,10 +714,18 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
     }
 
     const abortableSocket = (): AbortableSocket => ({
-      ended: false, destroyed: false, writes: [],
-      write(d) { this.writes.push(d); },
-      end() { this.ended = true; },
-      destroy() { this.destroyed = true; },
+      ended: false,
+      destroyed: false,
+      writes: [],
+      write(d) {
+        this.writes.push(d);
+      },
+      end() {
+        this.ended = true;
+      },
+      destroy() {
+        this.destroyed = true;
+      },
     });
 
     /** What the transport hands `connect` — the route a runtime delivers a dial's events through. */
@@ -687,7 +751,10 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
      * promise the transport awaited first, and reactions run in the order they
      * were registered.
      */
-    function transportWithHeldDialer(self: NodeAddress, log: Logger = new NoopLogger()): {
+    function transportWithHeldDialer(
+      self: NodeAddress,
+      log: Logger = new NoopLogger(),
+    ): {
       transport: TcpTransport;
       raw: RawTransport;
       dials: HeldDial[];
@@ -700,7 +767,9 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
         connect: (options: { handlers: DialHandlers }) => {
           const socket = abortableSocket();
           let settle: (connected: AbortableSocket) => void = () => {};
-          const connected = new Promise<AbortableSocket>((resolve) => { settle = resolve; });
+          const connected = new Promise<AbortableSocket>((resolve) => {
+            settle = resolve;
+          });
           dials.push({
             socket,
             handlers: options.handlers,
@@ -734,10 +803,16 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
       readonly warnings: string[] = [];
       debug(_message: string, ..._args: unknown[]): void {}
       info(_message: string, ..._args: unknown[]): void {}
-      warn(message: string, ..._args: unknown[]): void { this.warnings.push(message); }
+      warn(message: string, ..._args: unknown[]): void {
+        this.warnings.push(message);
+      }
       error(_message: string, ..._args: unknown[]): void {}
-      withSource(_source: string): Logger { return this; }
-      withFields(_fields: Record<string, unknown>): Logger { return this; }
+      withSource(_source: string): Logger {
+        return this;
+      }
+      withFields(_fields: Record<string, unknown>): Logger {
+        return this;
+      }
     }
 
     /**
@@ -767,8 +842,8 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
       const dial = a.dials[0]!;
       await dial.openThenResolve();
 
-      expect(dial.socket.writes).toHaveLength(0);     // no hello for a dial nobody waits on
-      expect(dial.socket.destroyed).toBe(true);       // aborted, not half-closed
+      expect(dial.socket.writes).toHaveLength(0); // no hello for a dial nobody waits on
+      expect(dial.socket.destroyed).toBe(true); // aborted, not half-closed
       expect(dial.socket.ended).toBe(false);
       expect(connection.socket).toBeNull();
       expect(a.raw.bySocket.has(dial.socket)).toBe(false);
@@ -835,7 +910,7 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
       expectNothingRevived(a);
     });
 
-    test('an abandoned dial\'s late hello-ack is not reported as a hijack of its replacement', async () => {
+    test("an abandoned dial's late hello-ack is not reported as a hijack of its replacement", async () => {
       // The next `send` after a deadline dials again, so a replacement already
       // holds the slot when the abandoned dial's ack lands.  That ack is our
       // own late answer, not someone claiming the peer's identity.
@@ -906,8 +981,7 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
       expectNothingRevived(a);
     });
 
-    const heartbeatFromA = (seq: number): Uint8Array =>
-      frameOf({ kind: 'heartbeat', from: nodeA.toJSON(), seq, ts: seq });
+    const heartbeatFromA = (seq: number): Uint8Array => frameOf({ kind: 'heartbeat', from: nodeA.toJSON(), seq, ts: seq });
 
     /** A transport for node B with node A connected inbound, and a record of what reached the handler. */
     function withEstablishedPeer(): {
@@ -991,7 +1065,10 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
       const dial = a.dials[0]!;
       await dial.openThenResolve();
       const nodeBAdvertised = new NodeAddress('sim', 'node-b.internal', 5000, 'test-run');
-      dial.handlers.onData(dial.socket, frameOf({ kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: nodeBAdvertised.toJSON() }));
+      dial.handlers.onData(
+        dial.socket,
+        frameOf({ kind: 'hello-ack', wireVersion: CLUSTER_WIRE_VERSION, self: nodeBAdvertised.toJSON() }),
+      );
       expect(a.raw.byPeer.get(nodeB.toString())).toBe(connection);
       expect(a.raw.byPeer.get(nodeBAdvertised.toString())).toBe(connection);
 
@@ -1016,12 +1093,20 @@ describe('Transport — crossing dials and dead dials (#697)', () => {
       const intruder = abortableSocket();
       b.raw.attachInbound(intruder);
       const nodeC = new NodeAddress('sim', '10.0.0.3', 5000, 'test-run');
-      const hijackThenFreshClaim = concatFrames(helloFromA, frameOf({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: nodeC.toJSON() }));
+      const hijackThenFreshClaim = concatFrames(
+        helloFromA,
+        frameOf({
+          kind: 'hello',
+          wireVersion: CLUSTER_WIRE_VERSION,
+          minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+          self: nodeC.toJSON(),
+        }),
+      );
       b.raw.onData(intruder, hijackThenFreshClaim);
 
       expect(b.raw.byPeer.get(nodeA.toString())?.socket).toBe(established);
       expect(b.raw.byPeer.has(nodeC.toString())).toBe(false);
-      expect(intruder.writes).toHaveLength(0);     // no hello-ack onto a socket this side closed
+      expect(intruder.writes).toHaveLength(0); // no hello-ack onto a socket this side closed
       expect(b.transport.peers().map(String)).toEqual([nodeA.toString()]);
     });
 
@@ -1059,18 +1144,13 @@ function rawMember(cluster: Cluster, address: NodeAddress): Member | undefined {
   return (cluster as unknown as ClusterWirePrivate).members.get(address.toString());
 }
 
-function injectWire(
-  cluster: Cluster, from: NodeAddress, message: Exclude<WireMessage, GossipMessage> | InjectableGossip,
-): void {
+function injectWire(cluster: Cluster, from: NodeAddress, message: Exclude<WireMessage, GossipMessage> | InjectableGossip): void {
   const frame: WireMessage = message.kind === 'gossip' ? withSequence(message) : message;
   (cluster as unknown as ClusterWirePrivate).handleWire(from, frame);
 }
 
 /** Start a node whose outbound frames are recorded, so replies can be asserted. */
-async function startRecordingNode(
-  systemName: string,
-  port: number,
-): Promise<{ node: NodeHandle; sent: WireMessage[] }> {
+async function startRecordingNode(systemName: string, port: number): Promise<{ node: NodeHandle; sent: WireMessage[] }> {
   const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, sysOptions);
   const address = new NodeAddress(systemName, 'h', port, 'test-run');
@@ -1107,12 +1187,14 @@ describe('Cluster — numeric wire-field defenses', () => {
     const forge = (removedAt: number): InjectableGossip => ({
       kind: 'gossip',
       from: attacker.toJSON(),
-      members: [{
-        address: victim.toJSON(),
-        status: 'removed',
-        version: Date.now(),
-        removedAt,
-      } as MemberData],
+      members: [
+        {
+          address: victim.toJSON(),
+          status: 'removed',
+          version: Date.now(),
+          removedAt,
+        } as MemberData,
+      ],
     });
 
     for (const removedAt of [Number.POSITIVE_INFINITY, Number.NaN, Date.now() + 400 * 24 * 3_600_000]) {
@@ -1131,12 +1213,14 @@ describe('Cluster — numeric wire-field defenses', () => {
     inject(nodeA.cluster, peer, {
       kind: 'gossip',
       from: peer.toJSON(),
-      members: [{
-        address: peer.toJSON(),
-        status: 'removed',
-        version: Date.now(),
-        removedAt: Date.now(),
-      } as MemberData],
+      members: [
+        {
+          address: peer.toJSON(),
+          status: 'removed',
+          version: Date.now(),
+          removedAt: Date.now(),
+        } as MemberData,
+      ],
     });
 
     expect(rawMember(nodeA.cluster, peer)?.status).toBe('removed');
@@ -1160,7 +1244,7 @@ describe('Cluster — numeric wire-field defenses', () => {
     ]) {
       sent.length = 0;
       injectWire(node.cluster, peer, { kind: 'heartbeat', from: peer.toJSON(), seq: seq!, ts: ts! });
-      const acks = sent.filter(m => m.kind === 'heartbeat-ack');
+      const acks = sent.filter((m) => m.kind === 'heartbeat-ack');
       expect(acks, `seq=${seq} ts=${ts} produced an ack`).toEqual([]);
     }
   }, 10_000);
@@ -1173,7 +1257,7 @@ describe('Cluster — numeric wire-field defenses', () => {
     sent.length = 0;
     injectWire(node.cluster, peer, { kind: 'heartbeat', from: peer.toJSON(), seq: 7, ts: Date.now() });
 
-    const acks = sent.filter(m => m.kind === 'heartbeat-ack');
+    const acks = sent.filter((m) => m.kind === 'heartbeat-ack');
     expect(acks).toHaveLength(1);
     expect((acks[0] as { seq: number }).seq).toBe(7);
   }, 10_000);
@@ -1234,8 +1318,8 @@ describe('Cluster — the wire edge rejects malformed frames (#563, #705)', () =
 
     // Survived, and the ghost never entered the member map — so there is
     // nothing for the next gossip tick to propagate.
-    expect(victim.cluster.getMembers().some(m => m.address.equals(ghost))).toBe(false);
-    expect(victim.cluster.getMembers().some(m => m.address.equals(victim.address))).toBe(true);
+    expect(victim.cluster.getMembers().some((m) => m.address.equals(ghost))).toBe(false);
+    expect(victim.cluster.getMembers().some((m) => m.address.equals(victim.address))).toBe(true);
   }, 10_000);
 
   test('exploit: one malformed member does not discard the well-formed ones around it', async () => {
@@ -1261,7 +1345,7 @@ describe('Cluster — the wire edge rejects malformed frames (#563, #705)', () =
 
     // The whole frame is refused — a batch is validated before any of it is
     // merged, so a poisoned entry cannot be smuggled in behind a valid one.
-    expect(victim.cluster.getMembers().some(m => m.address.equals(good))).toBe(false);
+    expect(victim.cluster.getMembers().some((m) => m.address.equals(good))).toBe(false);
   }, 10_000);
 
   /**
@@ -1284,7 +1368,7 @@ describe('Cluster — the wire edge rejects malformed frames (#563, #705)', () =
     await sleep(60);
 
     // Still serving: the node knows itself and answers introspection.
-    expect(victim.cluster.getMembers().some(m => m.address.equals(victim.address))).toBe(true);
+    expect(victim.cluster.getMembers().some((m) => m.address.equals(victim.address))).toBe(true);
   }, 10_000);
 
   test('exploit: a leave frame naming a node that is not a valid address is refused', async () => {
@@ -1303,7 +1387,7 @@ describe('Cluster — the wire edge rejects malformed frames (#563, #705)', () =
     // already right at t=0, so only elapsed time can disprove the claim.
     await sleep(60);
 
-    const self = victim.cluster.getMembers().find(m => m.address.equals(victim.address));
+    const self = victim.cluster.getMembers().find((m) => m.address.equals(victim.address));
     expect(self).toBeDefined();
     expect(self!.status).not.toBe('removed');
   }, 10_000);
@@ -1328,20 +1412,22 @@ describe('Cluster — a claim needs authority, not just a big version (#562, #56
     injectWire(node.cluster, attacker, {
       kind: 'gossip',
       from: attacker.toJSON(),
-      members: [{
-        address: node.address.toJSON(),
-        status: 'removed',
-        version: Date.now() + 60_000,
-        removedAt: Date.now(),
-      }],
+      members: [
+        {
+          address: node.address.toJSON(),
+          status: 'removed',
+          version: Date.now() + 60_000,
+          removedAt: Date.now(),
+        },
+      ],
     });
 
-    const self = node.cluster.getMembers().find(m => m.address.equals(node.address));
+    const self = node.cluster.getMembers().find((m) => m.address.equals(node.address));
     expect(self?.status).toBe('up');
     expect(node.cluster.isLeader()).toBe(true);
   }, 10_000);
 
-  test('a promotion to up is still accepted — it is the leader\'s call, not ours', async () => {
+  test("a promotion to up is still accepted — it is the leader's call, not ours", async () => {
     // The one legitimate outside claim about our own record. Refusing it would
     // leave every joining node stuck in `joining` forever, so the rule carves
     // it out explicitly; this pins that the carve-out exists and is narrow.
@@ -1357,7 +1443,7 @@ describe('Cluster — a claim needs authority, not just a big version (#562, #56
       from: peer.toJSON(),
       members: [{ address: node.address.toJSON(), status: 'down', version: Date.now() + 60_000 }],
     });
-    expect(node.cluster.getMembers().find(m => m.address.equals(node.address))?.status).toBe('up');
+    expect(node.cluster.getMembers().find((m) => m.address.equals(node.address))?.status).toBe('up');
   }, 10_000);
 
   test('exploit: a stranger cannot make claims about a third node', async () => {
@@ -1376,7 +1462,7 @@ describe('Cluster — a claim needs authority, not just a big version (#562, #56
       members: [{ address: victim.toJSON(), status: 'down', version: Date.now() }],
     });
 
-    expect(node.cluster.getMembers().some(m => m.address.equals(victim))).toBe(false);
+    expect(node.cluster.getMembers().some((m) => m.address.equals(victim))).toBe(false);
   }, 10_000);
 
   /**
@@ -1393,14 +1479,14 @@ describe('Cluster — a claim needs authority, not just a big version (#562, #56
     const nodeB = await startNode('csecleave', portB, [`csecleave@h:${portA}`]);
     nodes = [nodeA, nodeB];
     await waitFor(() => {
-      const member = nodeA.cluster.getMembers().find(x => x.address.equals(nodeB.address));
+      const member = nodeA.cluster.getMembers().find((x) => x.address.equals(nodeB.address));
       return !!member && member.status === 'up';
     });
 
     const attacker = new NodeAddress('csecleave', 'h', portA + 500, 'test-run');
     injectWire(nodeA.cluster, attacker, { kind: 'leave', node: nodeB.address.toJSON() });
 
-    const victim = nodeA.cluster.getMembers().find(x => x.address.equals(nodeB.address));
+    const victim = nodeA.cluster.getMembers().find((x) => x.address.equals(nodeB.address));
     expect(victim?.status).toBe('up');
   }, 15_000);
 
@@ -1421,12 +1507,15 @@ describe('Cluster — a claim needs authority, not just a big version (#562, #56
 
     sent.length = 0;
     injectWire(node.cluster, realPeer, {
-      kind: 'heartbeat', from: impersonated.toJSON(), seq: 1, ts: Date.now(),
+      kind: 'heartbeat',
+      from: impersonated.toJSON(),
+      seq: 1,
+      ts: Date.now(),
     });
 
     // The acknowledgment names us and goes back to the connection's peer; the
     // impersonated address is never contacted.
-    const acks = sent.filter(m => m.kind === 'heartbeat-ack');
+    const acks = sent.filter((m) => m.kind === 'heartbeat-ack');
     expect(acks).toHaveLength(1);
     expect((acks[0] as { from: { port: number } }).from.port).toBe(port);
   }, 10_000);
@@ -1466,9 +1555,13 @@ describe('Extensions survive what a peer can address to them (#713)', () => {
     // Still alive and still holding the registration — the actor did not fail,
     // so its state survived and it keeps answering.
     const found = await new Promise<readonly ActorRef[]>((resolve) => {
-      const collector = node.system.spawnAnonymous(class extends Actor<Listing> {
-        override onReceive(message: Listing): void { resolve(message.refs); }
-      });
+      const collector = node.system.spawnAnonymous(
+        class extends Actor<Listing> {
+          override onReceive(message: Listing): void {
+            resolve(message.refs);
+          }
+        },
+      );
       receptionist.tell(new Find(serviceKey, collector));
     });
     expect(found.length).toBe(1);
@@ -1498,7 +1591,7 @@ describe('Cluster — a recorded gossip frame is worthless on a second delivery 
    * receiver keeps the highest one it has accepted per connection peer.  A
    * frame that does not out-number that mark is dropped whole.
    */
-  test('exploit: replaying a downed member\'s own record does not bring it back', async () => {
+  test("exploit: replaying a downed member's own record does not bring it back", async () => {
     const port = 60_100 + Math.floor(Math.random() * 300);
     // A short tombstone life, so the prune deletes the victim's entry within
     // the test: the delete is what leaves the merge no record to compare a
@@ -1524,9 +1617,14 @@ describe('Cluster — a recorded gossip frame is worthless on a second delivery 
     const captured = withSequence({
       kind: 'gossip',
       from: peer.toJSON(),
-      members: [{
-        address: victim.toJSON(), status: 'up', version: Date.now(), roles: ['payments'],
-      }],
+      members: [
+        {
+          address: victim.toJSON(),
+          status: 'up',
+          version: Date.now(),
+          roles: ['payments'],
+        },
+      ],
     });
     inject(node.cluster, peer, captured);
     expect(rawMember(node.cluster, victim)?.status).toBe('up');
@@ -1539,7 +1637,10 @@ describe('Cluster — a recorded gossip frame is worthless on a second delivery 
     const keepPeerAlive = setInterval(() => {
       beat += 1;
       injectWire(node.cluster, peer, {
-        kind: 'heartbeat', from: peer.toJSON(), seq: beat, ts: Date.now(),
+        kind: 'heartbeat',
+        from: peer.toJSON(),
+        seq: beat,
+        ts: Date.now(),
       });
     }, 40);
     try {
@@ -1585,16 +1686,21 @@ describe('Cluster — a recorded gossip frame is worthless on a second delivery 
       members: [{ address: subject.toJSON(), status: 'joining', version: Date.now(), roles: [] }],
     });
     inject(node.cluster, peer, stale);
-    inject(node.cluster, peer, stale);          // refused — same sequence
+    inject(node.cluster, peer, stale); // refused — same sequence
 
     // …and the next genuine frame, which out-numbers it, lands.
     const laterVersion = Date.now() + 1_000;
     inject(node.cluster, peer, {
       kind: 'gossip',
       from: peer.toJSON(),
-      members: [{
-        address: subject.toJSON(), status: 'leaving', version: laterVersion, roles: [],
-      }],
+      members: [
+        {
+          address: subject.toJSON(),
+          status: 'leaving',
+          version: laterVersion,
+          roles: [],
+        },
+      ],
     });
 
     expect(rawMember(node.cluster, subject)?.status).toBe('leaving');
@@ -1629,9 +1735,14 @@ describe('Cluster — a recorded gossip frame is worthless on a second delivery 
     inject(node.cluster, peer, {
       kind: 'gossip',
       from: peer.toJSON(),
-      members: [{
-        address: ghost.toJSON(), status: 'up', version: Date.now(), roles: ['payments'],
-      }],
+      members: [
+        {
+          address: ghost.toJSON(),
+          status: 'up',
+          version: Date.now(),
+          roles: ['payments'],
+        },
+      ],
     });
 
     expect(rawMember(node.cluster, ghost)?.status).toBe('up');

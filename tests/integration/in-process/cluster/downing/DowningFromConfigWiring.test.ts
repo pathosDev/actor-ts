@@ -51,7 +51,9 @@ import { awaitCondition } from '../../../../util/AwaitCondition.js';
  * be the detector's elapsed-time eviction.
  */
 const SLOW_EVICTION: FailureDetectorOptionsType = {
-  heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 4_000,
+  heartbeatIntervalMs: 50,
+  unreachableAfterMs: 200,
+  downAfterMs: 4_000,
 };
 
 /**
@@ -71,16 +73,8 @@ type Node = { sys: ActorSystem; cluster: Cluster };
  * A node whose *only* downing input is `config` — there is deliberately no
  * `withDowning(…)` anywhere in this file, which is the whole claim.
  */
-async function startNode(
-  systemName: string,
-  port: number,
-  config: Config,
-  seeds?: string[],
-): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig(config);
+async function startNode(systemName: string, port: number, config: Config, seeds?: string[]): Promise<Node> {
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
   const sys = ActorSystem.create(systemName, systemOptions);
   let clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -93,29 +87,31 @@ async function startNode(
   return { sys, cluster };
 }
 
-async function startThree(
-  systemName: string, basePort: number, config: Config,
-): Promise<[Node, Node, Node]> {
+async function startThree(systemName: string, basePort: number, config: Config): Promise<[Node, Node, Node]> {
   const seed = await startNode(systemName, basePort, config);
   const seedAddress = `${systemName}@h:${basePort}`;
   const second = await startNode(systemName, basePort + 1, config, [seedAddress]);
   const third = await startNode(systemName, basePort + 2, config, [seedAddress]);
-  await awaitCondition(
-    () => [seed, second, third].every((node) => node.cluster.upMembers().length === 3),
-    { timeoutMs: 5_000, intervalMs: 25, label: 'all three nodes converged on a 3-member cluster' },
-  );
+  await awaitCondition(() => [seed, second, third].every((node) => node.cluster.upMembers().length === 3), {
+    timeoutMs: 5_000,
+    intervalMs: 25,
+    label: 'all three nodes converged on a 3-member cluster',
+  });
   return [seed, second, third];
 }
 
 async function stopAll(nodes: Node[]): Promise<void> {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* may already have left */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* may already have left */
+    }
     await node.sys.terminate();
   }
 }
 
-const knows = (node: Node, address: string): boolean =>
-  node.cluster.getMembers().some((m) => m.address.toString() === address);
+const knows = (node: Node, address: string): boolean => node.cluster.getMembers().some((m) => m.address.toString() === address);
 
 describe('a split-brain resolver selected from config (#838)', () => {
   test('keep-majority downs the minority side, with no code-side downing setup', async () => {
@@ -136,10 +132,11 @@ describe('a split-brain resolver selected from config (#838)', () => {
     // Discriminator 1 — the majority side evicts it well inside `down-after`.
     // A detector-driven eviction could not happen before 4 s, and since #929
     // a configured provider stops the detector evicting at all.
-    await awaitCondition(
-      () => !knows(seed, isolatedAddress) && !knows(second, isolatedAddress),
-      { timeoutMs: 2_000, intervalMs: 25, label: 'the majority side removed the isolated node' },
-    );
+    await awaitCondition(() => !knows(seed, isolatedAddress) && !knows(second, isolatedAddress), {
+      timeoutMs: 2_000,
+      intervalMs: 25,
+      label: 'the majority side removed the isolated node',
+    });
     expect(seed.cluster.upMembers().length).toBe(2);
     expect(second.cluster.upMembers().length).toBe(2);
 
@@ -169,16 +166,16 @@ describe('a split-brain resolver selected from config (#838)', () => {
 
     await third.cluster.transport.shutdown();
 
-    await awaitCondition(
-      () => seed.cluster.getMembers().some((m) => m.status === 'unreachable'),
-      { timeoutMs: 3_000, intervalMs: 25, label: 'the majority side marked the peer unreachable' },
-    );
+    await awaitCondition(() => seed.cluster.getMembers().some((m) => m.status === 'unreachable'), {
+      timeoutMs: 3_000,
+      intervalMs: 25,
+      label: 'the majority side marked the peer unreachable',
+    });
 
     // Still there — parked at `unreachable`, not evicted, because `down-after`
     // is 4 s away and nothing else is deciding.
     expect(knows(seed, isolatedAddress)).toBe(true);
-    expect(seed.cluster.getMembers().find((m) => m.address.toString() === isolatedAddress)!.status)
-      .toBe('unreachable');
+    expect(seed.cluster.getMembers().find((m) => m.address.toString() === isolatedAddress)!.status).toBe('unreachable');
     // And the isolated node has not left its own cluster: only a resolver
     // ever does that.
     expect(third.cluster.selfMember()!.status).toBe('up');
@@ -201,10 +198,7 @@ describe('a split-brain resolver selected from config (#838)', () => {
       }
     `);
     let consulted = 0;
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off)
-      .withConfig(config);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
 
     const seedSystem = ActorSystem.create(systemName, systemOptions);
     const seedOptions = ClusterOptions.create()
@@ -213,26 +207,32 @@ describe('a split-brain resolver selected from config (#838)', () => {
       .withTransport(new InMemoryTransport(new NodeAddress(systemName, 'h', 64_121)))
       .withFailureDetector(SLOW_EVICTION)
       .withGossipIntervalMs(80)
-      .withDowning({ decide: () => { consulted++; return new Set<string>(); } });
+      .withDowning({
+        decide: () => {
+          consulted++;
+          return new Set<string>();
+        },
+      });
     const seed: Node = { sys: seedSystem, cluster: await Cluster.join(seedSystem, seedOptions) };
     const seedAddress = `${systemName}@h:64121`;
     const second = await startNode(systemName, 64_122, config, [seedAddress]);
     const third = await startNode(systemName, 64_123, config, [seedAddress]);
-    await awaitCondition(
-      () => seed.cluster.upMembers().length === 3,
-      { timeoutMs: 5_000, intervalMs: 25, label: 'the overridden seed saw all three members' },
-    );
+    await awaitCondition(() => seed.cluster.upMembers().length === 3, {
+      timeoutMs: 5_000,
+      intervalMs: 25,
+      label: 'the overridden seed saw all three members',
+    });
     const isolatedAddress = third.cluster.selfAddress.toString();
 
     await third.cluster.transport.shutdown();
-    await awaitCondition(
-      () => consulted > 0 && seed.cluster.getMembers().some((m) => m.status === 'unreachable'),
-      { timeoutMs: 3_000, intervalMs: 25, label: 'the code-side provider was consulted' },
-    );
+    await awaitCondition(() => consulted > 0 && seed.cluster.getMembers().some((m) => m.status === 'unreachable'), {
+      timeoutMs: 3_000,
+      intervalMs: 25,
+      label: 'the code-side provider was consulted',
+    });
 
     expect(knows(seed, isolatedAddress)).toBe(true);
-    expect(seed.cluster.getMembers().find((m) => m.address.toString() === isolatedAddress)!.status)
-      .toBe('unreachable');
+    expect(seed.cluster.getMembers().find((m) => m.address.toString() === isolatedAddress)!.status).toBe('unreachable');
 
     await stopAll([seed, second]);
     await third.sys.terminate();

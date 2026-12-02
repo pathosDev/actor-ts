@@ -46,10 +46,16 @@ type PingCommand = { readonly kind: 'ping' };
  */
 class SpawnedProbe extends Actor<PingCommand> {
   static spawned: SpawnedProbe[] = [];
-  override preStart(): void { SpawnedProbe.spawned.push(this); }
+  override preStart(): void {
+    SpawnedProbe.spawned.push(this);
+  }
   /** The cell seam wants a ref, and only the instance can reach its own. */
-  get ref(): object { return this.self as unknown as object; }
-  get parentRef(): object { return this.context.parent.toNullable() as unknown as object; }
+  get ref(): object {
+    return this.self as unknown as object;
+  }
+  get parentRef(): object {
+    return this.context.parent.toNullable() as unknown as object;
+  }
   override onReceive(_message: PingCommand): void {}
 }
 
@@ -58,24 +64,24 @@ class SpawnedProbe extends Actor<PingCommand> {
  * not a dotted key, which would stay one literal top-level key and leave every
  * assertion below reading the reference value instead.
  */
-const kitWithMailboxDefault = (
-  name: string,
-  mailboxDefault: Record<string, number | string>,
-): TestKit =>
-  TestKit.create(name, TestKitOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig({ 'actor-ts': { mailbox: { default: mailboxDefault } } }));
+const kitWithMailboxDefault = (name: string, mailboxDefault: Record<string, number | string>): TestKit =>
+  TestKit.create(
+    name,
+    TestKitOptions.create()
+      .withLogger(new NoopLogger())
+      .withLogLevel(LogLevel.Off)
+      .withConfig({ 'actor-ts': { mailbox: { default: mailboxDefault } } }),
+  );
 
 /** The queue an actor actually got, through the cell's test seam. */
-const mailboxOf = (ref: object): unknown =>
-  (ref as { getCell(): { _mailboxForTest(): unknown } }).getCell()._mailboxForTest();
+const mailboxOf = (ref: object): unknown => (ref as { getCell(): { _mailboxForTest(): unknown } }).getCell()._mailboxForTest();
 
-const pingEnvelope = (entityId: string): ShardInbox => ({
-  kind: 'sharding.EntityEnvelope',
-  entityId,
-  message: { kind: 'ping' } satisfies PingCommand,
-}) as ShardInbox;
+const pingEnvelope = (entityId: string): ShardInbox =>
+  ({
+    kind: 'sharding.EntityEnvelope',
+    entityId,
+    message: { kind: 'ping' } satisfies PingCommand,
+  }) as ShardInbox;
 
 describe('the global mailbox bound reaches the application under /system (#862)', () => {
   test('a sharded entity is bounded, and the shard that spawned it is not', async () => {
@@ -85,11 +91,7 @@ describe('the global mailbox bound reaches the application under /system (#862)'
     // `Shard` is driven directly rather than through a cluster, because the
     // only thing deciding the entity's mailbox is the tree it lands in.
     const config: ShardConfig = { typeName: 'probe', shardId: 0, entityActor: SpawnedProbe };
-    const shard = kit.system._spawnSystemActor<ShardInbox>(
-      () => new Shard(config),
-      SystemGroups.clusterSharding,
-      'shard-0',
-    );
+    const shard = kit.system._spawnSystemActor<ShardInbox>(() => new Shard(config), SystemGroups.clusterSharding, 'shard-0');
     shard.tell(pingEnvelope('e-1'));
     await awaitCondition(() => SpawnedProbe.spawned.length === 1, {
       label: 'the shard spawned its entity',
@@ -126,15 +128,16 @@ describe('the global mailbox bound reaches the application under /system (#862)'
     SpawnedProbe.spawned = [];
     const kit = kitWithMailboxDefault('mbox-scope-singleton', { capacity: 4 });
     const address = new NodeAddress('mbox-scope-singleton', 'h', 35_921);
-    const cluster = await Cluster.join(kit.system, ClusterOptions.create()
-      .withHost('h')
-      .withPort(35_921)
-      .withSeeds([])
-      .withTransport(new InMemoryTransport(address))
-      .withGossipIntervalMs(80));
-    const singletonOptions = StartSingletonOptions.create<PingCommand>()
-      .withTypeName('probe-singleton')
-      .withActor(SpawnedProbe);
+    const cluster = await Cluster.join(
+      kit.system,
+      ClusterOptions.create()
+        .withHost('h')
+        .withPort(35_921)
+        .withSeeds([])
+        .withTransport(new InMemoryTransport(address))
+        .withGossipIntervalMs(80),
+    );
+    const singletonOptions = StartSingletonOptions.create<PingCommand>().withTypeName('probe-singleton').withActor(SpawnedProbe);
     ClusterSingleton.get(kit.system, cluster).start(singletonOptions);
     await awaitCondition(() => SpawnedProbe.spawned.length === 1, {
       timeoutMs: 4_000,
@@ -160,9 +163,13 @@ describe('mailbox.default.overflow is the policy for any bounded mailbox (#862)'
     // spawn site, and `reject` can only have reached it from the config.
     const kit = kitWithMailboxDefault('mbox-scope-overflow', { overflow: 'reject' });
     let release = (): void => {};
-    const latch = new Promise<void>((resolve) => { release = resolve; });
+    const latch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     class Latched extends Actor<number> {
-      override async onReceive(n: number): Promise<void> { if (n === 0) await latch; }
+      override async onReceive(n: number): Promise<void> {
+        if (n === 0) await latch;
+      }
     }
     const options = ActorOptions.create<number>().withMailboxCapacity(2);
     const ref = kit.system.spawnAnonymous(Latched, options);
@@ -170,7 +177,9 @@ describe('mailbox.default.overflow is the policy for any bounded mailbox (#862)'
     // `reject` dead-letters its refusals by default; the built-in `drop-head`
     // discards them silently, which is exactly the distinction being pinned.
     // Neither throws into the sender (#919).
-    expect(() => { for (let i = 0; i < 32; i++) ref.tell(i); }).not.toThrow();
+    expect(() => {
+      for (let i = 0; i < 32; i++) ref.tell(i);
+    }).not.toThrow();
     const mailbox = mailboxOf(ref) as BoundedMailbox<number>;
     expect(mailbox.droppedCount).toBeGreaterThan(0);
     expect(mailbox.deadLetterDrops).toBe(true);

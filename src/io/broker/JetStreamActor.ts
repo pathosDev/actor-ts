@@ -142,7 +142,7 @@ export type JetStreamStreamConfig = {
   readonly storage?: 'memory' | 'file';
   readonly maxMessages?: number;
   readonly maxBytes?: number;
-  readonly maxAge?: number;     // ns; pass through verbatim
+  readonly maxAge?: number; // ns; pass through verbatim
   /** Auto-create or update at connect time.  Default true. */
   readonly create?: boolean;
 };
@@ -200,7 +200,11 @@ type PublishCommand = { readonly kind: 'publish'; readonly publish: JetStreamPub
 type AcknowledgmentCommand = { readonly kind: 'acknowledgment'; readonly ackToken: number };
 
 /** Negative-ack — server redelivers (after optional `delayMs`). */
-type NegativeAcknowledgmentCommand = { readonly kind: 'negativeAcknowledgment'; readonly ackToken: number; readonly delayMs?: number };
+type NegativeAcknowledgmentCommand = {
+  readonly kind: 'negativeAcknowledgment';
+  readonly ackToken: number;
+  readonly delayMs?: number;
+};
 
 /** Terminal failure — server drops the message permanently. */
 type TerminateCommand = { readonly kind: 'terminate'; readonly ackToken: number; readonly reason?: string };
@@ -238,9 +242,7 @@ type SettleCommandKind =
   | TerminateCommand['kind']
   | InProgressCommand['kind'];
 
-export class JetStreamActor extends BrokerActor<
-  JetStreamOptionsType, JetStreamCommand, JetStreamPublish
-> {
+export class JetStreamActor extends BrokerActor<JetStreamOptionsType, JetStreamCommand, JetStreamPublish> {
   private nc: NatsConnectionLike | null = null;
   private js: JetStreamClientLike | null = null;
   private subscription: JetStreamMessageStreamLike | null = null;
@@ -267,15 +269,25 @@ export class JetStreamActor extends BrokerActor<
    */
   private nextAcknowledgmentToken = 1;
 
-  constructor(options: JetStreamOptions = {}) { super(options); }
+  constructor(options: JetStreamOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.jetstream.root; }
-  protected builtInDefaultOptions(): Partial<JetStreamOptionsType> { return {}; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.jetstream.root;
+  }
+  protected builtInDefaultOptions(): Partial<JetStreamOptionsType> {
+    return {};
+  }
   protected readOptionsFromConfig(config: Config): Partial<JetStreamOptionsType> {
     return readJetStreamOptionsFromConfig(config);
   }
-  protected requiredOptions(): ReadonlyArray<keyof JetStreamOptionsType> { return ['servers']; }
-  protected override optionsValidator(): JetStreamOptionsValidator { return new JetStreamOptionsValidator(); }
+  protected requiredOptions(): ReadonlyArray<keyof JetStreamOptionsType> {
+    return ['servers'];
+  }
+  protected override optionsValidator(): JetStreamOptionsValidator {
+    return new JetStreamOptionsValidator();
+  }
   protected endpointLabel(): string {
     const servers = this.options.servers;
     if (Array.isArray(servers)) return servers.join(',');
@@ -283,7 +295,9 @@ export class JetStreamActor extends BrokerActor<
   }
 
   /** @internal Test seam — override to inject a fake transport module. */
-  protected natsModule(): Promise<NatsModuleLike> { return natsLazy.get(); }
+  protected natsModule(): Promise<NatsModuleLike> {
+    return natsLazy.get();
+  }
 
   /**
    * @internal Test seam — override to inject a fake JetStream module.
@@ -294,7 +308,9 @@ export class JetStreamActor extends BrokerActor<
    * the connection.  A fake connection therefore no longer carries the
    * JetStream entry points, and a test that wants them has to say so here.
    */
-  protected jetStreamModule(): Promise<JetStreamModuleLike> { return jetStreamLazy.get(); }
+  protected jetStreamModule(): Promise<JetStreamModuleLike> {
+    return jetStreamLazy.get();
+  }
 
   /**
    * Build a `NatsConnectionLike`.  Override in a test subclass to
@@ -306,9 +322,7 @@ export class JetStreamActor extends BrokerActor<
    */
   protected async createNatsConnection(): Promise<NatsConnectionLike> {
     const nats = await this.natsModule();
-    const servers = Array.isArray(this.options.servers)
-      ? [...this.options.servers]
-      : [this.options.servers as string];
+    const servers = Array.isArray(this.options.servers) ? [...this.options.servers] : [this.options.servers as string];
     return nats.connect({
       servers,
       token: this.options.token,
@@ -355,19 +369,13 @@ export class JetStreamActor extends BrokerActor<
         // that split at the accessor: `consumers.get` refuses a push
         // consumer and `getPushConsumer` refuses a pull one, so the mode
         // chosen here and the config written above have to agree.
-        const pushConsumer = await this.js.consumers.getPushConsumer(
-          this.options.stream.name,
-          this.options.consumer.durable,
-        );
+        const pushConsumer = await this.js.consumers.getPushConsumer(this.options.stream.name, this.options.consumer.durable);
         this.subscription = await pushConsumer.consume();
         void this.runPump();
       } else {
         // Pull mode (#62) — grab the consumer handle but DON'T start
         // a pump.  Messages flow only when the caller sends `fetch`.
-        this.pullConsumer = await this.js.consumers.get(
-          this.options.stream.name,
-          this.options.consumer.durable,
-        );
+        this.pullConsumer = await this.js.consumers.get(this.options.stream.name, this.options.consumer.durable);
       }
     }
 
@@ -402,26 +410,36 @@ export class JetStreamActor extends BrokerActor<
       // `PendingSettleFailure` is what routes them to `debug` (#1510).
       this.log.warn(
         `JetStreamActor: connection lost with ${inFlight.length} `
-        + `${inFlight.length === 1 ? 'delivery' : 'deliveries'} in flight `
-        + `— letting the consumer redeliver`,
+          + `${inFlight.length === 1 ? 'delivery' : 'deliveries'} in flight `
+          + `— letting the consumer redeliver`,
       );
       for (const pendingAck of inFlight) {
-        pendingAck.fail(new PendingSettleFailure(
-          'connectionLost',
-          `connection lost before ack/nak/term for `
-          + `streamSequence=${pendingAck.streamSequence} (ackToken=${pendingAck.ackToken})`,
-        ));
+        pendingAck.fail(
+          new PendingSettleFailure(
+            'connectionLost',
+            `connection lost before ack/nak/term for `
+              + `streamSequence=${pendingAck.streamSequence} (ackToken=${pendingAck.ackToken})`,
+          ),
+        );
       }
     }
     if (this.subscription) {
-      try { this.subscription.stop(); } catch { /* */ }
+      try {
+        this.subscription.stop();
+      } catch {
+        /* */
+      }
       this.subscription = null;
     }
     // Pull consumer doesn't own a long-lived subscription — drop the
     // reference and the underlying nats client cleans up on drain.
     this.pullConsumer = null;
     if (this.nc) {
-      try { await this.nc.drain(); } catch { /* */ }
+      try {
+        await this.nc.drain();
+      } catch {
+        /* */
+      }
       this.nc = null;
     }
     this.js = null;
@@ -430,14 +448,10 @@ export class JetStreamActor extends BrokerActor<
   protected async dispatchOutgoing(env: OutboundEnvelope<JetStreamPublish>): Promise<void> {
     if (!this.js) throw new Error('JetStreamActor: not connected');
     const publish = env.payload;
-    const bytes = typeof publish.payload === 'string'
-      ? new TextEncoder().encode(publish.payload)
-      : publish.payload;
+    const bytes = typeof publish.payload === 'string' ? new TextEncoder().encode(publish.payload) : publish.payload;
     await this.js.publish(publish.subject, bytes, {
       msgID: publish.messageId,
-      expect: publish.expectedLastSequence !== undefined
-        ? { lastSequence: publish.expectedLastSequence }
-        : undefined,
+      expect: publish.expectedLastSequence !== undefined ? { lastSequence: publish.expectedLastSequence } : undefined,
       headers: publish.headers,
     });
   }
@@ -446,12 +460,12 @@ export class JetStreamActor extends BrokerActor<
     // Compile-time exhaustiveness: adding a new JetStreamCommand variant
     // forces this site to handle it explicitly (TS error otherwise).
     match(command)
-      .with({ kind: 'publish' },    (m) => this.onPublish(m))
-      .with({ kind: 'acknowledgment' },         (m) => this.onAcknowledgment(m))
+      .with({ kind: 'publish' }, (m) => this.onPublish(m))
+      .with({ kind: 'acknowledgment' }, (m) => this.onAcknowledgment(m))
       .with({ kind: 'negativeAcknowledgment' }, (m) => this.onNegativeAcknowledgment(m))
-      .with({ kind: 'terminate' },              (m) => this.onTerminate(m))
+      .with({ kind: 'terminate' }, (m) => this.onTerminate(m))
       .with({ kind: 'inProgress' }, (m) => this.onInProgress(m))
-      .with({ kind: 'fetch' },      (m) => void this.onFetch(m))
+      .with({ kind: 'fetch' }, (m) => void this.onFetch(m))
       .exhaustive();
   }
 
@@ -530,9 +544,7 @@ export class JetStreamActor extends BrokerActor<
    */
   private async deliverAndAwaitAcknowledgment(messageHandle: JetStreamMessageHandleLike): Promise<void> {
     const target = this.options.target;
-    const ackTimeoutMs = this.options.acknowledgmentTimeout
-      ?? this.options.consumer?.ackWaitMs
-      ?? 30_000;
+    const ackTimeoutMs = this.options.acknowledgmentTimeout ?? this.options.consumer?.ackWaitMs ?? 30_000;
     const handle: JetStreamMessageHandleLike = messageHandle;
     const info = handle.info;
     // Minted per delivery, before the tell: the token the application sends
@@ -548,9 +560,7 @@ export class JetStreamActor extends BrokerActor<
       consumerSequence: info.deliverySequence,
       deliveries: info.deliveryCount,
       ackToken,
-      timestamp: info.timestampNanos !== undefined
-        ? Math.floor(info.timestampNanos / 1_000_000)
-        : Date.now(),
+      timestamp: info.timestampNanos !== undefined ? Math.floor(info.timestampNanos / 1_000_000) : Date.now(),
       headers: extractHeaders(handle.headers),
     };
     if (target) target.tell(message);
@@ -573,19 +583,26 @@ export class JetStreamActor extends BrokerActor<
           // #710 turned a superseded entry into an evictor of the live one.
           // Cheap, and it keeps this correct under any future re-keying.
           if (this.pending.get(ackToken) === entry) this.pending.delete(ackToken);
-          reject(new PendingSettleFailure(
-            'acknowledgmentTimeout',
-            `no ack/nak/term for streamSequence=${streamSequence} `
-            + `(ackToken=${ackToken}) within ${ackTimeoutMs}ms`,
-          ));
+          reject(
+            new PendingSettleFailure(
+              'acknowledgmentTimeout',
+              `no ack/nak/term for streamSequence=${streamSequence} ` + `(ackToken=${ackToken}) within ${ackTimeoutMs}ms`,
+            ),
+          );
         }, ackTimeoutMs);
         entry = {
           ackToken,
           streamSequence,
           message,
           handle,
-          done: () => { clearTimeout(timer); resolve(); },
-          fail: (err) => { clearTimeout(timer); reject(err); },
+          done: () => {
+            clearTimeout(timer);
+            resolve();
+          },
+          fail: (err) => {
+            clearTimeout(timer);
+            reject(err);
+          },
         };
         this.pending.set(ackToken, entry);
       });
@@ -610,7 +627,11 @@ export class JetStreamActor extends BrokerActor<
       } else {
         this.log.warn(line);
       }
-      try { handle.nak(); } catch { /* best-effort */ }
+      try {
+        handle.nak();
+      } catch {
+        /* best-effort */
+      }
     }
   }
 
@@ -628,9 +649,17 @@ export class JetStreamActor extends BrokerActor<
   private terminateIfExhausted(message: JetStreamMessage, handle: JetStreamMessageHandleLike): boolean {
     const policy: BrokerPoisonMessagePolicy | null = resolveBrokerPoisonMessagePolicy(this.options);
     if (policy === null || message.deliveries < policy.maxAttempts) return false;
-    try { handle.term(); } catch { /* best-effort — max_deliver stops it either way */ }
+    try {
+      handle.term();
+    } catch {
+      /* best-effort — max_deliver stops it either way */
+    }
     this.giveUpOnPoisonMessage(
-      'jetstream', message, `message streamSequence=${message.streamSequence}`, message.deliveries, policy,
+      'jetstream',
+      message,
+      `message streamSequence=${message.streamSequence}`,
+      message.deliveries,
+      policy,
     );
     return true;
   }
@@ -662,21 +691,19 @@ export class JetStreamActor extends BrokerActor<
    * rate — carrying an explanation that is false in that mode, since no
    * delivery timed out, was settled, or predates anything.
    */
-  private findPendingAcknowledgment(
-    settleKind: SettleCommandKind, ackToken: number,
-  ): PendingAcknowledgment | undefined {
+  private findPendingAcknowledgment(settleKind: SettleCommandKind, ackToken: number): PendingAcknowledgment | undefined {
     const pendingAck = this.pending.get(ackToken);
     if (pendingAck) return pendingAck;
     if (this.options.consumer?.ackPolicy === 'none') {
       this.log.debug(
         `JetStreamActor: ackPolicy none: ${settleKind} for ackToken=${ackToken} — ignored; `
-        + `the token is minted per delivery but names nothing in this mode`,
+          + `the token is minted per delivery but names nothing in this mode`,
       );
       return undefined;
     }
     this.log.warn(
       `JetStreamActor: ${settleKind} for unknown ackToken=${ackToken} — ignored; `
-      + `the delivery it names already timed out, was settled, or predates a reconnect`,
+        + `the delivery it names already timed out, was settled, or predates a reconnect`,
     );
     return undefined;
   }
@@ -685,8 +712,9 @@ export class JetStreamActor extends BrokerActor<
     const { ackToken } = command;
     const pendingAck = this.findPendingAcknowledgment(command.kind, ackToken);
     if (!pendingAck) return;
-    try { pendingAck.handle.ack(); }
-    catch (err) {
+    try {
+      pendingAck.handle.ack();
+    } catch (err) {
       pendingAck.fail(err instanceof Error ? err : new Error(String(err)));
       this.pending.delete(ackToken);
       return;
@@ -710,7 +738,9 @@ export class JetStreamActor extends BrokerActor<
       } else {
         pendingAck.handle.nak();
       }
-    } catch { /* best-effort — nakWithDelay may be missing on older clients */ }
+    } catch {
+      /* best-effort — nakWithDelay may be missing on older clients */
+    }
     pendingAck.done();
     this.pending.delete(ackToken);
   }
@@ -721,9 +751,13 @@ export class JetStreamActor extends BrokerActor<
     if (!pendingAck) return;
     this.log.warn(
       `JetStreamActor: term for streamSequence=${pendingAck.streamSequence}`
-      + `${reason ? ` (${reason})` : ''} — message dropped permanently`,
+        + `${reason ? ` (${reason})` : ''} — message dropped permanently`,
     );
-    try { pendingAck.handle.term(); } catch { /* */ }
+    try {
+      pendingAck.handle.term();
+    } catch {
+      /* */
+    }
     pendingAck.done();
     this.pending.delete(ackToken);
   }
@@ -732,7 +766,11 @@ export class JetStreamActor extends BrokerActor<
     const { ackToken } = command;
     const pendingAck = this.findPendingAcknowledgment(command.kind, ackToken);
     if (!pendingAck) return;
-    try { pendingAck.handle.working(); } catch { /* */ }
+    try {
+      pendingAck.handle.working();
+    } catch {
+      /* */
+    }
   }
 }
 
@@ -784,10 +822,7 @@ export function readJetStreamOptionsFromConfig(
  * stream can have, and passed through it would surface at connect, from the
  * server, if at all — rather than at the start, on the key.
  */
-function readStreamFromConfig(
-  config: Config,
-  streamKeys: typeof ConfigKeys.io.broker.jetstream.stream,
-): JetStreamStreamConfig {
+function readStreamFromConfig(config: Config, streamKeys: typeof ConfigKeys.io.broker.jetstream.stream): JetStreamStreamConfig {
   const stream: { -readonly [K in keyof JetStreamStreamConfig]: JetStreamStreamConfig[K] } = {
     name: config.hasPath(streamKeys.name) ? config.getString(streamKeys.name) : '',
     subjects: config.hasPath(streamKeys.subjects) ? config.getStringList(streamKeys.subjects) : [],
@@ -878,16 +913,16 @@ function readDeliverPolicyFromConfig(
     if (replacement !== undefined) {
       throw new ConfigError(
         `${policyKeys.kind} = '${kind}' has been renamed to '${replacement}' — every `
-        + 'value a HOCON key takes is kebab-case now, and the retired spelling is read by '
-        + 'nothing.  Change the value in your application.conf; code that builds the object '
-        + 'arm changes the same way, since the TypeScript union was renamed with it.',
+          + 'value a HOCON key takes is kebab-case now, and the retired spelling is read by '
+          + 'nothing.  Change the value in your application.conf; code that builds the object '
+          + 'arm changes the same way, since the TypeScript union was renamed with it.',
       );
     }
     throw new ConfigError(
       `${policyKeys.kind} = '${kind}' is not a delivery policy — the `
-      + "object form is { kind = \"by-start-sequence\", start-seq = N } or "
-      + '{ kind = "by-start-time", start-time = <epoch ms> }.  For the simple '
-      + 'policies write the string form: deliver-policy = "all" | "last" | "new".',
+        + 'object form is { kind = "by-start-sequence", start-seq = N } or '
+        + '{ kind = "by-start-time", start-time = <epoch ms> }.  For the simple '
+        + 'policies write the string form: deliver-policy = "all" | "last" | "new".',
     );
   }
   if (!config.hasPath(policyKeys.root)) return undefined;
@@ -954,9 +989,7 @@ const CONSUMER_ALREADY_EXISTS_CODE = 10148;
  */
 const PUSH_DELIVER_SUBJECT_PREFIX = '_deliver';
 
-async function upsertStream(
-  jsm: JetStreamManagerLike, config: JetStreamStreamConfig,
-): Promise<void> {
+async function upsertStream(jsm: JetStreamManagerLike, config: JetStreamStreamConfig): Promise<void> {
   try {
     await jsm.streams.add({
       name: config.name,
@@ -996,7 +1029,9 @@ function pushDeliverSubject(streamName: string, durable: string): string {
 }
 
 async function upsertConsumer(
-  jsm: JetStreamManagerLike, streamName: string, config: JetStreamConsumerConfig,
+  jsm: JetStreamManagerLike,
+  streamName: string,
+  config: JetStreamConsumerConfig,
   deliverSubject?: string,
   maxDeliver?: number,
 ): Promise<void> {
@@ -1037,7 +1072,7 @@ async function upsertConsumer(
     const unknownPolicy: never = deliverPolicy;
     throw new Error(
       `JetStreamActor: consumer.deliverPolicy ${safeStringify(unknownPolicy)} is not a delivery `
-      + "policy — the consumer is left unprovisioned rather than started at 'all'",
+        + "policy — the consumer is left unprovisioned rather than started at 'all'",
     );
   }
 
@@ -1103,11 +1138,15 @@ export interface NatsConnectionLike {
 }
 
 export interface JetStreamClientLike {
-  publish(subject: string, payload: Uint8Array, options?: {
-    msgID?: string;
-    expect?: { lastSequence?: number };
-    headers?: Readonly<Record<string, string>>;
-  }): Promise<unknown>;
+  publish(
+    subject: string,
+    payload: Uint8Array,
+    options?: {
+      msgID?: string;
+      expect?: { lastSequence?: number };
+      headers?: Readonly<Record<string, string>>;
+    },
+  ): Promise<unknown>;
   /**
    * Consumer accessors.  The two are **not** interchangeable: v3 refuses
    * `get` on a consumer that has a `deliver_subject` and `getPushConsumer` on
@@ -1147,10 +1186,7 @@ export interface JetStreamMessageStreamLike extends AsyncIterable<JetStreamMessa
  * identical to push-mode.
  */
 export interface PullConsumerLike {
-  fetch(options: {
-    max_messages: number;
-    expires: number;
-  }): Promise<AsyncIterable<JetStreamMessageHandleLike>>;
+  fetch(options: { max_messages: number; expires: number }): Promise<AsyncIterable<JetStreamMessageHandleLike>>;
 }
 
 interface HeadersLike {
@@ -1193,13 +1229,25 @@ type ConsumerAddConfig = {
 export type JetStreamManagerLike = {
   readonly streams: {
     add(config: {
-      name: string; subjects: string[]; retention?: string;
-      storage?: string; max_msgs?: number; max_bytes?: number; max_age?: number;
+      name: string;
+      subjects: string[];
+      retention?: string;
+      storage?: string;
+      max_msgs?: number;
+      max_bytes?: number;
+      max_age?: number;
     }): Promise<unknown>;
-    update(name: string, config: {
-      subjects: string[]; retention?: string; storage?: string;
-      max_msgs?: number; max_bytes?: number; max_age?: number;
-    }): Promise<unknown>;
+    update(
+      name: string,
+      config: {
+        subjects: string[];
+        retention?: string;
+        storage?: string;
+        max_msgs?: number;
+        max_bytes?: number;
+        max_age?: number;
+      },
+    ): Promise<unknown>;
   };
   readonly consumers: {
     add(stream: string, config: ConsumerAddConfig): Promise<unknown>;
@@ -1212,7 +1260,11 @@ export type JetStreamManagerLike = {
  */
 export interface NatsModuleLike {
   connect(options: {
-    servers: string[]; token?: string; user?: string; pass?: string; name?: string;
+    servers: string[];
+    token?: string;
+    user?: string;
+    pass?: string;
+    name?: string;
     /**
      * Certificate material.  nats.js reads the option object's *presence* as
      * "negotiate TLS", so this stays `undefined` when nothing was configured
@@ -1233,10 +1285,10 @@ export interface JetStreamModuleLike {
   jetstreamManager(connection: NatsConnectionLike): Promise<JetStreamManagerLike>;
 }
 
-const natsLazy: Lazy<Promise<NatsModuleLike>> = Lazy.of(
-  () => lazyImportModule<NatsModuleLike>('@nats-io/transport-node', { context: 'JetStreamActor' }),
+const natsLazy: Lazy<Promise<NatsModuleLike>> = Lazy.of(() =>
+  lazyImportModule<NatsModuleLike>('@nats-io/transport-node', { context: 'JetStreamActor' }),
 );
 
-const jetStreamLazy: Lazy<Promise<JetStreamModuleLike>> = Lazy.of(
-  () => lazyImportModule<JetStreamModuleLike>('@nats-io/jetstream', { context: 'JetStreamActor' }),
+const jetStreamLazy: Lazy<Promise<JetStreamModuleLike>> = Lazy.of(() =>
+  lazyImportModule<JetStreamModuleLike>('@nats-io/jetstream', { context: 'JetStreamActor' }),
 );

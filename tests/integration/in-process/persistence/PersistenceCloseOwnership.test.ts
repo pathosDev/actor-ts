@@ -23,7 +23,7 @@ import {
   PostgresSnapshotStoreOptions,
   registerObjectStoragePlugins,
 } from '../../../../src/persistence/index.js';
-import type { ObjectStorageBackend, ObjectFetched, ObjectInfo, PutOptions } from '../../../../src/persistence/index.js';
+import type { ObjectStorageBackend, ObjectFetched, ObjectInfo } from '../../../../src/persistence/index.js';
 import { none, type Option } from '../../../../src/util/Option.js';
 import { FakePgPool } from './FakePgPool.js';
 import { FakeMariaDbPool } from './FakeMariaDbPool.js';
@@ -31,11 +31,19 @@ import { FakeMariaDbPool } from './FakeMariaDbPool.js';
 /** Backend that records how many times close() was called; other ops are unused here. */
 class CountingBackend implements ObjectStorageBackend {
   closeCount = 0;
-  async put(): Promise<{ etag: string }> { return { etag: 'e' }; }
-  async get(): Promise<Option<ObjectFetched>> { return none; }
+  async put(): Promise<{ etag: string }> {
+    return { etag: 'e' };
+  }
+  async get(): Promise<Option<ObjectFetched>> {
+    return none;
+  }
   async delete(): Promise<void> {}
-  async list(): Promise<ObjectInfo[]> { return []; }
-  async close(): Promise<void> { this.closeCount++; }
+  async list(): Promise<ObjectInfo[]> {
+    return [];
+  }
+  async close(): Promise<void> {
+    this.closeCount++;
+  }
 }
 
 describe('close() ownership — injected pools are not ended by an individual store', () => {
@@ -79,9 +87,7 @@ describe('close() ownership — injected pools are not ended by an individual st
 describe('close() ownership — object-storage backend', () => {
   test('a standalone store closes the backend it was given', async () => {
     const backend = new CountingBackend();
-    const store = new ObjectStorageSnapshotStore(
-      ObjectStorageSnapshotStoreOptions.create().withBackend(backend),
-    );
+    const store = new ObjectStorageSnapshotStore(ObjectStorageSnapshotStoreOptions.create().withBackend(backend));
     await store.close();
     expect(backend.closeCount).toBe(1);
   });

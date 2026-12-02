@@ -194,4 +194,3 @@ export async function runWorkerMeshNode(
   context.ready(ready);
   return { system, cluster };
 }
-

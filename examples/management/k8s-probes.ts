@@ -12,19 +12,9 @@
  *   curl -i http://127.0.0.1:8558/ready
  *   curl -X POST http://127.0.0.1:8558/cluster/leave
  */
-import {
-  ActorSystem,
-} from '../../src/index.js';
-import {
-  Cluster,
-  ClusterOptions,
-  InMemoryTransport,
-  NodeAddress,
-} from '../../src/cluster/index.js';
-import {
-  healthChecksOf,
-  managementRoutes,
-} from '../../src/management/index.js';
+import { ActorSystem } from '../../src/index.js';
+import { Cluster, ClusterOptions, InMemoryTransport, NodeAddress } from '../../src/cluster/index.js';
+import { healthChecksOf, managementRoutes } from '../../src/management/index.js';
 import { attachDevTools } from '../devtools.js';
 
 async function main(): Promise<void> {

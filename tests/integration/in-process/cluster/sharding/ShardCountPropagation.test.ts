@@ -53,7 +53,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(message: WorkCommand): void { delivered.add(message.id); }
+  private onWork(message: WorkCommand): void {
+    delivered.add(message.id);
+  }
 }
 
 /**
@@ -94,9 +96,7 @@ afterEach(async () => {
 
 describe('ClusterSharding shard-count propagation', () => {
   test('an entity beyond the default shard count still gets a home', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('sharding-count', systemOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
@@ -132,9 +132,7 @@ describe('ClusterSharding shard-count propagation', () => {
     // The control: shard ids below 64 were always allocated, so this passed
     // before the fix too.  It is here so a regression that breaks the low
     // range is not mistaken for the same bug returning.
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('sharding-count-low', systemOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')

@@ -68,9 +68,7 @@ describe('broker suite discovery', () => {
 
   test('each compose file is named after its directory and reachable', () => {
     for (const suite of discoverSuites(REPOSITORY_ROOT)) {
-      expect(suite.composeFile).toBe(
-        `${BROKERS_DIRECTORY}/${suite.name}/docker-compose.${suite.name}.yml`,
-      );
+      expect(suite.composeFile).toBe(`${BROKERS_DIRECTORY}/${suite.name}/docker-compose.${suite.name}.yml`);
       expect(existsSync(join(REPOSITORY_ROOT, suite.composeFile))).toBe(true);
     }
   });
@@ -84,21 +82,23 @@ describe('compose commands are the ones the removed scripts ran', () => {
     // failing scenario out of the container.  Drop it and every broker suite
     // passes forever, green and meaningless.
     expect(composeArguments(composeFile, 'up')).toEqual([
-      'compose', '-f', composeFile,
-      'up', '--build', '--abort-on-container-exit', '--exit-code-from', 'runner',
+      'compose',
+      '-f',
+      composeFile,
+      'up',
+      '--build',
+      '--abort-on-container-exit',
+      '--exit-code-from',
+      'runner',
     ]);
   });
 
   test('down matches the old `:teardown` verbatim', () => {
-    expect(composeArguments(composeFile, 'down')).toEqual([
-      'compose', '-f', composeFile, 'down', '-v', '--remove-orphans',
-    ]);
+    expect(composeArguments(composeFile, 'down')).toEqual(['compose', '-f', composeFile, 'down', '-v', '--remove-orphans']);
   });
 
   test('logs matches the workflow failure step verbatim', () => {
-    expect(composeArguments(composeFile, 'logs')).toEqual([
-      'compose', '-f', composeFile, 'logs', '--no-color',
-    ]);
+    expect(composeArguments(composeFile, 'logs')).toEqual(['compose', '-f', composeFile, 'logs', '--no-color']);
   });
 });
 
@@ -139,8 +139,7 @@ describe('the script sprawl does not come back', () => {
   });
 
   test('no script hardcodes a broker compose path', () => {
-    const offenders = Object.entries(packageScripts)
-      .filter(([, command]) => command.includes(`${BROKERS_DIRECTORY}/`));
+    const offenders = Object.entries(packageScripts).filter(([, command]) => command.includes(`${BROKERS_DIRECTORY}/`));
     expect(offenders).toEqual([]);
   });
 

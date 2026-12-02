@@ -55,9 +55,15 @@ export type MigrationProgress = {
  */
 export class InMemoryMigrationProgressStore implements MigrationProgressStore {
   private state: MigrationProgress = { completed: [] };
-  async load(): Promise<MigrationProgress> { return { completed: [...this.state.completed] }; }
-  async save(state: MigrationProgress): Promise<void> { this.state = { completed: [...state.completed] }; }
-  async clear(): Promise<void> { this.state = { completed: [] }; }
+  async load(): Promise<MigrationProgress> {
+    return { completed: [...this.state.completed] };
+  }
+  async save(state: MigrationProgress): Promise<void> {
+    this.state = { completed: [...state.completed] };
+  }
+  async clear(): Promise<void> {
+    this.state = { completed: [] };
+  }
 }
 
 /* ============================== journal ============================== */
@@ -87,9 +93,9 @@ export class CompactedSourceError extends Error {
   ) {
     super(
       `[persistence] '${persistenceId}' source history starts at sequenceNr=${firstSourceSequenceNr} `
-      + `but the target is at ${targetHighestSeq} and its journal cannot record a compaction mark `
-      + '(no raiseCompactionMark) — refusing to copy, because appending here would renumber the '
-      + 'stream and detach it from its snapshot and read-side offsets',
+        + `but the target is at ${targetHighestSeq} and its journal cannot record a compaction mark `
+        + '(no raiseCompactionMark) — refusing to copy, because appending here would renumber the '
+        + 'stream and detach it from its snapshot and read-side offsets',
     );
     this.name = 'CompactedSourceError';
   }
@@ -126,9 +132,9 @@ export class MigrationTagError extends Error {
   ) {
     super(
       `[persistence] '${persistenceId}' sequenceNr=${sequenceNr} carries tags `
-      + `${JSON.stringify(tags)} that the target journal's append rejects: ${reason} — refusing the `
-      + 'whole copy before anything is written. Rewrite them with an eventTransform, or pass '
-      + "invalidTags: 'sanitize' to drop empty and repeated tags as the copy runs",
+        + `${JSON.stringify(tags)} that the target journal's append rejects: ${reason} — refusing the `
+        + 'whole copy before anything is written. Rewrite them with an eventTransform, or pass '
+        + "invalidTags: 'sanitize' to drop empty and repeated tags as the copy runs",
     );
     this.name = 'MigrationTagError';
   }
@@ -274,7 +280,7 @@ export async function migrateBetweenJournals<E = unknown>(
   target: Journal,
   options: MigrateJournalsOptions<E> = {},
 ): Promise<MigrateJournalsResult> {
-  const allPersistenceIds = options.persistenceIds ?? await source.persistenceIds();
+  const allPersistenceIds = options.persistenceIds ?? (await source.persistenceIds());
   const progress = options.progress;
   const completed = new Set(progress ? (await progress.load()).completed : []);
   const plan: MigrationPlan<E> = {
@@ -353,7 +359,10 @@ export async function migrateBetweenJournals<E = unknown>(
     completed.add(persistenceId);
     if (progress) await progress.save({ completed: [...completed] });
     options.onProgress?.({
-      persistenceId, events: stream.entries.length, index, total: allPersistenceIds.length,
+      persistenceId,
+      events: stream.entries.length,
+      index,
+      total: allPersistenceIds.length,
     });
   }
 
@@ -401,10 +410,7 @@ type PreparedStream<E> = {
  * holding the whole journal in memory.  A pid the run is to skip because the
  * target already has data for it returns `undefined`.
  */
-async function prepareStream<E>(
-  plan: MigrationPlan<E>,
-  persistenceId: string,
-): Promise<PreparedStream<E> | undefined> {
+async function prepareStream<E>(plan: MigrationPlan<E>, persistenceId: string): Promise<PreparedStream<E> | undefined> {
   const targetHighestSeq = await plan.target.highestSeq(persistenceId);
   if (plan.skipExistingPersistenceIds && targetHighestSeq > 0) return undefined;
 
@@ -415,9 +421,8 @@ async function prepareStream<E>(
   // events but still remembers the sequence numbers it handed out, and the
   // target has to inherit that or it restarts the stream at 1 (#630).  The
   // extra read only happens on the empty path.
-  const firstSourceSeq = sourceEvents.length > 0
-    ? sourceEvents[0]!.sequenceNr
-    : (await plan.source.highestSeq(persistenceId)) + 1;
+  const firstSourceSeq =
+    sourceEvents.length > 0 ? sourceEvents[0]!.sequenceNr : (await plan.source.highestSeq(persistenceId)) + 1;
 
   if (firstSourceSeq > targetHighestSeq + 1 && plan.target.raiseCompactionMark === undefined) {
     throw new CompactedSourceError(persistenceId, firstSourceSeq, targetHighestSeq);
@@ -433,7 +438,7 @@ async function prepareStream<E>(
     if (sourceEvent.sequenceNr !== expected + 1) {
       throw new JournalIntegrityError(
         `[persistence] '${persistenceId}' source journal has a gap: expected sequenceNr=${expected + 1}, `
-        + `got ${sourceEvent.sequenceNr} — refusing to copy a stream whose sequence numbers cannot be preserved`,
+          + `got ${sourceEvent.sequenceNr} — refusing to copy a stream whose sequence numbers cannot be preserved`,
         persistenceId,
         sourceEvent.sequenceNr,
       );
@@ -444,9 +449,7 @@ async function prepareStream<E>(
     try {
       assertValidTags(applied.tags);
     } catch (cause) {
-      throw new MigrationTagError(
-        persistenceId, sourceEvent.sequenceNr, applied.tags ?? [], (cause as Error).message,
-      );
+      throw new MigrationTagError(persistenceId, sourceEvent.sequenceNr, applied.tags ?? [], (cause as Error).message);
     }
     entries.push({ event: transformed.event, tags: applied.tags, tagsSanitized: applied.sanitized });
   }
@@ -470,10 +473,7 @@ type AppliedTags = {
  * the source never held, and a caller who wants that says so in
  * `eventTransform`, where the rule is visible.
  */
-function applyTagPolicy(
-  tags: ReadonlyArray<string> | undefined,
-  policy: InvalidTagPolicy,
-): AppliedTags {
+function applyTagPolicy(tags: ReadonlyArray<string> | undefined, policy: InvalidTagPolicy): AppliedTags {
   if (tags === undefined || policy === 'refuse') return { tags: tags, sanitized: false };
   const kept: string[] = [];
   const seen = new Set<string>();
@@ -594,19 +594,17 @@ export async function migrateBetweenSnapshotStores<S = unknown>(
       result.persistenceIdsEmpty += 1;
     } else {
       const snapshot = latest.value;
-      await target.save<S>(
-        persistenceId,
-        snapshot.sequenceNr,
-        transform(snapshot.state),
-        options.targetPersistenceOptions,
-      );
+      await target.save<S>(persistenceId, snapshot.sequenceNr, transform(snapshot.state), options.targetPersistenceOptions);
       result.persistenceIdsCopied += 1;
     }
 
     completed.add(persistenceId);
     if (progress) await progress.save({ completed: [...completed] });
     options.onProgress?.({
-      persistenceId, index, total: options.persistenceIds.length, copied: !latest.isNone(),
+      persistenceId,
+      index,
+      total: options.persistenceIds.length,
+      copied: !latest.isNone(),
     });
   }
 

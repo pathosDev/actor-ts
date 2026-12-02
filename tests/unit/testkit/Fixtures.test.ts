@@ -28,7 +28,9 @@ describe('systemFixture', () => {
    * and is still exactly what the comparison says.
    */
   let booted!: ReturnType<typeof sys>;
-  beforeAll(() => { booted = sys(); });
+  beforeAll(() => {
+    booted = sys();
+  });
 
   test('returns a live ActorSystem inside a test()', () => {
     expect(sys().name).toBe('shared-sys-test');
@@ -42,7 +44,9 @@ describe('systemFixture', () => {
   test('can spawn actors against the shared system', () => {
     class Counter extends Actor<number> {
       received: number[] = [];
-      override onReceive(n: number): void { this.received.push(n); }
+      override onReceive(n: number): void {
+        this.received.push(n);
+      }
     }
     const ref = sys().spawnAnonymous(Counter);
     ref.tell(42);
@@ -67,10 +71,7 @@ describe('testKitFixture', () => {
 });
 
 describe('MultiNodeClusterFixture', () => {
-  const fixture = MultiNodeClusterFixture.create(
-    { roles: ['a', 'b', 'c'], gossipIntervalMs: 30 },
-    { beforeAll, afterAll },
-  );
+  const fixture = MultiNodeClusterFixture.create({ roles: ['a', 'b', 'c'], gossipIntervalMs: 30 }, { beforeAll, afterAll });
 
   test('starts a 3-role cluster before the first test', async () => {
     expect(fixture.isStarted()).toBe(true);

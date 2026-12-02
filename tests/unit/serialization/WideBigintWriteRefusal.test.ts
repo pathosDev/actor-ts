@@ -47,8 +47,7 @@ describe('a bigint no decoder reads back is refused where it would be written', 
       const error = await rejectionOf(journal.append('ledger-1', [{ event: { total: wide } }], 0));
       expect(error).toBeInstanceOf(JournalError);
       expect((error as JournalError).cause).toBeInstanceOf(SerializationError);
-      expect((error as Error).message)
-        .toBe('SqliteJournal.append failed: bigint outside -2^8192 to 2^8192 - 1 at $.total');
+      expect((error as Error).message).toBe('SqliteJournal.append failed: bigint outside -2^8192 to 2^8192 - 1 at $.total');
       expect(await journal.highestSeq('ledger-1')).toBe(0);
       expect(await journal.read('ledger-1', 1)).toEqual([]);
     } finally {
@@ -58,7 +57,10 @@ describe('a bigint no decoder reads back is refused where it would be written', 
 
   test('a cluster frame is refused at the sender rather than by the peer', () => {
     const envelope: EnvelopeMessage = {
-      kind: 'envelope', to: '/user/ledger', from: null, body: { total: wide },
+      kind: 'envelope',
+      to: '/user/ledger',
+      from: null,
+      body: { total: wide },
     };
     expect(() => encodeFrame(envelope)).toThrow(SerializationError);
   });

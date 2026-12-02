@@ -26,13 +26,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../../src/Actor.js';
-import {
-  Find,
-  Listing,
-  ReceptionistId,
-  Register,
-  ServiceKey,
-} from '../../../src/discovery/index.js';
+import { Find, Listing, ReceptionistId, Register, ServiceKey } from '../../../src/discovery/index.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { JsonSerializer } from '../../../src/serialization/JsonSerializer.js';
 import { DeadLetter } from '../../../src/SystemMessages.js';
@@ -49,23 +43,26 @@ function decoded(body: Record<string, unknown>): unknown {
 }
 
 /** A `constructor.name` that would forge a second record wherever it is printed. */
-const forgedName = (): unknown => decoded({
-  kind: 'receptionist.FromTheFuture',
-  constructor: { name: 'Evil\r\nINFO forged record' },
-});
+const forgedName = (): unknown =>
+  decoded({
+    kind: 'receptionist.FromTheFuture',
+    constructor: { name: 'Evil\r\nINFO forged record' },
+  });
 
 /** A `constructor.name` that is not a string, and that no template literal can render. */
-const unprintableName = (): unknown => decoded({
-  kind: 'receptionist.FromTheFuture',
-  constructor: { name: { toString: 0 } },
-});
+const unprintableName = (): unknown =>
+  decoded({
+    kind: 'receptionist.FromTheFuture',
+    constructor: { name: { toString: 0 } },
+  });
 
-const quietKit = (name: string): TestKit => TestKit.create(name, TestKitOptions.create()
-  .withLogger(new NoopLogger())
-  .withLogLevel(LogLevel.Off));
+const quietKit = (name: string): TestKit =>
+  TestKit.create(name, TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
 
 class Service extends Actor<string> {
-  override onReceive(_message: string): void { /* only ever registered */ }
+  override onReceive(_message: string): void {
+    /* only ever registered */
+  }
 }
 
 /** Declines everything it is told, and counts how often it had to start. */
@@ -139,15 +136,23 @@ describe('classNameOf — what a peer built (#1442)', () => {
   test('a throwing getter or Proxy trap falls back to the floor instead of escaping', () => {
     const trappedPrototype = {};
     Object.defineProperty(trappedPrototype, 'constructor', {
-      get(): never { throw new Error('constructor getter'); },
+      get(): never {
+        throw new Error('constructor getter');
+      },
     });
     expect(classNameOf(Object.create(trappedPrototype))).toBe('Object');
 
     class Loud {}
-    Object.defineProperty(Loud, 'name', { get(): never { throw new Error('name getter'); } });
+    Object.defineProperty(Loud, 'name', {
+      get(): never {
+        throw new Error('name getter');
+      },
+    });
     expect(classNameOf(new Loud())).toBe('Object');
 
-    const trap = (): never => { throw new Error('proxy trap'); };
+    const trap = (): never => {
+      throw new Error('proxy trap');
+    };
     const proxy = new Proxy({}, { get: trap, getPrototypeOf: trap });
     expect(classNameOf(proxy)).toBe('Object');
   });
@@ -163,9 +168,7 @@ describe('the sinks that print it (#1442, #713)', () => {
       kit.system.deadLetters.tell(new DeadLetter(forgedName(), null, recipient));
 
       // The record is written on the teller's stack, so both are here already.
-      const records = log.records
-        .filter((record) => record.message.includes('dead letter to '))
-        .map((record) => record.message);
+      const records = log.records.filter((record) => record.message.includes('dead letter to ')).map((record) => record.message);
       expect(records).toEqual([
         `dead letter to ${recipient.path.toString()}: Object`,
         `dead letter to ${recipient.path.toString()}: Object`,
@@ -189,8 +192,8 @@ describe('the sinks that print it (#1442, #713)', () => {
       // Both letters are published before the record that used to throw, so
       // both arrive either way; what the marker's letter proves is that the
       // hostile body has been fully processed by the time it is read.
-      const first = await probe.receiveOne(1_000) as DeadLetter;
-      const second = await probe.receiveOne(1_000) as DeadLetter;
+      const first = (await probe.receiveOne(1_000)) as DeadLetter;
+      const second = (await probe.receiveOne(1_000)) as DeadLetter;
       expect(first.recipient.path.toString()).toBe(decliner.path.toString());
       expect(second.message).toEqual({ kind: 'marker' });
       expect(starts.count).toBe(1);
@@ -213,7 +216,7 @@ describe('the sinks that print it (#1442, #713)', () => {
       receptionist.tell(unprintableName() as never);
       receptionist.tell(new Find(key, probe));
 
-      const listing = await probe.expectMessageType(Listing, 1_000) as Listing<string>;
+      const listing = (await probe.expectMessageType(Listing, 1_000)) as Listing<string>;
       expect(listing.refs.map((ref) => ref.path.toString())).toEqual([service.path.toString()]);
     } finally {
       await kit.system.terminate();

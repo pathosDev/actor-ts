@@ -43,8 +43,8 @@ interface LibSqlModule {
   createClient(config: { url: string; authToken?: string }): LibSqlClientLike;
 }
 
-const libSqlLazy: Lazy<Promise<LibSqlModule>> = Lazy.of(
-  () => lazyImportModule<LibSqlModule>('@libsql/client/web', {
+const libSqlLazy: Lazy<Promise<LibSqlModule>> = Lazy.of(() =>
+  lazyImportModule<LibSqlModule>('@libsql/client/web', {
     context: 'The libSQL / Turso persistence backends',
     installHint: 'npm install @libsql/client',
   }),
@@ -119,13 +119,19 @@ export function adaptLibSqlClient(client: LibSqlClientLike): SqlPool {
         return result;
       } catch (e) {
         // Best-effort: a rollback failure must not mask the original error.
-        try { await transaction.rollback(); } catch { /* already rolled back */ }
+        try {
+          await transaction.rollback();
+        } catch {
+          /* already rolled back */
+        }
         throw e;
       } finally {
         transaction.close();
       }
     },
-    async end() { client.close(); },
+    async end() {
+      client.close();
+    },
   };
 }
 

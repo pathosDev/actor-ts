@@ -4,17 +4,7 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { ExpressBackend } from '../../../src/http/backend/ExpressBackend.js';
 import { ExpressBackendOptions } from '../../../src/http/backend/ExpressBackendOptions.js';
 import { HttpExtensionId } from '../../../src/http/HttpExtension.js';
-import {
-  complete,
-  completeJson,
-  concat,
-  del,
-  get,
-  path,
-  post,
-  put,
-  queryParam,
-} from '../../../src/http/Route.js';
+import { complete, completeJson, concat, del, get, path, post, put, queryParam } from '../../../src/http/Route.js';
 import { entity } from '../../../src/http/Marshalling.js';
 import type { ServerBinding } from '../../../src/http/backend/HttpServerBackend.js';
 import { HttpError, Status, type HttpRequest } from '../../../src/http/Types.js';
@@ -32,9 +22,7 @@ afterEach(async () => {
 });
 
 async function startServer(routes: Route): Promise<{ url: string; system: ActorSystem; binding: ServerBinding }> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('http-express-test', sysOptions);
   const ext = system.extension(HttpExtensionId);
   const backend = new ExpressBackend();
@@ -52,7 +40,12 @@ describe('ExpressBackend — plain routes', () => {
   });
 
   test('404 on unknown path', async () => {
-    const { url } = await startServer(path('known', get(() => complete(Status.OK, ''))));
+    const { url } = await startServer(
+      path(
+        'known',
+        get(() => complete(Status.OK, '')),
+      ),
+    );
     const response = await fetch(`${url}/missing`);
     expect(response.status).toBe(404);
   });
@@ -65,10 +58,15 @@ describe('ExpressBackend — plain routes', () => {
   });
 
   test('entity() decodes a JSON POST body', async () => {
-    const { url } = await startServer(path('echo', post(async (request) => {
-      const body = entity<{ who: string }>(request);
-      return completeJson(Status.OK, { hi: body.who });
-    })));
+    const { url } = await startServer(
+      path(
+        'echo',
+        post(async (request) => {
+          const body = entity<{ who: string }>(request);
+          return completeJson(Status.OK, { hi: body.who });
+        }),
+      ),
+    );
     const response = await fetch(`${url}/echo`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -82,10 +80,15 @@ describe('ExpressBackend — plain routes', () => {
   // has to survive as raw bytes all the way to entity(); and a type nothing
   // decodes must be a 415 that names what it would have taken.
   test('entity() decodes a urlencoded form POST (#669)', async () => {
-    const { url } = await startServer(path('form', post(async (request) => {
-      const body = entity<{ name: string }>(request);
-      return completeJson(Status.OK, { hi: body.name });
-    })));
+    const { url } = await startServer(
+      path(
+        'form',
+        post(async (request) => {
+          const body = entity<{ name: string }>(request);
+          return completeJson(Status.OK, { hi: body.name });
+        }),
+      ),
+    );
     const response = await fetch(`${url}/form`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -96,8 +99,12 @@ describe('ExpressBackend — plain routes', () => {
   });
 
   test('an unknown content-type answers 415 with the accepted types (#669)', async () => {
-    const { url } = await startServer(path('echo', post(async (request) =>
-      completeJson(Status.OK, entity(request) as object))));
+    const { url } = await startServer(
+      path(
+        'echo',
+        post(async (request) => completeJson(Status.OK, entity(request) as object)),
+      ),
+    );
     const response = await fetch(`${url}/echo`, {
       method: 'POST',
       headers: { 'content-type': 'text/xml' },
@@ -105,46 +112,71 @@ describe('ExpressBackend — plain routes', () => {
     });
     expect(response.status).toBe(415);
     expect(response.headers.get('accept')).toContain('application/x-www-form-urlencoded');
-    const payload = await response.json() as { accepted: string[] };
+    const payload = (await response.json()) as { accepted: string[] };
     expect(payload.accepted).toContain('application/json');
   });
 
   test('path parameters are exposed on request.params', async () => {
-    const { url } = await startServer(path('users/:id', get(request => completeJson(Status.OK, { id: request.params.id }))));
+    const { url } = await startServer(
+      path(
+        'users/:id',
+        get((request) => completeJson(Status.OK, { id: request.params.id })),
+      ),
+    );
     const response = await fetch(`${url}/users/42`);
     expect(await response.json()).toEqual({ id: '42' });
   });
 
   test('HttpError is turned into the right status', async () => {
-    const { url } = await startServer(path('fail', get(() => {
-      throw new HttpError(Status.BadRequest, 'bad-request', { detail: 'x' });
-    })));
+    const { url } = await startServer(
+      path(
+        'fail',
+        get(() => {
+          throw new HttpError(Status.BadRequest, 'bad-request', { detail: 'x' });
+        }),
+      ),
+    );
     const response = await fetch(`${url}/fail`);
     expect(response.status).toBe(400);
-    const body = await response.json() as { error: string; detail?: string };
+    const body = (await response.json()) as { error: string; detail?: string };
     expect(body.error).toBe('bad-request');
     expect(body.detail).toBe('x');
   });
 
   test('generic thrown errors become 500', async () => {
-    const { url } = await startServer(path('boom', get(() => { throw new Error('kaboom'); })));
+    const { url } = await startServer(
+      path(
+        'boom',
+        get(() => {
+          throw new Error('kaboom');
+        }),
+      ),
+    );
     const response = await fetch(`${url}/boom`);
     expect(response.status).toBe(500);
   });
 
   test('query parameters are exposed on request.query', async () => {
-    const { url } = await startServer(path('search', get(request =>
-      completeJson(Status.OK, { q: request.query.q ?? null }),
-    )));
+    const { url } = await startServer(
+      path(
+        'search',
+        get((request) => completeJson(Status.OK, { q: request.query.q ?? null })),
+      ),
+    );
     const response = await fetch(`${url}/search?q=hello`);
     expect(await response.json()).toEqual({ q: 'hello' });
   });
 
   test('PUT round-trips raw bytes', async () => {
-    const { url } = await startServer(path('raw', put(async (request) => {
-      const len = request.body?.byteLength ?? 0;
-      return completeJson(Status.OK, { len });
-    })));
+    const { url } = await startServer(
+      path(
+        'raw',
+        put(async (request) => {
+          const len = request.body?.byteLength ?? 0;
+          return completeJson(Status.OK, { len });
+        }),
+      ),
+    );
     const payload = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
     const response = await fetch(`${url}/raw`, {
       method: 'PUT',
@@ -156,22 +188,32 @@ describe('ExpressBackend — plain routes', () => {
 
   test('combined CRUD shape serves four routes under one prefix', async () => {
     const state: Record<string, string> = {};
-    const routes = path('users', concat(
-      get(() => completeJson(Status.OK, state)),
-      post(async (request) => {
-        const body = entity<{ id: string; name: string }>(request);
-        state[body.id] = body.name;
-        return completeJson(Status.Created, state);
-      }),
-      path(':id', concat(
-        get(request => {
-          const count = state[request.params.id];
-          return count ? completeJson(Status.OK, { id: request.params.id, name: count })
-                   : complete(Status.NotFound, 'not-found');
+    const routes = path(
+      'users',
+      concat(
+        get(() => completeJson(Status.OK, state)),
+        post(async (request) => {
+          const body = entity<{ id: string; name: string }>(request);
+          state[body.id] = body.name;
+          return completeJson(Status.Created, state);
         }),
-        del(request => { delete state[request.params.id]; return complete(Status.NoContent); }),
-      )),
-    ));
+        path(
+          ':id',
+          concat(
+            get((request) => {
+              const count = state[request.params.id];
+              return count
+                ? completeJson(Status.OK, { id: request.params.id, name: count })
+                : complete(Status.NotFound, 'not-found');
+            }),
+            del((request) => {
+              delete state[request.params.id];
+              return complete(Status.NoContent);
+            }),
+          ),
+        ),
+      ),
+    );
     const { url } = await startServer(routes);
 
     const created = await fetch(`${url}/users`, {
@@ -198,10 +240,12 @@ describe('ExpressBackend — plain routes', () => {
 describe('ExpressBackend — remoteAddress wiring (#312)', () => {
   test('populates request.remoteAddress from request.ip', async () => {
     let captured: string | undefined;
-    const { url } = await startServer(get((request) => {
-      captured = request.remoteAddress;
-      return complete(Status.OK, 'ok');
-    }));
+    const { url } = await startServer(
+      get((request) => {
+        captured = request.remoteAddress;
+        return complete(Status.OK, 'ok');
+      }),
+    );
     await fetch(`${url}/`);
     expect(typeof captured).toBe('string');
     expect(captured!.length).toBeGreaterThan(0);
@@ -211,16 +255,20 @@ describe('ExpressBackend — remoteAddress wiring (#312)', () => {
 
 describe('ExpressBackend — custom handlers', () => {
   test('setNotFound delivers a custom 404 body', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-express-custom', sysOptions);
     const ext = system.extension(HttpExtensionId);
     const backend = new ExpressBackend();
     backend.setNotFound(() => completeJson(Status.NotFound, { oops: true }));
-    const binding = await ext.newServerAt('127.0.0.1', 0)
+    const binding = await ext
+      .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
-      .bind(path('hi', get(() => complete(Status.OK, 'hi'))));
+      .bind(
+        path(
+          'hi',
+          get(() => complete(Status.OK, 'hi')),
+        ),
+      );
     bindings.push({ binding, system });
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/missing`);
@@ -229,22 +277,26 @@ describe('ExpressBackend — custom handlers', () => {
   });
 
   test('setErrorHandler overrides the default 500 shape', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-express-err', sysOptions);
     const ext = system.extension(HttpExtensionId);
     const backend = new ExpressBackend();
-    backend.setErrorHandler((err) =>
-      completeJson(Status.InternalServerError, { custom: true, name: (err as Error).name }),
-    );
-    const binding = await ext.newServerAt('127.0.0.1', 0)
+    backend.setErrorHandler((err) => completeJson(Status.InternalServerError, { custom: true, name: (err as Error).name }));
+    const binding = await ext
+      .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
-      .bind(path('boom', get(() => { throw new Error('x'); })));
+      .bind(
+        path(
+          'boom',
+          get(() => {
+            throw new Error('x');
+          }),
+        ),
+      );
     bindings.push({ binding, system });
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/boom`);
-    const body = await response.json() as { custom: boolean; name: string };
+    const body = (await response.json()) as { custom: boolean; name: string };
     expect(body.custom).toBe(true);
     expect(body.name).toBe('Error');
   });
@@ -252,17 +304,20 @@ describe('ExpressBackend — custom handlers', () => {
 
 describe('ExpressBackend — body size limit', () => {
   test('413 when payload exceeds maxBodyBytes', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-express-413', sysOptions);
     const ext = system.extension(HttpExtensionId);
-    const expressOptions = ExpressBackendOptions.create()
-      .withMaxBodyBytes(16);
+    const expressOptions = ExpressBackendOptions.create().withMaxBodyBytes(16);
     const backend = new ExpressBackend(expressOptions);
-    const binding = await ext.newServerAt('127.0.0.1', 0)
+    const binding = await ext
+      .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
-      .bind(path('up', post(() => complete(Status.OK, 'ok'))));
+      .bind(
+        path(
+          'up',
+          post(() => complete(Status.OK, 'ok')),
+        ),
+      );
     bindings.push({ binding, system });
 
     const big = new Uint8Array(64);
@@ -301,20 +356,31 @@ describe('ExpressBackend — a query parameter named __proto__ arrives as an own
   test('repeated and single', async () => {
     const { url } = await startServer(get((request) => completeJson(Status.OK, shapeOf(request.query))));
 
-    expect(await (await fetch(`${url}/?__proto__=a&__proto__=b&q=1`)).json())
-      .toEqual({ own: true, value: ['a', 'b'], prototypeUntouched: true, indexZero: null, keys: ['__proto__', 'q'] });
-    expect(await (await fetch(`${url}/?__proto__=a`)).json())
-      .toEqual({ own: true, value: 'a', prototypeUntouched: true, indexZero: null, keys: ['__proto__'] });
+    expect(await (await fetch(`${url}/?__proto__=a&__proto__=b&q=1`)).json()).toEqual({
+      own: true,
+      value: ['a', 'b'],
+      prototypeUntouched: true,
+      indexZero: null,
+      keys: ['__proto__', 'q'],
+    });
+    expect(await (await fetch(`${url}/?__proto__=a`)).json()).toEqual({
+      own: true,
+      value: 'a',
+      prototypeUntouched: true,
+      indexZero: null,
+      keys: ['__proto__'],
+    });
   });
 
   test('queryParam answers for the parameters that were sent and for no other name', async () => {
     // `typeof` keeps a function or a number visible in the JSON, where the
     // value itself would vanish or read as a parameter.
     const names = ['__proto__', 'q', 'sort', 'constructor', 'length', 'toString', '0'] as const;
-    const { url } = await startServer(get((request) => completeJson(
-      Status.OK,
-      Object.fromEntries(names.map((name) => [name, typeof queryParam(request, name)])),
-    )));
+    const { url } = await startServer(
+      get((request) =>
+        completeJson(Status.OK, Object.fromEntries(names.map((name) => [name, typeof queryParam(request, name)]))),
+      ),
+    );
 
     expect(await (await fetch(`${url}/?__proto__=a&__proto__=b&q=1`)).json()).toEqual({
       // Computed, so the literal defines the key instead of setting a prototype.
@@ -331,9 +397,12 @@ describe('ExpressBackend — a query parameter named __proto__ arrives as an own
 
 describe('HttpExtension + ExpressBackend — client round-trip', () => {
   test('HttpClient.post round-trips JSON through an Express server', async () => {
-    const { url, system } = await startServer(path('echo', post(async (request) =>
-      completeJson(Status.OK, entity(request) as object),
-    )));
+    const { url, system } = await startServer(
+      path(
+        'echo',
+        post(async (request) => completeJson(Status.OK, entity(request) as object)),
+      ),
+    );
     const client = system.extension(HttpExtensionId).client;
     const response = await client.post(`${url}/echo`, { body: { hello: 'world' } });
     expect(response.status).toBe(200);

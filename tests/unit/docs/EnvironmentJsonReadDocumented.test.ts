@@ -66,12 +66,14 @@ const PAGES: readonly Page[] = [
   {
     english: 'io/amqp.mdx',
     german: 'de/io/amqp.mdx',
-    leaves: [{
-      name: 'url',
-      variable: 'ACTOR_TS_AMQP_URL',
-      hocon: 'actor-ts.io.broker.amqp { url = ${?ACTOR_TS_AMQP_URL} }',
-      read: (config) => readAmqpOptionsFromConfig(config).url,
-    }],
+    leaves: [
+      {
+        name: 'url',
+        variable: 'ACTOR_TS_AMQP_URL',
+        hocon: 'actor-ts.io.broker.amqp { url = ${?ACTOR_TS_AMQP_URL} }',
+        read: (config) => readAmqpOptionsFromConfig(config).url,
+      },
+    ],
   },
   {
     english: 'io/mqtt.mdx',
@@ -94,12 +96,14 @@ const PAGES: readonly Page[] = [
   {
     english: 'io/nats.mdx',
     german: 'de/io/nats.mdx',
-    leaves: [{
-      name: 'password',
-      variable: 'ACTOR_TS_NATS_PASSWORD',
-      hocon: 'actor-ts.io.broker.nats { password = ${?ACTOR_TS_NATS_PASSWORD} }',
-      read: (config) => readNatsOptionsFromConfig(config).password,
-    }],
+    leaves: [
+      {
+        name: 'password',
+        variable: 'ACTOR_TS_NATS_PASSWORD',
+        hocon: 'actor-ts.io.broker.nats { password = ${?ACTOR_TS_NATS_PASSWORD} }',
+        read: (config) => readNatsOptionsFromConfig(config).password,
+      },
+    ],
   },
 ];
 
@@ -108,12 +112,14 @@ const UPGRADE_PAGES: readonly Page[] = [
   {
     english: 'operations/upgrades/upgrade-strategies.mdx',
     german: 'de/operations/upgrades/upgrade-strategies.mdx',
-    leaves: [{
-      name: 'app-version',
-      variable: 'APP_VERSION',
-      hocon: 'actor-ts.cluster.app-version = ${?APP_VERSION}',
-      read: (config) => readClusterOptionsFromConfig(config).appVersion,
-    }],
+    leaves: [
+      {
+        name: 'app-version',
+        variable: 'APP_VERSION',
+        hocon: 'actor-ts.cluster.app-version = ${?APP_VERSION}',
+        read: (config) => readClusterOptionsFromConfig(config).appVersion,
+      },
+    ],
   },
 ];
 

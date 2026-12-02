@@ -167,7 +167,9 @@ describe('RemoteActorRef.tell puts no type tag on the envelope (#1474)', () => {
     const sent: EnvelopeMessage[] = [];
     const cluster = {
       system: { _tracer: null },
-      _sendEnvelope: (_to: NodeAddress, envelope: EnvelopeMessage): void => { sent.push(envelope); },
+      _sendEnvelope: (_to: NodeAddress, envelope: EnvelopeMessage): void => {
+        sent.push(envelope);
+      },
     } as unknown as Cluster;
     new RemoteActorRef(new NodeAddress('peer', 'h', 1), '/user/orders', cluster).tell(message);
     expect(sent).toHaveLength(1);

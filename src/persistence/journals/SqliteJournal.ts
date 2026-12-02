@@ -1,12 +1,7 @@
 import { getSqliteDriver, type SqliteDb, type SqliteStatement } from '../../runtime/sqlite/index.js';
 import { InProcessJournalEventBus, type JournalEventBus } from '../JournalEventBus.js';
 import type { Journal } from '../Journal.js';
-import {
-  JournalConcurrencyError,
-  JournalError,
-  type JournalEntry,
-  type PersistentEvent,
-} from '../JournalTypes.js';
+import { JournalConcurrencyError, JournalError, type JournalEntry, type PersistentEvent } from '../JournalTypes.js';
 import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { assertSafeIdentifier } from '../storage/SqlIdentifier.js';
@@ -89,9 +84,10 @@ export class SqliteJournal implements Journal {
     database
       .prepare(`INSERT OR IGNORE INTO ${STORAGE_IDENTITY_TABLE}(singleton, identity) VALUES (1, ?)`)
       .run(crypto.randomUUID());
-    const row = database
-      .prepare(`SELECT identity FROM ${STORAGE_IDENTITY_TABLE} WHERE singleton = 1`)
-      .get() as { identity: string } | null | undefined;
+    const row = database.prepare(`SELECT identity FROM ${STORAGE_IDENTITY_TABLE} WHERE singleton = 1`).get() as
+      | { identity: string }
+      | null
+      | undefined;
     if (row == null || typeof row.identity !== 'string' || row.identity.length === 0) {
       throw new JournalError('SqliteJournal.storageIdentity: identity row missing after insert');
     }
@@ -104,7 +100,7 @@ export class SqliteJournal implements Journal {
   private initPromise: Promise<void> | null = null;
 
   constructor(options: SqliteJournalOptions = {}) {
-    const resolvedOptions = (options as SqliteJournalOptionsType);
+    const resolvedOptions = options as SqliteJournalOptionsType;
     new SqliteJournalOptionsValidator().validate(resolvedOptions);
     this.options = resolvedOptions;
     // The validator refuses an absent, empty or remote path, so what is left
@@ -117,7 +113,9 @@ export class SqliteJournal implements Journal {
   }
 
   /** The configured payload serializer — read by `SqliteQuery` so tag reads decode like the journal. */
-  get serializer(): SerializerSource | undefined { return this.options.serializer; }
+  get serializer(): SerializerSource | undefined {
+    return this.options.serializer;
+  }
 
   async append<E>(
     persistenceId: string,
@@ -131,47 +129,48 @@ export class SqliteJournal implements Journal {
     const db = this.db!;
     const statements = this.statements!;
     const now = Date.now();
-    const txn = (items: ReadonlyArray<JournalEntry<E>>): PersistentEvent<E>[] => this.inWriteTransaction(db, () => {
-      const row = statements.highestSeq.get(persistenceId) as { hi: number | null } | undefined;
-      const del = (statements.deletedTo.get(persistenceId) as { d: number | null } | undefined)?.d ?? 0;
-      const actualSeq = Math.max(row?.hi ?? 0, del);
-      if (actualSeq !== expectedSeq) {
-        throw new JournalConcurrencyError(persistenceId, expectedSeq, actualSeq);
-      }
-      const out: PersistentEvent<E>[] = [];
-      let seq = actualSeq;
-      for (const entry of items) {
-        seq++;
-        const tags = entry.tags;
-        const payload = encodePayload(entry.event, this.options.serializer);
-        const tagString = tags && tags.length ? tags.join(',') : null;
-        statements.insert.run(persistenceId, seq, payload, tagString, now);
-        // Also populate the tags join table so SqliteQuery's
-        // tag-search can do an indexed lookup instead of a CSV scan.
-        // Both inserts run inside the same transaction — partial
-        // writes are impossible.
-        //
-        // No empty-tag filter here: `assertValidEntryTags` above rejected the
-        // append outright, so the list reaching this loop cannot hold one.
-        // The filter used to live here *instead* of at the choke point, which
-        // meant the CSV column on the line above kept the empty member the
-        // join table dropped — the same append recorded two different ways
-        // (#740).
-        if (tags) {
-          for (const tag of tags) {
-            statements.insertTag.run(persistenceId, seq, tag, now);
-          }
+    const txn = (items: ReadonlyArray<JournalEntry<E>>): PersistentEvent<E>[] =>
+      this.inWriteTransaction(db, () => {
+        const row = statements.highestSeq.get(persistenceId) as { hi: number | null } | undefined;
+        const del = (statements.deletedTo.get(persistenceId) as { d: number | null } | undefined)?.d ?? 0;
+        const actualSeq = Math.max(row?.hi ?? 0, del);
+        if (actualSeq !== expectedSeq) {
+          throw new JournalConcurrencyError(persistenceId, expectedSeq, actualSeq);
         }
-        out.push({
-          persistenceId: persistenceId,
-          sequenceNr: seq,
-          event: entry.event,
-          timestamp: now,
-          tags: tags ? [...tags] : undefined,
-        });
-      }
-      return out;
-    });
+        const out: PersistentEvent<E>[] = [];
+        let seq = actualSeq;
+        for (const entry of items) {
+          seq++;
+          const tags = entry.tags;
+          const payload = encodePayload(entry.event, this.options.serializer);
+          const tagString = tags && tags.length ? tags.join(',') : null;
+          statements.insert.run(persistenceId, seq, payload, tagString, now);
+          // Also populate the tags join table so SqliteQuery's
+          // tag-search can do an indexed lookup instead of a CSV scan.
+          // Both inserts run inside the same transaction — partial
+          // writes are impossible.
+          //
+          // No empty-tag filter here: `assertValidEntryTags` above rejected the
+          // append outright, so the list reaching this loop cannot hold one.
+          // The filter used to live here *instead* of at the choke point, which
+          // meant the CSV column on the line above kept the empty member the
+          // join table dropped — the same append recorded two different ways
+          // (#740).
+          if (tags) {
+            for (const tag of tags) {
+              statements.insertTag.run(persistenceId, seq, tag, now);
+            }
+          }
+          out.push({
+            persistenceId: persistenceId,
+            sequenceNr: seq,
+            event: entry.event,
+            timestamp: now,
+            tags: tags ? [...tags] : undefined,
+          });
+        }
+        return out;
+      });
     let written: PersistentEvent<E>[];
     try {
       written = txn(entries);
@@ -189,22 +188,23 @@ export class SqliteJournal implements Journal {
     await this.ensureOpen();
     const statements = this.statements!;
     try {
-      const rows = toSeq === undefined
-        ? (statements.readAll.all(persistenceId, fromSeq) as Array<{
-            persistence_id: string;
-            sequence_nr: number;
-            payload: string;
-            tags: string | null;
-            timestamp: number;
-          }>)
-        : (statements.readRange.all(persistenceId, fromSeq, toSeq) as Array<{
-            persistence_id: string;
-            sequence_nr: number;
-            payload: string;
-            tags: string | null;
-            timestamp: number;
-          }>);
-      return rows.map(r => ({
+      const rows =
+        toSeq === undefined
+          ? (statements.readAll.all(persistenceId, fromSeq) as Array<{
+              persistence_id: string;
+              sequence_nr: number;
+              payload: string;
+              tags: string | null;
+              timestamp: number;
+            }>)
+          : (statements.readRange.all(persistenceId, fromSeq, toSeq) as Array<{
+              persistence_id: string;
+              sequence_nr: number;
+              payload: string;
+              tags: string | null;
+              timestamp: number;
+            }>);
+      return rows.map((r) => ({
         persistenceId: r.persistence_id,
         sequenceNr: r.sequence_nr,
         event: decodePayload(r.payload, this.options.serializer) as E,
@@ -265,27 +265,23 @@ export class SqliteJournal implements Journal {
     await this.ensureOpen();
     try {
       const rows = this.statements!.persistenceIds.all() as Array<{ persistence_id: string }>;
-      return rows.map(r => r.persistence_id);
+      return rows.map((r) => r.persistence_id);
     } catch (e) {
       throw new JournalError(`SqliteJournal.persistenceIds failed: ${(e as Error).message}`, e);
     }
   }
 
-  async persistenceIdsPaginated(
-    afterPersistenceId: string | undefined,
-    limit: number,
-  ): Promise<string[]> {
+  async persistenceIdsPaginated(afterPersistenceId: string | undefined, limit: number): Promise<string[]> {
     await this.ensureOpen();
     try {
-      const rows = (afterPersistenceId === undefined
-        ? this.statements!.persistenceIdsFirstPage.all(limit)
-        : this.statements!.persistenceIdsPageAfter.all(afterPersistenceId, limit)
+      const rows = (
+        afterPersistenceId === undefined
+          ? this.statements!.persistenceIdsFirstPage.all(limit)
+          : this.statements!.persistenceIdsPageAfter.all(afterPersistenceId, limit)
       ) as Array<{ persistence_id: string }>;
-      return rows.map(r => r.persistence_id);
+      return rows.map((r) => r.persistence_id);
     } catch (e) {
-      throw new JournalError(
-        `SqliteJournal.persistenceIdsPaginated failed: ${(e as Error).message}`, e,
-      );
+      throw new JournalError(`SqliteJournal.persistenceIdsPaginated failed: ${(e as Error).message}`, e);
     }
   }
 
@@ -302,7 +298,11 @@ export class SqliteJournal implements Journal {
   async close(): Promise<void> {
     if (this.closed.value) return;
     this.closed.value = true;
-    try { this.db?.close(); } catch { /* ignore */ }
+    try {
+      this.db?.close();
+    } catch {
+      /* ignore */
+    }
   }
 
   /* --------------------------- internals -------------------------------- */
@@ -351,13 +351,17 @@ export class SqliteJournal implements Journal {
       // Best-effort: SQLite may have rolled back already (a constraint failure
       // can do it), and that must not mask the original error.  A failed
       // `BEGIN IMMEDIATE` also lands here with nothing to undo.
-      try { db.exec('ROLLBACK'); } catch { /* already rolled back */ }
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        /* already rolled back */
+      }
       throw e;
     }
   }
 
   private async init(): Promise<void> {
-    const driver = this.options.driver ?? await getSqliteDriver();
+    const driver = this.options.driver ?? (await getSqliteDriver());
     // A close() while the driver resolved: opening now would leave a handle
     // nobody closes.
     if (this.closed.value) throw new JournalError('SqliteJournal is closed');
@@ -367,7 +371,11 @@ export class SqliteJournal implements Journal {
       statements = this.prepareDatabase(db);
     } catch (e) {
       // A failed open holds nothing: this handle is referenced by nobody else.
-      try { db.close(); } catch { /* the open's own failure is the one to report */ }
+      try {
+        db.close();
+      } catch {
+        /* the open's own failure is the one to report */
+      }
       throw e;
     }
     // Published only now — `ensureOpen` takes a set `db` and `statements` to mean
@@ -427,25 +435,15 @@ export class SqliteJournal implements Journal {
       readRange: db.prepare(
         `SELECT persistence_id, sequence_nr, payload, tags, timestamp FROM ${this.table} WHERE persistence_id = ? AND sequence_nr >= ? AND sequence_nr <= ? ORDER BY sequence_nr ASC`,
       ),
-      highestSeq: db.prepare(
-        `SELECT MAX(sequence_nr) AS hi FROM ${this.table} WHERE persistence_id = ?`,
-      ),
-      deletedTo: db.prepare(
-        `SELECT deleted_to AS d FROM ${metaTable} WHERE persistence_id = ?`,
-      ),
+      highestSeq: db.prepare(`SELECT MAX(sequence_nr) AS hi FROM ${this.table} WHERE persistence_id = ?`),
+      deletedTo: db.prepare(`SELECT deleted_to AS d FROM ${metaTable} WHERE persistence_id = ?`),
       upsertDeletedTo: db.prepare(
         `INSERT INTO ${metaTable}(persistence_id, deleted_to) VALUES (?, ?)
          ON CONFLICT(persistence_id) DO UPDATE SET deleted_to = MAX(deleted_to, excluded.deleted_to)`,
       ),
-      deleteUpTo: db.prepare(
-        `DELETE FROM ${this.table} WHERE persistence_id = ? AND sequence_nr <= ?`,
-      ),
-      deleteTagsUpTo: db.prepare(
-        `DELETE FROM ${tagsTable} WHERE persistence_id = ? AND sequence_nr <= ?`,
-      ),
-      persistenceIds: db.prepare(
-        `SELECT DISTINCT persistence_id FROM ${this.table}`,
-      ),
+      deleteUpTo: db.prepare(`DELETE FROM ${this.table} WHERE persistence_id = ? AND sequence_nr <= ?`),
+      deleteTagsUpTo: db.prepare(`DELETE FROM ${tagsTable} WHERE persistence_id = ? AND sequence_nr <= ?`),
+      persistenceIds: db.prepare(`SELECT DISTINCT persistence_id FROM ${this.table}`),
       // Ascending by persistence_id so the cursor below compares in the same
       // order the page is sorted in.  SQLite's default BINARY collation makes
       // that the same order `persistenceIdPage` produces in JS, which is what
@@ -454,12 +452,9 @@ export class SqliteJournal implements Journal {
         `SELECT DISTINCT persistence_id FROM ${this.table} ORDER BY persistence_id ASC LIMIT ?`,
       ),
       persistenceIdsPageAfter: db.prepare(
-        `SELECT DISTINCT persistence_id FROM ${this.table} WHERE persistence_id > ? `
-        + `ORDER BY persistence_id ASC LIMIT ?`,
+        `SELECT DISTINCT persistence_id FROM ${this.table} WHERE persistence_id > ? ` + `ORDER BY persistence_id ASC LIMIT ?`,
       ),
-      countTags: db.prepare(
-        `SELECT COUNT(*) AS n FROM ${tagsTable}`,
-      ),
+      countTags: db.prepare(`SELECT COUNT(*) AS n FROM ${tagsTable}`),
       rowsWithCsvTags: db.prepare(
         `SELECT persistence_id, sequence_nr, tags, timestamp FROM ${this.table} WHERE tags IS NOT NULL AND tags <> ''`,
       ),

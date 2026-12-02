@@ -182,8 +182,9 @@ export class ObjectStorageSnapshotStoreOptionsValidator extends OptionsValidator
   protected rules(s: Partial<ObjectStorageSnapshotStoreOptionsType>): void {
     const { maxDecompressedBytes } = s;
     if (
-      maxDecompressedBytes !== undefined && maxDecompressedBytes !== Infinity &&
-      (typeof maxDecompressedBytes !== 'number' || !Number.isInteger(maxDecompressedBytes) || maxDecompressedBytes < 1)
+      maxDecompressedBytes !== undefined
+      && maxDecompressedBytes !== Infinity
+      && (typeof maxDecompressedBytes !== 'number' || !Number.isInteger(maxDecompressedBytes) || maxDecompressedBytes < 1)
     ) {
       this.fail('maxDecompressedBytes', 'must be a positive integer or Infinity', maxDecompressedBytes);
     }
@@ -194,6 +195,8 @@ export class ObjectStorageSnapshotStoreOptionsValidator extends OptionsValidator
  * Accepted input for the object-storage snapshot-store constructor: the fluent
  * {@link ObjectStorageSnapshotStoreOptionsBuilder} OR a plain {@link ObjectStorageSnapshotStoreOptionsType} object.
  */
-export type ObjectStorageSnapshotStoreOptions = ObjectStorageSnapshotStoreOptionsBuilder | Partial<ObjectStorageSnapshotStoreOptionsType>;
+export type ObjectStorageSnapshotStoreOptions =
+  | ObjectStorageSnapshotStoreOptionsBuilder
+  | Partial<ObjectStorageSnapshotStoreOptionsType>;
 /** Value alias so `ObjectStorageSnapshotStoreOptions.create()` / `new ObjectStorageSnapshotStoreOptions()` resolve to the builder. */
 export const ObjectStorageSnapshotStoreOptions = ObjectStorageSnapshotStoreOptionsBuilder;

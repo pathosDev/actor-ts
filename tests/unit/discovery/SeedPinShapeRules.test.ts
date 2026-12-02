@@ -13,10 +13,7 @@ import { OptionsError } from '../../../src/util/OptionsValidator.js';
  */
 
 function dnsOptions() {
-  return DnsSeedProviderOptions.create()
-    .withHostname('actor-ts.example.com')
-    .withSystemName('my-app')
-    .withPort(2552);
+  return DnsSeedProviderOptions.create().withHostname('actor-ts.example.com').withSystemName('my-app').withPort(2552);
 }
 
 describe('A-record mode under the default resolver: the family has to match (#1108)', () => {
@@ -40,9 +37,7 @@ describe('A-record mode under the default resolver: the family has to match (#11
   });
 
   test('SRV mode resolves hostnames, so the family rule is not consulted there', () => {
-    const options = dnsOptions()
-      .withUseSrv()
-      .withPinnedAddresses(['2001:db8::/32', 'svc.cluster.local']);
+    const options = dnsOptions().withUseSrv().withPinnedAddresses(['2001:db8::/32', 'svc.cluster.local']);
     expect(() => new DnsSeedProvider(options)).not.toThrow();
   });
 });

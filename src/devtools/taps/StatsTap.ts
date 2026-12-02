@@ -54,7 +54,6 @@ export class StatsTap implements DevToolsTap {
   /** Frames are pushed only while somebody is subscribed; the series is not. */
   private subscribed = false;
 
-
   constructor(
     private readonly system: ActorSystem,
     private readonly cluster: Cluster | null,
@@ -100,11 +99,7 @@ export class StatsTap implements DevToolsTap {
 
   private startTicking(): void {
     if (this.ticker !== null) return;
-    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.intervalMs,
-      this.intervalMs,
-      () => this.tick(),
-    );
+    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(this.intervalMs, this.intervalMs, () => this.tick());
   }
 
   private stopTicking(): void {

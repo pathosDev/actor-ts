@@ -24,7 +24,11 @@ describe('ParallelismOptionsValidator (#1563)', () => {
   test('an offload pattern that could reach /system is refused, and the error names the role-based route', () => {
     for (const source of ['/system/*', '/*', '/**']) {
       let caught: unknown;
-      try { validator.validate({ offload: [source] }); } catch (error) { caught = error; }
+      try {
+        validator.validate({ offload: [source] });
+      } catch (error) {
+        caught = error;
+      }
       expect(caught).toBeInstanceOf(OptionsError);
       const message = (caught as Error).message;
       expect(message).toContain('/system');
@@ -47,8 +51,9 @@ describe('ParallelismOptionsValidator (#1563)', () => {
     expect(() => validator.validate({ leader: 'nobody' as never })).toThrow(OptionsError);
     expect(() => validator.validate({ spawnTimeoutMs: 0 })).toThrow(OptionsError);
     expect(() => validator.validate({ bufferSize: -1 })).toThrow(OptionsError);
-    expect(() => validator.validate({ bufferSize: 0, spawnTimeoutMs: 1, placement: 'round-robin', leader: 'worker' }))
-      .not.toThrow();
+    expect(() =>
+      validator.validate({ bufferSize: 0, spawnTimeoutMs: 1, placement: 'round-robin', leader: 'worker' }),
+    ).not.toThrow();
   });
 
   test('module and bootstrap follow the worker bootstrap URL rules', () => {

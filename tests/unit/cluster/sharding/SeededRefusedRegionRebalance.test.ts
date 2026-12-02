@@ -35,15 +35,9 @@ import type { FailureDetectorOptionsType } from '../../../../src/cluster/Failure
 import { Member } from '../../../../src/cluster/Member.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import { InMemoryTransport } from '../../../../src/cluster/Transport.js';
-import type {
-  CoordinatorStateData,
-  CoordinatorStateStore,
-} from '../../../../src/cluster/sharding/CoordinatorState.js';
+import type { CoordinatorStateData, CoordinatorStateStore } from '../../../../src/cluster/sharding/CoordinatorState.js';
 import { hashShardId } from '../../../../src/cluster/sharding/ShardAllocator.js';
-import {
-  AuthenticatedShardingMessage,
-  type ShardingMessage,
-} from '../../../../src/cluster/sharding/ShardingProtocol.js';
+import { AuthenticatedShardingMessage, type ShardingMessage } from '../../../../src/cluster/sharding/ShardingProtocol.js';
 import { StartShardingOptions } from '../../../../src/cluster/sharding/StartShardingOptions.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import type { Cancellable } from '../../../../src/Scheduler.js';
@@ -78,7 +72,9 @@ class Entity extends Actor<WorkCommand> {
 class GatedStateStore implements CoordinatorStateStore {
   loadCalls = 0;
   private openGate: (() => void) | null = null;
-  private readonly gate = new Promise<void>((resolve) => { this.openGate = resolve; });
+  private readonly gate = new Promise<void>((resolve) => {
+    this.openGate = resolve;
+  });
 
   constructor(private readonly snapshot: CoordinatorStateData) {}
 
@@ -88,9 +84,13 @@ class GatedStateStore implements CoordinatorStateStore {
     return this.snapshot;
   }
 
-  async save(): Promise<void> { /* nothing to keep */ }
+  async save(): Promise<void> {
+    /* nothing to keep */
+  }
 
-  open(): void { this.openGate?.(); }
+  open(): void {
+    this.openGate?.();
+  }
 }
 
 type InFlightHandOff = { readonly from: string; readonly timer: Cancellable };
@@ -114,8 +114,12 @@ let running: { readonly system: ActorSystem; readonly cluster: Cluster } | null 
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
 });
@@ -156,9 +160,7 @@ describe('a region refused over its shard count gives up the shards a snapshot s
       shardHome: seeded.map((shardId) => [shardId, peerKey] as const),
     });
 
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create(systemName, systemOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
@@ -188,14 +190,18 @@ describe('a region refused over its shard count gives up the shards a snapshot s
     // While the load is held the coordinator places nothing (#952, #1188), so
     // the local region's own registration is what says both actors are live.
     void region;
-    await awaitCondition(() => {
-      const coordinator = reachCoordinator(system);
-      return coordinator !== null && store.loadCalls > 0
-        && [...coordinator.regions.values()].some((info) => info.node.equals(self));
-    }, {
-      timeoutMs: 4_000,
-      label: 'the local region registered, with the snapshot load held',
-    });
+    await awaitCondition(
+      () => {
+        const coordinator = reachCoordinator(system);
+        return (
+          coordinator !== null && store.loadCalls > 0 && [...coordinator.regions.values()].some((info) => info.node.equals(self))
+        );
+      },
+      {
+        timeoutMs: 4_000,
+        label: 'the local region registered, with the snapshot load held',
+      },
+    );
     const coordinator = reachCoordinator(system)!;
     const localKey = [...coordinator.regions.entries()].find(([, info]) => info.node.equals(self))![0];
 
@@ -210,14 +216,16 @@ describe('a region refused over its shard count gives up the shards a snapshot s
     // The peer's own registration, refused over its count — wrapped as a frame
     // authenticated as the peer, which is what the envelope route stamps on one
     // that arrived over the peer's connection.
-    coordinatorRef(system).tell(new AuthenticatedShardingMessage(peer, {
-      kind: 'sharding.Register',
-      region: PEER_REGION_PATH,
-      node: peer.toJSON(),
-      proxy: false,
-      hostedShards: [],
-      numShards: NUM_SHARDS + 1,
-    }));
+    coordinatorRef(system).tell(
+      new AuthenticatedShardingMessage(peer, {
+        kind: 'sharding.Register',
+        region: PEER_REGION_PATH,
+        node: peer.toJSON(),
+        proxy: false,
+        hostedShards: [],
+        numShards: NUM_SHARDS + 1,
+      }),
+    );
     await awaitCondition(() => coordinator.refusedRegions.has(peerKey), {
       timeoutMs: 4_000,
       label: 'the peer registration was refused',
@@ -236,8 +244,9 @@ describe('a region refused over its shard count gives up the shards a snapshot s
       changedAtMs: record.changedAtMs - coordinator.membershipSettleWindowMs,
     };
     coordinator.rebalanceTick();
-    const inFlight = Array.from(coordinator.rebalanceInProgress.entries(), ([shardId, handOff]) => [shardId, handOff.from])
-      .sort(([left], [right]) => Number(left) - Number(right));
+    const inFlight = Array.from(coordinator.rebalanceInProgress.entries(), ([shardId, handOff]) => [shardId, handOff.from]).sort(
+      ([left], [right]) => Number(left) - Number(right),
+    );
     expect(inFlight).toEqual(seeded.map((shardId) => [shardId, peerKey]));
 
     await awaitCondition(() => seeded.every((shardId) => coordinator.shardHome.get(shardId) === localKey), {

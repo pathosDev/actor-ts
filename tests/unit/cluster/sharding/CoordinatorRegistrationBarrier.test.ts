@@ -80,8 +80,12 @@ let nextPort = 48_900;
 
 afterEach(async () => {
   for (const harness of started.splice(0)) {
-    await harness.cluster.leave().catch(() => { /* best-effort */ });
-    await harness.system.terminate().catch(() => { /* best-effort */ });
+    await harness.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await harness.system.terminate().catch(() => {
+      /* best-effort */
+    });
   }
 });
 
@@ -115,10 +119,13 @@ async function startHarness(systemName: string, logger: Logger = new NoopLogger(
     return (cell?.actor as CoordinatorInternals | undefined) ?? null;
   };
   region.tell({ id: 'warm-up', kind: 'work' });
-  await awaitCondition(() => {
-    const coordinator = reach();
-    return coordinator !== null && coordinator.regions.size > 0 && coordinator.shardHome.size > 0;
-  }, { timeoutMs: 4_000, label: 'the coordinator is live and the local region registered' });
+  await awaitCondition(
+    () => {
+      const coordinator = reach();
+      return coordinator !== null && coordinator.regions.size > 0 && coordinator.shardHome.size > 0;
+    },
+    { timeoutMs: 4_000, label: 'the coordinator is live and the local region registered' },
+  );
   const harness = { system, cluster, systemName, coordinator: reach()! };
   started.push(harness);
   // The warm-up placed one shard; the cases ask about another.
@@ -138,7 +145,8 @@ function startTerm(harness: Harness): void {
 /** Until the barrier has lifted — it holds for the whole registration window (590 ms here). */
 async function barrierLifted(harness: Harness): Promise<void> {
   await awaitCondition(() => harness.coordinator.registrationBarrier === null, {
-    timeoutMs: 3_000, label: 'the registration barrier lifted',
+    timeoutMs: 3_000,
+    label: 'the registration barrier lifted',
   });
 }
 
@@ -168,8 +176,7 @@ function register(harness: Harness, address: NodeAddress, host: string, hostedSh
 
 /** The local region asks where `SHARD` lives — the first request a new leader answers. */
 function askLocally(harness: Harness): void {
-  const local = Array.from(harness.coordinator.regions.values())
-    .find((info) => info.node.equals(harness.cluster.selfAddress))!;
+  const local = Array.from(harness.coordinator.regions.values()).find((info) => info.node.equals(harness.cluster.selfAddress))!;
   harness.coordinator.onGetShardHome({
     kind: 'sharding.GetShardHome',
     shardId: SHARD,
@@ -179,7 +186,7 @@ function askLocally(harness: Harness): void {
 }
 
 describe('a new leader places no shard before the other regions have claimed theirs (#1272)', () => {
-  test('a shard a survivor still runs is not placed on the new leader; the survivor\'s claim homes it', async () => {
+  test("a shard a survivor still runs is not placed on the new leader; the survivor's claim homes it", async () => {
     const harness = await startHarness('barrier-claim');
     const survivor = peer(harness, 'survivor');
     stageUp(harness, survivor);
@@ -261,7 +268,8 @@ describe('a new leader places no shard before the other regions have claimed the
 
     // Three gossip rounds plus one register retry: 590 ms with this harness.
     await awaitCondition(() => harness.coordinator.shardHome.has(SHARD), {
-      timeoutMs: 3_000, label: 'the shard was placed once the window ran out',
+      timeoutMs: 3_000,
+      label: 'the shard was placed once the window ran out',
     });
     expect(harness.coordinator.registrationBarrier).toBeNull();
   });
@@ -429,7 +437,7 @@ describe('the extensions are bounded by handOffTimeoutMs (#1882)', () => {
   });
 });
 
-describe('a snapshot\'s homes for a previous run of a node are released when the new run registers (#1272)', () => {
+describe("a snapshot's homes for a previous run of a node are released when the new run registers (#1272)", () => {
   function seed(harness: Harness, address: NodeAddress, host: string, shards: number[]): void {
     const key = keyOf(address, host);
     harness.coordinator.regions.set(key, {
@@ -453,7 +461,7 @@ describe('a snapshot\'s homes for a previous run of a node are released when the
     expect(harness.coordinator.shardHome.has(SHARD)).toBe(false);
   });
 
-  test('the same run re-registering keeps the snapshot\'s homes', async () => {
+  test("the same run re-registering keeps the snapshot's homes", async () => {
     // It may hold a home its claim does not show yet: a ShardHome the previous
     // leader sent and the region had not acted on.
     const harness = await startHarness('seeded-same-run');

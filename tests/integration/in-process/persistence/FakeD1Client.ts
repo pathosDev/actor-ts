@@ -26,10 +26,10 @@ import type { D1ClientLike, D1QueryResult } from '../../../../src/persistence/jo
 import { D1RequestError } from '../../../../src/persistence/journals/D1Client.js';
 import { pagePersistenceIds } from './PersistenceIdPaging.js';
 
-type EventRow = { persistence_id: string; sequence_nr: number; payload: string; tags: string | null; timestamp: number; };
-type TagRow = { persistence_id: string; sequence_nr: number; tag: string; timestamp: number; };
-type SnapshotRow = { persistence_id: string; sequence_nr: number; payload: string; timestamp: number; };
-type StateRow = { persistence_id: string; revision: number; payload: string; timestamp: number; };
+type EventRow = { persistence_id: string; sequence_nr: number; payload: string; tags: string | null; timestamp: number };
+type TagRow = { persistence_id: string; sequence_nr: number; tag: string; timestamp: number };
+type SnapshotRow = { persistence_id: string; sequence_nr: number; payload: string; timestamp: number };
+type StateRow = { persistence_id: string; revision: number; payload: string; timestamp: number };
 
 const norm = (sql: string): string => sql.replace(/\s+/g, ' ').trim();
 const tableAfter = (sql: string, keyword: string): string => {
@@ -84,15 +84,11 @@ export class FakeD1Client implements D1ClientLike {
     if (/^INSERT INTO \w+\(persistence_id, sequence_nr, payload, tags, timestamp\)/i.test(sql)) {
       const table = tableAfter(sql, 'INTO');
       const stored = this.events.get(table) ?? this.events.set(table, []).get(table)!;
-      const [persistence_id, sequence_nr, payload, tags, timestamp] =
-        args as [string, number, string, string | null, number];
+      const [persistence_id, sequence_nr, payload, tags, timestamp] = args as [string, number, string, string | null, number];
       if (stored.some((row) => row.persistence_id === persistence_id && row.sequence_nr === sequence_nr)) {
         // D1 forwards SQLite's message but not its extended result code — which
         // is why `sqliteDialect.isDuplicateKeyError` also matches on text.
-        throw new D1RequestError(
-          `D1_ERROR: UNIQUE constraint failed: ${table}.persistence_id, ${table}.sequence_nr`,
-          7500,
-        );
+        throw new D1RequestError(`D1_ERROR: UNIQUE constraint failed: ${table}.persistence_id, ${table}.sequence_nr`, 7500);
       }
       stored.push({ persistence_id, sequence_nr, payload, tags, timestamp });
       return changed(1);
@@ -102,8 +98,13 @@ export class FakeD1Client implements D1ClientLike {
       const table = tableAfter(sql, 'INTO');
       const stored = this.tags.get(table) ?? this.tags.set(table, []).get(table)!;
       const [persistence_id, sequence_nr, tag, timestamp] = args as [string, number, string, number];
-      const duplicate = stored.some((row) => row.tag === tag && row.timestamp === timestamp
-        && row.persistence_id === persistence_id && row.sequence_nr === sequence_nr);
+      const duplicate = stored.some(
+        (row) =>
+          row.tag === tag
+          && row.timestamp === timestamp
+          && row.persistence_id === persistence_id
+          && row.sequence_nr === sequence_nr,
+      );
       if (!duplicate) stored.push({ persistence_id, sequence_nr, tag, timestamp });
       return changed(duplicate ? 0 : 1);
     }
@@ -113,9 +114,12 @@ export class FakeD1Client implements D1ClientLike {
       const bounded = /sequence_nr <= \?/.test(sql);
       const [persistenceId, fromSeq, toSeq] = args as [string, number, number?];
       const matched = (this.events.get(table) ?? [])
-        .filter((row) => row.persistence_id === persistenceId
-          && row.sequence_nr >= fromSeq
-          && (!bounded || row.sequence_nr <= (toSeq as number)))
+        .filter(
+          (row) =>
+            row.persistence_id === persistenceId
+            && row.sequence_nr >= fromSeq
+            && (!bounded || row.sequence_nr <= (toSeq as number)),
+        )
         .sort((a, b) => a.sequence_nr - b.sequence_nr);
       return rows(matched.map((row) => ({ ...row })));
     }
@@ -134,8 +138,10 @@ export class FakeD1Client implements D1ClientLike {
       const stored = this.snapshots.get(table) ?? this.snapshots.set(table, []).get(table)!;
       const [persistence_id, sequence_nr, payload, timestamp] = args as [string, number, string, number];
       const existing = stored.find((row) => row.persistence_id === persistence_id && row.sequence_nr === sequence_nr);
-      if (existing) { existing.payload = payload; existing.timestamp = timestamp; }
-      else stored.push({ persistence_id, sequence_nr, payload, timestamp });
+      if (existing) {
+        existing.payload = payload;
+        existing.timestamp = timestamp;
+      } else stored.push({ persistence_id, sequence_nr, payload, timestamp });
       return changed(1);
     }
 
@@ -144,8 +150,7 @@ export class FakeD1Client implements D1ClientLike {
       const strictlyBelow = /sequence_nr < \?/.test(sql);
       const [persistenceId, seq] = args as [string, number?];
       const matched = (this.snapshots.get(table) ?? [])
-        .filter((row) => row.persistence_id === persistenceId
-          && (!strictlyBelow || row.sequence_nr < (seq as number)))
+        .filter((row) => row.persistence_id === persistenceId && (!strictlyBelow || row.sequence_nr < (seq as number)))
         .sort((a, b) => b.sequence_nr - a.sequence_nr);
       const row = matched[0];
       return rows(row ? [{ ...row }] : []);
@@ -157,7 +162,7 @@ export class FakeD1Client implements D1ClientLike {
       const table = tableAfter(sql, 'INTO');
       const records = this.states.get(table) ?? this.states.set(table, new Map()).get(table)!;
       const [persistence_id, revision, payload, timestamp] = args as [string, number, string, number];
-      if (records.has(persistence_id)) return changed(0);   // ON CONFLICT DO NOTHING
+      if (records.has(persistence_id)) return changed(0); // ON CONFLICT DO NOTHING
       records.set(persistence_id, { persistence_id, revision, payload, timestamp });
       return changed(1);
     }
@@ -165,8 +170,7 @@ export class FakeD1Client implements D1ClientLike {
     if (/^UPDATE \w+ SET revision/i.test(sql)) {
       const table = tableAfter(sql, 'UPDATE');
       const records = this.states.get(table) ?? new Map<string, StateRow>();
-      const [revision, payload, timestamp, persistence_id, expected] =
-        args as [number, string, number, string, number];
+      const [revision, payload, timestamp, persistence_id, expected] = args as [number, string, number, string, number];
       const current = records.get(persistence_id);
       if (!current || current.revision !== expected) return changed(0);
       records.set(persistence_id, { persistence_id, revision, payload, timestamp });
@@ -176,9 +180,7 @@ export class FakeD1Client implements D1ClientLike {
     if (/^SELECT revision, payload, timestamp FROM/i.test(sql)) {
       const table = tableAfter(sql, 'FROM');
       const current = this.states.get(table)?.get(args[0] as string);
-      return rows(current
-        ? [{ revision: current.revision, payload: current.payload, timestamp: current.timestamp }]
-        : []);
+      return rows(current ? [{ revision: current.revision, payload: current.payload, timestamp: current.timestamp }] : []);
     }
 
     if (/^SELECT revision FROM/i.test(sql)) {
@@ -222,7 +224,9 @@ export class FakeD1Client implements D1ClientLike {
     throw new D1RequestError(`FakeD1Client: unrecognised statement: ${sql}`);
   }
 
-  async close(): Promise<void> { this.closed = true; }
+  async close(): Promise<void> {
+    this.closed = true;
+  }
 }
 
 function rows(results: ReadonlyArray<Record<string, unknown>>): D1QueryResult {

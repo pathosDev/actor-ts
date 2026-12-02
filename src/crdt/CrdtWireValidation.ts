@@ -44,9 +44,6 @@
  * value: see `ReplicaPruning.decodePruningMarkers`.
  */
 
-
-
-
 import { MAX_COUNTER_SLOT, MAX_CRDT_ENTRIES, MAX_TIMESTAMP_SKEW_MS } from './Constants.js';
 
 /** Thrown when a CRDT payload does not match the shape its `kind` promises. */
@@ -114,9 +111,7 @@ export function assertCounterValue(value: unknown, what: string): asserts value 
     throw new CrdtDecodeError(`${what} must be a non-negative safe integer, got ${describe(value)}`);
   }
   if (value > MAX_COUNTER_SLOT) {
-    throw new CrdtDecodeError(
-      `${what} is ${value}, over the ${MAX_COUNTER_SLOT} plausibility ceiling for a counter slot`,
-    );
+    throw new CrdtDecodeError(`${what} is ${value}, over the ${MAX_COUNTER_SLOT} plausibility ceiling for a counter slot`);
   }
 }
 
@@ -151,11 +146,7 @@ export function assertStringArray(value: unknown, what: string): asserts value i
 }
 
 /** An array, bounded by {@link MAX_CRDT_ENTRIES} unless a tighter cap is given. */
-export function assertBoundedArray(
-  value: unknown,
-  what: string,
-  limit: number = MAX_CRDT_ENTRIES,
-): asserts value is unknown[] {
+export function assertBoundedArray(value: unknown, what: string, limit: number = MAX_CRDT_ENTRIES): asserts value is unknown[] {
   if (!Array.isArray(value)) {
     throw new CrdtDecodeError(`${what} must be an array, got ${describe(value)}`);
   }
@@ -169,19 +160,13 @@ export function assertBoundedArray(
  * far in the future.  `now` is injectable so the rule can be tested without
  * depending on the wall clock.
  */
-export function assertPlausibleTimestamp(
-  value: unknown,
-  what: string,
-  now: number = Date.now(),
-): asserts value is number {
+export function assertPlausibleTimestamp(value: unknown, what: string, now: number = Date.now()): asserts value is number {
   assertFiniteNumber(value, what);
   if (value < 0) {
     throw new CrdtDecodeError(`${what} must not be negative, got ${value}`);
   }
   if (value > now + MAX_TIMESTAMP_SKEW_MS) {
-    throw new CrdtDecodeError(
-      `${what} is ${value - now}ms in the future, over the ${MAX_TIMESTAMP_SKEW_MS}ms skew allowance`,
-    );
+    throw new CrdtDecodeError(`${what} is ${value - now}ms in the future, over the ${MAX_TIMESTAMP_SKEW_MS}ms skew allowance`);
   }
 }
 

@@ -101,12 +101,7 @@ export type FsmStateData<S extends string, D> = {
 };
 
 /** One entry in the transition table. */
-export type FsmTransition<
-  SName extends string,
-  Command,
-  Event,
-  Data,
-> = {
+export type FsmTransition<SName extends string, Command, Event, Data> = {
   /**
    * Event(s) to persist when this transition fires.  Three shapes:
    *
@@ -126,10 +121,7 @@ export type FsmTransition<
    *     evaluated when the transition fires; otherwise behaves
    *     exactly like the literal / array forms above.
    */
-  readonly event:
-    | Event
-    | Event[]
-    | ((command: Command, data: Data) => Event | Event[]);
+  readonly event: Event | Event[] | ((command: Command, data: Data) => Event | Event[]);
   /**
    * State name the FSM moves to after every event applies.  When
    * `event` is an array, only the **final** post-replay state is
@@ -188,12 +180,7 @@ export const FSM_TIMEOUT_KEY = '_timeout' as const;
  * entry so the entry's callbacks see the right command shape.  An
  * optional `_timeout` field declares the per-state timeout (#65).
  */
-export type FsmTransitionMap<
-  SName extends string,
-  Command extends { readonly kind: string },
-  Event,
-  Data,
-> = {
+export type FsmTransitionMap<SName extends string, Command extends { readonly kind: string }, Event, Data> = {
   readonly [state in SName]?: {
     readonly [K in Command['kind']]?: FsmTransition<SName, Extract<Command, { kind: K }>, Event, Data>;
   } & {
@@ -245,9 +232,7 @@ export abstract class PersistentFSM<
    * Runs at persist-time (forward) AND at recovery-time (replay),
    * so it MUST be deterministic and free of side effects.
    */
-  abstract applyEvent(
-    state: SName, data: Data, event: Event,
-  ): FsmStateData<SName, Data>;
+  abstract applyEvent(state: SName, data: Data, event: Event): FsmStateData<SName, Data>;
 
   /**
    * Transition table.  Implementations typically declare it as a
@@ -262,9 +247,7 @@ export abstract class PersistentFSM<
    * Override to throw, send a reply, etc.
    */
   protected onInvalidTransition(state: SName, command: Command): void | Promise<void> {
-    this.log.warn(
-      `PersistentFSM: no transition for command '${command.kind}' in state '${state}' — dropped`,
-    );
+    this.log.warn(`PersistentFSM: no transition for command '${command.kind}' in state '${state}' — dropped`);
   }
 
   /**
@@ -272,18 +255,20 @@ export abstract class PersistentFSM<
    * is a debug log + drop.
    */
   protected onGuardRejected(state: SName, command: Command): void | Promise<void> {
-    this.log.debug(
-      `PersistentFSM: guard rejected command '${command.kind}' in state '${state}' — dropped`,
-    );
+    this.log.debug(`PersistentFSM: guard rejected command '${command.kind}' in state '${state}' — dropped`);
   }
 
   /* --------------------------- read-only views -------------------------- */
 
   /** Current FSM state name.  Reliable after recovery. */
-  protected get currentFsmState(): SName { return this.state.state; }
+  protected get currentFsmState(): SName {
+    return this.state.state;
+  }
 
   /** Current FSM data.  Reliable after recovery. */
-  protected get currentData(): Data { return this.state.data; }
+  protected get currentData(): Data {
+    return this.state.data;
+  }
 
   /* ----------------------- internal: timeout state ---------------------- */
 
@@ -355,16 +340,15 @@ export abstract class PersistentFSM<
       await this.onGuardRejected(curr.state, command);
       return;
     }
-    const evaluated = typeof transition.event === 'function'
-      ? (transition.event as (c: Command, d: Data) => Event | Event[])(command, curr.data)
-      : transition.event;
+    const evaluated =
+      typeof transition.event === 'function'
+        ? (transition.event as (c: Command, d: Data) => Event | Event[])(command, curr.data)
+        : transition.event;
     const events: Event[] = Array.isArray(evaluated) ? evaluated : [evaluated];
     if (events.length === 0) {
       // Empty array → no events to persist, no state change.  Treat
       // as a "guard returned false" outcome from the user's POV.
-      this.log.debug(
-        `PersistentFSM: command '${command.kind}' in state '${curr.state}' produced an empty event array — dropped`,
-      );
+      this.log.debug(`PersistentFSM: command '${command.kind}' in state '${curr.state}' produced an empty event array — dropped`);
       return;
     }
 
@@ -378,7 +362,7 @@ export abstract class PersistentFSM<
       if (next.state !== transition.next) {
         this.log.warn(
           `PersistentFSM: applyEvent for command '${command.kind}' in state '${curr.state}' `
-          + `produced state '${next.state}' but transition declared 'next: ${transition.next}'`,
+            + `produced state '${next.state}' but transition declared 'next: ${transition.next}'`,
         );
       }
       // Re-arm the timer for the new state — cancels any previously-
@@ -403,10 +387,7 @@ export abstract class PersistentFSM<
    * state timeout, not a transition, so it is no command's transition either:
    * taken for one, a command of that kind ran the timeout's event at once.
    */
-  private transitionFor(
-    state: SName,
-    kind: Command['kind'],
-  ): FsmTransition<SName, Command, Event, Data> | undefined {
+  private transitionFor(state: SName, kind: Command['kind']): FsmTransition<SName, Command, Event, Data> | undefined {
     if (kind === FSM_TIMEOUT_KEY) return undefined;
     const transitions = this.transitions;
     if (!Object.hasOwn(transitions, state)) return undefined;
@@ -423,28 +404,25 @@ export abstract class PersistentFSM<
    * transition (forward, recovery, and timeout-driven).
    */
   private armTimerForCurrentState(): void {
-    this.cancelTimer();   // bumps `_timeoutGeneration`
+    this.cancelTimer(); // bumps `_timeoutGeneration`
     const state = this.currentFsmState;
     const timeout = this.transitions[state]?.[FSM_TIMEOUT_KEY];
     if (!timeout) return;
     const stateAtArm = state;
     const generationAtArm = this._timeoutGeneration;
-    this._timeoutTimer = this.system.scheduler.scheduleOnceFunction(
-      timeout.afterMs,
-      () => {
-        // Only the handle is spent — `_timeoutGeneration` stays put, or the
-        // fire below could never match it (see the field's note).
-        this._timeoutTimer = null;
-        // Route through the mailbox so the fire interleaves cleanly
-        // with regular commands — `onReceive` intercepts it.
-        const fire: FsmTimeoutFire<SName> = {
-          kind: '__fsm_state_timeout__',
-          stateAtArm,
-          generationAtArm,
-        };
-        (this.self as ActorRef<unknown>).tell(fire);
-      },
-    );
+    this._timeoutTimer = this.system.scheduler.scheduleOnceFunction(timeout.afterMs, () => {
+      // Only the handle is spent — `_timeoutGeneration` stays put, or the
+      // fire below could never match it (see the field's note).
+      this._timeoutTimer = null;
+      // Route through the mailbox so the fire interleaves cleanly
+      // with regular commands — `onReceive` intercepts it.
+      const fire: FsmTimeoutFire<SName> = {
+        kind: '__fsm_state_timeout__',
+        stateAtArm,
+        generationAtArm,
+      };
+      (this.self as ActorRef<unknown>).tell(fire);
+    });
   }
 
   private cancelTimer(): void {
@@ -488,7 +466,7 @@ export abstract class PersistentFSM<
       // long the stale fire sat in the mailbox.
       this.log.debug(
         `PersistentFSM: state-timeout fire from generation ${fire.generationAtArm} superseded by `
-        + `generation ${this._timeoutGeneration} — dropped`,
+          + `generation ${this._timeoutGeneration} — dropped`,
       );
       return;
     }
@@ -504,20 +482,15 @@ export abstract class PersistentFSM<
     const timeout = this.transitions[curr.state]?.[FSM_TIMEOUT_KEY];
     if (!timeout) return;
     if (timeout.guard && !timeout.guard(curr.data)) {
-      this.log.debug(
-        `PersistentFSM: state-timeout guard rejected fire in state '${curr.state}' — dropped`,
-      );
+      this.log.debug(`PersistentFSM: state-timeout guard rejected fire in state '${curr.state}' — dropped`);
       this.armTimerForCurrentState();
       return;
     }
-    const evaluated = typeof timeout.event === 'function'
-      ? (timeout.event as (d: Data) => Event | Event[])(curr.data)
-      : timeout.event;
+    const evaluated =
+      typeof timeout.event === 'function' ? (timeout.event as (d: Data) => Event | Event[])(curr.data) : timeout.event;
     const events: Event[] = Array.isArray(evaluated) ? evaluated : [evaluated];
     if (events.length === 0) {
-      this.log.debug(
-        `PersistentFSM: state-timeout in state '${curr.state}' produced an empty event array — dropped`,
-      );
+      this.log.debug(`PersistentFSM: state-timeout in state '${curr.state}' produced an empty event array — dropped`);
       this.armTimerForCurrentState();
       return;
     }
@@ -525,7 +498,7 @@ export abstract class PersistentFSM<
       if (next.state !== timeout.next) {
         this.log.warn(
           `PersistentFSM: applyEvent for state-timeout in state '${curr.state}' `
-          + `produced state '${next.state}' but timeout declared 'next: ${timeout.next}'`,
+            + `produced state '${next.state}' but timeout declared 'next: ${timeout.next}'`,
         );
       }
       this.armTimerForCurrentState();

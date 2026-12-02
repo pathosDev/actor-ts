@@ -7,16 +7,14 @@ import { LogLevel, NoopLogger } from '../../../../../src/Logger.js';
 import { Actor } from '../../../../../src/Actor.js';
 import { SseActor, type SseEvent } from '../../../../../src/io/broker/SseActor.js';
 import { SseOptions } from '../../../../../src/io/broker/SseOptions.js';
-import {
-  BrokerDisconnected,
-  BrokerReconnectAttempt,
-  BrokerReconnectFailed,
-} from '../../../../../src/io/broker/BrokerEvents.js';
+import { BrokerDisconnected, BrokerReconnectAttempt, BrokerReconnectFailed } from '../../../../../src/io/broker/BrokerEvents.js';
 import { awaitCondition } from '../../../../util/AwaitCondition.js';
 
 class CollectActor extends Actor<SseEvent> {
   received: SseEvent[] = [];
-  override onReceive(m: SseEvent): void { this.received.push(m); }
+  override onReceive(m: SseEvent): void {
+    this.received.push(m);
+  }
 }
 
 describe('SseActor — round-trip via Bun.serve', () => {
@@ -41,16 +39,11 @@ describe('SseActor — round-trip via Bun.serve', () => {
       },
     });
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('sse-1', sysOptions);
     const collector = new CollectActor();
     const target = sys.spawnAnonymous(() => collector);
-    const sseOptions = SseOptions.create()
-      .withUrl(`http://localhost:${server.port}/`)
-      .withTarget(target)
-      .withReconnect(false);  // disable so the test ends predictably
+    const sseOptions = SseOptions.create().withUrl(`http://localhost:${server.port}/`).withTarget(target).withReconnect(false); // disable so the test ends predictably
     sys.spawnAnonymous(() => new SseActor(sseOptions));
     // The stream closes after its fourth event and the actor emits no
     // completion signal, so the arrival of the fourth event is the strongest
@@ -100,21 +93,21 @@ describe('SseActor — round-trip via Bun.serve', () => {
     try {
       const collector = new CollectActor();
       const target = sys.spawnAnonymous(() => collector);
-      const sseOptions = SseOptions.create()
-        .withUrl(`http://localhost:${server.port}/`)
-        .withTarget(target)
-        .withReconnect(false);
+      const sseOptions = SseOptions.create().withUrl(`http://localhost:${server.port}/`).withTarget(target).withReconnect(false);
       sys.spawnAnonymous(() => new SseActor(sseOptions));
 
       await awaitCondition(() => collector.received.length === 2, {
-        timeoutMs: 4_000, label: 'both CRLF-framed SSE events were parsed and forwarded',
+        timeoutMs: 4_000,
+        label: 'both CRLF-framed SSE events were parsed and forwarded',
       });
 
       // Values arrive clean: `split('\n')` over an un-normalised block leaves
       // the `\r` on the end of every one of them.
       expect(collector.received[0]).toEqual({ event: 'tick', data: 'one', id: '100' });
       expect(collector.received[1]).toEqual({
-        event: 'message', data: 'two\nthree', id: undefined,
+        event: 'message',
+        data: 'two\nthree',
+        id: undefined,
       });
     } finally {
       await sys.terminate();
@@ -126,9 +119,7 @@ describe('SseActor — round-trip via Bun.serve', () => {
 /* ------------------- liveness: read-idle + connect deadline (#753) ------- */
 
 function quietSystem(name: string): ActorSystem {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 }
 
@@ -136,11 +127,14 @@ function quietSystem(name: string): ActorSystem {
 function disconnectCauses(sys: ActorSystem): string[] {
   const causes: string[] = [];
   sys.eventStream.subscribe(
-    sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-      override onReceive(m: unknown): void {
-        causes.push((m as BrokerDisconnected).cause?.message ?? '<no cause>');
-      }
-    })()),
+    sys.spawnAnonymous(
+      () =>
+        new (class extends Actor<unknown> {
+          override onReceive(m: unknown): void {
+            causes.push((m as BrokerDisconnected).cause?.message ?? '<no cause>');
+          }
+        })(),
+    ),
     BrokerDisconnected,
   );
   return causes;
@@ -178,7 +172,8 @@ describe('SseActor — read-idle timeout (#753)', () => {
       sys.spawnAnonymous(() => new SseActor(sseOptions));
 
       await awaitCondition(() => causes.length > 0, {
-        timeoutMs: 4_000, label: 'the idle deadline reported the silent stream as lost',
+        timeoutMs: 4_000,
+        label: 'the idle deadline reported the silent stream as lost',
       });
       expect(causes[0]).toContain('idle timeout');
     } finally {
@@ -200,7 +195,11 @@ describe('SseActor — read-idle timeout (#753)', () => {
           start(controller): void {
             const encoder = new TextEncoder();
             const timer = setInterval(() => {
-              try { controller.enqueue(encoder.encode(': ping\n\n')); } catch { /* closed */ }
+              try {
+                controller.enqueue(encoder.encode(': ping\n\n'));
+              } catch {
+                /* closed */
+              }
             }, 50);
             timers.push(timer);
           },
@@ -221,7 +220,9 @@ describe('SseActor — read-idle timeout (#753)', () => {
       sys.spawnAnonymous(() => new SseActor(sseOptions));
 
       // Two full deadline windows at a tenfold margin over the keepalive.
-      await new Promise<void>((resolve) => { setTimeout(resolve, 1_200); });
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 1_200);
+      });
       expect(causes).toEqual([]);
       // Comments carry no `data:`, so nothing was ever delivered — the point.
       expect(collector.received).toEqual([]);
@@ -247,11 +248,14 @@ describe('SseActor — read-idle timeout (#753)', () => {
 function reconnectFailureCauses(sys: ActorSystem): string[] {
   const causes: string[] = [];
   sys.eventStream.subscribe(
-    sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-      override onReceive(m: unknown): void {
-        causes.push((m as BrokerReconnectFailed).cause.message);
-      }
-    })()),
+    sys.spawnAnonymous(
+      () =>
+        new (class extends Actor<unknown> {
+          override onReceive(m: unknown): void {
+            causes.push((m as BrokerReconnectFailed).cause.message);
+          }
+        })(),
+    ),
     BrokerReconnectFailed,
   );
   return causes;
@@ -344,7 +348,8 @@ describe('SseActor — refuses a redirect (#787)', () => {
       // branch immediately, so this fails in milliseconds with the replayed
       // headers in the diff instead of timing out with nothing to read.
       await awaitCondition(() => causes.length > 0 || replayedTo.length > 0, {
-        timeoutMs: 4_000, label: 'the connect either refused the redirect or followed it',
+        timeoutMs: 4_000,
+        label: 'the connect either refused the redirect or followed it',
       });
       // The credential travels to the configured host and no further.
       expect(replayedTo).toEqual([]);
@@ -379,15 +384,13 @@ describe('SseActor — refuses a redirect (#787)', () => {
     try {
       const target = sys.spawnAnonymous(() => new CollectActor());
       const causes = reconnectFailureCauses(sys);
-      const sseOptions = SseOptions.create()
-        .withUrl(`http://localhost:${feed.port}/`)
-        .withTarget(target)
-        .withReconnect(failFast);
+      const sseOptions = SseOptions.create().withUrl(`http://localhost:${feed.port}/`).withTarget(target).withReconnect(failFast);
       const actor = new RefusalRecordingSseActor(sseOptions);
       sys.spawnAnonymous(() => actor);
 
       await awaitCondition(() => causes.length > 0, {
-        timeoutMs: 4_000, label: 'the connect refused the redirect',
+        timeoutMs: 4_000,
+        label: 'the connect refused the redirect',
       });
       // The refusal is safe where it is built, not merely where it is
       // published — asserting only on `causes` would pass on a message that
@@ -414,20 +417,20 @@ describe('SseActor — refuses a redirect (#787)', () => {
     // would send an operator looking for a policy that never applied.
     const feed = Bun.serve({
       port: 0,
-      fetch(): Response { return new Response(null, { status: 300 }); },
+      fetch(): Response {
+        return new Response(null, { status: 300 });
+      },
     });
     const sys = quietSystem('sse-redirect-no-location');
     try {
       const target = sys.spawnAnonymous(() => new CollectActor());
       const causes = reconnectFailureCauses(sys);
-      const sseOptions = SseOptions.create()
-        .withUrl(`http://localhost:${feed.port}/`)
-        .withTarget(target)
-        .withReconnect(failFast);
+      const sseOptions = SseOptions.create().withUrl(`http://localhost:${feed.port}/`).withTarget(target).withReconnect(failFast);
       sys.spawnAnonymous(() => new SseActor(sseOptions));
 
       await awaitCondition(() => causes.length > 0, {
-        timeoutMs: 4_000, label: 'the connect failed on the 300',
+        timeoutMs: 4_000,
+        label: 'the connect failed on the 300',
       });
       expect(causes[0]).toBe('SSE connect failed: HTTP 300');
       expect(causes[0]).not.toContain('refused a redirect');
@@ -458,14 +461,12 @@ async function refusalOfRedirectTo(
   try {
     const target = sys.spawnAnonymous(() => new CollectActor());
     const causes = reconnectFailureCauses(sys);
-    const sseOptions = SseOptions.create()
-      .withUrl(connectUrl(host))
-      .withTarget(target)
-      .withReconnect(failFast);
+    const sseOptions = SseOptions.create().withUrl(connectUrl(host)).withTarget(target).withReconnect(failFast);
     const actor = new RefusalRecordingSseActor(sseOptions);
     sys.spawnAnonymous(() => actor);
     await awaitCondition(() => causes.length > 0, {
-      timeoutMs: 4_000, label: 'the connect refused the redirect',
+      timeoutMs: 4_000,
+      label: 'the connect refused the redirect',
     });
     return { refusal: actor.refusals[0] ?? '', published: causes[0] ?? '', host };
   } finally {
@@ -574,7 +575,9 @@ describe('SseActor — a refused connect releases the body (#787)', () => {
     const server = Bun.serve({
       port: 0,
       fetch(request: Request): Response {
-        request.signal.addEventListener('abort', () => { aborted.push('abort'); });
+        request.signal.addEventListener('abort', () => {
+          aborted.push('abort');
+        });
         const stream = new ReadableStream<Uint8Array>({
           start(controller): void {
             controller.enqueue(new TextEncoder().encode('data: injected\n\n'));
@@ -592,11 +595,14 @@ describe('SseActor — a refused connect releases the body (#787)', () => {
       const target = sys.spawnAnonymous(() => received);
       const attempts: number[] = [];
       sys.eventStream.subscribe(
-        sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-          override onReceive(m: unknown): void {
-            attempts.push((m as BrokerReconnectAttempt).attempt);
-          }
-        })()),
+        sys.spawnAnonymous(
+          () =>
+            new (class extends Actor<unknown> {
+              override onReceive(m: unknown): void {
+                attempts.push((m as BrokerReconnectAttempt).attempt);
+              }
+            })(),
+        ),
         BrokerReconnectAttempt,
       );
       const sseOptions = SseOptions.create()
@@ -609,7 +615,8 @@ describe('SseActor — a refused connect releases the body (#787)', () => {
       // A reconnect is only ever announced after a connect failed, so its
       // arrival means the refusal has happened and the 30 s wait has started.
       await awaitCondition(() => attempts.length > 0, {
-        timeoutMs: 4_000, label: 'the connect refused the foreign content type',
+        timeoutMs: 4_000,
+        label: 'the connect refused the foreign content type',
       });
       expect(actor.refusals[0]).toContain('non-event-stream body');
       // The claim, at the layer that makes it: the refusal aborted the
@@ -624,7 +631,8 @@ describe('SseActor — a refused connect releases the body (#787)', () => {
       expect(actor.abortedOnRefusal).toEqual([true]);
       // And end to end: the socket really is released, not merely signalled.
       await awaitCondition(() => aborted.length > 0, {
-        timeoutMs: 2_000, label: 'the refused response was aborted, not abandoned',
+        timeoutMs: 2_000,
+        label: 'the refused response was aborted, not abandoned',
       });
       expect(attempts).toEqual([1]);
       expect(received.received).toEqual([]);
@@ -648,9 +656,10 @@ const foreignContentTypes = [
   {
     label: 'a type that is not text/event-stream',
     systemName: 'sse-content-type-wrong',
-    respond: (): Response => new Response('data: injected\n\n', {
-      headers: { 'content-type': 'text/html; charset=utf-8' },
-    }),
+    respond: (): Response =>
+      new Response('data: injected\n\n', {
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      }),
     expected: 'text/html',
   },
   {
@@ -660,12 +669,15 @@ const foreignContentTypes = [
     // defaults a string body to `text/plain;charset=utf-8`, which would test
     // the case above again under a different name.  It is also the realistic
     // shape — an endpoint impersonating a feed streams.
-    respond: (): Response => new Response(new ReadableStream<Uint8Array>({
-      start(controller): void {
-        controller.enqueue(new TextEncoder().encode('data: injected\n\n'));
-        controller.close();
-      },
-    })),
+    respond: (): Response =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller): void {
+            controller.enqueue(new TextEncoder().encode('data: injected\n\n'));
+            controller.close();
+          },
+        }),
+      ),
     expected: '<absent>',
   },
 ] as const;
@@ -694,7 +706,8 @@ describe('SseActor — refuses a foreign content type (#787)', () => {
         // the body parses cleanly and the injected event arrives, so this
         // reads as "the event got through" rather than as a stalled wait.
         await awaitCondition(() => causes.length > 0 || received.received.length > 0, {
-          timeoutMs: 4_000, label: 'the connect either refused the body or parsed it',
+          timeoutMs: 4_000,
+          label: 'the connect either refused the body or parsed it',
         });
         expect(received.received).toEqual([]);
         expect(causes[0]).toContain('non-event-stream body');
@@ -736,7 +749,8 @@ describe('SseActor — refuses a foreign content type (#787)', () => {
       sys.spawnAnonymous(() => new SseActor(sseOptions));
 
       await awaitCondition(() => causes.length > 0 || received.received.length > 0, {
-        timeoutMs: 4_000, label: 'the connect either accepted the feed or refused it',
+        timeoutMs: 4_000,
+        label: 'the connect either accepted the feed or refused it',
       });
       expect(causes).toEqual([]);
       expect(received.received[0]).toEqual({ event: 'message', data: 'hello', id: undefined });
@@ -754,18 +768,25 @@ describe('SseActor — connect deadline (#753)', () => {
     // the request, and the reconnect policy never sees a failure to act on.
     const server = Bun.serve({
       port: 0,
-      fetch(): Promise<Response> { return new Promise<Response>(() => { /* never */ }); },
+      fetch(): Promise<Response> {
+        return new Promise<Response>(() => {
+          /* never */
+        });
+      },
     });
     const sys = quietSystem('sse-connect-deadline');
     try {
       const target = sys.spawnAnonymous(() => new CollectActor());
       const attempts: number[] = [];
       sys.eventStream.subscribe(
-        sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-          override onReceive(m: unknown): void {
-            attempts.push((m as BrokerReconnectAttempt).attempt);
-          }
-        })()),
+        sys.spawnAnonymous(
+          () =>
+            new (class extends Actor<unknown> {
+              override onReceive(m: unknown): void {
+                attempts.push((m as BrokerReconnectAttempt).attempt);
+              }
+            })(),
+        ),
         BrokerReconnectAttempt,
       );
       const sseOptions = SseOptions.create()
@@ -780,7 +801,8 @@ describe('SseActor — connect deadline (#753)', () => {
       // A reconnect attempt is only ever announced after a connect *failed*,
       // so its arrival is the deadline having fired.
       await awaitCondition(() => attempts.length > 0, {
-        timeoutMs: 4_000, label: 'the connect deadline failed the stalled attempt',
+        timeoutMs: 4_000,
+        label: 'the connect deadline failed the stalled attempt',
       });
       expect(attempts[0]).toBe(1);
     } finally {
@@ -812,8 +834,8 @@ const PUBLISHED_ON_A_REFUSED_CONNECT = ['BrokerReconnectAttempt', 'BrokerReconne
 const ABSENT_ON_A_REFUSED_CONNECT = ['BrokerDisconnected'] as const;
 
 type BrokerLifecycleEventName =
-  | typeof PUBLISHED_ON_A_REFUSED_CONNECT[number]
-  | typeof ABSENT_ON_A_REFUSED_CONNECT[number]
+  | (typeof PUBLISHED_ON_A_REFUSED_CONNECT)[number]
+  | (typeof ABSENT_ON_A_REFUSED_CONNECT)[number]
   | 'other';
 
 function brokerLifecycleEventName(event: unknown): BrokerLifecycleEventName {
@@ -832,9 +854,14 @@ function brokerLifecycleEventName(event: unknown): BrokerLifecycleEventName {
  */
 function brokerLifecycleEventNames(sys: ActorSystem): BrokerLifecycleEventName[] {
   const names: BrokerLifecycleEventName[] = [];
-  const observer = sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-    override onReceive(m: unknown): void { names.push(brokerLifecycleEventName(m)); }
-  })());
+  const observer = sys.spawnAnonymous(
+    () =>
+      new (class extends Actor<unknown> {
+        override onReceive(m: unknown): void {
+          names.push(brokerLifecycleEventName(m));
+        }
+      })(),
+  );
   for (const eventClass of [BrokerDisconnected, BrokerReconnectAttempt, BrokerReconnectFailed]) {
     sys.eventStream.subscribe(observer, eventClass);
   }
@@ -853,17 +880,15 @@ describe('SseActor — what a refused connect publishes (#749, #787)', () => {
     try {
       const target = sys.spawnAnonymous(() => new CollectActor());
       const names = brokerLifecycleEventNames(sys);
-      const sseOptions = SseOptions.create()
-        .withUrl(`http://localhost:${feed.port}/`)
-        .withTarget(target)
-        .withReconnect(failFast);
+      const sseOptions = SseOptions.create().withUrl(`http://localhost:${feed.port}/`).withTarget(target).withReconnect(failFast);
       sys.spawnAnonymous(() => new SseActor(sseOptions));
 
       // `failFast` allows one retry, so the cycle ends: the terminal event is
       // what makes "and nothing else arrived" a statement about a finished
       // sequence rather than about one that had not got there yet.
       await awaitCondition(() => names.includes('BrokerReconnectFailed'), {
-        timeoutMs: 4_000, label: 'the refused connect ran its reconnect cycle out',
+        timeoutMs: 4_000,
+        label: 'the refused connect ran its reconnect cycle out',
       });
       expect(new Set(names)).toEqual(new Set(PUBLISHED_ON_A_REFUSED_CONNECT));
       for (const absent of ABSENT_ON_A_REFUSED_CONNECT) expect(names).not.toContain(absent);

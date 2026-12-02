@@ -26,14 +26,7 @@ import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import type { WireMessage } from '../../../src/cluster/Protocol.js';
 import { GOSSIP_SKIP_WARN_INTERVAL_MS } from '../../../src/crdt/Constants.js';
 import type { DistributedDataHandle } from '../../../src/crdt/DistributedData.js';
-import {
-  DistributedDataId,
-  DistributedDataOptions,
-  GCounter,
-  LWWRegister,
-  ORMap,
-  ORSet,
-} from '../../../src/crdt/index.js';
+import { DistributedDataId, DistributedDataOptions, GCounter, LWWRegister, ORMap, ORSet } from '../../../src/crdt/index.js';
 import { MetricsExtensionId } from '../../../src/metrics/MetricsExtension.js';
 import { InMemoryDurableStateStore } from '../../../src/persistence/durable-state-stores/InMemoryDurableStateStore.js';
 import { ActorRestarted } from '../../../src/SystemMessages.js';
@@ -73,9 +66,11 @@ async function startNode(name: string, port: number, specification: NodeSpecific
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   let restarts = 0;
-  unsubscribes.push(system.eventStream.subscribeFunction(ActorRestarted, (event) => {
-    if (event.actor.path.toString().endsWith('/cluster/crdt/data')) restarts++;
-  }));
+  unsubscribes.push(
+    system.eventStream.subscribeFunction(ActorRestarted, (event) => {
+      if (event.actor.path.toString().endsWith('/cluster/crdt/data')) restarts++;
+    }),
+  );
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
     .withPort(port)
@@ -98,7 +93,9 @@ async function wirePeer(name: string, port: number): Promise<WirePeer> {
   const address = new NodeAddress(name, 'h', port);
   const transport = new InMemoryTransport(address);
   const received: WireMessage[] = [];
-  transport.setHandler((_from, message) => { received.push(message); });
+  transport.setHandler((_from, message) => {
+    received.push(message);
+  });
   await transport.start();
   transports.push(transport);
   return { transport, address, received };
@@ -130,8 +127,9 @@ function kindWarnings(node: Node, key: string, held: string, received: string): 
   return node.log.records
     .filter((record) => record.level === 'warn')
     .map((record) => record.message)
-    .filter((message) => message.includes(`"${key}"`)
-      && message.includes(`it is a ${received} where the held value is a ${held}`));
+    .filter(
+      (message) => message.includes(`"${key}"`) && message.includes(`it is a ${received} where the held value is a ${held}`),
+    );
 }
 
 function encoded(value: { toJSON(): unknown } | undefined): string {
@@ -182,15 +180,17 @@ describe('DistributedData: a gossip entry of another CRDT kind', () => {
     const data = node.cluster.system.extension(DistributedDataId).start(node.cluster);
     const self = data.selfReplicaId();
     // The held map has an entry the other lacks, so it is the larger of the two.
-    await data.updateAsync<ORMap<string, GCounter>>('totals', ORMap.empty,
-      (map) => map
-        .put(self, 'k', GCounter.empty().increment(self, 1))
-        .put(self, 'j', GCounter.empty().increment(self, 1)));
+    await data.updateAsync<ORMap<string, GCounter>>('totals', ORMap.empty, (map) =>
+      map.put(self, 'k', GCounter.empty().increment(self, 1)).put(self, 'j', GCounter.empty().increment(self, 1)),
+    );
     const held = encoded(data.get('totals'));
 
     const peer = await wirePeer('ddata-kind-nested-peer', 46_806);
-    const otherMap = ORMap.empty<string, LWWRegister<string>>()
-      .put('elsewhere', 'k', LWWRegister.empty<string>().assign('elsewhere', 'v'));
+    const otherMap = ORMap.empty<string, LWWRegister<string>>().put(
+      'elsewhere',
+      'k',
+      LWWRegister.empty<string>().assign('elsewhere', 'v'),
+    );
     gossip(peer, node.cluster.selfAddress, { totals: otherMap.toJSON() });
     await handledSoFar(peer, node, data, 'marker');
 
@@ -206,13 +206,17 @@ describe('DistributedData: a gossip entry of another CRDT kind', () => {
     const self = data.selfReplicaId();
     // A removed entry keeps its value, and `ORMap.merge` still pairs it with
     // the other side's entry under the same id.
-    await data.updateAsync<ORMap<string, GCounter>>('totals', ORMap.empty,
-      (map) => map.put(self, 'k', GCounter.empty().increment(self, 1)).remove('k'));
+    await data.updateAsync<ORMap<string, GCounter>>('totals', ORMap.empty, (map) =>
+      map.put(self, 'k', GCounter.empty().increment(self, 1)).remove('k'),
+    );
     const held = encoded(data.get('totals'));
 
     const peer = await wirePeer('ddata-kind-nested-removed-peer', 46_810);
-    const otherMap = ORMap.empty<string, LWWRegister<string>>()
-      .put('elsewhere', 'k', LWWRegister.empty<string>().assign('elsewhere', 'v'));
+    const otherMap = ORMap.empty<string, LWWRegister<string>>().put(
+      'elsewhere',
+      'k',
+      LWWRegister.empty<string>().assign('elsewhere', 'v'),
+    );
     gossip(peer, node.cluster.selfAddress, { totals: otherMap.toJSON() });
     await handledSoFar(peer, node, data, 'marker');
 
@@ -226,13 +230,13 @@ describe('DistributedData: a gossip entry of another CRDT kind', () => {
     const node = await startNode('ddata-kind-nested-register', 46_807);
     const data = node.cluster.system.extension(DistributedDataId).start(node.cluster);
     const self = data.selfReplicaId();
-    await data.updateAsync<ORMap<string, LWWRegister<string>>>('slots', ORMap.empty,
-      (map) => map.put(self, 'k', LWWRegister.empty<string>()));
+    await data.updateAsync<ORMap<string, LWWRegister<string>>>('slots', ORMap.empty, (map) =>
+      map.put(self, 'k', LWWRegister.empty<string>()),
+    );
     const held = encoded(data.get('slots'));
 
     const peer = await wirePeer('ddata-kind-nested-register-peer', 46_808);
-    const otherMap = ORMap.empty<string, GCounter>()
-      .put('elsewhere', 'k', GCounter.empty().increment('elsewhere', 4));
+    const otherMap = ORMap.empty<string, GCounter>().put('elsewhere', 'k', GCounter.empty().increment('elsewhere', 4));
     gossip(peer, node.cluster.selfAddress, { slots: otherMap.toJSON() });
     await handledSoFar(peer, node, data, 'marker');
 
@@ -243,13 +247,11 @@ describe('DistributedData: a gossip entry of another CRDT kind', () => {
 });
 
 describe('DistributedData: the kind check over ORMap entries', () => {
-  test('finds each map\'s entry table, removed entries included, where it reads it', () => {
+  test("finds each map's entry table, removed entries included, where it reads it", () => {
     // The check pairs entries from the maps' own tables.  Were the table to
     // move, it would fall back to encoding both maps on every merge: still
     // right, at about three times the cost of the merge alone.
-    const map = ORMap.empty<string, GCounter>()
-      .put('r', 'k', GCounter.empty().increment('r', 1))
-      .remove('k');
+    const map = ORMap.empty<string, GCounter>().put('r', 'k', GCounter.empty().increment('r', 1)).remove('k');
     const table = (map as unknown as { readonly entries?: unknown }).entries;
 
     expect(table).toBeInstanceOf(Map);
@@ -266,20 +268,24 @@ describe('DistributedData: a write request whose value is of another CRDT kind',
     await data.updateAsync<GCounter>('hits', GCounter.empty, (c) => c.increment(data.selfReplicaId(), 2));
 
     const peer = await wirePeer('ddata-kind-write-peer', 46_812);
-    const writeRequest = (pendingId: string, value: unknown): WireMessage => ({
-      kind: 'ddata-write-request',
-      from: peer.address.toJSON(),
-      pendingId,
-      key: 'hits',
-      value,
-    } as unknown as WireMessage);
+    const writeRequest = (pendingId: string, value: unknown): WireMessage =>
+      ({
+        kind: 'ddata-write-request',
+        from: peer.address.toJSON(),
+        pendingId,
+        key: 'hits',
+        value,
+      }) as unknown as WireMessage;
     peer.transport.send(node.cluster.selfAddress, writeRequest('write-another-kind', anotherKindValue()));
-    peer.transport.send(node.cluster.selfAddress,
-      writeRequest('write-same-kind', GCounter.empty().increment('elsewhere', 1).toJSON()));
-    const acknowledged = (pendingId: string): boolean => peer.received.some((frame) => {
-      const message = frame as unknown as { kind: string; pendingId?: string };
-      return message.kind === 'ddata-write-ack' && message.pendingId === pendingId;
-    });
+    peer.transport.send(
+      node.cluster.selfAddress,
+      writeRequest('write-same-kind', GCounter.empty().increment('elsewhere', 1).toJSON()),
+    );
+    const acknowledged = (pendingId: string): boolean =>
+      peer.received.some((frame) => {
+        const message = frame as unknown as { kind: string; pendingId?: string };
+        return message.kind === 'ddata-write-ack' && message.pendingId === pendingId;
+      });
     await awaitCondition(() => acknowledged('write-same-kind'), { label: 'the same-kind write was acknowledged' });
 
     expect(acknowledged('write-another-kind')).toBe(false);
@@ -302,7 +308,10 @@ type CapturedReadRequest = {
  * it answers that reply itself: it keeps the requests it is sent and the test
  * replies with the value it chooses.
  */
-async function readCluster(prefix: string, basePort: number): Promise<{
+async function readCluster(
+  prefix: string,
+  basePort: number,
+): Promise<{
   readonly node: Node;
   readonly member: Node;
   readonly requests: CapturedReadRequest[];
@@ -315,10 +324,12 @@ async function readCluster(prefix: string, basePort: number): Promise<{
     label: 'the two-member cluster converged',
   });
   const requests: CapturedReadRequest[] = [];
-  unsubscribes.push(member.cluster._onWire('ddata-read-request', (message, from) => {
-    const request = message as unknown as { pendingId: string; key: string };
-    requests.push({ from, pendingId: request.pendingId, key: request.key });
-  }));
+  unsubscribes.push(
+    member.cluster._onWire('ddata-read-request', (message, from) => {
+      const request = message as unknown as { pendingId: string; key: string };
+      requests.push({ from, pendingId: request.pendingId, key: request.key });
+    }),
+  );
   return { node, member, requests };
 }
 
@@ -443,7 +454,10 @@ describe('DistributedData: the warning about a value of another CRDT kind', () =
 
 describe('DistributedData: an update whose modifier fails on a held value of another CRDT kind', () => {
   /** A key holding a GCounter, and an update written for an ORSet. */
-  async function heldOfAnotherKind(name: string, port: number): Promise<{
+  async function heldOfAnotherKind(
+    name: string,
+    port: number,
+  ): Promise<{
     readonly node: Node;
     readonly data: DistributedDataHandle;
     readonly held: string;
@@ -458,9 +472,17 @@ describe('DistributedData: an update whose modifier fails on a held value of ano
     await awaitCondition(() => data.get('cart') !== undefined, { label: 'the key holds a value' });
     const self = data.selfReplicaId();
     const addToSet = (): Promise<void> =>
-      data.updateAsync<ORSet<string>>('cart', () => ORSet.empty<string>(), (set) => set.add(self, 'x'));
+      data.updateAsync<ORSet<string>>(
+        'cart',
+        () => ORSet.empty<string>(),
+        (set) => set.add(self, 'x'),
+      );
     const addToSetUnawaited = (): void =>
-      data.update<ORSet<string>>('cart', () => ORSet.empty<string>(), (set) => set.add(self, 'x'));
+      data.update<ORSet<string>>(
+        'cart',
+        () => ORSet.empty<string>(),
+        (set) => set.add(self, 'x'),
+      );
     return { node, data, held: encoded(data.get('cart')), addToSet, addToSetUnawaited };
   }
 
@@ -468,7 +490,10 @@ describe('DistributedData: an update whose modifier fails on a held value of ano
     const { node, data, held, addToSet } = await heldOfAnotherKind('ddata-kind-modifier', 46_871);
 
     const outcome = await assertCompletesWithin(
-      addToSet().then(() => 'resolved', (reason: unknown) => reason),
+      addToSet().then(
+        () => 'resolved',
+        (reason: unknown) => reason,
+      ),
       2_000,
       'the update settled',
     );

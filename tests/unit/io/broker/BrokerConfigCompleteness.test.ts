@@ -431,8 +431,10 @@ function declaredFields(text: string, typeName: string): ReadonlyArray<DeclaredF
     }
     documentation = [];
     for (const character of line) {
-      if (character === '{') { depth++; entered = true; }
-      else if (character === '}') depth--;
+      if (character === '{') {
+        depth++;
+        entered = true;
+      } else if (character === '}') depth--;
     }
     if (entered && depth === 0) break;
   }
@@ -645,20 +647,18 @@ describe('every broker options field is configured or documented code-only', () 
     expect(
       readsLeaf(withoutTopLevel, probe.leaf, probe.keys),
       `deleting the top-level read of '${probe.leaf}' left the guard green, so `
-      + 'that leaf could go dead without any gate noticing.',
+        + 'that leaf could go dead without any gate noticing.',
     ).toBe(false);
   });
 
   test.each(rows)('$optionsType classifies every field it declares', (row) => {
-    const unclassified = row.declared
-      .map((field) => field.name)
-      .filter((name) => !(name in row.fields));
+    const unclassified = row.declared.map((field) => field.name).filter((name) => !(name in row.fields));
 
     expect(
       unclassified,
       `${row.optionsType} declares a field this inventory does not classify. `
-      + 'Add it as hocon("<leaf>") once its reader looks the leaf up, or as '
-      + 'codeOnly("<reason>") with the same reason in the field\'s JSDoc.',
+        + 'Add it as hocon("<leaf>") once its reader looks the leaf up, or as '
+        + 'codeOnly("<reason>") with the same reason in the field\'s JSDoc.',
     ).toEqual([]);
   });
 
@@ -669,8 +669,8 @@ describe('every broker options field is configured or documented code-only', () 
     expect(
       stale,
       `${row.optionsType} no longer declares these fields, but the inventory `
-      + 'still lists them — drop the rows in the same change, so a row cannot '
-      + 'outlive the field it describes.',
+        + 'still lists them — drop the rows in the same change, so a row cannot '
+        + 'outlive the field it describes.',
     ).toEqual([]);
   });
 
@@ -683,8 +683,8 @@ describe('every broker options field is configured or documented code-only', () 
     expect(
       unread,
       `${row.readerFile} does not look these leaves up. A row claiming a `
-      + 'wiring that is not there is the defect this table exists to catch — '
-      + 'either add the read, or reclassify the field as code-only.',
+        + 'wiring that is not there is the defect this table exists to catch — '
+        + 'either add the read, or reclassify the field as code-only.',
     ).toEqual([]);
   });
 
@@ -708,8 +708,8 @@ describe('every broker options field is configured or documented code-only', () 
     expect(
       problems,
       `${row.optionsType}: "documented code-only" means the reason is in the `
-      + 'file someone reads while writing an application.conf, not only in '
-      + 'this table.',
+        + 'file someone reads while writing an application.conf, not only in '
+        + 'this table.',
     ).toEqual([]);
   });
 });
@@ -732,16 +732,18 @@ function brokerPathsInHeader(text: string): ReadonlyArray<string> {
 describe('an options file names no block but its own', () => {
   test('the header scan finds a path in any spelling, and only in the header', () => {
     // Guards the guard: a scan that found nothing would pass every file.
-    expect(brokerPathsInHeader('/**\r\n * HOCON under `actor-ts.io.broker.redisStreams`.\r\n */\r\nconst x = 1;'))
-      .toEqual(['actor-ts.io.broker.redisStreams']);
+    expect(brokerPathsInHeader('/**\r\n * HOCON under `actor-ts.io.broker.redisStreams`.\r\n */\r\nconst x = 1;')).toEqual([
+      'actor-ts.io.broker.redisStreams',
+    ]);
     expect(brokerPathsInHeader('/** The builder. */\n/** HOCON under `actor-ts.io.broker.kafka`. */')).toEqual([]);
     expect(brokerPathsInHeader(sourceOf('io/broker/KafkaOptions.ts'))).toEqual([ConfigKeys.io.broker.kafka.root]);
   });
 
   test.each(rows)('$optionsFile', (row) => {
     const root = rootOf(row.keys);
-    const foreign = brokerPathsInHeader(sourceOf(row.optionsFile))
-      .filter((path) => path !== root && !path.startsWith(`${root}.`));
+    const foreign = brokerPathsInHeader(sourceOf(row.optionsFile)).filter(
+      (path) => path !== root && !path.startsWith(`${root}.`),
+    );
     expect(
       foreign,
       `${row.optionsFile} names a block its options are not read from — ${row.readerFile} reads them under ${root}`,
@@ -755,10 +757,7 @@ describe('an options file names no block but its own', () => {
  * Every file that reads a broker block: the readers the rows above name, and
  * the framing reader both TCP readers share.
  */
-const READER_FILES: ReadonlyArray<string> = [
-  ...new Set(INVENTORY.map((row) => row.readerFile)),
-  'io/broker/TcpFraming.ts',
-];
+const READER_FILES: ReadonlyArray<string> = [...new Set(INVENTORY.map((row) => row.readerFile)), 'io/broker/TcpFraming.ts'];
 
 /**
  * A string literal handed straight to a `Config` accessor —
@@ -797,8 +796,8 @@ describe('no broker reader passes a string literal to a Config accessor', () => 
     expect(literalReadsIn("if (config.hasPath('url')) out.url = config.getString('url');")).toHaveLength(1);
     expect(literalReadsIn('x = config.getBytes("max-frame-bytes");')).toHaveLength(1);
     expect(literalReadsIn('x = config.getConfig(`${root}.framing`);')).toHaveLength(1);
-    expect(literalReadsIn('x = config.getStringList( \'servers\' );')).toHaveLength(1);
-    expect(literalReadsIn('a = 1;\r\nb = sub.getInt(\'port\');\r\n')).toEqual(["2: b = sub.getInt('port');"]);
+    expect(literalReadsIn("x = config.getStringList( 'servers' );")).toHaveLength(1);
+    expect(literalReadsIn("a = 1;\r\nb = sub.getInt('port');\r\n")).toEqual(["2: b = sub.getInt('port');"]);
     expect(literalReadsIn('if (config.hasPath(keys.url)) out.url = config.getString(keys.url);')).toEqual([]);
     expect(literalReadsIn("const value = headers.get('x');")).toEqual([]);
   });
@@ -813,8 +812,8 @@ describe('no broker reader passes a string literal to a Config accessor', () => 
     expect(
       literalReadsIn(sourceOf(file)),
       `${file} passes a string literal to a Config accessor.  Every broker leaf is read through a full-path `
-      + 'constant — its block\'s ConfigKeys group, or a composer — so a misspelt or retired leaf is a compile '
-      + 'error and a nested one is covered by the same checks as a top-level one (#1443).',
+        + "constant — its block's ConfigKeys group, or a composer — so a misspelt or retired leaf is a compile "
+        + 'error and a nested one is covered by the same checks as a top-level one (#1443).',
     ).toEqual([]);
   });
 
@@ -894,7 +893,7 @@ function leafPathsOf(keys: ComposedKeys): string[] {
 const LEAVES_THE_GATE_CANNOT_SET: ReadonlyMap<string, string> = new Map<string, string>();
 
 describe('ConfigKeys.io.broker', () => {
-  test('every block is a group, every leaf the kebab-case of its accessor under the group\'s root', () => {
+  test("every block is a group, every leaf the kebab-case of its accessor under the group's root", () => {
     expect(groupProblems(ConfigKeys.io.broker as unknown as ComposedKeys, 'io.broker', 'actor-ts.io.broker')).toEqual([]);
   });
 
@@ -907,8 +906,9 @@ describe('ConfigKeys.io.broker', () => {
     expect(groupProblems({ root, url: `${root}.nested.url` }, 'probe', null)).toHaveLength(1);
     expect(groupProblems({ root, link: `${root}.url` }, 'probe', null)).toHaveLength(1);
     expect(groupProblems({ mqtt: root }, 'probe', null)).toHaveLength(1);
-    expect(groupProblems({ root, will: { root: `${root}.will`, qosLevel: `${root}.will.qosLevel` } }, 'probe', null))
-      .toHaveLength(1);
+    expect(
+      groupProblems({ root, will: { root: `${root}.will`, qosLevel: `${root}.will.qosLevel` } }, 'probe', null),
+    ).toHaveLength(1);
   });
 
   test('every leaf is introduced to the dead-key gate, or says why it cannot be', () => {
@@ -916,8 +916,9 @@ describe('ConfigKeys.io.broker', () => {
     // reference.conf: a ConfigKeys leaf missing from both lists would be a key
     // nothing has to answer for.
     const handed = new Set(UNPUBLISHED_LEAVES.keys());
-    const missing = leafPathsOf(ConfigKeys.io.broker as unknown as ComposedKeys)
-      .filter((path) => !handed.has(path) && !LEAVES_THE_GATE_CANNOT_SET.has(path));
+    const missing = leafPathsOf(ConfigKeys.io.broker as unknown as ComposedKeys).filter(
+      (path) => !handed.has(path) && !LEAVES_THE_GATE_CANNOT_SET.has(path),
+    );
     expect(missing).toEqual([]);
     for (const path of LEAVES_THE_GATE_CANNOT_SET.keys()) {
       expect(handed.has(path), `${path} is excused here but handed to the gate as well`).toBe(false);

@@ -208,8 +208,8 @@ export class ClusterClientOptionsValidator extends OptionsValidator<ClusterClien
     this.fail(
       'tls',
       `sets \`${present}\` without \`${absent}\`: half a client certificate is no credential, and the `
-      + 'dial would silently fall back to one-way TLS. Supply both, or neither for one-way TLS '
-      + '(`ca` alone authenticates the server)',
+        + 'dial would silently fall back to one-way TLS. Supply both, or neither for one-way TLS '
+        + '(`ca` alone authenticates the server)',
     );
   }
 }
@@ -226,10 +226,9 @@ export class ClusterClientOptionsValidator extends OptionsValidator<ClusterClien
  * fleet is precisely what that draw exists to prevent.  Same reasoning that
  * keeps `ClusterOptions.selfElection` out of the cluster block.
  */
-export type ClusterClientConfigDefaults = Partial<Pick<
-  ClusterClientOptionsType,
-  'contactPoints' | 'systemName' | 'askTimeoutMs' | 'connectTimeoutMs' | 'outboundQueueSize'
->>;
+export type ClusterClientConfigDefaults = Partial<
+  Pick<ClusterClientOptionsType, 'contactPoints' | 'systemName' | 'askTimeoutMs' | 'connectTimeoutMs' | 'outboundQueueSize'>
+>;
 
 /**
  * Read `actor-ts.cluster.client.*`.  Like
@@ -252,9 +251,7 @@ export type ClusterClientConfigDefaults = Partial<Pick<
  * options, and a key present with `undefined` would shadow the built-in
  * default underneath it.
  */
-export function readClusterClientOptionsFromConfig(
-  config: Config = Config.load(),
-): ClusterClientConfigDefaults {
+export function readClusterClientOptionsFromConfig(config: Config = Config.load()): ClusterClientConfigDefaults {
   const keys = ConfigKeys.cluster.client;
   const out: { -readonly [K in keyof ClusterClientConfigDefaults]: ClusterClientConfigDefaults[K] } = {};
   if (config.hasPath(keys.contactPoints)) {
@@ -289,11 +286,7 @@ export function withClusterClientConfigDefaults(
   options: Partial<ClusterClientOptionsType>,
   config?: Config,
 ): ClusterClientOptionsType {
-  return mergeOptions<ClusterClientOptionsType>(
-    {},
-    readClusterClientOptionsFromConfig(config),
-    options,
-  );
+  return mergeOptions<ClusterClientOptionsType>({}, readClusterClientOptionsFromConfig(config), options);
 }
 
 /**

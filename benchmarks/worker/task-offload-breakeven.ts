@@ -172,8 +172,20 @@ async function measureWorkSize(
     `worker · task-offload break-even (${TASKS_PER_ITERATION} tasks × ${label} ≈ ${rounds.toLocaleString('en-US')} rounds)`,
     [
       { name: `${label} · inline`, unit: 'task', iterations, opsPerIteration: TASKS_PER_ITERATION, run: inline },
-      { name: `${label} · pool(1)`, unit: 'task', iterations, opsPerIteration: TASKS_PER_ITERATION, run: viaPool(singlePool, 'pool(1)') },
-      { name: `${label} · pool(${autoPool.length})`, unit: 'task', iterations, opsPerIteration: TASKS_PER_ITERATION, run: viaPool(autoPool, `pool(${autoPool.length})`) },
+      {
+        name: `${label} · pool(1)`,
+        unit: 'task',
+        iterations,
+        opsPerIteration: TASKS_PER_ITERATION,
+        run: viaPool(singlePool, 'pool(1)'),
+      },
+      {
+        name: `${label} · pool(${autoPool.length})`,
+        unit: 'task',
+        iterations,
+        opsPerIteration: TASKS_PER_ITERATION,
+        run: viaPool(autoPool, `pool(${autoPool.length})`),
+      },
     ],
   );
 }
@@ -188,8 +200,8 @@ async function main(): Promise<void> {
 
   console.log(
     `\n  Task-offload break-even — ${TASKS_PER_ITERATION} tasks per iteration,\n`
-    + `  ${roundsPerUs.toFixed(0)} crunch rounds ≈ 1 µs on this machine,\n`
-    + `  available parallelism ${parallelism} → pool(auto) = ${poolSize} worker${poolSize === 1 ? '' : 's'}\n`,
+      + `  ${roundsPerUs.toFixed(0)} crunch rounds ≈ 1 µs on this machine,\n`
+      + `  available parallelism ${parallelism} → pool(auto) = ${poolSize} worker${poolSize === 1 ? '' : 's'}\n`,
   );
 
   const autoPool = await spawnPool(poolSize);
@@ -217,8 +229,8 @@ async function main(): Promise<void> {
   for (const row of speedups) {
     console.log(
       `    ${(row.workUs.toLocaleString('en-US') + ' µs').padEnd(12)}`
-      + `${row.single.toFixed(2).padStart(9)}x`
-      + `${row.auto.toFixed(2).padStart(12)}x`,
+        + `${row.single.toFixed(2).padStart(9)}x`
+        + `${row.auto.toFixed(2).padStart(12)}x`,
     );
   }
   const crossover = speedups.find((row) => row.auto >= 1);
