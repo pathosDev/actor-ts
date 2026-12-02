@@ -37,6 +37,14 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   than material is refused with the old material still serving, and so is one
   that is incomplete or unreadable, or one on a plaintext transport.
 
+- **`CassandraJournal.repairStream(persistenceId)`** (#1168). A process that
+  died after `append` claimed its sequence range but before the events landed
+  left a head with no events behind it, which recovery refuses forever, and
+  nothing in-tree could move it back. The repair rewinds the head to the last
+  event of the contiguous run, conditionally on the head it read. It deletes
+  events stranded above that point together with their tag-index rows, and
+  rewrites the tag-index rows of every event it kept. It is offline tooling and
+  never runs automatically.
 - **Composable readiness checks** (#1541). `actor-ts/management` adds
   `actorAlive`, `askResponds`, `singletonResponds`, `allOf` and `anyOf` beside
   `shardRegionRegistered`. Each reports under a name of its own —
@@ -290,6 +298,13 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A Cassandra append batch no longer spans partitions** (#961). An event's
+  tag-index rows rode in its events batch, so an event with two tags made one
+  unlogged batch over three partitions in two tables, which Cassandra may apply
+  in part. Every batch now stays inside one partition: one per events
+  partition, then one per tag. The event batches go first, so a failure in
+  between can leave an event without its tag rows (which `repairStream`
+  rewrites) but never a tag row for an event the stream does not have.
 - **A quorum read cut short by `maxQuorumTimeout` is refused** (#1079). A
   read resolves best-effort when its deadline passes, with whatever merged so
   far. When the deadline was the ceiling rather than the caller's own

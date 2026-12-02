@@ -309,8 +309,8 @@ Cassandra.
 
 **One Paxos round-trip per `append`**, not per event.  The claim
 is a single conditional statement against one small partition;
-the events themselves still go out in the same unlogged
-per-partition batch as before.  Budget roughly **3–4×** the
+the events themselves go out in unlogged batches, each inside
+one partition (see [below](#batches-stay-inside-one-partition)).  Budget roughly **3–4×** the
 latency of a non-LWT append — Paxos is a prepare/propose/commit
 sequence across a quorum, versus one round-trip for a normal
 write.  Throughput per pid drops accordingly; throughput
@@ -334,8 +334,9 @@ failure window:
   and a retry at the same `expectedSeq` succeeds.
 - If the process dies *between* the committed claim and the
   events, the head is left ahead of the stored events: a gap.
-  A replay then reads fewer events than `highestSeq` reports,
-  and the next append continues past the gap.
+  Recovery refuses that stream with a `JournalIntegrityError` on
+  every attempt — replaying over a hole would rewrite history —
+  until the stream is repaired, below.
 
 The previous ordering had the mirror-image window (events
 written, head not advanced, orphans overwritten on retry).  The
@@ -343,6 +344,51 @@ gap is the safer of the two to trade for the concurrency
 guarantee, because it is detectable — compare `highestSeq`
 against the highest `sequence_nr` actually present — whereas a
 lost write is not.
+
+### Batches stay inside one partition
+
+An unlogged batch is atomic and isolated only inside one
+partition.  So `append` sends one batch per events partition,
+`(persistence_id, partition_nr)`, and, with `useTagIndex` on, one
+per tag, `(tag)`.  An event's tag-index rows used to ride in its
+events batch, which made a multi-partition batch that Cassandra may
+apply in part (#961).
+
+The event batches all go before the first tag batch.  So a failure
+or a crash between them can leave an event without its tag-index
+rows, and a by-tag projection misses it until the stream is
+repaired.  The reverse cannot happen: no tag row ever names an
+event that `read` does not return.
+
+### Repairing a stream
+
+`repairStream` is the way out of both windows (#1168):
+
+```ts
+const repair = await journal.repairStream('order-42');
+// { persistenceId, previousHead, head, removedEvents, tagRowsWritten }
+```
+
+It works in three steps, and reports what it did:
+
+1. It rewinds the head to the last event of the contiguous run.  The
+   rewind is conditional on the head it read, so a writer that has
+   moved on is never rewound; a lost race throws
+   `JournalConcurrencyError`.  The stream loses the batch the crash
+   cut off, which is the guarantee every other backend gives a failed
+   append.
+2. It deletes any event stranded above that point, together with its
+   tag-index rows.
+3. With the tag index on, it rewrites the index rows of every event
+   it kept.  This is idempotent, since the row key is the event's own
+   tag, timestamp, id and sequence number.
+
+It is offline tooling, not a recovery step.  It reads every event of
+the stream up to the head, so run it on a stream recovery has
+refused, with no writer for that persistence id running.  A stream
+whose events have all been deleted is left alone.  It cannot tell a
+head that a compaction raised past the last event on purpose from a
+hole, which is why nothing runs it automatically.
 
 ### Opting out
 
