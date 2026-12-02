@@ -1391,6 +1391,7 @@ describe('workflow hygiene', () => {
       'graphify.yml',
       'integration-brokers.yml',
       'integration.yml',
+      'lint.yml',
       'multi-runtime.yml',
       'mutation.yml',
       'nightly-flakes.yml',

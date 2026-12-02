@@ -1,0 +1,72 @@
+name: lint
+
+# Biome's formatter and linter over the TypeScript the repository owns (#417).
+# `biome ci` is the read-only form of `biome check`: it fails on a file the
+# formatter would rewrite and on any lint diagnostic of error severity, and it
+# never writes.  `bun run check` is the same command locally.
+#
+# What it covers is `files.includes` in `biome.json`, not this filter: the
+# filter only decides when a run is worth starting.  It lists every tree that
+# include list names, plus the config, the manifest that pins the Biome
+# version, and the lockfile that resolves it.  `package.json` has to stay in it
+# for a second reason: a workflow ever made a required check on `main` must
+# report on a release PR, and a release only touches `package.json` and the
+# changelog (see AGENTS.md, *Branches & pushing*).
+#
+# Line endings: `biome.json` sets `lineEnding: "auto"`, which is LF on this
+# runner, matching the LF the repository stores.
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'examples/**'
+      - 'benchmarks/**'
+      - 'scripts/**'
+      - 'biome.json'
+      - 'package.json'
+      - '.bun-version'
+      - 'bun.lock'
+      - '.github/workflows/lint.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'examples/**'
+      - 'benchmarks/**'
+      - 'scripts/**'
+      - 'biome.json'
+      - 'package.json'
+      - '.bun-version'
+      - 'bun.lock'
+      - '.github/workflows/lint.yml'
+  workflow_dispatch:
+
+# Least privilege, stated rather than inherited (#621): the job reads the tree
+# and nothing else.
+permissions:
+  contents: read
+
+jobs:
+  biome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      # Frozen, like every other install in CI (#622).  The Biome binary comes
+      # from the lockfile's pinned version rather than a separate action, so the
+      # version CI checks with is the one a contributor's `bun install` gets.
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: biome ci — formatter and linter
+        run: bun run check
