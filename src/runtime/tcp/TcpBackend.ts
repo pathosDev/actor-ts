@@ -178,6 +178,18 @@ export interface TcpSocketHandlers {
 export interface TcpListener {
   readonly port: number;
   close(): Promise<void> | void;
+  /**
+   * Serve new handshakes with other TLS material, keeping the connections
+   * already open on their session (#1172).  Present only on a TLS listener.
+   *
+   * How depends on the runtime: Node swaps the server's secure context in
+   * place; Bun's `reload` keeps the certificate it was started with and Deno
+   * has no swap at all, so those two stop accepting and listen again on the
+   * same port — the sockets already accepted are independent of the
+   * listening one and stay open, and a dial in the instant between the two is
+   * refused and retried like any other failed dial.
+   */
+  reloadTls?(tls: TlsTransportOptionsType): Promise<void> | void;
 }
 
 /**

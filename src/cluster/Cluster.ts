@@ -61,9 +61,11 @@ import {
   DEFAULT_UNTRUSTED_MODE,
   advertisedHostWasDerived,
   resolveAdvertisedHost,
+  remoteTlsFromConfig,
   resolveAdvertisedPort,
   withClusterConfigDefaults,
 } from './ClusterOptions.js';
+import type { TlsTransportOptionsType } from '../runtime/tcp/index.js';
 import type { ClusterOptions, ClusterOptionsType, SelfElectionPolicy } from './ClusterOptions.js';
 import {
   ClusterStatsPublished,
@@ -2006,6 +2008,38 @@ export class Cluster {
     this.emit(new MemberRemoved(removed));
     this.log.info(`operator force-down: ${member.address}`);
     return true;
+  }
+
+  /**
+   * Rotate the TLS material of the cluster transport without a restart
+   * (#1172).
+   *
+   * With no argument the `actor-ts.remote.tls` files are read again — the
+   * operator replaces `cert-file`, `key-file` and `ca-file` on disk, then
+   * calls this, from a `SIGHUP` handler or a timer.  With an argument that
+   * material is used instead, for TLS configured in code.
+   *
+   * Every handshake after this one presents the new certificate and trusts
+   * the new `ca`, in both directions; a connection already open keeps the
+   * session it negotiated until it next reconnects.  Roll a new CA out in two
+   * steps: first a `ca` that trusts both the old and the new issuer on every
+   * node, then the new certificates.
+   *
+   * Rejects, with the old material still in force, when the transport runs no
+   * TLS, when the new material is incoherent or unreadable, or when it would
+   * change whether peers must present a certificate.
+   */
+  async reloadTls(tls?: TlsTransportOptionsType): Promise<void> {
+    const material = tls ?? remoteTlsFromConfig(this.system.config);
+    if (material === undefined || material === null) {
+      throw new Error(
+        'Cluster.reloadTls: no material was given, and actor-ts.remote.tls is not enabled — there is no file to re-read',
+      );
+    }
+    if (this.transport.reloadTls === undefined) {
+      throw new Error(`Cluster.reloadTls: the ${this.transport.constructor.name} transport has no TLS material to replace`);
+    }
+    await this.transport.reloadTls(material);
   }
 
   /**

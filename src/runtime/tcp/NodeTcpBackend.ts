@@ -50,7 +50,21 @@ export class NodeTcpBackend implements TcpBackend {
       const serverTlsOptions = listenerTlsOptions(options.tls, 'Node.js');
       const tls = await this.modules.tls();
       const server = tls.createServer(serverTlsOptions, attach);
-      return startServer(server, options.host, options.port);
+      const listener = await startServer(server, options.host, options.port);
+      return {
+        port: listener.port,
+        close: () => listener.close(),
+        reloadTls(next: TlsTransportOptionsType): void {
+          // Material only: `requestCert` and `rejectUnauthorized` are the
+          // server's, fixed at creation, which is why the transport refuses a
+          // reload that would change them.
+          const material = listenerTlsOptions(next, 'Node.js');
+          if (server.setSecureContext === undefined) {
+            throw new Error('NodeTcpBackend: this runtime\'s tls.Server has no setSecureContext');
+          }
+          server.setSecureContext({ cert: material.cert, key: material.key, ca: material.ca });
+        },
+      };
     }
     const net = await this.modules.net();
     const server = net.createServer(attach);
@@ -211,6 +225,8 @@ export interface NodeServerLike {
   close(callback?: () => void): void;
   address(): { port: number; address: string } | string | null;
   once(event: 'error', l: (err: Error) => void): void;
+  /** `tls.Server` only — replaces the material new handshakes are served with. */
+  setSecureContext?(options: { cert?: string | Uint8Array; key?: string | Uint8Array; ca?: string | Uint8Array }): void;
 }
 
 /** The slice of `node:net` this adapter uses. */

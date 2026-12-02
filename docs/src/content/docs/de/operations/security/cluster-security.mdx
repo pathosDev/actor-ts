@@ -267,7 +267,58 @@ spec:
   renewBefore: 720h
 ```
 
-Der Pod mountet das Secret als Files; der Actor liest sie.
+Der Pod mountet das Secret als Files; der Node liest sie beim Start,
+und erneut, wann immer du `cluster.reloadTls()` aufrufst — siehe unten.
+
+### Zertifikate ohne Neustart rotieren
+
+Der Transport hält Zertifikat, Key und CA im Speicher, neue Dateien
+auf der Platte ändern also für sich allein nichts.  Ruf
+`cluster.reloadTls()` auf, nachdem sie sich geändert haben.  Es liest
+die Dateien aus `actor-ts.remote.tls` neu und tauscht das Material aus
+(#1172):
+
+```ts
+// cert-manager renewed the secret; the files under the mount changed.
+process.on('SIGHUP', () => {
+  cluster.reloadTls().catch((error) => system.log.error('TLS reload failed', error));
+});
+```
+
+Ab dann nutzt jeder neue Handshake das neue Material, in beide
+Richtungen: eingehende Handshakes präsentieren das neue Zertifikat,
+ausgehende Verbindungen präsentieren es und vertrauen der neuen `ca`.
+Eine bereits offene Verbindung behält die ausgehandelte Session, bis
+sie das nächste Mal neu verbindet.  So rotiert auch ein Reverse Proxy,
+und keine laufende Verbindung muss neu handshaken.
+
+Wie getauscht wird, hängt von der Runtime ab:
+
+- **Node** ersetzt den Secure Context des TLS-Servers an Ort und
+  Stelle.
+- **Bun und Deno** können das Zertifikat eines lauschenden Sockets
+  nicht tauschen.  Sie nehmen keine Verbindungen mehr an und lauschen
+  neu auf demselben Port.  Bereits angenommene Sockets bleiben offen,
+  und eine Verbindung, die in der Lücke zwischen den beiden Listenern
+  ankommt, wird abgewiesen und wie jede andere fehlgeschlagene
+  Verbindung erneut versucht.
+
+Für TLS, das im Code konfiguriert ist, übergib das neue Material:
+`cluster.reloadTls({ cert, key, ca })`.
+
+Ein Reload ersetzt Material, keine Policy.  In diesen Fällen wird er
+abgelehnt, und das alte Material bleibt in Kraft:
+
+- der Transport läuft im Klartext;
+- das Bündel ist unvollständig, etwa ein Zertifikat ohne Key;
+- eine Datei kann nicht gelesen werden;
+- er würde ändern, ob ein Peer ein Zertifikat vorlegen muss oder ob
+  Zertifikate geprüft werden.
+
+Den Umzug auf eine neue CA rollst du in zwei Schritten aus.  Zuerst
+bekommt jeder Node eine `ca`, die dem alten und dem neuen Aussteller
+vertraut, und lädt neu.  Dann tauschst du die Zertifikate der neuen CA
+ein und lädst erneut.
 
 ## Cluster-Port mit Firewall absichern
 
@@ -1485,8 +1536,9 @@ Code bleibt umgebungs-generisch.
   // Cert läuft ab; Cluster bildet sich plötzlich nicht mehr
   ```
   TLS-Certs haben Ablaufdaten. Ohne Rotation-Automation laufen Certs
-  irgendwann ab und der Cluster geht offline. Nutze cert-manager,
-  richte Renewal-Alerts ein oder nutze sehr langlebige interne
+  irgendwann ab und der Cluster geht offline. Nutze cert-manager
+  mit `cluster.reloadTls()` bei der Erneuerung, richte
+  Renewal-Alerts ein oder nutze sehr langlebige interne
   CA-Certs (10+ Jahre).
 </Aside>
 
