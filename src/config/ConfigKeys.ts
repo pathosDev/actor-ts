@@ -1004,6 +1004,7 @@ export const ConfigKeys = {
         metadataTable: 'actor-ts.persistence.journal.cassandra.metadata-table',
         allIdsTable: 'actor-ts.persistence.journal.cassandra.all-ids-table',
         tagIndexTable: 'actor-ts.persistence.journal.cassandra.tag-index-table',
+        compactionMarksTable: 'actor-ts.persistence.journal.cassandra.compaction-marks-table',
         partitionSize: 'actor-ts.persistence.journal.cassandra.partition-size',
         autoCreateTables: 'actor-ts.persistence.journal.cassandra.auto-create-tables',
         useTagIndex: 'actor-ts.persistence.journal.cassandra.use-tag-index',

@@ -21,7 +21,10 @@
  *   3. the `events_by_tag` side table, written by the journal and read by
  *      `CassandraQuery`, including compaction reaching it (#654);
  *   4. the snapshot store sharing one client — and one storage identity —
- *      with the journal over the same keyspace (#1358).
+ *      with the journal over the same keyspace (#1358);
+ *   5. `repairStream` and `repairOnRecovery` over a head a crashed claim
+ *      stranded, and the `compaction_marks` table that tells such a head
+ *      from a compacted one (#1168).
  *
  * The tag-index and snapshot paths are the ones `FakeCassandraClient` answers
  * out of a JS map: it never parses CQL, so a clustering-order or
@@ -41,6 +44,7 @@ import { scenario as driverShapeScenario } from './scenarios/01-driver-shape.js'
 import { scenario as journalRoundTripScenario } from './scenarios/02-journal-round-trip.js';
 import { scenario as tagIndexScenario } from './scenarios/03-tag-index.js';
 import { scenario as snapshotScenario } from './scenarios/04-snapshot-store.js';
+import { scenario as streamRepairScenario } from './scenarios/05-stream-repair.js';
 
 /**
  * `types.consistencies.localQuorum` and `.localSerial` from `cassandra-driver`.
@@ -98,6 +102,7 @@ export interface CassandraContext extends BrokerScenarioContext {
 export type JournalOverrides = {
   readonly useTagIndex?: boolean;
   readonly partitionSize?: number;
+  readonly repairOnRecovery?: boolean;
   readonly client?: CassandraClientLike;
 };
 
@@ -129,6 +134,7 @@ export function makeJournal(
     .withSerialConsistency(SERIAL_CONSISTENCY_LOCAL_SERIAL);
   if (overrides.useTagIndex !== undefined) journalOptions.withUseTagIndex(overrides.useTagIndex);
   if (overrides.partitionSize !== undefined) journalOptions.withPartitionSize(overrides.partitionSize);
+  if (overrides.repairOnRecovery !== undefined) journalOptions.withRepairOnRecovery(overrides.repairOnRecovery);
   if (overrides.client !== undefined) journalOptions.withClient(overrides.client);
   return new CassandraJournal(journalOptions);
 }
@@ -235,6 +241,7 @@ async function main(): Promise<void> {
     journalRoundTripScenario,
     tagIndexScenario,
     snapshotScenario,
+    streamRepairScenario,
   ];
   await runScenarios(scenarios, context);
 }

@@ -81,6 +81,7 @@ import {
 } from '../../../src/persistence/journals/CassandraClient.js';
 import {
   DEFAULT_CASSANDRA_ALL_IDS_TABLE,
+  DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE,
   DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS,
   DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY,
   DEFAULT_CASSANDRA_METADATA_TABLE,
@@ -916,6 +917,7 @@ const nonRelationalReaders: RelationalReaderCase[] = [
       metadataTable: DEFAULT_CASSANDRA_METADATA_TABLE,
       allIdsTable: DEFAULT_CASSANDRA_ALL_IDS_TABLE,
       tagIndexTable: DEFAULT_CASSANDRA_TAG_INDEX_TABLE,
+      compactionMarksTable: DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE,
       partitionSize: DEFAULT_CASSANDRA_PARTITION_SIZE,
       autoCreateTables: DEFAULT_AUTO_CREATE_TABLES,
       useTagIndex: false,

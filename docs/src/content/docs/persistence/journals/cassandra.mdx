@@ -49,6 +49,7 @@ type CassandraJournalOptions = {
   metadataTable?:    string;        // max-seq-per-pid table, default 'metadata'
   allIdsTable?:      string;        // persistenceIds() lookup, default 'all_persistence_ids'
   tagIndexTable?:    string;        // tag-index side table, default 'events_by_tag'
+  compactionMarksTable?: string;    // deliberate-compaction marks, default 'compaction_marks'
   partitionSize?:    number;        // rows per partition, default 500_000
   autoCreateTables?: boolean;       // create tables on first connect, default true
   useTagIndex?:      boolean;       // maintain events_by_tag side table, default false
@@ -68,6 +69,7 @@ type CassandraJournalOptions = {
 | `metadataTable` | Table tracking the highest sequence number per pid.  Default `metadata`. |
 | `allIdsTable` | Lookup table backing `persistenceIds()`.  Default `all_persistence_ids`. |
 | `tagIndexTable` | Tag-index side table.  Default `events_by_tag`.  Only written when `useTagIndex` is set. |
+| `compactionMarksTable` | How far each stream's events were deleted or marked compacted on purpose.  Default `compaction_marks`.  See [Compaction marks](#compaction-marks). |
 | `partitionSize` | Rows per partition before rolling to a new bucket.  Default `500_000`. |
 | `autoCreateTables` | Auto-create the tables on first connect.  Default `true`. |
 | `useTagIndex` | Maintain the `events_by_tag` side table for indexed tag queries.  Default `false`. |
@@ -76,10 +78,10 @@ type CassandraJournalOptions = {
 | `serialConsistency` | Consistency for the LWT's Paxos phase (numeric, from the driver's `types.consistencies`).  Unset means the driver's cluster-wide `SERIAL`; on a multi-DC keyspace set `localSerial` (9). |
 | `repairOnRecovery` | Run `repairStream` when a recovering actor finds a head with no event behind it.  Default `false`.  See [Repairing on recovery](#repairing-on-recovery). |
 
-The framework auto-creates three tables when the store opens — at startup,
+The framework auto-creates four tables when the store opens — at startup,
 or on first use when the boot-time open is turned off: `events`,
-`metadata`, and `all_persistence_ids`, plus `events_by_tag` when
-`useTagIndex` is enabled.  Schemas:
+`metadata`, `all_persistence_ids` and `compaction_marks`, plus
+`events_by_tag` when `useTagIndex` is enabled.  Schemas:
 
 ```cql
 CREATE TABLE events (
@@ -104,6 +106,11 @@ CREATE TABLE all_persistence_ids (
   PRIMARY KEY (tag, persistence_id)
 );
 
+CREATE TABLE compaction_marks (
+  persistence_id  text PRIMARY KEY,
+  deleted_to      bigint
+);
+
 -- Only when useTagIndex is enabled:
 CREATE TABLE events_by_tag (
   tag             text,
@@ -122,7 +129,8 @@ bucketed into partitions of `partitionSize` rows (default
 500,000), so a long-lived stream spans multiple partitions and
 recovery reads one partition per bucket.  The `metadata` table
 tracks the highest sequence number per pid; `all_persistence_ids`
-backs `persistenceIds()`.  The optional `events_by_tag` table is
+backs `persistenceIds()`; `compaction_marks` records how far each
+pid's events were removed on purpose.  The optional `events_by_tag` table is
 keyed by `tag` — projection queries hit one partition per tag.
 
 **Compaction reaches the side table.**  `events_by_tag` is a real
@@ -336,9 +344,10 @@ failure window:
   and a retry at the same `expectedSeq` succeeds.
 - If the process dies *between* the committed claim and the
   events, the head is left ahead of the stored events: a gap.
-  Recovery refuses that stream with a `JournalIntegrityError` on
-  every attempt — replaying over a hole would rewrite history —
-  until the stream is repaired, below.
+  The events below it still replay, but the actor's first
+  `persist` meets the stranded head and fails with a
+  `JournalConcurrencyError` on every attempt of every later
+  incarnation, until the stream is repaired, below.
 
 The previous ordering had the mirror-image window (events
 written, head not advanced, orphans overwritten on retry).  The
@@ -368,13 +377,14 @@ event that `read` does not return.
 
 ```ts
 const repair = await journal.repairStream('order-42');
-// { persistenceId, previousHead, head, removedEvents, tagRowsWritten }
+// { persistenceId, previousHead, head, compactionMark, removedEvents, tagRowsWritten }
 ```
 
 It works in three steps, and reports what it did:
 
-1. It rewinds the head to the last event of the contiguous run.  The
-   rewind is conditional on the head it read, so a writer that has
+1. It rewinds the head to the last event of the contiguous run, or
+   to the stream's [compaction mark](#compaction-marks) where that is
+   higher.  The rewind is conditional on the head it read, so a writer that has
    moved on is never rewound; a lost race throws
    `JournalConcurrencyError`.  The stream loses the batch the crash
    cut off, which is the guarantee every other backend gives a failed
@@ -387,10 +397,37 @@ It works in three steps, and reports what it did:
 
 It is offline tooling, not a recovery step.  It reads every event of
 the stream up to the head, so run it on a stream recovery has
-refused, with no writer for that persistence id running.  A stream
-whose events have all been deleted is left alone.  It cannot tell a
-head that a compaction raised past the last event on purpose from a
-hole, which is why nothing runs it automatically unless you opt in.
+refused, with no writer for that persistence id running.
+
+### Compaction marks
+
+A head with no event behind it is either a crashed append or a
+compaction: `delete` removes events without moving the head, and
+`raiseCompactionMark` moves the head past events that are gone on
+purpose.  The `compaction_marks` table is what tells the two apart.
+`delete` and `raiseCompactionMark` record how far they removed events
+*before* they remove anything, the record only ever rises, and a
+stream's first append records 0.  So `repairStream` never rewinds a
+head below its mark, and a head above the mark with no event behind it
+is a claim that never landed — including the first append of a stream,
+which leaves a head and no event at all.
+
+A stream that has **no** row in `compaction_marks` was written, and
+possibly compacted, before the table existed.  For it the repair has
+only the events to go by: with none left it is left alone, and a head
+a compaction raised past the last event looks exactly like a hole.
+The row appears with the stream's next `delete` or
+`raiseCompactionMark`.
+
+**Upgrading.**  With `autoCreateTables` on, nothing to do.  With it off,
+create the table above before deploying: `delete`,
+`raiseCompactionMark` and the first append of a new stream write to
+it.  During a rolling upgrade, an older node's `delete` records no
+mark, so a stream it compacts fully after a newer node has recorded a
+lower mark would be rewound to that mark — leave `repairOnRecovery`
+off, and do not run `repairStream`, until every node runs this
+version.  The first append of each stream costs one more Paxos round,
+for the mark; later appends cost nothing extra.
 
 ### Repairing on recovery
 
@@ -417,11 +454,13 @@ replay.  It fails afterwards, at the actor's first `persist`, against
 the stranded head, with a `JournalConcurrencyError` on every attempt
 of every later incarnation.
 
-It is **off by default** for the same reason `repairStream` is never
-run on its own: a head that `raiseCompactionMark` lifted past the last
-event on purpose looks exactly like the crash, and would be rewound
-too.  Leave it off on a keyspace that receives migrated, compacted
-streams.  A healthy stream costs one extra read per recovery.  The
+It is **off by default** because a stream with no
+[compaction mark](#compaction-marks) recorded — one compacted before
+the table existed — has nothing to tell a head that
+`raiseCompactionMark` lifted past the last event on purpose from the
+crash, and that head would be rewound too.  Streams written since are
+told apart.  Leave it off on a keyspace holding such streams, or give
+each one a mark first with `raiseCompactionMark` at its current head.  A healthy stream costs one extra read per recovery.  The
 repair runs only from recovery, never from `read`, because projections
 and queries read too, and a rewind beside a live writer's half-finished
 append would corrupt the stream it is meant to save.

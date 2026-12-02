@@ -299,6 +299,8 @@ export function readCassandraJournalOptionsFromConfig(
   if (allIdsTable !== undefined) out.allIdsTable = allIdsTable;
   const tagIndexTable = readStoreIdentifier(config, at(keys.tagIndexTable));
   if (tagIndexTable !== undefined) out.tagIndexTable = tagIndexTable;
+  const compactionMarksTable = readStoreIdentifier(config, at(keys.compactionMarksTable));
+  if (compactionMarksTable !== undefined) out.compactionMarksTable = compactionMarksTable;
   const partitionSize = readStoreInt(config, at(keys.partitionSize));
   if (partitionSize !== undefined) out.partitionSize = partitionSize;
   const autoCreateTables = readStoreBoolean(config, at(keys.autoCreateTables));

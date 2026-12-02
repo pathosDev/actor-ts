@@ -782,10 +782,15 @@ export abstract class ReplicatedEventSourcedActor<Command, Event, State>
     const snapshot = loaded !== null && loaded.isSome() ? loaded.value.state : null;
     // Without a snapshot this is the full replay, from the first event.
     const fromSequenceNr = snapshot === null ? 1 : snapshot.journalSeqAtSnapshot + 1;
-    const delta = await persistence.callThroughJournalBreaker(
-      'replay',
-      () => this._journal.read<ReplicatedEventEnvelope<Event>>(this.persistenceId, fromSequenceNr),
-    );
+    // The repair hook runs before the read, in the same breaker call, so the
+    // delta is read from the repaired stream — as `PersistentActor` does
+    // (#1168).  Without it, `_appendOne` would append above a head a crashed
+    // claim left behind, and the events between would be a hole for good.
+    const delta = await persistence.callThroughJournalBreaker('replay', async () => {
+      const repaired = await this._journal.prepareRecovery?.(this.persistenceId);
+      if (repaired !== undefined) this.log.warn(`[persistence] '${this.persistenceId}' ${repaired}`);
+      return this._journal.read<ReplicatedEventEnvelope<Event>>(this.persistenceId, fromSequenceNr);
+    });
     return { snapshot, delta };
   }
 

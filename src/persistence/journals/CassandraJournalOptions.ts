@@ -20,6 +20,7 @@ import type { CassandraClientLike, CassandraConnection } from './CassandraClient
  */
 export const DEFAULT_CASSANDRA_METADATA_TABLE = 'metadata';
 export const DEFAULT_CASSANDRA_ALL_IDS_TABLE = 'all_persistence_ids';
+export const DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE = 'compaction_marks';
 
 /**
  * Rows per Cassandra partition before the journal rolls over to a new one.
@@ -41,9 +42,10 @@ export const DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS = true;
 
 /**
  * Whether recovery repairs a stream whose head has no event behind it (#1168).
- * Off, because the repair cannot tell the claim-before-write crash it exists
- * for apart from a head that `raiseCompactionMark` raised past the last event
- * on purpose, and would rewind that one too.
+ * Off, because a stream whose events were deleted, or whose head
+ * `raiseCompactionMark` raised, before the journal recorded those marks in
+ * its `compaction_marks` table carries no record of it — and the repair
+ * cannot tell such a head from the claim-before-write crash it exists for.
  */
 export const DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY = false;
 
@@ -56,6 +58,12 @@ export interface CassandraJournalOptionsType extends CassandraConnection, StoreS
   readonly allIdsTable?: string;
   /** Tag-index side table populated when `useTagIndex` is set.  Default: `events_by_tag`. */
   readonly tagIndexTable?: string;
+  /**
+   * Table recording, per pid, the sequence number through which events were
+   * deleted or marked compacted on purpose — what lets `repairStream` tell a
+   * compacted stream from a crashed claim.  Default: `compaction_marks`.
+   */
+  readonly compactionMarksTable?: string;
   /**
    * Rows per partition before rolling over to a new one.  Keeps Cassandra
    * partitions bounded.  Default: 500_000 — a good balance between write
@@ -131,16 +139,17 @@ export interface CassandraJournalOptionsType extends CassandraConnection, StoreS
    * Every later incarnation of that entity otherwise fails its next `persist`
    * against the stranded head, forever.  With this on, the recovering actor
    * has the journal run {@link CassandraJournal.repairStream} first: the head
-   * is rewound to the last contiguous event, events stranded above it are
-   * deleted, and the actor logs a warning naming both heads.  The batch the
-   * crash cut off is lost — what every other backend guarantees for a failed
-   * append.
+   * is rewound to the last event it can account for, events stranded above it
+   * are deleted, and the actor logs a warning naming both heads.  The batch
+   * the crash cut off is lost — what every other backend guarantees for a
+   * failed append.
    *
    * Checked with one read of the head's own event row, so a healthy stream
-   * costs one query per recovery.  Off by default because a head that
-   * `raiseCompactionMark` raised past the last event on purpose looks exactly
-   * like the crash, and would be rewound too: leave it off on a keyspace that
-   * receives migrated, compacted streams.
+   * costs one query per recovery.  Off by default because a stream compacted
+   * before its journal recorded compaction marks (see `compactionMarksTable`)
+   * carries no record of it, and a head `raiseCompactionMark` raised past the
+   * last event on purpose then looks exactly like the crash and would be
+   * rewound too.  Streams written since are told apart.
    */
   readonly repairOnRecovery?: boolean;
   /**
@@ -240,6 +249,11 @@ export class CassandraJournalOptionsBuilder extends StoreSerializerOptionsBuilde
   /** Tag-index side table populated when `useTagIndex` is set.  Default: `events_by_tag`. */
   withTagIndexTable(tagIndexTable: string): this {
     return this.set('tagIndexTable', tagIndexTable);
+  }
+
+  /** Table recording each pid's deliberate compaction mark.  Default: `compaction_marks`. */
+  withCompactionMarksTable(compactionMarksTable: string): this {
+    return this.set('compactionMarksTable', compactionMarksTable);
   }
 
   /** Rows per partition before rolling over to a new one.  Default: 500_000. */

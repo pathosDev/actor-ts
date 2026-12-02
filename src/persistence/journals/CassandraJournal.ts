@@ -16,6 +16,7 @@ import {
 import {
   CassandraJournalOptionsValidator,
   DEFAULT_CASSANDRA_ALL_IDS_TABLE,
+  DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE,
   DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS,
   DEFAULT_CASSANDRA_METADATA_TABLE,
   DEFAULT_CASSANDRA_PARTITION_SIZE,
@@ -44,8 +45,18 @@ export type CassandraStreamRepair = {
   readonly persistenceId: string;
   /** The head the metadata row held before the repair. */
   readonly previousHead: number;
-  /** The head it holds now — the last event of the contiguous run. */
+  /**
+   * The head it holds now: the last event of the contiguous run, or the
+   * stream's compaction mark where that is higher.
+   */
   readonly head: number;
+  /**
+   * The sequence number through which events were deleted or marked
+   * compacted on purpose, as `compaction_marks` records it; `null` for a
+   * stream that has no row there — one written and compacted before the
+   * table existed, whose event-less head the repair leaves alone.
+   */
+  readonly compactionMark: number | null;
   /** Events above the new head that were deleted, with their tag-index rows. */
   readonly removedEvents: number;
   /** Tag-index rows rewritten for the events kept (0 with the index off). */
@@ -69,7 +80,10 @@ type TagIndexKeyRow = {
  *   - composite partition key `(persistence_id, partition_nr)` — keeps
  *     individual partitions bounded even for long-lived event streams;
  *   - clustering column `sequence_nr` for in-stream ordering;
- *   - a small metadata row per persistence_id tracking `max_sequence_nr`.
+ *   - a small metadata row per persistence_id tracking `max_sequence_nr`;
+ *   - a `compaction_marks` row per persistence_id recording how far its
+ *     events were removed on purpose (#1168), so a repair can tell a
+ *     compacted stream from one whose append crashed.
  *
  * Appends are serialized by a **lightweight transaction** on the metadata
  * row: the writer claims its sequence range with a conditional statement
@@ -279,6 +293,10 @@ export class CassandraJournal implements Journal {
     //    the winner's payload and still be told it won.  Claiming first
     //    inverts the crash window instead — see `releaseSequenceRange`.
     if (this.lightweightTransactions) {
+      // A stream's first claim records its compaction mark at 0 first, so a
+      // crash that strands this very claim — a head with no event at all —
+      // reads as a crash rather than as a compacted stream (#1168).
+      if (metadata === null) await this.seedCompactionMark(persistenceId);
       await this.claimSequenceRange(persistenceId, metadata !== null, expectedSeq, lastSeq, now);
     }
 
@@ -433,6 +451,10 @@ export class CassandraJournal implements Journal {
    */
   async delete(persistenceId: string, toSeq: number): Promise<void> {
     await this.ensureStarted();
+    // The mark goes first: a crash after it leaves events a re-run deletes,
+    // while a mark recorded after the events were gone could be lost, and a
+    // repair would then rewind the head over sequence numbers already used.
+    await this.recordCompactionMark(persistenceId, toSeq, 'delete');
     const partitionSize = this.options.partitionSize ?? DEFAULT_CASSANDRA_PARTITION_SIZE;
     const lastPartition = Math.floor(Math.max(toSeq - 1, 0) / partitionSize);
     for (let partition = 0; partition <= lastPartition; partition++) {
@@ -501,6 +523,9 @@ export class CassandraJournal implements Journal {
    */
   async raiseCompactionMark(persistenceId: string, throughSeq: number): Promise<void> {
     await this.ensureStarted();
+    // Recorded before the head moves, and even when it does not: a mark that
+    // is too high only makes a repair rewind less, never more.
+    await this.recordCompactionMark(persistenceId, throughSeq, 'raiseCompactionMark');
     const metadata = await this.readMetadata(persistenceId);
     const current = metadata?.maxSequenceNr ?? 0;
     // Monotonic: a mark already at or above `throughSeq` is left alone rather
@@ -611,6 +636,7 @@ export class CassandraJournal implements Journal {
   private get metadataTable(): string { return this.options.metadataTable ?? DEFAULT_CASSANDRA_METADATA_TABLE; }
   private get allIdsTable(): string { return this.options.allIdsTable ?? DEFAULT_CASSANDRA_ALL_IDS_TABLE; }
   private get tagIndexTable(): string { return this.options.tagIndexTable ?? DEFAULT_CASSANDRA_TAG_INDEX_TABLE; }
+  private get compactionMarksTable(): string { return this.options.compactionMarksTable ?? DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE; }
   /**
    * `keyspace.tagIndexTable`, validated — the form `CassandraQuery` targets.
    *
@@ -688,6 +714,76 @@ export class CassandraJournal implements Journal {
     throw new JournalConcurrencyError(persistenceId, expectedSeq, claim.currentSeq ?? expectedSeq);
   }
 
+  /**
+   * The stream's compaction mark (#1168), or `null` when it has no row —
+   * a stream written and compacted before the table existed.
+   */
+  private async readCompactionMark(persistenceId: string, operation: string): Promise<number | null> {
+    try {
+      const response = await this.client.execute(
+        `SELECT deleted_to FROM ${this.qualified(this.compactionMarksTable)} WHERE persistence_id = ?`,
+        [persistenceId],
+        this.readOptions(),
+      );
+      const row = response.rows[0] as { deleted_to?: string | number | null } | undefined;
+      if (row?.deleted_to === undefined || row.deleted_to === null) return null;
+      return Number(row.deleted_to);
+    } catch (e) {
+      throw new JournalError(`CassandraJournal.${operation}: compaction mark read failed: ${(e as Error).message}`, e);
+    }
+  }
+
+  /**
+   * Record a new stream's compaction mark at 0, unless one is there already.
+   * Only a stream's first append calls it, so it costs one Paxos round per
+   * stream, not per append.
+   */
+  private async seedCompactionMark(persistenceId: string): Promise<void> {
+    await this.executeConditional(
+      `INSERT INTO ${this.qualified(this.compactionMarksTable)} (persistence_id, deleted_to) VALUES (?, ?) IF NOT EXISTS`,
+      [persistenceId, 0],
+    );
+  }
+
+  /**
+   * Raise the stream's compaction mark to `throughSeq` — never lower it.  The
+   * mark is a floor a repair never rewinds below, so a mark that is too high
+   * costs a repair that does less, and one that is too low a head rewound over
+   * sequence numbers already used.  Under LWT the raise is conditional on the
+   * mark it read and re-read on a lost race: each loss means another writer
+   * raised it, so the loop ends once the mark reaches `throughSeq`.
+   */
+  private async recordCompactionMark(persistenceId: string, throughSeq: number, operation: string): Promise<void> {
+    if (throughSeq <= 0) return;
+    const table = this.qualified(this.compactionMarksTable);
+    for (;;) {
+      const current = await this.readCompactionMark(persistenceId, operation);
+      if (current !== null && current >= throughSeq) return;
+      if (!this.lightweightTransactions) {
+        try {
+          await this.client.execute(
+            `INSERT INTO ${table} (persistence_id, deleted_to) VALUES (?, ?)`,
+            [persistenceId, throughSeq],
+            this.readOptions(),
+          );
+        } catch (e) {
+          throw new JournalError(`CassandraJournal.${operation}: compaction mark write failed: ${(e as Error).message}`, e);
+        }
+        return;
+      }
+      const raised = current === null
+        ? await this.executeConditional(
+          `INSERT INTO ${table} (persistence_id, deleted_to) VALUES (?, ?) IF NOT EXISTS`,
+          [persistenceId, throughSeq],
+        )
+        : await this.executeConditional(
+          `UPDATE ${table} SET deleted_to = ? WHERE persistence_id = ? IF deleted_to = ?`,
+          [throughSeq, persistenceId, current],
+        );
+      if (raised.applied) return;
+    }
+  }
+
   /** One tag-index row: the statement `append` batches per tag and `repairStream` rewrites. */
   private tagIndexInsert(
     tag: string, timestamp: number, persistenceId: string, sequenceNr: number, payload: unknown, tags: ReadonlyArray<string>,
@@ -712,8 +808,9 @@ export class CassandraJournal implements Journal {
    * reports what it did:
    *
    * 1. Rewinds the head to the last event of the contiguous run that starts at
-   *    the lowest event still stored, conditionally on the head it read, so a
-   *    writer that has moved on since is never rewound (a lost race throws
+   *    the lowest event still stored — or to the stream's compaction mark,
+   *    where that is higher — conditionally on the head it read, so a writer
+   *    that has moved on since is never rewound (a lost race throws
    *    `JournalConcurrencyError`).  The stream loses the batch the crash cut
    *    off — what every other backend already guarantees for a failed append.
    * 2. Deletes the events above that point, and their tag-index rows: a later
@@ -726,11 +823,17 @@ export class CassandraJournal implements Journal {
    *
    * Offline tooling, not a recovery step: it reads every event of the stream
    * up to the head, so run it on a stream recovery has refused, with no writer
-   * for that persistence id running.  A stream whose events have all been
-   * deleted has nothing to measure the head against and is left alone, and so
-   * is one whose head a compaction raised past its last event on purpose —
-   * this cannot tell that apart from a hole, which is why it is never run
-   * automatically.
+   * for that persistence id running.
+   *
+   * The compaction mark is what tells a hole from a compaction.  `delete` and
+   * `raiseCompactionMark` record how far they removed events before they do,
+   * and a stream's first append records 0, so a head above the mark with no
+   * event behind it was claimed by an append that never landed — the first
+   * append of a stream included, which has no event at all.  A stream with no
+   * mark recorded — written and compacted before the table existed — has
+   * only its events to go by: with none left it is left alone, and a head a
+   * compaction raised past its last event looks exactly like a hole, which is
+   * why `repairOnRecovery` stays opt-in.
    */
   async repairStream(persistenceId: string): Promise<CassandraStreamRepair> {
     assertValidPersistenceId(persistenceId, 'CassandraJournal.repairStream');
@@ -755,15 +858,22 @@ export class CassandraJournal implements Journal {
       }
     }
     rows.sort((a, b) => Number(a.sequence_nr) - Number(b.sequence_nr));
-    if (rows.length === 0) {
-      return { persistenceId, previousHead, head: previousHead, removedEvents: 0, tagRowsWritten: 0 };
+    const compactionMark = previousHead > 0 ? await this.readCompactionMark(persistenceId, 'repairStream') : null;
+    if (rows.length === 0 && compactionMark === null) {
+      return { persistenceId, previousHead, head: previousHead, compactionMark, removedEvents: 0, tagRowsWritten: 0 };
     }
 
-    let head = Number(rows[0]!.sequence_nr);
-    for (const row of rows.slice(1)) {
-      if (Number(row.sequence_nr) !== head + 1) break;
-      head++;
+    let head = 0;
+    if (rows.length > 0) {
+      head = Number(rows[0]!.sequence_nr);
+      for (const row of rows.slice(1)) {
+        if (Number(row.sequence_nr) !== head + 1) break;
+        head++;
+      }
     }
+    // Everything up to the mark was removed on purpose: never rewind below
+    // it, and never past the head the repair found either.
+    if (compactionMark !== null && compactionMark > head) head = Math.min(compactionMark, previousHead);
     const orphans = rows.filter((row) => Number(row.sequence_nr) > head);
     const kept = rows.filter((row) => Number(row.sequence_nr) <= head);
 
@@ -812,7 +922,7 @@ export class CassandraJournal implements Journal {
           }
         }
       }
-      return { persistenceId, previousHead, head, removedEvents: orphans.length, tagRowsWritten };
+      return { persistenceId, previousHead, head, compactionMark, removedEvents: orphans.length, tagRowsWritten };
     } catch (e) {
       throw new JournalError(`CassandraJournal.repairStream: ${(e as Error).message}`, e);
     }
@@ -831,8 +941,9 @@ export class CassandraJournal implements Journal {
    * Called from recovery and nowhere else — see `Journal.prepareRecovery` for
    * why it cannot run on `read`.
    *
-   * A stream with no events left (fully compacted) has nothing to measure
-   * the head against; the repair leaves it alone and so does this.
+   * A stream with no events left is rewound only to its compaction mark —
+   * which a fully compacted stream's head already sits at — and left alone
+   * when it has none recorded; see {@link repairStream}.
    */
   async prepareRecovery(persistenceId: string): Promise<string | undefined> {
     if (!(this.options.repairOnRecovery ?? DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY)) return undefined;
@@ -843,7 +954,7 @@ export class CassandraJournal implements Journal {
     const repair = await this.repairStream(persistenceId);
     if (repair.head === repair.previousHead) return undefined;
     return `journal head ${repair.previousHead} had no event behind it — rewound to ${repair.head}, `
-      + `the last contiguous event, by repairOnRecovery, which deleted ${repair.removedEvents} event(s) `
+      + `the last event or compaction mark it can account for, by repairOnRecovery, which deleted ${repair.removedEvents} event(s) `
       + `stranded above it; the append that claimed ${repair.head + 1}..${repair.previousHead} is lost`;
   }
 
@@ -945,6 +1056,12 @@ export class CassandraJournal implements Journal {
       + ` persistence_id text PRIMARY KEY,`
       + ` max_sequence_nr bigint,`
       + ` updated_at bigint`
+      + ` )`,
+    );
+    await this.client.execute(
+      `CREATE TABLE IF NOT EXISTS ${this.qualified(this.compactionMarksTable)} (`
+      + ` persistence_id text PRIMARY KEY,`
+      + ` deleted_to bigint`
       + ` )`,
     );
     await this.client.execute(

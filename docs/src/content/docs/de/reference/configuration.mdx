@@ -2839,11 +2839,12 @@ provisionierst.
 | `persistence.journal.cassandra.metadata-table` | `"metadata"` | Höchste Sequenznummer pro `persistenceId`. |
 | `persistence.journal.cassandra.all-ids-table` | `"all_persistence_ids"` | Die Lookup-Tabelle hinter `persistenceIds()`. |
 | `persistence.journal.cassandra.tag-index-table` | `"events_by_tag"` | Side-Table, nur geschrieben wenn `use-tag-index` an ist. |
+| `persistence.journal.cassandra.compaction-marks-table` | `"compaction_marks"` | Bis wohin die Events jedes Streams absichtlich gelöscht oder als kompaktiert markiert wurden — woran eine Reparatur einen kompaktierten Stream von einem abgestürzten Append unterscheidet. |
 | `persistence.journal.cassandra.partition-size` | `500000` | Zeilen pro Partition, bevor auf eine neue umgebrochen wird. |
 | `persistence.journal.cassandra.auto-create-tables` | `on` | Die vier Tabellen anlegen, wenn der Store sich verbindet — beim Start, sofern `persistence.auto-start` nicht abgeschaltet ist. |
 | `persistence.journal.cassandra.use-tag-index` | `off` | Eine `events_by_tag`-Side-Table mitschreiben, damit Tag-Queries eine Partition lesen. |
 | `persistence.journal.cassandra.lightweight-transactions` | `on` | Den Sequenzbereich vor dem Schreiben per Paxos beanspruchen.  Aus riskiert einen still verlorenen Append, weil ein Cassandra-`INSERT` ein Upsert ist. |
-| `persistence.journal.cassandra.repair-on-recovery` | `off` | Beim Recovery einen Head ohne Event dahinter zurücksetzen, den ein Crash zwischen dem Anspruch eines Appends und seinen Events hinterlässt.  Aus, weil ein Head, den `raiseCompactionMark` absichtlich angehoben hat, genauso aussieht. |
+| `persistence.journal.cassandra.repair-on-recovery` | `off` | Beim Recovery einen Head ohne Event dahinter zurücksetzen, den ein Crash zwischen dem Anspruch eines Appends und seinen Events hinterlässt.  Aus, weil ein Stream, der vor `compaction-marks-table` kompaktiert wurde, genauso aussieht. |
 | `persistence.journal.cassandra.serial-consistency` | *(nicht gesetzt)* | Bewusst ein Kommentar.  Ohne die LWT oben ignoriert; nicht gesetzt wählt der Treiber clusterweites `SERIAL`.  `9` ist `localSerial`. |
 | `persistence.snapshot-store.cassandra.contact-points` | `[]` | Wie oben. |
 | `persistence.snapshot-store.cassandra.keyspace` | `""` | Wie oben. |
