@@ -36,9 +36,22 @@ const dd = system.extension(DistributedDataId).start(
 
 `withDurableStore` nimmt direkt einen **`DurableStateStore`** — keinen
 Wrapper.  Intern umwickelt DistributedData ihn mit einem
-`DurableDistributedDataStore`, der anhand der eigenen Replika-ID
-dieses Nodes abgelegt wird, also ist **Durability pro Replika**: jedes
-Cluster-Mitglied besitzt einen durablen Datensatz.
+`DurableDistributedDataStore`, der anhand der Adresse dieses Nodes
+(`system@host:port`) abgelegt wird, also ist **Durability pro Node**:
+jedes Cluster-Mitglied besitzt einen durablen Datensatz, und ein unter
+derselben Adresse neu gestarteter Node lädt ihn wieder.
+
+Der Datensatz ist nach der Adresse abgelegt und nicht nach
+`selfReplicaId()`, das den Prozess benennt: der neu gestartete Node
+ist eine neue Replika, und die Slots, die sein voriger Lauf
+geschrieben hat, kommen als die einer *anderen* Replika zurück — sie
+addieren sich zu dem, was der neue Lauf schreibt, statt von ihm
+überschrieben zu werden.  Sobald kein Mitglied den vorigen Lauf mehr
+beansprucht, werden seine Slots wie die jeder ausgeschiedenen Replika
+in einen lebenden gefaltet; siehe
+[Wenn ein Peer den Cluster verlässt](/de/distributed-data/replication/#wenn-ein-peer-den-cluster-verlässt).
+Ein Datensatz, der älter als `pruning-marker-time-to-live` ist, kann
+einen bereits gefalteten Slot zurückbringen und zählt ihn doppelt.
 
 Was du damit bekommst:
 

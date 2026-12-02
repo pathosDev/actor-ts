@@ -36,9 +36,20 @@ const dd = system.extension(DistributedDataId).start(
 
 `withDurableStore` takes a **`DurableStateStore`** directly — not a
 wrapper.  Internally, DistributedData wraps it in a
-`DurableDistributedDataStore` keyed by this node's own replica id,
-so **durability is per-replica**: each cluster member owns one
-durable record.
+`DurableDistributedDataStore` keyed by this node's address
+(`system@host:port`), so **durability is per node**: each cluster
+member owns one durable record, and a node restarted at the same
+address reloads it.
+
+The record is keyed by the address and not by `selfReplicaId()`,
+which names the process: the restarted node is a new replica, and the
+slots its previous run wrote come back as *another* replica's — they
+add to what the new run writes rather than being overwritten by it.
+Once no member claims the previous run, its slots are folded into a
+live one like any departed replica's; see
+[When a peer leaves](/distributed-data/replication/#when-a-peer-leaves).
+A record older than `pruning-marker-time-to-live` can bring back a
+slot that was already folded, and counts it twice.
 
 What this gives you:
 

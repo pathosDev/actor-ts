@@ -905,6 +905,9 @@ released by death watch and do not count against either cap.
 | `distributed-data.max-gossip-bytes` | `1M` | Byte budget for one gossip frame's payload.  A larger store is pushed a slice per tick, resuming where the last one stopped.  `0` removes the budget. |
 | `distributed-data.log-data-size-exceeding` | `100K` | Warn (rate-limited) about a key whose own encoding passes this many bytes.  Reports only — the key is gossiped exactly as it would have been.  `0` never warns. |
 | `distributed-data.durable-keys` | `[]` | Which keys a configured `durableStore` persists.  **Empty means every key.**  An entry is an exact key name or a prefix with one trailing `*`. |
+| `distributed-data.pruning-interval` | `30s` | How often the pass that folds away departed replicas runs.  Must be positive. |
+| `distributed-data.max-pruning-dissemination` | `60s` | How long a departed replica's id must go unclaimed by every member before the leader starts pruning it.  Must be positive. |
+| `distributed-data.pruning-marker-time-to-live` | `6h` | How long a pruning marker keeps stale copies of a folded slot out.  Data arriving after it is counted again.  Must be positive. |
 
 `max-gossip-bytes` is always **clamped down to `remote.max-frame-bytes`**, so
 lowering the wire cap lowers the gossip budget with it and no setting can put
@@ -954,6 +957,18 @@ survives a restart.  A replica's record is rewritten whole on every save, so
 **removing an entry drops the keys it named** from the persisted record on the
 next mutation.  See
 [Durable storage](/distributed-data/durable-storage/).
+
+The three `pruning` keys tune how the state of a replica whose process has
+left the cluster is folded into a live replica (#955).  A replica id names one
+process — `system@host:port#incarnation` — so once no member claims it, nothing
+will write under it again: after `max-pruning-dissemination` the leader starts a
+marker, the marker's owner folds the slot into its own once every member has
+merged its copy, and the marker keeps a stale copy from bringing the slot back
+for `pruning-marker-time-to-live`.  **Data that reaches the cluster only after
+that — a durable record older than it, a node cut off for longer — is counted
+again**, so keep the time-to-live longer than any outage a member can come back
+from.  None of the three has an "off".  See
+[When a peer leaves](/distributed-data/replication/#when-a-peer-leaves).
 
 `max-quorum-timeout` bounds the other axis.  A pending request holds one of
 those slots for its whole deadline, so a single caller passing an hour-long

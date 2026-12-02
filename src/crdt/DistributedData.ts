@@ -429,7 +429,7 @@ export type ReadConsistency = WriteConsistency;
  *
  *   const dd = system.extension(DistributedDataId).start(cluster);
  *   dd.update('cart-42', () => ORSet.empty<string>(),
- *     (cart) => cart.add(cluster.selfAddress.toString(), 'apple'));
+ *     (cart) => cart.add(dd.selfReplicaId(), 'apple'));
  *   const cart = dd.get<ORSet<string>>('cart-42');
  *
  * **Limits / non-goals (v1):**

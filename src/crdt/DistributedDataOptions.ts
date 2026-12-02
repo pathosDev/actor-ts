@@ -283,9 +283,11 @@ export type DistributedDataOptionsType = {
    * `DistributedData` is purely in-memory — a full cluster restart
    * (deploy / outage) starts every replica empty.
    *
-   * The store is keyed by replica id, so each cluster member owns
-   * its own durable record.  CRDT semantics handle convergence
-   * across replicas via gossip — durability is per-replica.
+   * The store is keyed by the node's address (`system@host:port`), so
+   * each cluster member owns its own durable record and a node
+   * restarted at the same address reloads it — as another replica's
+   * slots, since `selfReplicaId()` names the process (#955).  CRDT
+   * semantics handle convergence across replicas via gossip.
    *
    * Plug in any of the existing `DurableStateStore` implementations:
    * `InMemoryDurableStateStore` for tests, the SQLite / Cassandra /

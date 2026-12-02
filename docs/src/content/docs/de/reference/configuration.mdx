@@ -960,6 +960,9 @@ zählen gegen keine der Grenzen.
 | `distributed-data.max-gossip-bytes` | `1M` | Byte-Budget für die Payload eines Gossip-Frames.  Ein größerer Store wird pro Tick in Scheiben geschickt und setzt dort fort, wo der letzte Tick aufgehört hat.  `0` entfernt das Budget. |
 | `distributed-data.log-data-size-exceeding` | `100K` | Warnt (ratenbegrenzt) über einen Key, dessen eigene Kodierung diese Byte-Zahl überschreitet.  Reine Meldung — der Key wird gegossipt wie zuvor.  `0` warnt nie. |
 | `distributed-data.durable-keys` | `[]` | Welche Keys ein konfigurierter `durableStore` persistiert.  **Leer heißt jeder Key.**  Ein Eintrag ist ein exakter Key-Name oder ein Präfix mit einem abschließenden `*`. |
+| `distributed-data.pruning-interval` | `30s` | Wie oft der Durchlauf läuft, der ausgeschiedene Replikas wegfaltet.  Muss positiv sein. |
+| `distributed-data.max-pruning-dissemination` | `60s` | Wie lange die ID einer ausgeschiedenen Replika von keinem Mitglied beansprucht sein muss, bevor der Leader sie prunt.  Muss positiv sein. |
+| `distributed-data.pruning-marker-time-to-live` | `6h` | Wie lange eine Pruning-Markierung veraltete Kopien eines gefalteten Slots fernhält.  Danach eintreffende Daten werden erneut gezählt.  Muss positiv sein. |
 
 `max-gossip-bytes` wird immer **auf `remote.max-frame-bytes` heruntergeschnitten**:
 Wer das Wire-Cap senkt, senkt damit auch das Gossip-Budget, und keine
@@ -1017,6 +1020,20 @@ ReDoS-Angriffsfläche auf genau dem Pfad, der entscheidet, was einen Neustart
 geschrieben — **einen Eintrag zu entfernen löscht die Keys**, die er benannte,
 bei der nächsten Mutation aus dem persistierten Datensatz.  Siehe
 [Durable Storage](/de/distributed-data/durable-storage/).
+
+Die drei `pruning`-Keys stellen ein, wie der Zustand einer Replika, deren
+Prozess den Cluster verlassen hat, in eine lebende Replika gefaltet wird
+(#955).  Eine Replika-ID benennt einen Prozess — `system@host:port#incarnation`
+—, also schreibt niemand mehr darunter, sobald kein Mitglied sie beansprucht:
+nach `max-pruning-dissemination` beginnt der Leader eine Markierung, deren
+Owner den Slot in seinen eigenen faltet, sobald jedes Mitglied seine Kopie
+gemerged hat, und die Markierung hält eine veraltete Kopie für
+`pruning-marker-time-to-live` davon ab, den Slot zurückzubringen.  **Daten,
+die den Cluster erst danach erreichen — ein durabler Datensatz, der älter ist,
+ein Node, der länger abgeschnitten war —, werden erneut gezählt**, also halte
+die Time-to-live länger als jeden Ausfall, aus dem ein Mitglied zurückkommen
+kann.  Keiner der drei hat ein „aus".  Siehe
+[Wenn ein Peer den Cluster verlässt](/de/distributed-data/replication/#wenn-ein-peer-den-cluster-verlässt).
 
 `max-quorum-timeout` begrenzt die andere Achse.  Ein offener Request hält
 seinen Slot über die gesamte Deadline, ein einzelner Aufrufer mit einem

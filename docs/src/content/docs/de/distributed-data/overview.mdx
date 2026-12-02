@@ -314,6 +314,15 @@ Gossip beitritt.
 Siehe [Durable Storage](/de/distributed-data/durable-storage/)
 für die Konfigurationsdetails.
 
+Ein **einzelner neu startender Node** verliert so oder so nichts,
+solange jede CRDT-Operation `dd.selfReplicaId()` übergibt: es benennt
+den Prozess, nicht nur die Adresse, also ist der neu gestartete Node
+eine neue Replika, und was er vor seinem ersten Gossip schreibt,
+addiert sich zu dem, was der vorige Lauf geschrieben hat.  Der Slot
+des vorigen Laufs wird in einen lebenden gefaltet, sobald dieser Lauf
+den Cluster verlassen hat — siehe
+[Wenn ein Peer den Cluster verlässt](/de/distributed-data/replication/#wenn-ein-peer-den-cluster-verlässt).
+
 ## Wann du DistributedData NICHT einsetzt
 
 import { Aside } from '@astrojs/starlight/components';

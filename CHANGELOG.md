@@ -11,6 +11,24 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **DistributedData prunes the replicas of processes that have left the
+  cluster** (#955). Every slot a replica ever wrote — a `GCounter` /
+  `PNCounter` / `GCounterMap` slot, an `MVRegister` clock entry, the same
+  inside an `ORMap`'s values — used to live for the life of the cluster and
+  travel in every gossip round. Once no member claims a replica id of the
+  shape `selfReplicaId()` writes, the leader starts a pruning marker for it,
+  every replica that merges the value adds itself to the marker's `seen`, and
+  when every member has seen it the marker's owner folds the slot into its own
+  without changing the value. The marker travels with the key's value in
+  gossip and quorum reads and writes, and keeps a stale copy from bringing the
+  slot back until it expires. New keys under `actor-ts.distributed-data`:
+  `pruning-interval = 30s`, `max-pruning-dissemination = 60s`,
+  `pruning-marker-time-to-live = 6h` (with `withPruningInterval`,
+  `withMaxPruningDissemination`, `withPruningMarkerTimeToLive`). Data that
+  reaches the cluster only after a marker expired — a durable record older
+  than the time-to-live — is counted again. A CRDT of your own takes part by
+  implementing the new optional `Crdt` members `replicaIds`, `prune` and
+  `pruningCleanup`; one without them is never pruned.
 - **A misspelled `actor-ts.*` key is named at start** (#996). A typo loaded
   clean and left the default in force for the life of the node. Right after the
   startup record, every `actor-ts.*` key that the application file, the secrets
@@ -209,6 +227,18 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Changed
 
+- **BREAKING — `DistributedDataHandle.selfReplicaId()` names the process, not
+  only the address** (#955). It is `system@host:port#<incarnation>` now, using
+  the per-process incarnation the cluster has minted since #940, where it was
+  `system@host:port`. Replica ids are on the wire and in durable records, so a
+  value written by an older node keeps that node's bare-address slots: they
+  still count, are never pruned, and a node of this release writing under its
+  new id adds to them rather than continuing them. The durable record stays
+  keyed by the bare address, so a restarted node still reloads it. Migration:
+  pass `dd.selfReplicaId()` to every CRDT operation instead of
+  `cluster.selfAddress.toString()` written by hand; code that read the record
+  through `DurableDistributedDataStore` with `selfReplicaId()` as its id takes
+  `cluster.selfAddress.toString()` instead.
 - **BREAKING — a `SerializationExtension` class binding now decides what a
   cross-node `tell` puts on the wire, and the cluster wire moves to version 4**
   (#450). A binding used to reach `ext.encode` and nothing else: every envelope
@@ -325,6 +355,13 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A DistributedData node restarted at the same address no longer loses the
+  writes it makes before its first gossip** (#955). Its replica id was the
+  address, so the new run counted from zero under the old run's id and the
+  first merge with a peer took the per-replica maximum: a `GCounter`
+  incremented by 5, then by 2 after the restart, settled at 5 on every node.
+  The replica id now names the incarnation, so the two runs are two replicas
+  and the counter reads 7; the old run's slot is pruned once it has left.
 - **A live in-memory query with a poll interval past ~24.9 days no longer
   busy-loops** (#1764). Its poll timer took the interval as given, and a host
   timer past `MAX_TIMER_DELAY_MS` fires after 1 ms; the interval is now clamped
