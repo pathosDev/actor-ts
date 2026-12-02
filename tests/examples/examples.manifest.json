@@ -72,6 +72,11 @@
       "note": "The expected line needs every layer at once: the .env file named in code answers the required ${DB_PASSWORD} (without it the load throws and nothing prints), the concatenation reads it and the project reference.conf beneath, and the dump withholds the whole URL by the variable it came from rather than only masking its userinfo. A DB_PASSWORD in the developer's shell wins over the file and changes nothing the line says.",
       "expect": "my-app.db.url = <redacted>  [application, from $DB_PASSWORD]"
     },
+    {
+      "file": "examples/config/profiles.ts",
+      "note": "The expected line needs both new layers at once: withProfile('production') must select the profile of secrets.conf as well as of application.conf (the root of secrets.conf would print [secrets] alone), and the value is withheld because the secrets file supplied it, not because of its name — merchant-id matches no credential pattern. ACTOR_TS_PROFILE in the developer's shell changes nothing: the option wins.",
+      "expect": "my-app.merchant-id = <redacted>  [secrets, overrides a lower layer]"
+    },
 
     {
       "file": "examples/coordination/k8s-lease-singleton.ts",

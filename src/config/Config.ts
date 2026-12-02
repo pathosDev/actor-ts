@@ -1146,23 +1146,28 @@ function readProfiledFile(selected: SelectedFile): ProfiledFile | null {
  * copy is laid over, exactly as the original's would.
  */
 function profileBlock(parsed: ConfigObject, block: ConfigObject, name: string, path: string): ConfigObject {
+  const notAProfileCopy = (target: string): ConfigError => new ConfigError(
+    `${PROFILES_ROOT_KEY}.${name} in ${path} copies \${${target}}, which is not a `
+    + 'block of settings in that file — a profile can copy another profile of its own file, and nothing else',
+  );
   let value: ConfigValue | undefined = block[name];
   const followed: string[] = [];
   while (isSubstitution(value)) {
     if (followed.includes(value.path)) {
       throw new ConfigError(`${PROFILES_ROOT_KEY}.${name} in ${path} copies itself through \${${value.path}}`);
     }
+    // Only a whole profile: `${profiles.<other>}`.  Any other block of the
+    // file — the root's `my-app`, a sub-block of another profile — would lay
+    // that block's own keys over the root as if they were root keys.
+    const segments = value.path.split('.');
+    if (segments.length !== 2 || segments[0] !== PROFILES_ROOT_KEY) throw notAProfileCopy(value.path);
     followed.push(value.path);
     const target: ConfigValue | undefined = unresolvedAt(parsed, value.path);
     value = target === undefined && value.optional ? value.previous : target;
   }
   if (isPlainObject(value)) return value;
-  throw new ConfigError(
-    followed.length === 0
-      ? `${PROFILES_ROOT_KEY}.${name} in ${path} has to be a block of settings, not ${describeValue(value)}`
-      : `${PROFILES_ROOT_KEY}.${name} in ${path} copies \${${followed[followed.length - 1]}}, which is not a `
-        + 'block of settings in that file — a profile can copy another profile of its own file, and nothing else',
-  );
+  if (followed.length > 0) throw notAProfileCopy(followed[followed.length - 1]!);
+  throw new ConfigError(`${PROFILES_ROOT_KEY}.${name} in ${path} has to be a block of settings, not ${describeValue(value)}`);
 }
 
 /** The unresolved value at a dotted path, reading own keys of plain objects only. */

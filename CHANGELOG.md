@@ -437,6 +437,14 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A config profile can copy only another profile** (#1546). `profiles.<name> =
+  ${…}` was followed to any block of its file, so `profiles.a = ${my-app}` made
+  the root's `my-app` block a profile and, selected, laid its keys over the
+  root as root keys — `my-app.x` turned up as `x` too; a sub-block of another
+  profile did the same. Such a copy is now refused with the message that
+  already stated the rule: a profile can copy another profile of its own
+  file, and nothing else. `profiles.staging = ${profiles.production}` is
+  unchanged.
 - **A DistributedData node restarted at the same address no longer loses the
   writes it makes before its first gossip** (#955). Its replica id was the
   address, so the new run counted from zero under the old run's id and the
