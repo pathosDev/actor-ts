@@ -35,6 +35,54 @@ pull request whose `src/` changes arrive with no docs page, or whose docs
 change in one language only. It never fails a run: a refactor or an
 invisible fix needs no docs, and only you can tell which one you made.
 
+## Formatting and linting
+
+[Biome](https://biomejs.dev) formats and lints the TypeScript under `src/`,
+`tests/`, `examples/`, `benchmarks/` and `scripts/` (#417); `biome.json`
+says exactly which files. The version is pinned in `package.json`, so the
+one `bun install` gives you is the one CI checks with.
+
+| Command                | What it does                                              |
+| ---------------------- | --------------------------------------------------------- |
+| `bun run format`       | Rewrites the files the formatter would change.            |
+| `bun run format:check` | Reports them, writes nothing.                             |
+| `bun run lint`         | Runs the linter.                                          |
+| `bun run check`        | `biome ci`: both, read-only — what the `lint` workflow runs. |
+
+**Format on save.** Install the Biome extension for your editor
+([VS Code](https://marketplace.visualstudio.com/items?itemName=biomejs.biome),
+[JetBrains](https://plugins.jetbrains.com/plugin/22761-biome), Zed and
+Neovim have it built in or as a plugin), and make it the formatter for
+TypeScript. In VS Code that is, in `.vscode/settings.json` or your user
+settings:
+
+```json
+{
+  "[typescript]": { "editor.defaultFormatter": "biomejs.biome" },
+  "editor.formatOnSave": true
+}
+```
+
+The extension finds `biome.json` and the pinned binary in `node_modules`, so
+it formats exactly as `bun run format` does.
+
+**Line endings.** `biome.json` sets `lineEnding: "auto"`: CRLF on Windows,
+LF elsewhere. That matches a Windows clone with git's default
+`core.autocrlf=true`, which checks the repository's LF files out as CRLF. A
+Windows clone with `core.autocrlf=false` checks them out as LF, and
+`bun run check` then reports every file; either set `autocrlf=true` for the
+clone or rely on the `lint` workflow, which runs on Linux.
+
+**Blame.** The one commit that formatted the whole tree is listed in
+`.git-blame-ignore-revs`. Tell git once per clone, and `git blame` looks
+through it to the change that actually wrote a line:
+
+```sh
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
+GitHub's blame view reads the file on its own.
+
 ## Pull requests
 
 The project is pre-1.0 and has a single maintainer, so a pull request
