@@ -133,7 +133,10 @@ import { DEFAULT_DAEMON_LIVENESS_INTERVAL_MS } from '../../../src/cluster/shardi
 import {
   DEFAULT_MAX_GOSSIP_BYTES,
   DEFAULT_MAX_PENDING_QUORUM_REQUESTS,
+  DEFAULT_MAX_PRUNING_DISSEMINATION_MS,
   DEFAULT_MAX_QUORUM_TIMEOUT_MS,
+  DEFAULT_PRUNING_INTERVAL_MS,
+  DEFAULT_PRUNING_MARKER_TIME_TO_LIVE_MS,
 } from '../../../src/crdt/DistributedDataOptions.js';
 import { DEFAULT_LOG_DATA_SIZE_EXCEEDING_BYTES } from '../../../src/crdt/DistributedDataOptions.js';
 import { DEFAULT_ASK_TIMEOUT_MS as DEFAULT_QUORUM_TIMEOUT_MS } from '../../../src/util/Constants.js';
@@ -642,6 +645,9 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   { key: 'actor-ts.distributed-data.max-quorum-timeout', kind: 'duration', constant: DEFAULT_MAX_QUORUM_TIMEOUT_MS },
   { key: 'actor-ts.distributed-data.max-gossip-bytes', kind: 'bytes', constant: DEFAULT_MAX_GOSSIP_BYTES },
   { key: 'actor-ts.distributed-data.log-data-size-exceeding', kind: 'bytes', constant: DEFAULT_LOG_DATA_SIZE_EXCEEDING_BYTES },
+  { key: 'actor-ts.distributed-data.pruning-interval', kind: 'duration', constant: DEFAULT_PRUNING_INTERVAL_MS },
+  { key: 'actor-ts.distributed-data.max-pruning-dissemination', kind: 'duration', constant: DEFAULT_MAX_PRUNING_DISSEMINATION_MS },
+  { key: 'actor-ts.distributed-data.pruning-marker-time-to-live', kind: 'duration', constant: DEFAULT_PRUNING_MARKER_TIME_TO_LIVE_MS },
 
   /* --- mailbox --- */
   // The sibling leaf, `mailbox.default.capacity`, is a FEATURE_SWITCHES entry:

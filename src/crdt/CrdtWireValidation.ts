@@ -37,8 +37,11 @@
  * value no honest replica could have counted to.  Neither says the peer had no
  * business writing that slot in the first place — a decoded counter may still
  * advance a slot named after somebody else.  Closing *that* needs a merge that
- * knows which replica it is, and a replica id that survives a restart without
- * being relearned from a peer, which is #955's half of the problem (#720).
+ * knows which replica it is (#720).  Since #955 a replica id names one process
+ * — `system@host:port#incarnation` — so a restarted replica never needs its
+ * old slot back from a peer; the id is still a claim, not an authenticated
+ * identity.  The pruning markers #955 added are held to the same rules as a
+ * value: see `ReplicaPruning.decodePruningMarkers`.
  */
 
 

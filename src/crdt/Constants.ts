@@ -141,3 +141,35 @@ export const GOSSIP_SKIP_WARN_INTERVAL_MS = 60_000;
  * 6e-12 — below the rate at which the hardware underneath miscounts.
  */
 export const TAG_ENTROPY_CHARACTERS = 24;
+
+/**
+ * Most pruning markers one key may carry off the wire (#955).
+ *
+ * A marker names one replica that left the cluster and is being — or has
+ * been — folded away, and it is kept for `pruning-marker-time-to-live` after
+ * the fold.  So the honest count is the number of processes that left within
+ * that window and had written to the key: a pod restarted every few minutes
+ * for the default six hours is around a hundred.  The bound is ten times that,
+ * and it exists because every marker is held, merged and re-gossiped by every
+ * replica for hours — a frame naming tens of thousands of them would cost the
+ * whole cluster that much memory on one peer's word.
+ */
+export const MAX_PRUNING_MARKERS = 1_024;
+
+/**
+ * Most replicas one pruning marker may list as having seen it.
+ *
+ * The list is bounded by the cluster's size, and a cluster this framework
+ * targets is far below this; it is a ceiling against a hostile frame, not a
+ * tuned value.
+ */
+export const MAX_PRUNING_SEEN = 1_024;
+
+/**
+ * Longest replica id a pruning marker may name.
+ *
+ * `system@host:port#<incarnation>` is well under this — a 255-byte host name
+ * and the 128-character incarnation ceiling the cluster wire allows still fit.
+ * Bounded because a marker id is a map key held by every replica for hours.
+ */
+export const MAX_PRUNING_REPLICA_ID_LENGTH = 512;

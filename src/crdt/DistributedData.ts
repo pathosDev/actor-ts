@@ -18,6 +18,9 @@ import {
   DEFAULT_MAX_GOSSIP_BYTES,
   DEFAULT_MAX_PENDING_QUORUM_REQUESTS,
   DEFAULT_MAX_QUORUM_TIMEOUT_MS,
+  DEFAULT_MAX_PRUNING_DISSEMINATION_MS,
+  DEFAULT_PRUNING_INTERVAL_MS,
+  DEFAULT_PRUNING_MARKER_TIME_TO_LIVE_MS,
   DistributedDataOptionsValidator,
   readDistributedDataOptionsFromConfig,
 } from './DistributedDataOptions.js';
@@ -28,7 +31,19 @@ import { NodeAddress } from '../cluster/NodeAddress.js';
 import type { WireMessage } from '../cluster/Protocol.js';
 import { RemoteActorRef } from '../cluster/RemoteActorRef.js';
 import type { Crdt, CrdtIdentityFunction, ReplicaId } from './Crdt.js';
-import { replicaIdOf } from './ReplicaIdentity.js';
+import { incarnationOfReplicaId, replicaIdOf } from './ReplicaIdentity.js';
+import {
+  NO_PRUNING_MARKERS,
+  decodePruningMarkers,
+  mergePruningMarkers,
+  pruningMarkersToJSON,
+  withSeen,
+  withoutLiveReplicas,
+  withoutPerformed,
+  type PruningMarkers,
+  type PruningMarkersJson,
+  type PruningState,
+} from './ReplicaPruning.js';
 import { DurableDistributedDataStore } from './DurableDistributedDataStore.js';
 import { GOSSIP_SKIP_WARN_INTERVAL_MS, MAX_CRDT_NESTING_DEPTH } from './Constants.js';
 import { encodeJsonTree } from '../serialization/JsonTree.js';
@@ -315,6 +330,14 @@ type DDataGossipMessage = {
   readonly from: ReturnType<NodeAddress['toJSON']>;
   /** Keyed by user-key; payload is the CRDT's own JSON discriminator. */
   readonly entries: Record<string, CrdtJson>;
+  /**
+   * The pruning markers of the keys in {@link entries} that carry any, keyed
+   * the same way — absent when none does (#955).  A key's markers travel in
+   * the same frame as its value on purpose: a replica that adds itself to a
+   * marker's `seen` has merged the value it came with, and the owner learns
+   * that only from a frame carrying both.
+   */
+  readonly pruning?: Record<string, PruningMarkersJson>;
 };
 
 /* ====================== quorum write / read wire ======================= */
@@ -333,6 +356,8 @@ type DDataWriteRequestMessage = {
   readonly pendingId: string;
   readonly key: string;
   readonly value: CrdtJson;
+  /** The key's pruning markers, when it carries any — see {@link DDataGossipMessage.pruning}. */
+  readonly pruning?: PruningMarkersJson;
 };
 
 type DDataWriteAcknowledgmentMessage = {
@@ -362,6 +387,8 @@ type DDataReadResponseMessage = {
   readonly pendingId: string;
   readonly key: string;
   readonly value: CrdtJson | null;
+  /** The key's pruning markers, when it carries any — see {@link DDataGossipMessage.pruning}. */
+  readonly pruning?: PruningMarkersJson;
 };
 
 /* ============================== consistency =========================== */
@@ -454,6 +481,7 @@ export class DistributedData implements Extension {
     // ask().
     const view: SharedView = {
       state: new Map(),
+      pruning: new Map(),
       listeners: new Map(),
       subscriberSlots: new Map(),
       subscribers: new Map(),
@@ -654,6 +682,13 @@ type SubscriptionTicket = { registration: SubscriberActorRegistration | null };
 /** Shared between actor + handle so reads stay synchronous. */
 type SharedView = {
   state: Map<string, Crdt<any>>;
+  /**
+   * Per key, the pruning markers that travel with its value (#955) — absent
+   * for a key that carries none.  Here rather than on the actor for the reason
+   * `state` is: a replicator restart must not forget that a slot was folded,
+   * or the next stale gossip would bring it back.
+   */
+  pruning: Map<string, PruningMarkers>;
   /** Per key, each subscribed function and the registration it currently holds. */
   listeners: Map<string, Map<SubscriberCallback, SubscriberCallbackRegistration>>;
   /**
@@ -1198,6 +1233,8 @@ type PendingRead = {
   readonly responses: Set<string>;
   readonly timer: Cancellable;
   merged: Crdt<any> | undefined;
+  /** The pruning markers merged so far, so `merged` is cleaned like any other merge. */
+  markers: PruningMarkers;
   readonly resolve: (value: Crdt<any> | undefined) => void;
   readonly reject: (err: Error) => void;
 };
@@ -1215,7 +1252,16 @@ type GossipSkipReason = 'oversize' | 'unserialisable';
  */
 type MeasuredGossipEntry = {
   readonly json: CrdtJson;
+  /** The key's pruning markers, when it carries any — they travel in the same frame. */
+  readonly markers: PruningMarkersJson | undefined;
+  /** What the entry and its markers add to the frame, together. */
   readonly bytes: number;
+};
+
+/** One gossip frame's worth of keys, and the markers of those that carry any. */
+type PackedGossip = {
+  readonly entries: Record<string, CrdtJson>;
+  readonly pruning: Record<string, PruningMarkersJson> | undefined;
 };
 
 /**
@@ -1359,6 +1405,18 @@ class DistributedDataActor extends Actor<ActorMessage> {
    * whitelist was configured for a persistence layer that is not running.
    */
   private readonly durableKeys: readonly string[];
+  /** See {@link DistributedDataOptionsType.pruningInterval}. */
+  private readonly pruningIntervalMs: number;
+  private readonly maxPruningDisseminationMs: number;
+  private readonly pruningMarkerTimeToLiveMs: number;
+  private pruningTimer: Cancellable | null = null;
+  /**
+   * Departed replica ids the leader has found in a value, and since when —
+   * the clock {@link maxPruningDisseminationMs} is measured on.  Local to the
+   * leader and lost on a restart or a leadership change, which only restarts
+   * the wait: nothing about correctness rests on it.
+   */
+  private readonly departedSince = new Map<ReplicaId, number>();
 
   constructor(public readonly options: {
     cluster: Cluster;
@@ -1376,7 +1434,15 @@ class DistributedDataActor extends Actor<ActorMessage> {
     this.logDataSizeExceeding =
       options.options.logDataSizeExceeding ?? DEFAULT_LOG_DATA_SIZE_EXCEEDING_BYTES;
     this.durableKeys = options.options.durableKeys ?? [];
+    this.pruningIntervalMs = options.options.pruningInterval ?? DEFAULT_PRUNING_INTERVAL_MS;
+    this.maxPruningDisseminationMs =
+      options.options.maxPruningDissemination ?? DEFAULT_MAX_PRUNING_DISSEMINATION_MS;
+    this.pruningMarkerTimeToLiveMs =
+      options.options.pruningMarkerTimeToLive ?? DEFAULT_PRUNING_MARKER_TIME_TO_LIVE_MS;
   }
+
+  /** This process's replica id — see {@link DistributedDataHandle.selfReplicaId}. */
+  private get selfReplicaId(): ReplicaId { return replicaIdOf(this.cluster.selfAddress); }
 
   /**
    * The cluster `DistributedData.start` was bound to, which is what this
@@ -1401,6 +1467,9 @@ class DistributedDataActor extends Actor<ActorMessage> {
     );
     this.gossipTimer = this.system.scheduler.scheduleAtFixedRateFunction(
       this.gossipIntervalMs, this.gossipIntervalMs, () => this.gossipTick(),
+    );
+    this.pruningTimer = this.system.scheduler.scheduleAtFixedRateFunction(
+      this.pruningIntervalMs, this.pruningIntervalMs, () => this.pruningTick(),
     );
 
     // A whitelist naming keys nothing will ever write is the one way this
@@ -1442,12 +1511,10 @@ class DistributedDataActor extends Actor<ActorMessage> {
           // to an older value and told every subscriber so (found while #1468).
           // A record entry of another kind than the view's value is dropped
           // like any other value that cannot be merged, and the rest of the
-          // record still loads.
-          const current = this.view.state.get(key);
-          const merged = current === undefined
-            ? crdt
-            : this.mergeOrKeep(key, current, crdt, 'the durable record');
-          if (merged !== null) this.applyMerged(key, current ?? null, merged);
+          // record still loads.  The record carries no pruning markers, but the
+          // view may — a restart keeps them — and a slot folded since the
+          // record was written is dropped from it like from any stale copy.
+          this.mergeReceived(key, crdt, NO_PRUNING_MARKERS, 'the durable record');
         }
       } catch (err) {
         this.log.warn(`DistributedData: durable load failed`, err);
@@ -1460,8 +1527,17 @@ class DistributedDataActor extends Actor<ActorMessage> {
     this.gossipTick();
   }
 
+  /**
+   * Nothing to do on the event itself, and that is not the no-op it used to
+   * be (#955): the removed member's replica id is pruned by
+   * {@link pruningTick}, which finds departed ids in the values rather than in
+   * the event stream.  That is what also covers the previous run of a node
+   * whose durable record brings its slot back after a full cluster restart —
+   * a run no `MemberRemoved` is ever published for — and it keeps the state
+   * changes on the replicator's own timer rather than in a cluster callback.
+   */
   private onMemberRemoved(): void {
-    /* nothing local to clean */
+    /* pruned by the pruning pass */
   }
 
   private onOtherClusterEvent(): void {
@@ -1471,6 +1547,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
   override postStop(): void {
     this.unsubscribeCluster?.();
     this.gossipTimer?.cancel();
+    this.pruningTimer?.cancel();
     // Reject any still-pending quorum requests so callers don't hang.
     for (const pendingWrite of this.pendingWrites.values()) {
       pendingWrite.timer.cancel();
@@ -1849,6 +1926,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
       pendingId: message.quorum.pendingId,
       key: message.key,
       value: next.toJSON() as CrdtJson,
+      ...this.markersOnTheWire(message.key),
     };
     for (const peer of peers) {
       this.cluster.transport.send(peer.address, wire as unknown as WireMessage);
@@ -1876,7 +1954,11 @@ class DistributedDataActor extends Actor<ActorMessage> {
   private applyModifier(message: UpdateMessage): Crdt<any> | null {
     try {
       const current = this.view.state.get(message.key) ?? message.factory();
-      const next = message.mutator(current);
+      // Cleaned like a received value: a modifier writing under an id whose
+      // slot has been folded away would otherwise put it back, and the next
+      // merge anywhere would drop it again — a write that reads as applied
+      // here and is gone everywhere else.
+      const next = withoutPerformed(message.mutator(current), this.markersFor(message.key));
       this.applyMerged(message.key, current, next);
       return next;
     } catch (e) {
@@ -1949,6 +2031,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
       kind: 'read', key: message.key, required, responses, timer,
       targets: new Set(peers.map((m) => m.address.toString())),
       merged: localValue,
+      markers: this.markersFor(message.key),
       resolve: message.resolve, reject: message.reject,
     });
     this.syncPendingQuorumGauge();
@@ -1968,15 +2051,12 @@ class DistributedDataActor extends Actor<ActorMessage> {
     // semantics as gossip) and ack back.
     const incoming = this.decodeOrDrop(message.value, message.key, peer);
     if (incoming === null) return;
-    const current = this.view.state.get(message.key);
-    const merged = current === undefined
-      ? incoming
-      : this.mergeOrKeep(message.key, current, incoming, peer.toString());
+    const markers = this.decodeMarkersOrDrop(message.pruning, message.key, peer, this.liveReplicaIds());
+    if (markers === null) return;
     // Not merged, so not acknowledged — the answer an undecodable value gets
     // too: the writer's quorum must not count a replica the write never
     // reached.
-    if (merged === null) return;
-    this.applyMerged(message.key, current ?? null, merged);
+    if (!this.mergeReceived(message.key, incoming, markers, peer.toString())) return;
     // The ack goes back down the connection the request arrived on.  It used
     // to go to whatever address the payload named, so a peer could make this
     // node dial a host of its choosing and queue a full CRDT snapshot in a
@@ -2020,6 +2100,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
       pendingId: message.pendingId,
       key: message.key,
       value: local ? (local.toJSON() as CrdtJson) : null,
+      ...this.markersOnTheWire(message.key),
     };
     this.cluster.transport.send(peer, response as unknown as WireMessage);
   }
@@ -2034,15 +2115,25 @@ class DistributedDataActor extends Actor<ActorMessage> {
     pending.responses.add(senderAddr);
     if (message.value !== null) {
       const incoming = this.decodeOrDrop(message.value, message.key, peer);
+      const markers = incoming === null
+        ? null
+        : this.decodeMarkersOrDrop(message.pruning, message.key, peer, this.liveReplicaIds());
       // A garbled response counts as an answer — the peer replied, it just
       // replied with something unusable.  Dropping the value rather than the
       // whole response keeps the quorum from stalling on one bad replica.
       // A value of another kind than the read has so far is unusable in the
       // same way, and is dropped the same way.
-      if (incoming !== null) {
+      if (incoming !== null && markers !== null) {
+        // Both sides cleaned against every marker either one carried, as
+        // `mergeReceived` does — the read must not answer with a slot that
+        // has been folded away elsewhere.
+        pending.markers = mergePruningMarkers(pending.markers, markers);
+        const received = withoutPerformed(incoming, pending.markers);
         pending.merged = pending.merged === undefined
-          ? incoming
-          : this.mergeOrKeep(pending.key, pending.merged, incoming, peer.toString()) ?? pending.merged;
+          ? received
+          : this.mergeOrKeep(
+            pending.key, withoutPerformed(pending.merged, pending.markers), received, peer.toString(),
+          ) ?? pending.merged;
       }
     }
     if (pending.responses.size >= pending.required) {
@@ -2052,19 +2143,12 @@ class DistributedDataActor extends Actor<ActorMessage> {
       // Also apply the merged value locally so the next sync `get`
       // sees the freshest view — a quorum read effectively pulls the
       // latest state to this replica without waiting for gossip.
-      if (pending.merged) {
-        const current = this.view.state.get(pending.key);
-        const merged = current === undefined
-          ? pending.merged
-          : this.mergeOrKeep(pending.key, current, pending.merged, 'a quorum read');
-        if (merged === null) {
-          // The key gained a value of another kind while the read was out,
-          // and that value stays.  The read answers with it, so what it
-          // resolves to and what `get` returns next agree on the kind.
-          pending.resolve(current);
-          return;
-        }
-        this.applyMerged(pending.key, current ?? null, merged);
+      if (pending.merged && !this.mergeReceived(pending.key, pending.merged, pending.markers, 'a quorum read')) {
+        // The key gained a value of another kind while the read was out,
+        // and that value stays.  The read answers with it, so what it
+        // resolves to and what `get` returns next agree on the kind.
+        pending.resolve(this.view.state.get(pending.key));
+        return;
       }
       pending.resolve(pending.merged);
     }
@@ -2078,6 +2162,9 @@ class DistributedDataActor extends Actor<ActorMessage> {
     // The kind-conflict quiet period goes with it for the same reason.
     this.identities.delete(message.key);
     this.lastKindConflictWarnAtMs.delete(message.key);
+    // The markers go too: they describe the value, and a peer that brings the
+    // key back brings the markers it holds with it.
+    this.view.pruning.delete(message.key);
     if (this.view.state.delete(message.key)) {
       // Notify subscribers with a best-effort signal — we synthesise
       // a fresh CRDT via the most-recently-seen factory.  Since we
@@ -2090,18 +2177,223 @@ class DistributedDataActor extends Actor<ActorMessage> {
 
   private onGossip(message: DDataGossipMessage, peer: NodeAddress): void {
     if (peer.equals(this.cluster.selfAddress)) return; // shouldn't happen but harmless
+    const live = this.liveReplicaIds();
     for (const [key, json] of Object.entries(message.entries)) {
       // Per key, not per frame: one unusable entry must not cost the sender's
       // other entries, which are independent CRDTs that happen to travel
       // together.
       const incoming = this.decodeOrDrop(json, key, peer);
       if (incoming === null) continue;
-      const current = this.view.state.get(key);
-      const merged = current === undefined
-        ? incoming
-        : this.mergeOrKeep(key, current, incoming, peer.toString());
-      if (merged === null) continue;
-      this.applyMerged(key, current ?? null, merged);
+      const markers = this.decodeMarkersOrDrop(ownPropertyOf(message.pruning, key), key, peer, live);
+      if (markers === null) continue;
+      this.mergeReceived(key, incoming, markers, peer.toString());
+    }
+  }
+
+  /**
+   * Merge a value from elsewhere — a peer, the durable record, a quorum read —
+   * into `key` together with the pruning markers it came with, or keep the
+   * held value when the two are of different kinds (`false` then, and nothing
+   * changes, the markers included).
+   *
+   * The order is the protocol (#955).  The markers merge first, so both sides
+   * are cleaned against every fold either one knows of: the received value
+   * may be a stale copy still holding a folded slot, and the held value may be
+   * one the received markers are the first news of.  Then the values join, and
+   * only then does this replica add itself to every pending marker's `seen` —
+   * that is the promise `seen` makes to the owner, that this replica's copy of
+   * the slot is in the value that will travel back to it.
+   */
+  private mergeReceived(key: string, incoming: Crdt<any>, incomingMarkers: PruningMarkers, source: string): boolean {
+    const current = this.view.state.get(key);
+    const markers = mergePruningMarkers(this.markersFor(key), incomingMarkers);
+    const received = withoutPerformed(incoming, markers);
+    const merged = current === undefined
+      ? received
+      : this.mergeOrKeep(key, withoutPerformed(current, markers), received, source);
+    if (merged === null) return false;
+    this.setMarkers(key, withSeen(markers, this.selfReplicaId));
+    this.applyMerged(key, current ?? null, merged);
+    return true;
+  }
+
+  /** The pruning markers this replica holds for `key`. */
+  private markersFor(key: string): PruningMarkers {
+    return this.view.pruning.get(key) ?? NO_PRUNING_MARKERS;
+  }
+
+  private setMarkers(key: string, markers: PruningMarkers): void {
+    if (markers.size === 0) this.view.pruning.delete(key);
+    else this.view.pruning.set(key, markers);
+  }
+
+  /** `key`'s markers as a frame field — spread into a frame, empty when there are none. */
+  private markersOnTheWire(key: string): { readonly pruning?: PruningMarkersJson } {
+    const markers = this.markersFor(key);
+    return markers.size === 0 ? {} : { pruning: pruningMarkersToJSON(markers) };
+  }
+
+  /**
+   * The replica id of every member this node knows — the ids no marker may
+   * name.  A marker for one of them is a peer's error or a peer's attack
+   * either way: an incarnation is never reused, so a process that is a member
+   * is still writing under its id, and folding it away would drop what it
+   * writes next.  A peer whose view lags behind a removal gets its marker
+   * refused here for a round or two and re-offered on every one after.
+   */
+  private liveReplicaIds(): ReadonlySet<ReplicaId> {
+    return new Set(this.cluster.getMembers()
+      .filter((member) => member.status !== 'removed')
+      .map((member) => replicaIdOf(member.address)));
+  }
+
+  /**
+   * Decode a peer's pruning markers for `key`, or drop the entry they came
+   * with — `null`, logged and counted exactly like an undecodable value,
+   * because a value whose markers cannot be read cannot be cleaned against
+   * them either.  Markers naming a live member are left out (see
+   * {@link liveReplicaIds}).
+   */
+  private decodeMarkersOrDrop(
+    json: unknown, key: string, peer: NodeAddress, live: ReadonlySet<ReplicaId>,
+  ): PruningMarkers | null {
+    try {
+      return withoutLiveReplicas(decodePruningMarkers(json, this.system.clock.now()), live);
+    } catch (e) {
+      this.droppedFrames++;
+      this.countDroppedFrame();
+      this.log.warn(
+        `DistributedData: dropping a value for "${key}" from ${peer.toString()} whose pruning markers `
+        + `do not decode (${this.droppedFrames} dropped so far)`,
+        e,
+      );
+      return null;
+    }
+  }
+
+  /* ------------------------------- pruning ------------------------------ */
+
+  /**
+   * The pruning pass (#955), on {@link pruningIntervalMs}.  Three steps, in
+   * this order so a one-member cluster folds a departed id in a single pass:
+   * expire old markers everywhere; on the leader, start a marker for every
+   * departed id that has waited out {@link maxPruningDisseminationMs}; and on
+   * every replica, fold the ones it owns that every member has seen.
+   */
+  private pruningTick(): void {
+    const now = this.system.clock.now();
+    this.expirePruningMarkers(now);
+    if (this.cluster.isLeader()) this.startPruning(now);
+    else this.departedSince.clear();
+    this.performPruning(now);
+  }
+
+  /** Drop every performed marker older than the time-to-live. */
+  private expirePruningMarkers(now: number): void {
+    for (const [key, markers] of [...this.view.pruning]) {
+      let kept: Map<ReplicaId, PruningState> | null = null;
+      for (const [replica, state] of markers) {
+        if (state.kind !== 'performed' || now - state.at < this.pruningMarkerTimeToLiveMs) continue;
+        kept ??= new Map(markers);
+        kept.delete(replica);
+      }
+      if (kept !== null) this.setMarkers(key, kept);
+    }
+  }
+
+  /**
+   * On the leader: find replica ids in the values that no member claims, and
+   * start a marker for each one that has stayed unclaimed long enough.
+   *
+   * **The leader, because every node names the same one** from gossip it
+   * already has, with no protocol of its own — and because the protocol
+   * survives the leadership moving: a marker records its owner, the owner
+   * folds whether or not it still leads, and a leader that finds a marker
+   * whose owner has itself left restarts it one epoch higher.
+   *
+   * **Only node-shaped ids** — `system@host:port#incarnation`, as
+   * {@link replicaIdOf} writes them — because an incarnation is never reused:
+   * once no member holds it, no process will ever write under it again.  An id
+   * of any other shape can always be written again, and folding it away would
+   * drop that later write.
+   */
+  private startPruning(now: number): void {
+    const live = this.liveReplicaIds();
+    const departed = new Set<ReplicaId>();
+    for (const value of this.view.state.values()) {
+      for (const replica of value.replicaIds?.() ?? []) {
+        if (!live.has(replica) && incarnationOfReplicaId(replica) !== undefined) departed.add(replica);
+      }
+    }
+    for (const replica of [...this.departedSince.keys()]) {
+      if (!departed.has(replica)) this.departedSince.delete(replica);
+    }
+    const ready = new Set<ReplicaId>();
+    for (const replica of departed) {
+      const since = this.departedSince.get(replica);
+      if (since === undefined) this.departedSince.set(replica, now);
+      if (now - (since ?? now) >= this.maxPruningDisseminationMs) ready.add(replica);
+    }
+    if (ready.size === 0) return;
+    const self = this.selfReplicaId;
+    for (const [key, value] of this.view.state) {
+      const holds = value.replicaIds?.();
+      if (holds === undefined) continue;
+      const markers = this.markersFor(key);
+      let next: Map<ReplicaId, PruningState> | null = null;
+      for (const replica of ready) {
+        if (!holds.has(replica)) continue;
+        const held = markers.get(replica);
+        let epoch = 0;
+        if (held !== undefined) {
+          // A marker already under way stays its owner's — unless that owner
+          // has itself left, which would leave it waiting for ever.
+          if (held.kind === 'performed' || held.owner === self || live.has(held.owner)) continue;
+          epoch = held.epoch + 1;
+        }
+        next ??= new Map(markers);
+        next.set(replica, { kind: 'initialized', owner: self, epoch, seen: new Set([self]) });
+      }
+      if (next !== null) this.setMarkers(key, next);
+    }
+  }
+
+  /**
+   * Fold every departed replica this replica owns a marker for and that every
+   * member has seen — every member that can still hold a copy of the slot,
+   * which is every one not `down` or `removed`, so an unreachable member
+   * holds the fold back until it is either back or gone.
+   *
+   * A fold the value refuses — a `GCounter` slot that would pass its ceiling
+   * — leaves the marker where it is and is warned about; the key keeps both
+   * slots, which every replica can still hold.
+   */
+  private performPruning(now: number): void {
+    const self = this.selfReplicaId;
+    let holders: ReadonlyArray<ReplicaId> | null = null;
+    for (const [key, markers] of [...this.view.pruning]) {
+      let value = this.view.state.get(key);
+      const before = value;
+      let next: Map<ReplicaId, PruningState> | null = null;
+      for (const [replica, state] of markers) {
+        if (state.kind !== 'initialized' || state.owner !== self) continue;
+        holders ??= this.cluster.getMembers()
+          .filter((member) => member.status !== 'down' && member.status !== 'removed')
+          .map((member) => replicaIdOf(member.address));
+        if (!holders.every((holder) => state.seen.has(holder))) continue;
+        try {
+          value = value?.prune?.(replica, self) ?? value;
+        } catch (e) {
+          this.log.warn(`DistributedData: could not fold departed replica ${replica} into "${key}"`, e);
+          continue;
+        }
+        next ??= new Map(markers);
+        next.set(replica, { kind: 'performed', at: now });
+        this.log.debug(`DistributedData: folded departed replica ${replica} into ${self} for "${key}"`);
+      }
+      if (next === null) continue;
+      this.setMarkers(key, next);
+      if (value !== undefined && value !== before) this.applyMerged(key, before ?? null, value);
     }
   }
 
@@ -2445,12 +2737,13 @@ class DistributedDataActor extends Actor<ActorMessage> {
       .filter((m) => !m.address.equals(this.cluster.selfAddress));
     if (peers.length === 0) return;
     if (this.view.state.size === 0) return;
-    const entries = this.packGossipEntries();
-    if (entries === null) return;
+    const packed = this.packGossipEntries();
+    if (packed === null) return;
     const payload: DDataGossipMessage = {
       kind: 'ddata-gossip',
       from: this.cluster.selfAddress.toJSON(),
-      entries,
+      entries: packed.entries,
+      ...(packed.pruning === undefined ? {} : { pruning: packed.pruning }),
     };
     const target = peers[Math.floor(Math.random() * peers.length)]!;
     this.cluster.transport.send(target.address, payload as unknown as WireMessage);
@@ -2467,12 +2760,13 @@ class DistributedDataActor extends Actor<ActorMessage> {
    * available answer is "too big", with nothing to say about which key to
    * leave behind.
    */
-  private packGossipEntries(): Record<string, CrdtJson> | null {
+  private packGossipEntries(): PackedGossip | null {
     const keys = Array.from(this.view.state.keys());
     if (keys.length === 0) return null;
     const budget = this.gossipBudgetBytes();
     const envelopeBytes = this.gossipEnvelopeBytes();
     const packed: Array<readonly [string, CrdtJson]> = [];
+    const packedMarkers: Array<readonly [string, PruningMarkersJson]> = [];
     const skips: GossipSkipTally = { oversize: 0, unserialisable: 0, largest: null };
     const large: LargeGossipEntryTally = { count: 0, largest: null };
     const start = this.gossipCursor % keys.length;
@@ -2515,6 +2809,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
       if (used + measured.bytes > budget) break;
       used += measured.bytes;
       packed.push([key, measured.json] as const);
+      if (measured.markers !== undefined) packedMarkers.push([key, measured.markers] as const);
       advance++;
     }
     // Advance by exactly what this tick consumed, wrapping — that is what
@@ -2529,7 +2824,10 @@ class DistributedDataActor extends Actor<ActorMessage> {
     // inherited setter instead of creating a property.  The key vanished from
     // every outbound frame while `get`/`keys` still reported it locally — a
     // replica diverging from the cluster with nothing logged anywhere (#767).
-    return Object.fromEntries(packed) as Record<string, CrdtJson>;
+    return {
+      entries: Object.fromEntries(packed) as Record<string, CrdtJson>,
+      pruning: packedMarkers.length === 0 ? undefined : Object.fromEntries(packedMarkers),
+    };
   }
 
   /**
@@ -2562,9 +2860,13 @@ class DistributedDataActor extends Actor<ActorMessage> {
     try {
       const json = crdt.toJSON() as CrdtJson;
       const encoded = JSON.stringify(encodeJsonTree(json, { undefinedValues: 'omit' }));
-      const bytes = utf8.encode(JSON.stringify(key)).byteLength + 1
-        + utf8.encode(encoded).byteLength + 1;
-      return { json, bytes };
+      const keyBytes = utf8.encode(JSON.stringify(key)).byteLength;
+      let bytes = keyBytes + 1 + utf8.encode(encoded).byteLength + 1;
+      const markers = this.markersOnTheWire(key).pruning;
+      // The same `"key":value,` again, inside `pruning` — counted with the
+      // entry so a key and its markers fit a frame together or not at all.
+      if (markers !== undefined) bytes += keyBytes + 1 + utf8.encode(JSON.stringify(markers)).byteLength + 1;
+      return { json, markers, bytes };
     } catch {
       return null;
     }
@@ -2606,10 +2908,13 @@ class DistributedDataActor extends Actor<ActorMessage> {
    * address is a variable-length host and port.
    */
   private gossipEnvelopeBytes(): number {
+    // With an empty `pruning` whether or not this frame will carry one, so
+    // the envelope errs high — the property the per-entry count needs.
     const empty: DDataGossipMessage = {
       kind: 'ddata-gossip',
       from: this.cluster.selfAddress.toJSON(),
       entries: {},
+      pruning: {},
     };
     const encoded = JSON.stringify(encodeJsonTree(empty, { undefinedValues: 'omit' }));
     return utf8.encode(encoded).byteLength;
@@ -2713,6 +3018,20 @@ class DistributedDataActor extends Actor<ActorMessage> {
  */
 function nextPendingId(): string {
   return `p${randomId(16)}`;
+}
+
+/**
+ * `record[key]` when it is an *own* property of an object, else `undefined`.
+ *
+ * A gossip frame's `pruning` is keyed by store key, and a store key may be
+ * `__proto__` (#767): reading that with `record[key]` returns the object's
+ * prototype rather than the property `JSON.parse` defined, so the key's
+ * markers would be read as an object of a peer's choosing — or, absent, as
+ * `Object.prototype`.  The descriptor reads the property and nothing else.
+ */
+function ownPropertyOf(record: unknown, key: string): unknown {
+  if (typeof record !== 'object' || record === null) return undefined;
+  return Object.getOwnPropertyDescriptor(record, key)?.value;
 }
 
 /**

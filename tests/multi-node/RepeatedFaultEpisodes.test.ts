@@ -5,10 +5,12 @@ import type { ActorRef } from '../../src/ActorRef.js';
 import { KeepMajority } from '../../src/cluster/downing/index.js';
 import { StartShardingOptions } from '../../src/cluster/sharding/StartShardingOptions.js';
 import { StartSingletonOptions } from '../../src/cluster/singleton/index.js';
+import type { DistributedDataHandle } from '../../src/crdt/DistributedData.js';
+import { DistributedDataId, DistributedDataOptions, GCounter } from '../../src/crdt/index.js';
 import { ManualScheduler } from '../../src/testkit/ManualScheduler.js';
 import { MultiNodeSpec } from '../../src/testkit/MultiNodeSpec.js';
 import { MultiNodeSpecOptions } from '../../src/testkit/MultiNodeSpecOptions.js';
-import { bookkeepingViolations, converged, incarnationSeen } from './internal/ClusterBookkeeping.js';
+import { bookkeepingViolations, converged, incarnationSeen, replicaSlotViolations } from './internal/ClusterBookkeeping.js';
 
 /**
  * #1379 — several fault episodes against one cluster, with the bookkeeping
@@ -479,6 +481,82 @@ describe('repeated fault episodes against one cluster (#1379)', () => {
         expect(bookkeepingViolations(spec, ROLES), episode).toEqual([]);
         expect(await pingEverything(spec, ROLES), episode).toEqual([]);
         await awaitWorkloadSound(spec, ROLES, episode);
+      }
+    } finally {
+      await spec.stop();
+    }
+  }, 60_000);
+  test('distributed data — a counter written through every run keeps its total and holds slots for current runs only (#955)', async () => {
+    // Every run that writes gets a slot of its own (`selfReplicaId()` names
+    // the incarnation), so each episode below leaves one slot for a run that
+    // is gone: a restart's old run, a crashed run, a run that left.  Pruning
+    // folds each into a live slot; the check is that after every episode the
+    // slots are exactly the current runs' and the total is every increment
+    // ever made.  Short pruning settings, so an episode fits a few virtual
+    // seconds; the marker outlives the whole scenario.
+    const handles = new Map<string, DistributedDataHandle>();
+    const options = MultiNodeSpecOptions.create()
+      .withRoles([...ROLES])
+      .withFailureDetector({ ...FAILURE_DETECTOR })
+      .withDowning(() => new KeepMajority())
+      .withGossipIntervalMs(GOSSIP_INTERVAL_MS)
+      .withScheduler(new ManualScheduler())
+      .withNodeSetup((role, system, cluster) => {
+        const distributedDataOptions = DistributedDataOptions.create()
+          .withGossipInterval(GOSSIP_INTERVAL_MS)
+          .withPruningInterval(200)
+          .withMaxPruningDissemination(500)
+          .withPruningMarkerTimeToLive(3_600_000);
+        handles.set(role, system.extension(DistributedDataId).start(cluster, distributedDataOptions));
+      });
+    const spec = new MultiNodeSpec(options);
+    const valueOn = (role: Role): number => handles.get(role)!.get<GCounter>('hits')?.value() ?? 0;
+    let total = 0;
+    /** One increment from every running role, settled on every node. */
+    const incrementEverywhere = async (roles: ReadonlyArray<Role>, episode: string): Promise<void> => {
+      for (const role of roles) {
+        const handle = handles.get(role)!;
+        handle.update<GCounter>('hits', GCounter.empty, (counter) => counter.increment(handle.selfReplicaId(), 1));
+      }
+      total += roles.length;
+      await settleUntil(spec, () => roles.every((role) => valueOn(role) === total), {
+        budgetMs: RECOVERY_BUDGET_MS,
+        describe: () => `${episode}: ${roles.map((role) => `${role}=${valueOn(role)}`).join(' ')}, expected ${total}`,
+      });
+    };
+    const awaitSlotsFollowMembership = async (roles: ReadonlyArray<Role>, episode: string): Promise<void> => {
+      await settleUntil(spec, () => replicaSlotViolations(spec, roles, handles, 'hits').length === 0, {
+        budgetMs: RECOVERY_BUDGET_MS,
+        describe: () => `${episode}: ${replicaSlotViolations(spec, roles, handles, 'hits').join('; ')}`,
+      });
+      for (const role of roles) expect(valueOn(role), `${episode}: ${role}`).toBe(total);
+    };
+    const episodes: ReadonlyArray<{ readonly role: Role; readonly ending: 'restart' | 'crash' | 'leave' }> = [
+      { role: 'b', ending: 'restart' },
+      { role: 'c', ending: 'crash' },
+      { role: 'a', ending: 'leave' },
+      { role: 'd', ending: 'restart' },
+      { role: 'a', ending: 'restart' },
+    ];
+    try {
+      await spec.start();
+      await awaitRecovered(spec, ROLES, 'every node sees all four members up');
+      await incrementEverywhere(ROLES, 'before the first episode');
+      await awaitSlotsFollowMembership(ROLES, 'before the first episode');
+
+      for (const [index, { role, ending }] of episodes.entries()) {
+        const episode = `episode ${index + 1} (${role}: ${ending}, then rejoin)`;
+        if (ending !== 'restart') {
+          await (ending === 'crash' ? spec.crash(role) : spec.leave(role));
+          const survivors = ROLES.filter((other) => other !== role);
+          await awaitRecovered(spec, survivors, `${episode}: the survivors removed ${role}`);
+          await awaitSlotsFollowMembership(survivors, `${episode}: without ${role}`);
+        }
+        await spec.restart(role);
+        await awaitRecovered(spec, ROLES, `${episode}: the new run is up everywhere`);
+        await incrementEverywhere(ROLES, episode);
+        await awaitSlotsFollowMembership(ROLES, episode);
+        expect(bookkeepingViolations(spec, ROLES), episode).toEqual([]);
       }
     } finally {
       await spec.stop();

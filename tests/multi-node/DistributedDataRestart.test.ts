@@ -21,6 +21,10 @@ import { converged } from './internal/ClusterBookkeeping.js';
  * converges, `b` is restarted at the same address and counts 2 before it has
  * gossiped, and every node has to settle at 7.  On the code before the fix
  * every node settled at 5.
+ *
+ * The other half of #955 follows: the old run's slot is a replica no member
+ * claims any more, so it is folded into a live one — and the 7 has to survive
+ * that too.  Short pruning settings keep it inside a few virtual seconds.
  */
 
 const ROLES = ['a', 'b', 'c'];
@@ -36,7 +40,10 @@ function startSpec(handles: Map<string, DistributedDataHandle>): MultiNodeSpec {
     .withScheduler(new ManualScheduler())
     // `restart` re-runs the setup, so the restarted run gets a replicator of its own.
     .withNodeSetup((role, system, cluster) => {
-      const distributedDataOptions = DistributedDataOptions.create().withGossipInterval(GOSSIP_INTERVAL_MS);
+      const distributedDataOptions = DistributedDataOptions.create()
+        .withGossipInterval(GOSSIP_INTERVAL_MS)
+        .withPruningInterval(200)
+        .withMaxPruningDissemination(500);
       handles.set(role, system.extension(DistributedDataId).start(cluster, distributedDataOptions));
     });
   return new MultiNodeSpec(options);
@@ -74,6 +81,13 @@ test('GCounter increments survive a restart of the incrementing node at the same
     after.update<GCounter>('hits', GCounter.empty, (counter) => counter.increment(after.selfReplicaId(), 2));
     await spec.advanceUntil(() => converged(spec, ROLES), { budgetMs: BUDGET_MS, description: 'the new run is up everywhere' });
     await settle(spec, () => ROLES.every((role) => valueOn(role) === 7), 'every node at 7');
+    expect(ROLES.map(valueOn)).toEqual([7, 7, 7]);
+
+    // The old run's slot is folded away on every node, and the total stays.
+    const holdsOldRun = (role: string): boolean =>
+      handles.get(role)!.get<GCounter>('hits')?.replicaIds().has(before.selfReplicaId()) ?? false;
+    await settle(spec, () => ROLES.every((role) => !holdsOldRun(role)), 'no node holds the old run');
+    expect(ROLES.map(holdsOldRun)).toEqual([false, false, false]);
     expect(ROLES.map(valueOn)).toEqual([7, 7, 7]);
   } finally {
     await spec.stop();

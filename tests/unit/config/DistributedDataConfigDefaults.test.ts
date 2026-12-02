@@ -36,6 +36,9 @@ describe('readDistributedDataOptionsFromConfig', () => {
         max-gossip-bytes            = 512K
         log-data-size-exceeding     = 64K
         durable-keys                = ["cart-42", "session-*"]
+        pruning-interval            = 15s
+        max-pruning-dissemination   = 45s
+        pruning-marker-time-to-live = 2h
       }
     `);
 
@@ -47,6 +50,9 @@ describe('readDistributedDataOptionsFromConfig', () => {
       maxGossipBytes: 512 * 1024,
       logDataSizeExceeding: 64 * 1024,
       durableKeys: ['cart-42', 'session-*'],
+      pruningInterval: 15_000,
+      maxPruningDissemination: 45_000,
+      pruningMarkerTimeToLive: 2 * 60 * 60_000,
     });
   });
 
@@ -73,6 +79,9 @@ describe('readDistributedDataOptionsFromConfig', () => {
       maxGossipBytes: 1024 * 1024,
       logDataSizeExceeding: 100 * 1024,
       durableKeys: [],
+      pruningInterval: 30_000,
+      maxPruningDissemination: 60_000,
+      pruningMarkerTimeToLive: 6 * 60 * 60_000,
     });
   });
 
@@ -215,6 +224,16 @@ describe('DistributedDataOptionsValidator over config-sourced values', () => {
   test('an unset optional always passes', () => {
     expect(() => new DistributedDataOptionsValidator().validate({})).not.toThrow();
   });
+
+  test('takes positive pruning settings and refuses 0 — none of the three has an "off" (#955)', () => {
+    const validator = new DistributedDataOptionsValidator();
+
+    for (const field of ['pruningInterval', 'maxPruningDissemination', 'pruningMarkerTimeToLive'] as const) {
+      expect(() => validator.validate({ [field]: 1 })).not.toThrow();
+      expect(() => validator.validate({ [field]: 0 })).toThrow(new RegExp(field));
+      expect(() => validator.validate({ [field]: -1 })).toThrow(new RegExp(field));
+    }
+  });
 });
 
 /**
@@ -237,6 +256,9 @@ const DISTRIBUTED_DATA_SETTERS: ReadonlyArray<readonly [DistributedDataSetter, k
   ['withMaxGossipBytes', 'maxGossipBytes', 512 * 1024],
   ['withLogDataSizeExceeding', 'logDataSizeExceeding', 64 * 1024],
   ['withDurableKeys', 'durableKeys', ['cart-42', 'session-*']],
+  ['withPruningInterval', 'pruningInterval', 15_000],
+  ['withMaxPruningDissemination', 'maxPruningDissemination', 45_000],
+  ['withPruningMarkerTimeToLive', 'pruningMarkerTimeToLive', 7_200_000],
   ['withDurableStore', 'durableStore', new InMemoryDurableStateStore()],
 ];
 

@@ -1159,6 +1159,21 @@ actor-ts {
     # on the next mutation.  Inert, with a startup warning, when no store is
     # configured.
     durable-keys = []
+
+    # Folding away the state of a replica whose process has left the cluster
+    # (#955).  A replica id names one process (system@host:port#incarnation),
+    # so once no member claims it nothing will write under it again; the
+    # leader starts a marker for it once it has gone unclaimed for
+    # max-pruning-dissemination, the marker owner folds the slot into its own
+    # after every member has merged its copy, and the marker then keeps a
+    # stale copy from bringing the slot back for pruning-marker-time-to-live.
+    # Data that reaches the cluster only after that -- a durable record older
+    # than it, a node cut off for longer -- is counted again, so keep it longer
+    # than any outage a member can come back from.  pruning-interval is how
+    # often the pass runs.  All three positive; none has an "off".
+    pruning-interval = 30s
+    max-pruning-dissemination = 60s
+    pruning-marker-time-to-live = 6h
   }
 
   remote {
