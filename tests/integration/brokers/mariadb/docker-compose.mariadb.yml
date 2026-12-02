@@ -17,7 +17,7 @@ services:
     # suite, so an upstream regression still surfaces within a day — attributable
     # to the bump, instead of turning the nightly red underneath a run.
     # Production users pin their own version.
-    image: mariadb:13.0.2
+    image: mariadb:13.1.2
     environment:
       MARIADB_ROOT_PASSWORD: root
       MARIADB_DATABASE: actor_ts_test
